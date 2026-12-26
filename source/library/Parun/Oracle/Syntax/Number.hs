@@ -61,7 +61,17 @@ measured = Grammar.choice [thatMuch "that much", amount, reckoned]
 reckoned :: Grammar Quantity.Quantity
 reckoned =
   let plus = Grammar.embed (\(n, k) -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n (Quantity.Literal k)))) (\q -> case q of Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n (Quantity.Literal k))) -> Just (n, k); _ -> Nothing)
-   in Grammar.choice [doubled (Grammar.choice [thatMuch "that much", x]), plus (Grammar.both x (Grammar.before " plus " (Grammar.admitting (const (> 0)) Grammar.digits)))]
+   in Grammar.choice [doubled (Grammar.choice [thatMuch "that much", unsaid]), plus (Grammar.both x (Grammar.before " plus " (Grammar.admitting (const (> 0)) Grammar.digits)))]
+
+-- | X, but written only where no words say what it is: "twice the number of cards
+-- in your hand" is not "twice X, where X is" that.
+unsaid :: Grammar Quantity.Quantity
+unsaid =
+  x
+    { Grammar.render = \s q -> case q of
+        Quantity.InSlot _ -> Grammar.render x s q
+        _ -> []
+    }
 
 -- | Twice a number (CR 107.1).
 doubled :: Grammar Quantity.Quantity -> Grammar Quantity.Quantity
@@ -72,7 +82,7 @@ literal = Grammar.embed Quantity.Literal (\q -> case q of Quantity.Literal n -> 
 
 -- | A number of things past one spelled out: "two", "three".
 several :: Grammar.Grammar s Integer
-several = Grammar.spelled (fmap (\n -> (Prose.cardinal n, n)) [2 .. 20])
+several = Grammar.spelled (fmap (\n -> (Prose.cardinal n, n)) ([2 .. 20] <> [100]))
 
 -- | So many of a noun, given in both numbers: "a card", "two cards", "X cards".
 counted :: String -> String -> Grammar Quantity.Quantity
@@ -84,7 +94,7 @@ counted one many =
 
 -- | How many of a noun in the plural: "two", "X", "that many".
 manifold :: Grammar Quantity.Quantity
-manifold = Grammar.choice [thatMuch "that many", literal several, x, doubled (Grammar.choice [thatMuch "that many", x])]
+manifold = Grammar.choice [thatMuch "that many", literal several, x, doubled (Grammar.choice [thatMuch "that many", unsaid])]
 
 -- | So many of a symbol: "{E}{E}", "eight {E}".
 symbols :: String -> Grammar.Grammar s Integer

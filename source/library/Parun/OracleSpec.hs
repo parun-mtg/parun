@@ -942,7 +942,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertBool s (Foldable.elem (Text.pack "You gain 1 life for each tapped artifact, creature, and land on the battlefield.") (Foldable.concat (Oracle.abilities (spell [clause [gainLifeBy tappedKinds]] [])))) "no serial-comma 'and' reading"
     let swamps = countOf (Filter.And [Filter.HasSubtype Subtype.Swamp, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]) (onBattlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))
         coffers = activated (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [CostComponent.TapThis]) (Effect.AddMana (ManaAddition.MkManaAddition (PlayerRef.Relative PlayerRelation.You) (ManaProduction.OfType (ManaType.Colored Color.Black)) swamps ManaRetention.Ordinary Nothing Nothing Nothing False))
-    Spec.assertEq s [[Text.pack "{2}, {T}: Add {B} for each Swamp you control.", Text.pack "{2}, {T}: For each Swamp you control, add {B}."]] (Oracle.abilities (withFace (\f -> f {Face.activatedAbilities = [coffers]})))
+    Spec.assertEq s [[Text.pack "{2}, {T}: Add {B} for each Swamp you control.", Text.pack "{2}, {T}: Add an amount of {B} equal to the number of Swamps you control.", Text.pack "{2}, {T}: For each Swamp you control, add {B}."]] (Oracle.abilities (withFace (\f -> f {Face.activatedAbilities = [coffers]})))
     let theirs = countOf (Filter.HasCardType CardType.Creature) (InZone.MkInZone Zone.Graveyard PlayerRef.Candidate)
     Spec.assertEq s (Just (Text.pack "Each player draws a card for each creature card in their graveyard.")) (Oracle.render (spell [clause [Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.AnyPlayer) theirs Nothing Nothing Nothing Nothing)]] []))
 
@@ -993,7 +993,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let artifacts = countOf (Filter.And [Filter.HasCardType CardType.Artifact, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]) (onBattlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))
     Spec.assertEq s (Just (Text.pack "Spark gets +1/+0 for each artifact you control.")) (Oracle.render (withFace (\f -> f {Face.staticAbilities = [static (Affected.Matching Filter.IsSource) [ptBy artifacts (Quantity.Literal 0)]]})))
     Spec.assertEq s (Just (Text.pack "Target creature gets +X/+0 until end of turn, where X is its power.")) (Oracle.render (spell [clause [modify (ObjectRef.InSlot target) Duration.UntilEndOfTurn (ptBy (Quantity.Arithmetic (Arithmetic.NonNegative (powerOf target))) (Quantity.Literal 0))]] creature))
-    Spec.assertEq s Nothing (Oracle.render (spell [clause [modify (ObjectRef.InSlot target) Duration.UntilEndOfTurn (ptBy (powerOf target) (Quantity.Literal 0))]] creature))
+    Spec.assertEq s (Just (Text.pack "Double target creature's power until end of turn.")) (Oracle.render (spell [clause [modify (ObjectRef.InSlot target) Duration.UntilEndOfTurn (ptBy (powerOf target) (Quantity.Literal 0))]] creature))
 
   -- CR 604.3 / 208.2: a characteristic-defining ability gives the stars a face
   -- prints, both "each" (Nightmare) or one (Sylvan Yeti).
@@ -1264,8 +1264,8 @@ spec s = Spec.describe s "Parun.Oracle" $ do
         attacker = SlotName.MkSlotName (Text.pack "thatAttackingCreature")
         mine = Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]
     Spec.assertBool s (Oracle.says (creature' (blocked Filter.IsSource) (pumped (ObjectRef.InSlot self) (blockers 2))) spark (Text.pack "Whenever Spark becomes blocked, it gets +2/+2 until end of turn for each creature blocking it.")) "own blockers"
-    Spec.assertBool s (Oracle.says (creature' (blocked mine) (pumped (ObjectRef.InSlot attacker) (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot attacker (blockers 1))))) spark (Text.pack "Whenever a creature you control becomes blocked, it gets +1/+1 until end of turn for each creature blocking it.")) "its blockers"
-    Spec.assertEq s Nothing (Oracle.render (creature' (blocked Filter.IsSource) (pumped (ObjectRef.InSlot self) (Quantity.BlockersBeyond 1))))
+    Spec.assertBool s (Oracle.says (creature' (blocked mine) (pumped (ObjectRef.InSlot attacker) (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot attacker (Quantity.BlockersBeyond 0))))) spark (Text.pack "Whenever a creature you control becomes blocked, it gets +1/+1 until end of turn for each creature blocking it.")) "its blockers"
+    Spec.assertEq s (Just (Text.pack "Whenever Spark becomes blocked, Spark gets +1/+1 until end of turn for each creature blocking Spark beyond the first.")) (Oracle.render (creature' (blocked Filter.IsSource) (pumped (ObjectRef.InSlot self) (Quantity.BlockersBeyond 1))))
 
   -- CR 614.10: a player's next step, phase or turn skipped; two of them are
   -- not spelled out.

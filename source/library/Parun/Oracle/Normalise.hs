@@ -51,7 +51,8 @@ normalise name =
 -- (Edgar, Ancient Bloodlord's "He gains menace"; Scarlet Spider, Kaine's
 -- "on him"), and their "his owner" and "her owner" are written "its owner"
 -- (Bob, Reluctant HYDRA Agent). "Her" is also a possessive, so it is written
--- "it" only after "counter on" or "counters on" (Mockingbird, Bobbi Morse).
+-- "it" only after "counter on" or "counters on" (Mockingbird, Bobbi Morse), and
+-- in "put her into" (God-Eternal Bontu).
 selfReferences :: CardName.CardName -> Text.Text -> Text.Text
 selfReferences name =
   let full = Text.toLower (CardName.unwrap name)
@@ -92,7 +93,7 @@ referring names text =
       -- A quotation never runs over a line break.
       marked = Text.intercalate (Text.pack "\"") . List.zipWith id (cycle [unquoted, quoted]) . Text.Extra.splitOn (pure '"')
       named = Text.intercalate (Text.pack "\n") (fmap marked (Text.Extra.splitOn (pure '\n') text))
-      pronouns = fmap (\pronoun -> (pronoun, "it")) ["he", "she", "him"] <> [("counter on her", "counter on it"), ("counters on her", "counters on it"), ("his owner", "its owner"), ("her owner", "its owner")]
+      pronouns = fmap (\pronoun -> (pronoun, "it")) ["he", "she", "him"] <> [("counter on her", "counter on it"), ("counters on her", "counters on it"), ("put her into", "put it into"), ("his owner", "its owner"), ("her owner", "its owner")]
    in Foldable.foldl' (\t (pronoun, replacement) -> replaceWord (Text.pack pronoun) (Text.pack replacement) t) named pronouns
 
 -- | Every occurrence of the needle standing as whole words replaced, so a card

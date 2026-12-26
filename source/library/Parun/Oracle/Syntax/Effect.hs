@@ -1031,11 +1031,14 @@ change mood =
             (\((es, d), q) -> do [Effect.ModifyTarget m] <- Just es; n <- multiplied (ModifyTarget.modification m, q); Monad.guard (not (severally_ (ModifyTarget.ref m, n))); Just ([Effect.ModifyTarget m {ModifyTarget.modification = n}], d))
             (\(es, d) -> do [Effect.ModifyTarget m] <- Just es; (n, q) <- divided (ModifyTarget.modification m); Just (([Effect.ModifyTarget m {ModifyTarget.modification = n}], d), q))
             (Grammar.both (Grammar.both one Time.trailing) each)
+      -- A duration is said first where a number for each of something would be
+      -- between it and what lasts.
+      several_ g = g {Grammar.render = \s es -> if Foldable.length es > 1 && Foldable.any (maybe False (Maybe.isJust . divided . snd) . modified) es then Grammar.render g s es else []}
    in -- A quoted ability comes last, so the duration is said before it.
       Grammar.choice
         ( (Monad.guard (mood == Stated) *> [saying True leading])
             <> [lasting each_, lasting following, lasting lingering]
-            <> (Monad.guard (mood == Stated) *> [Grammar.heard (saying False leading), sharing])
+            <> (Monad.guard (mood == Stated) *> [several_ (saying False leading), sharing])
         )
 
 -- | "Add {G}{G}", "add one mana of any color" (CR 106.4).
@@ -1188,7 +1191,7 @@ action person who =
         let clues = Grammar.embed (\n -> Effect.Create (creating who EntryRiders.defaultValue n Predefined.clue) {Create.investigate = True}) (\e -> case e of Effect.Create c -> Just (Create.quantity c); _ -> Nothing)
             times = Grammar.after (Grammar.choice [Number.thatMuch "that many", Number.x]) " times"
          in Grammar.before (unspaced "investigate" "investigates") $
-              clues (Grammar.choice [Grammar.exactly "" (Quantity.Literal 1), Grammar.before " " times, Grammar.before " for each " (Count.counting Oracle.Filter.Singular), Grammar.heard (Grammar.before " once for each " (Count.counting Oracle.Filter.Singular))])
+              clues (Grammar.choice [Grammar.exactly "" (Quantity.Literal 1), Grammar.before " " times, Grammar.before " for each " (Count.counting Oracle.Filter.Singular), Grammar.before " once for each " (Count.counting Oracle.Filter.Singular)])
       unspaced base third = if person == Third then third else base
       manifests = Grammar.exactly (verb "manifest" "manifests" <> "dread") (Effect.ManifestDread ManifestDread.MkManifestDread {ManifestDread.player = who, ManifestDread.quantity = Quantity.Literal 1, ManifestDread.slot = Nothing})
       discovers = Grammar.embed (\n -> Effect.Discover Discover.MkDiscover {Discover.player = who, Discover.quantity = n, Discover.slot = Nothing}) (\e -> case e of Effect.Discover d -> Just (Discover.quantity d); _ -> Nothing) (Grammar.before (verb "discover" "discovers") Number.amount)
@@ -1339,7 +1342,8 @@ tallied person who =
         Effect.Sacrifice x | ObjectRef.ChosenPermanents c <- SacrificeEffect.ref x, fs <- Noun.conjuncts (ChosenPermanents.filter c), Foldable.elem mine fs -> Just (Noun.conjunction (List.delete mine fs))
         _ -> Nothing
       phrase = Noun.phrase Noun.Permanent Oracle.Filter.Plural
-      offers = Grammar.choice (Monad.guard (who == Reference.you) *> [Grammar.embed offering offered (Grammar.before "sacrifice any number of " (Noun.filtered (Grammar.choice [Grammar.before "other " (Reference.other phrase), phrase])))])
+      offers = Grammar.choice (Monad.guard (who == Reference.you) *> [Grammar.embed offering offered (Grammar.before "sacrifice any number of " (Grammar.choice [described, Grammar.after described " you control"]))])
+      described = Noun.filtered (Grammar.choice [Grammar.before "other " (Reference.other phrase), phrase])
       -- "Reveal any number of blue cards in your hand" (CR 701.20a).
       seen = SlotName.MkSlotName (Text.pack "revealed")
       revealing f = Effect.Reveal Reveal.MkReveal {Reveal.ref = ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = Reference.you, ChosenCardInHand.filter = f, ChosenCardInHand.count = HowMany.UpTo Nothing, ChosenCardInHand.onePer = Nothing}, Reveal.slot = Just seen, Reveal.revealer = Nothing}
@@ -1648,7 +1652,18 @@ units place =
       -- "You may" governs what is joined to it, not the next sentence.
       offered = defining . Grammar.chunked (Grammar.choice (fmap Grammar.word [" and ", ", then "]))
       plain = Grammar.embed (clause Optionality.Mandatory Nothing) (Just . effects) sentences
-      optional = continued sentence offering
+      optional = Grammar.admitting (const (not . recounting)) (continued sentence offering)
+      -- Whether an optional clause draws as many as it did something to, which the
+      -- offer could not judge (CR 121.2b).
+      recounting c =
+        let tallied_ e = case e of
+              Effect.Discard (Discard.AnyNumber d) -> foldMap (\slot -> [Quantity.BoundCount slot]) (AnyNumberDiscard.discarded d)
+              Effect.Sacrifice x -> foldMap (\slot -> [Quantity.InSlot slot]) (SacrificeEffect.sacrificed x)
+              _ -> []
+            drawn e = case e of
+              Effect.Draw d -> [Draw.quantity d]
+              _ -> []
+         in Foldable.any (\q -> Foldable.elem q (Foldable.concatMap tallied_ (effects c))) (Foldable.concatMap drawn (effects c))
       offering = Grammar.embed (clause may Nothing) (Just . effects) (Grammar.choice [Grammar.before "you may " (offered (instruction Offered)), Grammar.before "you may have " (offered (instruction Had))])
       following = Grammar.embed (clause Optionality.Mandatory (Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex place :| [])))) (Just . effects) (Grammar.before ". if you do, " sentences)
       paying branch (payer, cs) es = (clause Optionality.Mandatory Nothing es) {Clause.payGate = Just (gate payer branch cs)}

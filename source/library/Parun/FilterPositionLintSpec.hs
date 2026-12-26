@@ -5056,7 +5056,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Historian's Wisdom", 2),
         ("Howl of the Hunt", 2),
         ("Hydra's Growth", 2),
-        ("Junk Jet", 2),
+        ("Junk Jet", 1),
         ("Krovikan Plague", 1),
         ("Locked in the Cemetery", 1),
         ("Lost Jitte", 1),

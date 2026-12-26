@@ -167,7 +167,7 @@ pile =
             Grammar.admitting (\s _ -> Foldable.null (Scope.person s) && Scope.whom s /= Just Reference.chosenPlayer) (Grammar.exactly "their" PlayerRef.Candidate)
           ]
       -- Every player's.
-      every = [Grammar.exactly " in all graveyards" (Zone.Graveyard, anyone), Grammar.heard (Grammar.exactly " in each graveyard" (Zone.Graveyard, anyone)), Grammar.exactly " in your opponents' graveyards" (Zone.Graveyard, PlayerRef.Relative PlayerRelation.Opponent)]
+      every = [Grammar.exactly " in all graveyards" (Zone.Graveyard, anyone), Grammar.exactly " in each graveyard" (Zone.Graveyard, anyone), Grammar.exactly " in your opponents' graveyards" (Zone.Graveyard, PlayerRef.Relative PlayerRelation.Opponent)]
    in Grammar.choice (Grammar.partial (\(p, z) -> Just (z, p)) (\(z, p) -> Just (p, z)) (Grammar.before " in " (Grammar.both whose zones)) : every)
 
 counted :: Grammar Count -> Grammar Quantity.Quantity
@@ -300,16 +300,19 @@ worked =
       less = Grammar.embed (Quantity.Arithmetic . Arithmetic.Negate) (\q -> case q of Quantity.Arithmetic (Arithmetic.Negate n) -> Just n; _ -> Nothing)
       -- "Minus 4" is as card data writes it, four less.
       fewer = Grammar.embed (Quantity.Literal . negate) (\q -> case q of Quantity.Literal n | n < 0 -> Just (negate n); _ -> Nothing) digits
-      digits = Grammar.admitting (const (> 0)) (Grammar.choice [Grammar.digits, Grammar.heard (Grammar.exactly "one" 1)])
+      digits = Grammar.admitting (const (> 0)) (Grammar.choice [Grammar.digits, Grammar.exactly "one" 1, Number.several])
       number = Number.literal digits
       twice = Grammar.embed (times 2) (\q -> case q of Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes _ n)) -> Just n; _ -> Nothing) (Grammar.before "twice " term)
       either_ = Grammar.choice [term, twice]
+      -- What a sum is of has been named before it: "that creature's power plus its
+      -- toughness".
+      left = either_ {Grammar.render = \s q -> filter ((== Scope.slots s) . Scope.slots . snd) (Grammar.render either_ s q)}
    in Grammar.choice
         [ twice,
           halved (Grammar.before "half " term),
           plus (Grammar.both number (Grammar.before " plus " either_)),
           plus (Grammar.both number (Grammar.before " minus " (less term))),
-          plus (Grammar.both either_ (Grammar.choice [Grammar.before " plus " (Grammar.choice [number, either_]), Grammar.before " minus " (Grammar.choice [fewer, less term])]))
+          plus (Grammar.both left (Grammar.choice [Grammar.before " plus " (Grammar.choice [number, either_]), Grammar.before " minus " (Grammar.choice [fewer, less term])]))
         ]
 
 -- | Half of a number, and which way it is rounded (CR 107.1a).

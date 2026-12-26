@@ -54,7 +54,14 @@
                             }
                           }
                         }
-                      },
+                      }
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
+                  },
+                  {
+                    "effects": [
                       {
                         "type": "PutCounters",
                         "value": {
@@ -84,10 +91,7 @@
                           }
                         }
                       }
-                    ],
-                    "optionality": {
-                      "type": "Optional"
-                    }
+                    ]
                   }
                 ]
               }

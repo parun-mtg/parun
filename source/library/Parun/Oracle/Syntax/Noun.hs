@@ -84,9 +84,13 @@ phrase kind number =
             after f = kind == Permanent && hues f && Foldable.any Oracle.Filter.isDisjunction (filter (not . hues) (filter (Maybe.isNothing . rank) fs))
             (as, others) = List.partition (\f -> Maybe.isJust (rank f) && not (after f)) fs
             (qs, ns) = List.partition isQualifier others
+            -- "Nontoken attacking creature" and "attacking nontoken creature".
+            swapped = case List.sortOn rank as of
+              f : rest | f == Filter.IsAttacking Nothing, nontoken : others_ <- rest, nontoken == Filter.Not Filter.IsToken -> [nontoken : f : others_]
+              _ -> []
             orders ms rs =
               let (held, rest) = List.partition isHeld rs
-               in Monad.guard (coherent kind as ms rs) *> fmap ((,) (sorted as ms)) (ListUtils.nubOrd [rs, held <> rest, rest <> held])
+               in Monad.guard (coherent kind as ms rs) *> ((,) <$> (sorted as ms : fmap (\each -> (each, snd (sorted as ms))) swapped) <*> ListUtils.nubOrd [rs, held <> rest, rest <> held])
             -- "Creature that's a Wolf or a Werewolf", past another noun.
             (choices, plainly) = List.partition Oracle.Filter.isDisjunction ns
          in orders ns qs <> (Monad.guard (not (Foldable.null choices)) *> orders plainly (choices <> qs))

@@ -16,6 +16,7 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Time as Time
+import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Effect as Effect
@@ -64,7 +65,7 @@ each = SlotName.MkSlotName (Text.pack "creature")
 -- | "The number of +1/+1 counters on ~" (CR 701.10e): as many more.
 counters :: Grammar Effect
 counters =
-  let more kind ref slot = putting kind (Count.against slot (Quantity.ObjectCounters kind)) ref
+  let more kind ref slot = putting kind ((if slot == Target.selfSlot then id else Count.against slot) (Quantity.ObjectCounters kind)) ref
       make (kind, ref) = case ref of
         ObjectRef.InSlot slot -> more kind ref slot
         _ -> Effect.ForEach ForEach.MkForEach {ForEach.ref = ref, ForEach.members = LoopMembers.Every, ForEach.slot = each, ForEach.body = Seq.singleton (more kind (ObjectRef.InSlot each) each), ForEach.individually = False, ForEach.payGate = Nothing, ForEach.outcomes = Map.empty, ForEach.order = LoopOrder.Apnap}
