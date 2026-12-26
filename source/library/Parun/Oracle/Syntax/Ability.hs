@@ -15,6 +15,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Effect as Effect
@@ -29,12 +30,19 @@ import qualified Parun.Oracle.Syntax.Section as Section
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Syntax.Trigger as Trigger
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
+import qualified Parun.Types.AlternativeCost as AlternativeCost
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CastingPermission as CastingPermission
+import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
+import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostReduction as CostReduction
+import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Effect as Effect.Type
@@ -49,6 +57,7 @@ import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
@@ -92,8 +101,16 @@ data Ability
     Additional Cost.Additional
   | -- | What changes its own cost (CR 601.2f).
     Costing CostReduction.CostReduction
+  | -- | What it may be cast for rather than its mana cost (CR 118.9).
+    Alternative AlternativeCost.AlternativeCost
+  | -- | When alone it may be cast (CR 601.3).
+    Restricted [CastingRestriction.CastingRestriction]
+  | -- | From where or when else it may be cast (CR 601.3).
+    Permitted CastingPermission.CastingPermission
   | -- | It can be your commander (CR 903.3a).
     Commanding
+  | -- | Several, which one passage says.
+    Joined [Ability]
   | -- | A symbol and the abilities it qualifies, as printed.
     Section Section.Symbol [Ability]
   deriving (Eq, Ord, Show)
@@ -110,6 +127,7 @@ spread a = case a of
           Keywords ks -> Just (fmap Modification.GainKeyword ks, [])
           Activated y
             | symbol == Section.Solved -> Just ([], gated (\c -> [Activated y {ActivatedAbility.restrictions = ActivationRestriction.OnlyIf c : ActivatedAbility.restrictions y}]))
+            | symbol == Section.MaxSpeed -> Just ([], gated (\c -> [Activated y {ActivatedAbility.condition = Just c}]))
             | otherwise -> Just ([Modification.GainAbility (GrantedAbility.Activated y)], [])
           Triggered y
             | symbol == Section.Solved -> Just ([], gated (\c -> [Triggered y {TriggeredAbility.intervening = Just (Section.also c (TriggeredAbility.intervening y))}]))
@@ -120,6 +138,7 @@ spread a = case a of
                 gated (\c -> Monad.guard (not (Foldable.null (Static.changes y))) *> [Static mempty {Static.changes = fmap (\z -> z {StaticAbility.condition = Just (Section.also c (StaticAbility.condition z))}) (Static.changes y)}])
               )
           Entering y -> Just ([], gated (\c -> [Entering y {PrintedReplacement.condition = Just (Section.also c (PrintedReplacement.condition y))}]))
+          Joined ys -> fmap mconcat (traverse qualified ys)
           Replacing ys -> Just ([], gated (\c -> fmap (\y -> Entering y {PrintedReplacement.condition = Just (Section.also c (PrintedReplacement.condition y))}) ys))
           Rule y -> Just ([], gated (\c -> [Rule y {PlayerStaticAbility.condition = Just (Section.also c (PlayerStaticAbility.condition y))}]))
           _ -> Nothing
@@ -144,11 +163,35 @@ spread a = case a of
                       }
                 ]
             _ -> Nothing
+          Section.Keyworded k ->
+            let stamped x = case x of
+                  Activated y -> Activated y {ActivatedAbility.keyword = Just k}
+                  _ -> x
+                -- A card in a hand is what has forecast (CR 702.57a), where no
+                -- card data asks for it.
+                named = Monad.guard (k /= Keyword.Forecast) *> [Keywords [k]]
+             in fmap ((named <>) . fmap stamped . Foldable.concat) (traverse spread within)
           _ -> case (Section.events symbol, within) of
             (Nothing, _) -> alone
             (Just on, [Spell m]) -> Just (fmap (\e -> Triggered (Quotation.triggering e m)) on)
             _ -> Nothing
+  Joined as -> fmap Foldable.concat (traverse spread as)
   _ -> Just [a]
+
+-- | What an ability its own passage names is called, the name meaning nothing.
+itself :: AbilityName.AbilityName
+itself = AbilityName.MkAbilityName (Text.pack "ability")
+
+-- | An activated ability and what changes its cost, with its name changed.
+renamed :: (AbilityName.AbilityName -> AbilityName.AbilityName) -> Ability -> Ability
+renamed name a = case a of
+  Activated x -> Activated x {ActivatedAbility.name = fmap name (ActivatedAbility.name x)}
+  Rule r
+    | PlayerEffect.ModifyCost m <- PlayerStaticAbility.effect r,
+      CostSubject.Activations c <- CostModifier.subject m ->
+        Rule r {PlayerStaticAbility.effect = PlayerEffect.ModifyCost m {CostModifier.subject = CostSubject.Activations c {ActivationCriteria.whichAbility = fmap name (ActivationCriteria.whichAbility c)}}}
+  Joined as -> Joined (fmap (renamed name) as)
+  _ -> a
 
 -- | An ability with the box given beside each station symbol it opens with.
 boxedBy :: (Section.Symbol -> Maybe Section.Box) -> Ability -> Ability
@@ -170,6 +213,8 @@ section =
         Section.Bar {} -> Grammar.before "\n" paragraphs
         Section.Solving _ -> Grammar.exactly "" []
         Section.Solved -> Grammar.only unqualified
+        Section.MaxSpeed -> Grammar.only unqualified
+        Section.Keyworded _ -> Grammar.only activated
         Section.Chapters _ -> triggered
         Section.Visit -> triggered
       -- What a triggered ability of a permanent does, in whose cost no X is
@@ -193,18 +238,59 @@ unqualified =
       Grammar.exactly ("You may exert " <> Reference.self <> " as it attacks.") (Keywords [Keyword.Exert Exert.plain]),
       Grammar.embed Enchant (\a -> case a of Enchant t -> Just t; _ -> Nothing) (Grammar.before "Enchant " Reference.enchantable),
       Grammar.embed Triggered (\a -> case a of Triggered t -> Just t; _ -> Nothing) (Quotation.triggered Effect.modal),
-      Grammar.embed Activated (\a -> case a of Activated t -> Just t; _ -> Nothing) (Quotation.activated Effect.activated),
+      activated,
+      equipping,
       own (\a -> case a of Static x -> Just x; _ -> Nothing) Static Effect.statics,
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering Static.entering,
       own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Replacement.replacing Effect.instructing),
       own (\a -> case a of Defining p t -> Just (p, t); _ -> Nothing) (uncurry Defining) Static.characteristic,
       own (\a -> case a of Rule r -> Just r; _ -> Nothing) Rule (Grammar.choice [Static.governing, Replacement.unpreventable]),
+      own ruled ruling Casting.rules,
       Grammar.exactly (Reference.self <> " can't be countered.") (Uncounterable Nothing),
       Grammar.exactly (Reference.self <> " can be your commander.") Commanding,
       Grammar.embed Additional (\a -> case a of Additional c -> Just c; _ -> Nothing) (Grammar.after Cost.additional "."),
       Grammar.embed Costing (\a -> case a of Costing r -> Just r; _ -> Nothing) (Grammar.after Pricing.own "."),
+      own (\a -> case a of Alternative c -> Just c; _ -> Nothing) Alternative Casting.alternative,
+      own (\a -> case a of Restricted rs -> Just rs; _ -> Nothing) Restricted Casting.restricted,
+      own (\a -> case a of Permitted p -> Just p; _ -> Nothing) Permitted Casting.permitted,
       Grammar.embed Spell (\a -> case a of Spell m -> Just m; _ -> Nothing) Effect.modal
     ]
+
+-- | An activated ability, and what it says changes its cost.
+activated :: Grammar Ability
+activated =
+  let make (a, change) = case change of
+        Nothing -> Activated a
+        Just r -> Joined [Activated a {ActivatedAbility.name = Just itself}, Rule r]
+      match x = case x of
+        Activated a -> Just (a, Nothing)
+        Joined [Activated a, Rule r] -> Just (a {ActivatedAbility.name = Nothing}, Just r)
+        _ -> Nothing
+      pricing = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Pricing.activation (Pricing.named itself))]
+   in Grammar.embed make match (Quotation.activatedBeside pricing Effect.activated)
+
+-- | "Equip {4}. This ability costs {3} less to activate if you're the monarch."
+equipping :: Grammar Ability
+equipping =
+  let equips k = case k of
+        Keyword.Equip _ -> True
+        _ -> False
+   in Grammar.depending
+        (Grammar.after (Grammar.admitting (const equips) Syntax.Keyword.keyword) ".")
+        (\a -> case a of Joined [Keywords [k], Rule _] -> [k]; _ -> [])
+        (\k -> Grammar.embed (\r -> Joined [Keywords [k], Rule r]) (\a -> case a of Joined [_, Rule r] -> Just r; _ -> Nothing) (Pricing.activation (Pricing.given k)))
+
+-- | One rule for players or several, and back.
+ruling :: [PlayerStaticAbility.PlayerStaticAbility] -> Ability
+ruling rs = case rs of
+  [r] -> Rule r
+  _ -> Joined (fmap Rule rs)
+
+ruled :: Ability -> Maybe [PlayerStaticAbility.PlayerStaticAbility]
+ruled a = case a of
+  Rule r -> Just [r]
+  Joined as -> traverse (\x -> case x of Rule r -> Just r; _ -> Nothing) as
+  _ -> Nothing
 
 -- | A sentence that is a permanent's ability by itself.
 own :: (Ability -> Maybe a) -> (a -> Ability) -> Grammar a -> Grammar Ability

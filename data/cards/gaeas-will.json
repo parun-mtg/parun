@@ -41,19 +41,13 @@
                         "type": "UntilEndOfTurn"
                       },
                       "effect": {
-                        "type": "CastFrom",
+                        "type": "PlayLandsFrom",
                         "value": {
-                          "from": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "You"
-                            },
-                            "zone": "Graveyard"
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
                           },
-                          "matching": {
-                            "type": "And",
-                            "value": []
-                          }
+                          "zone": "Graveyard"
                         }
                       },
                       "players": {
@@ -71,13 +65,19 @@
                         "type": "UntilEndOfTurn"
                       },
                       "effect": {
-                        "type": "PlayLandsFrom",
+                        "type": "CastFrom",
                         "value": {
-                          "player": {
-                            "type": "Relative",
-                            "value": "You"
+                          "from": {
+                            "player": {
+                              "type": "Relative",
+                              "value": "You"
+                            },
+                            "zone": "Graveyard"
                           },
-                          "zone": "Graveyard"
+                          "matching": {
+                            "type": "And",
+                            "value": []
+                          }
                         }
                       },
                       "players": {

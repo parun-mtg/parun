@@ -23,6 +23,7 @@ import qualified Parun.Ingest.Meaning as Meaning
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Ability as Ability
+import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Section as Section
@@ -146,6 +147,8 @@ add f ability =
           | otherwise -> misplaced
         Ability.Activated a
           | ManaAbility.isManaAbility a && not (forgets (ActivatedAbility.modal a)) -> misplaced
+          -- Two abilities of one name would share what changes the cost of either.
+          | ActivatedAbility.name a == Just Ability.itself && Foldable.any ((== ActivatedAbility.name a) . ActivatedAbility.name) (Face.activatedAbilities f) -> misplaced
           | otherwise -> arming (ActivatedAbility.modal a) (\g x -> g {Face.activatedAbilities = Face.activatedAbilities g <> [a {ActivatedAbility.modal = x}]})
         Ability.Triggered t
           -- "When you do" is linked to the exert printed before it (CR 607.2h).
@@ -169,7 +172,12 @@ add f ability =
         Ability.Additional (Cost.Optional c) -> Right f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.optionalCosts = CastingCosts.optionalCosts (Face.castingCosts f) <> [c]}}
         -- It functions on the stack, whatever the spell is (CR 113.6d).
         Ability.Costing r -> Right f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.costReductions = CastingCosts.costReductions (Face.castingCosts f) <> [r]}}
+        Ability.Alternative c -> Right f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.alternativeCosts = CastingCosts.alternativeCosts (Face.castingCosts f) <> [c]}}
+        Ability.Restricted rs -> Right f {Face.castingRestrictions = Face.castingRestrictions f <> rs}
+        -- The face holds the delayed ability a permission names.
+        Ability.Permitted p -> Right f {Face.castingPermissions = Face.castingPermissions f <> [p], Face.delayedAbilities = Map.union (Casting.penalties p) (Face.delayedAbilities f)}
         Ability.Commanding -> Right f {Face.canBeYourCommander = True}
+        Ability.Joined _ -> maybe misplaced (Foldable.foldlM add f) (Ability.spread ability)
         Ability.Section _ _ -> maybe misplaced (Foldable.foldlM add f) (Ability.spread ability)
         Ability.Defining p t -> do
           -- One ability defining one box is written into both, as

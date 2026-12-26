@@ -54,6 +54,9 @@
       "keywords": [
         {
           "type": "Flying"
+        },
+        {
+          "type": "PowerUp"
         }
       ],
       "manaCost": [

@@ -36,6 +36,7 @@ import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Replacement as Replacement
 import qualified Parun.Oracle.Syntax.Ability as Ability
+import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
@@ -53,7 +54,6 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingCosts as CastingCosts
-import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Cost as Cost.Type
@@ -248,6 +248,7 @@ passagesBy named face =
           || Text.isInfixOf (Text.pack "rather than pay ~'s mana cost") t
           -- "During your turn, ~ costs {3} less to cast."
           || (Foldable.any (\opener -> Text.isPrefixOf (Text.pack opener) t) ["during ", "if "] && Text.isInfixOf (Text.pack ", ~ costs {") t)
+          || (Text.isPrefixOf (Text.pack "if ") t && Text.isInfixOf (Text.pack ", you may cast ~ ") t)
       spells = not (Set.disjoint (Set.fromList [CardType.Instant, CardType.Sorcery]) (TypeLine.types (Face.typeLine face)))
       (others, spell) = List.partition apart paragraphs
    in if spells then others <> filter (not . Text.null) [Text.unwords spell] else Foldable.concatMap cut (Section.sections paragraphs)
@@ -342,15 +343,22 @@ described named =
       -- each worded as one ability, and the face without them.
       (face, sectioned) =
         Foldable.foldl'
-          (\(f, found) x -> maybe (f, found) (\left -> (left, MkDescribed Section (show x) (headed (wording x)) : found)) (Ability.spread x >>= Foldable.foldlM lacking f))
+          (\(f, found) (passage, x) -> maybe (f, found) (\left -> (left, MkDescribed Section (show x) (headed (wording x) <> [bulleted passage]) : found)) (Ability.spread x >>= Maybe.listToMaybe . Maybe.mapMaybe (Foldable.foldlM lacking f) . calledBy f))
           (inlined, [])
-          (do (_, meanings) <- heard; x@(Ability.Section _ _) <- take 1 meanings; pure x)
+          -- The passage itself is a wording, as in 'passed'.
+          (do (passage, meanings) <- heard; x <- take 1 meanings; Monad.guard (several x); pure (passage, x))
+      several x = case x of
+        Ability.Section _ _ -> True
+        Ability.Joined _ -> True
+        _ -> False
+      -- The face's own names for its abilities, which no text says.
+      calledBy f as = as : fmap (\name -> fmap (Ability.renamed (const name)) as) (Maybe.mapMaybe ActivatedAbility.name (Face.activatedAbilities f))
       self = CardName.unwrap (Face.name face)
       host = attachedTo face
       context = (contextOf self host) {Target.types = Set.toList (TypeLine.types (Face.typeLine face))}
       -- A printed loyalty (CR 306.5a), defense (CR 310.4a) or vanguard modifier
       -- (CR 313.6, CR 313.7) is no Oracle text, as power is not.
-      rest = face {Face.loyalty = Nothing, Face.defense = Nothing, Face.canBeYourCommander = False, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.blockRequirements = [], Face.blockPermissions = [], Face.rulePermissions = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.castingRestrictions = [], Face.castingCosts = (Face.castingCosts face) {CastingCosts.costReductions = [], CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = []}}
+      rest = face {Face.loyalty = Nothing, Face.defense = Nothing, Face.canBeYourCommander = False, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.blockRequirements = [], Face.blockPermissions = [], Face.rulePermissions = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.castingCosts = (Face.castingCosts face) {CastingCosts.costReductions = [], CastingCosts.alternativeCosts = [], CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = []}}
       unread = rest /= Face.Oracle.bare (Face.name face) (Face.oracleText face) (Face.manaCost face) (Face.colorIndicator face) (Face.typeLine face) (Face.power face) (Face.toughness face) Map.empty
       -- Free for fathomless descent on a spell: printed (Terror Tide).
       spell = Monad.guard (Face.spell face /= Face.defaultSpell) *> [spellText]
@@ -479,7 +487,9 @@ described named =
         <> fmap (\c -> MkDescribed Static (show c) (worded (Ability.Additional c))) (additionalCosts face)
         <> grouped Spell (Face.spell face) spell
         <> each Activated (also (activated context context) (worded . Ability.Activated)) (Face.activatedAbilities face)
-        <> each CastingRestriction castingRestriction (Face.castingRestrictions face)
+        <> each CastingRestriction (headed . worded . Ability.Restricted) (filter (not . Foldable.null) [Face.castingRestrictions face])
+        <> each Static (headed . worded . Ability.Alternative) (CastingCosts.alternativeCosts (Face.castingCosts face))
+        <> each Static (headed . worded . Ability.Permitted) (Face.castingPermissions face)
         <> each Triggered (also (triggered context (Set.member CardType.Creature (TypeLine.types (Face.typeLine face)))) (worded . Ability.Triggered)) triggers
         <> each Triggered exerting linked
         <> each Keyword (filter (Text.isPrefixOf (Text.pack "You may ")) . worded . Ability.Keywords . pure) unlinked
@@ -570,14 +580,6 @@ countsAsNamed n =
 -- aura's or equipment's ability calls the object it is attached to.
 contextOf :: Text.Text -> [Text.Text] -> Target.Context
 contextOf self host = Target.MkContext self Map.empty (Keyword.keywordWord self) [Text.pack " "] Map.empty [] [] [] [] [] host self [] grantedText
-
--- | "Cast this spell only during the declare attackers step." (CR 601.3,
--- CR 507.1): any other restriction on casting is not spelled out here.
-castingRestriction :: CastingRestriction.CastingRestriction -> [Text.Text]
-castingRestriction r = case r of
-  CastingRestriction.DuringPhase (DuringPhase.MkDuringPhase (PhaseSelector.Step (Phase.Combat CombatStep.DeclareAttackers)) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))) ->
-    [Text.pack "Cast this spell only during the declare attackers step."]
-  _ -> []
 
 -- | An ability a permanent grants, as the quoted words give it: its own
 -- effect names the object granted it "this creature", where a cost names the

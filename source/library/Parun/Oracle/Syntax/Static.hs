@@ -64,6 +64,9 @@ import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorlessOption as ColorlessOption
+import qualified Parun.Types.CombatDamageAmount as CombatDamageAmount
+import qualified Parun.Types.CombatDamageObligation as CombatDamageObligation
+import qualified Parun.Types.CombatDamageOption as CombatDamageOption
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.CompanyCount as CompanyCount
 import qualified Parun.Types.Compares as Compares
@@ -400,7 +403,17 @@ statics quotation =
             Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) whole),
             Grammar.render = \scope s -> Foldable.concatMap (Grammar.render whole scope) (filter ((== Just s) . make) (matches s))
           }
-   in Grammar.choice [sentence, chained quotation, animated quotation, elective, everywhere quotation, inert, capped]
+   in Grammar.choice [sentence, chained quotation, animated quotation, elective, everywhere quotation, inert, capped, piercing]
+
+-- | "You may have ~ assign its combat damage as though it weren't blocked" (CR
+-- 510.1c).
+piercing :: Grammar Statics
+piercing =
+  let option = Modification.AssignCombatDamageAs CombatDamageObligation.Optional CombatDamageOption.AsThoughUnblocked
+   in Grammar.embed
+        (\who -> mempty {changes = [while who Nothing (NonEmpty.singleton option)]})
+        (\s -> case changes s of [a] -> Just (StaticAbility.affected a); _ -> Nothing)
+        (Grammar.before "you may have " (Grammar.after (subject Oracle.Filter.Singular) " assign its combat damage as though it weren't blocked"))
 
 -- | A gate before what it is of: "during your turn, ".
 opening :: Grammar Gate
@@ -655,6 +668,9 @@ part quotation number =
       (crews, saddles) = case number of
         Oracle.Filter.Singular -> ("crews", "saddles")
         Oracle.Filter.Plural -> ("crew", "saddle")
+      assigns = case number of
+        Oracle.Filter.Singular -> "assigns"
+        Oracle.Filter.Plural -> "assign"
       (attacks, blocks, stays, their, it) = case number of
         Oracle.Filter.Singular -> ("attacks", "blocks", "doesn't", "its controller's untap step", "it")
         Oracle.Filter.Plural -> ("attack", "block", "don't", "their controllers' untap steps", "they")
@@ -734,6 +750,8 @@ part quotation number =
           Grammar.only (Grammar.choice (Grammar.before gets (change resized) : fmap (\literal -> Grammar.heard (Grammar.before literal (change resized))) more)),
           Grammar.before has (changed (Grammar.choice [granted quotation, spared])),
           Grammar.only (Grammar.before is (change (becoming number))),
+          -- CR 510.1a.
+          Grammar.only (change (Grammar.exactly (assigns <> " combat damage equal to " <> whose <> " toughness rather than " <> whose <> " power") (Modification.AssignCombatDamage CombatDamageAmount.EqualToToughness))),
           Grammar.exactly "can't attack or block" [Right CantAttack, Right CantBlock],
           Grammar.exactly "can't attack or block alone" [Right CantAttackAlone, Right CantBlockAlone],
           Grammar.exactly (attacks <> " or " <> blocks <> " each combat if able") [Right MustAttack, Right MustBlock],
@@ -1026,6 +1044,12 @@ binding relation effect =
       PlayerStaticAbility.name = Nothing,
       PlayerStaticAbility.effect = effect
     }
+
+-- | Whom a rule for players binds, by how they are related to you.
+whomever :: PlayerStaticAbility.PlayerStaticAbility -> Maybe PlayerRelation.PlayerRelation
+whomever a = case PlayerStaticAbility.scope a of
+  PlayerScope.Related relation -> Just relation
+  _ -> Nothing
 
 -- | A rule for players (CR 604.1).
 governing :: Grammar PlayerStaticAbility.PlayerStaticAbility

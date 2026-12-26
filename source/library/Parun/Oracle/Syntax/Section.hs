@@ -3,7 +3,7 @@
 -- The symbols that qualify the abilities printed after them: a leveler's (CR
 -- 711.2), a Saga's chapters (CR 715.2), a Class's level bars (CR 717.2), a
 -- Case's (CR 720.3), a station card's (CR 722.2) and an Attraction's visit (CR
--- 702.159a).
+-- 702.159a), max speed (CR 702.178a) and a keyword of the ability after it.
 module Parun.Oracle.Syntax.Section where
 
 import qualified Control.Monad as Monad
@@ -67,6 +67,11 @@ data Symbol
     Chapters [Integer]
   | -- | "Visit --" (CR 702.159a).
     Visit
+  | -- | "Max speed --" (CR 702.178a).
+    MaxSpeed
+  | -- | "Boast --", or another keyword adding rules to the activated ability after
+    -- it (CR 702.57a, CR 702.142a, CR 702.177a, CR 702.193a).
+    Keyworded Keyword.Keyword
   deriving (Eq, Ord, Show)
 
 -- | A symbol's words, up to the abilities it qualifies.
@@ -82,6 +87,11 @@ symbol =
           Grammar.embed Solving (\s -> case s of Solving c -> Just c; _ -> Nothing) (Grammar.before "To solve \8212 " (Grammar.after Condition.resolving ".")),
           Grammar.exactly "Solved \8212 " Solved,
           Grammar.exactly "Visit \8212 " Visit,
+          Grammar.exactly "Max speed \8212 " MaxSpeed,
+          Grammar.exactly "Boast \8212 " (Keyworded Keyword.Boast),
+          Grammar.exactly "Exhaust \8212 " (Keyworded Keyword.Exhaust),
+          Grammar.exactly "Forecast \8212 " (Keyworded Keyword.Forecast),
+          Grammar.exactly "Power-up \8212 " (Keyworded Keyword.PowerUp),
           Grammar.embed Chapters (\s -> case s of Chapters ns -> Just ns; _ -> Nothing) (Grammar.after (Grammar.separated (Grammar.word ", ") numeral) " \8212 ")
         ]
 
@@ -119,9 +129,12 @@ gate s =
         Station n _ -> Just (atLeast charges n)
         Bar _ n -> Just (atLeast Quantity.ClassLevel n)
         Solved -> Just (atLeast (Quantity.HasDesignation Designation.Solved) 1)
+        -- CR 702.179e.
+        MaxSpeed -> Just (atLeast (Quantity.Speed (PlayerRef.Relative PlayerRelation.You)) 4)
         Solving _ -> Nothing
         Chapters _ -> Nothing
         Visit -> Nothing
+        Keyworded _ -> Nothing
 
 -- | Both conditions, as one list.
 also :: Condition.Type.Condition -> Maybe Condition.Type.Condition -> Condition.Type.Condition

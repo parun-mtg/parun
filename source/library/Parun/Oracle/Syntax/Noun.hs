@@ -216,15 +216,13 @@ adjectiveWords =
       ]
         <> fmap (\s -> (Oracle.Filter.supertype s, Filter.HasSupertype s)) [minBound .. maxBound]
         <> fmap (\s -> (non (Oracle.Filter.supertype s), Filter.Not (Filter.HasSupertype s))) [minBound .. maxBound]
+        <> [(Text.pack "nontoken", Filter.Not Filter.IsToken)]
         <> fmap (\c -> (Oracle.Filter.color c, Filter.HasColor c)) [minBound .. maxBound]
         -- CR 105.2.
         <> [(Text.pack "colorless", colorCount Comparison.Exactly 0), (Text.pack "multicolored", colorCount Comparison.AtLeast 2)]
         <> fmap (\t -> (non (Oracle.Filter.cardType Oracle.Filter.Singular t), Filter.Not (Filter.HasCardType t))) [minBound .. maxBound]
-        <> [ (Text.pack "nontoken", Filter.Not Filter.IsToken),
-             -- CR 301.5a, CR 700.9.
-             (Text.pack "equipped", Filter.HasAttached (Filter.HasSubtype Subtype.Equipment)),
-             (Text.pack "modified", Oracle.Filter.modifiedFilter)
-           ]
+        -- CR 301.5a, CR 700.9.
+        <> [(Text.pack "equipped", Filter.HasAttached (Filter.HasSubtype Subtype.Equipment)), (Text.pack "modified", Oracle.Filter.modifiedFilter)]
         <> fmap (\s -> (Text.pack "non-" <> Subtype.subtypeWord s, Filter.Not (Filter.HasSubtype s))) [minBound .. maxBound]
         <> fmap (\c -> (non (Oracle.Filter.color c), Filter.Not (Filter.HasColor c))) [minBound .. maxBound]
 
@@ -366,7 +364,7 @@ nouns kind number =
             [ Grammar.admitting (const (const (kind /= Source))) (Grammar.exactly (Text.unpack (Text.pack "permanent " <> counted)) (if kind == Spell then permanentSpell else permanentCard)),
               -- Spells a rule is about are "artifact and enchantment spells"
               -- (Aura of Silence).
-              Grammar.after (disjunction (Grammar.listedBy (case (kind, number) of (Spell, Oracle.Filter.Plural) -> ["and", "or"]; (_, Oracle.Filter.Singular) -> ["or", "and/or"]; _ -> ["or", "and", "and/or"]) singular)) (" " <> plain),
+              Grammar.after (disjunction (Grammar.listedBy (case (kind, number) of (Spell, Oracle.Filter.Plural) -> ["and", "or", "and/or"]; (_, Oracle.Filter.Singular) -> ["or", "and/or"]; _ -> ["or", "and", "and/or"]) singular)) (" " <> plain),
               Grammar.after leading plain
             ]
 
@@ -436,6 +434,7 @@ qualifiers kind number =
           Grammar.before " with " (Grammar.embed Filter.HasKeyword (\f -> case f of Filter.HasKeyword k -> Just k; _ -> Nothing) keyword),
           Grammar.before " without " (Grammar.embed (Filter.Not . Filter.HasKeyword) (\f -> case f of Filter.Not (Filter.HasKeyword k) -> Just k; _ -> Nothing) keyword),
           Grammar.before " with " measured,
+          Grammar.exactly (case number of Oracle.Filter.Singular -> " with toughness greater than its power"; Oracle.Filter.Plural -> " with toughness greater than their power") (Filter.Measures (Measures.MkMeasures Measure.Toughness Comparison.GreaterThan (Operand.Own Measure.Power))),
           Grammar.exactly " with no abilities" (Filter.Not (Filter.HasAbility Nothing)),
           Grammar.exactly (case number of Oracle.Filter.Singular -> " with a mana ability"; Oracle.Filter.Plural -> " with mana abilities") (Filter.HasAbility (Just AbilityTrait.IsManaAbility)),
           Grammar.exactly (case number of Oracle.Filter.Singular -> " that's not historic"; Oracle.Filter.Plural -> " that aren't historic") (Filter.Not Oracle.Filter.historicFilter),

@@ -13,7 +13,10 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Parun.Codec.ActivatedAbility as Codec.ActivatedAbility
+import qualified Parun.Codec.AlternativeCost as Codec.AlternativeCost
 import qualified Parun.Codec.Card as Codec.Card
+import qualified Parun.Codec.CastingPermission as Codec.CastingPermission
+import qualified Parun.Codec.CastingRestriction as Codec.CastingRestriction
 import qualified Parun.Codec.Cost as Codec.Cost
 import qualified Parun.Codec.CostComponent as Codec.CostComponent
 import qualified Parun.Codec.CostReduction as Codec.CostReduction
@@ -41,6 +44,7 @@ import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.Keyword as Keyword
@@ -83,12 +87,13 @@ said a =
         Ability.Keywords ks -> Value.array (List.sortOn written (fmap (Codec.encode Codec.Keyword.codec) ks))
         Ability.Enchant slot -> Codec.encode Codec.TargetSlot.codec slot
         Ability.Spell m -> Codec.encode (Codec.Modal.codec Codec.Card.codec granted) m
-        Ability.Activated x -> Codec.encode (Codec.ActivatedAbility.codec Codec.Card.codec granted) x
+        Ability.Activated x -> Codec.encode (Codec.ActivatedAbility.codec Codec.Card.codec granted) x {ActivatedAbility.name = fmap (const Ability.itself) (ActivatedAbility.name x)}
         Ability.Triggered x -> Codec.encode (Codec.TriggeredAbility.codec Codec.Card.codec granted) x
         Ability.Static x -> Value.string (show (partsOf x))
         Ability.Entering x -> replacement x
         Ability.Replacing xs -> Value.array (fmap replacement xs)
         Ability.Defining p t -> Value.array (fmap (maybe (Value.string "") (Codec.encode Codec.Quantity.codec)) [p, t])
+        Ability.Rule _ | Ability.Rule x <- Ability.renamed (const Ability.itself) a -> Codec.encode Codec.PlayerStaticAbility.codec x
         Ability.Rule x -> Codec.encode Codec.PlayerStaticAbility.codec x
         -- The options of a choice are in no order that means anything.
         Ability.Additional (Cost.Paid cs) -> Value.array (fmap (Codec.encode (Codec.CostComponent.codec Codec.Keyword.codec)) cs)
@@ -96,7 +101,11 @@ said a =
         Ability.Additional (Cost.Optional c) -> Codec.encode Codec.OptionalCost.codec c
         -- The slot is the spell's, which this ability does not hold.
         Ability.Costing r -> renamed (foldMap (\slot -> [(Text.unpack (SlotName.unwrap slot), "target")]) (Pricing.counted r)) (Codec.encode Codec.CostReduction.codec r)
+        Ability.Alternative c -> Codec.encode Codec.AlternativeCost.codec c
+        Ability.Restricted rs -> Value.array (List.sortOn written (fmap (Codec.encode Codec.CastingRestriction.codec) rs))
+        Ability.Permitted p -> Codec.encode Codec.CastingPermission.codec p
         Ability.Commanding -> Value.string "commander"
+        Ability.Joined _ -> Value.array (fmap said (Foldable.concat (Ability.spread a)))
         Ability.Section _ _ -> Value.array (fmap said (Foldable.concat (Ability.spread a)))
         Ability.Uncounterable x -> Codec.encode Codec.Counterability.codec (Counterability.CantBeCountered x)
 
@@ -161,7 +170,7 @@ slotted value =
       every = within value
       slotOf v = do
         t <- tagOf v
-        Monad.guard (Foldable.elem t ["LookAt", "Reveal", "MoveToZone", "Create", "CreateCopy"])
+        Monad.guard (Foldable.elem t ["LookAt", "Reveal", "MoveToZone", "Create", "CreateCopy", "OfferCast"])
         slot <- fields v >>= lookup "value" >>= fields >>= lookup "slot"
         Monad.guard (Foldable.notElem slot (fmap (Value.string . Text.unpack . SlotName.unwrap) [Target.selfSlot, Target.becameSlot, Target.youSlot, Target.xSlot]))
         Just (t, slot)

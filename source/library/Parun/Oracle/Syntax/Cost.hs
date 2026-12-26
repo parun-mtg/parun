@@ -183,6 +183,13 @@ loyalty =
             Grammar.exactly "\8722X" (CostComponent.RemoveLoyaltyFromThis (CostAmount.Announced Target.xSlot))
           ]
 
+-- | Whether a cost is a loyalty symbol's (CR 606.4).
+isLoyalty :: Component -> Bool
+isLoyalty c = case c of
+  CostComponent.AddLoyaltyToThis _ -> True
+  CostComponent.RemoveLoyaltyFromThis _ -> True
+  _ -> False
+
 -- | A cost's words partway through a sentence.
 lowered :: Grammar a -> Grammar a
 lowered g = g {Grammar.render = \s c -> fmap (\(t, after) -> (Text.toLower (Text.take 1 t) <> Text.drop 1 t, after)) (Grammar.render g s c)}
@@ -478,6 +485,7 @@ component =
             Grammar.embed (discarding CardSelection.ByChoice) discarded (Grammar.before "Discard " (numbered Noun.Card "")),
             Grammar.embed (discarding CardSelection.AtRandom) discarded (Grammar.before "Discard " (numbered Noun.Card " at random")),
             Grammar.exactly ("Discard " <> Reference.self) (CostComponent.DiscardThis DiscardCause.Ordinary),
+            Grammar.exactly ("Reveal " <> Reference.self <> " from your hand") CostComponent.RevealThis,
             Grammar.exactly "Discard your hand" everything,
             Grammar.exactly ("Exert " <> Reference.self) CostComponent.ExertThis,
             Grammar.partial (Just . sacrifice) sacrificed (Grammar.before "Sacrifice " (Grammar.choice [numbered Noun.Permanent "", Grammar.heard (Grammar.after one " of their choice")])),

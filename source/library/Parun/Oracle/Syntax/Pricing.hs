@@ -25,6 +25,7 @@ import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Types.AbilityKind as AbilityKind
+import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.Arithmetic as Arithmetic
@@ -39,6 +40,7 @@ import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.CountedAgainst as CountedAgainst
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.ManaCost as ManaCost
@@ -147,21 +149,84 @@ own =
             swapped (Grammar.both each (Grammar.exactly "" Always))
           ]
 
+-- | The ability of that name.
+named :: AbilityName.AbilityName -> ActivationCriteria.ActivationCriteria Keyword.Keyword
+named name = anything {ActivationCriteria.whichAbility = Just name}
+
+-- | The ability that keyword gives the source (CR 702.6a).
+given :: Keyword.Keyword -> ActivationCriteria.ActivationCriteria Keyword.Keyword
+given k = anything {ActivationCriteria.grantedBy = Just (KeywordDesignator.OfKeyword k), ActivationCriteria.thisAbility = True}
+
+-- | Any ability.
+anything :: ActivationCriteria.ActivationCriteria Keyword.Keyword
+anything = ActivationCriteria.MkActivationCriteria {ActivationCriteria.grantedBy = Nothing, ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Nothing, ActivationCriteria.whichAbility = Nothing, ActivationCriteria.whichCost = ProhibitedCost.EveryCost, ActivationCriteria.thisAbility = False}
+
+-- | " This ability costs {1} less to activate for each artifact you control.",
+-- said of the abilities these criteria take in (CR 602.2b).
+activation :: ActivationCriteria.ActivationCriteria Keyword.Keyword -> Grammar PlayerStaticAbility.PlayerStaticAbility
+activation criteria =
+  let make (((k, d), q), gate) =
+        PlayerStaticAbility.MkPlayerStaticAbility
+          { PlayerStaticAbility.scope = PlayerScope.Related PlayerRelation.You,
+            PlayerStaticAbility.condition = case gate of While c -> Just c; _ -> Nothing,
+            PlayerStaticAbility.functionsFrom = Set.empty,
+            PlayerStaticAbility.name = Nothing,
+            PlayerStaticAbility.effect =
+              PlayerEffect.ModifyCost
+                CostModifier.MkCostModifier
+                  { CostModifier.subject = CostSubject.Activations criteria,
+                    CostModifier.matching = Filter.IsSource,
+                    CostModifier.whichTargets = case gate of Targeting f -> Just f; _ -> Nothing,
+                    CostModifier.leastTargets = 1,
+                    CostModifier.perTarget = Nothing,
+                    CostModifier.perEach = q,
+                    CostModifier.countedAgainst = CountedAgainst.ChangeSource,
+                    CostModifier.onlyNth = Nothing,
+                    CostModifier.change = case d of
+                      CostDirection.Less -> CostChange.Reduce AppliedReduction.MkAppliedReduction {AppliedReduction.amount = k, AppliedReduction.atLeast = 0, AppliedReduction.reducesOnly = Nothing}
+                      CostDirection.More -> CostChange.Increase k
+                      -- 'direction' reads no words as this.
+                      CostDirection.InsteadOfTax -> CostChange.Increase k
+                  }
+          }
+      match a = case PlayerStaticAbility.effect a of
+        PlayerEffect.ModifyCost m ->
+          let changed = case CostModifier.change m of
+                CostChange.Reduce r -> Just (AppliedReduction.amount r, CostDirection.Less)
+                CostChange.Increase k -> Just (k, CostDirection.More)
+                _ -> Nothing
+              gate = case (PlayerStaticAbility.condition a, CostModifier.whichTargets m) of
+                (Just c, _) -> While c
+                (_, Just f) -> Targeting f
+                _ -> Always
+           in fmap (\x -> ((x, CostModifier.perEach m), gate)) changed
+        _ -> Nothing
+      while = Grammar.embed While (\g -> case g of While c -> Just c; _ -> Nothing)
+      gated =
+        Grammar.choice
+          [ Grammar.exactly "" Always,
+            while (Grammar.before " " turns),
+            while (Grammar.before " if " Condition.condition),
+            Grammar.embed Targeting (\g -> case g of Targeting f -> Just f; _ -> Nothing) (Grammar.before " if it targets " (Cost.articled Noun.Permanent))
+          ]
+      varying ((_, q), gate) = gate /= Always || Maybe.isJust q
+   in Grammar.embed make match (Grammar.before " This ability costs " (Grammar.after (Grammar.admitting (const varying) (Grammar.both (repeated " to activate") gated)) "."))
+
 -- | "Target beyond the first": how many the spell has in its one slot, less one.
 -- A slot's name is card data's own, and the next to be given is the one its
 -- instructions take.
 pastFirst :: Grammar Quantity.Quantity
 pastFirst =
   let less slot = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.BoundCount slot) (Quantity.Literal (-1))))
-      named = Grammar.word "target beyond the first"
+      said = Grammar.word "target beyond the first"
    in Grammar.MkGrammar
-        { Grammar.opens = Grammar.opens named,
+        { Grammar.opens = Grammar.opens said,
           Grammar.parse = \s t -> do
-            ((), after, rest) <- Grammar.parse named s t
+            ((), after, rest) <- Grammar.parse said s t
             slot <- Attempt.each (take 1 (Scope.supply s))
             pure (less slot, after, rest),
           Grammar.render = \s q -> case q of
-            Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.BoundCount slot) _)) | q == less slot -> Grammar.render named s ()
+            Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.BoundCount slot) _)) | q == less slot -> Grammar.render said s ()
             _ -> []
         }
 
@@ -343,11 +408,10 @@ targetable = Grammar.choice [Grammar.exactly Reference.self Filter.IsSource, lyi
 -- you activate that target ~", "activated abilities of creatures you control".
 abilities :: Grammar (Priced, (CostChange.CostChange, Maybe Quantity.Quantity))
 abilities =
-  let criteria = ActivationCriteria.MkActivationCriteria {ActivationCriteria.grantedBy = Nothing, ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Nothing, ActivationCriteria.whichAbility = Nothing, ActivationCriteria.whichCost = ProhibitedCost.EveryCost, ActivationCriteria.thisAbility = False}
-      every = plainly (CostSubject.Activations criteria)
-      nonmana = criteria {ActivationCriteria.whichKind = Just AbilityKind.NonManaAbility}
+  let every = plainly (CostSubject.Activations anything)
+      nonmana = anything {ActivationCriteria.whichKind = Just AbilityKind.NonManaAbility}
       families = [("equip", KeywordFamily.Equip), ("cycling", KeywordFamily.Cycling), ("ninjutsu", KeywordFamily.Ninjutsu)]
-      ofFamily k = every {subject = CostSubject.Activations criteria {ActivationCriteria.grantedBy = Just (KeywordDesignator.OfFamily k)}, payer = PlayerRelation.You}
+      ofFamily k = every {subject = CostSubject.Activations anything {ActivationCriteria.grantedBy = Just (KeywordDesignator.OfFamily k)}, payer = PlayerRelation.You}
       keyworded =
         Grammar.embed
           (\(k, ts) -> (ofFamily k) {targets = ts})

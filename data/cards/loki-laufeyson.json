@@ -166,6 +166,11 @@
           }
         }
       },
+      "keywords": [
+        {
+          "type": "PowerUp"
+        }
+      ],
       "manaCost": [
         {
           "type": "Generic",

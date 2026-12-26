@@ -190,6 +190,8 @@ conditionOver ofSource sourceStatus =
           wasCast "" Nothing,
           wasCast " from your hand" (Just Zone.Hand),
           Grammar.exactly "you control your commander" commanding,
+          -- CR 903.3: whoever's.
+          Grammar.exactly "you control a commander" (compares (Quantity.Count (permanents (Filter.And [Filter.IsCommander, held PlayerRelation.You]))) Comparison.AtLeast 1),
           -- CR 701.37b.
           Grammar.partial (const (Just monstrous)) (\c -> Monad.guard (c == monstrous) *> Just Target.selfSlot) (Grammar.after Reference.source " is monstrous"),
           reaching total (Grammar.before "creatures you control have total power " (Grammar.after Grammar.digits " or greater")),
@@ -227,6 +229,10 @@ conditionOver ofSource sourceStatus =
           life (Grammar.before "your life total is " (Grammar.after Grammar.digits " or less")),
           life (Grammar.before "you have " (Grammar.after Grammar.digits " or less life")),
           holding permanents (besides (Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You)) (Grammar.after (one Noun.Permanent) " is attacking you")),
+          holding permanents (besides (Filter.IsAttacking Nothing) (Grammar.after (one Noun.Permanent) " is attacking")),
+          holding permanents (besides (Filter.IsAttacking Nothing) (Grammar.after (many Noun.Permanent) " are attacking")),
+          holding casts (controlling PlayerRelation.Opponent (Grammar.before "an opponent cast " (Grammar.after (one Noun.Spell) " this turn"))),
+          some "an opponent gained life this turn" (Quantity.LifeChanged (LifeTally.MkLifeTally (PlayerRef.Relative PlayerRelation.Opponent) LifeDirection.Gained WhichTurn.ThisTurn)),
           Grammar.before "at least " castFor,
           Grammar.partial (const (Just fought)) (\c -> Monad.guard (c == fought) *> Just Target.selfSlot) (Grammar.after Reference.source " attacked or blocked this combat"),
           Grammar.partial (Just . snd) (\c -> Just (Target.selfSlot, c)) (Grammar.both (Grammar.after (Reference.possessed Reference.source) " ") statistic),

@@ -84,6 +84,9 @@
           "value": {
             "power": 2
           }
+        },
+        {
+          "type": "Exhaust"
         }
       ],
       "manaCost": [
