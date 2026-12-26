@@ -99,24 +99,6 @@
                   {
                     "effects": [
                       {
-                        "type": "BindAmount",
-                        "value": {
-                          "quantity": {
-                            "type": "AgainstSlot",
-                            "value": {
-                              "quantity": {
-                                "type": "ObjectCounters",
-                                "value": {
-                                  "type": "Loyalty"
-                                }
-                              },
-                              "slot": "self"
-                            }
-                          },
-                          "slot": "loyalty"
-                        }
-                      },
-                      {
                         "type": "ModifyTarget",
                         "value": {
                           "duration": {
@@ -183,12 +165,16 @@
                             "type": "SetBasePowerToughness",
                             "value": {
                               "power": {
-                                "type": "InSlot",
-                                "value": "loyalty"
+                                "type": "ObjectCounters",
+                                "value": {
+                                  "type": "Loyalty"
+                                }
                               },
                               "toughness": {
-                                "type": "InSlot",
-                                "value": "loyalty"
+                                "type": "ObjectCounters",
+                                "value": {
+                                  "type": "Loyalty"
+                                }
                               }
                             }
                           },

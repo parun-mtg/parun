@@ -49,27 +49,9 @@
                   {
                     "effects": [
                       {
-                        "type": "ForEach",
+                        "type": "BindObjects",
                         "value": {
-                          "body": [
-                            {
-                              "type": "GainControl",
-                              "value": {
-                                "duration": {
-                                  "type": "Indefinite"
-                                },
-                                "ref": {
-                                  "type": "InSlot",
-                                  "value": "permanent"
-                                },
-                                "to": {
-                                  "type": "InSlot",
-                                  "value": "target"
-                                }
-                              }
-                            }
-                          ],
-                          "ref": {
+                          "objects": {
                             "type": "EachMatching",
                             "value": {
                               "type": "And",
@@ -90,7 +72,23 @@
                               ]
                             }
                           },
-                          "slot": "permanent"
+                          "slot": "those"
+                        }
+                      },
+                      {
+                        "type": "GainControl",
+                        "value": {
+                          "duration": {
+                            "type": "Indefinite"
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "those"
+                          },
+                          "to": {
+                            "type": "InSlot",
+                            "value": "target"
+                          }
                         }
                       }
                     ]

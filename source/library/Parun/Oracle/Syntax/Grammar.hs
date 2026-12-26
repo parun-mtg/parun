@@ -298,6 +298,11 @@ chunked = chunkedAt (\as -> reverse [1 .. Foldable.length as])
 sentenced :: Grammar s () -> Grammar s [a] -> Grammar s [a]
 sentenced = chunkedAt (\as -> [1 .. Foldable.length as])
 
+-- | The lengths after which a list ends or is cut between two neighbours that may
+-- be apart.
+between :: (a -> a -> Bool) -> [a] -> [Int]
+between may as = fmap fst (filter snd (zip [1 ..] (zipWith may as (drop 1 as) <> fmap (const True) (take 1 as))))
+
 -- | 'chunked', given how long the first chunk of a list may be, in order of
 -- preference.
 chunkedAt :: ([a] -> [Int]) -> Grammar s () -> Grammar s [a] -> Grammar s [a]

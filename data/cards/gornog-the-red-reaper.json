@@ -51,15 +51,11 @@
               "type": "And",
               "value": [
                 {
-                  "type": "HasCardType",
-                  "value": "Creature"
+                  "type": "IsAttacking"
                 },
                 {
                   "type": "HasSubtype",
                   "value": "Warrior"
-                },
-                {
-                  "type": "IsAttacking"
                 },
                 {
                   "type": "HeldBy",
@@ -84,10 +80,6 @@
                     "filter": {
                       "type": "And",
                       "value": [
-                        {
-                          "type": "HasCardType",
-                          "value": "Creature"
-                        },
                         {
                           "type": "HasSubtype",
                           "value": "Coward"

@@ -58,6 +58,10 @@
                             {
                               "type": "HasSubtype",
                               "value": "Chandra"
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Planeswalker"
                             }
                           ]
                         },

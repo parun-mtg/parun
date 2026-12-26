@@ -86,12 +86,10 @@
                             "type": "UntilEndOfTurn"
                           },
                           "modification": {
-                            "type": "Colors",
+                            "type": "CreatureSubtype",
                             "value": {
-                              "colors": [
-                                "Blue"
-                              ],
-                              "mode": "Replace"
+                              "mode": "InAddition",
+                              "subtype": "Crab"
                             }
                           },
                           "ref": {
@@ -107,10 +105,12 @@
                             "type": "UntilEndOfTurn"
                           },
                           "modification": {
-                            "type": "CreatureSubtype",
+                            "type": "Colors",
                             "value": {
-                              "mode": "InAddition",
-                              "subtype": "Crab"
+                              "colors": [
+                                "Blue"
+                              ],
+                              "mode": "Replace"
                             }
                           },
                           "ref": {
@@ -146,16 +146,16 @@
                       "type": "And",
                       "value": [
                         {
+                          "type": "Not",
+                          "value": {
+                            "type": "IsSource"
+                          }
+                        },
+                        {
                           "type": "HeldBy",
                           "value": {
                             "holder": "Controller",
                             "relation": "You"
-                          }
-                        },
-                        {
-                          "type": "Not",
-                          "value": {
-                            "type": "IsSource"
                           }
                         }
                       ]

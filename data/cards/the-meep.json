@@ -59,83 +59,6 @@
                   {
                     "effects": [
                       {
-                        "type": "Sacrifice",
-                        "value": {
-                          "permanents": "sacrificed",
-                          "ref": {
-                            "type": "ChosenPermanents",
-                            "value": {
-                              "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
-                                  {
-                                    "type": "HeldBy",
-                                    "value": {
-                                      "holder": "Controller",
-                                      "relation": "You"
-                                    }
-                                  },
-                                  {
-                                    "type": "Not",
-                                    "value": {
-                                      "type": "IsSource"
-                                    }
-                                  }
-                                ]
-                              }
-                            }
-                          },
-                          "sacrificer": "PermanentController"
-                        }
-                      }
-                    ],
-                    "optionality": {
-                      "type": "Optional"
-                    }
-                  },
-                  {
-                    "effects": [
-                      {
-                        "type": "BindAmount",
-                        "value": {
-                          "quantity": {
-                            "type": "Count",
-                            "value": {
-                              "aggregation": {
-                                "type": "Total",
-                                "value": {
-                                  "type": "Measure",
-                                  "value": "ManaValue"
-                                }
-                              },
-                              "filter": {
-                                "type": "And",
-                                "value": []
-                              },
-                              "scope": {
-                                "type": "OverBound",
-                                "value": "sacrificed"
-                              }
-                            }
-                          },
-                          "slot": "x"
-                        }
-                      }
-                    ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
-                    }
-                  },
-                  {
-                    "effects": [
-                      {
                         "type": "ModifyTarget",
                         "value": {
                           "duration": {
@@ -145,12 +68,24 @@
                             "type": "SetBasePowerToughness",
                             "value": {
                               "power": {
-                                "type": "InSlot",
-                                "value": "x"
+                                "type": "AgainstSlot",
+                                "value": {
+                                  "quantity": {
+                                    "type": "Measure",
+                                    "value": "ManaValue"
+                                  },
+                                  "slot": "thatSacrificedPermanent"
+                                }
                               },
                               "toughness": {
-                                "type": "InSlot",
-                                "value": "x"
+                                "type": "AgainstSlot",
+                                "value": {
+                                  "quantity": {
+                                    "type": "Measure",
+                                    "value": "ManaValue"
+                                  },
+                                  "slot": "thatSacrificedPermanent"
+                                }
                               }
                             }
                           },
@@ -176,11 +111,41 @@
                         }
                       }
                     ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
+                    "payGate": {
+                      "branch": "IfPaid",
+                      "cost": {
+                        "components": [
+                          {
+                            "type": "Sacrifice",
+                            "value": {
+                              "count": {
+                                "type": "Fixed",
+                                "value": 1
+                              },
+                              "whichPermanents": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "IsSource"
+                                    }
+                                  },
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ],
+                        "mana": []
+                      },
+                      "payer": {
+                        "type": "InSlot",
+                        "value": "you"
+                      }
                     }
                   }
                 ]

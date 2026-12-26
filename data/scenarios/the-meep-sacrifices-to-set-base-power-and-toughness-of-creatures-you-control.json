@@ -117,7 +117,10 @@
     },
     {
       "do": {
-        "ChooseOptional": "Exercises"
+        "Answer": {
+          "prompt": "ChooseToPay",
+          "with": "Pays"
+        }
       },
       "player": "alice",
       "step": "DeclareAttackers",
@@ -126,8 +129,10 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChoosePermanent",
-          "with": "$giant"
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "$giant"
+          ]
         }
       },
       "player": "alice",

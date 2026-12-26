@@ -24,6 +24,24 @@
                             "type": "UntilEndOfTurn"
                           },
                           "modification": {
+                            "type": "AddSupertype",
+                            "value": "Legendary"
+                          },
+                          "ref": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "IsHostOfSource"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
+                          "modification": {
                             "type": "CardType",
                             "value": {
                               "cardType": "Creature",
@@ -77,24 +95,6 @@
                                 "value": 12
                               }
                             }
-                          },
-                          "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "IsHostOfSource"
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "type": "ModifyTarget",
-                        "value": {
-                          "duration": {
-                            "type": "UntilEndOfTurn"
-                          },
-                          "modification": {
-                            "type": "AddSupertype",
-                            "value": "Legendary"
                           },
                           "ref": {
                             "type": "EachMatching",

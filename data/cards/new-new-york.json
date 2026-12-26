@@ -46,15 +46,15 @@
                               "type": "And",
                               "value": [
                                 {
-                                  "type": "HasCardType",
-                                  "value": "Artifact"
-                                },
-                                {
                                   "type": "Not",
                                   "value": {
                                     "type": "HasCardType",
                                     "value": "Creature"
                                   }
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Artifact"
                                 },
                                 {
                                   "type": "HeldBy",
@@ -93,15 +93,15 @@
                               "type": "And",
                               "value": [
                                 {
-                                  "type": "HasCardType",
-                                  "value": "Artifact"
-                                },
-                                {
                                   "type": "Not",
                                   "value": {
                                     "type": "HasCardType",
                                     "value": "Creature"
                                   }
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Artifact"
                                 },
                                 {
                                   "type": "HeldBy",
@@ -133,15 +133,15 @@
                               "type": "And",
                               "value": [
                                 {
-                                  "type": "HasCardType",
-                                  "value": "Artifact"
-                                },
-                                {
                                   "type": "Not",
                                   "value": {
                                     "type": "HasCardType",
                                     "value": "Creature"
                                   }
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Artifact"
                                 },
                                 {
                                   "type": "HeldBy",
@@ -173,15 +173,15 @@
                               "type": "And",
                               "value": [
                                 {
-                                  "type": "HasCardType",
-                                  "value": "Artifact"
-                                },
-                                {
                                   "type": "Not",
                                   "value": {
                                     "type": "HasCardType",
                                     "value": "Creature"
                                   }
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Artifact"
                                 },
                                 {
                                   "type": "HeldBy",
@@ -216,15 +216,15 @@
                               "type": "And",
                               "value": [
                                 {
-                                  "type": "HasCardType",
-                                  "value": "Artifact"
-                                },
-                                {
                                   "type": "Not",
                                   "value": {
                                     "type": "HasCardType",
                                     "value": "Creature"
                                   }
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Artifact"
                                 },
                                 {
                                   "type": "HeldBy",

@@ -52,10 +52,10 @@ ordinal :: Integer -> [Text.Text]
 ordinal n = fmap (\(_, word) -> Text.pack word) (filter (\(i, _) -> i == n) (zip [1 ..] ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"]))
 
 -- | The indefinite article before a word, as it is said: "a +1/+1 counter",
--- "an indestructible counter", "an 8/8 token".
+-- "an indestructible counter", "an 8/8 token", "an X/X creature".
 article :: Text.Text -> Text.Text
 article word =
-  let spoken = ["a", "e", "i", "o", "u", "8", "11", "18"]
+  let spoken = ["a", "e", "i", "o", "u", "8", "11", "18", "x/"]
    in Text.pack (if Foldable.any (\v -> Text.isPrefixOf (Text.pack v) (Text.toLower word)) spoken then "an" else "a")
 
 -- | The text with its first letter in upper case.
