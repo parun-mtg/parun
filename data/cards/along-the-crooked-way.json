@@ -142,19 +142,8 @@
               "card": {
                 "type": "Matching",
                 "value": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
-                      "type": "Not",
-                      "value": {
-                        "type": "IsToken"
-                      }
-                    }
-                  ]
+                  "type": "HasCardType",
+                  "value": "Creature"
                 }
               },
               "from": "Graveyard",

@@ -112,6 +112,7 @@ import qualified Parun.Types.RuleWaiver as RuleWaiver
 import qualified Parun.Types.ShownCards as ShownCards
 import qualified Parun.Types.Shows as Shows
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
@@ -824,7 +825,19 @@ sparing =
 -- | The permanents a sentence is about (CR 611.3a).
 subject :: Oracle.Filter.Number -> Grammar Affected.Affected
 subject number =
-  let matching = Grammar.embed Affected.Matching (\a -> case a of Affected.Matching f -> Just f; _ -> Nothing)
+  let -- What the enchanted player controls has an affected of its own.
+      theirs = Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Enchanted)
+      whichever f
+        | Foldable.elem theirs (Noun.conjuncts f) = Affected.AttachedPlayerControls (Noun.conjunction (List.delete theirs (Noun.conjuncts f)))
+        | otherwise = Affected.Matching f
+      matching =
+        Grammar.embed
+          whichever
+          ( \a -> case a of
+              Affected.Matching f -> Just f
+              Affected.AttachedPlayerControls f -> Just (Noun.conjunction (Noun.conjuncts f <> [theirs]))
+              _ -> Nothing
+          )
       itself :: Grammar SlotName.SlotName -> Grammar Noun.Conjunct
       itself = Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just Filter.IsSource) (\f -> Monad.guard (f == Filter.IsSource) *> Just Target.selfSlot)
       each :: Grammar ObjectRef.ObjectRef -> Grammar Noun.Conjunct
