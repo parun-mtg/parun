@@ -39,20 +39,21 @@
                       "slot": "returned",
                       "zone": "Battlefield"
                     }
-                  },
-                  {
-                    "type": "PutCounters",
-                    "value": {
-                      "kind": {
-                        "type": "PlusOnePlusOne"
-                      },
-                      "quantity": {
-                        "type": "Literal",
-                        "value": 2
-                      },
-                      "ref": {
-                        "type": "EachMatching",
-                        "value": {
+                  }
+                ]
+              },
+              {
+                "condition": {
+                  "type": "Compares",
+                  "value": {
+                    "comparison": "AtLeast",
+                    "measured": {
+                      "type": "Count",
+                      "value": {
+                        "aggregation": {
+                          "type": "Members"
+                        },
+                        "filter": {
                           "type": "And",
                           "value": [
                             {
@@ -64,7 +65,39 @@
                               "value": "Angel"
                             }
                           ]
+                        },
+                        "scope": {
+                          "type": "InZone",
+                          "value": {
+                            "player": {
+                              "type": "Relative",
+                              "value": "AnyPlayer"
+                            },
+                            "zone": "Battlefield"
+                          }
                         }
+                      }
+                    },
+                    "threshold": {
+                      "type": "Literal",
+                      "value": 1
+                    }
+                  }
+                },
+                "effects": [
+                  {
+                    "type": "PutCounters",
+                    "value": {
+                      "kind": {
+                        "type": "PlusOnePlusOne"
+                      },
+                      "quantity": {
+                        "type": "Literal",
+                        "value": 2
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "returned"
                       }
                     }
                   }

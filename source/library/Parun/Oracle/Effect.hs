@@ -66,6 +66,7 @@ import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GateX as GateX
+import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
@@ -894,10 +895,11 @@ instructions context es = case es of
   e@(Effect.ArmDelayedTrigger a) : rest
     | ArmDelayedTrigger.onset a == Onset.Immediately,
       Maybe.isNothing (ArmDelayedTrigger.duration a),
-      Maybe.isNothing (ArmDelayedTrigger.ability a),
       Maybe.isNothing (ArmDelayedTrigger.boon a),
-      Just t <- Map.lookup (ArmDelayedTrigger.name a) (Target.delayed context),
+      Just (GrantedAbility.Triggered t) <- ArmDelayedTrigger.ability a,
       TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))) <- TriggeredAbility.condition t -> do
+        -- Of two instructions it would be said of the second alone.
+        Monad.guard (Foldable.length (Foldable.concatMap (Foldable.concatMap (Foldable.toList . Clause.effects) . Mode.clauses) (Modal.modes (TriggeredAbility.modal t))) == 1)
         stated <- modal context (TriggeredAbility.modal t)
         body <- Foldable.toList (Text.stripSuffix (Text.pack ".") stated)
         let p = Predicate.MkPredicate Nothing (Prose.decapitalise body <> Text.pack " at the beginning of the next end step") [] [] Nothing False
