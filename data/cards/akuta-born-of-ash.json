@@ -54,9 +54,6 @@
               }
             }
           },
-          "functionsFrom": [
-            "Graveyard"
-          ],
           "intervening": {
             "type": "Compares",
             "value": {

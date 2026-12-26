@@ -49,16 +49,6 @@
                   {
                     "effects": [
                       {
-                        "type": "BindAmount",
-                        "value": {
-                          "quantity": {
-                            "type": "Measure",
-                            "value": "Power"
-                          },
-                          "slot": "power"
-                        }
-                      },
-                      {
                         "type": "Search",
                         "value": {
                           "destination": "Battlefield",
@@ -104,8 +94,8 @@
                                   "comparison": "LessThan",
                                   "measure": "ManaValue",
                                   "operand": {
-                                    "type": "AmountInSlot",
-                                    "value": "power"
+                                    "type": "OfSource",
+                                    "value": "Power"
                                   }
                                 }
                               }

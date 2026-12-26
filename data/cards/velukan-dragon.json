@@ -79,15 +79,18 @@
                             "type": "ModifyPowerToughness",
                             "value": {
                               "power": {
-                                "type": "Plus",
+                                "type": "NonNegative",
                                 "value": {
-                                  "left": {
-                                    "type": "InSlot",
-                                    "value": "result"
-                                  },
-                                  "right": {
-                                    "type": "Literal",
-                                    "value": -1
+                                  "type": "Plus",
+                                  "value": {
+                                    "left": {
+                                      "type": "InSlot",
+                                      "value": "result"
+                                    },
+                                    "right": {
+                                      "type": "Literal",
+                                      "value": -1
+                                    }
                                   }
                                 }
                               },

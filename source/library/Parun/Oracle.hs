@@ -476,7 +476,13 @@ describedBy heard named =
       -- same (Parun.OracleReadingSpec).
       passed a = do
         (passage, meanings) <- heard
-        Monad.guard (take 1 meanings == [a]) *> [bulleted passage]
+        Monad.guard (take 1 meanings == [a]) *> [rowed (bulleted passage)]
+      -- A table's lines, which a passage has as one, each on its own again.
+      rowed t =
+        let row (before, line) = Text.pack (if Text.isPrefixOf (Text.pack "| ") line then "\n" else " ") <> before
+         in case Text.splitOn (Text.pack " ") t of
+              first : others | Text.isInfixOf (Text.pack " | ") t -> Text.concat (first : zipWith (curry row) others (fmap (<> Text.pack " ") (drop 1 others) <> [Text.empty]))
+              _ -> t
       bulleted = Text.replace (Text.pack " \8226 ") (Text.pack "\n\8226 ")
       -- The slot a cost counts goes by card data's own name, not the one read.
       costing r = Monad.guard (Maybe.isJust (Pricing.counted r) || known (Ability.Costing r)) *> Ability.render (Text.pack "this spell") (scopeOf face) (Ability.Costing r)

@@ -65,7 +65,7 @@
                 "condition": {
                   "type": "Compares",
                   "value": {
-                    "comparison": "Exactly",
+                    "comparison": "AtLeast",
                     "measured": {
                       "type": "TagWasSpent",
                       "value": {

@@ -452,6 +452,11 @@ component =
         CostAmount.Fixed n -> Just n
         CostAmount.Announced _ -> Nothing
         CostAmount.PlayerCount _ -> Nothing
+      -- "Other" of a card in a graveyard is not than what was targeted (Calim, Djinn
+      -- Emperor).
+      targeted f = case f of
+        Filter.Not (Filter.IsBound slot) -> Text.isPrefixOf (Text.pack "target") (SlotName.unwrap slot)
+        _ -> False
       others g = Grammar.choice [Grammar.before "other " (Reference.other g), g]
       discarding how (n, f) = CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Exactly n, DiscardCards.whichCards = f, DiscardCards.selection = how, DiscardCards.sharing = Nothing, DiscardCards.differentIn = Set.empty}
       discarded c = case c of
@@ -534,7 +539,7 @@ component =
             Grammar.exactly ("Exile " <> Reference.self <> " from your graveyard") (leaving Zone.Graveyard),
             Grammar.exactly ("Exile " <> Reference.self <> " from your hand") (leaving Zone.Hand),
             Grammar.exactly ("Return " <> Reference.self <> " to its owner's hand") CostComponent.ReturnThis,
-            Grammar.embed (exhuming PlayerRelation.You Nothing) exhumed (Grammar.before "Exile " (numbered Noun.Card " from your graveyard")),
+            Grammar.embed (exhuming PlayerRelation.You Nothing) exhumed (Grammar.admitting (const (not . Foldable.any targeted . Noun.conjuncts . snd)) (Grammar.before "Exile " (numbered Noun.Card " from your graveyard"))),
             -- Of a card that leaves the graveyard to be cast, as escape's do.
             Grammar.embed (exhuming PlayerRelation.You Nothing) exhumed (Grammar.admitting (\s _ -> not (Scope.permanent s)) (Grammar.before "Exile " (Grammar.both (Grammar.after several " other ") (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " from your graveyard")))),
             Grammar.embed (exhuming PlayerRelation.AnyPlayer Nothing) exhumed (Grammar.before "Exile " (lone Noun.Card " from a graveyard")),

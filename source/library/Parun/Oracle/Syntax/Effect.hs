@@ -271,7 +271,7 @@ data Mood
 -- | One instruction or more said in one breath.
 instruction :: Mood -> Grammar [Effect]
 instruction mood =
-  let commands = [Grammar.only (Grammar.choice [Doubling.doubling, Doubling.exchange, exiling (Grammar.choice [move, Return.move (if mood == Offered then Pile.Offered else Pile.Told)]), status, stack, special, counters, distributed, uncounting, exchanged, switched, Pile.look, Library.returned, Hand.choose (mood == Offered), Choosing.choose, Chance.taken]), Hand.purge, Grammar.only Choosing.mana, untapping, mana, repeated, Prevention.prevention rider]
+  let commands = [Grammar.only (Grammar.choice [Doubling.doubling, Doubling.exchange, exiling (Grammar.choice [move, Return.move (if mood == Offered then Pile.Offered else Pile.Told)]), status, stack, special, counters, distributed, uncounting, exchanged, switched, Pile.look, Library.returned, Hand.choose (mood == Offered), Choosing.choose, Chance.taken]), Hand.purge, Grammar.only Choosing.mana, mana, repeated, Prevention.prevention rider]
       statements = [Grammar.only (Doubling.totalling (mood == Had)), Grammar.only (damage mood), Grammar.only (acts mood), Grammar.only (if mood == Had then Grammar.choice [] else Library.owners), change mood, altered mood, players mood]
    in -- A pile's words come first below, a card in a library not being returned.
       Grammar.distinct . Reference.wanting . Reference.noting (\es s -> s {Scope.trailing = Foldable.all modifying es}) . Grammar.choice $ case mood of
@@ -696,14 +696,6 @@ uncounting =
     (\e -> case e of Effect.RemoveCounters r | ObjectRef.InSlot slot <- RemoveCounters.ref r -> Just ((RemoveCounters.quantity r, RemoveCounters.kind r), slot); _ -> Nothing)
     (Grammar.before "remove " (Grammar.both (Grammar.after Syntax.Cost.tallied " from ") (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular])))
 
--- | "Untap up to two target creatures and up to two target lands", an
--- instruction for each.
-untapping :: Grammar [Effect]
-untapping =
-  let each :: Grammar Effect
-      each = Grammar.embed Effect.Untap (\e -> case e of Effect.Untap r -> Just r; _ -> Nothing) (Reference.inSlot (Grammar.choice (fmap Reference.targetPermanent [Oracle.Filter.Singular, Oracle.Filter.Plural])))
-   in Grammar.partial (\(a, b) -> Just [a, b]) (\es -> case es of [a, b] -> Just (a, b); _ -> Nothing) (Grammar.before "untap " (Grammar.both (Grammar.after each " and ") each))
-
 -- | What changes a permanent's status or face (CR 110.5, CR 701.27).
 status :: Grammar Effect
 status =
@@ -948,7 +940,7 @@ castFree =
       pile = ObjectRef.EachCardInExiledPile EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Nothing, EachCardInExiledPile.top = False, EachCardInExiledPile.departed = False}
       free f = (priced True) {CastOffer.restriction = Monad.guard (f /= Filter.And []) *> Just f}
       origins = Grammar.choice [Grammar.exactly " from your hand" hand, Grammar.exactly (" from among cards exiled with " <> Reference.self) pile]
-   in Grammar.embed make match (Grammar.before "you may cast " (Grammar.after (Grammar.both (Syntax.Cost.articled Noun.Spell) origins) " without paying its mana cost"))
+   in Grammar.embed make match (Grammar.before "you may cast " (Grammar.after (Grammar.both (Noun.workedOut (Syntax.Cost.articled Noun.Spell)) origins) " without paying its mana cost"))
 
 -- | An offer to cast one of those cards as this resolves (CR 608.2g).
 offerOf :: ObjectRef.ObjectRef -> CastOffer.CastOffer -> OfferCast.OfferCast
@@ -1261,6 +1253,7 @@ altered mood =
       make ((duration, (r, ss)), final) = do
         (q, ms) <- Becoming.taken ss
         Monad.guard (Foldable.any Becoming.isMaking ms && (duration /= Duration.Indefinite || lasting r ms))
+        Monad.guard (duration /= Duration.Indefinite || not (stated r ms))
         kept <- maybe (Just ms) (const (Becoming.retained ms)) final
         let (bound, whom) = case r of
               ObjectRef.EachMatching f | Becoming.disturbed f kept -> ([binding r], ObjectRef.InSlot boundSlot)
@@ -1274,6 +1267,11 @@ altered mood =
         Foldable.any (\m -> case m of Modification.CardType {} -> True; Modification.CreatureSubtype {} -> True; Modification.LandSubtype {} -> True; Modification.Subtype {} -> True; Modification.Colors {} -> True; Modification.ChosenColor _ -> True; Modification.ChosenSubtype {} -> True; _ -> False) ms || case r of
           ObjectRef.InSlot slot -> slot /= Target.selfSlot
           _ -> False
+      -- What a permanent just returned "has" it enters with (CR 611.2e), which
+      -- this would give it only afterward.
+      stated r ms = case r of
+        ObjectRef.InSlot slot -> not (Text.isPrefixOf (Text.pack "target") (SlotName.unwrap slot)) && Foldable.all (\m -> case m of Modification.SetBasePowerToughness _ -> True; _ -> False) ms
+        _ -> False
       matches es_ = do
         let (group, es) = case es_ of
               Effect.BindObjects b : rest -> (Just (BindObjects.objects b), rest)
@@ -2332,10 +2330,18 @@ units place =
         let -- Announcing no target.
             targetless g = g {Grammar.parse = \s t -> Attempt.among (filter (\(_, after, _) -> Map.size (Scope.slots after) == Map.size (Scope.slots s))) (Grammar.parse g s t)}
             other a = Grammar.unbroken (Grammar.choice [sentence, revised a])
-         in Grammar.choice
-              [ against (sealing sentence) (\a -> Grammar.before ". if " (against (Grammar.after asked ", ") (\c -> (if Condition.declared c then id else targetless) (Grammar.choice [Grammar.after (other a) " instead", Grammar.before "instead " (other a)])))),
-                against (sealing sentence) (\a -> Grammar.before ". " (Grammar.partial (\(b, c) -> Just (c, b)) (\(c, b) -> Just (b, c)) (Grammar.both (targetless (Grammar.after (other a) " instead if ")) asked)))
-              ]
+            -- A new power and toughness alone leaves the rest of the first as it is
+            -- said: "becomes an artifact creature with base power and toughness
+            -- 4/3. If c, it has base power and toughness 1/1 instead".
+            partly (a, (_, b)) = Foldable.all based b && not (Foldable.all based a)
+            based e = case e of
+              Effect.ModifyTarget m | Modification.SetBasePowerToughness _ <- ModifyTarget.modification m -> True
+              _ -> False
+         in Grammar.admitting (const (not . partly)) $
+              Grammar.choice
+                [ against (sealing sentence) (\a -> Grammar.before ". if " (against (Grammar.after asked ", ") (\c -> (if Condition.declared c then id else targetless) (Grammar.choice [Grammar.after (other a) " instead", Grammar.before "instead " (other a)])))),
+                  against (sealing sentence) (\a -> Grammar.before ". " (Grammar.partial (\(b, c) -> Just (c, b)) (\(c, b) -> Just (b, c)) (Grammar.both (targetless (Grammar.after (other a) " instead if ")) asked)))
+                ]
       -- "If c, B. Otherwise, A", whose second part knows nothing of the first
       -- having been done. A card put one way or the other is 'parting'.
       otherwise_ :: Grammar ([Effect], (Condition.Type.Condition, [Effect]))
@@ -2414,7 +2420,10 @@ units place =
               _ -> x
             -- Declining to put a card somewhere leaves it for the other way too, by
             -- a ruling (Fecund Greenshell).
-            apart_ x = if Clause.optionality x == may && moving_ (effects x) then Pile.unplaced else Pile.opposite
+            apart_ x = if Clause.optionality x == may && Foldable.any (moving_ . pure) (effects x) && moving_ (filter (not . reveals) (effects x)) then Pile.unplaced else Pile.opposite
+            reveals e = case e of
+              Effect.Reveal _ -> True
+              _ -> False
          in Grammar.partial
               (\(c, (x, y)) -> Monad.guard (free x && free y && moving_ (effects y)) *> fmap (\d -> [under (Just c) (alone Nothing x), under (Just d) (alone Nothing y)]) (apart_ x c))
               (\cs -> case cs of [x, y] | Just c <- Clause.condition x, Just d <- Clause.condition y, apart_ x c == Just d, moving_ (effects y) -> Just (c, (under Nothing (alone (Just Pile.putSlot) x), under Nothing (alone (Just Pile.putSlot) y))); _ -> Nothing)
@@ -2514,16 +2523,19 @@ units place =
       priceLast = Grammar.partial Just (Monad.mfilter (\cs -> fmap (Maybe.isJust . Clause.payGate) cs == [False, True]) . Just)
       -- What must be done rather than may, which the ability asks of itself
       -- whether it was (CR 603.12). Tokens created instead of others would each be
-      -- one it was done for.
+      -- one it was done for, and so would counters (Craig Boone, Novac Guard's ruling).
       prompted =
         Grammar.partial
-          (\(es, a) -> Monad.guard (not (Foldable.any (\e -> creates e || later e || enters e) es)) *> Just (clause Optionality.Mandatory Nothing (es <> [a])))
+          (\(es, a) -> Monad.guard (not (Foldable.any (\e -> creates e || counted e || later e || enters e) es)) *> Just (clause Optionality.Mandatory Nothing (es <> [a])))
           ( \c -> do
               Monad.guard (c == clause Optionality.Mandatory Nothing (effects c))
               (es, a) <- List.unsnoc (effects c)
               Monad.guard (not (Foldable.null es) && not (Foldable.any creates es)) *> Just (es, a)
           )
           (Grammar.both sentence (Grammar.embed Reflexive.arm Reflexive.payload (Grammar.before ". when you do, " (separately modal))))
+      counted e = case e of
+        Effect.PutCounters _ -> True
+        _ -> False
       -- Exiled instead, a card was not returned (CR 614.6), which the ability
       -- cannot tell: "cr-603-12-back-for-more-s-creature-exiled-instead-fights-nothing".
       enters e = case e of

@@ -77,13 +77,13 @@
                         "value": "player"
                       },
                       "quantity": {
-                        "type": "Plus",
+                        "type": "Times",
                         "value": {
-                          "left": {
-                            "type": "InSlot",
-                            "value": "X"
+                          "factor": {
+                            "type": "Literal",
+                            "value": 2
                           },
-                          "right": {
+                          "quantity": {
                             "type": "InSlot",
                             "value": "X"
                           }

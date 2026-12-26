@@ -1667,11 +1667,23 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "You gain life equal to the life lost this way.",
         "Draw a card for each card discarded this way.",
         "{T}: Add {G} for each charge counter removed this way.",
-        "Counter target spell unless its controller pays {2} plus an additional {1} for each creature you control.",
-        -- Fecund Greenshell's ruling: declined, the land is put into your hand.
-        "Look at the top card of your library. If it's a land card, you may put it onto the battlefield tapped. Otherwise, put it into your hand."
+        "Counter target spell unless its controller pays {2} plus an additional {1} for each creature you control."
       ]
       (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty {Scope.permanent = True} (Text.toLower (Text.pack text))) [])
+
+  Spec.it s "reads a card declined as put the other way" $ do
+    -- Each move of a card on top of the library, with what else is asked of it.
+    let moves text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.toLower (Text.pack text))
+          c <- Foldable.concatMap (Foldable.toList . Mode.clauses) (Modal.modes m)
+          Just (Condition.Compares (Compares.MkCompares (Quantity.Count n) Comparison.AtLeast (Quantity.Literal 1))) <- [Clause.condition c]
+          Filter.And (Filter.IsBound _ : asked) <- [Count.Type.filter n]
+          Effect.MoveToZone move <- Foldable.toList (Clause.effects c)
+          pure (asked, MoveToZone.zone move)
+        land = Filter.HasCardType CardType.Land
+    -- Fecund Greenshell's ruling: declined, the land is put into your hand.
+    Spec.assertEqWith s "you may" (moves "Look at the top card of your library. If it's a land card, you may put it onto the battlefield tapped. Otherwise, put it into your hand.") [([land], Zone.Battlefield), ([], Zone.Hand)]
+    Spec.assertEqWith s "you must" (moves "Look at the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, put it into your hand.") [([land], Zone.Battlefield), ([Filter.Not land], Zone.Hand)]
 
   Spec.it s "reads a price as of the instruction it follows alone" $ do
     -- CR 118.12a: the counter is put whatever is paid.
