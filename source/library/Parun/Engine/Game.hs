@@ -1627,12 +1627,17 @@ putBack departed board gs =
 -- CR 614.4 / 614.17a: withDeparted's board with what the entries of the event
 -- under way have themselves taken off the battlefield (a devour, Rescuer
 -- Sphinx's return) back as well, for everything entering in that event. Nothing
--- where they took nothing.
+-- where they took nothing. One turned face down before it was taken stays gone,
+-- having had no text to outlast it (CR 708.2a); the scenario
+-- cr-614-4-bears-beside-an-elder-devouring-a-face-down-imposing-sovereign-enter-untapped
+-- proves it.
 -- docs/decisions/whether-an-entry-s-effects-outlast-what-the-same-event-removes.md.
 withEntryDeparted :: GameState.GameState -> Maybe GameState.GameState
 withEntryDeparted gs = do
   began <- Snapshots.boardAsEntryBegan (GameState.snapshots gs)
-  let taken = Set.filter (\oid -> Maybe.isNothing (lookupObject oid gs)) (GameState.battlefield began)
+  let faceUpIn = maybe False (not . Facing.isFaceDown . Object.facing) . flip lookupObject began
+      silenced oid = faceUpIn oid && maybe False LastKnown.faceDown (lastKnownOf oid gs)
+      taken = Set.filter (\oid -> Maybe.isNothing (lookupObject oid gs) && not (silenced oid)) (GameState.battlefield began)
   Monad.guard (not (Set.null taken))
   pure (putBack taken began (eventBoard gs))
 
