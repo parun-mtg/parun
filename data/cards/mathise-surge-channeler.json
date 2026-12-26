@@ -194,37 +194,18 @@
                   },
                   {
                     "condition": {
-                      "type": "All",
-                      "value": [
-                        {
-                          "type": "Compares",
-                          "value": {
-                            "comparison": "AtLeast",
-                            "measured": {
-                              "type": "InSlot",
-                              "value": "result"
-                            },
-                            "threshold": {
-                              "type": "Literal",
-                              "value": 20
-                            }
-                          }
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "Exactly",
+                        "measured": {
+                          "type": "InSlot",
+                          "value": "result"
                         },
-                        {
-                          "type": "Compares",
-                          "value": {
-                            "comparison": "AtMost",
-                            "measured": {
-                              "type": "InSlot",
-                              "value": "result"
-                            },
-                            "threshold": {
-                              "type": "Literal",
-                              "value": 20
-                            }
-                          }
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 20
                         }
-                      ]
+                      }
                     },
                     "effects": [
                       {

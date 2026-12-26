@@ -202,7 +202,7 @@ data Mood
 -- | One instruction or more said in one breath.
 instruction :: Mood -> Grammar [Effect]
 instruction mood =
-  let commands = [Grammar.only (Grammar.choice [move, status, stack, special, counters, Pile.look, Hand.choose, Choosing.choose, Chance.taken]), Hand.purge, mana, repeated]
+  let commands = [Grammar.only (Grammar.choice [move, status, stack, special, counters, Pile.look, Hand.choose (mood == Offered), Choosing.choose, Chance.taken]), Hand.purge, mana, repeated]
       statements = [Grammar.only (damage mood), Grammar.only (acts mood), change mood, players mood]
    in -- A pile's words come first below, a card in a library not being returned.
       Grammar.distinct . Reference.noting (\es s -> s {Scope.trailing = Foldable.all modifying es}) . Grammar.choice $ case mood of
@@ -1178,7 +1178,14 @@ units place =
       lining = provided Chance.row
       -- What a line says in two clauses, each asked for the same results.
       lining2 g = Grammar.partial (\(c, cs) -> Just (fmap (\x -> x {Clause.condition = Just c}) cs)) (\cs -> case cs of x : rest | Just c <- Clause.condition x, Foldable.all ((== Just c) . Clause.condition) rest -> Just (c, fmap (\y -> y {Clause.condition = Nothing}) cs); _ -> Nothing) (Grammar.both Chance.row g)
-      told = Grammar.embed (clause Optionality.Mandatory Nothing) (Just . effects) sentence
+      -- What is chosen on a condition is chosen for the sentence after it.
+      told = Grammar.choice [Grammar.admitting (const (not . chosenAlone . effects)) (Grammar.embed (clause Optionality.Mandatory Nothing) (Just . effects) sentence), chosenFor]
+      chosenAlone es = Foldable.all (Maybe.isJust . Choosing.chosen) (es :: [Effect])
+      chosenFor =
+        Grammar.embed
+          (\(e, es) -> clause Optionality.Mandatory Nothing (e : es))
+          (\c -> case effects c of e : es@(_ : _) | chosenAlone [e] -> Just (e, es); _ -> Nothing)
+          (Grammar.both (Grammar.after Choosing.choose ". ") sentence)
       -- What revealing the card is followed by, since nothing stops a reveal.
       revealed = Reference.laxly (Grammar.partial (\(a, b) -> Just a {Clause.effects = Clause.effects a <> Clause.effects b}) (const Nothing) (Grammar.both (asking optional) following))
       -- Nor does anything stop the choice of a quality.
@@ -1308,7 +1315,7 @@ separately g =
 -- | A mode's clauses and the period closing them (CR 608.2c).
 clauses :: Grammar [Clause.Clause Card.Card Ability]
 clauses =
-  let from place after = Grammar.choice (fmap (unit place) (filter (\u -> not (maybe False bare after && bare u) && (not (maybe False lined after) || lined u)) (units place)))
+  let from place after line = Grammar.choice (fmap (unit place) (filter (\u -> not (maybe False bare after && bare u) && lined u == line && (line || not (maybe False lined after))) (units place)))
       unit place u =
         Grammar.distinct $
           if closing u
@@ -1321,9 +1328,12 @@ clauses =
       more place u =
         Grammar.choice
           [ Grammar.exactly "." [],
-            Grammar.partial (Just . snd) (\cs -> Monad.guard (not (Foldable.null cs)) *> Just ((), cs)) (Grammar.both (Grammar.choice (fmap apart [". ", ". then "])) (from place (Just u)))
+            next (Grammar.choice (fmap apart [". ", ". then "])) (from place (Just u) False),
+            -- A line of a table is printed as one.
+            next (Grammar.choice [apart ".\n", Grammar.heard (apart ". ")]) (from place (Just u) True)
           ]
-   in from 0 Nothing
+      next joint rest = Grammar.partial (Just . snd) (\cs -> Monad.guard (not (Foldable.null cs)) *> Just ((), cs)) (Grammar.both joint rest)
+   in from 0 Nothing False
 
 -- | A payload (CR 700.2): instructions, or a choice among modes.
 modal :: Grammar (Modal.Modal Card.Card Ability)
@@ -1338,7 +1348,9 @@ payload selection memory modes = Modal.MkModal {Modal.modes = Seq.fromList modes
 -- to the period ending it.
 mode :: Grammar (Mode.Mode Card.Card Ability)
 mode =
-  let g = Grammar.choice [clauses, choosing clauses]
+  let either_ = Grammar.choice [clauses, choosing clauses]
+      -- What a line of a table is done to is best chosen before the roll.
+      g = either_ {Grammar.render = \s cs -> Grammar.render (if rolling cs then Grammar.choice [choosing clauses, clauses] else either_) s cs}
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> fmap (\(cs, after, rest) -> (Mode.MkMode {Mode.clauses = Seq.fromList cs, Mode.targetSlots = Scope.slots after}, after, rest)) (Grammar.parse g s {Scope.slots = Map.empty} t),
@@ -1349,20 +1361,27 @@ mode =
             pure (t, after)
         }
 
+-- | Whether the first thing done is to roll a die.
+rolling :: [Clause.Clause Card.Card Ability] -> Bool
+rolling cs = case Foldable.toList . Clause.effects =<< take 1 cs of
+  Effect.RollDie _ : _ -> True
+  _ -> False
+
 -- | "Choose target creature." and what is done with it, where nothing done with
--- it says "target creature" itself.
-choosing :: Grammar a -> Grammar a
+-- it says "target creature" itself, or a die says what that is.
+choosing :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clause Card.Card Ability]
 choosing g =
-  let target = Grammar.before "choose " (Grammar.choice (fmap (Grammar.after (Reference.targetPermanent Oracle.Filter.Singular)) [". ", ", then "]))
+  let chosenBefore joints = Grammar.before "choose " (Grammar.choice (fmap (Grammar.after (Reference.targetPermanent Oracle.Filter.Singular)) joints))
+      target = chosenBefore [". ", ", then "]
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens target,
           Grammar.parse = \s t -> do
             (_, after, rest) <- Grammar.parse target s t
             Grammar.parse g after rest,
           Grammar.render = \s a -> do
-            Monad.guard (not (Foldable.any (Map.null . Scope.slots . snd) (Grammar.render g s a)))
+            Monad.guard (rolling a || not (Foldable.any (Map.null . Scope.slots . snd) (Grammar.render g s a)))
             slot <- Map.keys (Scope.slots s)
-            (t1, s1) <- Grammar.render target s slot
+            (t1, s1) <- Grammar.render (chosenBefore [if rolling a then ", then " else ". "]) s slot
             (t2, s2) <- Grammar.render g s1 a
             pure (t1 <> t2, s2)
         }

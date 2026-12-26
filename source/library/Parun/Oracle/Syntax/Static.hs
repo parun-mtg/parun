@@ -19,6 +19,7 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
@@ -1007,15 +1008,10 @@ choosable =
           asked (named (Grammar.after (Syntax.Cost.articled Noun.Card) " name")),
           quality "a card name other than a basic land card name" (ChosenQuality.CardName (Filter.Not (Filter.And [Filter.HasSupertype Supertype.Basic, Filter.HasCardType CardType.Land]))),
           quality "odd or even" ChosenQuality.Parity,
-          asked (Grammar.embed ChosenQuality.Word (\q -> case q of ChosenQuality.Word ws -> Just ws; _ -> Nothing) (oneOf (fmap (\w -> (w, w)) anchors))),
+          asked (Grammar.embed ChosenQuality.Word (\q -> case q of ChosenQuality.Word ws -> Just ws; _ -> Nothing) (oneOf (fmap (\w -> (w, w)) Normalise.anchors))),
           Grammar.exactly "an opponent" (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent False),
           Grammar.exactly "a player" (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.AnyPlayer False)
         ]
-
--- | The words a permanent chooses between as it enters, each naming abilities it
--- then has (CR 614.12c), as they are printed.
-anchors :: [Text.Text]
-anchors = fmap Text.pack ["Abzan", "Believe", "Brotherhood", "Doubt", "Dragons", "Enclave", "Jeskai", "Khans", "Legion", "Mardu", "Mirran", "NCR", "Phyrexian", "Sultai", "Temur"]
 
 -- | What one of those words names, after it and a dash: "\8226 Khans \8212 ".
 anchored :: (Condition.Type.Condition -> a -> Maybe b) -> (b -> Maybe (Condition.Type.Condition, a)) -> Grammar a -> Grammar b
@@ -1051,12 +1047,14 @@ headed =
 -- | Static abilities the source has while a word is the one chosen.
 heading :: Grammar Statics -> Grammar Statics
 heading =
-  let make c x = do
-        Monad.guard (rules x == mempty && not (Foldable.null (changes x)) && Foldable.all (Maybe.isNothing . StaticAbility.condition) (changes x))
+  let -- What the source itself is given is the ability, which 'headed' reads.
+      own a = StaticAbility.affected a == Affected.Matching Filter.IsSource && Foldable.any (\m -> case m of Modification.GainAbility _ -> True; _ -> False) (StaticAbility.modifications a)
+      make c x = do
+        Monad.guard (rules x == mempty && not (Foldable.null (changes x)) && not (Foldable.any own (changes x)) && Foldable.all (Maybe.isNothing . StaticAbility.condition) (changes x))
         Just x {changes = fmap (\a -> a {StaticAbility.condition = Just c}) (changes x)}
       match x = do
         c <- Maybe.listToMaybe (changes x) >>= StaticAbility.condition
-        Monad.guard (rules x == mempty && Foldable.all ((== Just c) . StaticAbility.condition) (changes x))
+        Monad.guard (rules x == mempty && not (Foldable.any own (changes x)) && Foldable.all ((== Just c) . StaticAbility.condition) (changes x))
         Just (c, x {changes = fmap (\a -> a {StaticAbility.condition = Nothing}) (changes x)})
    in anchored make match
 

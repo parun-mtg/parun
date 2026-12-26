@@ -864,7 +864,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Whenever you roll one or more dice, draw a card.",
         "Whenever you win a coin flip, draw a card.",
         "Whenever a player wins a coin flip, draw a card.",
-        "Roll a d20. 1\8212\&9 | You gain 2 life. 10\8212\&19 | You gain 2 life. Draw a card. 20 | You may draw three cards."
+        "Roll a d20.\n1\8212\&9 | You gain 2 life.\n10\8212\&19 | You gain 2 life. Draw a card.\n20 | You may draw three cards."
       ]
       (inWording Scope.empty)
     Foldable.for_

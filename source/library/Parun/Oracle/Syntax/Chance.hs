@@ -151,3 +151,11 @@ tabled :: Text.Text -> Text.Text -> Bool
 tabled before t =
   let (range, rest) = Text.breakOn (Text.pack " | ") t
    in Text.isInfixOf (Text.pack "roll ") before && not (Text.null rest || Text.null range) && Text.all (\c -> Char.isDigit c || Foldable.elem c "\8212-+") range
+
+-- | The text with a hyphen for the dash in each range of results.
+hyphenated :: Text.Text -> Text.Text
+hyphenated =
+  let line t =
+        let (range, rest) = Text.breakOn (Text.pack " | ") t
+         in if tabled (Text.pack "roll ") t then Text.replace (Text.pack "\8212") (Text.pack "-") range <> rest else t
+   in Text.intercalate (Text.pack "\n") . fmap line . Text.lines

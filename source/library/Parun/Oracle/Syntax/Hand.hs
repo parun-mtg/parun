@@ -268,27 +268,26 @@ oneOf h =
    in lone (if Scope.entire h then described else Grammar.choice [Grammar.exactly "one of them" (Filter.And []), Grammar.exactly "one of those cards" (Filter.And [])])
 
 -- | "You choose a nonland card from it. That player discards that card": the
--- choice and what is done with what is chosen are one instruction.
-choose :: Grammar Effect
-choose =
+-- choice and what is done with what is chosen are one instruction. After "you
+-- may" there is no "you".
+choose :: Bool -> Grammar Effect
+choose offered =
   let exact = Grammar.partial (Just . HowMany.Exactly) (\n -> case n of HowMany.Exactly q -> Just q; _ -> Nothing)
       limit = Grammar.partial (Just . HowMany.UpTo . Just) (\n -> case n of HowMany.UpTo q -> q; _ -> Nothing)
       numbered = Grammar.choice [Number.literal Number.several, Number.x]
       many :: Grammar (HowMany.HowMany, Noun.Conjunct)
       many = Grammar.both (Grammar.after (Grammar.choice [exact numbered, limit (Grammar.before "up to " numbered)]) " ") (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " from it")
-      they = ["that player", "they", "the player"]
       ending :: String -> Grammar ()
-      ending those = Grammar.choice . fmap Grammar.word $ do
-        joint <- [". ", ", then ", " and "]
-        who <- they
-        [joint <> who <> " " <> (if who == "they" then "discard " else "discards ") <> those]
+      ending those =
+        let said (joint, who) = Grammar.word (joint <> who <> " " <> (if who == "they" then "discard " else "discards ") <> those)
+         in Grammar.choice (fmap said [(". ", "that player"), (", then ", "that player")] <> fmap (Grammar.heard . said) [(joint, who) | joint <- [". ", ", then ", " and "], who <- ["that player", "they", "the player"], (joint == " and ") || who /= "that player"])
       -- Exiling it is yours to do or that player's, which is the same.
       exiling = fmap (<> "exile that card") [". ", " and ", ", then "] <> [". that player exiles that card"]
       done make match g joints = Grammar.embed make match (Grammar.partial (Just . fst) (\a -> Just (a, ())) (Grammar.both g joints))
       taking h =
         let slot = Scope.shownIn h
             one = oneOf h
-            opened = if Scope.lookedAt h then Grammar.choice [Grammar.word "choose ", Grammar.heard (Grammar.word "you choose ")] else Grammar.choice [Grammar.word "you choose ", Grammar.heard (Grammar.word "choose ")]
+            opened = if offered then Grammar.word "choose " else if Scope.lookedAt h then Grammar.choice [Grammar.word "choose ", Grammar.heard (Grammar.word "you choose ")] else Grammar.choice [Grammar.word "you choose ", Grammar.heard (Grammar.word "choose ")]
          in Grammar.partial (Just . snd) (\e -> Just ((), e)) . Grammar.both opened $
               Grammar.choice
                 [ done (discarding Nothing . among slot) (discarded Monad.>=> found slot) one (ending "that card"),
