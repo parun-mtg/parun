@@ -271,6 +271,17 @@ announcing =
         _ -> False
    in Foldable.any announces
 
+-- | The slot paying a component leaves its proof in, for those another sentence
+-- asks about.
+binding :: Component -> [SlotName.SlotName]
+binding c =
+  let slot = SlotName.MkSlotName . Text.pack
+   in case c of
+        CostComponent.Sacrifice _ -> [Target.sacrificedSlot]
+        CostComponent.Blight _ -> [slot "thatBlightCost"]
+        CostComponent.Waterbend _ -> [slot "thatWaterbendCost"]
+        _ -> []
+
 -- | What the one permanent these sacrifice may be called afterward: "the
 -- sacrificed creature" (CR 608.2h).
 victims :: [Component] -> [Text.Text]

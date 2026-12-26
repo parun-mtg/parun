@@ -68,27 +68,12 @@
                                 "type": "OwnAbilities"
                               }
                             }
-                          },
-                          "slot": "cast"
+                          }
                         }
                       }
                     ]
                   },
                   {
-                    "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "AtLeast",
-                        "measured": {
-                          "type": "WasBound",
-                          "value": "cast"
-                        },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 1
-                        }
-                      }
-                    },
                     "effects": [
                       {
                         "type": "MoveToZone",
@@ -100,7 +85,13 @@
                           "zone": "Hand"
                         }
                       }
-                    ]
+                    ],
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        0
+                      ]
+                    }
                   }
                 ]
               }

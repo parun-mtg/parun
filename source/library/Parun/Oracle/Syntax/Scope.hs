@@ -114,6 +114,10 @@ data Scope = MkScope
     -- | Whether the last instruction changed the object named last, so that "and"
     -- may go on to say more of it with no subject.
     trailing :: Bool,
+    -- | Whether the source was the last said to deal damage, or named by an "if" of
+    -- the spell it is, so that "it" dealing damage is it whatever else was named:
+    -- "if ~ was kicked, it deals 2 damage".
+    spoken :: Bool,
     -- | Whether a sentence before this one said what its X is, which another X is
     -- then too, so that it is none announced.
     spent :: Bool,
@@ -138,6 +142,12 @@ data Scope = MkScope
     cited :: [Text.Text],
     -- | The keywords printed above the source's backup ability (CR 702.165a).
     above :: Set.Set Keyword.Keyword,
+    -- | The keywords the source has whose cost its other words ask about by their
+    -- name alone (CR 607.2i): multikicker and teamwork.
+    offers :: Set.Set Keyword.Keyword,
+    -- | What an optional additional cost, once paid, leaves bound for "~'s
+    -- additional cost was paid" to ask of (CR 607.2i).
+    extra :: Maybe SlotName.SlotName,
     -- | What the one permanent sacrificed to pay the cost may be called: "the
     -- sacrificed creature". None where the cost sacrifices none, or several.
     victim :: [Text.Text],
@@ -191,7 +201,7 @@ data Scope = MkScope
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, cited = [], above = Set.empty, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, hidden = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False, exiled = Nothing, arrived = Nothing, filled = Set.empty, unread = Set.empty, variable = Nothing, lent = False, wanted = Nothing}
+empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, spoken = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, cited = [], above = Set.empty, offers = Set.empty, extra = Nothing, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, hidden = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False, exiled = Nothing, arrived = Nothing, filled = Set.empty, unread = Set.empty, variable = Nothing, lent = False, wanted = Nothing}
 
 -- | A grammar read, and written only of a text wanted: for words another says
 -- better. It stands last in a 'Grammar.choice'.

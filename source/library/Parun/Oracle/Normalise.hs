@@ -139,14 +139,14 @@ reminders =
 -- sentence or reminder punctuation, a thousands separator aside: Jumbo
 -- Cactuar's "10,000 Needles"; a mode's heading may hold a comma too: Test of
 -- Loyalty's "Plain, Simple Garak") that is neither an ability word (CR 207.2c)
--- nor a Case's or an Attraction's keyword (CR 720.3, CR 702.159a), which the
--- renderer prints. A chapter symbol (CR 715.2) or a station symbol (CR 722.2) stays and what heads the text after
+-- nor a Case's, an Attraction's or "Max speed"'s keyword (CR 720.3, CR 702.159a,
+-- CR 702.178a), which the renderer prints. A chapter symbol (CR 715.2) or a station symbol (CR 722.2) stays and what heads the text after
 -- it goes, for a chapter only a heading in capitalised words (Summon: Bahamut's
 -- "IV \8212 Mega Flare"). Only the stamped side goes through this, so a heading
 -- the renderer prints that is not an ability word fails the check until it is
 -- exempted here.
 withoutFlavorWords :: Text.Text -> Text.Text
-withoutFlavorWords = withoutHeadingsBut (abilityWordKeys <> Set.fromList (fmap Text.pack ["solved", "tosolve", "visit"]))
+withoutFlavorWords = withoutHeadingsBut (abilityWordKeys <> Set.fromList (fmap Text.pack ["solved", "tosolve", "visit", "maxspeed"]))
 
 abilityWordKeys :: Set.Set Text.Text
 abilityWordKeys = Set.fromList (fmap (headingKey . Text.pack . show) [minBound .. maxBound :: AbilityWord.AbilityWord])

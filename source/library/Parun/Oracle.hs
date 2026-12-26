@@ -76,6 +76,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
+import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -184,6 +185,11 @@ scopeOf face =
       printedAbove = case List.break (Text.isPrefixOf (Text.pack "backup ")) (Text.lines (Normalise.withoutReminders (Text.toLower (Foldable.fold (Face.oracleText face))))) of
         (lines', _ : _) -> Set.fromList (Foldable.concatMap (Foldable.concat . take 1 . Ability.keywords . Text.strip) lines')
         _ -> Set.empty
+      offered =
+        Set.fromList $ do
+          line <- fmap Text.strip (Text.lines (Normalise.withoutReminders (Text.toLower (Foldable.fold (Face.oracleText face)))))
+          Monad.guard (Foldable.any (\w -> Text.isPrefixOf (Text.pack w) line) ["multikicker ", "teamwork "])
+          Foldable.concat (take 1 (Ability.keywords line))
       -- What is after each "named ", and after the "or" of two names.
       naming = do
         after <- drop 1 (Text.splitOn (Text.pack "named ") printed)
@@ -196,6 +202,11 @@ scopeOf face =
         passage <- filter (Text.isPrefixOf opening) (passages face)
         Ability.Additional (Syntax.Cost.Paid cs) <- take 1 (Ability.parse Scope.empty passage)
         cs
+      optional = do
+        Monad.guard (Text.isInfixOf (opening <> Text.pack " to cast ") (Text.toLower (Foldable.fold (Face.oracleText face))))
+        passage <- filter (Text.isPrefixOf opening) (passages face)
+        Ability.Additional (Syntax.Cost.Optional c) <- take 1 (Ability.parse Scope.empty passage)
+        Foldable.concatMap Syntax.Cost.binding (Cost.Type.components (OptionalCost.cost c))
       -- What the text says is chosen as it enters.
       chosen = do
         passage <- filter (\t -> Text.isPrefixOf (Text.pack "as ") t && Text.isInfixOf (Text.pack "enters, choose ") t) (passages face)
@@ -205,6 +216,8 @@ scopeOf face =
         { Scope.title = CardName.unwrap (Face.name face),
           Scope.choices = Set.unions chosen,
           Scope.above = printedAbove,
+          Scope.offers = offered,
+          Scope.extra = Maybe.listToMaybe optional,
           Scope.cited = naming,
           Scope.victim = Syntax.Cost.victims paid,
           Scope.announced = Syntax.Cost.announcing paid || Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face),
@@ -485,13 +498,14 @@ describedBy heard named =
               one <- worded (Ability.Defining p Nothing)
               fmap ((one <> Text.pack "\n") <>) (worded (Ability.Defining Nothing t))
          in worded (Ability.Defining p t) <> apart
-      -- The sentences laying down a rule that the grammar reads in the face's own
-      -- text and the face holds, each one ability, and the face without them.
+      -- The sentences laying down a rule, or more than one ability, that the
+      -- grammar reads in the face's own text and the face holds, each said whole,
+      -- and the face without them.
       (bared, sentences) =
         Foldable.foldl'
-          (\(f, found) x -> maybe (f, found) (\left -> (left, (x, headed (stating x)) : found)) (Static.without x f))
+          (\(f, found) x -> maybe (f, found) (\left -> (left, (x, headed (stating x <> passed (Ability.Static x))) : found)) (Static.without x f))
           (face, [])
-          (do (_, meanings) <- heard; Ability.Static x <- take 1 meanings; Monad.guard (Static.rules x /= mempty); pure x)
+          (do (_, meanings) <- heard; Ability.Static x <- take 1 meanings; Monad.guard (Static.rules x /= mempty || Foldable.length (Static.changes x) > 1); pure x)
       (statics, combat, joint) = Continuous.evasive context attached (Face.enchant face) (Face.staticAbilities bared) (Face.combatRestrictions bared)
       entering = also (Replacement.replacement context) (\r -> worded (Ability.Entering r) <> worded (Ability.Replacing [r]))
       -- Two printed in one paragraph: "This land enters tapped. As it enters,

@@ -45,12 +45,12 @@
                           "type": "And",
                           "value": [
                             {
-                              "type": "HasCardType",
-                              "value": "Planeswalker"
-                            },
-                            {
                               "type": "HasSubtype",
                               "value": "Gideon"
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Planeswalker"
                             }
                           ]
                         },
@@ -89,10 +89,6 @@
                   "type": "And",
                   "value": [
                     {
-                      "type": "HasColor",
-                      "value": "White"
-                    },
-                    {
                       "type": "Or",
                       "value": [
                         {
@@ -102,6 +98,10 @@
                           "type": "IsBlocking"
                         }
                       ]
+                    },
+                    {
+                      "type": "HasColor",
+                      "value": "White"
                     }
                   ]
                 },

@@ -534,8 +534,12 @@ recurring =
       turning = (TriggerCondition.TurnedFaceUp . TurnedFaceUpTrigger.matching . Noun.conjunction . List.delete Filter.IsFaceDown . Noun.conjuncts, \c -> case c of TriggerCondition.TurnedFaceUp t | ActingPermanent.Matching f <- TurnedFaceUpTrigger.permanent t, t == TurnedFaceUpTrigger.matching f -> Just f; _ -> Nothing)
       dying = (TriggerCondition.Leaves . LeavesTrigger.dies . LeavingPermanent.Matching, \c -> case c of TriggerCondition.Leaves t | LeavingPermanent.Matching f <- LeavesTrigger.permanent t -> Just f; _ -> Nothing)
       leaving = (\f -> TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = LeavingPermanent.Matching f}, snd dying)
+      -- CR 702.171b.
+      saddled = TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = Filter.And [Filter.IsSource, Filter.HasDesignation Designation.Saddled]})
    in Grammar.choice
         [ attacking (own "attacks" attacks),
+          attacking (own "attacks while saddled" saddled),
+          attacking (own "enters and whenever it attacks while saddled" (TriggerCondition.AnyOf [enters, saddled])),
           attacking (own "attacks and isn't blocked" (TriggerCondition.Attacks (AttackTrigger.Unblocked UnblockedTrigger.defaultValue))),
           attacking . about [Trigger.attackingCreature] $
             Grammar.embed
@@ -629,6 +633,24 @@ recurring =
           casting,
           happening
         ]
+
+-- | An event asked for in the turns of players so related to you, where it says
+-- whose turn it is in and does so for any.
+within :: PlayerRelation.PlayerRelation -> TriggerCondition.TriggerCondition -> Maybe TriggerCondition.TriggerCondition
+within = rescoped PlayerRelation.AnyPlayer
+
+-- | 'within' undone.
+without :: PlayerRelation.PlayerRelation -> TriggerCondition.TriggerCondition -> Maybe TriggerCondition.TriggerCondition
+without relation = rescoped relation PlayerRelation.AnyPlayer
+
+rescoped :: PlayerRelation.PlayerRelation -> PlayerRelation.PlayerRelation -> TriggerCondition.TriggerCondition -> Maybe TriggerCondition.TriggerCondition
+rescoped from to c =
+  let turns = TurnScope.PlayersTurn . PlayerRef.Relative
+   in case c of
+        TriggerCondition.SpellCast t | SpellCast.scope t == turns from, Maybe.isNothing (SpellCast.ordinal t) -> Just (TriggerCondition.SpellCast t {SpellCast.scope = turns to})
+        TriggerCondition.LeavesZone t | LeavesZoneTrigger.scope t == turns from -> Just (TriggerCondition.LeavesZone t {LeavesZoneTrigger.scope = turns to})
+        TriggerCondition.LifeChanges t | LifeTrigger.scope t == turns from -> Just (TriggerCondition.LifeChanges t {LifeTrigger.scope = turns to})
+        _ -> Nothing
 
 -- | "~ or another creature".
 another :: Grammar Noun.Conjunct

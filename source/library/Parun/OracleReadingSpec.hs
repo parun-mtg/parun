@@ -11,6 +11,7 @@ module Parun.OracleReadingSpec where
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -23,6 +24,7 @@ import qualified Parun.Engine.Keyword as Engine.Keyword
 import qualified Parun.Ingest as Ingest
 import qualified Parun.Ingest.Meaning as Meaning
 import qualified Parun.Ingest.Reading as Reading
+import qualified Parun.Json.Value as Value
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Face as Oracle.Face
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
@@ -56,6 +58,7 @@ import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DamageR as DamageR
@@ -70,7 +73,10 @@ import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordDesignator as KeywordDesignator
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
@@ -89,6 +95,7 @@ import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RuleAbilities as RuleAbilities
+import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StaticAbility as StaticAbility
@@ -919,6 +926,152 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       ]
       (inWording Scope.empty {Scope.permanent = True})
 
+  -- CR 608.2i, CR 601.2h, CR 702.33: what an "if", "unless", "as long as" or a
+  -- restriction asks, of this turn's history, the players, the source and how it
+  -- was cast.
+  Spec.it s "reads what a permanent's condition asks" $
+    Foldable.for_
+      [ "When ~ enters, if it was kicked, draw a card.",
+        "When ~ enters, if it was kicked with its {1}{G} kicker, draw a card.",
+        "When ~ enters, if it was bargained, draw a card.",
+        "When ~ enters, if evidence was collected, draw a card.",
+        "When ~ enters, if tribute wasn't paid, draw a card.",
+        "When ~ enters, if {R} was spent to cast it, draw a card.",
+        "When ~ enters, if {W}{W} was spent to cast it, draw a card.",
+        "When ~ enters, if at least three red mana was spent to cast it, draw a card.",
+        "When ~ enters, if mana from a Treasure was spent to cast it, draw a card.",
+        "When ~ enters, if an opponent controls more lands than you, draw a card.",
+        "When ~ leaves the battlefield, if it had counters on it, draw a card.",
+        "When ~ leaves the battlefield, if it had a +1/+1 counter on it, draw a card.",
+        "Whenever you cast a spell, if five or more mana was spent to cast that spell, draw a card.",
+        "Whenever a player casts a spell, if it's not their turn, draw a card.",
+        "Whenever ~ attacks, if you attacked with creatures with total power 6 or greater this combat, draw a card.",
+        "At the beginning of your end step, if a permanent left the battlefield under your control this turn, draw a card.",
+        "At the beginning of your end step, if two or more nonland permanents entered the battlefield under your control this turn, draw a card.",
+        "At the beginning of your end step, if two or more creatures died under your control this turn, draw a card.",
+        "At the beginning of your end step, if a nonland permanent left the battlefield this turn or a spell was warped this turn, draw a card.",
+        "At the beginning of your end step, if a card left your graveyard this turn, draw a card.",
+        "At the beginning of your end step, if you descended this turn, draw a card.",
+        "At the beginning of your end step, if you gained 3 or more life this turn, draw a card.",
+        "At the beginning of your end step, if you gained or lost life this turn, draw a card.",
+        "At the beginning of your end step, if an opponent lost life this turn, draw a card.",
+        "At the beginning of your end step, if an opponent has three or more poison counters, draw a card.",
+        "At the beginning of your end step, if you've completed a dungeon, draw a card.",
+        "At the beginning of your end step, if you control a Desert or there is a Desert card in your graveyard, draw a card.",
+        "At the beginning of your end step, if you control an artifact and you control an enchantment, draw a card.",
+        "At the beginning of your upkeep, if ~ is in your graveyard, draw a card.",
+        "Whenever a creature you control enters, draw a card. If this is the second time this ability has resolved this turn, you gain 2 life.",
+        "~ gets +1/+1 as long as you have the city's blessing.",
+        "~ can't attack or block unless you have max speed.",
+        "~ gets +1/+1 as long as an opponent has eight or more cards in their graveyard.",
+        "~ gets +1/+1 as long as you control exactly one creature.",
+        "~ gets +1/+1 as long as it has three or more +1/+1 counters on it.",
+        "~ gets +1/+1 as long as it's equipped.",
+        "~ has first strike during your turn.",
+        "As long as ~ is in your graveyard and you control a Mountain, creatures you control have haste.",
+        "~ enters tapped unless a player has 13 or less life.",
+        "If ~ was kicked, it enters with two +1/+1 counters on it.",
+        "If ~ was kicked, it enters with two +1/+1 counters on it and with flying.",
+        "~ enters with a +1/+1 counter on it if a permanent left the battlefield under your control this turn.",
+        "{T}: Draw a card. Activate only if you control an artifact.",
+        "{T}: Draw a card. Activate only if creatures you control have total power 8 or greater.",
+        "Whenever ~ attacks while saddled, draw a card.",
+        "Whenever a permanent you control is turned face up, if it's a creature, draw a card.",
+        "When ~ enters, untap another target creature you control. If that creature is a Bear, draw a card.",
+        "When ~ enters and whenever it attacks while saddled, draw a card.",
+        "Whenever you cast a spell during your turn, draw a card.",
+        "Whenever ~ becomes tapped during your turn, untap it.",
+        "Your opponents can't cast spells during your turn.",
+        "Saproling creatures and other Treefolk creatures get +1/+1.",
+        "Max speed — ~ gets +1/+1 and has menace.",
+        "Max speed — {T}: Add {C}{C}.",
+        "Max speed — Whenever you draw a card, you gain 1 life.",
+        "Max speed — Spells you cast cost {1} less to cast.",
+        "~ has trample as long as you control an artifact. Otherwise, it has reach.",
+        "When ~ enters, sacrifice it unless {U} was spent to cast it.",
+        "When ~ enters, draw a card if you control an artifact.",
+        "When ~ enters, sacrifice it. When you do, target player draws a card.",
+        "When ~ leaves the battlefield, you may exile it. When you do, target player draws a card."
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
+
+  -- CR 608.2c: one thing done, or another in its place.
+  Spec.it s "reads what a spell does instead or otherwise" $ do
+    Foldable.for_
+      [ "~ deals 2 damage to any target. If ~ was kicked, it deals 4 damage instead.",
+        "~ deals 3 damage to target creature. If you attacked this turn, ~ deals 5 damage instead.",
+        "Target creature gets -2/-2 until end of turn. If ~ was kicked, that creature gets -5/-5 until end of turn instead.",
+        "Draw two cards. If you control an artifact, draw three cards instead.",
+        "Create two 1/1 white Soldier creature tokens. If ~ was kicked, create four of those tokens instead.",
+        "Target creature gets +3/+1 until end of turn. If it's your turn, that creature gains trample until end of turn. Otherwise, it gains first strike until end of turn.",
+        "Draw a card. If the gift was promised, draw a card.",
+        "Destroy target artifact or creature. If it was a Vehicle, draw a card.",
+        "Counter target spell if it's red.",
+        "Return target nonland permanent to its owner's hand. If you controlled that permanent, draw a card.",
+        "Exile target card from a graveyard. If it was a creature card, draw a card.",
+        "Draw a card if ~ was cast from a graveyard.",
+        "Draw a card. If you cast ~ during your main phase, you gain 2 life.",
+        "Discard a card. If you do, draw a card.",
+        "You may sacrifice a Food. If you do, draw two cards. Otherwise, draw a card.",
+        "You may pay {2}. If you don't, you lose 2 life.",
+        "Counter target spell. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.",
+        "Choose one. If ~ was kicked, choose both instead. • Draw a card. • You gain 2 life."
+      ]
+      (inWording Scope.empty)
+
+  let -- Each clause of a spell's one mode, with what it asks.
+      gates text = do
+        Ability.Spell m <- Ability.parse Scope.empty (Text.toLower (Text.pack text))
+        [foldMap (fmap Clause.condition . Foldable.toList . Mode.clauses) (Modal.modes m)]
+      asks q comparison k = Just (Condition.Compares (Compares.MkCompares q comparison (Quantity.Literal k)))
+
+  -- CR 608.2c, CR 608.2h: what the first clause might change is worked out once,
+  -- ahead of both, and what it can't is asked of each.
+  Spec.it s "reads an \"instead\" as decided once" $ do
+    let asked = Quantity.InSlot (SlotName.MkSlotName (Text.pack "asked"))
+        kicked = Quantity.TimesPaid (KeywordDesignator.Printed KeywordFamily.Kicker)
+    Spec.assertEqWith s "a board" (gates "Draw a card. If you control an artifact, draw two cards instead.") [[Nothing, asks asked Comparison.Exactly 0, asks asked Comparison.AtLeast 1]]
+    Spec.assertEqWith s "a cost paid" (gates "Draw a card. If ~ was kicked, draw two cards instead.") [[asks kicked Comparison.Exactly 0, asks kicked Comparison.AtLeast 1]]
+    Spec.assertEqWith s "otherwise" (gates "If you control an artifact, draw two cards. Otherwise, draw a card.") [[Nothing, asks asked Comparison.AtLeast 1, asks asked Comparison.Exactly 0]]
+
+  -- "It" dealing damage is the spell the "if" named, not the target before it.
+  Spec.it s "reads \"it\" after \"if ~ was kicked\" as the spell" $ do
+    let dealers = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.pack "tap target creature. if ~ was kicked, it deals 2 damage to any target.")
+          c <- Foldable.concatMap (Foldable.toList . Mode.clauses) (Modal.modes m)
+          Effect.DealDamage d <- Foldable.toList (Clause.effects c)
+          [DealDamage.dealer d]
+    Spec.assertEqWith s "the dealer" dealers [Nothing]
+
+  -- A spell is on no battlefield, so what it is is asked of the spell itself, and
+  -- of a permanent on the battlefield.
+  Spec.it s "reads what a spell is as of the spell" $ do
+    let zones text = do
+          cs <- gates text
+          Just (Condition.Compares (Compares.MkCompares (Quantity.Count c) _ _)) <- cs
+          [case Count.Type.scope c of Scope.Type.InZone z -> Just (InZone.zone z); _ -> Nothing]
+    Spec.assertEqWith s "a spell" (zones "Counter target spell if it's red.") [Nothing]
+    Spec.assertEqWith s "a permanent" (zones "Destroy target permanent if it's red.") [Just Zone.Battlefield]
+
+  Spec.it s "reads no condition where it has no place" $
+    Foldable.for_
+      [ -- CR 603.4: an "if" right after the event is the ability's own.
+        "Whenever ~ attacks, if you control an artifact, draw a card. Otherwise, you lose 1 life.",
+        -- CR 601.2c: only a cost paid says which targets are chosen.
+        "Tap target creature. If you control an artifact, instead tap two target creatures.",
+        -- Nothing was cast, or kicked, by a permanent's static ability.
+        "~ gets +1/+1 as long as it was kicked.",
+        "~ gets +1/+1 as long as X is 5 or more.",
+        "Max speed — ~ gets +1/+1 as long as you control an artifact.",
+        -- What a spell itself was has no wording for a permanent.
+        "When ~ enters, if ~ was cast from a graveyard, draw a card.",
+        -- CR 603.7: nothing is returned until the next end step.
+        "Target creature can't be blocked this turn. Return that creature to its owner's hand at the beginning of the next end step. If you do, draw a card.",
+        -- CR 614.6: what is exiled instead was not returned.
+        "Return target creature card from your graveyard to the battlefield. When you do, ~ deals 3 damage to any target."
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty {Scope.permanent = List.isPrefixOf "~" text || List.isPrefixOf "Wh" text} (Text.toLower (Text.pack text))) [])
+
   -- CR 113.3, CR 111.3: an ability in quotation marks, which something gives or a
   -- token is created with, each read one way and worded the same. "~" is the source
   -- outside the quotation, and what grants the ability by name inside it.
@@ -1077,13 +1230,29 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "one" (names "Search your library for a card named Jace, the Mind Sculptor, reveal it, put it into your hand, then shuffle.") [name "Jace, the Mind Sculptor"]
     Spec.assertEqWith s "either" (names "Search your library for a card named Festering Newt or Bubbling Cauldron, put it onto the battlefield tapped, then shuffle.") [Filter.Or [name "Festering Newt", name "Bubbling Cauldron"]]
 
+  -- A power may be below zero (CR 107.1b), as no number of things counted may.
+  Spec.it s "holds at most none for none of a tally alone" $ do
+    let same measured =
+          let asked comparison = Meaning.canonical (Meaning.tagged "Compares" (Meaning.object [("comparison", Value.string comparison), ("measured", measured), ("threshold", Meaning.tagged "Literal" (Value.integer 0))]))
+           in Meaning.written (asked "AtMost") == Meaning.written (asked "Exactly")
+        count aggregation = Meaning.tagged "Count" (Meaning.object [("aggregation", aggregation)])
+    Spec.assertBool s (same (count (Meaning.tag "Members"))) "creatures"
+    Spec.assertBool s (not (same (count (Meaning.tagged "Total" (Meaning.tag "Power"))))) "their total power"
+    Spec.assertBool s (not (same (count (Meaning.tagged "Greatest" (Meaning.tag "Power"))))) "the greatest power among them"
+
   -- An empty library reveals no card, so that "otherwise" draws one
-  -- (docs/decisions/whether-enduring-renewal-draws-when-it-reveals-nothing.md),
-  -- which the opposite of the condition does not say.
+  -- (docs/decisions/whether-enduring-renewal-draws-when-it-reveals-nothing.md):
+  -- it asks for no land card, not for a card that is no land.
+  Spec.it s "reads what is done otherwise as done with nothing revealed" $ do
+    let asked text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.toLower (Text.pack text))
+          Condition.Compares (Compares.MkCompares _ comparison threshold) <- Foldable.concatMap (Maybe.mapMaybe Clause.condition . Foldable.toList . Mode.clauses) (Modal.modes m)
+          pure (comparison, threshold)
+    Spec.assertEqWith s "a land card, or none" (asked "Reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, draw a card.") [(Comparison.AtLeast, Quantity.Literal 1), (Comparison.Exactly, Quantity.Literal 0)]
+
   Spec.it s "reads no pile where the words are of none" $
     Foldable.for_
-      [ "Reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, draw a card.",
-        "Put the rest into your graveyard.",
+      [ "Put the rest into your graveyard.",
         "You may play those cards this turn.",
         -- Only what you have looked at may you go on looking at (CR 406.3).
         "Reveal the top card of your library. Exile it face down.",

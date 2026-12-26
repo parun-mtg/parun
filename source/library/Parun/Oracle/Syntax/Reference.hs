@@ -78,6 +78,8 @@ bearing fs s =
         Filter.HasCardType _ -> [f]
         Filter.HasSubtype subtype
           | Maybe.isJust (Subtype.creatureTypeWord subtype) -> [Filter.HasCardType CardType.Creature]
+          | subtype == Subtype.Equipment -> [f, Filter.HasCardType CardType.Artifact]
+          | subtype == Subtype.Aura -> [f, Filter.HasCardType CardType.Enchantment]
           | Foldable.elem subtype [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest] -> [Filter.HasCardType CardType.Land]
         Filter.And gs -> foldMap kind gs
         Filter.Or (g : gs) | Foldable.all ((== kind g) . kind) gs -> kind g
@@ -178,9 +180,13 @@ again name it =
     }
 
 -- | "That creature", or "that" and what the object was described as: the object
--- named last, or the one the event befell where that is the source.
+-- named last, or the one the event befell where that is the source. "Any target"
+-- need be no creature (CR 115.4).
 that :: Grammar SlotName.SlotName
-that = thatCalled (\s -> if Foldable.any (\noun -> Foldable.elem (Text.pack noun) (Scope.called s)) ["spell", "card"] then Scope.called s else Text.pack "creature" : Scope.called s)
+that =
+  let last_ s = Foldable.find (/= Target.selfSlot) (Scope.antecedent s) >>= \slot -> Map.lookup slot (Scope.slots s)
+      uncalled s = Foldable.any (\noun -> Foldable.elem (Text.pack noun) (Scope.called s)) ["spell", "card"] || fmap TargetSlot.pool (last_ s) == Just Pool.AnyTarget
+   in thatCalled (\s -> if uncalled s then Scope.called s else Text.pack "creature" : Scope.called s)
 
 -- | "That creature or planeswalker", or "that permanent", as the target was
 -- described.

@@ -144,17 +144,7 @@
                           "slot": "exiled",
                           "zone": "Exile"
                         }
-                      }
-                    ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
-                    }
-                  },
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "OfferCast",
                         "value": {
@@ -162,36 +152,26 @@
                             "withoutPayingManaCost": true
                           },
                           "ref": {
-                            "type": "InSlot",
-                            "value": "exiled"
+                            "type": "EachCardFromAmong",
+                            "value": {
+                              "filter": {
+                                "type": "And",
+                                "value": []
+                              },
+                              "slot": "exiled"
+                            }
                           },
                           "repetition": {
                             "type": "AnyNumber"
                           }
                         }
-                      }
-                    ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
-                    }
-                  },
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "MoveToZone",
                         "value": {
                           "ref": {
-                            "type": "EachCardFromAmong",
-                            "value": {
-                              "filter": {
-                                "type": "IsInZone",
-                                "value": "Exile"
-                              },
-                              "slot": "exiled"
-                            }
+                            "type": "InSlot",
+                            "value": "exiled"
                           },
                           "zone": "Hand"
                         }

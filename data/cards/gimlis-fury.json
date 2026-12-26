@@ -61,12 +61,27 @@
                           "type": "Members"
                         },
                         "filter": {
-                          "type": "HasSupertype",
-                          "value": "Legendary"
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "IsBound",
+                              "value": "target"
+                            },
+                            {
+                              "type": "HasSupertype",
+                              "value": "Legendary"
+                            }
+                          ]
                         },
                         "scope": {
-                          "type": "OverBound",
-                          "value": "target"
+                          "type": "InZone",
+                          "value": {
+                            "player": {
+                              "type": "Relative",
+                              "value": "AnyPlayer"
+                            },
+                            "zone": "Battlefield"
+                          }
                         }
                       }
                     },

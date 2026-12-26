@@ -142,8 +142,20 @@ modal context m = case (Foldable.toList (Modal.modes m), Modal.selection m) of
         (heading, listed) <- differing <> [(heading', modes)]
         bodies <- traverse (mode context {Target.breaks = [Text.pack " "]}) listed
         let bulleted = heading <> mconcat (zipWith (\b body -> Text.pack "\n" <> b <> body) (bullets selection) bodies)
-        bulleted : (Monad.guard ((selection, Modal.memory m) == (ModeSelection.ChooseExactly 1, ModeMemory.NoMemory)) *> Maybe.maybeToList (eitherPump bodies))
+        bulleted : (Monad.guard ((selection, Modal.memory m) == (ModeSelection.ChooseExactly 1, ModeMemory.NoMemory)) *> (Maybe.maybeToList (eitherPump bodies) <> Maybe.maybeToList (eitherMana bodies)))
   _ -> []
+
+-- | Modes that each add mana and then say the same, as one choice of mana: "Add
+-- {U} or {R}. Spend this mana only to cast a noncreature spell." (The Emperor of
+-- Palamecia).
+eitherMana :: [Text.Text] -> Maybe Text.Text
+eitherMana bodies = do
+  let split body = fmap (Text.breakOn (Text.pack ". ")) (Text.stripPrefix (Text.pack "Add ") body)
+  adding <- traverse split bodies
+  rest <- case ListUtils.nubOrd (fmap snd adding) of
+    [rest] | not (Text.null rest) -> Just rest
+    _ -> Nothing
+  pure (Text.pack "Add " <> Prose.listing "or" (fmap fst adding) <> rest)
 
 -- | Modes that each give the same creature one change until end of turn, as one
 -- sentence: "Enchanted creature gets +1/-1 or -1/+1 until end of turn."

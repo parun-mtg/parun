@@ -9,6 +9,7 @@ import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -31,6 +32,7 @@ import qualified Parun.Oracle.Syntax.Trigger as Trigger
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
+import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
@@ -40,6 +42,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Effect as Effect.Type
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Exert as Exert
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Modal as Modal
@@ -198,6 +201,7 @@ unqualified =
       Grammar.embed Enchant (\a -> case a of Enchant t -> Just t; _ -> Nothing) (Grammar.before "Enchant " Reference.enchantable),
       Grammar.embed Triggered (\a -> case a of Triggered t -> Just t; _ -> Nothing) (Quotation.triggered Effect.modal),
       Grammar.embed Activated (\a -> case a of Activated t -> Just t; _ -> Nothing) (Quotation.activated Effect.activated),
+      speeding,
       own (\a -> case a of Static x -> Just x; _ -> Nothing) Static Effect.statics,
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering Static.entering,
       own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Replacement.replacing Effect.instructing),
@@ -210,6 +214,36 @@ unqualified =
       Grammar.embed Costing (\a -> case a of Costing r -> Just r; _ -> Nothing) (Grammar.after Pricing.own "."),
       Grammar.embed Spell (\a -> case a of Spell m -> Just m; _ -> Nothing) Effect.modal
     ]
+
+-- | "Max speed — [ability]" (CR 702.178a): one the source has as long as you have
+-- max speed.
+speeding :: Grammar Ability
+speeding =
+  let gate = Just Condition.maxSpeed
+      -- What follows the dash is a sentence of its own.
+      capital t = maybe t (\(c, rest) -> Text.cons (Char.toUpper c) rest) (Text.uncons t)
+      headed g = Grammar.before "Max speed \8212 " g {Grammar.render = \s a -> fmap (Bifunctor.first capital) (Grammar.render g s a)}
+      itself = Affected.Matching Filter.IsSource
+      granted t = Static mempty {Static.changes = [Static.while itself gate (Modification.GainAbility (GrantedAbility.Triggered t) :| [])]}
+      gated s = Static.rules s == mempty && Foldable.all (Maybe.isNothing . StaticAbility.condition) (Static.changes s)
+   in Grammar.choice
+        [ Grammar.partial
+            (\x -> Just (Activated x {ActivatedAbility.condition = gate}))
+            (\a -> case a of Activated x | ActivatedAbility.condition x == gate -> Just x {ActivatedAbility.condition = Nothing}; _ -> Nothing)
+            (headed (Quotation.activated Effect.activated)),
+          Grammar.embed
+            granted
+            (\a -> case a of Static s | [c] <- Static.changes s, Modification.GainAbility (GrantedAbility.Triggered t) :| [] <- StaticAbility.modifications c -> Just t; _ -> Nothing)
+            (headed (Quotation.triggered Effect.modal)),
+          Grammar.partial
+            (\s -> if gated s then Just (Static s {Static.changes = fmap (\c -> c {StaticAbility.condition = gate}) (Static.changes s)}) else Nothing)
+            (\a -> case a of Static s | not (Foldable.null (Static.changes s)), Static.rules s == mempty, Foldable.all ((== gate) . StaticAbility.condition) (Static.changes s) -> Just s {Static.changes = fmap (\c -> c {StaticAbility.condition = Nothing}) (Static.changes s)}; _ -> Nothing)
+            (headed (Trigger.speaking (Grammar.after Effect.statics "."))),
+          Grammar.partial
+            (\r -> if Maybe.isNothing (PlayerStaticAbility.condition r) then Just (Rule r {PlayerStaticAbility.condition = gate}) else Nothing)
+            (\a -> case a of Rule r | PlayerStaticAbility.condition r == gate -> Just r {PlayerStaticAbility.condition = Nothing}; _ -> Nothing)
+            (headed (Trigger.speaking (Grammar.after Static.governing ".")))
+        ]
 
 -- | A sentence that is a permanent's ability by itself.
 own :: (Ability -> Maybe a) -> (a -> Ability) -> Grammar a -> Grammar Ability

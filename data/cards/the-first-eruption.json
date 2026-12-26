@@ -191,6 +191,7 @@
                         ],
                         "mana": []
                       },
+                      "obligation": "Mandatory",
                       "payer": {
                         "type": "InSlot",
                         "value": "you"

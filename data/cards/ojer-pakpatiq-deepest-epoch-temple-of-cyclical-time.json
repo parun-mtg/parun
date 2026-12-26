@@ -271,32 +271,11 @@
               "value": {
                 "type": "Compares",
                 "value": {
-                  "comparison": "AtMost",
+                  "comparison": "Exactly",
                   "measured": {
-                    "type": "Count",
+                    "type": "ObjectCounters",
                     "value": {
-                      "aggregation": {
-                        "type": "Total",
-                        "value": {
-                          "type": "ObjectCounters",
-                          "value": {
-                            "type": "Time"
-                          }
-                        }
-                      },
-                      "filter": {
-                        "type": "IsSource"
-                      },
-                      "scope": {
-                        "type": "InZone",
-                        "value": {
-                          "player": {
-                            "type": "Relative",
-                            "value": "AnyPlayer"
-                          },
-                          "zone": "Battlefield"
-                        }
-                      }
+                      "type": "Time"
                     }
                   },
                   "threshold": {
