@@ -3866,7 +3866,7 @@ castSpellWith perform timed offered bare obligation offerAdmits applied widened 
           -- taken.
           -- data/scenarios/cast-permission/cr-608-2g-a-turtle-djinn-of-wishes-offers-off-the-library-is-not-cast-under-mikey-and-don.json
           -- proves it.
-          permissions castAs = (if timed then lookedWays looks else const []) <$> candidateWays (\src -> not (Foldable.null (Event.permissionRiders src proposed oid))) pid oid castFrom face (proposedFor pid oid castAs proposed) castAs
+          permissions castAs = (if timed then lookedWays looks else const []) <$> (let board = proposedFor pid oid castAs proposed in candidateWays (\src -> Event.permissionLinked pid src board oid) pid oid castFrom face board castAs)
           -- CR 400.7h / 611.3d: what the permission a cast is made under gives
           -- the spell it becomes, asked of the same PROPOSED state -- the board
           -- that source was offering it on.
@@ -4098,6 +4098,7 @@ playLandAs settle offered asCopy pid oid mName = do
   -- pre-move board for `spent`'s reason.
   before <- State.get
   let unheld = underHeld oid Nothing before
+      board = asPlayed oid mName before
       bare = PlayerEffect.landPlayOpen pid oid (asPlayed oid mName unheld)
       heldPlays = filter (verbPlaysLand . ExilePlayPermission.verb) (heldOptions pid oid before)
       -- CR 601.3: whether a play made under no player's permission is one made
@@ -4108,7 +4109,7 @@ playLandAs settle offered asCopy pid oid mName = do
   permission <-
     if offered
       then pure Nothing
-      else choosePlayPermission pid oid (PlayerEffect.landPermissionOptions (\src -> not (Foldable.null (Event.permissionRiders src before oid))) (not (Foldable.null heldPlays)) differs pid oid (asPlayed oid mName before))
+      else choosePlayPermission pid oid (PlayerEffect.landPermissionOptions (\src -> Event.permissionLinked pid src board oid) (not (Foldable.null heldPlays)) differs pid oid board)
   -- CR 601.3: and, made under the card's own permissions, which of them, where
   -- it holds several land-playing ones (verbPlaysLand) that differ, or what
   -- opens the play without them (PlayerEffect.landPlayOpen) instead; `held` is
@@ -4370,7 +4371,7 @@ installSpellEntry pid permission spell gs = case permission of
 -- timeline-culler-warped-from-the-graveyard-leaves-locke-treasure-hunter-s-one-spell
 -- proves it.
 castWays :: (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CastOrigin.CastOrigin -> Face.Face Card.Type.Card -> GameState.GameState -> Maybe Keyword.Type.Keyword -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
-castWays rides pid oid origin face gs castFor =
+castWays linked pid oid origin face gs castFor =
   let family = castFor >>= Keyword.familyOf
       ownOpen = case origin of
         -- CR 702.143a / 118.9a: a foretold card's own permission is to cast it
@@ -4398,7 +4399,7 @@ castWays rides pid oid origin face gs castFor =
         [] -> False
    in if origin == CastOrigin.FromZone Zone.Graveyard && family == Just KeywordFamily.Warp
         then fmap (\(source, grant) -> fmap (\sid -> (sid, grant)) source) own
-        else PlayerEffect.castPermissionOptions (Cost.castChoice pid oid gs) rides ownOpen differs own pid origin oid gs
+        else PlayerEffect.castPermissionOptions (Cost.castChoice pid oid gs) linked ownOpen differs own pid origin oid gs
 
 -- CR 118.8 / 118.9 / 601.3: each graveyard permission the card carries for
 -- itself, its condition asked of `pid` (CR 109.5), that names the `family` cast
@@ -4441,7 +4442,7 @@ ownGraveyardWays pid oid face gs family =
 -- or the permission beside another cost (CastAs.permittedBy):
 -- no way is chosen and none of a way's costs is paid. Otherwise castWays.
 candidateWays :: (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe Zone.Zone -> Face.Face Card.Type.Card -> GameState.GameState -> CastAs.CastAs -> Maybe [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
-candidateWays rides pid oid zone face gs castAs =
+candidateWays linked pid oid zone face gs castAs =
   let cardTypes = PC.cardTypes (Projection.copiableCharacteristics oid gs)
       -- Keyword.permissionsFor answers [] for disturb, whose permission reaches
       -- only the back face (permitsDisturb).
@@ -4451,7 +4452,7 @@ candidateWays rides pid oid zone face gs castAs =
         then Nothing
         -- CR 601.3e / 719.3a: the permissions naming the spell this
         -- candidate makes, read off the board its choice produces.
-        else Just (castWays rides pid oid (Game.castOrigin zone) face (proposedFor pid oid castAs gs) castFor)
+        else Just (castWays linked pid oid (Game.castOrigin zone) face (proposedFor pid oid castAs gs) castFor)
 
 -- CR 601.3 / 702.103d: `candidates` less any no way admits on its own board, where
 -- another's way does: with only Muldrotha's creature permission left, Nyxborn
@@ -4509,8 +4510,8 @@ withPermissionCosts extra cost = cost {Cost.Type.components = Cost.Type.componen
 
 -- CR 601.3 / 305.1: which of `options` (PlayerEffect.castPermissionOptions,
 -- PlayerEffect.landPermissionOptions) the play of `oid` is made under, asked
--- through Game.chooseAmong: two already differ in the budget spent or the
--- rider given, and a play is always made under something.
+-- through Game.chooseAmong: two already differ in what the play spends or
+-- is given, and a play is always made under something.
 choosePlayPermission :: PlayerId.PlayerId -> ObjectId.ObjectId -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)] -> Game.Type.Game (Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone))
 choosePlayPermission pid oid options =
   Monad.join <$> Game.chooseAmong (\decider asked -> Prompt.ChoosePlayPermission decider asked oid) pid options

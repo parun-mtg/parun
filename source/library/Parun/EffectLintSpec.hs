@@ -5627,18 +5627,14 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (CardSpec.anyFace ownPowerToughnessOffends (Printing.card geometry))) "the real Applied Geometry is accepted"
     Spec.assertBool s (ownPowerToughnessOffends planted) "a token copy taking its own power and toughness is rejected"
   -- CR 607.2h, swept over the pool. See thisWayOffends.
-  Spec.it s "CR 607.2h no card writes a \"when you do\" its one budgeted permission does not answer" $ do
+  Spec.it s "CR 607.2h no card writes a \"when you do\" its one permission does not answer" $ do
     let offenders = fmap fst (filter (Foldable.any thisWayOffends . snd) pool)
-    Spec.assertEqWith s "a thisWay trigger sits beside one budgeted permission" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "a thisWay trigger sits beside one permission" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against The Fourth Doctor misauthored.
-  Spec.it s "the lint itself catches a \"when you do\" beside no, two or an unlimited permission, an ordinal, a copy, or off the face" $ do
+  Spec.it s "the lint itself catches a \"when you do\" beside no or two permissions, an ordinal, a copy, or off the face" $ do
     doctor <- S.printingOf s registry "The Fourth Doctor"
     let face = S.combinedFace doctor
         offends = thisWayOffends . CardSpec.survey
-        permission change ability = case PlayerStaticAbility.effect ability of
-          PlayerEffect.CastFrom grant -> ability {PlayerStaticAbility.effect = PlayerEffect.CastFrom (change grant)}
-          _ -> ability
-        unlimited = face {Face.playerAbilities = fmap (permission (\grant -> grant {CastFromZone.limit = PermissionLimit.Unlimited})) (Face.playerAbilities face)}
         casting change condition = case condition of
           TriggerCondition.AnyOf conditions -> TriggerCondition.AnyOf (fmap (casting change) conditions)
           TriggerCondition.SpellCast cast -> TriggerCondition.SpellCast (change cast)
@@ -5648,7 +5644,6 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (offends face)) "The Fourth Doctor is accepted"
     Spec.assertBool s (offends face {Face.playerAbilities = []}) "with no permission it is rejected"
     Spec.assertBool s (offends face {Face.playerAbilities = Face.playerAbilities face <> Face.playerAbilities face}) "with two it is rejected"
-    Spec.assertBool s (offends unlimited) "with an unlimited one it is rejected"
     Spec.assertBool s (offends (watching (\cast -> cast {SpellCast.ordinal = Just 2}))) "with an ordinal it is rejected"
     Spec.assertBool s (offends (watching (\cast -> cast {SpellCast.copies = Copies.AlsoCopies}))) "watching copies it is rejected"
     Spec.assertBool s (offends granting) "written off the face's own triggered abilities it is rejected"
@@ -6497,11 +6492,9 @@ overPile ref = case ref of
 
 -- CR 607.2h: a trigger on the bearer's own permission (SpellCast.thisWay,
 -- PlaysLand.thisWay) is matched by the permission's source alone, so a second
--- permission on the bearer would answer for the first; an unlimited one may be
--- merged with another that admits the play (PlayerEffect.permissionOptions),
--- and an ordinal or a copy never reads the permission. Counted against the
--- ENCODED face for jsonAtoms' reason, so one anywhere but the face's own
--- triggered abilities offends.
+-- permission on the bearer would answer for the first, and an ordinal or a copy
+-- never reads the permission. Counted against the ENCODED face for jsonAtoms'
+-- reason, so one anywhere but the face's own triggered abilities offends.
 thisWayOffends :: CardSpec.Surveyed -> Bool
 thisWayOffends card =
   let face = CardSpec.surveyedFace card
@@ -6511,12 +6504,9 @@ thisWayOffends card =
         TriggerCondition.PlayerPlaysLand played | PlaysLand.thisWay played -> [True]
         _ -> []
       own = Foldable.concatMap (printed . TriggeredAbility.condition) (Face.triggeredAbilities face)
-      limits = do
+      permissions = do
         PlayerEffect.CastFrom grant <- fmap PlayerStaticAbility.effect (Face.playerAbilities face)
-        pure (CastFromZone.limit grant)
-      budgeted = case limits of
-        [limit] -> limit /= PermissionLimit.Unlimited
-        _ -> False
+        pure grant
       walk value = case value of
         Value.Array a -> Foldable.sum (fmap walk (Array.unwrap a))
         Value.Object o -> Foldable.sum (fmap (\pair -> (if String.unwrap (Pair.name pair) == Text.pack "thisWay" then 1 else 0) + walk (Pair.value pair)) (Object.unwrap o))
@@ -6525,7 +6515,7 @@ thisWayOffends card =
         Value.Boolean _ -> 0
         Value.Number _ -> 0
       written = if Foldable.any (\tag -> CardSpec.surveyedAtoms (Text.pack tag) card > 0) ["SpellCast", "PlayerPlaysLand"] then walk (CardSpec.surveyedEncoding card) else 0 :: Int
-   in written /= Foldable.length own || (written > 0 && not (budgeted && Foldable.and own))
+   in written /= Foldable.length own || (written > 0 && not (Foldable.length permissions == 1 && Foldable.and own))
 
 -- CR 707.9b: CopyPowerToughness.Own reads the copying object's own values
 -- (Projection.View.applyCopyException), which a token copy (CR 707.1) or a copy

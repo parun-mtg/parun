@@ -3611,17 +3611,18 @@ unspentPermission pid source grant gs =
 --
 -- `differs` is permissionOptions'.
 castPermissionOptions :: VariableChoice.VariableChoice -> (ObjectId.ObjectId -> Bool) -> Bool -> Bool -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)] -> PlayerId.PlayerId -> CastOrigin.CastOrigin -> ObjectId.ObjectId -> GameState.GameState -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
-castPermissionOptions variable rides open differs own pid origin oid gs =
+castPermissionOptions variable linked open differs own pid origin oid gs =
   let owner = fmap Object.owner (Game.lookupObject oid gs)
       exiles relation = PlayerRelation.holdsFor (Game.teams gs) relation (Just pid) owner
-   in permissionOptions rides exiles (open || (origin == CastOrigin.FromZone Zone.Hand && owner == Just pid)) differs (castPermissionsFrom variable pid origin oid gs <> own)
+   in permissionOptions linked exiles (open || (origin == CastOrigin.FromZone Zone.Hand && owner == Just pid)) differs (castPermissionsFrom variable pid origin oid gs <> own)
 
 -- CR 601.3 / 305.1: the ways a play admitted by `usable` can be made, one per
 -- distinguishable outcome -- Nothing, where `open` says the play needs none of
 -- them, then each permission, the unlimited ones before the budgeted ones and
 -- each group in timestamp order. Two ways are ONE where they spend the same
--- budget, give the same rider (`rides` answers whether a source's permission
--- gives one, Parun.Engine.Event.Leave.permissionRiders), add the same costs (CR
+-- budget, are linked to the same source's rider or trigger (`linked` answers
+-- whether a source has one for this play, CR 607.2h,
+-- Parun.Engine.Event.Leave.permissionLinked), add the same costs (CR
 -- 118.8), take off the same reduction (CR 601.2f), offer the same alternative
 -- cost (CR 118.9), let mana be spent alike (CR 118.14) and give the same entry
 -- counters and tap state (CR 614.1d) and creature types (CR 205.1b), and an exile rider (CR
@@ -3646,7 +3647,7 @@ castPermissionOptions variable rides open differs own pid origin oid gs =
 -- The tap state is a regression fence: the one permission in data/cards/
 -- giving it (Edgar, Master Machinist) is budgeted, so its budget tells it apart.
 permissionOptions :: (ObjectId.ObjectId -> Bool) -> (PlayerRelation.PlayerRelation -> Bool) -> Bool -> Bool -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)] -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
-permissionOptions rides exiles open differs usable =
+permissionOptions linked exiles open differs usable =
   let rows = do
         (Just sid, grant) <- usable
         pure (sid, grant)
@@ -3654,7 +3655,7 @@ permissionOptions rides exiles open differs usable =
       free = do
         Monad.guard open
         [Nothing]
-      key option = (differs && Maybe.isNothing option, permissionSpent option, option >>= \(sid, _) -> if rides sid then Just sid else Nothing, permissionCosts option, permissionReductions option, permissionAlternative option, permissionSpending option, option >>= CastFromZone.entersWith . snd, fmap (CastFromZone.spellEnters . snd) option == Just TapState.Tapped, Foldable.any exiles (option >>= CastFromZone.exiledInstead . snd), foldMap (CastFromZone.creatureTypes . snd) option)
+      key option = (differs && Maybe.isNothing option, permissionSpent option, option >>= \(sid, _) -> if linked sid then Just sid else Nothing, permissionCosts option, permissionReductions option, permissionAlternative option, permissionSpending option, option >>= CastFromZone.entersWith . snd, fmap (CastFromZone.spellEnters . snd) option == Just TapState.Tapped, Foldable.any exiles (option >>= CastFromZone.exiledInstead . snd), foldMap (CastFromZone.creatureTypes . snd) option)
    in ListUtils.nubOrdOn
         key
         ( if differs
@@ -3756,9 +3757,9 @@ playPermissionPiles effects pid gs =
 -- a-forest-tablet-of-discovery-milled-leaves-muldrotha-s-land-play proves the
 -- held one.
 landPermissionOptions :: (ObjectId.ObjectId -> Bool) -> Bool -> Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
-landPermissionOptions rides held differs pid oid gs = case Game.lookupObject oid gs of
+landPermissionOptions linked held differs pid oid gs = case Game.lookupObject oid gs of
   Nothing -> []
-  Just obj -> permissionOptions rides (\relation -> PlayerRelation.holds (Game.teams gs) relation pid (Object.owner obj)) (held || landPlayOpen pid oid gs) differs (landPermissionsFrom pid (Game.castOrigin (Game.zoneOf oid gs)) oid gs)
+  Just obj -> permissionOptions linked (\relation -> PlayerRelation.holds (Game.teams gs) relation pid (Object.owner obj)) (held || landPlayOpen pid oid gs) differs (landPermissionsFrom pid (Game.castOrigin (Game.zoneOf oid gs)) oid gs)
 
 -- CR 305.1: may `pid` play the land `oid` at no cost under neither a Play-verb
 -- permission nor one the card holds? It is in their hand, a PlayLandsFrom

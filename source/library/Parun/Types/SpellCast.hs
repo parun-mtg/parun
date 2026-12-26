@@ -102,8 +102,8 @@ data SpellCast = MkSpellCast
     -- permission (Parun.Types.SpellWasCast.permission) -- The Fourth Doctor's
     -- "when you do".
     --
-    -- Unprinted: a bearer with two such permissions, one without a limit, and
-    -- an ordinal or `copies` beside this field, neither of which reads it.
+    -- Unprinted: a bearer with two such permissions, and an ordinal or
+    -- `copies` beside this field, neither of which reads it.
     -- Parun.EffectLintSpec's "CR 607.2h" lint rejects each.
     thisWay :: Bool
   }
