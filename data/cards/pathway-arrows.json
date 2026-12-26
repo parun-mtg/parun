@@ -72,21 +72,13 @@
                                     }
                                   ]
                                 }
-                              }
-                            ]
-                          },
-                          {
-                            "condition": {
-                              "type": "Compares",
-                              "value": {
-                                "comparison": "AtLeast",
-                                "measured": {
-                                  "type": "Count",
-                                  "value": {
-                                    "aggregation": {
-                                      "type": "Members"
-                                    },
-                                    "filter": {
+                              },
+                              {
+                                "type": "Tap",
+                                "value": {
+                                  "ref": {
+                                    "type": "EachMatching",
+                                    "value": {
                                       "type": "And",
                                       "value": [
                                         {
@@ -103,34 +95,13 @@
                                               "value": 0
                                             }
                                           }
+                                        },
+                                        {
+                                          "type": "HasCardType",
+                                          "value": "Creature"
                                         }
                                       ]
-                                    },
-                                    "scope": {
-                                      "type": "InZone",
-                                      "value": {
-                                        "player": {
-                                          "type": "Relative",
-                                          "value": "AnyPlayer"
-                                        },
-                                        "zone": "Battlefield"
-                                      }
                                     }
-                                  }
-                                },
-                                "threshold": {
-                                  "type": "Literal",
-                                  "value": 1
-                                }
-                              }
-                            },
-                            "effects": [
-                              {
-                                "type": "Tap",
-                                "value": {
-                                  "ref": {
-                                    "type": "InSlot",
-                                    "value": "damaged"
                                   }
                                 }
                               }

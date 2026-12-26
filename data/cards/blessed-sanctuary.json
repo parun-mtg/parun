@@ -29,22 +29,6 @@
             "type": "DamageR",
             "value": {
               "matching": {
-                "whichKind": "Noncombat",
-                "whoRecipient": {
-                  "type": "You"
-                }
-              },
-              "rewrite": {
-                "type": "PreventAll"
-              }
-            }
-          }
-        },
-        {
-          "effect": {
-            "type": "DamageR",
-            "value": {
-              "matching": {
                 "whatRecipient": {
                   "type": "And",
                   "value": [
@@ -61,7 +45,10 @@
                     }
                   ]
                 },
-                "whichKind": "Noncombat"
+                "whichKind": "Noncombat",
+                "whoRecipient": {
+                  "type": "You"
+                }
               },
               "rewrite": {
                 "type": "PreventAll"
