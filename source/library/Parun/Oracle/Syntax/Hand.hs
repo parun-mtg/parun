@@ -1,8 +1,8 @@
 {-# LANGUAGE Safe #-}
 
 -- Hands: one revealed or looked at and a card chosen from it (CR 701.20), cards
--- discarded by what they are, a card revealed at random (CR 701.9b), and a hand
--- searched with a graveyard and a library (CR 701.23).
+-- discarded by what they are, a card revealed at random, and a hand searched with
+-- a graveyard and a library (CR 701.23).
 module Parun.Oracle.Syntax.Hand where
 
 import qualified Control.Monad as Monad
@@ -59,6 +59,7 @@ import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
+import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.Trait as Trait
@@ -89,7 +90,11 @@ holding scope = case scope of
 cards :: ZoneScope.ZoneScope -> Maybe Noun.Conjunct -> ObjectRef.ObjectRef
 cards scope f
   | Maybe.isNothing f, scope == ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You) = ObjectRef.EachCardInYourHand
-  | otherwise = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = scope, EachCardInHiddenZone.filter = f}
+  | otherwise = hidden scope f
+
+-- | 'cards', with no name of its own for your whole hand.
+hidden :: ZoneScope.ZoneScope -> Maybe Noun.Conjunct -> ObjectRef.ObjectRef
+hidden scope f = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = scope, EachCardInHiddenZone.filter = f}
 
 -- | Whose hand an effect of 'actions' is about.
 actor :: Effect -> [PlayerRef.PlayerRef]
@@ -104,6 +109,7 @@ actor e =
         Effect.Reveal r -> named (Reveal.ref r)
         Effect.Discard (Discard.These d) -> named (TheseDiscard.cards d)
         Effect.MoveToZone m -> named (MoveToZone.ref m)
+        Effect.ShuffleIntoLibrary x -> foldMap pure (ShuffleIntoLibrary.library x)
         _ -> []
 
 -- | The players who take what each of several may do, as
@@ -160,7 +166,11 @@ actions verb who = do
             (const (Just (revealing (Just Pile.revealedSlot) whole)))
             (\e -> case e of Effect.Reveal r | e == revealing (Reveal.slot r) whole -> Just (); _ -> Nothing)
             (Grammar.word (verb "reveal" "reveals" <> hand))
-      exposing whole_ = Reference.noting (\e s -> case e of Effect.Reveal r -> s {Scope.hand = fmap (\slot -> Scope.MkHand {Scope.shownIn = slot, Scope.holder = who, Scope.entire = whole_, Scope.lookedAt = False}) (Reveal.slot r), Scope.shown = Reveal.slot r}; _ -> s)
+      -- "It" is one hand, and "that card" one card, where one player shows them.
+      alone = case who of
+        PlayerRef.Relative relation -> relation == PlayerRelation.You
+        _ -> True
+      exposing whole_ = Reference.noting (\e s -> case e of Effect.Reveal r -> s {Scope.hand = Monad.guard alone *> fmap (\slot -> Scope.MkHand {Scope.shownIn = slot, Scope.holder = who, Scope.entire = whole_, Scope.lookedAt = False}) (Reveal.slot r), Scope.shown = Reveal.slot r}; _ -> s)
       -- "Reveals X cards from their hand", which that player chooses.
       partly =
         exposing False $
@@ -177,7 +187,7 @@ actions verb who = do
       random n = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Hand, RandomCard.player = who, RandomCard.filter = Filter.And [], RandomCard.count = Quantity.Literal n}
       -- "That card" is the one revealed.
       randomly =
-        Reference.noting (\e s -> case e of Effect.Reveal r -> maybe s (\slot -> Pile.holding Oracle.Filter.Singular slot s {Scope.hand = Nothing, Scope.shown = Just slot, Scope.exposed = Just (slot, who)}) (Reveal.slot r); _ -> s) $
+        Reference.noting (\e s -> case e of Effect.Reveal r -> maybe s (\slot -> (if alone then Pile.holding Oracle.Filter.Singular slot else id) s {Scope.hand = Nothing, Scope.shown = Just slot, Scope.exposed = Monad.guard alone *> Just (slot, who)}) (Reveal.slot r); _ -> s) $
           Grammar.partial
             (const (Just (revealing (Just Pile.revealedSlot) (random 1))))
             (\e -> case e of Effect.Reveal r | e == revealing (Reveal.slot r) (random 1) -> Just (); _ -> Nothing)
@@ -187,6 +197,8 @@ actions verb who = do
           (discarding Nothing . cards scope . Just)
           (\e -> case discarded e of Just (ObjectRef.EachCardInHiddenZone c) -> EachCardInHiddenZone.filter c; _ -> Nothing)
           (Grammar.before (verb "discard" "discards" <> "all ") (Grammar.admitting (const (/= Filter.And [])) (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))))
+      -- CR 701.24a.
+      shuffled = Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Just who, ShuffleIntoLibrary.ref = ObjectRef.AllOf (hidden scope Nothing NonEmpty.:| [ObjectRef.EachCardInGraveyard EachCardInGraveyard.MkEachCardInGraveyard {EachCardInGraveyard.graveyards = scope, EachCardInGraveyard.filter = Filter.And []}]), ShuffleIntoLibrary.slot = Nothing}
       picked f n = ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = who, ChosenCardInHand.filter = f, ChosenCardInHand.count = n, ChosenCardInHand.onePer = Nothing}
       exiles =
         Grammar.embed
@@ -200,11 +212,12 @@ actions verb who = do
     described,
     Reference.forgetting exiles,
     partly,
+    Grammar.exactly (verb "shuffle" "shuffles" <> hand <> " and graveyard into " <> their <> " library") shuffled,
     Reference.forgetting disposes
     ]
     <> (if who == Reference.you then [] else [Reference.forgetting banishes])
 
--- | "Discard all the cards in their hand, then draws that many cards" (CR
+-- | "Discards all the cards in their hand, then draws that many cards" (CR
 -- 608.2h).
 wheels :: PlayerRef.PlayerRef -> Grammar [Effect]
 wheels who =

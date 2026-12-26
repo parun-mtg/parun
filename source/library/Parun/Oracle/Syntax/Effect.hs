@@ -715,7 +715,7 @@ mana =
           (\n -> add n production)
           (\e -> case e of Effect.AddMana a -> Just (ManaAddition.count a); _ -> Nothing)
           (Grammar.after (Grammar.choice [Number.literal Number.several, Number.x]) suffix)
-      -- What is chosen is the mana's color alone (CR 106.1b).
+      -- What is chosen is the mana's color alone (CR 105.4).
       ofOne, one :: Grammar Quantity.Quantity
       ofOne = Grammar.choice [Count.scaled one, one, Grammar.before "an amount of mana of that color equal to " Count.amount]
       one = Grammar.exactly "one mana of that color" (Quantity.Literal 1)

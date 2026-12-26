@@ -921,6 +921,8 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Discard all the cards in your hand, then draw that many cards.",
         "Each player discards all the cards in their hand, then draws that many cards.",
         "Target opponent exiles two cards from their hand.",
+        "Each player shuffles their hand and graveyard into their library, then draws seven cards.",
+        "Shuffle your hand and graveyard into your library, then draw seven cards.",
         "Target player reveals a card at random from their hand, then loses life equal to that card's mana value.",
         "Target opponent reveals a card at random from their hand. Target creature gets +X/+X until end of turn, where X is the revealed card's mana value.",
         "Counter target instant or sorcery spell. Search its controller's graveyard, hand, and library for all cards with the same name as that spell and exile them. Then that player shuffles.",
@@ -934,6 +936,9 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Target player discards that card.",
         -- The words of a choice you may decline.
         "Target opponent reveals their hand. You choose a nonland card from it. If you do, that player discards that card.",
+        -- Each has a hand of their own.
+        "Each opponent reveals their hand. You choose a nonland card from it. That player discards that card.",
+        "Each player reveals a card at random from their hand. You gain life equal to that card's mana value.",
         -- Only some of it is.
         "Target player reveals X cards from their hand. You choose a card from it. That player discards that card."
       ]
