@@ -11,11 +11,11 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
+import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
@@ -41,8 +41,11 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Quotient as Quotient
+import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
@@ -145,7 +148,7 @@ place =
 pile :: Grammar (Zone.Zone, PlayerRef.PlayerRef)
 pile =
   let zones :: Grammar Zone.Zone
-      zones = Grammar.choice [Grammar.exactly " hand" Zone.Hand, Grammar.exactly " graveyard" Zone.Graveyard]
+      zones = Grammar.choice [Grammar.exactly " hand" Zone.Hand, Grammar.exactly " graveyard" Zone.Graveyard, Grammar.exactly " library" Zone.Library]
       bound = Grammar.embed PlayerRef.InSlot (\p -> case p of PlayerRef.InSlot s -> Just s; _ -> Nothing)
       whose =
         Grammar.choice
@@ -154,11 +157,14 @@ pile =
             bound (Reference.possessed Reference.thatPlayer),
             bound (Reference.possessed Reference.targetPlayer),
             Reference.possessed Reference.choosing,
+            Reference.possessed Reference.holder,
             Reference.chosenTheir,
             -- What each player of several does is counted for that player.
             Grammar.admitting (\s _ -> Foldable.null (Scope.person s) && Scope.whom s /= Just Reference.chosenPlayer) (Grammar.exactly "their" PlayerRef.Candidate)
           ]
-   in Grammar.partial (\(p, z) -> Just (z, p)) (\(z, p) -> Just (p, z)) (Grammar.before " in " (Grammar.both whose zones))
+      -- Every player's.
+      every = [Grammar.exactly " in all graveyards" (Zone.Graveyard, anyone), Grammar.heard (Grammar.exactly " in each graveyard" (Zone.Graveyard, anyone)), Grammar.exactly " in your opponents' graveyards" (Zone.Graveyard, PlayerRef.Relative PlayerRelation.Opponent)]
+   in Grammar.choice (Grammar.partial (\(p, z) -> Just (z, p)) (\(z, p) -> Just (p, z)) (Grammar.before " in " (Grammar.both whose zones)) : every)
 
 counted :: Grammar Count -> Grammar Quantity.Quantity
 counted = Grammar.embed Quantity.Count (\q -> case q of Quantity.Count c -> Just c; _ -> Nothing)
@@ -195,12 +201,39 @@ counting number =
           -- CR 102.2.
           Grammar.exactly (plural "opponent" "opponents" <> " you have") (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members}),
           voted (plural " vote" " votes"),
+          thisWay (\(one, many) -> Monad.guard (one /= many) *> [plural one many]),
+          blocking number,
           counters (plural " counter on " " counters on "),
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) manaFrom,
           counted (shown number),
           Grammar.exactly (plural "creature" "creatures" <> " in your party") (Quantity.PartySize Reference.you),
           Grammar.exactly (plural "card" "cards" <> " you've drawn this turn") (Quantity.Tallied (TurnTally.CardsDrawn WhichTurn.ThisTurn) Reference.you)
         ]
+
+-- | "Card discarded this way", of what an instruction or a cost before did, in
+-- the words given of those it goes by.
+thisWay :: ((String, String) -> [String]) -> Grammar Quantity.Quantity
+thisWay worded =
+  let named s = Grammar.choice (Foldable.concatMap (\((one, many), q) -> fmap (\w -> Grammar.exactly (w <> " this way") q) (worded (Text.unpack one, Text.unpack many))) (Scope.tallies s))
+      heeded (q, after, rest) = (q, Scope.heeding q after, rest)
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.anything,
+          Grammar.parse = \s t -> fmap heeded (Grammar.parse (named s) s t),
+          Grammar.render = \s q -> fmap (fmap (Scope.heeding q)) (Grammar.render (named s) s q)
+        }
+
+-- | "Creature blocking it", "creature blocking it beyond the first" (CR 509.1g).
+blocking :: Oracle.Filter.Number -> Grammar Quantity.Quantity
+blocking number =
+  let make (slot, n) = if slot == Target.selfSlot then Quantity.BlockersBeyond n else against slot (Quantity.BlockersBeyond n)
+      match q = case q of
+        Quantity.BlockersBeyond n -> Just (Target.selfSlot, n)
+        Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.BlockersBeyond n)) -> Just (slot, n)
+        _ -> Nothing
+      noun = case number of
+        Oracle.Filter.Singular -> "creature blocking "
+        Oracle.Filter.Plural -> "creatures blocking "
+   in Grammar.embed make match (Grammar.both (Grammar.before noun (Grammar.choice [itself, Reference.pronoun "it", Reference.that])) (Grammar.choice [Grammar.exactly " beyond the first" 1, Grammar.exactly "" 0]))
 
 -- | The source: "~", or "it".
 itself :: Grammar SlotName.SlotName
@@ -252,9 +285,41 @@ dead number = Grammar.admitting (const (not . Foldable.any Noun.isHeld . Noun.co
 -- power" (CR 208.1), "the greatest power among creatures you control", "your
 -- devotion to black" (CR 700.5).
 amount :: Grammar Quantity.Quantity
-amount =
+amount = Grammar.choice [term, worked]
+
+-- | A number worked out from others (CR 107.1): "1 plus the number of artifacts
+-- you control", "3 minus the number of cards in their hand", "twice its power",
+-- "half your life total, rounded up".
+worked :: Grammar Quantity.Quantity
+worked =
+  let plus = Grammar.embed (\(a, c) -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus a c))) (\q -> case q of Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus a c)) -> Just (a, c); _ -> Nothing)
+      less = Grammar.embed (Quantity.Arithmetic . Arithmetic.Negate) (\q -> case q of Quantity.Arithmetic (Arithmetic.Negate n) -> Just n; _ -> Nothing)
+      -- "Minus 4" is as card data writes it, four less.
+      fewer = Grammar.embed (Quantity.Literal . negate) (\q -> case q of Quantity.Literal n | n < 0 -> Just (negate n); _ -> Nothing) digits
+      digits = Grammar.admitting (const (> 0)) (Grammar.choice [Grammar.digits, Grammar.heard (Grammar.exactly "one" 1)])
+      number = Number.literal digits
+      twice = Grammar.embed (times 2) (\q -> case q of Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes _ n)) -> Just n; _ -> Nothing) (Grammar.before "twice " term)
+      either_ = Grammar.choice [term, twice]
+   in Grammar.choice
+        [ twice,
+          halved (Grammar.before "half " term),
+          plus (Grammar.both number (Grammar.before " plus " either_)),
+          plus (Grammar.both number (Grammar.before " minus " (less term))),
+          plus (Grammar.both either_ (Grammar.choice [Grammar.before " plus " (Grammar.choice [number, either_]), Grammar.before " minus " (Grammar.choice [fewer, less term])]))
+        ]
+
+-- | Half of a number, and which way it is rounded (CR 107.1a).
+halved :: Grammar Quantity.Quantity -> Grammar Quantity.Quantity
+halved g =
+  Grammar.embed
+    (\(q, rounding) -> Quantity.Arithmetic (Arithmetic.Quotient Quotient.MkQuotient {Quotient.rounding = rounding, Quotient.quantity = q, Quotient.divisor = Quantity.Literal 2}))
+    (\q -> case q of Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient rounding n _)) -> Just (n, rounding); _ -> Nothing)
+    (Grammar.both g (Grammar.spelled [(Text.pack ", rounded up", Rounding.Up), (Text.pack ", rounded down", Rounding.Down)]))
+
+-- | A number read straight off the game.
+term :: Grammar Quantity.Quantity
+term =
   let many = objects Oracle.Filter.Plural
-      twice = Grammar.embed (times 2 . Quantity.Count) (\q -> case q of Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes _ (Quantity.Count c))) -> Just c; _ -> Nothing)
       measure =
         Grammar.embed
           Quantity.Measure
@@ -266,11 +331,12 @@ amount =
           (\q -> case q of Quantity.Devotion (Devotion.MkDevotion _ (DevotionColors.Listed cs)) -> Just (Set.toAscList cs); _ -> Nothing)
           (Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound])))
    in Grammar.choice
-        [ Grammar.before "the number of " (counting Oracle.Filter.Plural),
-          twice (Grammar.before "twice the number of " many),
+        [ thisWay (\(one, several) -> Monad.guard (one == several) *> ["the " <> one]),
+          Grammar.before "the number of " (counting Oracle.Filter.Plural),
           characteristic,
           aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the greatest " (Grammar.after measure " among ")) many),
           aggregated Aggregation.Total (\a -> case a of Aggregation.Total q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the total " (Grammar.after measure " of ")) many),
+          Grammar.exactly "your life total" (Quantity.LifeTotal Reference.you),
           Grammar.exactly "the amount of life you gained this turn" (Quantity.LifeChanged (LifeTally.MkLifeTally Reference.you LifeDirection.Gained WhichTurn.ThisTurn)),
           Grammar.before "your devotion to " devoted
         ]
@@ -302,32 +368,59 @@ characteristic =
         )
 
 measured :: SlotName.SlotName -> Measure.Measure -> Quantity.Quantity
-measured slot m = if slot == Target.selfSlot then Quantity.Measure m else Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure m))
+measured slot m = if slot == Target.selfSlot then Quantity.Measure m else against slot (Quantity.Measure m)
+
+-- | A number read against what a slot holds.
+against :: SlotName.SlotName -> Quantity.Quantity -> Quantity.Quantity
+against slot = Quantity.AgainstSlot . AgainstSlot.MkAgainstSlot slot
 
 -- | A number read against the source while the instruction is about another
 -- object, whose power a bare one would be.
 sourced :: Quantity.Quantity -> Quantity.Quantity
 sourced q = case q of
   Quantity.Measure _ -> Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Target.selfSlot q)
+  Quantity.Arithmetic a -> Quantity.Arithmetic (fmap sourced a)
   _ -> q
 
 unsourced :: Quantity.Quantity -> Quantity.Quantity
 unsourced q = case q of
   Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner@(Quantity.Measure _)) | slot == Target.selfSlot -> inner
   Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner@(Quantity.ObjectCounters _)) | slot == Target.selfSlot -> inner
+  Quantity.Arithmetic a -> Quantity.Arithmetic (fmap unsourced a)
   _ -> q
 
 -- | A change to power or toughness, which a power below zero does not turn
 -- around (CR 107.1b).
 floored :: Quantity.Quantity -> Quantity.Quantity
-floored q = case sourced q of
-  n@(Quantity.ObjectCounters _) -> Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Target.selfSlot n)
-  Quantity.Arithmetic (Arithmetic.Negate n) -> Quantity.Arithmetic (Arithmetic.Negate (floored n))
-  n@(Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot _ (Quantity.Measure m))) | signed m -> Quantity.Arithmetic (Arithmetic.NonNegative n)
-  n@(Quantity.Count c)
-    | Aggregation.Greatest (Quantity.Measure m) <- Count.aggregation c, signed m -> Quantity.Arithmetic (Arithmetic.NonNegative n)
-    | Aggregation.Total (Quantity.Measure m) <- Count.aggregation c, signed m -> Quantity.Arithmetic (Arithmetic.NonNegative n)
-  n -> n
+floored = nonNegative . owned
+
+-- | 'sourced', of the source's counters too.
+owned :: Quantity.Quantity -> Quantity.Quantity
+owned q = case q of
+  Quantity.ObjectCounters _ -> Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Target.selfSlot q)
+  Quantity.Arithmetic a -> Quantity.Arithmetic (fmap owned a)
+  _ -> sourced q
+
+-- | A number, or zero in place of one below it, where it may be.
+nonNegative :: Quantity.Quantity -> Quantity.Quantity
+nonNegative q =
+  let falls n = case n of
+        Quantity.Literal k -> k < 0
+        Quantity.Measure m -> signed m
+        Quantity.LifeTotal _ -> True
+        Quantity.AgainstSlot held -> falls (AgainstSlot.quantity held)
+        Quantity.Count c -> case Count.aggregation c of
+          Aggregation.Greatest m -> falls m
+          Aggregation.Total m -> falls m
+          _ -> False
+        Quantity.Arithmetic (Arithmetic.Negate _) -> True
+        Quantity.Arithmetic (Arithmetic.NonNegative _) -> False
+        Quantity.Arithmetic a -> Foldable.any falls a
+        _ -> False
+   in case q of
+        Quantity.Literal _ -> q
+        Quantity.Arithmetic (Arithmetic.Negate n) -> Quantity.Arithmetic (Arithmetic.Negate (nonNegative n))
+        _ -> if falls q then Quantity.Arithmetic (Arithmetic.NonNegative q) else q
 
 -- | Whether a measure may be below zero (CR 107.1b).
 signed :: Measure.Measure -> Bool
@@ -342,20 +435,58 @@ unfloored q = case q of
 -- | So many for each thing counted: "2 life for each creature you control".
 perEach :: Grammar (Quantity.Quantity, a) -> Grammar (Quantity.Quantity, a)
 perEach g =
-  Grammar.partial
-    ( \((n, a), q) -> case n of
-        Quantity.Literal 1 -> Just (q, a)
-        Quantity.Literal k | k > 1 -> Just (times k q, a)
+  Grammar.mentioning " for each " $
+    Grammar.partial
+      ( \((n, a), q) -> case n of
+          Quantity.Literal 1 -> Just (q, a)
+          Quantity.Literal k | k > 1 -> Just (times k q, a)
+          _ -> Nothing
+      )
+      ( \(q, a) -> case q of
+          Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal k) n)) | k > 1 -> Just ((Quantity.Literal k, a), n)
+          _ -> Just ((Quantity.Literal 1, a), q)
+      )
+      (Grammar.both g (Grammar.before " for each " (counting Oracle.Filter.Singular)))
+
+-- | A printed change to power and toughness, so many times over: "+1/+0 for each
+-- artifact you control".
+resized :: (Quantity.Quantity -> Quantity.Quantity) -> ((Quantity.Quantity, Quantity.Quantity), Quantity.Quantity) -> Maybe (Quantity.Quantity, Quantity.Quantity)
+resized put ((p, t), q) =
+  let each n = case n of
+        Quantity.Literal 0 -> Just n
+        Quantity.Literal 1 -> Just (put q)
+        Quantity.Literal k
+          | k > 1 -> Just (times k (put q))
+          | otherwise -> fmap (Quantity.Arithmetic . Arithmetic.Negate) (each (Quantity.Literal (negate k)))
         _ -> Nothing
-    )
-    ( \(q, a) -> case q of
-        Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal k) n)) | k > 1 -> Just ((Quantity.Literal k, a), n)
-        _ -> Just ((Quantity.Literal 1, a), q)
-    )
-    (Grammar.both g (Grammar.before " for each " (counting Oracle.Filter.Singular)))
+   in Monad.guard ((p, t) /= (Quantity.Literal 0, Quantity.Literal 0)) *> ((,) <$> each p <*> each t)
+
+-- | What 'resized' was given, but for where it put the number.
+unresized :: (Quantity.Quantity, Quantity.Quantity) -> Maybe ((Quantity.Quantity, Quantity.Quantity), Quantity.Quantity)
+unresized (p, t) =
+  let counted_ n = case n of
+        Quantity.Literal _ -> Nothing
+        Quantity.Arithmetic (Arithmetic.Negate m) -> counted_ m
+        Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal _) q)) -> Just q
+        _ -> Just n
+      once q n = case n of
+        Quantity.Literal 0 -> Just n
+        Quantity.Arithmetic (Arithmetic.Negate m) -> once q m >>= \k -> case k of Quantity.Literal i | i > 0 -> Just (Quantity.Literal (negate i)); _ -> Nothing
+        Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes k m)) | m == q -> Just k
+        _ -> Monad.guard (n == q) *> Just (Quantity.Literal 1)
+   in do
+        q <- Maybe.listToMaybe (Maybe.mapMaybe counted_ [p, t])
+        change <- (,) <$> once q p <*> once q t
+        Just (change, q)
 
 times :: Integer -> Quantity.Quantity -> Quantity.Quantity
 times k n = Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal k) n))
+
+-- | 'perEach' for a thing holding its number, which the functions find and set.
+scaledBy :: (a -> Maybe (Quantity.Quantity, a)) -> (Quantity.Quantity -> a -> a) -> Grammar a -> Grammar a
+scaledBy find set g =
+  let one = Quantity.Literal 1
+   in Grammar.partial (\(q, a) -> Just (set q a)) (fmap (fmap (set one)) . find) (perEach (Grammar.partial find (Just . uncurry set) g))
 
 -- | 'perEach' for a number alone.
 scaled :: Grammar Quantity.Quantity -> Grammar Quantity.Quantity
@@ -373,12 +504,15 @@ defining share unshare g =
           Grammar.parse = \s t ->
             Grammar.parse g s t
               <> ( do
-                     Monad.guard (not (Text.null (snd (Text.Extra.breakOn clause t))))
-                     (_, before, rest) <- Grammar.parse g s t
+                     -- The comma may be inside a quotation's marks.
+                     Monad.guard (Foldable.any (\w -> Text.isInfixOf w t) [clause, Text.pack ",\" where x is "])
+                     (bare, before, rest) <- Grammar.parse g s t
                      closing <- foldMap pure (Text.stripPrefix clause rest)
                      (q, closed, end) <- Grammar.parse amount before closing
                      (a, after, again) <- Grammar.parse g s {Scope.defined = Just q} t
-                     Monad.guard (again == rest)
+                     -- An X it does not define is another's. One divided among
+                     -- targets is on their slot.
+                     Monad.guard (again == rest && (a /= bare || Scope.slots after /= Scope.slots before))
                      -- What X is may announce a target of its own: "cards in
                      -- target player's graveyard" (CR 115.1).
                      pure (share q a, (undefine after) {Scope.spent = True, Scope.slots = Map.union (Scope.slots after) (Scope.slots closed), Scope.supply = Scope.supply closed, Scope.targeted = Scope.targeted closed}, end)

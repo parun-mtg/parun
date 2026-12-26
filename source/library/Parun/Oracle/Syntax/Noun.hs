@@ -21,6 +21,7 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Types.AbilityTrait as AbilityTrait
 import qualified Parun.Types.BlockStatus as BlockStatus
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChoiceReading as ChoiceReading
@@ -393,6 +394,8 @@ isQualifier f = case f of
   Filter.HeldByBound Holder.Controller _ -> True
   Filter.HasCounters {} -> True
   Filter.HasCountersOfAnyKind -> True
+  Filter.HasName _ -> True
+  Filter.Not (Filter.HasName _) -> True
   Filter.Not (Filter.HasAbility Nothing) -> True
   Filter.HasAbility (Just AbilityTrait.IsManaAbility) -> True
   _ -> isChosen f
@@ -436,12 +439,20 @@ qualifiers kind number =
           -- A spell's place among the turn's casts.
           Grammar.before " that's the " (Grammar.after (Grammar.embed (Filter.Measures . Measures.MkMeasures Measure.CastOrdinal Comparison.Exactly . Operand.Literal) (\f -> case f of Filter.Measures (Measures.MkMeasures _ _ (Operand.Literal n)) -> Just n; _ -> Nothing) (Grammar.spelled (Foldable.concatMap (\n -> fmap (\w -> (w, n)) (Prose.ordinal n)) [1 .. 10]))) " spell cast this turn")
         ]
-      more = Grammar.choice (held <> described <> [chosen])
+      more = Grammar.choice (held <> described <> [chosen, namesake])
       cons = Grammar.partial (Just . uncurry (:)) List.uncons
    in Grammar.choice
         [ cons (Grammar.both more (qualifiers kind number)),
           Grammar.partial (const (Just [])) (\qs -> if Foldable.null qs then Just () else Nothing) (Grammar.word "")
         ]
+
+-- | " named ~", by the source's own name, which in a quoted ability is that of
+-- what grants it (CR 201.5a).
+namesake :: Grammar.Grammar Scope.Scope Conjunct
+namesake =
+  let words_ s = "named " <> (if Scope.quoted s then "^" else "~")
+      own s = let f = Filter.HasName (CardName.MkCardName (Scope.title s)) in Grammar.choice [Grammar.exactly (" " <> words_ s) f, Grammar.exactly (" not " <> words_ s) (Filter.Not f)]
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" "], Grammar.parse = \s t -> Grammar.parse (own s) s t, Grammar.render = \s f -> Grammar.render (own s) s f}
 
 -- | " that player controls", of the player named last.
 thatPlayers :: Grammar.Grammar Scope.Scope Conjunct
@@ -531,4 +542,11 @@ measuredBy joint =
             (Text.pack "toughness", Measure.Toughness),
             (Text.pack "mana value", Measure.ManaValue)
           ]
-   in Grammar.choice [compared Comparison.AtLeast " or greater", compared Comparison.AtMost " or less", compared Comparison.Exactly ""]
+      -- "Power greater than its toughness", its own.
+      own comparison words_ =
+        let sides a c = Grammar.exactly (a <> words_ <> "its " <> c)
+         in Grammar.choice
+              [ sides "power" "toughness" (Filter.Measures (Measures.MkMeasures Measure.Power comparison (Operand.Own Measure.Toughness))),
+                sides "toughness" "power" (Filter.Measures (Measures.MkMeasures Measure.Toughness comparison (Operand.Own Measure.Power)))
+              ]
+   in Grammar.choice [compared Comparison.AtLeast " or greater", compared Comparison.AtMost " or less", compared Comparison.Exactly "", own Comparison.GreaterThan (joint <> "greater than "), own Comparison.Exactly (joint <> "equal to ")]

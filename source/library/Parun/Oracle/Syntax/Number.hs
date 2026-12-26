@@ -11,7 +11,9 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Times as Times
 
 type Grammar = Grammar.Grammar Scope.Scope
 
@@ -47,13 +49,23 @@ thatMuch words_ =
           Grammar.parse = \s t -> do
             q <- foldMap pure (Scope.much s)
             ((), after, rest) <- Grammar.parse named s t
-            pure (q, after, rest),
-          Grammar.render = \s q -> Monad.guard (Scope.much s == Just q) *> Grammar.render named s ()
+            pure (q, Scope.heeding q after, rest),
+          Grammar.render = \s q -> Monad.guard (Scope.much s == Just q) *> fmap (fmap (Scope.heeding q)) (Grammar.render named s ())
         }
 
 -- | 'amount', or "that much".
 measured :: Grammar Quantity.Quantity
-measured = Grammar.choice [thatMuch "that much", amount]
+measured = Grammar.choice [thatMuch "that much", amount, reckoned]
+
+-- | A number worked out from X or an event's: "twice X", "X plus 2".
+reckoned :: Grammar Quantity.Quantity
+reckoned =
+  let plus = Grammar.embed (\(n, k) -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n (Quantity.Literal k)))) (\q -> case q of Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n (Quantity.Literal k))) -> Just (n, k); _ -> Nothing)
+   in Grammar.choice [doubled (Grammar.choice [thatMuch "that much", x]), plus (Grammar.both x (Grammar.before " plus " (Grammar.admitting (const (> 0)) Grammar.digits)))]
+
+-- | Twice a number (CR 107.1).
+doubled :: Grammar Quantity.Quantity -> Grammar Quantity.Quantity
+doubled = Grammar.embed (Quantity.Arithmetic . Arithmetic.Times . Times.MkTimes (Quantity.Literal 2)) (\q -> case q of Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes _ n)) -> Just n; _ -> Nothing) . Grammar.before "twice "
 
 literal :: Grammar.Grammar s Integer -> Grammar.Grammar s Quantity.Quantity
 literal = Grammar.embed Quantity.Literal (\q -> case q of Quantity.Literal n -> Just n; _ -> Nothing)
@@ -72,7 +84,7 @@ counted one many =
 
 -- | How many of a noun in the plural: "two", "X", "that many".
 manifold :: Grammar Quantity.Quantity
-manifold = Grammar.choice [thatMuch "that many", literal several, x]
+manifold = Grammar.choice [thatMuch "that many", literal several, x, doubled (Grammar.choice [thatMuch "that many", x])]
 
 -- | So many of a symbol: "{E}{E}", "eight {E}".
 symbols :: String -> Grammar.Grammar s Integer

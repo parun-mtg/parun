@@ -46,6 +46,7 @@ import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AffectedUnless as AffectedUnless
+import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -81,6 +82,7 @@ import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
+import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Quantity as Quantity
@@ -1188,7 +1190,10 @@ ruledBy face = Static.MkStatics {Static.changes = Face.staticAbilities face, Sta
 -- as stars, for one of both or one of each.
 defined :: Face.Face Card.Card -> CharacteristicPT.CharacteristicPT -> [Ability.Ability]
 defined face pt =
-  let starred measure = Monad.guard (measure == Just Quantity.Star)
-      power = starred (fmap Power.unwrap (Face.power face)) *> Just (CharacteristicPT.power pt)
-      toughness = starred (fmap Toughness.unwrap (Face.toughness face)) *> Just (CharacteristicPT.toughness pt)
+  let starred measure star = case measure of
+        Just Quantity.Star -> Just star
+        Just (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n Quantity.Star))) -> Just (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n star)))
+        _ -> Nothing
+      power = starred (fmap Power.unwrap (Face.power face)) (CharacteristicPT.power pt)
+      toughness = starred (fmap Toughness.unwrap (Face.toughness face)) (CharacteristicPT.toughness pt)
    in [Ability.Defining power toughness, Ability.Defining power Nothing, Ability.Defining Nothing toughness]

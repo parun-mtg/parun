@@ -139,6 +139,12 @@ distinct g = MkGrammar {opens = opens g, parse = \s t -> Attempt.among ListUtils
 heard :: Grammar s a -> Grammar s a
 heard g = g {render = \_ _ -> []}
 
+-- | A grammar tried only where the text goes on to hold the words, without which
+-- it has no reading. What comes before them may be long, a quoted ability with
+-- another in it, and is otherwise read again at every depth.
+mentioning :: String -> Grammar s a -> Grammar s a
+mentioning literal g = let words_ = Text.pack literal in g {parse = \s t -> if Text.isInfixOf words_ t then parse g s t else Attempt.at t []}
+
 -- | A grammar over another type. The functions must undo one another where both
 -- answer, which nothing checks: prefer 'embed'.
 partial :: (a -> Maybe b) -> (b -> Maybe a) -> Grammar s a -> Grammar s b

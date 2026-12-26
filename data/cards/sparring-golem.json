@@ -41,30 +41,12 @@
                             "type": "ModifyPowerToughness",
                             "value": {
                               "power": {
-                                "type": "Times",
-                                "value": {
-                                  "factor": {
-                                    "type": "Literal",
-                                    "value": 1
-                                  },
-                                  "quantity": {
-                                    "type": "BlockersBeyond",
-                                    "value": 0
-                                  }
-                                }
+                                "type": "BlockersBeyond",
+                                "value": 0
                               },
                               "toughness": {
-                                "type": "Times",
-                                "value": {
-                                  "factor": {
-                                    "type": "Literal",
-                                    "value": 1
-                                  },
-                                  "quantity": {
-                                    "type": "BlockersBeyond",
-                                    "value": 0
-                                  }
-                                }
+                                "type": "BlockersBeyond",
+                                "value": 0
                               }
                             }
                           },

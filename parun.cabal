@@ -2861,6 +2861,7 @@ library
     Parun.Oracle.Syntax.Cost
     Parun.Oracle.Syntax.Count
     Parun.Oracle.Syntax.Damage
+    Parun.Oracle.Syntax.Doubling
     Parun.Oracle.Syntax.Effect
     Parun.Oracle.Syntax.Grammar
     Parun.Oracle.Syntax.Keyword
