@@ -308,7 +308,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   -- Bloodthorn Flail's.
   Spec.it s "render prints a choice inside an equip cost" $ do
     let three = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 3])) []
-        discarding = Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.And []) CardSelection.ByChoice Nothing)]
+        discarding = Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.And []) CardSelection.ByChoice Nothing Set.empty)]
         equip = Keyword.Equip (Equip.MkEquip (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) [three :| [discarding]] Nothing Nothing EquipTarget.Creature Nothing)
     Spec.assertEq s (Just (Text.pack "Equip\8212Pay {3} or discard a card.")) (Oracle.render (card Layout.Normal [[equip]]))
 
@@ -1034,7 +1034,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "Counter target spell unless its controller pays {1} for each card in your graveyard.")) (Oracle.render disdain)
     let choosing options = spell [(clause [counter]) {Clause.payGate = Just ((gate PayBranch.IfNotPaid (PlayerRef.HolderOfBound Holder.Controller Hop.Itself target) (mana [ManaSymbol.Generic 1])) {PayGate.cost = CostChoice.MkCostChoice options})}] spellSlot
         life = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = [CostComponent.PayLife (CostAmount.Fixed 1)]}
-        discards = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.And []) CardSelection.ByChoice Nothing)]}
+        discards = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.And []) CardSelection.ByChoice Nothing Set.empty)]}
     Spec.assertEq s (Just (Text.pack "Counter target spell unless its controller pays {1} or 1 life.")) (Oracle.render (choosing (mana [ManaSymbol.Generic 1] :| [life])))
     Spec.assertEq s (Just (Text.pack "Counter target spell unless its controller discards a card or pays 1 life.")) (Oracle.render (choosing (discards :| [life])))
     -- A third option has no rendering yet, so the card stays unrendered.
@@ -1059,13 +1059,16 @@ spec s = Spec.describe s "Parun.Oracle" $ do
         complicate = triggered (TriggerCondition.Enters EntersTrigger.defaultValue) [mayUnless] spellSlot
         complicateCard = withFace (\f -> (typed [CardType.Enchantment] [] f) {Face.triggeredAbilities = [complicate]})
     Spec.assertBool s (Oracle.says complicateCard spark (Text.pack "When Spark enters, you may counter target spell unless its controller pays {1}.")) "the \"may\" before \"unless\" unsaid"
-    let goblin = activated (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 2)) (Filter.HasCardType CardType.Creature) CardSelection.ByChoice Nothing)]) (draw (PlayerRef.Relative PlayerRelation.You) 1)
+    let goblin = activated (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 2)) (Filter.HasCardType CardType.Creature) CardSelection.ByChoice Nothing Set.empty)]) (draw (PlayerRef.Relative PlayerRelation.You) 1)
     Spec.assertEq s (Just (Text.pack "Discard two creature cards: Draw a card.")) (Oracle.render (withFace (\f -> f {Face.activatedAbilities = [goblin]})))
     let font = activated (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 3)) (Filter.And [Filter.HasCardType CardType.Artifact, Filter.IsToken]) (Set.singleton DifferentIn.Names))]) (draw (PlayerRef.Relative PlayerRelation.You) 1)
     Spec.assertEq s (Just (Text.pack "Sacrifice three artifact tokens with different names: Draw a card.")) (Oracle.render (withFace (\f -> f {Face.activatedAbilities = [font]})))
-    let helm = activated (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 3])) [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.And []) CardSelection.AtRandom Nothing)]) (draw (PlayerRef.Relative PlayerRelation.You) 1)
+    -- Ormos, Archive Keeper's cost.
+    let ormos = activated (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 3)) (Filter.And []) CardSelection.ByChoice Nothing (Set.singleton DifferentIn.Names))]) (draw (PlayerRef.Relative PlayerRelation.You) 1)
+    Spec.assertEq s (Just (Text.pack "Discard three cards with different names: Draw a card.")) (Oracle.render (withFace (\f -> f {Face.activatedAbilities = [ormos]})))
+    let helm = activated (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 3])) [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.And []) CardSelection.AtRandom Nothing Set.empty)]) (draw (PlayerRef.Relative PlayerRelation.You) 1)
     Spec.assertEq s (Just (Text.pack "{3}, Discard a card at random: Draw a card.")) (Oracle.render (withFace (\f -> f {Face.activatedAbilities = [helm]})))
-    let slate = activated (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every (Filter.And []) CardSelection.ByChoice Nothing)]) (draw (PlayerRef.Relative PlayerRelation.You) 1)
+    let slate = activated (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every (Filter.And []) CardSelection.ByChoice Nothing Set.empty)]) (draw (PlayerRef.Relative PlayerRelation.You) 1)
     Spec.assertEq s (Just (Text.pack "Discard your hand: Draw a card.")) (Oracle.render (withFace (\f -> f {Face.activatedAbilities = [slate]})))
 
   -- CR 118.1 / CR 107.14: costs that move the source, spend counters or energy,

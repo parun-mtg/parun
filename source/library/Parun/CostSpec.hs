@@ -85,6 +85,7 @@ import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CountersOnThis as CountersOnThis
+import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.EventShape as EventShape
@@ -1483,6 +1484,7 @@ spec s registry = Spec.describe s "Parun.Engine.Cost" $ do
   humOfTheRadixSpec s registry
   unattachSpec s registry
   sharedNameDiscardSpec s registry
+  differentNamesDiscardSpec s registry
   millikinSpec s registry
   evolvingWildsSpec s registry
   randomDiscardSpec s registry
@@ -1683,9 +1685,24 @@ sharedNameDiscardSpec s registry = Spec.describe s "Sharing" . Spec.it s "CR 201
       (_, gs1) = S.addHandCard bolt S.alice gs0
       paired = snd (S.addHandCard bolt S.alice gs1)
       unpaired = snd (S.addHandCard shock S.alice gs1)
-      component = CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 2)) (Filter.Type.Not (Filter.Type.HasCardType CardType.Land)) CardSelection.ByChoice (Just Trait.Name))
+      component = CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 2)) (Filter.Type.Not (Filter.Type.HasCardType CardType.Land)) CardSelection.ByChoice (Just Trait.Name) Set.empty)
   Spec.assertBool s (Cost.canPayComponent Map.empty S.alice sphinxId component paired) "two Lightning Bolts pay it"
   Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice sphinxId component unpaired)) "a Lightning Bolt and a Shock do not"
+
+-- A different-names discard's payability, asked directly for
+-- sharedNameDiscardSpec's reason, Ormos, Archive Keeper's cost. A PAIR of hands
+-- differing in exactly one card, a second Shock for the Giant Growth.
+differentNamesDiscardSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+differentNamesDiscardSpec s registry = Spec.describe s "Differing" . Spec.it s "CR 201.2b / 118.3 only three cards with different names pay a different-names discard" $ do
+  ormos <- S.printingOf s registry "Ormos, Archive Keeper"
+  bolt <- S.printingOf s registry "Lightning Bolt"
+  shock <- S.printingOf s registry "Shock"
+  growth <- S.printingOf s registry "Giant Growth"
+  let (ormosId, gs0) = S.addPermanent ormos S.alice (Setup.emptyGame S.bothPlayers)
+      holding = Foldable.foldl' (\gs printing -> snd (S.addHandCard printing S.alice gs)) gs0
+      component = CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 3)) (Filter.Type.And []) CardSelection.ByChoice Nothing (Set.singleton DifferentIn.Names))
+  Spec.assertBool s (Cost.canPayComponent Map.empty S.alice ormosId component (holding [bolt, shock, growth])) "three names pay it"
+  Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice ormosId component (holding [bolt, shock, shock]))) "two names do not"
 
 -- Evolving Wilds Land: "{T}, Sacrifice this land: Search your library for a
 -- basic land card, put it onto the battlefield tapped, then shuffle." Both parts
@@ -1733,7 +1750,7 @@ randomDiscardSpec s registry =
     piker <- S.printingOf s registry "Goblin Piker"
     let (helmId, g0) = S.addPermanent helm S.alice (Setup.emptyGame S.bothPlayers)
         board = Foldable.foldr (\_ gs -> snd (S.addHandCard piker S.alice gs)) g0 [1 :: Int, 2, 3]
-        discard selection = CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.And []) selection Nothing)
+        discard selection = CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.And []) selection Nothing Set.empty)
         payment = Cost.payComponents S.manaPerformer PaymentMoment.OutsideResolution Nothing Map.empty S.alice helmId [discard CardSelection.AtRandom, discard CardSelection.ByChoice]
         ((_, after), asked) = State.runState (Engine.runGame recordingDiscards board payment) []
     Spec.assertEqWith s "CR 601.2h the choice comes first and nothing is ordered" (fmap (fmap Foldable.length) asked) [("ChooseDiscard", 3), ("RandomObject", 2)]
@@ -1765,7 +1782,7 @@ pileDrawSpec s registry =
                       pure (oid, Object.timestamp obj)
                   )
             }
-        discard = CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.And []) CardSelection.ByChoice Nothing)
+        discard = CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.And []) CardSelection.ByChoice Nothing Set.empty)
         exiled = CostComponent.PutExiledIntoGraveyard (Filter.Type.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.Opponent))
         payment = Cost.payComponents S.manaPerformer PaymentMoment.OutsideResolution Nothing Map.empty S.alice helmId [exiled, discard]
         run board = State.runState (Engine.runGame recordingDiscards board payment) []

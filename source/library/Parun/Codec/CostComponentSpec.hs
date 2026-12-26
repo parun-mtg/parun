@@ -182,7 +182,7 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
     CommonSpec.assertCodec
       s
       codec
-      (CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 2)) (Filter.And []) CardSelection.ByChoice Nothing))
+      (CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 2)) (Filter.And []) CardSelection.ByChoice Nothing Set.empty))
       " {\"type\":\"DiscardCards\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":2},\"whichCards\":{\"type\":\"And\",\"value\":[]}}} "
   Spec.it s "DiscardThis" $
     CommonSpec.assertCodec

@@ -3,6 +3,7 @@
 module Parun.Codec.FreeCastSpec where
 
 import qualified Data.Either as Either
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.FreeCast as FreeCast
@@ -85,7 +86,7 @@ spec s = Spec.describe s "Parun.Codec.FreeCast" $ do
       ( FreeCast.MkFreeCast
           { FreeCast.spells = Filter.And [],
             FreeCast.price = PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []),
-            FreeCast.instead = [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Shares Trait.Color Anchor.Source) CardSelection.ByChoice Nothing)],
+            FreeCast.instead = [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Shares Trait.Color Anchor.Source) CardSelection.ByChoice Nothing Set.empty)],
             FreeCast.amount = Nothing,
             FreeCast.from = Nothing,
             FreeCast.onlyNth = Nothing,

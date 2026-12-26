@@ -399,11 +399,11 @@ component =
         CostAmount.Announced _ -> Nothing
         CostAmount.PlayerCount _ -> Nothing
       others g = Grammar.choice [Grammar.before "other " (Reference.other g), g]
-      discarding how (n, f) = CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Exactly n, DiscardCards.whichCards = f, DiscardCards.selection = how, DiscardCards.sharing = Nothing}
+      discarding how (n, f) = CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Exactly n, DiscardCards.whichCards = f, DiscardCards.selection = how, DiscardCards.sharing = Nothing, DiscardCards.differentIn = Set.empty}
       discarded c = case c of
         CostComponent.DiscardCards d | ObjectCount.Exactly n <- DiscardCards.count d -> Just (n, DiscardCards.whichCards d)
         _ -> Nothing
-      everything = CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Every, DiscardCards.whichCards = Filter.And [], DiscardCards.selection = CardSelection.ByChoice, DiscardCards.sharing = Nothing}
+      everything = CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Every, DiscardCards.whichCards = Filter.And [], DiscardCards.selection = CardSelection.ByChoice, DiscardCards.sharing = Nothing, DiscardCards.differentIn = Set.empty}
       exhuming players sharing (n, f) = CostComponent.MoveCardsFromGraveyard MoveCardsFromGraveyard.MkMoveCardsFromGraveyard {MoveCardsFromGraveyard.count = ObjectCount.Exactly n, MoveCardsFromGraveyard.whichCards = f, MoveCardsFromGraveyard.destination = CostDestination.Exile, MoveCardsFromGraveyard.players = PlayerScope.Related players, MoveCardsFromGraveyard.sharing = sharing}
       exhumed c = case c of
         CostComponent.MoveCardsFromGraveyard m | ObjectCount.Exactly n <- MoveCardsFromGraveyard.count m -> Just (n, MoveCardsFromGraveyard.whichCards m)

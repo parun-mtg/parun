@@ -180,6 +180,7 @@ import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DefinedX as DefinedX
 import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
+import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DifferingValue as DifferingValue
 import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.DiscardCause as DiscardCause
@@ -1081,7 +1082,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
       -- gale-offers-ribbons-for-its-mana-cost-without-asking-about-aftermath
       -- that a cast an effect offers is under none of them (`yours`' reason).
       usingGraveyardKeyword candidates =
-        let discarding quality = [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) quality CardSelection.ByChoice Nothing)]
+        let discarding quality = [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) quality CardSelection.ByChoice Nothing Set.empty)]
             permitting keyword components candidate =
               let cost = CandidateCost.cost candidate
                in candidate
@@ -2809,8 +2810,8 @@ picksSummed cost =
   let summed a b = case (a, b) of
         (CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed m)) f x), CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed n)) g y))
           | f == g && Set.null x && Set.null y -> Just (CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed (m + n))) f x))
-        (CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed m)) f CardSelection.ByChoice Nothing), CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) g CardSelection.ByChoice Nothing))
-          | f == g -> Just (CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed (m + n))) f CardSelection.ByChoice Nothing))
+        (CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed m)) f CardSelection.ByChoice Nothing x), CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) g CardSelection.ByChoice Nothing y))
+          | f == g && Set.null x && Set.null y -> Just (CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed (m + n))) f CardSelection.ByChoice Nothing x))
         _ -> Nothing
       into components new = case components of
         [] -> [new]
@@ -3645,8 +3646,9 @@ componentStatesHiddenQuality component = case component of
   -- 400.2's hidden zone, and the criterion is the rule's stated quality --
   -- Magmatic Insight's "discard a land card" states one, Cathartic Reunion's
   -- "discard two cards" does not. A shared name states one too (Sphinx of the
-  -- Chimes), a FENCE: its criterion states "nonland" already.
-  CostComponent.DiscardCards d -> Filter.statesAQuality (DiscardCards.whichCards d) || Maybe.isJust (DiscardCards.sharing d)
+  -- Chimes), as different names do (Ormos, Archive Keeper), a FENCE: each is an
+  -- activated ability's cost, which CR 118.8c never asks about.
+  CostComponent.DiscardCards d -> Filter.statesAQuality (DiscardCards.whichCards d) || Maybe.isJust (DiscardCards.sharing d) || not (Set.null (DiscardCards.differentIn d))
   -- The second: CR 406.2's exile reads the same hidden hand, so the criterion
   -- decides -- Jhoira of the Ghitu's "a nonland card" states a quality,
   -- Cadaverous Bloom's "a card" does not.
@@ -4710,6 +4712,19 @@ sharingCount sharing candidates gs = case sharing of
               )
           )
 
+-- Do no two of these objects share a value on any of these axes (CR 201.2b)?
+-- False where one holds none to compare, a nameless object among them; True
+-- where no axis is asked.
+allApart :: Set.Set DifferentIn.DifferentIn -> [ObjectId.ObjectId] -> GameState.GameState -> Bool
+allApart axes chosen gs = maybe False Target.keptApart (traverse (Target.objectDiffering axes gs) chosen)
+
+-- The most of these candidates a cost may take with no two sharing a value on
+-- any of these axes: every one where no axis is asked.
+apartCount :: Set.Set DifferentIn.DifferentIn -> [ObjectId.ObjectId] -> GameState.GameState -> Natural.Type.Natural
+apartCount axes candidates gs
+  | Set.null axes = Natural.length candidates
+  | otherwise = Target.mostApart (Maybe.mapMaybe (Target.objectDiffering axes gs) candidates)
+
 -- The candidates a selection of `n` sharing one value can include: every one
 -- where no trait is asked, else those holding a value at least `n` of them
 -- hold -- Jötun Grunt's cards in the graveyards holding two.
@@ -4830,18 +4845,24 @@ claimOfGiven board slots pid oid component gs =
         -- one (CR 201.2a), TapPermanents' grouping below. Redundant with
         -- canPayComponent's arm while no cost states a second hand component beside
         -- it, Sphinx of the Chimes's scenarios staying green with this one relaxed.
-        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) criterion _ sharing) ->
+        --
+        -- Where they must have different names (CR 201.2b), one selection of `n`
+        -- kept apart, Sacrifice's grouping above, so a card exiled from the hand
+        -- for the mana cannot also be the third name: the scenario
+        -- ormos-archive-keeper-cannot-discard-the-card-that-pays-its-mana.
+        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) criterion _ sharing axes) ->
           let candidates = discardCandidates slots pid oid criterion gs
            in case sharing of
                 Just trait -> grouped (ClaimAxis.Removal Zone.Hand) Selection.SharingOne n (Just . sharedValuesOf trait gs) candidates
+                Nothing | not (Set.null axes) -> grouped (ClaimAxis.Removal Zone.Hand) Selection.KeptApart n (Target.objectDiffering axes gs) candidates
                 Nothing -> claim (ClaimAxis.Removal Zone.Hand) (Set.fromList candidates) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's posture.
-        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) _ _ _) -> Nothing
+        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) _ _ _ _) -> Nothing
         -- Nothing: a whole-hand discard is paid by whatever the hand
         -- holds, an empty one included, so it spends nothing another component
         -- could run short of. A FENCE: Slate of Ancestry states no other
         -- component drawing on the hand.
-        CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every _ _ _) -> Nothing
+        CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every _ _ _ _) -> Nothing
         CostComponent.DiscardThis _ -> claim (ClaimAxis.Removal Zone.Hand) itself 1
         -- Nothing, RevealCardsFromHand's reason below: CR 701.20b leaves the card
         -- in the hand, so nothing leaves any pool.
@@ -6118,12 +6139,13 @@ canPayFrom opened sources slots subject pid oid stated gs = case withoutForbidde
 -- activated before the payment may draw the cards for (CR 605.1b), where the
 -- components can't be paid as the board stands: a hand too short for one is no
 -- bar while Mana.mayDrawMidPayment holds, and CR 734.1 reverses the payment if
--- it stays short. Only a discard stating no quality, a shared name being one:
--- the drawn card is face down (CR 121.8).
+-- it stays short. Only a discard stating no quality, a shared name being one
+-- and different names another: the drawn card is face down (CR 121.8). The
+-- scenario ormos-archive-keeper-cannot-discard-a-card-drawn-for-its-mana.
 afterDraws :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> [CostComponent.CostComponent Keyword.Type.Keyword]
 afterDraws board slots pid oid paysMana components gs =
   let discardsAnyCards component = case component of
-        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) criterion _ sharing) -> not (Filter.statesAQuality criterion) && Maybe.isNothing sharing
+        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) criterion _ sharing axes) -> not (Filter.statesAQuality criterion) && Maybe.isNothing sharing && Set.null axes
         _ -> False
    in if paysMana && Foldable.any discardsAnyCards components && Mana.mayDrawMidPayment gs && not (componentsPayableGiven board slots pid oid components gs)
         then filter (not . discardsAnyCards) components
@@ -6519,8 +6541,9 @@ uncountedCeiling pid oid claims gs component =
         CostComponent.ReturnPermanents {} -> Nothing
         CostComponent.ExilePermanents {} -> Nothing
         CostComponent.Unattach _ -> Nothing
-        -- 1 where the cards must share a value, Sacrifice's different names above.
-        CostComponent.DiscardCards discard | Maybe.isJust (DiscardCards.sharing discard) -> Just 1
+        -- 1 where the cards must share a value or differ in one, Sacrifice's
+        -- different names above.
+        CostComponent.DiscardCards discard | Maybe.isJust (DiscardCards.sharing discard) || not (Set.null (DiscardCards.differentIn discard)) -> Just 1
         CostComponent.DiscardCards {} -> Nothing
         CostComponent.DiscardThis _ -> Nothing
         CostComponent.RevealThis -> Nothing
@@ -7706,7 +7729,7 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- such group. With no axis to keep apart that is every candidate.
   CostComponent.Sacrifice (Sacrifice.MkSacrifice count criterion axes) -> case count of
     ObjectCount.Exactly amount -> payableAnnounced amount $ \n ->
-      Target.mostApart (Maybe.mapMaybe (Target.objectDiffering axes gs) (Replacement.sacrificeCandidatesGiven board (Just pid) slots pid (Just oid) criterion gs)) >= n
+      apartCount axes (Replacement.sacrificeCandidatesGiven board (Just pid) slots pid (Just oid) criterion gs) gs >= n
     ObjectCount.Every -> True
   -- CR 702.122a: payable iff SOME subset of the candidates reaches the
   -- threshold, decided without enumerating one -- the greatest total any subset
@@ -7755,12 +7778,15 @@ canPayComponentGiven board slots pid oid component gs = case component of
   --
   -- CR 201.2a where the cards must share a name: TapPermanents' largest group
   -- above, so Sphinx of the Chimes is not offered out of a hand of two names.
-  CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly amount) criterion _ sharing) -> payableAnnounced amount $ \n ->
-    sharingCount sharing (discardCandidates slots pid oid criterion gs) gs >= n
+  -- CR 201.2b where they must have different ones: Sacrifice's largest group
+  -- kept apart, so Ormos, Archive Keeper is not offered out of a hand of two.
+  CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly amount) criterion _ sharing axes) -> payableAnnounced amount $ \n ->
+    let candidates = discardCandidates slots pid oid criterion gs
+     in sharingCount sharing candidates gs >= n && apartCount axes candidates gs >= n
   -- "Discard your hand" discards every card there is, so an empty hand pays it
   -- (CR 118.3 asks for no resource it lacks). data/scenarios/cost's "Slate of
   -- Ancestry's discard-your-hand cost is paid with an empty hand" proves it.
-  CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every _ _ _) -> True
+  CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every _ _ _ _) -> True
   -- CR 118.3: payable only if the hand holds a card the criterion admits. This
   -- is what keeps Hakbal of the Surging Soul's landless controller from being
   -- offered a cost they cannot pay -- CR 118.12's offer is gated on
@@ -9570,7 +9596,7 @@ paidInSecondPass slots pid oid gs component = case component of
   -- "a random discard is paid after a chosen one" proves it, and the scenario
   -- cr-601-2h-sonic-burst-under-dream-halls-discards-the-chosen-card-before-the-random-one
   -- at gameplay level.
-  CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) _ CardSelection.AtRandom _) -> True
+  CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) _ CardSelection.AtRandom _ _) -> True
   CostComponent.DiscardCards {} -> False
   -- A HAND is not a library (CR 400.2 makes both hidden, which is not what rule
   -- 601.2h asks), and a graveyard, a battlefield and a stack are not either, so
@@ -11368,7 +11394,7 @@ jointAct :: CostComponent.CostComponent keyword -> Maybe CausedAct.CausedAct
 jointAct component = case component of
   CostComponent.SacrificeThis -> Just CausedAct.Sacrifice
   CostComponent.Sacrifice _ -> Just CausedAct.Sacrifice
-  CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) _ CardSelection.ByChoice Nothing) -> Just CausedAct.Discard
+  CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) _ CardSelection.ByChoice Nothing axes) | Set.null axes -> Just CausedAct.Discard
   CostComponent.MoveThisFrom move | MoveThisFrom.destination move == CostDestination.Exile -> Just CausedAct.Exile
   CostComponent.MoveCardsFromGraveyard move | MoveCardsFromGraveyard.destination move == CostDestination.Exile -> Just CausedAct.Exile
   CostComponent.ExilePermanents _ -> Just CausedAct.Exile
@@ -11398,7 +11424,7 @@ chosenFor moment slots pid oid free component = do
       pool <- fmap (filter free) (offeredFrom (Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) criterion))
       case countOf count pool of
         Nothing -> pure Nothing
-        Just n -> picking n pool (Game.choose (Prompt.ChooseSacrifices decider pid oid pool n (earlierPayers moment))) (maybe False Target.keptApart . traverse (Target.objectDiffering axes gs))
+        Just n -> picking n pool (Game.choose (Prompt.ChooseSacrifices decider pid oid pool n (earlierPayers moment))) (\chosen -> allApart axes chosen gs)
     CostComponent.ExilePermanents exile -> do
       let pool = filter free (exilePermanentsCandidatesGiven (Snapshot.onDemand gs) slots pid oid exile gs)
           n = ExilePermanents.count exile
@@ -11410,7 +11436,7 @@ chosenFor moment slots pid oid free component = do
         Just n -> do
           let pool = sharingAtLeast sharing n every gs
           picking n pool (Game.choose (Prompt.ChooseExilesFromGraveyard decider pid oid pool n)) (\chosen -> sharesOne sharing chosen gs)
-    CostComponent.DiscardCards (DiscardCards.MkDiscardCards count criterion how sharing) -> do
+    CostComponent.DiscardCards (DiscardCards.MkDiscardCards count criterion how sharing axes) -> do
       pool <- fmap (filter free) (offeredFrom (discardCandidates slots pid oid criterion))
       case countOf count pool of
         Nothing -> pure Nothing
@@ -11418,7 +11444,7 @@ chosenFor moment slots pid oid free component = do
           let asked = case how of
                 CardSelection.ByChoice -> Game.choose (Prompt.ChooseDiscard decider pid pool n (earlierPayers moment))
                 CardSelection.AtRandom -> Game.drawDistinct Prompt.RandomObject n pool
-           in picking n pool (fmap Set.fromList asked) (\chosen -> sharesOne sharing chosen gs)
+           in picking n pool (fmap Set.fromList asked) (\chosen -> sharesOne sharing chosen gs && allApart axes chosen gs)
     _ -> pure Nothing
 
 -- What an exiling part links (`linkPaidExiles`) and binds, `chosen` the ids it
@@ -11760,14 +11786,16 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- proves it.
   --
   -- A shared name (CR 201.2a) is asked of the chosen cards, TapPermanents'
-  -- reject-not-repair: Sphinx of the Chimes's two names are unpaid.
-  CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) _ how _) -> do
+  -- reject-not-repair: Sphinx of the Chimes's two names are unpaid. Different
+  -- names (CR 201.2b) are asked likewise: the scenario
+  -- ormos-archive-keeper-refuses-three-cards-two-of-which-share-a-name.
+  CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) _ how _ _) -> do
     picked <- chosenFor moment slots pid oid (const True) component
     maybe (pure Payment.Unpaid) (discardsBound how (ManaAbilityPerformer.settle perform) pid . Set.toAscList) picked
   -- Every matching card, Slate of Ancestry's "Discard your hand": nothing is
   -- chosen, so nothing is asked (CR 701.9b's choice has one answer), and the
   -- cards go as ONE event group and are bound, the arm above's reasons.
-  CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every criterion _ _) -> do
+  CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every criterion _ _ _) -> do
     gs <- State.get
     discardsBound CardSelection.ByChoice (ManaAbilityPerformer.settle perform) pid (discardCandidates slots pid oid criterion gs)
   -- CR 701.9a's move, through the funnel DiscardCards uses above. No prompt: the

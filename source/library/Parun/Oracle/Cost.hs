@@ -224,22 +224,22 @@ component self named c =
           p <- Filter.phrase f named
           returned <- some (toInteger n) permanent p
           [Text.pack "Return " <> returned <> Text.pack (if n == 1 then " to its owner's hand" else " to their owner's hand")]
-        CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every (Filter.Type.And []) _ Nothing) -> [Text.pack "Discard your hand"]
-        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Announced _)) (Filter.Type.And []) CardSelection.ByChoice Nothing) -> [Text.pack "Discard X cards"]
+        CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every (Filter.Type.And []) _ Nothing axes) | Set.null axes -> [Text.pack "Discard your hand"]
+        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Announced _)) (Filter.Type.And []) CardSelection.ByChoice Nothing axes) | Set.null axes -> [Text.pack "Discard X cards"]
         CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand ObjectCount.Every (Filter.Type.And []) Nothing) -> [Text.pack "Reveal your hand"]
-        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) f CardSelection.AtRandom Nothing) -> do
+        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) f CardSelection.AtRandom Nothing axes) | Set.null axes -> do
           p <- Filter.phrase f named
           fmap (\phrase -> Text.pack "Discard " <> phrase <> Text.pack " at random") (some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] [])))
-        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) f CardSelection.ByChoice sharing) -> do
+        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) f CardSelection.ByChoice sharing axes) -> do
           p <- Filter.phrase f named
           -- Sphinx of the Chimes's "with the same name" (CR 201.2a).
           shared <- case sharing of
             Nothing -> [[]]
             Just Trait.Name | n > 1 -> [[Filter.MkQualifier (Text.pack "with the same name") (Text.pack "with the same name")]]
             Just _ -> []
-          fmap (Text.pack "Discard " <>) (some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] shared)))
+          fmap (Text.pack "Discard " <>) (some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] (shared <> fmap Filter.apart (Set.toList axes)))))
             <> do
-              Monad.guard (n == 1 && Maybe.isNothing sharing)
+              Monad.guard (n == 1 && Maybe.isNothing sharing && Set.null axes)
               Filter.Type.Or [left, right] <- [f]
               one <- singular named card left
               other <- singular named card right
@@ -463,7 +463,7 @@ payment :: Text.Text -> (k -> [Text.Text]) -> Cost.Cost k -> [(Text.Text, Text.T
 payment self named c = case (Cost.mana c, Cost.components c) of
   (Just m, []) -> [(Text.pack "pay " <> manaCost m, Text.pack "pays " <> manaCost m)]
   -- "Discard your hand" is "discards their hand" for a third person (Perplex).
-  (mana, [CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every (Filter.Type.And []) _ Nothing)]) | maybe True (Foldable.null . ManaCost.unwrap) mana -> [(Text.pack "discard your hand", Text.pack "discards their hand")]
+  (mana, [CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every (Filter.Type.And []) _ Nothing axes)]) | Set.null axes && maybe True (Foldable.null . ManaCost.unwrap) mana -> [(Text.pack "discard your hand", Text.pack "discards their hand")]
   -- Likewise "their graveyard" (Grip of Amnesia).
   (mana, [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard ObjectCount.Every (Filter.Type.And []) CostDestination.Exile (PlayerScope.Related PlayerRelation.You) Nothing)]) | maybe True (Foldable.null . ManaCost.unwrap) mana -> [(Text.pack "exile all cards from your graveyard", Text.pack "exiles all cards from their graveyard")]
   -- Gravestorm's "exile a card from their graveyard".

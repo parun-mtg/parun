@@ -89,7 +89,7 @@ type Ability = ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.Grant
 tokens :: [(Text.Text, Card.Card)]
 tokens =
   let sacrificed = [CostComponent.TapThis, CostComponent.SacrificeThis]
-      discard = CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Exactly (CostAmount.Fixed 1), DiscardCards.whichCards = Filter.And [], DiscardCards.selection = CardSelection.ByChoice, DiscardCards.sharing = Nothing}
+      discard = CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Exactly (CostAmount.Fixed 1), DiscardCards.whichCards = Filter.And [], DiscardCards.selection = CardSelection.ByChoice, DiscardCards.sharing = Nothing, DiscardCards.differentIn = Set.empty}
       artifact subtype = named CardType.Artifact subtype []
       named kind subtype keywords abilities = (Subtype.subtypeWord subtype, card Layout.Normal (face kind subtype keywords abilities :| []))
       sorcery a = a {ActivatedAbility.restrictions = [ActivationRestriction.SorcerySpeed]}
