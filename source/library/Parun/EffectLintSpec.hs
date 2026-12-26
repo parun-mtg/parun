@@ -3961,7 +3961,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- vote bound for its member (Parun.Engine.Resolve.Effect.loopOffers puts no
   -- such amount in scope). Cleansing keeps the sweep from being vacuous and,
   -- doctored behind a loop paying an amount per player or behind Elrond of the
-  -- White Council's vote, is the rejecting side.
+  -- White Council's vote, is the rejecting side. An enclosing loop's bindings are
+  -- refused too, though Parun.Engine.Resolve.Arms.Zones.forEach puts them in
+  -- scope: no card needs one, Protection Racket pricing its gate from the gated
+  -- loop's own member.
   Spec.it s "no pay-gated ForEach's gate reads an earlier loop's or vote's per-member amount" $ do
     let loopsOf = Maybe.mapMaybe (\effect -> case effect of Effect.ForEach loop -> Just loop; _ -> Nothing)
         -- The vote arms keeping a tally per member (Binding.perMember):

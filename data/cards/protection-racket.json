@@ -1,0 +1,163 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Protection Racket",
+      "oracleText": "At the beginning of your upkeep, repeat the following process for each opponent in turn order. Reveal the top card of your library. That player may pay life equal to that card's mana value. If they do, exile that card. Otherwise, put it into your hand.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "StepBegins",
+            "value": {
+              "phase": {
+                "type": "Beginning",
+                "value": "Upkeep"
+              },
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "You"
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ForEach",
+                        "value": {
+                          "body": [
+                            {
+                              "type": "Reveal",
+                              "value": {
+                                "ref": {
+                                  "type": "TopOfLibrary",
+                                  "value": {
+                                    "count": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    },
+                                    "player": {
+                                      "type": "Relative",
+                                      "value": "You"
+                                    }
+                                  }
+                                },
+                                "slot": "revealed"
+                              }
+                            },
+                            {
+                              "type": "ForEach",
+                              "value": {
+                                "body": [
+                                  {
+                                    "type": "MoveToZone",
+                                    "value": {
+                                      "ref": {
+                                        "type": "InSlot",
+                                        "value": "card"
+                                      },
+                                      "zone": "Exile"
+                                    }
+                                  }
+                                ],
+                                "outcomes": [
+                                  {
+                                    "key": "IfNotPaid",
+                                    "value": [
+                                      {
+                                        "type": "MoveToZone",
+                                        "value": {
+                                          "ref": {
+                                            "type": "InSlot",
+                                            "value": "card"
+                                          },
+                                          "zone": "Hand"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ],
+                                "payGate": {
+                                  "branch": "IfPaid",
+                                  "cost": {
+                                    "components": [
+                                      {
+                                        "type": "PayLife",
+                                        "value": {
+                                          "type": "Fixed",
+                                          "value": 1
+                                        }
+                                      }
+                                    ],
+                                    "mana": []
+                                  },
+                                  "payer": {
+                                    "type": "InSlot",
+                                    "value": "opponent"
+                                  },
+                                  "perEach": {
+                                    "type": "AgainstSlot",
+                                    "value": {
+                                      "quantity": {
+                                        "type": "Measure",
+                                        "value": "ManaValue"
+                                      },
+                                      "slot": "card"
+                                    }
+                                  }
+                                },
+                                "ref": {
+                                  "type": "InSlot",
+                                  "value": "revealed"
+                                },
+                                "slot": "card"
+                              }
+                            }
+                          ],
+                          "individually": true,
+                          "ref": {
+                            "type": "Players",
+                            "value": {
+                              "players": {
+                                "type": "Relative",
+                                "value": "Opponent"
+                              }
+                            }
+                          },
+                          "slot": "opponent"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}
