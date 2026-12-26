@@ -22,6 +22,7 @@ import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.AbilityTrait as AbilityTrait
+import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChoiceReading as ChoiceReading
@@ -440,6 +441,7 @@ qualifiers kind number =
           Grammar.before " with " measured,
           Grammar.before " with " (compared variable),
           Grammar.before " with " outmeasured,
+          Grammar.before " with lesser " lesser,
           Grammar.exactly " with no abilities" (Filter.Not (Filter.HasAbility Nothing)),
           Grammar.exactly (case number of Oracle.Filter.Singular -> " with a mana ability"; Oracle.Filter.Plural -> " with mana abilities") (Filter.HasAbility (Just AbilityTrait.IsManaAbility)),
           Grammar.exactly (case number of Oracle.Filter.Singular -> " that's not historic"; Oracle.Filter.Plural -> " that aren't historic") (Filter.Not Oracle.Filter.historicFilter),
@@ -614,6 +616,26 @@ variable =
             Operand.OfSource m | Maybe.isJust (Scope.limit s) -> Grammar.render Number.x s (Quantity.Measure m)
             Operand.EnclosingAmount -> foldMap (Grammar.render Number.x s) (Monad.join (Scope.limit s))
             _ -> Monad.guard (o == direct) *> Grammar.render Number.x s announced
+        }
+
+-- | "Lesser mana value", said of a target: than what left, as it last existed (CR
+-- 603.10a), or than the source.
+lesser :: Grammar.Grammar Scope.Scope Conjunct
+lesser =
+  let against s m = case Scope.departed s of
+        Just slot -> Just (Operand.OfBound (BoundMeasure.MkBoundMeasure slot m))
+        Nothing -> Monad.guard (Scope.antecedent s == [Target.selfSlot]) *> Just (Operand.OfSource m)
+      measuring s =
+        Grammar.partial
+          (\m -> Monad.guard (Maybe.isJust (Scope.limit s)) *> fmap (Filter.Measures . Measures.MkMeasures m Comparison.LessThan) (against s m))
+          (\f -> case f of Filter.Measures (Measures.MkMeasures m Comparison.LessThan _) -> Just m; _ -> Nothing)
+          characteristic
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens characteristic,
+          Grammar.parse = \s t -> Grammar.parse (measuring s) s t,
+          Grammar.render = \s f -> do
+            Monad.guard (Foldable.any (\m -> (against s m >>= \o -> Just (Filter.Measures (Measures.MkMeasures m Comparison.LessThan o))) == Just f) [Measure.Power, Measure.Toughness, Measure.ManaValue])
+            Grammar.render (measuring s) s f
         }
 
 -- | "Mana value less than or equal to ~'s power", said of a target. What an

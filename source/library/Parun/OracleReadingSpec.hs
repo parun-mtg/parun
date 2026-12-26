@@ -652,6 +652,8 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Foldable.for_
       [ "Whenever ~ attacks, return target creature card with mana value less than or equal to ~'s power from your graveyard to the battlefield.",
         "Whenever ~ attacks, return target creature card with mana value X or less from your graveyard to the battlefield, where X is the number of lands you control.",
+        "Whenever ~ or another creature you control dies, return target creature card with lesser mana value from your graveyard to the battlefield.",
+        "Whenever ~ attacks, exile target creature card with lesser power from your graveyard.",
         "When ~ dies, return it to the battlefield tapped under its owner's control.",
         "When ~ dies, shuffle it into its owner's library.",
         "{2}: Return ~ from your graveyard to the battlefield tapped.",
