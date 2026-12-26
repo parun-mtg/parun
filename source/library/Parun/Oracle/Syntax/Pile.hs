@@ -769,6 +769,15 @@ opposite c = case c of
     _ -> Nothing
   _ -> Nothing
 
+-- | That the card a 'condition' is of is still where it was, whatever it is.
+unplaced :: Condition.Condition -> Maybe Condition.Condition
+unplaced c = case c of
+  Condition.Compares (Compares.MkCompares (Quantity.Count n) Comparison.AtLeast (Quantity.Literal 1))
+    | Scope.Type.InZone _ <- Count.Type.scope n,
+      Filter.And (bound : _ : _) <- Count.Type.filter n ->
+        Just (Condition.Compares (Compares.MkCompares (Quantity.Count n {Count.Type.filter = Filter.And [bound]}) Comparison.AtLeast (Quantity.Literal 1)))
+  _ -> opposite c
+
 -- | The revealed card put elsewhere, its new object held as given, which "it"
 -- then is (CR 400.7).
 becoming :: Maybe SlotName.SlotName -> Effect -> Effect

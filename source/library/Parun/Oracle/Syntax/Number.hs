@@ -60,7 +60,7 @@ literal = Grammar.embed Quantity.Literal (\q -> case q of Quantity.Literal n -> 
 
 -- | A number of things past one spelled out: "two", "three".
 several :: Grammar.Grammar s Integer
-several = Grammar.spelled (fmap (\n -> (Prose.cardinal n, n)) [2 .. 20])
+several = Grammar.spelled ((Text.pack "one hundred", 100) : fmap (\n -> (Prose.cardinal n, n)) [2 .. 20])
 
 -- | So many of a noun, given in both numbers: "a card", "two cards", "X cards".
 counted :: String -> String -> Grammar Quantity.Quantity

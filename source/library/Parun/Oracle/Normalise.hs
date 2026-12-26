@@ -146,7 +146,7 @@ reminders =
 -- the renderer prints that is not an ability word fails the check until it is
 -- exempted here.
 withoutFlavorWords :: Text.Text -> Text.Text
-withoutFlavorWords = withoutHeadingsBut (abilityWordKeys <> Set.fromList (fmap headingKey anchors <> fmap Text.pack ["solved", "tosolve", "visit", "maxspeed"]))
+withoutFlavorWords = withoutHeadingsBut (abilityWordKeys <> Set.fromList (fmap headingKey anchors <> fmap Text.pack ["boast", "exhaust", "forecast", "maxspeed", "powerup", "solved", "tosolve", "visit", "maxspeed"]))
 
 -- | The words a permanent chooses between as it enters, each naming abilities it
 -- then has (CR 614.12c), as they are printed.

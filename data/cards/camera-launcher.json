@@ -82,6 +82,11 @@
           }
         }
       ],
+      "keywords": [
+        {
+          "type": "Exhaust"
+        }
+      ],
       "manaCost": [
         {
           "type": "Generic",

@@ -158,7 +158,7 @@ union kind number =
             Foldable.all isHeld qs ->
               Just (conjunction (shared <> conjuncts f) : fs, qs)
         _ -> Nothing
-   in Grammar.partial whole match (Grammar.both (Grammar.listedBy conjunctions part) (qualifiers kind number))
+   in Grammar.whereSaid (fmap (\w -> " " <> w <> " ") conjunctions) (Grammar.partial whole match (Grammar.both (Grammar.listedBy conjunctions part) (qualifiers kind number)))
 
 -- | A word qualifying a list of nouns may qualify all of them or the nearest
 -- one ("artifact or creature with flying"), so a list takes only those every
@@ -226,15 +226,13 @@ adjectiveWords =
       ]
         <> fmap (\s -> (Oracle.Filter.supertype s, Filter.HasSupertype s)) [minBound .. maxBound]
         <> fmap (\s -> (non (Oracle.Filter.supertype s), Filter.Not (Filter.HasSupertype s))) [minBound .. maxBound]
+        <> [(Text.pack "nontoken", Filter.Not Filter.IsToken)]
         <> fmap (\c -> (Oracle.Filter.color c, Filter.HasColor c)) [minBound .. maxBound]
         -- CR 105.2.
         <> [(Text.pack "colorless", colorCount Comparison.Exactly 0), (Text.pack "multicolored", colorCount Comparison.AtLeast 2)]
         <> fmap (\t -> (non (Oracle.Filter.cardType Oracle.Filter.Singular t), Filter.Not (Filter.HasCardType t))) [minBound .. maxBound]
-        <> [ (Text.pack "nontoken", Filter.Not Filter.IsToken),
-             -- CR 301.5a, CR 700.9.
-             (Text.pack "equipped", Filter.HasAttached (Filter.HasSubtype Subtype.Equipment)),
-             (Text.pack "modified", Oracle.Filter.modifiedFilter)
-           ]
+        -- CR 301.5a, CR 700.9.
+        <> [(Text.pack "equipped", Filter.HasAttached (Filter.HasSubtype Subtype.Equipment)), (Text.pack "modified", Oracle.Filter.modifiedFilter)]
         <> fmap (\s -> (Text.pack "non-" <> Subtype.subtypeWord s, Filter.Not (Filter.HasSubtype s))) [minBound .. maxBound]
         <> fmap (\c -> (non (Oracle.Filter.color c), Filter.Not (Filter.HasColor c))) [minBound .. maxBound]
 
@@ -358,7 +356,10 @@ nouns kind number =
       joined = case number of
         Oracle.Filter.Singular -> [Grammar.listedBy ["or", "and/or"] singular]
         Oracle.Filter.Plural -> [Grammar.listedBy ["and", "and/or", "or"] (nounWord number)]
-   in case kind of
+      -- Each way below opens with one of these words, looked for once.
+      opening = Grammar.choice [Grammar.partial (const (Just ())) (const Nothing) (nounWord number), Grammar.partial (const (Just ())) (const Nothing) singular, Grammar.word plain, Grammar.word "permanent"]
+      guarded g = g {Grammar.parse = \s t -> if Foldable.null (Attempt.readings (Grammar.parse opening s t)) then Attempt.at t [] else Grammar.parse g s t}
+   in guarded $ case kind of
         Permanent ->
           Grammar.choice
             ( [ run (nounWord number),
@@ -376,7 +377,7 @@ nouns kind number =
             [ Grammar.admitting (const (const (kind /= Source))) (Grammar.exactly (Text.unpack (Text.pack "permanent " <> counted)) (if kind == Spell then permanentSpell else permanentCard)),
               -- Spells a rule is about are "artifact and enchantment spells"
               -- (Aura of Silence).
-              Grammar.after (disjunction (Grammar.listedBy (case (kind, number) of (Spell, Oracle.Filter.Plural) -> ["and", "or"]; (_, Oracle.Filter.Singular) -> ["or", "and/or"]; _ -> ["or", "and", "and/or"]) singular)) (" " <> plain),
+              Grammar.after (disjunction (Grammar.listedBy (case (kind, number) of (Spell, Oracle.Filter.Plural) -> ["and", "or", "and/or"]; (_, Oracle.Filter.Singular) -> ["or", "and/or"]; _ -> ["or", "and", "and/or"]) singular)) (" " <> plain),
               -- "Goblin permanent card".
               Grammar.partial
                 (\ns -> Monad.guard (kind == Card && not (Foldable.null ns)) *> Just (ns <> permanentCard))
@@ -452,6 +453,7 @@ qualifiers kind number =
           Grammar.before " with " (Grammar.embed Filter.HasKeyword (\f -> case f of Filter.HasKeyword k -> Just k; _ -> Nothing) keyword),
           Grammar.before " without " (Grammar.embed (Filter.Not . Filter.HasKeyword) (\f -> case f of Filter.Not (Filter.HasKeyword k) -> Just k; _ -> Nothing) keyword),
           Grammar.before " with " measured,
+          Grammar.exactly (case number of Oracle.Filter.Singular -> " with toughness greater than its power"; Oracle.Filter.Plural -> " with toughness greater than their power") (Filter.Measures (Measures.MkMeasures Measure.Toughness Comparison.GreaterThan (Operand.Own Measure.Power))),
           Grammar.exactly " with no abilities" (Filter.Not (Filter.HasAbility Nothing)),
           Grammar.exactly (case number of Oracle.Filter.Singular -> " with a mana ability"; Oracle.Filter.Plural -> " with mana abilities") (Filter.HasAbility (Just AbilityTrait.IsManaAbility)),
           Grammar.exactly (case number of Oracle.Filter.Singular -> " that's not historic"; Oracle.Filter.Plural -> " that aren't historic") (Filter.Not Oracle.Filter.historicFilter),

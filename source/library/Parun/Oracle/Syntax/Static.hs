@@ -59,7 +59,6 @@ import qualified Parun.Types.CantBlockCreatures as CantBlockCreatures
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardTypeOffer as CardTypeOffer
-import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -67,6 +66,9 @@ import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorlessOption as ColorlessOption
+import qualified Parun.Types.CombatDamageAmount as CombatDamageAmount
+import qualified Parun.Types.CombatDamageObligation as CombatDamageObligation
+import qualified Parun.Types.CombatDamageOption as CombatDamageOption
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.CompanyCount as CompanyCount
 import qualified Parun.Types.Compares as Compares
@@ -85,11 +87,9 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
-import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LandAllowance as LandAllowance
 import qualified Parun.Types.LimitUnless as LimitUnless
-import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
@@ -99,9 +99,6 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
-import qualified Parun.Types.PermissionLimit as PermissionLimit
-import qualified Parun.Types.PermissionPool as PermissionPool
-import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -422,7 +419,17 @@ statics quotation =
             Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) whole),
             Grammar.render = \scope s -> Foldable.concatMap (Grammar.render whole scope) (filter ((== Just s) . make) (matches s))
           }
-   in Grammar.choice [sentence, chained quotation, animated quotation, elective, everywhere quotation, inert, capped, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation)]
+   in Grammar.choice [sentence, chained quotation, animated quotation, elective, everywhere quotation, inert, capped, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), piercing]
+
+-- | "You may have ~ assign its combat damage as though it weren't blocked" (CR
+-- 510.1c).
+piercing :: Grammar Statics
+piercing =
+  let option = Modification.AssignCombatDamageAs CombatDamageObligation.Optional CombatDamageOption.AsThoughUnblocked
+   in Grammar.embed
+        (\who -> mempty {changes = [while who Nothing (NonEmpty.singleton option)]})
+        (\s -> case changes s of [a] -> Just (StaticAbility.affected a); _ -> Nothing)
+        (Grammar.before "you may have " (Grammar.after (subject Oracle.Filter.Singular) " assign its combat damage as though it weren't blocked"))
 
 -- | "Enchanted creature gets +3/+3 as long as it's a Zombie. Otherwise, it gets
 -- -3/-3": one change while something is so, and another while it is not.
@@ -767,6 +774,9 @@ part quotation number =
       (crews, saddles) = case number of
         Oracle.Filter.Singular -> ("crews", "saddles")
         Oracle.Filter.Plural -> ("crew", "saddle")
+      assigns = case number of
+        Oracle.Filter.Singular -> "assigns"
+        Oracle.Filter.Plural -> "assign"
       (attacks, blocks, stays, their, it) = case number of
         Oracle.Filter.Singular -> ("attacks", "blocks", "doesn't", "its controller's untap step", "it")
         Oracle.Filter.Plural -> ("attack", "block", "don't", "their controllers' untap steps", "they")
@@ -846,6 +856,8 @@ part quotation number =
           Grammar.only (Grammar.choice (Grammar.before gets (change resized) : fmap (\literal -> Scope.rarely (Grammar.before literal (change resized))) more)),
           Grammar.before has (changed (Grammar.choice [granted quotation, spared])),
           Grammar.only (Grammar.before is (change (becoming number))),
+          -- CR 510.1a.
+          Grammar.only (change (Grammar.exactly (assigns <> " combat damage equal to " <> whose <> " toughness rather than " <> whose <> " power") (Modification.AssignCombatDamage CombatDamageAmount.EqualToToughness))),
           Grammar.exactly "can't attack or block" [Right CantAttack, Right CantBlock],
           Grammar.exactly "can't attack or block alone" [Right CantAttackAlone, Right CantBlockAlone],
           Grammar.exactly (attacks <> " or " <> blocks <> " each combat if able") [Right MustAttack, Right MustBlock],
@@ -1242,51 +1254,11 @@ binding relation effect =
       PlayerStaticAbility.effect = effect
     }
 
--- | "You may play lands and cast spells from the top of your library".
-playingAndCasting :: Grammar (PlayerStaticAbility.PlayerStaticAbility, PlayerStaticAbility.PlayerStaticAbility)
-playingAndCasting =
-  Grammar.partial
-    (\f -> Just (playingAtop, castingAtop f))
-    (\(r, c) -> Monad.guard (r == playingAtop) *> castFrom c)
-    (Grammar.before "you may play lands and cast " (Grammar.after castable " from the top of your library"))
-
--- | The permission to play lands from the top of your library.
-playingAtop :: PlayerStaticAbility.PlayerStaticAbility
-playingAtop = binding PlayerRelation.You (PlayerEffect.PlayLandsFrom atop)
-
-atop :: InZone.InZone
-atop = InZone.MkInZone Zone.Library Reference.you
-
--- | The permission to cast such spells from there.
-castingAtop :: Noun.Conjunct -> PlayerStaticAbility.PlayerStaticAbility
-castingAtop f =
-  binding PlayerRelation.You . PlayerEffect.CastFrom $
-    CastFromZone.MkCastFromZone
-      { CastFromZone.from = Just atop,
-        CastFromZone.matching = f,
-        CastFromZone.limit = PermissionLimit.Unlimited,
-        CastFromZone.verb = PermissionVerb.Cast,
-        CastFromZone.pool = PermissionPool.EveryCard,
-        CastFromZone.additionalCosts = [],
-        CastFromZone.reduction = 0,
-        CastFromZone.spending = ManaSpending.AsProduced,
-        CastFromZone.alternativeCost = Nothing,
-        CastFromZone.entersWith = Nothing,
-        CastFromZone.spellEnters = TapState.Untapped,
-        CastFromZone.exiledInstead = Nothing,
-        CastFromZone.amount = Nothing,
-        CastFromZone.creatureTypes = Set.empty,
-        CastFromZone.outsideTheGame = False,
-        CastFromZone.asThoughYours = False
-      }
-
-castFrom :: PlayerStaticAbility.PlayerStaticAbility -> Maybe Noun.Conjunct
-castFrom a = case PlayerStaticAbility.effect a of
-  PlayerEffect.CastFrom c | castingAtop (CastFromZone.matching c) == a -> Just (CastFromZone.matching c)
+-- | Whom a rule for players binds, by how they are related to you.
+whomever :: PlayerStaticAbility.PlayerStaticAbility -> Maybe PlayerRelation.PlayerRelation
+whomever a = case PlayerStaticAbility.scope a of
+  PlayerScope.Related relation -> Just relation
   _ -> Nothing
-
-castable :: Grammar Noun.Conjunct
-castable = Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Plural)
 
 -- | A rule for players (CR 604.1).
 governing :: Grammar PlayerStaticAbility.PlayerStaticAbility
@@ -1304,8 +1276,6 @@ governing =
           Grammar.exactly "your opponents play with their hands revealed" (binding PlayerRelation.Opponent hands),
           Grammar.exactly "players play with their hands revealed" (binding PlayerRelation.AnyPlayer hands),
           Grammar.exactly "players play with the top card of their libraries revealed" (binding PlayerRelation.AnyPlayer (top Audience.Everyone)),
-          Grammar.exactly "you may play lands from the top of your library" playingAtop,
-          Grammar.partial (Just . castingAtop) castFrom (Grammar.before "you may cast " (Grammar.after castable " from the top of your library")),
           Pricing.governing,
           uncastable
         ]
