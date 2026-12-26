@@ -1454,7 +1454,9 @@ postponing g =
           Grammar.parse = \s t -> do
             now@(es, after, rest) <- Grammar.parse g s t
             pure now <> do
-              Monad.guard (Foldable.length es == 1 && Scope.slots after == Scope.slots s && Scope.filled after == Scope.filled s)
+              -- What chance decides then is asked of then, by sentences this would
+              -- leave behind.
+              Monad.guard (Foldable.length es == 1 && Scope.slots after == Scope.slots s && Scope.filled after == Scope.filled s && Scope.chance after == Scope.chance s)
               ((onset, condition), final, end) <- Grammar.parse moment after rest
               pure ([Reflexive.delay onset condition (whole es)], final, end),
           Grammar.render = \s es -> case es of

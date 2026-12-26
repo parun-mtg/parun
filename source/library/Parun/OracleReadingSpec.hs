@@ -1037,7 +1037,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       ]
       (inWording Scope.empty)
     Foldable.for_
-      ["If you win the flip, draw a card.", "If you win, draw a card.", "Clash with an opponent. If you win the flip, draw a card.", "Draw cards equal to the result.", "1\8212\&9 | Draw a card."]
+      ["If you win the flip, draw a card.", "If you win, draw a card.", "Clash with an opponent. If you win the flip, draw a card.", "Draw cards equal to the result.", "1\8212\&9 | Draw a card.", "Flip a coin at the beginning of the next end step. If you lose the flip, draw a card."]
       (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
 
   -- CR 706.3a: what follows a line of a table is part of it until the next line.
