@@ -42,6 +42,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Protection as Protection
+import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Splice as Splice
 import qualified Parun.Types.Suspend as Suspend
 import qualified Parun.Types.SuspendCounters as SuspendCounters
@@ -93,7 +94,7 @@ protections =
 
 keyword :: Grammar Keyword.Type.Keyword
 keyword =
-  let every = Grammar.choice ([bare, chosenWalk, equipping, reconfiguring, equippingOnly, typecycling, splicing, emerging, devouring, crafting, championing, offering, suspending, backing] <> qualified <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords <> fmap numberedCosted Keyword.numberedCostedKeywords)
+  let every = Grammar.choice ([bare, chosenWalk, equipping, reconfiguring, equippingOnly, typecycling, splicing, emerging, devouring, crafting, championing, offering, suspending, prototyping, backing] <> qualified <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords <> fmap numberedCosted Keyword.numberedCostedKeywords)
    in every {Grammar.render = \s k -> fmap (\t -> (Text.toLower t, s)) (Keyword.printed (Text.pack Reference.self) k)}
 
 -- | A keyword with nothing after its name but words of its own: "gift a card".
@@ -208,6 +209,14 @@ offering = Grammar.partial (Just . Keyword.Type.Offering) (const Nothing) (Gramm
 -- | "Suspend X--{X}{W}{W}. X can't be 0." (CR 107.3d).
 suspending :: Grammar Keyword.Type.Keyword
 suspending = Grammar.partial (\c -> Just (Keyword.Type.Suspend (Just Suspend.MkSuspend {Suspend.counters = SuspendCounters.Variable 1, Suspend.cost = c}))) (const Nothing) (Grammar.before "suspend x\8212" (Grammar.after Cost.cost ". x can't be 0."))
+
+-- | "Prototype {2}{B}{B} \8212 3/3" (CR 719.1).
+prototyping :: Grammar Keyword.Type.Keyword
+prototyping =
+  Grammar.partial
+    (\(c, (p, t)) -> Just (Keyword.Type.Prototype Prototype.MkPrototype {Prototype.cost = c, Prototype.power = p, Prototype.toughness = t}))
+    (const Nothing)
+    (Grammar.before "prototype " (Grammar.both (Grammar.after Cost.mana " \8212 ") (Grammar.both (Grammar.after Grammar.digits "/") Grammar.digits)))
 
 -- | "Backup 2", which grants none of the keywords printed above it (CR
 -- 702.165a).

@@ -32,6 +32,7 @@ import qualified Parun.Types.DevotionColors as DevotionColors
 import qualified Parun.Types.DistinctOf as DistinctOf
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Happening as Happening
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
@@ -50,6 +51,7 @@ import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.Times as Times
+import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
@@ -289,6 +291,8 @@ amount =
           discovered,
           aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the greatest " (Grammar.after measure " among ")) many),
           aggregated Aggregation.Total (\a -> case a of Aggregation.Total q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the total " (Grammar.after measure " of ")) many),
+          -- CR 702.140d.
+          Grammar.exactly ("the number of times " <> Reference.self <> " has mutated") (Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Mutated WhichTurn.ThisGame)),
           Grammar.exactly "the amount of life you gained this turn" (Quantity.LifeChanged (LifeTally.MkLifeTally Reference.you LifeDirection.Gained WhichTurn.ThisTurn)),
           Grammar.before "your devotion to " devoted,
           Chance.result
@@ -358,16 +362,18 @@ measured :: SlotName.SlotName -> Measure.Measure -> Quantity.Quantity
 measured slot m = if slot == Target.selfSlot then Quantity.Measure m else Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure m))
 
 -- | A number read against the source while the instruction is about another
--- object, whose power a bare one would be.
+-- object, whose power or history a bare one would be.
 sourced :: Quantity.Quantity -> Quantity.Quantity
 sourced q = case q of
   Quantity.Measure _ -> Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Target.selfSlot q)
+  Quantity.TimesHappened _ -> Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Target.selfSlot q)
   _ -> q
 
 unsourced :: Quantity.Quantity -> Quantity.Quantity
 unsourced q = case q of
   Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner@(Quantity.Measure _)) | slot == Target.selfSlot -> inner
   Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner@(Quantity.ObjectCounters _)) | slot == Target.selfSlot -> inner
+  Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner@(Quantity.TimesHappened _)) | slot == Target.selfSlot -> inner
   _ -> q
 
 -- | A change to power or toughness, which a power below zero does not turn

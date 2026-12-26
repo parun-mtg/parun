@@ -185,15 +185,15 @@ slotted value =
    in ordering value
 
 -- | An ability with the slots its own instructions hold amounts in named by their
--- order, the names meaning nothing. Only an amount read is renamed, since a kind
+-- order, and whether each is a tally, the names meaning nothing. Only an amount read is renamed, since a kind
 -- of counter may have the slot's name.
 amounted :: Value.Value -> Value.Value
 amounted value =
   let boundIn v = case v of
         Value.Array (Array.MkArray vs) -> foldMap boundIn vs
-        Value.Object (Object.MkObject ps) -> (Monad.guard (tagOf v == Just "BindAmount") *> foldMap pure (fields v >>= lookup "value" >>= fields >>= lookup "slot")) <> foldMap (\(Pair.MkPair _ x) -> boundIn x) ps
+        Value.Object (Object.MkObject ps) -> (Monad.guard (tagOf v == Just "BindAmount") *> foldMap pure (fields v >>= lookup "value" >>= fields >>= \fs -> fmap (flip (,) (maybe False natural (lookup "quantity" fs))) (lookup "slot" fs))) <> foldMap (\(Pair.MkPair _ x) -> boundIn x) ps
         _ -> []
-      names = zip (ListUtils.nubOrdOn written (boundIn value)) (fmap (\n -> Value.string ("amount " <> show n)) [1 :: Integer ..])
+      names = zipWith (\(slot, tally) n -> (slot, Value.string ((if tally then "tally " else "amount ") <> show n))) (ListUtils.nubOrdOn (written . fst) (boundIn value)) [1 :: Integer ..]
       named v = case v of
         Value.Array (Array.MkArray vs) -> Value.array (fmap named vs)
         Value.Object (Object.MkObject ps) -> case fields v of
@@ -354,13 +354,16 @@ settled ps =
         (Just "Sacrifice", Just v) | Just fs <- fields v -> tagged "Sacrifice" (object (fmap (fmap unheld) fs))
         _ -> object (if Foldable.elem "type" (fmap fst ps) then ps else fmap (joined . fmap worked) kept)
 
--- | Whether a number is of things counted.
+-- | Whether a number is of things counted, so never below zero: the total or the
+-- greatest of a power may be (CR 107.1b), and so may an amount bound earlier.
 natural :: Value.Value -> Bool
 natural q = case tagOf q of
   Just "AgainstSlot" -> maybe False natural (fields q >>= lookup "value" >>= fields >>= lookup "quantity")
-  -- The least of several is the greatest of their negations.
-  Just "Count" -> not (List.isInfixOf "Negate" (written q))
-  Just t -> Foldable.elem t ["TimesPaid", "InSlot", "HasPlayerDesignation", "IsMonarch", "LifeChanged", "AttackersDeclaredThisTurn", "CardsDrawn", "CrimesCommittedThisTurn", "HasDesignation", "HasDaytime", "PartySize", "DungeonsCompleted", "ObjectCounters", "ManaSpent", "WasBound", "TributeWasPaid", "Speed", "SpellsCastUsingThisTurn", "TagWasSpent", "WasAttacking", "WasToken"]
+  Just "InSlot" -> maybe False (List.isPrefixOf "tally ") (fields q >>= lookup "value" >>= textOf)
+  Just "Count" -> case fields q >>= lookup "value" >>= fields >>= lookup "aggregation" of
+    Just a | Foldable.elem (tagOf a) [Just "Total", Just "Greatest"] -> maybe False natural (fields a >>= lookup "value")
+    _ -> True
+  Just t -> Foldable.elem t ["TimesPaid", "HasPlayerDesignation", "IsMonarch", "LifeChanged", "AttackersDeclaredThisTurn", "CardsDrawn", "CrimesCommittedThisTurn", "HasDesignation", "HasDaytime", "PartySize", "DungeonsCompleted", "ObjectCounters", "ManaSpent", "WasBound", "TributeWasPaid", "Speed", "SpellsCastUsingThisTurn", "TagWasSpent", "WasAttacking", "WasToken"]
   Nothing -> False
 
 -- | A rule or change on the source, or on what it is attached to, while that is
