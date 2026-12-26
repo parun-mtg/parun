@@ -78,8 +78,5 @@
         ]
       }
     }
-  ],
-  "layout": {
-    "type": "Transforming"
-  }
+  ]
 }
