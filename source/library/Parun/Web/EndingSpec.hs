@@ -160,7 +160,7 @@ ending =
           Ending.said = [Text.pack "You win.", Text.pack "Player 2 conceded."],
           Ending.scenario = Text.pack "{}",
           Ending.witnessed = Seq.fromList [Log.MkTurn 1 you, Log.MkEvent Log.MkMajor (Text.pack "You draw a card."), Log.MkTurn 2 bot, Log.MkEvent Log.MkMajor (Text.pack "Player 2 draws a card."), Log.MkEvent Log.MkMinor (Text.pack "Player 2 concedes."), Log.MkTurn 3 you],
-          Ending.viewer = you,
+          Ending.viewer = Just you,
           Ending.shared = False,
           Ending.trail = [(1, [(you, 20), (bot, 20)]), (2, [(you, 20), (bot, 17)]), (3, [(you, 20), (bot, 0)])]
         }

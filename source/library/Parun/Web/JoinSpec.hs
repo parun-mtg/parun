@@ -96,6 +96,14 @@ spec s =
               "Ready on, the deck the host holds"
               (fmap (Text.isInfixOf (Text.pack "disabled") . Html.toText) (filter (\b -> Html.content b == Text.pack "Ready") (Html.elements (Text.pack "button") (Join.view held))))
               [False]
+          Spec.it s "asks a spectator no deck and never whether they are ready, a Rematch keeping them one" $ do
+            let watching = decked {Join.stage = Route.MkSpectating}
+                told = watching {Join.connected = True, Join.places = [place "Player 1" (Just False) False, place "Player 2" (Just False) False]}
+                buttons screen = fmap Html.content (Html.elements (Text.pack "button") (Join.view screen))
+            Spec.assertBool s (Join.canReply watching && Foldable.elem (Text.pack "Make my reply code") (buttons watching)) "the reply code made at once"
+            Spec.assertBool s (not (Text.isInfixOf (Text.pack "Choose your deck") (Html.toText (Join.view watching)))) "no deck picker"
+            Spec.assertEqWith s "no Ready, connected or after a Rematch" (fmap (Foldable.any (Text.isPrefixOf (Text.pack "Ready")) . buttons) [told, Join.rematched told]) [False, False]
+            Spec.assertBool s (not (Join.retell told)) "no place of theirs to tell again"
           Spec.it s "takes your deck as the host holds it after a Rematch of a game rejoined, the host naming none" $ do
             let back = Join.rematched decked {Join.connected = True, Join.places = [place "Player 1" (Just True) False, place "You" (Just True) False]}
                 shown = Html.toText (Join.view back)

@@ -120,7 +120,11 @@ function syncSettings() {
   const playing = root.querySelector("main.game:not(.replay)") !== null;
   leave.hidden = !playing;
   leaveButton.disabled = root.querySelector("[data-home]") === null;
-  concede.hidden = !playing;
+  // A spectator (Parun.Web.Spectator) holds up no one and has no seat to concede.
+  const watching = root.querySelector("main.spectating") !== null;
+  document.getElementById("leave-waits").hidden = watching;
+  document.getElementById("leave-goes-on").hidden = !watching;
+  concede.hidden = !playing || watching;
   concedeButton.disabled = conceding === null;
   document.getElementById("concede-why").hidden = conceding !== null;
   if (settings.hidden || conceding === null) askConcede(false);
@@ -1311,7 +1315,7 @@ function download({ name, text }) {
 // join screen's queries (Parun.Web.Route's MkJoin) keep the fragment carrying
 // the host's code, so a reload there makes a fresh reply to it; every other
 // screen's drops it.
-const joining = new Set(["?join", "?seated", "?rejoin"]);
+const joining = new Set(["?join", "?seated", "?rejoin", "?spectate"]);
 let located = location.search;
 function locate({ search, push }) {
   located = search;

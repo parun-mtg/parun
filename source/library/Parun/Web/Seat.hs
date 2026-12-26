@@ -85,11 +85,11 @@ data Seat = MkSeat
 -- rejoining guest's game before its page reloaded (Link.MkStart), calling
 -- the seats as `called` names them.
 newSeat :: Naming.Naming -> PlayerId.PlayerId -> Ending.Seen -> Web.Question.Level -> Seat
-newSeat called seat seen initial = MkSeat (Just seat) (Set.singleton seat) False Map.empty initial Map.empty Set.empty Nothing seen (Map.singleton seat (Seq.length (Ending.loggedFor seat seen))) Map.empty Map.empty Web.Clock.none Nothing called
+newSeat called seat seen initial = MkSeat (Just seat) (Set.singleton seat) False Map.empty initial Map.empty Set.empty Nothing seen (Map.singleton seat (Seq.length (Ending.loggedFor (Just seat) seen))) Map.empty Map.empty Web.Clock.none Nothing called
 
 -- | The entries a seat has read so far, oldest first.
 loggedFor :: PlayerId.PlayerId -> Seat -> Seq.Seq Log.Entry
-loggedFor seat = Ending.loggedFor seat . sighted
+loggedFor seat = Ending.loggedFor (Just seat) . sighted
 
 -- | How many entries a seat has logged since it last answered itself.
 freshOf :: PlayerId.PlayerId -> Seat -> Natural.Natural
@@ -102,7 +102,7 @@ witness view state = state {sighted = Ending.see (names state) view (sighted sta
 
 -- | The page's state with this change of who plays a seat logged for `seat`.
 note :: Change.Change -> PlayerId.PlayerId -> Seat -> Seat
-note change seat state = state {sighted = Ending.note change seat (sighted state)}
+note change seat state = state {sighted = Ending.note change (Just seat) (sighted state)}
 
 -- | The page's state with the request kept as the last its seat was asked,
 -- newer than the board it saw stand before.
@@ -131,11 +131,14 @@ current state = do
 seatNamed :: PlayerId.PlayerId -> Seat -> Bool
 seatNamed seat state = handed state || (Set.size (yours state) > 1 && Set.member seat (yours state))
 
--- | Card `object`'s text as the request's board shows it, `pinned` if
--- tapped rather than previewed, its printed text among `texts`.
+-- | Card `object`'s text as the request's board shows it ('readingIn').
 readingOf :: Printed.Texts -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Request.Request -> ObjectId.ObjectId -> Bool -> Maybe Web.Card.Reading
-readingOf texts lookUp request object pinned = do
-  shown <- Request.view request
+readingOf texts lookUp request object pinned = Request.view request >>= \shown -> readingIn texts lookUp shown object pinned
+
+-- | Card `object`'s text as this board shows it, `pinned` if tapped rather
+-- than previewed, its printed text among `texts`.
+readingIn :: Printed.Texts -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> PlayerView.PlayerView -> ObjectId.ObjectId -> Bool -> Maybe Web.Card.Reading
+readingIn texts lookUp shown object pinned = do
   o <- Wording.recalled shown object
   pure (Web.Card.MkReading object (either (Web.Card.unprinted . pure . Text.pack . Exception.displayException) id (Web.Card.sidesOf texts lookUp o)) pinned Nothing)
 

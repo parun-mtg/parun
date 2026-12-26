@@ -271,6 +271,7 @@ import qualified Parun.WebCardSpec
 import qualified Parun.WebManabrewHostSpec
 import qualified Parun.WebManabrewSpec
 import qualified Parun.WebQuestionSpec
+import qualified Parun.WebSpectatorSpec
 import qualified Parun.ZeptoSpec
 import qualified Parun.ZoneChangeSpec
 import qualified Parun.ZoneReplacementSpec
@@ -566,6 +567,7 @@ spec s dataRoot reference corpus = do
   Parun.WebManabrewSpec.spec s registry
   Parun.WebManabrewSpec.corpusSpec dataRoot s registry
   Parun.WebQuestionSpec.spec s registry
+  Parun.WebSpectatorSpec.spec s
   Parun.WebQuestionSpec.corpusSpec dataRoot s registry
   Parun.WebQuestionSpec.subgameSpec dataRoot s registry
   Parun.WebQuestionSpec.replaySpec dataRoot s registry

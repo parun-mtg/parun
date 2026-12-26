@@ -129,8 +129,8 @@ data Ending = MkEnding
     scenario :: Text.Text,
     -- | What the player saw happen, oldest first (Log.unseen).
     witnessed :: Seq.Seq Log.Entry,
-    -- | The seat the page plays, whose log this is.
-    viewer :: PlayerId.PlayerId,
+    -- | The seat the page plays, whose log this is; none for a spectator's.
+    viewer :: Maybe PlayerId.PlayerId,
     -- | More than one person played at this screen, so the ending takes no
     -- seat's side: it names every seat, the viewer's too.
     shared :: Bool,
@@ -170,22 +170,24 @@ see naming shown seen =
       now = fmap (\seat -> (SeatView.player seat, SeatView.life seat)) (PlayerView.seats shown)
    in MkSeen moved (Map.alter (Just . flip Log.appended unread . Maybe.fromMaybe Seq.empty) (PlayerView.viewer shown) (logged seen)) (sampled (PlayerView.turn shown) now (sampledLives seen))
 
--- | What was seen, with this change of who plays a seat logged for `seat`.
-note :: Change.Change -> PlayerId.PlayerId -> Seen -> Seen
-note change seat seen = seen {logged = Map.insert (Just seat) (loggedFor seat seen |> Log.MkChanged change) (logged seen)}
+-- | What was seen, with this change of who plays a seat logged for `seat`,
+-- or for one watching with no seat.
+note :: Change.Change -> Maybe PlayerId.PlayerId -> Seen -> Seen
+note change seat seen = seen {logged = Map.insert seat (loggedFor seat seen |> Log.MkChanged change) (logged seen)}
 
--- | The entries a seat has read so far, oldest first.
-loggedFor :: PlayerId.PlayerId -> Seen -> Seq.Seq Log.Entry
-loggedFor seat seen = Map.findWithDefault Seq.empty (Just seat) (logged seen)
+-- | The entries a seat, or one watching with no seat, has read so far,
+-- oldest first.
+loggedFor :: Maybe PlayerId.PlayerId -> Seen -> Seq.Seq Log.Entry
+loggedFor seat seen = Map.findWithDefault Seq.empty seat (logged seen)
 
--- | The ending seat `seat` is shown, from what it saw, taking no seat's side
--- where `shared'`.
-endingOf :: Verdict -> [Text.Text] -> Text.Text -> PlayerId.PlayerId -> Bool -> Seen -> Ending
+-- | The ending seat `seat`, or one watching with no seat, is shown, from
+-- what it saw, taking no seat's side where `shared'`.
+endingOf :: Verdict -> [Text.Text] -> Text.Text -> Maybe PlayerId.PlayerId -> Bool -> Seen -> Ending
 endingOf verdict' said' scenario' seat shared' seen = MkEnding verdict' said' scenario' (loggedFor seat seen) seat shared' (Foldable.toList (sampledLives seen))
 
--- | The seat the ending speaks to as "You": none where shared.
+-- | The seat the ending speaks to as "You": none where shared or watched.
 reader :: Ending -> Maybe PlayerId.PlayerId
-reader ending = if shared ending then Nothing else Just (viewer ending)
+reader ending = if shared ending then Nothing else viewer ending
 
 -- | The ending, offering the game's replay where it was kept among the
 -- replays (`kept`).
@@ -229,10 +231,10 @@ view naming kept ending =
                summary naming (reader ending) (trail ending),
                -- A shared screen's log is the seat the page plays's, so its
                -- "You" is that seat.
-               Element.el "h2" [] [] [Element.string (if shared ending then "Game log, as " <> Text.unpack (Wording.player naming (viewer ending)) <> " saw it" else "Game log")],
+               Element.el "h2" [] [] [Element.string (maybe "Game log" (\seat -> "Game log, as " <> Text.unpack (Wording.player naming seat) <> " saw it") (Monad.guard (shared ending) >> viewer ending))],
                -- Newest first under each turn's heading, as the log reads
                -- during play (Log.grouped).
-               Element.el "section" ["game-log"] [] [Log.grouped naming (Just (viewer ending)) (const Nothing) (const False) (Log.newestFirst entries)]
+               Element.el "section" ["game-log"] [] [Log.grouped naming (viewer ending) (const Nothing) (const False) (Log.newestFirst entries)]
              ]
 
 -- | Each seat's life through the game as a line chart, its scale, its turns

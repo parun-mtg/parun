@@ -82,7 +82,7 @@ spec s = Spec.describe s "Parun.Web.History" $ do
       Spec.assertEqWith s "imported, its build unknown" (History.drift (Text.pack "newer") game {History.imported = True}) Nothing
 
   Spec.describe s "recordOf" $ do
-    let finished verdict = Ending.MkFinished (Ending.MkEnding verdict [Text.pack "Player 1 wins."] scenario Seq.empty (PlayerId.MkPlayerId 0) False [(1, []), (6, []), (7, [])])
+    let finished verdict = Ending.MkFinished (Ending.MkEnding verdict [Text.pack "Player 1 wins."] scenario Seq.empty (Just (PlayerId.MkPlayerId 0)) False [(1, []), (6, []), (7, [])])
         recorded = History.recordOf 1795266300000 60 (Text.pack "build") (History.seats game) Nothing
     Spec.it s "keeps a game that ended with a result, in the turn its trail last sampled" $ do
       Spec.assertEqWith s "won" (fmap fst (recorded (finished Ending.MkWon))) (Just game {History.verdict = Ending.MkWon, History.turns = 7})

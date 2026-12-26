@@ -605,6 +605,10 @@ autoPass current =
 barControls :: Maybe Event -> [Html.Html Event]
 barControls concede = [Bar.settingsButton Icon.MkMenu "Menu" (Just MkHome) concede]
 
+-- | Every tile opens its sheet, by this event, and no seat may be tapped.
+readOnly :: (Event -> msg) -> Board.Marks msg
+readOnly event = Board.MkMarks (\o -> Card.MkCue [] (event (MkRead (ObjectView.object o))) Nothing []) (const Nothing)
+
 -- | The links a log entry's names make: to the sheet of each object the
 -- view shows.
 linksOf :: Maybe PlayerView.PlayerView -> Maybe (Map.Map Text.Text ObjectId.ObjectId, ObjectId.ObjectId -> Event)

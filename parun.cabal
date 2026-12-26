@@ -4464,12 +4464,14 @@ library
     Parun.Web.Seat
     Parun.Web.SeatSpec
     Parun.Web.Side
+    Parun.Web.Spectator
     Parun.Web.Wire
     Parun.Web.WireSpec
     Parun.WebCardSpec
     Parun.WebManabrewHostSpec
     Parun.WebManabrewSpec
     Parun.WebQuestionSpec
+    Parun.WebSpectatorSpec
     Parun.Weights
     Parun.Zepto
     Parun.ZeptoSpec
@@ -4522,6 +4524,7 @@ library browser
     Parun.Browser.Manabrew
     Parun.Browser.Replay
     Parun.Browser.Shell
+    Parun.Browser.Spectator
 
 executable parun
   import: executable

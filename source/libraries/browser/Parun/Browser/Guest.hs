@@ -83,7 +83,7 @@ play page lookUp levelRef channel link rejoin called seat seen placesRef leave =
           case heard of
             Nothing -> do
               back <- rejoin
-              if back then loop else Ending.endingOf Ending.MkStopped [Text.pack "The game stopped: the connection to the host closed."] Text.empty seat False . Seat.sighted <$> IORef.readIORef seatRef
+              if back then loop else Ending.endingOf Ending.MkStopped [Text.pack "The game stopped: the connection to the host closed."] Text.empty (Just seat) False . Seat.sighted <$> IORef.readIORef seatRef
             Just message -> do
               answered <- Link.guest local message
               case answered of

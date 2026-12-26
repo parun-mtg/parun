@@ -4,7 +4,7 @@
 -- and a guest's page send each other over their data channel, each a line of
 -- JSON tagged with its type and the build that sent it, and both ends of a
 -- game played over them. The host runs the engine; the guest only answers
--- the requests its seat is sent.
+-- the requests its seat is sent, and a spectator's page answers nothing.
 module Parun.Web.Link where
 
 import Control.Monad ((>=>))
@@ -17,6 +17,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.Color as Codec.Color
 import qualified Parun.Codec.GameSettings as Codec.GameSettings
@@ -80,15 +81,15 @@ data Message
     MkReady Bool
   | -- | The game starts, or goes on after a rejoin, the guest playing this
     -- seat, which has seen this so far (seeing): a page that reloaded starts
-    -- its log from it.
-    MkStart PlayerId.PlayerId Ending.Seen
+    -- its log from it; or a spectator watching, in no seat.
+    MkStart (Maybe PlayerId.PlayerId) Ending.Seen
   | -- | A request the guest's seat answers, and each timed seat's time left
     -- (Clock.banks).
     MkAsk Request.Request Banks
   | -- | The seat whose decision the game now waits on, another's than the
-    -- guest's, the game as the guest's seat sees it then, at this depth
-    -- (Request.depth), less whose priority it is (telling), and each timed
-    -- seat's time left.
+    -- guest's, the game as the guest's seat, or a spectator, sees it then, at
+    -- this depth (Request.depth), less whose priority it is (telling), and
+    -- each timed seat's time left.
     MkDeciding PlayerId.PlayerId PlayerView.PlayerView Natural.Type.Natural Banks
   | -- | The guest's reply to the last request.
     MkAnswer R.Reply
@@ -186,7 +187,7 @@ encode build message =
         MkHello name contents -> ("hello", fmap (Value.pair "name" . Value.text) (Maybe.maybeToList (name >>= Name.onList)) <> fmap (Value.pair "list" . Value.text . DeckList.unnamed) (Maybe.maybeToList contents))
         MkMatchup places options -> ("matchup", [Value.pair "seats" (Value.array (fmap place places)), Value.pair "options" (Codec.encode (Common.list (Common.tuple Common.text Common.text)) options)])
         MkReady on -> ("ready", [Value.pair "ready" (Value.boolean on)])
-        MkStart seat seen' -> ("start", [Value.pair "seat" (Value.integer (toInteger (PlayerId.unwrap seat))), Value.pair "seen" (seenValue seen')])
+        MkStart seat seen' -> ("start", [Value.pair "seat" (Codec.encode (Common.maybe Codec.PlayerId.codec) seat), Value.pair "seen" (seenValue seen')])
         MkAsk request clocks -> ("ask", [Value.pair "request" (Codec.encode Codec.Request.codec request), Value.pair "clocks" (Codec.encode banksCodec clocks)])
         MkDeciding seat shown depth clocks -> ("deciding", [Value.pair "seat" (Value.integer (toInteger (PlayerId.unwrap seat))), Value.pair "view" (Codec.encode Codec.PlayerView.codec shown), Value.pair "depth" (Codec.encode Common.natural depth), Value.pair "clocks" (Codec.encode banksCodec clocks)])
         MkAnswer reply -> ("answer", [Value.pair "reply" (Codec.Reply.toValue reply)])
@@ -198,7 +199,7 @@ encode build message =
               Value.pair "said" (Value.array (fmap Value.text (Ending.said ending'))),
               Value.pair "scenario" (Value.text (Ending.scenario ending')),
               Value.pair "log" (Value.array (fmap entryValue (Foldable.toList (Ending.witnessed ending')))),
-              Value.pair "seat" (Codec.encode Codec.PlayerId.codec (Ending.viewer ending')),
+              Value.pair "seat" (Codec.encode (Common.maybe Codec.PlayerId.codec) (Ending.viewer ending')),
               Value.pair "shared" (Value.boolean (Ending.shared ending')),
               Value.pair "trail" (Codec.encode trail (Ending.trail ending'))
             ]
@@ -242,7 +243,7 @@ decode build line =
           "hello" -> MkHello (named (Common.optionalField "name" pairs)) <$> traverse (fmap DeckList.unnamed . Common.asText) (Common.optionalField "list" pairs)
           "matchup" -> MkMatchup <$> (Common.field "seats" pairs >>= Common.asArray >>= traverse place) <*> (Common.field "options" pairs >>= Codec.decode (Common.list (Common.tuple Common.text Common.text)))
           "ready" -> MkReady <$> (Common.field "ready" pairs >>= Common.asBoolean)
-          "start" -> MkStart <$> (Common.field "seat" pairs >>= Common.asInteger >>= natural) <*> (Common.field "seen" pairs >>= seenOf)
+          "start" -> MkStart <$> (Common.field "seat" pairs >>= Codec.decode (Common.maybe Codec.PlayerId.codec)) <*> (Common.field "seen" pairs >>= seenOf)
           "ask" -> MkAsk <$> (Common.field "request" pairs >>= Codec.decode Codec.Request.codec) <*> clocks
           "deciding" -> MkDeciding <$> (Common.field "seat" pairs >>= Common.asInteger >>= natural) <*> (Common.field "view" pairs >>= Codec.decode Codec.PlayerView.codec) <*> (Common.field "depth" pairs >>= Codec.decode Common.natural) <*> clocks
           "answer" -> MkAnswer <$> (Common.field "reply" pairs >>= Codec.Reply.fromValue)
@@ -255,7 +256,7 @@ decode build line =
                 <*> (Common.field "said" pairs >>= Common.asArray >>= traverse Common.asText)
                 <*> text "scenario"
                 <*> (Common.field "log" pairs >>= Common.asArray >>= fmap Seq.fromList . traverse entryOf)
-                <*> (Common.field "seat" pairs >>= Codec.decode Codec.PlayerId.codec)
+                <*> (Common.field "seat" pairs >>= Codec.decode (Common.maybe Codec.PlayerId.codec))
                 <*> (Common.field "shared" pairs >>= Common.asBoolean)
                 <*> (Common.field "trail" pairs >>= Codec.decode trail)
           other -> Left (Text.pack ("not a message: " <> other))
@@ -344,15 +345,16 @@ remote rejoin places seen clocks conceded handOver channel request =
           Nothing -> do
             outcome <- rejoin
             case outcome of
-              Rejoin.MkBack -> seen >>= \seen' -> send channel (MkMatchup places []) >> send channel (MkStart (Question.seat (Request.question request)) seen') >> asked
+              Rejoin.MkBack -> seen >>= \seen' -> send channel (MkMatchup places []) >> send channel (MkStart (Just (Question.seat (Request.question request))) seen') >> asked
               Rejoin.MkGivenUp -> pure Nothing
               Rejoin.MkHandedOver -> Nothing <$ handOver
    in asked
 
--- | This seat's view of the game as it ended, holding what happened after
--- its last decision (the killing blow, say); Nothing for a game that stopped.
-endView :: PlayerId.PlayerId -> Either a (b, GameState.GameState) -> Maybe PlayerView.PlayerView
-endView seat = either (const Nothing) (Just . PlayerView.Engine.viewFor (Viewpoint.Seat seat) . snd)
+-- | The view from here of the game as it ended, holding what happened after
+-- the last decision seen (the killing blow, say); Nothing for a game that
+-- stopped.
+endView :: Viewpoint.Viewpoint -> Either a (b, GameState.GameState) -> Maybe PlayerView.PlayerView
+endView viewpoint = either (const Nothing) (Just . PlayerView.Engine.viewFor viewpoint . snd)
 
 -- | A seat's exchange, each request's view given to `sent` once answered:
 -- what the host keeps of a guest's seat, whose page may reload and lose it.
@@ -361,29 +363,50 @@ endView seat = either (const Nothing) (Just . PlayerView.Engine.viewFor (Viewpoi
 seeing :: (Monad m) => (PlayerView.PlayerView -> m ()) -> Protocol.Exchange m -> Protocol.Exchange m
 seeing sent ask request = ask request <* Foldable.traverse_ sent (Request.view request)
 
--- | The ending of seat `seat`, from what it was shown, `seen`, and its view
--- of the end (endView), the killing blow, say, taking no seat's side where
--- `shared`.
-ending :: Naming.Naming -> Ending.Verdict -> [Text.Text] -> Text.Text -> PlayerId.PlayerId -> Bool -> Either a (b, GameState.GameState) -> Ending.Seen -> Ending.Ending
-ending naming verdict said scenario seat shared outcome seen = Ending.endingOf verdict said scenario seat shared (maybe id (Ending.see naming) (endView seat outcome) seen)
+-- | The ending of a seat or a spectator, from what it was shown, `seen`,
+-- and its view of the end (endView), the killing blow, say, taking no seat's
+-- side where `shared`.
+ending :: Naming.Naming -> Ending.Verdict -> [Text.Text] -> Text.Text -> Viewpoint.Viewpoint -> Bool -> Either a (b, GameState.GameState) -> Ending.Seen -> Ending.Ending
+ending naming verdict said scenario viewpoint shared outcome seen = Ending.endingOf verdict said scenario (PlayerView.Engine.viewerOf viewpoint) shared (maybe id (Ending.see naming) (endView viewpoint outcome) seen)
 
--- | What a guest was last told, or shown by a request of its own: the seat
--- deciding, and the game as the guest's seat saw it then (MkDeciding).
+-- | Whether a spectator is still there, once its channel says something or
+-- closes: whatever it says is dropped, since it has no seat to say it for.
+stillThere :: (Functor m) => Channel m -> m Bool
+stillThere = fmap Maybe.isJust . receive
+
+-- | The ending as a spectator is told it: of a game stopped short, neither
+-- why, which may say what no player may know, nor the scenario it replays as,
+-- which holds every hidden card.
+withheld :: Ending.Ending -> Ending.Ending
+withheld ending'
+  | Ending.verdict ending' == Ending.MkStopped = ending' {Ending.said = [Text.pack "The game stopped."], Ending.scenario = Text.empty}
+  | otherwise = ending'
+
+-- | What a guest or a spectator was last told, or a guest shown by a
+-- request of its own: the seat deciding, and the game as they saw it then
+-- (MkDeciding).
 type Told = (PlayerId.PlayerId, PlayerView.PlayerView, Natural.Type.Natural)
 
--- | Tells each guest, over its channel in `guests`, of the seat `seat`
--- deciding, another's than its own, with the game `gs` at depth `depth` as
--- its seat sees it and the time banks `clocks`, unless `told` holds that
--- already, its clocks aside: a guest's own seat asked counts, since it is
--- sent the request. What each was told of then.
-telling :: (Monad m) => Map.Map PlayerId.PlayerId (Channel m) -> PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Banks -> Map.Map PlayerId.PlayerId Told -> m (Map.Map PlayerId.PlayerId Told)
-telling guests seat gs depth clocks told =
-  let tell g channel = do
-        let shown = (PlayerView.Engine.viewFor (Viewpoint.Seat g) gs) {PlayerView.priority = Nothing}
-            now = (seat, shown, depth)
-        Monad.when (g /= seat && Map.lookup g told /= Just now) (send channel (MkDeciding seat shown depth clocks))
+-- | What every spectator is shown: public information (CR 400.2), whoever
+-- they are.
+spectated :: Viewpoint.Viewpoint
+spectated = Viewpoint.Public
+
+-- | Tells each guest and spectator, over its channel in `listeners`, of the
+-- seat `seat` deciding, another's than a guest's own, with the game `gs` at
+-- depth `depth` as its viewpoint there sees it, and nothing above that (CR
+-- 400.2), and the time banks `clocks`, unless `told` holds that already, its
+-- clocks aside: a guest's own seat asked counts, since it is sent the
+-- request. What each was told of then.
+telling :: (Monad m, Ord k) => Map.Map k (Viewpoint.Viewpoint, Channel m) -> PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Banks -> Map.Map k Told -> m (Map.Map k Told)
+telling listeners seat gs depth clocks told =
+  let -- Built once for all who share it.
+      views = Map.fromSet (\viewpoint -> (PlayerView.Engine.viewFor viewpoint gs) {PlayerView.priority = Nothing}) (Set.fromList (fmap fst (Map.elems listeners)))
+      tell k (viewpoint, channel) = Traversable.for (Map.lookup viewpoint views) $ \shown -> do
+        let now = (seat, shown, depth)
+        Monad.when (viewpoint /= Viewpoint.Seat seat && Map.lookup k told /= Just now) (send channel (MkDeciding seat shown depth clocks))
         pure now
-   in Map.traverseWithKey tell guests
+   in Map.traverseMaybeWithKey tell listeners
 
 -- | Each prompt's deciding seat given to `decides` before it is answered,
 -- whoever answers it, a bot included, with the game then and its depth
@@ -411,7 +434,8 @@ data Heard
 -- `local`, the page's own exchange, given the clocks sent with it, and
 -- nothing else ever answering it. A local exchange that ends (Nothing)
 -- answers nothing: the host waits on until the channel closes, or tells the
--- game's end (Guest.play).
+-- game's end (Guest.play). A spectator's page reads the same messages, its
+-- `local` answering none (Parun.Browser.Spectator).
 guest :: (Monad m) => (Banks -> Protocol.Exchange m) -> Message -> m Heard
 guest local message = case message of
   MkAsk request clocks -> maybe MkIgnored (either (const MkIgnored) (MkReply . MkAnswer)) <$> local clocks request

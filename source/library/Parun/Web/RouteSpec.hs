@@ -16,6 +16,7 @@ spec s = Spec.describe s "Parun.Web.Route" $ do
           Route.MkJoin Route.MkGathering,
           Route.MkJoin Route.MkSeated,
           Route.MkJoin Route.MkUnderWay,
+          Route.MkJoin Route.MkSpectating,
           Route.MkDecks Nothing,
           Route.MkDecks (Just (Text.pack "saved/My deck")),
           Route.MkCards Nothing,
@@ -45,6 +46,9 @@ spec s = Spec.describe s "Parun.Web.Route" $ do
 
     Spec.it s "names the join screen by join, the offer left to the fragment" $ do
       Spec.assertEq s (Route.render (Route.MkJoin Route.MkGathering)) (Text.pack "?join")
+
+    Spec.it s "names a spectator's join screen by spectate" $ do
+      Spec.assertEq s (Route.render (Route.MkJoin Route.MkSpectating)) (Text.pack "?spectate")
 
     Spec.it s "names a seated game's join screen by seated" $ do
       Spec.assertEq s (Route.render (Route.MkJoin Route.MkSeated)) (Text.pack "?seated")

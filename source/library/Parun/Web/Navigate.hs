@@ -105,7 +105,7 @@ playingOnRoute game = Route.MkReplay Route.MkPlayingOn (Link.replayed game) (Lin
 -- | A new lobby on these decks: yours, then each bot's. Only an invited
 -- slot reads its deck's list (Lobby.rematch), and none is.
 matchup :: NonEmpty.NonEmpty Text.Text -> Lobby.Lobby
-matchup decks = Lobby.rematch (fmap (\name -> (name, Text.empty)) decks) Map.empty Set.empty Map.empty
+matchup decks = Lobby.rematch (fmap (\name -> (name, Text.empty)) decks) Map.empty Set.empty Map.empty Map.empty
 
 -- | Where the home screen leads.
 afterHome :: Home.Outcome -> Next
