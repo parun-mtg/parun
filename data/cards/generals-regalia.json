@@ -27,6 +27,10 @@
                           "duration": {
                             "type": "UntilEndOfTurn"
                           },
+                          "from": {
+                            "type": "InSlot",
+                            "value": "you"
+                          },
                           "to": {
                             "type": "Fixed",
                             "value": {
@@ -34,8 +38,7 @@
                               "value": "target"
                             }
                           },
-                          "uses": "Once",
-                          "whoRecipient": "You"
+                          "uses": "Once"
                         }
                       }
                     ]
