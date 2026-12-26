@@ -1079,7 +1079,7 @@ inTurn = Foldable.foldr1 (\a b -> Grammar.partial (const (Just ())) (const (Just
 -- | What a search found, after its verb.
 foundCards :: Oracle.Filter.Number -> Grammar ()
 foundCards number = case number of
-  Oracle.Filter.Singular -> anyOf ["it", "that card"] ["the card"]
+  Oracle.Filter.Singular -> anyOf ["it", "that card", "the card"] []
   Oracle.Filter.Plural -> anyOf ["them", "those cards"] ["the cards"]
 
 -- | The shuffle ending a search.
@@ -1087,8 +1087,8 @@ shuffled :: (String -> String) -> String -> Shuffling -> Grammar ()
 shuffled verb your shuffling =
   let shuffle = List.dropWhileEnd (== ' ') (verb "shuffle")
    in case shuffling of
-        Own -> anyOf [", then " <> shuffle] [", then " <> shuffle <> " " <> your <> " library"]
-        Apart -> anyOf [". then " <> shuffle, ". then each player who searched their library this way shuffles"] []
+        Own -> anyOf [", then " <> shuffle, ", then " <> shuffle <> " " <> your <> " library"] []
+        Apart -> anyOf (". then " <> shuffle : (Monad.guard (your == "their") *> [". then each player who searched their library this way shuffles"])) []
         Others -> anyOf [". then that player shuffles"] [", then that player shuffles", ". then the player shuffles", ", then the player shuffles"]
         Whichever -> anyOf [". if you search your library this way, shuffle"] []
 
