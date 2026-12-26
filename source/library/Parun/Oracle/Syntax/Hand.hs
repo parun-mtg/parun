@@ -401,12 +401,15 @@ purge =
         [e] -> fmap (\search -> (search, False)) (asked e)
         [e, _] -> fmap (\search -> (search, True)) (asked e)
         _ -> Nothing
+      -- "Up to" says no more where a name is asked for (CR 701.23b).
+      ceiling_ isUpTo = Grammar.partial (\n -> Just (Just (Quantity.Literal n), isUpTo)) (\(n, upTo) -> case n of Just (Quantity.Literal k) | upTo == isUpTo -> Just k; _ -> Nothing) (Grammar.before "up to " Number.several)
       amount :: Grammar (Maybe Quantity.Quantity, Bool)
       amount =
         Grammar.choice
           [ Grammar.exactly "all" (Nothing, False),
             Grammar.exactly "any number of" (Nothing, True),
-            Grammar.partial (\n -> Just (Just (Quantity.Literal n), True)) (\(n, upTo) -> case n of Just (Quantity.Literal k) | upTo -> Just k; _ -> Nothing) (Grammar.before "up to " Number.several)
+            ceiling_ False,
+            Reference.laxly (ceiling_ True)
           ]
       described =
         Grammar.choice
