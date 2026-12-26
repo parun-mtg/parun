@@ -245,7 +245,7 @@ paidFor =
         Reference.noting
           ( \c s ->
               let granter = Cost.granterNamed (Cost.Type.components c)
-               in s
+               in (Cost.removals (Cost.Type.components c) s)
                     { Scope.announced = varies c,
                       Scope.known = if varies c then Scope.Announced else Scope.Unknown,
                       Scope.victim = Cost.victims (Cost.Type.components c),
