@@ -125,7 +125,7 @@ all_ graveyards place number_ =
         Oracle.Filter.Singular -> ["each "]
         Oracle.Filter.Plural -> ["all "]
       described determiner = Grammar.before determiner (arrived (Grammar.both (Grammar.after (Noun.filtered (Noun.phrase Noun.Card number_)) place) (Noun.putThere number_)))
-      arrived = Grammar.partial (\(f, since) -> fmap Noun.conjunction (Noun.arriving (Noun.conjuncts f) since)) (fmap (Bifunctor.first Noun.conjunction) . Noun.arrived . Noun.conjuncts)
+      arrived = Grammar.partial (\(f, since) -> Just (Noun.conjunction (Noun.conjuncts f <> foldMap pure since))) (fmap (Bifunctor.first Noun.conjunction) . Noun.arrived . Noun.conjuncts)
    in Grammar.embed (buried graveyards) (\r -> case r of ObjectRef.EachCardInGraveyard e -> Just (EachCardInGraveyard.filter e); _ -> Nothing) (Grammar.choice (fmap described determiners))
 
 -- | Cards in graveyards, however an instruction takes them.

@@ -100,7 +100,7 @@ shuffles who =
               counting who movedSlot . into (Just movedSlot) $
                 Grammar.choice
                   [ Grammar.exactly ("the cards from " <> their who "hand") (handOf scope),
-                    Grammar.choice (fmap (Return.all_ scope (" from " <> their who "graveyard")) numbers)
+                    Grammar.choice (fmap (Return.all_ scope (" from " <> their who "graveyard")) (reverse numbers))
                   ]
             ]
       targeted = case who of
