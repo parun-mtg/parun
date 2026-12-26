@@ -345,13 +345,13 @@ settled ps =
         (Just "Sacrifice", Just v) | Just fs <- fields v -> tagged "Sacrifice" (object (fmap (fmap unheld) fs))
         _ -> object (if Foldable.elem "type" (fmap fst ps) then ps else fmap (joined . fmap worked) kept)
 
--- | Whether a number is of things counted.
+-- | Whether a number is of things counted, so never below zero: the total or the
+-- greatest of a power may be (CR 107.1b), and so may an amount bound earlier.
 natural :: Value.Value -> Bool
 natural q = case tagOf q of
   Just "AgainstSlot" -> maybe False natural (fields q >>= lookup "value" >>= fields >>= lookup "quantity")
-  -- The least of several is the greatest of their negations.
-  Just "Count" -> not (List.isInfixOf "Negate" (written q))
-  Just t -> Foldable.elem t ["TimesPaid", "InSlot", "HasPlayerDesignation", "IsMonarch", "LifeChanged", "AttackersDeclaredThisTurn", "CardsDrawn", "CrimesCommittedThisTurn", "HasDesignation", "HasDaytime", "PartySize", "DungeonsCompleted", "ObjectCounters", "ManaSpent", "WasBound", "TributeWasPaid", "Speed", "SpellsCastUsingThisTurn", "WasAttacking", "WasToken"]
+  Just "Count" -> Foldable.elem (fields q >>= lookup "value" >>= fields >>= lookup "aggregation" >>= tagOf) (Nothing : fmap Just ["Members", "Distinct", "MostSharing", "DistinctNames"])
+  Just t -> Foldable.elem t ["TimesPaid", "HasPlayerDesignation", "IsMonarch", "LifeChanged", "AttackersDeclaredThisTurn", "CardsDrawn", "CrimesCommittedThisTurn", "HasDesignation", "HasDaytime", "PartySize", "DungeonsCompleted", "ObjectCounters", "ManaSpent", "WasBound", "TributeWasPaid", "Speed", "SpellsCastUsingThisTurn", "WasAttacking", "WasToken"]
   Nothing -> False
 
 -- | A rule or change on the source, or on what it is attached to, while that is
