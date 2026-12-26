@@ -14,6 +14,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Event.Copy as Copy
 import qualified Parun.Engine.Expiry as Expiry
+import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.LinkReaders as LinkReaders
@@ -21,6 +22,7 @@ import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Vanguard as Vanguard
+import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.BecameUnattached as BecameUnattached
 import qualified Parun.Types.Card as Card.Type
@@ -39,11 +41,15 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlaysLand as PlaysLand
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.Snapshots as Snapshots
+import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TokenCopy as TokenCopy
+import qualified Parun.Types.TriggerCondition as TriggerCondition
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
@@ -169,6 +175,30 @@ permissionRiders src gs played =
                 ContinuousEffect.textBoxes = Nothing,
                 ContinuousEffect.affected = Affected.TheseObjects (Set.singleton played)
               }
+
+-- CR 607.2h / 611.3d: does a play of `oid` by `pid` under `src`'s permission
+-- give what one under another object's does not -- a rider (permissionRiders), or
+-- a trigger of `src`'s that watches its own permission and admits the card? Asked
+-- of `gs`, the board the play is proposed on, the card read as its player's.
+--
+-- Of the trigger, the Filter alone: a zone, a turn or a "while" that will not
+-- hold is not asked, so the player may be offered a choice that changes nothing,
+-- never denied one that does. The scenario
+-- cr-607-2h-an-equipment-cast-under-galea-attaches-itself-beside-an-older-future-sight
+-- proves the cast; the land arm is a regression fence, every land permission
+-- in data/cards/ with such a trigger being budgeted.
+permissionLinked :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> Bool
+permissionLinked pid src gs oid =
+  let admits = Filter.matches (Projection.sourceContext gs (Projection.controllerOf src gs) src) (Projection.viewOfSpell pid oid gs)
+      watches condition = case condition of
+        TriggerCondition.AnyOf conditions -> Foldable.any watches conditions
+        TriggerCondition.SpellCast cast | SpellCast.thisWay cast -> case SpellCast.spell cast of
+          ActingPermanent.Self -> False
+          ActingPermanent.Matching f -> admits f
+        TriggerCondition.PlayerPlaysLand played | PlaysLand.thisWay played -> admits (PlaysLand.filter played)
+        _ -> False
+   in not (Foldable.null (permissionRiders src gs oid))
+        || Foldable.any (watches . TriggeredAbility.condition) (Projection.triggeredAbilitiesOf src gs)
 
 -- CR 400.7b: what other objects' static abilities are granting `spell` right
 -- now, one stored row per part (Projection.staticPartsOn), each at the granting
