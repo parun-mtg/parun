@@ -112,6 +112,7 @@ look =
   let hand slot = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = ZoneScope.InSlot slot, EachCardInHiddenZone.filter = Nothing}
       seen ref s = case ref of
         ObjectRef.TopOfLibrary _ -> piling Scope.Looked ref s
+        ObjectRef.EachCardInHiddenZone _ -> piling Scope.Looked ref s
         _ -> s {Scope.pile = Nothing}
    in Grammar.embed looking looked . Grammar.before "look at " . Reference.noting seen . Count.defining (const id) (const Nothing) $
         Grammar.choice
