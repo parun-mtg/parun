@@ -127,7 +127,7 @@
                   {
                     "effects": [
                       {
-                        "type": "RemoveCounters",
+                        "type": "PutCounters",
                         "value": {
                           "kind": {
                             "type": "PlusOnePlusOne"
@@ -144,7 +144,7 @@
                       }
                     ],
                     "payGate": {
-                      "branch": "IfNotPaid",
+                      "branch": "IfPaid",
                       "cost": {
                         "components": [
                           {
@@ -172,7 +172,7 @@
                   {
                     "effects": [
                       {
-                        "type": "PutCounters",
+                        "type": "RemoveCounters",
                         "value": {
                           "kind": {
                             "type": "PlusOnePlusOne"
@@ -189,7 +189,7 @@
                       }
                     ],
                     "payGate": {
-                      "branch": "IfPaid",
+                      "branch": "IfNotPaid",
                       "cost": {
                         "components": [
                           {

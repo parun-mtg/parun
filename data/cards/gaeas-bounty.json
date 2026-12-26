@@ -25,7 +25,7 @@
                   {
                     "type": "Search",
                     "value": {
-                      "destination": "Reveal",
+                      "destination": "RevealThenHand",
                       "filter": {
                         "type": "HasSubtype",
                         "value": "Forest"
@@ -41,30 +41,7 @@
                       "searcher": {
                         "type": "Relative",
                         "value": "You"
-                      },
-                      "slot": "found",
-                      "upTo": true
-                    }
-                  }
-                ]
-              },
-              {
-                "effects": [
-                  {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "found"
-                      },
-                      "zone": "Hand"
-                    }
-                  },
-                  {
-                    "type": "Shuffle",
-                    "value": {
-                      "type": "Relative",
-                      "value": "You"
+                      }
                     }
                   }
                 ]

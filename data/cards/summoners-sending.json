@@ -57,20 +57,6 @@
                     }
                   },
                   {
-                    "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "AtLeast",
-                        "measured": {
-                          "type": "BoundCount",
-                          "value": "exiled"
-                        },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 1
-                        }
-                      }
-                    },
                     "effects": [
                       {
                         "type": "Create",
@@ -113,47 +99,34 @@
                           "slot": "spirit"
                         }
                       }
-                    ]
+                    ],
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        0
+                      ]
+                    }
                   },
                   {
                     "condition": {
-                      "type": "All",
-                      "value": [
-                        {
-                          "type": "Compares",
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "AtLeast",
+                        "measured": {
+                          "type": "AgainstSlot",
                           "value": {
-                            "comparison": "AtLeast",
-                            "measured": {
-                              "type": "BoundCount",
-                              "value": "exiled"
+                            "quantity": {
+                              "type": "Measure",
+                              "value": "ManaValue"
                             },
-                            "threshold": {
-                              "type": "Literal",
-                              "value": 1
-                            }
+                            "slot": "exiled"
                           }
                         },
-                        {
-                          "type": "Compares",
-                          "value": {
-                            "comparison": "AtLeast",
-                            "measured": {
-                              "type": "AgainstSlot",
-                              "value": {
-                                "quantity": {
-                                  "type": "Measure",
-                                  "value": "ManaValue"
-                                },
-                                "slot": "exiled"
-                              }
-                            },
-                            "threshold": {
-                              "type": "Literal",
-                              "value": 4
-                            }
-                          }
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 4
                         }
-                      ]
+                      }
                     },
                     "effects": [
                       {
@@ -172,7 +145,13 @@
                           }
                         }
                       }
-                    ]
+                    ],
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        0
+                      ]
+                    }
                   }
                 ],
                 "targetSlots": {

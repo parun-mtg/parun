@@ -177,7 +177,7 @@
                     "condition": {
                       "type": "Compares",
                       "value": {
-                        "comparison": "AtLeast",
+                        "comparison": "Exactly",
                         "measured": {
                           "type": "Count",
                           "value": {
@@ -185,11 +185,8 @@
                               "type": "Members"
                             },
                             "filter": {
-                              "type": "Not",
-                              "value": {
-                                "type": "HasCardType",
-                                "value": "Land"
-                              }
+                              "type": "HasCardType",
+                              "value": "Land"
                             },
                             "scope": {
                               "type": "OverBound",
@@ -199,7 +196,7 @@
                         },
                         "threshold": {
                           "type": "Literal",
-                          "value": 1
+                          "value": 0
                         }
                       }
                     },

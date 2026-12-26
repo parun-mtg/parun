@@ -56,7 +56,6 @@
                             "type": "InSlot",
                             "value": "became"
                           },
-                          "slot": "exiled",
                           "zone": "Exile"
                         }
                       }
@@ -66,32 +65,6 @@
                     }
                   },
                   {
-                    "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "AtLeast",
-                        "measured": {
-                          "type": "Count",
-                          "value": {
-                            "aggregation": {
-                              "type": "Members"
-                            },
-                            "filter": {
-                              "type": "And",
-                              "value": []
-                            },
-                            "scope": {
-                              "type": "OverBound",
-                              "value": "exiled"
-                            }
-                          }
-                        },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 1
-                        }
-                      }
-                    },
                     "effects": [
                       {
                         "type": "MoveToZone",
@@ -103,7 +76,13 @@
                           "zone": "Hand"
                         }
                       }
-                    ]
+                    ],
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        0
+                      ]
+                    }
                   }
                 ],
                 "targetSlots": {

@@ -73,37 +73,9 @@
                 "value": {
                   "comparison": "AtLeast",
                   "measured": {
-                    "type": "Count",
+                    "type": "ObjectCounters",
                     "value": {
-                      "aggregation": {
-                        "type": "Members"
-                      },
-                      "filter": {
-                        "type": "And",
-                        "value": [
-                          {
-                            "type": "IsSource"
-                          },
-                          {
-                            "type": "HasCounters",
-                            "value": {
-                              "kind": {
-                                "type": "PlusOnePlusOne"
-                              }
-                            }
-                          }
-                        ]
-                      },
-                      "scope": {
-                        "type": "InZone",
-                        "value": {
-                          "player": {
-                            "type": "Relative",
-                            "value": "AnyPlayer"
-                          },
-                          "zone": "Battlefield"
-                        }
-                      }
+                      "type": "PlusOnePlusOne"
                     }
                   },
                   "threshold": {

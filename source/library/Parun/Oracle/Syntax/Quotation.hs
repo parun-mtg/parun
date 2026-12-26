@@ -40,6 +40,7 @@ import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InterveningCheck as InterveningCheck
@@ -60,6 +61,7 @@ import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.Zone as Zone
 
 type Grammar = Reference.Grammar
 
@@ -170,9 +172,41 @@ quotable costed payload =
 -- what it does is read.
 activated :: Grammar Payload -> Grammar (ActivatedAbility.ActivatedAbility Card.Card Ability)
 activated payload =
-  let make ((c, m), rs) = (costing c m) {ActivatedAbility.restrictions = rs}
-      match a = Just ((ActivatedAbility.cost a, ActivatedAbility.modal a), ActivatedAbility.restrictions a)
-   in Grammar.embed make match (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (paidFor (Trigger.about [Target.selfSlot] Cost.cost))) ": ") payload) restrictions)
+  Grammar.partial (Just . fst) (\a -> Just (a, ())) (activatedBeside (Grammar.exactly "" ()) payload)
+
+-- | 'activated', with a sentence between what it does and who may activate it
+-- when.
+activatedBeside :: Grammar a -> Grammar Payload -> Grammar (ActivatedAbility.ActivatedAbility Card.Card Ability, a)
+activatedBeside beside payload =
+  let make ((c, m), (x, (who, rs))) = ((costing c m) {ActivatedAbility.activator = who, ActivatedAbility.restrictions = rs}, x)
+      match (a, x) = ((ActivatedAbility.cost a, ActivatedAbility.modal a), (x, (ActivatedAbility.activator a, ActivatedAbility.restrictions a)))
+      checked (a, x) = Monad.guard (fst (make (match (a, x))) == a) *> Just (match (a, x))
+   in Grammar.partial (Just . make) checked (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (paidFor (Trigger.about [Target.selfSlot] Cost.cost))) ": ") payload) (Grammar.both beside activating))
+
+-- | Who may activate it (CR 602.2) and when.
+activating :: Grammar (Activator.Activator, [ActivationRestriction.ActivationRestriction])
+activating =
+  let related = Activator.Related
+      by relation = Grammar.partial (\rs -> Just (related relation, rs)) (\(who, rs) -> Monad.guard (who == related relation) *> Just rs)
+      turn = TurnScope.PlayersTurn . PlayerRef.Relative
+      step phase relation = ActivationRestriction.DuringPhase (DuringPhase.MkDuringPhase (PhaseSelector.Step (Phase.Beginning phase)) (turn relation))
+      during = ActivationRestriction.DuringTurn (turn PlayerRelation.You)
+      -- "Their" is of whoever activates it.
+      times =
+        Grammar.spelled
+          [ (Text.pack "as a sorcery", [ActivationRestriction.SorcerySpeed]),
+            (Text.pack "during their turn", [during]),
+            (Text.pack "during their turn before the end step", [during, ActivationRestriction.BeforeStep (Phase.Ending EndingStep.EndStep)]),
+            (Text.pack "during their draw step", [step BeginningStep.DrawStep PlayerRelation.You]),
+            (Text.pack "during their upkeep", [step BeginningStep.Upkeep PlayerRelation.You]),
+            (Text.pack "during any upkeep step", [step BeginningStep.Upkeep PlayerRelation.AnyPlayer])
+          ]
+      said opener only_ = Grammar.before opener (Grammar.choice [Grammar.exactly "." [], Grammar.before only_ (Grammar.after times ".")])
+   in Grammar.choice
+        [ by PlayerRelation.You restrictions,
+          by PlayerRelation.AnyPlayer (said " Any player may activate this ability" " but only "),
+          by PlayerRelation.Opponent (said " Only your opponents may activate this ability" " and only ")
+        ]
 
 -- | An activated ability of that cost and no more words.
 costing :: Cost.Type.Cost Keyword.Keyword -> Payload -> ActivatedAbility.ActivatedAbility Card.Card Ability
@@ -211,7 +245,9 @@ paidFor =
          in s
               { Scope.announced = Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Cost.Type.mana c) || Cost.announcing (Cost.Type.components c),
                 Scope.victim = Cost.victims (Cost.Type.components c),
-                Scope.modes = True,
+                -- A loyalty ability is no mana ability (CR 605.1a): its "or" is
+                -- chosen as it resolves.
+                Scope.modes = not (Foldable.any Cost.isLoyalty (Cost.Type.components c)),
                 Scope.granter = Monad.mplus granter (Scope.granter s),
                 Scope.antecedent = maybe (Scope.antecedent s) pure granter
               }
@@ -234,7 +270,8 @@ restrictions =
             Grammar.exactly "during your turn" [turn PlayerRelation.You],
             Grammar.exactly "during an opponent's turn" [turn PlayerRelation.Opponent],
             Grammar.exactly "during your upkeep" [step upkeep PlayerRelation.You],
-            Grammar.exactly "during your turn, before attackers are declared" [turn PlayerRelation.You, before]
+            Grammar.exactly "during your turn, before attackers are declared" [turn PlayerRelation.You, before],
+            Grammar.embed (pure . ActivationRestriction.OnlyIf) (\rs -> case rs of [ActivationRestriction.OnlyIf c] -> Just c; _ -> Nothing) (Grammar.before "if " (Reference.sourceAlone (Grammar.choice [Condition.condition, Reference.laxly Condition.bare])))
           ]
    in Grammar.choice
         [ Grammar.exactly "" [],
@@ -246,14 +283,26 @@ restrictions =
 -- | A triggered ability (CR 603.1), likewise.
 triggered :: Grammar Payload -> Grammar (TriggeredAbility.TriggeredAbility Card.Card Ability)
 triggered payload =
-  let make ((((c, gate), zones), m), limit) = (triggering c m) {TriggeredAbility.intervening = gate, TriggeredAbility.functionsFrom = zones, TriggeredAbility.limit = limit}
-      match t = Just ((((TriggeredAbility.condition t, TriggeredAbility.intervening t), TriggeredAbility.functionsFrom t), TriggeredAbility.modal t), TriggeredAbility.limit t)
+  let make ((((c, gate), zones), m), limit) = (triggering c m) {TriggeredAbility.intervening = gate, TriggeredAbility.functionsFrom = maybe zones (Set.union zones) (gate >>= whence), TriggeredAbility.limit = limit}
+      match t = Just ((((TriggeredAbility.condition t, TriggeredAbility.intervening t), maybe id (flip Set.difference) (TriggeredAbility.intervening t >>= whence) (TriggeredAbility.functionsFrom t)), TriggeredAbility.modal t), TriggeredAbility.limit t)
+      -- Where a condition has the source be (CR 113.6).
+      whence gate = Monad.guard (gate == Condition.buried) *> Just (Set.singleton Zone.Graveyard)
       limited = Grammar.choice [Grammar.exactly "" TriggerLimit.Unlimited, Grammar.exactly " This ability triggers only once each turn." (TriggerLimit.PerTurn (SpentOn.Triggering 1))]
       -- An X in the source's mana cost is no triggered ability's.
       unannounced = Reference.noting (\_ s -> s {Scope.announced = False}) (Trigger.header intervening)
       -- "If [condition]" after the event (CR 603.4).
-      intervening = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "if " (Grammar.after Condition.resolving ", "))]
-   in Grammar.embed make match (Grammar.both (Grammar.both (Trigger.speaking unannounced) payload) limited)
+      intervening = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "if " (Grammar.after (Grammar.choice [Condition.resolving, Condition.ofNamed, Grammar.exactly (Reference.self <> " is in your graveyard") Condition.buried]) ", "))]
+      whole = Grammar.embed make match (Grammar.both (Grammar.both (Trigger.speaking unannounced) payload) limited)
+      beside = Reference.laxly (Grammar.partial (\((c, m), limit) -> Just ((triggering c m) {TriggeredAbility.intervening = Just Condition.yourTurn, TriggeredAbility.limit = limit})) (const Nothing) (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (Reference.noting (\_ s -> s {Scope.announced = False}) Trigger.condition)) " during your turn, ") payload) limited))
+      theirs =
+        Grammar.partial
+          (\((c, m), limit) -> fmap (\d -> (triggering d m) {TriggeredAbility.limit = limit}) (Trigger.within PlayerRelation.Opponent c))
+          ( \t -> do
+              c <- Trigger.without PlayerRelation.Opponent (TriggeredAbility.condition t)
+              Monad.guard (Maybe.isNothing (TriggeredAbility.intervening t)) *> Just ((c, TriggeredAbility.modal t), TriggeredAbility.limit t)
+          )
+          (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (Reference.noting (\_ s -> s {Scope.announced = False}) Trigger.condition)) " during an opponent's turn, ") payload) limited)
+   in Grammar.choice [whole, Grammar.mentioning " during your turn, " beside, Grammar.mentioning " during an opponent's turn, " theirs]
 
 -- | A triggered ability on that event and no more words.
 triggering :: TriggerCondition.TriggerCondition -> Payload -> TriggeredAbility.TriggeredAbility Card.Card Ability

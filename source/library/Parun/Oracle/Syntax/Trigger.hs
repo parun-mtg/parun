@@ -53,6 +53,7 @@ import qualified Parun.Types.BlockCount as BlockCount
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.BoundReading as BoundReading
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ClassLevel as ClassLevel
@@ -134,6 +135,10 @@ import qualified Parun.Types.PlaysLand as PlaysLand
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.RollKind as RollKind
+import qualified Parun.Types.RollReading as RollReading
+import qualified Parun.Types.RollTrigger as RollTrigger
+import qualified Parun.Types.RolledNumber as RolledNumber
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
@@ -147,6 +152,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedForManaTrigger as TappedForManaTrigger
 import qualified Parun.Types.TappedPermanent as TappedPermanent
 import qualified Parun.Types.TargetedSubject as TargetedSubject
+import qualified Parun.Types.TransformTrigger as TransformTrigger
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TurnScope as TurnScope
@@ -445,7 +451,7 @@ once =
       said wanted g = g {Grammar.render = \s a -> Monad.guard (Foldable.any (\f -> Set.member f (Scope.kinds s)) [Filter.HasCardType CardType.Creature, Filter.HasSubtype Subtype.Vehicle] == wanted) *> Grammar.render g s a}
    in Grammar.choice
         [ own "enters" enters,
-          Grammar.heard (own "enter" enters),
+          Scope.rarely (own "enter" enters),
           said True (left "dies" dying),
           said False (left "is put into a graveyard from the battlefield" dying),
           left "leaves the battlefield" LeavesTrigger.defaultValue,
@@ -453,6 +459,10 @@ once =
           -- CR 717.2b.
           about [Target.selfSlot] $ Grammar.embed (TriggerCondition.SelfBecomesClassLevel . ClassLevel.MkClassLevel . Integer.toNaturalSaturating) (\c -> case c of TriggerCondition.SelfBecomesClassLevel n -> Just (toInteger (ClassLevel.unwrap n)); _ -> Nothing) (Grammar.before (Reference.self <> " becomes level ") Grammar.digits),
           own "is turned face up" (TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue),
+          -- CR 701.27f.
+          own ("transforms into " <> Reference.self) transforms,
+          own ("enters or transforms into " <> Reference.self) (TriggerCondition.AnyOf [enters, transforms]),
+          unlocking,
           own "enters untapped" (TriggerCondition.Enters (EntersTrigger.matching (Filter.And [Filter.IsSource, Filter.Not Filter.IsTapped]))),
           own "becomes plotted" TriggerCondition.SelfBecomesPlotted,
           own "is put into a graveyard from anywhere" (TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard)),
@@ -472,6 +482,21 @@ once =
           turnedUp "encounter " "",
           Grammar.exactly ("you planeswalk away from " <> Reference.self) TriggerCondition.SelfPlaneswalkedAwayFrom
         ]
+
+-- | "You unlock this door": the half whose text this is (CR 709.5h).
+unlocking :: Grammar TriggerCondition.TriggerCondition
+unlocking =
+  let door s = TriggerCondition.SelfHalfUnlocked (CardName.MkCardName (Scope.title s))
+      g = Grammar.word "you unlock this door"
+   in about [Target.selfSlot] $
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.opens g,
+            Grammar.parse = \s t -> fmap (\((), after, rest) -> (door s, after, rest)) (Grammar.parse g s t),
+            Grammar.render = \s c -> Monad.guard (c == door s) *> Grammar.render g s ()
+          }
+
+transforms :: TriggerCondition.TriggerCondition
+transforms = TriggerCondition.Transforms TransformTrigger.defaultValue {TransformTrigger.intoItself = True}
 
 discarding :: DiscardSubject.DiscardSubject -> TriggerCondition.TriggerCondition
 discarding subject = TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger subject DiscardWay.AnyDiscard Batching.EachOccurrence TriggerFrequency.EveryTime)
@@ -513,8 +538,12 @@ recurring =
       turning = (TriggerCondition.TurnedFaceUp . TurnedFaceUpTrigger.matching . Noun.conjunction . List.delete Filter.IsFaceDown . Noun.conjuncts, \c -> case c of TriggerCondition.TurnedFaceUp t | ActingPermanent.Matching f <- TurnedFaceUpTrigger.permanent t, t == TurnedFaceUpTrigger.matching f -> Just f; _ -> Nothing)
       dying = (TriggerCondition.Leaves . LeavesTrigger.dies . LeavingPermanent.Matching, \c -> case c of TriggerCondition.Leaves t | LeavingPermanent.Matching f <- LeavesTrigger.permanent t -> Just f; _ -> Nothing)
       leaving = (\f -> TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = LeavingPermanent.Matching f}, snd dying)
+      -- CR 702.171b.
+      saddled = TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = Filter.And [Filter.IsSource, Filter.HasDesignation Designation.Saddled]})
    in Grammar.choice
         [ attacking (own "attacks" attacks),
+          attacking (own "attacks while saddled" saddled),
+          attacking (own "enters and whenever it attacks while saddled" (TriggerCondition.AnyOf [enters, saddled])),
           attacking (own "attacks and isn't blocked" (TriggerCondition.Attacks (AttackTrigger.Unblocked UnblockedTrigger.defaultValue))),
           attacking . about [Trigger.attackingCreature] $
             Grammar.embed
@@ -530,6 +559,17 @@ recurring =
               (Grammar.before (Reference.self <> " blocks or becomes blocked by ") (Cost.articled Noun.Permanent)),
           attacking (own "blocks or becomes blocked" (TriggerCondition.AnyOf [blocking BlockRole.Blocker, blocking BlockRole.Attacker])),
           Grammar.exactly "chaos ensues" TriggerCondition.ChaosEnsues,
+          -- CR 705.2.
+          Grammar.exactly "you win a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.You FlipOutcome.Won)),
+          Grammar.exactly "you lose a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.You FlipOutcome.Lost)),
+          Grammar.exactly "a player wins a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.AnyPlayer FlipOutcome.Won)),
+          -- CR 706.1, "the result" being the total of them.
+          noting (\s -> s {Scope.chance = Just (Scope.Die rollTotal)}) (Grammar.exactly "you roll one or more dice" (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.RollDice PlayerRelation.You ()) TriggerFrequency.EveryTime))),
+          -- CR 706.2.
+          Grammar.embed
+            (\((comparison, n), reading) -> TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = comparison, RollTrigger.result = RolledNumber.Stated (Integer.toNaturalSaturating n), RollTrigger.roll = RollKind.AnyRoll, RollTrigger.reading = reading})
+            (\c -> case c of TriggerCondition.PlayerRollsResult t | RolledNumber.Stated n <- RollTrigger.result t -> Just ((RollTrigger.comparison t, toInteger n), RollTrigger.reading t); _ -> Nothing)
+            rolling,
           Grammar.exactly "you roll the planar die" (TriggerCondition.PlayerRollsPlanarDie (PlanarDieTrigger.MkPlanarDieTrigger PlayerRelation.You Nothing)),
           Grammar.exactly "you roll a blank on the planar die" (TriggerCondition.PlayerRollsPlanarDie (PlanarDieTrigger.MkPlanarDieTrigger PlayerRelation.You (Just PlanarDieFace.Blank))),
           befalling . about [Trigger.combatDamager] $
@@ -608,6 +648,24 @@ recurring =
           casting,
           happening
         ]
+
+-- | An event asked for in the turns of players so related to you, where it says
+-- whose turn it is in and does so for any.
+within :: PlayerRelation.PlayerRelation -> TriggerCondition.TriggerCondition -> Maybe TriggerCondition.TriggerCondition
+within = rescoped PlayerRelation.AnyPlayer
+
+-- | 'within' undone.
+without :: PlayerRelation.PlayerRelation -> TriggerCondition.TriggerCondition -> Maybe TriggerCondition.TriggerCondition
+without relation = rescoped relation PlayerRelation.AnyPlayer
+
+rescoped :: PlayerRelation.PlayerRelation -> PlayerRelation.PlayerRelation -> TriggerCondition.TriggerCondition -> Maybe TriggerCondition.TriggerCondition
+rescoped from to c =
+  let turns = TurnScope.PlayersTurn . PlayerRef.Relative
+   in case c of
+        TriggerCondition.SpellCast t | SpellCast.scope t == turns from, Maybe.isNothing (SpellCast.ordinal t) -> Just (TriggerCondition.SpellCast t {SpellCast.scope = turns to})
+        TriggerCondition.LeavesZone t | LeavesZoneTrigger.scope t == turns from -> Just (TriggerCondition.LeavesZone t {LeavesZoneTrigger.scope = turns to})
+        TriggerCondition.LifeChanges t | LifeTrigger.scope t == turns from -> Just (TriggerCondition.LifeChanges t {LifeTrigger.scope = turns to})
+        _ -> Nothing
 
 -- | "~ or another creature".
 another :: Grammar Noun.Conjunct
@@ -724,6 +782,21 @@ aboutCreatures =
         Filter.And fs -> Foldable.any creature fs
         _ -> False
    in Foldable.any creature . Noun.conjuncts
+
+-- | The slot the engine binds what was rolled to, which this layer cannot
+-- import.
+rollTotal :: SlotName.SlotName
+rollTotal = SlotName.MkSlotName (Text.pack "thatResult")
+
+-- | "You roll a 6", "you roll a 4 or higher", "you roll a natural 20".
+rolling :: Grammar ((Comparison.Comparison, Integer), RollReading.RollReading)
+rolling =
+  let as reading = Grammar.partial (\a -> Just (a, reading)) (\(a, r) -> Monad.guard (r == reading) *> Just a)
+      to comparison = Grammar.partial (\n -> Just (comparison, n)) (\(c, n) -> Monad.guard (c == comparison) *> Just n)
+   in Grammar.choice
+        [ as RollReading.FinalResult (Grammar.before "you roll a " (Grammar.choice [to Comparison.Exactly Grammar.digits, to Comparison.AtLeast (Grammar.after Grammar.digits " or higher")])),
+          as RollReading.NaturalResult (Grammar.before "you roll a natural " (to Comparison.Exactly Grammar.digits))
+        ]
 
 -- | The cards of a mill by such a player, or by nobody named: "a nonland card"
 -- (Glowing One), "one or more nonland cards" (The Wise Mothman).
@@ -1194,12 +1267,12 @@ acting =
           noting (\s -> s {Scope.called = [Text.pack "source"]}) . amounting . about [Trigger.combatDamager] $
             Grammar.exactly ("a source deals damage to " <> Reference.self) (TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage ActingPermanent.Self Nothing Nothing) Batching.EachOccurrence False False 0 TriggerFrequency.EveryTime)),
           -- What a name of two people or more says of itself.
-          Grammar.heard (own "enters the battlefield" enters),
-          Grammar.heard (own "enter the battlefield" enters),
-          Grammar.heard (attacking (own "attack" (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)))),
-          Grammar.heard (attacking (own "enter or attack" (TriggerCondition.AnyOf [enters, TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)]))),
-          Grammar.heard (departing Target.selfSlot (about [Target.becameSlot, Target.selfSlot] (Grammar.exactly (Reference.self <> " die") (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))))),
-          Grammar.heard (amounting (befalling (own "deal combat damage to a player" (deals ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (players PlayerRelation.AnyPlayer)))))),
+          Scope.rarely (own "enters the battlefield" enters),
+          Scope.rarely (own "enter the battlefield" enters),
+          Scope.rarely (attacking (own "attack" (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)))),
+          Scope.rarely (attacking (own "enter or attack" (TriggerCondition.AnyOf [enters, TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)]))),
+          Scope.rarely (departing Target.selfSlot (about [Target.becameSlot, Target.selfSlot] (Grammar.exactly (Reference.self <> " die") (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))))),
+          Scope.rarely (amounting (befalling (own "deal combat damage to a player" (deals ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (players PlayerRelation.AnyPlayer)))))),
           attacking . about [Target.selfSlot] $
             Grammar.embed
               (\c -> TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.while = Just c}))

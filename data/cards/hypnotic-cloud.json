@@ -34,6 +34,23 @@
           {
             "clauses": [
               {
+                "condition": {
+                  "type": "Compares",
+                  "value": {
+                    "comparison": "Exactly",
+                    "measured": {
+                      "type": "TimesPaid",
+                      "value": {
+                        "type": "Printed",
+                        "value": "Kicker"
+                      }
+                    },
+                    "threshold": {
+                      "type": "Literal",
+                      "value": 0
+                    }
+                  }
+                },
                 "effects": [
                   {
                     "type": "Discard",
@@ -45,29 +62,45 @@
                           "value": "target"
                         },
                         "quantity": {
-                          "type": "Plus",
-                          "value": {
-                            "left": {
-                              "type": "Literal",
-                              "value": 1
-                            },
-                            "right": {
-                              "type": "Times",
-                              "value": {
-                                "factor": {
-                                  "type": "Literal",
-                                  "value": 2
-                                },
-                                "quantity": {
-                                  "type": "TimesPaid",
-                                  "value": {
-                                    "type": "Printed",
-                                    "value": "Kicker"
-                                  }
-                                }
-                              }
-                            }
-                          }
+                          "type": "Literal",
+                          "value": 1
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "condition": {
+                  "type": "Compares",
+                  "value": {
+                    "comparison": "AtLeast",
+                    "measured": {
+                      "type": "TimesPaid",
+                      "value": {
+                        "type": "Printed",
+                        "value": "Kicker"
+                      }
+                    },
+                    "threshold": {
+                      "type": "Literal",
+                      "value": 1
+                    }
+                  }
+                },
+                "effects": [
+                  {
+                    "type": "Discard",
+                    "value": {
+                      "type": "Counted",
+                      "value": {
+                        "player": {
+                          "type": "InSlot",
+                          "value": "target"
+                        },
+                        "quantity": {
+                          "type": "Literal",
+                          "value": 3
                         }
                       }
                     }

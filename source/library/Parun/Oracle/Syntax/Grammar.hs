@@ -135,9 +135,19 @@ choice gs =
 distinct :: (Ord a, Ord s) => Grammar s a -> Grammar s a
 distinct g = MkGrammar {opens = opens g, parse = \s t -> Attempt.among ListUtils.nubOrd (parse g s t), render = \s a -> ListUtils.nubOrd (render g s a)}
 
--- | A grammar read and never written, for words another says better.
-heard :: Grammar s a -> Grammar s a
-heard g = g {render = \_ _ -> []}
+-- | A grammar for text opening with the words given, which it reads itself.
+ahead :: String -> Grammar s a -> Grammar s a
+ahead literal g = g {opens = starting [literal], parse = \s t -> do _ <- Attempt.strip (Text.pack literal) t; parse g s t}
+
+-- | The first grammar where the text goes on to say any of the words given, the
+-- second where it does not, for what only later words need.
+foreseeing :: [String] -> Grammar s a -> Grammar s a -> Grammar s a
+foreseeing literals with without =
+  MkGrammar
+    { opens = anyOf [opens with, opens without],
+      parse = \s t -> if Foldable.any (\literal -> Text.isInfixOf (Text.pack literal) t) literals then parse with s t else parse without s t,
+      render = \s a -> render with s a <> render without s a
+    }
 
 -- | A grammar tried only where one of these, in lower case, is somewhere ahead.
 whereSaid :: [String] -> Grammar s a -> Grammar s a
@@ -169,6 +179,26 @@ partials ways g =
         pure (b, s1, rest),
       render = \s b -> Foldable.concatMap (\(_, match) -> foldMap (render g s) (match b)) ways
     }
+
+-- | A grammar whose every reading holds these words, tried only where the text
+-- does: a check that costs less than reading what comes before them.
+mentioning :: String -> Grammar s a -> Grammar s a
+mentioning literal g =
+  let words_ = Text.toLower (Text.pack literal)
+   in g {parse = \s t -> if Text.isInfixOf words_ t then parse g s t else Attempt.at t []}
+
+-- | 'after', tried only where the words come at all.
+closed :: Grammar s a -> String -> Grammar s a
+closed g literal = mentioning literal (after g literal)
+
+-- | A grammar for what one sentence says.
+unbroken :: Grammar s a -> Grammar s a
+unbroken g =
+  let whole = not . Text.isInfixOf (Text.pack ". ")
+   in g
+        { parse = \s t -> Monad.mfilter (\(_, _, rest) -> whole (Text.dropEnd (Text.length rest) t)) (parse g s t),
+          render = \s a -> filter (whole . fst) (render g s a)
+        }
 
 -- | A grammar for the values the state admits.
 admitting :: (s -> a -> Bool) -> Grammar s a -> Grammar s a
@@ -243,40 +273,36 @@ separated separator g =
 -- | One or more chunks run together, with a separator between. Every way of
 -- cutting the list into chunks is a wording, longer chunks first.
 chunked :: Grammar s () -> Grammar s [a] -> Grammar s [a]
-chunked = chunkedBetween (\_ _ -> True)
-
--- | 'chunked', cut only between two neighbours that may be apart.
-chunkedBetween :: (a -> a -> Bool) -> Grammar s () -> Grammar s [a] -> Grammar s [a]
-chunkedBetween = cutting reverse
+chunked = chunkedAt (\as -> reverse [1 .. Foldable.length as])
 
 -- | 'chunked', written in as many chunks as may be before as few.
 sentenced :: Grammar s () -> Grammar s [a] -> Grammar s [a]
-sentenced = sentencedBetween (\_ _ -> True)
+sentenced = chunkedAt (\as -> [1 .. Foldable.length as])
 
--- | 'sentenced', cut only between two neighbours that may be apart.
-sentencedBetween :: (a -> a -> Bool) -> Grammar s () -> Grammar s [a] -> Grammar s [a]
-sentencedBetween = cutting id
+-- | The lengths after which a list ends or is cut between two neighbours that may
+-- be apart.
+between :: (a -> a -> Bool) -> [a] -> [Int]
+between may as = fmap fst (filter snd (zip [1 ..] (zipWith may as (drop 1 as) <> fmap (const True) (take 1 as))))
 
--- | Chunks, given in what order to try the lengths of the next, the least first.
-cutting :: ([Int] -> [Int]) -> (a -> a -> Bool) -> Grammar s () -> Grammar s [a] -> Grammar s [a]
-cutting order may separator g =
+-- | 'chunked', given how long the first chunk of a list may be, in order of
+-- preference.
+chunkedAt :: ([a] -> [Int]) -> Grammar s () -> Grammar s [a] -> Grammar s [a]
+chunkedAt lengths separator g =
   let chunks = separated separator g
-      -- The lengths after which the list ends or may be cut.
-      lengths as = fmap fst (filter snd (zip [1 ..] (zipWith may as (drop 1 as) <> (Monad.guard (not (Foldable.null as)) *> [True]))))
-      write s as = do
-        n <- order (lengths as)
+      rendering s as = do
+        n <- lengths as
         let (chunk, rest) = splitAt n as
         (t1, s1) <- render g s chunk
         if Foldable.null rest
           then [(t1, s1)]
           else do
             (t2, s2) <- render separator s1 ()
-            (t3, s3) <- write s2 rest
+            (t3, s3) <- rendering s2 rest
             pure (t1 <> t2 <> t3, s3)
    in MkGrammar
         { opens = opens chunks,
           parse = \s t -> fmap (\(as, s1, t1) -> (Foldable.concat as, s1, t1)) (parse chunks s t),
-          render = write
+          render = rendering
         }
 
 -- | A list in prose: "a", "a or b", "a, b, or c". A conjunction with its own

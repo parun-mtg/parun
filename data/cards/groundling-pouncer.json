@@ -77,6 +77,10 @@
           },
           "restrictions": [
             {
+              "type": "TimesEachTurn",
+              "value": 1
+            },
+            {
               "type": "OnlyIf",
               "value": {
                 "type": "Compares",
@@ -128,10 +132,6 @@
                   }
                 }
               }
-            },
-            {
-              "type": "TimesEachTurn",
-              "value": 1
             }
           ]
         }

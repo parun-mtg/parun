@@ -72,9 +72,9 @@
                   {
                     "effects": [
                       {
-                        "type": "MoveToZone",
+                        "type": "BindObjects",
                         "value": {
-                          "ref": {
+                          "objects": {
                             "type": "ChosenCardFromAmong",
                             "value": {
                               "filter": {
@@ -87,12 +87,32 @@
                               "slot": "revealed"
                             }
                           },
-                          "zone": "Exile"
+                          "slot": "chosen"
                         }
                       }
                     ],
                     "optionality": {
                       "type": "Optional"
+                    }
+                  },
+                  {
+                    "effects": [
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "chosen"
+                          },
+                          "zone": "Exile"
+                        }
+                      }
+                    ],
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        1
+                      ]
                     }
                   }
                 ],

@@ -353,8 +353,8 @@ keeping number =
    in Grammar.choice
         [ Grammar.exactly "" Unsaid,
           Grammar.exactly (" in addition to " <> its <> " other types") Types,
-          Grammar.heard (Grammar.exactly (" in addition to " <> its <> " other creature types") Types),
-          Grammar.heard (Grammar.exactly (" in addition to " <> its <> " other land types") Types),
+          Scope.rarely (Grammar.exactly (" in addition to " <> its <> " other creature types") Types),
+          Scope.rarely (Grammar.exactly (" in addition to " <> its <> " other land types") Types),
           Grammar.exactly (" in addition to " <> its <> " other colors and types") ColorsAndTypes,
           Grammar.before still (stillA number)
         ]
@@ -463,7 +463,7 @@ based amount =
         [ halves "base power and toughness ",
           equal "base power and toughness each equal to ",
           equal "power and toughness each equal to ",
-          Grammar.heard (equal "base power and base toughness each equal to "),
+          Scope.rarely (equal "base power and base toughness each equal to "),
           alone "base power " (\q -> setting (Just q) Nothing) (found Monad.>=> \(p, t) -> maybe p (const Nothing) t),
           alone "base toughness " (setting Nothing . Just) (found Monad.>=> \(p, t) -> maybe t (const Nothing) p)
         ]
