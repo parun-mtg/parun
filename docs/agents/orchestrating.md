@@ -57,6 +57,10 @@ print it. It differs from a set's run in this:
   that prints it. Each files its own batch and capability issues, after
   searching the run's other open issues: a card needing a capability already
   filed is a comment there. Its batch 1 is for shapes its own cards share.
+- Before labelling a census, the orchestrator checks that the census lists
+  and the named exclusions together are the whole diff, no card twice. An
+  exclusion is judged on the card the set prints, by set and collector
+  number: a playtest card can share a real card's name.
 - An issue holds at most 100 sub-issues, so each census issue is a
   parent of the issues it files, and "a sub-issue of the tracker" reads as
   "of the census issue". The orchestrator writes the snapshot.
@@ -105,10 +109,12 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
    names a card's text mentions. Meld is the exception: AllPrintings names
    a meld front `Front // Melded` and the melded card alone, where the pool
    stores the pair under its fronts' names, so take a meld front by its face
-   name and drop the melded card (`jq -r '.data[SET].cards[] | if
+   name and drop the melded card. A reversible printing, `X // X`, is in the
+   pool as `X`. Both, as one filter: `jq -r '.data[SET].cards[] | if
    .layout=="meld" then (if .side=="a" then .faceName else empty end) else
-   .name end'`); the set list spells them the same way. Put each missing
-   card in exactly one place:
+   (.name | split(" // ") | if length==2 and .[0]==.[1] then .[0] else
+   join(" // ") end) end'`; the set list spells them the same way. Put each
+   missing card in exactly one place:
    - added in the census PR: what `parun read` accepts;
    - a batch issue: what the DSL expresses but `parun read` rejects, in name
      order, about 20 a batch, each card with the passage it stops at;
@@ -141,7 +147,9 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
    batch-filed one as soon as it is filed and its body meets the template. A
    batch-filed capability is a claim: before labelling it, grep the pool for
    a card already writing the clause, and if one does, say so in the body so
-   the unit tries that first. Watch for a capability that renames a wire
+   the unit tries that first. Where only a lint stopped the batch, the body
+   names the lint and says whether the card plays right with it aside: the
+   unit is then the lint's, not the engine's. Watch for a capability that renames a wire
    shape, or lints one, that an in-flight batch writes.
 4. **Audit** a merged PR that changes what many games pass through: a
    `GameState` field, a reader every resolution, search, combat or cast

@@ -1,0 +1,149 @@
+1 Abzan Falconer
+1 Aetherspouts
+1 Ainok Bond-Kin
+1 Angel of Glory's Rise
+1 Arcane Signet
+1 Army of the Damned
+1 Avacyn's Memorial
+1 Avacyn's Pilgrim
+1 Bastion Protector
+1 Beast Within
+1 Bestial Menace
+1 Biogenic Upgrade
+1 Blighted Woodland
+1 Bojuka Bog
+1 Butcher of Malakir
+1 Canopy Vista
+1 Celebrate the Harvest
+1 Celestial Judgment
+1 Cemetery Reaper
+1 Champion of Lambholt
+1 Charcoal Diamond
+1 Choked Estuary
+1 Citadel Siege
+1 Cleansing Nova
+1 Cleaver Skaab
+1 Command Tower
+1 Commander's Sphere
+1 Corpse Augur
+1 Crowded Crypt
+1 Curse of Clinging Webs
+1 Curse of Conformity
+1 Curse of Obsession
+1 Curse of Unbinding
+1 Curse of the Restless Dead
+1 Custodi Soulbinders
+1 Dark Salvation
+1 Darkwater Catacombs
+1 Dearly Departed
+1 Death Baron
+1 Death's Presence
+1 Dimir Aqueduct
+1 Diregraf Captain
+1 Diregraf Colossus
+1 Distant Melody
+1 Dread Summons
+1 Dreadhorde Invasion
+1 Drown in Dreams
+1 Eater of Hope
+1 Elite Scaleguard
+1 Eloise, Nephalia Sleuth
+1 Empty the Laboratory
+1 Endless Ranks of the Dead
+1 Enduring Scalelord
+1 Eternal Skylord
+1 Eternal Witness
+1 Exotic Orchard
+1 Feed the Swarm
+1 Fleshbag Marauder
+1 Forgotten Creation
+1 Fortified Village
+1 Ghouls' Night Out
+1 Gisa and Geralf
+1 Gleaming Overseer
+1 Go for the Throat
+1 Gorex, the Tombshell
+1 Gravespawn Sovereign
+1 Growth Spasm
+1 Gyre Sage
+1 Havengul Runebinder
+1 Herald of War
+1 Heron's Grace Champion
+1 Heronblade Elite
+1 Hordewing Skaab
+1 Hour of Eternity
+1 Hour of Reckoning
+1 Inspiring Call
+1 Juniper Order Ranger
+1 Kessig Cagebreakers
+1 Knight of the White Orchid
+1 Krosan Verge
+1 Kurbis, Harvest Celebrant
+1 Kyler, Sigardian Emissary
+1 Leinore, Autumn Sovereign
+1 Lifecrafter's Bestiary
+1 Liliana's Devotee
+1 Liliana's Mastery
+1 Liliana, Death's Majesty
+1 Lord of the Accursed
+1 Lynde, Cheerful Tormentor
+1 Midnight Reaper
+1 Mikaeus, the Lunarch
+1 Moorland Rescuer
+1 Mortuary Mire
+1 Myriad Landscape
+1 Odric, Master Tactician
+1 Open the Graves
+1 Orzhov Advokist
+1 Overseer of the Damned
+1 Path of Ancestry
+1 Prowling Geistcatcher
+1 Ravenous Rotbelly
+1 Return to Dust
+1 Riders of Gavony
+1 Rogue's Passage
+1 Rooftop Storm
+1 Ruinous Intrusion
+1 Ruthless Deathfang
+1 Selesnya Sanctuary
+1 Shadow Kin
+1 Shamanic Revelation
+1 Sigarda's Vanguard
+1 Sigarda, Heron's Grace
+1 Sigardian Zealot
+1 Sky Diamond
+1 Sol Ring
+1 Somberwald Beastmaster
+1 Somberwald Sage
+1 Spark Reaper
+1 Stalwart Pathlighter
+1 Stitcher Geralf
+1 Sungrass Prairie
+1 Sunken Hollow
+1 Swiftfoot Boots
+1 Swords to Plowshares
+1 Syphon Flesh
+1 Tainted Isle
+1 Talisman of Dominance
+1 Talisman of Unity
+1 Temple of Deceit
+1 Temple of Plenty
+1 Temple of the False God
+1 Tomb Tyrant
+1 Trostani's Summoner
+1 Unbreakable Formation
+1 Unclaimed Territory
+1 Undead Alchemist
+1 Undead Augur
+1 Verdurous Gearhulk
+1 Victory's Envoy
+1 Visions of Dominance
+1 Visions of Dread
+1 Visions of Duplicity
+1 Visions of Glory
+1 Visions of Ruin
+1 Wall of Mourning
+1 Wild Beastmaster
+1 Wilhelt, the Rotcleaver
+1 Yavimaya Elder
+1 Zombie Apocalypse

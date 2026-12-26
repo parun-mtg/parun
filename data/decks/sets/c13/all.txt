@@ -1,0 +1,341 @@
+1 Acidic Slime
+1 Act of Authority
+1 Aerie Mystics
+1 Aethermage's Touch
+1 Ajani's Pridemate
+1 Akoum Refuge
+1 Angel of Finality
+1 Annihilate
+1 Arcane Denial
+1 Arcane Melee
+1 Arcane Sanctum
+1 Archangel
+1 Armillary Sphere
+1 Army of the Damned
+1 Augur of Bolas
+1 Augury Adept
+1 Avenger of Zendikar
+1 Azami, Lady of Scrolls
+1 Azorius Chancery
+1 Azorius Guildgate
+1 Azorius Herald
+1 Azorius Keyrune
+1 Baleful Force
+1 Baleful Strix
+1 Baloth Woodcrasher
+1 Bane of Progress
+1 Bant Panorama
+1 Barren Moor
+1 Basalt Monolith
+1 Behemoth Sledge
+1 Blood Rites
+1 Blue Sun's Zenith
+1 Bojuka Bog
+1 Boros Charm
+1 Boros Garrison
+1 Boros Guildgate
+1 Borrowing 100,000 Arrows
+1 Brilliant Plan
+1 Brooding Saurian
+1 Capricious Efreet
+1 Carnage Altar
+1 Charmbreaker Devils
+1 Charnelhoard Wurm
+1 Command Tower
+1 Conjurer's Closet
+1 Contested Cliffs
+1 Control Magic
+1 Cradle of Vitality
+1 Crater Hellion
+1 Crawlspace
+1 Crosis's Charm
+1 Cruel Ultimatum
+1 Crumbling Necropolis
+1 Cultivate
+1 Curse of Chaos
+1 Curse of Inertia
+1 Curse of Predation
+1 Curse of Shallow Graves
+1 Curse of the Forsaken
+1 Darksteel Ingot
+1 Darksteel Mutation
+1 Deadwood Treefolk
+1 Death Grasp
+1 Deathbringer Thoctar
+1 Deceiver Exarch
+1 Decree of Pain
+1 Deep Analysis
+1 Deepfire Elemental
+1 Derevi, Empyrial Tactician
+1 Dimir Guildgate
+1 Dirge of Dread
+1 Disciple of Griselbrand
+1 Dismiss
+1 Diviner Spirit
+1 Divinity of Pride
+1 Djinn of Infinite Deceits
+1 Drifting Meadow
+1 Dromar's Charm
+1 Druidic Satchel
+1 Drumhunter
+1 Dungeon Geists
+1 Echo Mage
+1 Elvish Skysweeper
+1 Endless Cockroaches
+1 Endrek Sahr, Master Breeder
+1 Esper Panorama
+1 Eternal Dragon
+1 Evolving Wilds
+1 Eye of Doom
+1 Faerie Conclave
+1 Famine
+1 Farhaven Elf
+1 Fecundity
+1 Fell Shepherd
+1 Fiend Hunter
+1 Fiery Justice
+1 Filigree Angel
+1 Fireball
+1 Fires of Yavimaya
+1 Fissure Vent
+1 Flickerform
+1 Flickerwisp
+1 Fog Bank
+1 Forest
+1 Forgotten Cave
+1 Foster
+1 From the Ashes
+1 Furnace Celebration
+1 Gahiji, Honored One
+1 Goblin Bombardment
+1 Goblin Sharpshooter
+1 Golgari Guildgate
+1 Golgari Guildmage
+1 Golgari Rot Farm
+1 Grazing Gladehart
+1 Greed
+1 Grim Backwoods
+1 Grixis Charm
+1 Grixis Panorama
+1 Gruul Guildgate
+1 Guard Gomazoa
+1 Guttersnipe
+1 Hada Spy Patrol
+1 Harmonize
+1 Homeward Path
+1 Hooded Horror
+1 Hua Tuo, Honored Physician
+1 Hull Breach
+1 Hunted Troll
+1 Illusionist's Gambit
+1 Incendiary Command
+1 Inferno Titan
+1 Infest
+1 Island
+1 Izzet Boilerworks
+1 Izzet Guildgate
+1 Jace's Archivist
+1 Jade Mage
+1 Jar of Eyeballs
+1 Jeleva, Nephalia's Scourge
+1 Jund Charm
+1 Jund Panorama
+1 Jungle Shrine
+1 Jwar Isle Refuge
+1 Karmic Guide
+1 Kazandu Refuge
+1 Kazandu Tuskcaller
+1 Khalni Garden
+1 Kher Keep
+1 Kirtar's Wrath
+1 Kongming, "Sleeping Dragon"
+1 Krosan Grip
+1 Krosan Tusker
+1 Krosan Warchief
+1 Leafdrake Roost
+1 Leonin Bladetrap
+1 Lim-Dûl's Vault
+1 Llanowar Reborn
+1 Lonely Sandbar
+1 Lu Xun, Scholar General
+1 Magus of the Arena
+1 Marath, Will of the Wild
+1 Marrow Bats
+1 Mass Mutiny
+1 Mayael the Anima
+1 Mirari
+1 Mirror Entity
+1 Mistmeadow Witch
+1 Mnemonic Wall
+1 Mold Shambler
+1 Molten Disaster
+1 Molten Slagheap
+1 Mosswort Bridge
+1 Mountain
+1 Murkfiend Liege
+1 Myr Battlesphere
+1 Mystic Barrier
+1 Naya Charm
+1 Naya Panorama
+1 Naya Soulbeast
+1 Nekusar, the Mindrazer
+1 Nevinyrral's Disk
+1 New Benalia
+1 Night Soil
+1 Nightscape Familiar
+1 Nihil Spellbomb
+1 Nivix Guildmage
+1 Obelisk of Esper
+1 Obelisk of Grixis
+1 Obelisk of Jund
+1 Oloro, Ageless Ascetic
+1 One Dozen Eyes
+1 Opal Palace
+1 Ophiomancer
+1 Opportunity
+1 Order of Succession
+1 Orzhov Basilica
+1 Orzhov Guildgate
+1 Phantom Nantuko
+1 Phthisis
+1 Phyrexian Delver
+1 Phyrexian Gargantua
+1 Phyrexian Reclamation
+1 Pilgrim's Eye
+1 Plague Boiler
+1 Plains
+1 Presence of Gond
+1 Price of Knowledge
+1 Primal Vigor
+1 Pristine Talisman
+1 Propaganda
+1 Prosperity
+1 Prossh, Skyraider of Kher
+1 Quagmire Druid
+1 Rain of Thorns
+1 Rakdos Carnarium
+1 Rakdos Guildgate
+1 Rakeclaw Gargantuan
+1 Rampaging Baloths
+1 Raven Familiar
+1 Ravenous Baloth
+1 Razor Hippogriff
+1 Reckless Spite
+1 Reincarnation
+1 Restore
+1 Roon of the Hidden Realm
+1 Rough // Tumble
+1 Rubinia Soulsinger
+1 Rupture Spire
+1 Sakura-Tribe Elder
+1 Saltcrusted Steppe
+1 Sanguine Bond
+1 Savage Lands
+1 Savage Twister
+1 Scarland Thrinax
+1 Seaside Citadel
+1 Secluded Steppe
+1 Seer's Sundial
+1 Sejiri Refuge
+1 Sek'Kuar, Deathkeeper
+1 Selesnya Charm
+1 Selesnya Guildgate
+1 Selesnya Guildmage
+1 Selesnya Sanctuary
+1 Selesnya Signet
+1 Serene Master
+1 Serra Avatar
+1 Sharding Sphinx
+1 Sharuum the Hegemon
+1 Shattergang Brothers
+1 Silklash Spider
+1 Simic Guildgate
+1 Simic Signet
+1 Skyscribing
+1 Skyward Eye Prophets
+1 Slice and Dice
+1 Slice in Twain
+1 Slippery Karst
+1 Smoldering Crater
+1 Sol Ring
+1 Soul Manipulation
+1 Spawning Grounds
+1 Spellbreaker Behemoth
+1 Sphinx of the Steel Wind
+1 Spinal Embrace
+1 Spine of Ish Sah
+1 Spitebellows
+1 Spiteful Visions
+1 Spoils of Victory
+1 Springjack Pasture
+1 Sprouting Thrinax
+1 Sprouting Vines
+1 Stalking Vengeance
+1 Starstorm
+1 Stonecloaker
+1 Stormscape Battlemage
+1 Strategic Planning
+1 Street Spasm
+1 Stronghold Assassin
+1 Sudden Demise
+1 Sudden Spoiling
+1 Sun Droplet
+1 Surveyor's Scope
+1 Survival Cache
+1 Swamp
+1 Swiftfoot Boots
+1 Sword of the Paruns
+1 Sydri, Galvanic Genius
+1 Temple Bell
+1 Temple of the False God
+1 Tempt with Discovery
+1 Tempt with Glory
+1 Tempt with Immortality
+1 Tempt with Reflections
+1 Tempt with Vengeance
+1 Terra Ravager
+1 Terramorphic Expanse
+1 Thopter Foundry
+1 Thornwind Faeries
+1 Thousand-Year Elixir
+1 Thraximundar
+1 Thunderstaff
+1 Tidal Force
+1 Tidehollow Strix
+1 Tooth and Claw
+1 Tower Gargoyle
+1 Tower of Fortunes
+1 Toxic Deluge
+1 Tranquil Thicket
+1 Transguild Promenade
+1 True-Name Nemesis
+1 Unexpectedly Absent
+1 Urza's Factory
+1 Uyo, Silent Prophet
+1 Valley Rannet
+1 Vampire Nighthawk
+1 Vile Requiem
+1 Viscera Seer
+1 Viseling
+1 Vision Skeins
+1 Vitu-Ghazi, the City-Tree
+1 Vivid Crag
+1 Vivid Creek
+1 Vivid Grove
+1 Vivid Marsh
+1 Vizkopa Guildmage
+1 Walker of the Grove
+1 Wall of Reverence
+1 War Cadence
+1 Warstorm Surge
+1 Wash Out
+1 Wayfarer's Bauble
+1 Well of Lost Dreams
+1 Where Ancients Tread
+1 Widespread Panic
+1 Wight of Precinct Six
+1 Wild Ricochet
+1 Winged Coatl
+1 Witch Hunt
+1 Wonder
+1 Wrath of God
