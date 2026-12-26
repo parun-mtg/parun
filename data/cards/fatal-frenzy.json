@@ -29,6 +29,24 @@
                         "type": "UntilEndOfTurn"
                       },
                       "modification": {
+                        "type": "GainKeyword",
+                        "value": {
+                          "type": "Trample"
+                        }
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      }
+                    }
+                  },
+                  {
+                    "type": "ModifyTarget",
+                    "value": {
+                      "duration": {
+                        "type": "UntilEndOfTurn"
+                      },
+                      "modification": {
                         "type": "ModifyPowerToughness",
                         "value": {
                           "power": {
@@ -48,24 +66,6 @@
                             "type": "Literal",
                             "value": 0
                           }
-                        }
-                      },
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "target"
-                      }
-                    }
-                  },
-                  {
-                    "type": "ModifyTarget",
-                    "value": {
-                      "duration": {
-                        "type": "UntilEndOfTurn"
-                      },
-                      "modification": {
-                        "type": "GainKeyword",
-                        "value": {
-                          "type": "Trample"
                         }
                       },
                       "ref": {

@@ -31,8 +31,8 @@
                           "ref": {
                             "type": "EachMatching",
                             "value": {
-                              "type": "IsInZone",
-                              "value": "Battlefield"
+                              "type": "And",
+                              "value": []
                             }
                           },
                           "regenerability": "Regenerable"

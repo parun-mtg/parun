@@ -78,13 +78,6 @@
           "condition": {
             "type": "Blocks",
             "value": {
-              "count": {
-                "type": "EachCreature",
-                "value": {
-                  "type": "HasCardType",
-                  "value": "Creature"
-                }
-              },
               "role": "Blocker"
             }
           },
