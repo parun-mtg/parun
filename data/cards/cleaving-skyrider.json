@@ -91,7 +91,16 @@
                                     "type": "Members"
                                   },
                                   "filter": {
-                                    "type": "IsAttacking"
+                                    "type": "And",
+                                    "value": [
+                                      {
+                                        "type": "IsAttacking"
+                                      },
+                                      {
+                                        "type": "HasCardType",
+                                        "value": "Creature"
+                                      }
+                                    ]
                                   },
                                   "scope": {
                                     "type": "InZone",

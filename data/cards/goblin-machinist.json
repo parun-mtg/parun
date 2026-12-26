@@ -115,14 +115,8 @@
                         "type": "MoveToZone",
                         "value": {
                           "ref": {
-                            "type": "EachCardFromAmong",
-                            "value": {
-                              "filter": {
-                                "type": "And",
-                                "value": []
-                              },
-                              "slot": "revealed"
-                            }
+                            "type": "InSlot",
+                            "value": "revealed"
                           },
                           "zone": "Library"
                         }

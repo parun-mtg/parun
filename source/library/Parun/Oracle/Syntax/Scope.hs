@@ -4,10 +4,13 @@
 -- to (CR 608.2c) and which its target slots are read off (CR 601.2c).
 module Parun.Oracle.Syntax.Scope where
 
+import qualified Control.Monad as Monad
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
+import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaProduction as ManaProduction
@@ -29,15 +32,35 @@ data Choice
     Word [Text.Text]
   deriving (Eq, Ord, Show)
 
--- | Cards of a library looked at (CR 701.20e), which "the rest" are, some being
--- taken from among them.
+-- | What was done with the cards of a pile, which the words after say was done
+-- "this way".
+data Act
+  = Looked
+  | Revealed
+  | Exiled
+  | Milled
+  deriving (Bounded, Enum, Eq, Ord, Show)
+
+-- | Cards of a library looked at (CR 701.20e), revealed or exiled, which "the
+-- rest" are, some being taken from among them.
 data Pile = MkPile
   { cards :: SlotName.SlotName,
+    act :: Act,
     whose :: PlayerRef.PlayerRef,
     -- | How many are left, where the words say.
     left :: Maybe Integer,
     -- | Whether any has been taken, so that there is a rest.
-    parted :: Bool
+    parted :: Bool,
+    -- | What the cards went on until one was found of, "that card" then being
+    -- the one, or what all were taken of.
+    sought :: Maybe (Filter.Filter Keyword.Keyword),
+    -- | Whether that is said of several cards.
+    several :: Bool,
+    -- | What holds the cards revealed out of it to be put into a hand.
+    taken :: Maybe SlotName.SlotName,
+    -- | Whether an instruction that may not have been carried out made the pile,
+    -- so that what more is said of it is said of having done so.
+    contingent :: Bool
   }
   deriving (Eq, Ord, Show)
 
@@ -121,6 +144,10 @@ data Scope = MkScope
     -- | Whether the last instruction changed the object named last, so that "and"
     -- may go on to say more of it with no subject.
     trailing :: Bool,
+    -- | Whether the source was the last said to deal damage, or named by an "if" of
+    -- the spell it is, so that "it" dealing damage is it whatever else was named:
+    -- "if ~ was kicked, it deals 2 damage".
+    spoken :: Bool,
     -- | Whether a sentence before this one said what its X is, which another X is
     -- then too, so that it is none announced.
     spent :: Bool,
@@ -140,8 +167,17 @@ data Scope = MkScope
     -- | What the source is, by its type line: a creature "dies" (CR 700.4), and
     -- "~ or another Ally", said of an Ally, is any of them.
     kinds :: Set.Set (Filter.Filter Keyword.Keyword),
+    -- | The source's text from after each "named", its own case kept, which names
+    -- are read out of.
+    cited :: [Text.Text],
     -- | The keywords printed above the source's backup ability (CR 702.165a).
     above :: Set.Set Keyword.Keyword,
+    -- | The keywords the source has whose cost its other words ask about by their
+    -- name alone (CR 607.2i): multikicker and teamwork.
+    offers :: Set.Set Keyword.Keyword,
+    -- | What an optional additional cost, once paid, leaves bound for "~'s
+    -- additional cost was paid" to ask of (CR 607.2i).
+    extra :: Maybe SlotName.SlotName,
     -- | What the one permanent sacrificed to pay the cost may be called: "the
     -- sacrificed creature". None where the cost sacrifices none, or several.
     victim :: [Text.Text],
@@ -168,6 +204,8 @@ data Scope = MkScope
     variable :: Maybe Quantity.Quantity,
     -- | The cards looked at last.
     pile :: Maybe Pile,
+    -- | The cards exiled face down, and whether they are several.
+    hidden :: Maybe (SlotName.SlotName, Bool),
     -- | Whether the sentence before looked at them only if a cost was paid, so
     -- that the next instruction, being of them, is of that sentence.
     lent :: Bool,
@@ -198,10 +236,17 @@ data Scope = MkScope
     struck :: Maybe SlotName.SlotName,
     -- | Whether the words are quoted, so that a quotation in them is in other
     -- marks.
-    quoted :: Bool
+    quoted :: Bool,
+    -- | Rendering, the text in lower case where only a wording in it is wanted.
+    wanted :: Maybe Text.Text
   }
   deriving (Eq, Ord, Show)
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty, settled = Set.empty, hand = Nothing, demanded = Nothing, exposed = Nothing, chance = Nothing, much = Nothing, pile = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False, exiled = Nothing, arrived = Nothing, filled = Set.empty, unread = Set.empty, variable = Nothing, lent = False}
+empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, spoken = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, cited = [], above = Set.empty, offers = Set.empty, extra = Nothing, victim = [], choices = Set.empty, settled = Set.empty, hand = Nothing, demanded = Nothing, exposed = Nothing, chance = Nothing, much = Nothing, pile = Nothing, hidden = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False, exiled = Nothing, arrived = Nothing, filled = Set.empty, unread = Set.empty, variable = Nothing, lent = False, wanted = Nothing}
+
+-- | A grammar read, and written only of a text wanted: for words another says
+-- better. It stands last in a 'Grammar.choice'.
+rarely :: Grammar.Grammar Scope a -> Grammar.Grammar Scope a
+rarely g = g {Grammar.render = \s a -> Monad.guard (Maybe.isJust (wanted s)) *> Grammar.render g s a}

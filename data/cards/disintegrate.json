@@ -37,43 +37,21 @@
                         }
                       ]
                     }
-                  },
-                  {
-                    "type": "Prohibit",
-                    "value": {
-                      "affected": {
-                        "type": "Named",
-                        "value": {
-                          "type": "EachMatching",
-                          "value": {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "IsBound",
-                                "value": "target"
-                              },
-                              {
-                                "type": "HasCardType",
-                                "value": "Creature"
-                              }
-                            ]
-                          }
-                        }
-                      },
-                      "duration": {
-                        "type": "UntilEndOfTurn"
-                      },
-                      "what": {
-                        "type": "Regenerate"
-                      }
-                    }
-                  },
-                  {
-                    "type": "BindObjects",
-                    "value": {
-                      "objects": {
-                        "type": "EachMatching",
-                        "value": {
+                  }
+                ]
+              },
+              {
+                "condition": {
+                  "type": "Compares",
+                  "value": {
+                    "comparison": "AtLeast",
+                    "measured": {
+                      "type": "Count",
+                      "value": {
+                        "aggregation": {
+                          "type": "Members"
+                        },
+                        "filter": {
                           "type": "And",
                           "value": [
                             {
@@ -85,9 +63,42 @@
                               "value": "Creature"
                             }
                           ]
+                        },
+                        "scope": {
+                          "type": "InZone",
+                          "value": {
+                            "player": {
+                              "type": "Relative",
+                              "value": "AnyPlayer"
+                            },
+                            "zone": "Battlefield"
+                          }
+                        }
+                      }
+                    },
+                    "threshold": {
+                      "type": "Literal",
+                      "value": 1
+                    }
+                  }
+                },
+                "effects": [
+                  {
+                    "type": "Prohibit",
+                    "value": {
+                      "affected": {
+                        "type": "Named",
+                        "value": {
+                          "type": "InSlot",
+                          "value": "target"
                         }
                       },
-                      "slot": "creature"
+                      "duration": {
+                        "type": "UntilEndOfTurn"
+                      },
+                      "what": {
+                        "type": "Regenerate"
+                      }
                     }
                   },
                   {
@@ -106,7 +117,7 @@
                               "value": [
                                 {
                                   "type": "IsBound",
-                                  "value": "creature"
+                                  "value": "target"
                                 },
                                 {
                                   "type": "IsInZone",

@@ -277,7 +277,7 @@ oneOf h =
           (\f -> let (qs, fs) = List.partition measures (Noun.conjuncts f) in Just (Noun.conjunction fs, qs))
           (Grammar.both (Grammar.after g " from it") (Noun.qualifiers Noun.Card Oracle.Filter.Singular))
       lone = Grammar.partial (\f -> Just (HowMany.one, f)) (\(n, f) -> Monad.guard (n == HowMany.one) *> Just f)
-      described = Grammar.choice [parted (Cost.articled Noun.Card), Grammar.heard (Grammar.after (Cost.articled Noun.Card) " from it")]
+      described = Grammar.choice [parted (Cost.articled Noun.Card), Scope.rarely (Grammar.after (Cost.articled Noun.Card) " from it")]
    in lone (if Scope.entire h then described else Grammar.choice [Grammar.exactly "one of them" (Filter.And []), Grammar.exactly "one of those cards" (Filter.And [])])
 
 -- | "You choose a nonland card from it. That player discards that card": the
@@ -293,14 +293,17 @@ choose offered =
       ending :: String -> Grammar ()
       ending those =
         let said (joint, who) = Grammar.word (joint <> who <> " " <> (if who == "they" then "discard " else "discards ") <> those)
-         in Grammar.choice (fmap said [(". ", "that player"), (", then ", "that player")] <> fmap (Grammar.heard . said) [(joint, who) | joint <- [". ", ", then ", " and "], who <- ["that player", "they", "the player"], (joint == " and ") || who /= "that player"])
+         in Grammar.choice (fmap said [(". ", "that player"), (", then ", "that player")] <> fmap (Scope.rarely . said) (do joint <- [". ", ", then ", " and "]; who <- ["that player", "they", "the player"]; Monad.guard (joint == " and " || who /= "that player"); pure (joint, who)))
       -- Exiling it is yours to do or that player's, which is the same.
       exiling = fmap (<> "exile that card") [". ", " and ", ", then "] <> [". that player exiles that card"]
       done make match g joints = Grammar.embed make match (Grammar.partial (Just . fst) (\a -> Just (a, ())) (Grammar.both g joints))
       taking h =
         let slot = Scope.shownIn h
             one = oneOf h
-            opened = if offered then Grammar.word "choose " else if Scope.lookedAt h then Grammar.choice [Grammar.word "choose ", Grammar.heard (Grammar.word "you choose ")] else Grammar.choice [Grammar.word "you choose ", Grammar.heard (Grammar.word "choose ")]
+            opened
+              | offered = Grammar.word "choose "
+              | Scope.lookedAt h = Grammar.choice [Grammar.word "choose ", Scope.rarely (Grammar.word "you choose ")]
+              | otherwise = Grammar.choice [Grammar.word "you choose ", Scope.rarely (Grammar.word "choose ")]
          in Grammar.partial (Just . snd) (\e -> Just ((), e)) . Grammar.both opened $
               Grammar.choice
                 [ done (discarding Nothing . among slot) (discarded Monad.>=> found slot) one (ending "that card"),
@@ -408,7 +411,7 @@ purge =
       described =
         Grammar.choice
           [ Grammar.before " cards with that " Noun.settledName,
-            Grammar.heard (Grammar.before " cards with the " Noun.chosenName),
+            Scope.rarely (Grammar.before " cards with the " Noun.chosenName),
             Grammar.before " cards with the same name as " namesake
           ]
       ended :: Grammar Bool
@@ -437,6 +440,6 @@ namesake =
       named s = Grammar.choice (fmap (\noun -> Reference.pronoun ("that " <> Text.unpack noun)) (nouns s))
       g = Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s slot -> Grammar.render (named s) s slot}
    in Grammar.embed
-        (\slot -> Filter.Shares Trait.Name (Anchor.Bound Nothing slot))
+        (Filter.Shares Trait.Name . Anchor.Bound Nothing)
         (\f -> case f of Filter.Shares _ (Anchor.Bound _ slot) -> Just slot; _ -> Nothing)
         g

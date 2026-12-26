@@ -7,6 +7,7 @@ module Parun.Oracle.Syntax.Static where
 
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -58,6 +59,7 @@ import qualified Parun.Types.CantBlockCreatures as CantBlockCreatures
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardTypeOffer as CardTypeOffer
+import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -75,6 +77,7 @@ import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntersWith as EntersWith
 import qualified Parun.Types.EntryPrice as EntryPrice
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
@@ -82,9 +85,11 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LandAllowance as LandAllowance
 import qualified Parun.Types.LimitUnless as LimitUnless
+import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
@@ -94,6 +99,9 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
+import qualified Parun.Types.PermissionLimit as PermissionLimit
+import qualified Parun.Types.PermissionPool as PermissionPool
+import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -349,6 +357,16 @@ regated gate =
         Unless c -> if negative c then opposite <> [gate] else gate : opposite
         _ -> opposite <> foldMap (pure . Unless) (lifting gate)
 
+-- | A sentence that only changes permanents, at all times.
+ungated :: Grammar [Modification] -> Grammar Statics
+ungated quotation =
+  let make (who, parts) = traverse (either Just (const Nothing)) parts >>= NonEmpty.nonEmpty >>= \ms -> Just mempty {changes = [while who Nothing ms]}
+      match s = case changes s of
+        [a] -> Just (StaticAbility.affected a, fmap Left (Foldable.toList (StaticAbility.modifications a)))
+        _ -> Nothing
+      saying number = Grammar.both (Grammar.after (subject number) " ") (Grammar.chunked (Grammar.word " and ") (part quotation number))
+   in Grammar.partial make match (Grammar.choice [saying Oracle.Filter.Singular, saying Oracle.Filter.Plural])
+
 -- | One sentence, without its period, given how a quoted ability is read.
 statics :: Grammar [Modification] -> Grammar Statics
 statics quotation =
@@ -388,7 +406,7 @@ statics quotation =
         Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes _ n)) -> besides n
         _ -> False
       joint = Grammar.choice (fmap Grammar.word [" and ", ", and ", ", "])
-      plain = Grammar.choice [saying Oracle.Filter.Singular, saying Oracle.Filter.Plural, luring, outmatched, walking, bonded quotation]
+      plain = Grammar.choice [qualifiedHost quotation, saying Oracle.Filter.Plural, saying Oracle.Filter.Singular, luring, outmatched, walking, bonded quotation]
       gated :: Grammar (a, Gate) -> Grammar (a, Maybe Gate)
       gated = Grammar.partial (\(a, c) -> Just (a, Just c)) (\(a, c) -> fmap ((,) a) c)
       swapped = Grammar.partial (\(c, a) -> Just (a, c)) (\(a, c) -> Just (c, a))
@@ -404,7 +422,60 @@ statics quotation =
             Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) whole),
             Grammar.render = \scope s -> Foldable.concatMap (Grammar.render whole scope) (filter ((== Just s) . make) (matches s))
           }
-   in Grammar.choice [sentence, chained quotation, animated quotation, elective, everywhere quotation, inert, capped]
+   in Grammar.choice [sentence, chained quotation, animated quotation, elective, everywhere quotation, inert, capped, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation)]
+
+-- | "Enchanted creature gets +3/+3 as long as it's a Zombie. Otherwise, it gets
+-- -3/-3": one change while something is so, and another while it is not.
+contrasted :: Grammar [Modification] -> Grammar Statics
+contrasted quotation =
+  let number = Oracle.Filter.Singular
+      attached = Filter.HasAttached Filter.IsSource
+      said = Grammar.chunked (Grammar.word " and ") (part quotation number)
+      changing who gate parts = traverse (either Just (const Nothing)) parts >>= NonEmpty.nonEmpty >>= Just . while who gate
+      described :: Grammar (Affected.Affected, [Either Modification Rule])
+      described = Grammar.both (Grammar.after (subject number) " ") said
+      otherwise_ = Grammar.before ". otherwise, it " said
+      asked = Condition.opposite
+      gated =
+        Grammar.partial
+          (\(((who, ms), c), ns) -> asked c >>= \d -> changing who (Just c) ms >>= \a -> changing who (Just d) ns >>= \b -> Just mempty {changes = [a, b]})
+          ( \s -> case changes s of
+              [a, b] | Just c <- StaticAbility.condition a, maybe False (Condition.opposes c) (StaticAbility.condition b) -> Just (((StaticAbility.affected a, lefts a), c), lefts b)
+              _ -> Nothing
+          )
+          (Grammar.both (Grammar.both described (Grammar.choice [Grammar.before " as long as " Condition.condition, Grammar.exactly " during your turn" Condition.yourTurn])) otherwise_)
+      lefts = fmap Left . Foldable.toList . StaticAbility.modifications
+      -- What the source is attached to, told apart by a noun.
+      sorted =
+        Grammar.partial
+          (\(((f, ms), g), ns) -> changing (among f g) Nothing ms >>= \a -> changing (among f (Filter.Not g)) Nothing ns >>= \b -> Just mempty {changes = [a, b]})
+          ( \s -> case fmap (\a -> (StaticAbility.affected a, StaticAbility.condition a, lefts a)) (changes s) of
+              [(Affected.Matching a, Nothing, ms), (Affected.Matching b, Nothing, ns)]
+                | Just (rest, g) <- List.unsnoc (Noun.conjuncts a),
+                  Foldable.elem attached rest,
+                  b == Filter.And (rest <> [Filter.Not g]) ->
+                    Just (((Noun.conjunction rest, ms), g), ns)
+              _ -> Nothing
+          )
+          (Grammar.both (Grammar.both (Grammar.both (Grammar.after host " ") said) (Grammar.before " as long as it's " (Syntax.Cost.single Noun.Permanent))) otherwise_)
+      among f g = Affected.Matching (Filter.And (Noun.conjuncts f <> [g]))
+   in Grammar.choice [gated, sorted]
+
+-- | "As long as ~ is in your graveyard and you control a Mountain, creatures you
+-- control have haste": an ability functioning there (CR 113.6b).
+haunting :: Grammar [Modification] -> Grammar Statics
+haunting quotation =
+  let from zones gate a = a {StaticAbility.functionsFrom = zones, StaticAbility.condition = gate}
+      there = Set.singleton Zone.Graveyard
+      alone s = rules s == mempty && not (Foldable.null (changes s)) && Foldable.all (Maybe.isNothing . StaticAbility.condition) (changes s)
+      gated = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before " and " Condition.condition)]
+      match s = case changes s of
+        a : _ | StaticAbility.functionsFrom a == there -> Just (StaticAbility.condition a, s {changes = fmap (from Set.empty Nothing) (changes s)})
+        _ -> Nothing
+   in Grammar.partial
+        (\(gate, s) -> Monad.guard (alone s) *> Just s {changes = fmap (from there gate) (changes s)})
+        match
+        (Grammar.both (Grammar.before ("As long as " <> Reference.self <> " is in your graveyard") (Grammar.after gated ", ")) (ungated quotation))
 
 -- | A gate before what it is of: "during your turn, ".
 opening :: Grammar Gate
@@ -418,6 +489,7 @@ closing =
       either_ = Grammar.choice [Condition.condition, Condition.declaring]
    in Grammar.choice
         [ whiles (Grammar.before " as long as " Condition.condition),
+          whiles (Grammar.exactly " during your turn" Condition.yourTurn),
           ifs (Grammar.before " as long as " Condition.declaring),
           ifs (Grammar.before " if " either_),
           unlesses (Grammar.before " unless " either_)
@@ -433,6 +505,24 @@ bonded quotation =
   let creature = Filter.HasCardType CardType.Creature
       pair = Affected.Matching (Filter.And [creature, Filter.IsPaired, Filter.Or [Filter.IsSource, Filter.IsPairedWith Anchor.Source]])
    in Grammar.partial (Just . (,) pair) (\(who, said) -> Monad.guard (who == pair) *> Just said) (Grammar.partial (Just . snd) (Just . (,) ()) (Grammar.both (Reference.noting (const (Reference.bearing [creature])) (Grammar.word ("As long as " <> Reference.self <> " is paired with another creature, each of those creatures "))) (Grammar.chunked (Grammar.word " and ") (part quotation Oracle.Filter.Singular))))
+
+-- | "As long as equipped creature is a Human, it gets +1/+0", "enchanted creature
+-- has flying as long as it's blue": a rule on what the source is attached to,
+-- while it is that.
+qualifiedHost :: Grammar [Modification] -> Grammar (Affected.Affected, [Either Modification Rule])
+qualifiedHost quotation =
+  let number = Oracle.Filter.Singular
+      quality = Grammar.choice [Syntax.Cost.single Noun.Permanent, Noun.adjective]
+      -- In the order 'host' gives them.
+      whole f g =
+        let attached = Filter.HasAttached Filter.IsSource
+            (as, ns) = List.partition (Maybe.isJust . Noun.rank) (ListUtils.nubOrd (filter (/= attached) (Noun.conjuncts f <> Noun.conjuncts g)))
+         in Affected.Matching (Noun.conjunction (List.sortOn Noun.rank as <> List.sortOn Noun.nounRank ns <> [attached]))
+      plainly g = Foldable.notElem (Filter.Not Filter.IsSource) (Noun.conjuncts g)
+      said = Grammar.chunked (Grammar.choice [Grammar.word " and ", Grammar.word ", and "]) (part quotation number)
+      before_ = Grammar.partial (\((f, g), ms) -> Monad.guard (plainly g) *> Just (whole f g, ms)) (const Nothing) (Grammar.both (Reference.noting (\(f, g) -> Reference.bearing (Noun.conjuncts f <> Noun.conjuncts g)) (Grammar.before "As long as " (Grammar.both (Grammar.after host " is ") (Grammar.after quality ", it ")))) said)
+      after_ = Grammar.partial (\((f, ms), g) -> Monad.guard (plainly g) *> Just (whole f g, ms)) (const Nothing) (Grammar.both (Grammar.both (Grammar.after host " ") said) (Grammar.before " as long as it's " quality))
+   in Scope.rarely (Grammar.choice [before_, Grammar.mentioning " as long as it's " after_])
 
 -- | "All creatures able to block ~ do so", "all Walls able to block ~ do so" (CR
 -- 509.1c).
@@ -735,7 +825,7 @@ part quotation number =
    in Grammar.choice
         [ Grammar.only (change (Grammar.before gets scaled)),
           Grammar.only (change tapped),
-          Grammar.only (Grammar.choice (Grammar.before gets (change resized) : fmap (\literal -> Grammar.heard (Grammar.before literal (change resized))) more)),
+          Grammar.only (Grammar.choice (Grammar.before gets (change resized) : fmap (\literal -> Scope.rarely (Grammar.before literal (change resized))) more)),
           Grammar.before has (changed (Grammar.choice [granted quotation, spared])),
           Grammar.only (Grammar.before is (change (becoming number))),
           Grammar.exactly "can't attack or block" [Right CantAttack, Right CantBlock],
@@ -828,12 +918,22 @@ subject number =
       itself = Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just Filter.IsSource) (\f -> Monad.guard (f == Filter.IsSource) *> Just Target.selfSlot)
       each :: Grammar ObjectRef.ObjectRef -> Grammar Noun.Conjunct
       each = Grammar.partial (\r -> case r of ObjectRef.EachMatching f -> Just f; _ -> Nothing) (Just . ObjectRef.EachMatching)
+      -- "Saproling creatures and other Treefolk creatures": the source only as one
+      -- of the first.
+      besides =
+        let phrase = Noun.phrase Noun.Permanent number
+            other = Filter.Not Filter.IsSource
+            make (as, bs) = let shared = List.intersect as bs in Monad.guard (as /= shared && bs /= shared) *> Just (Filter.And (shared <> [Filter.Or [Noun.conjunction (as List.\\ shared), Filter.And (other : (bs List.\\ shared))]]))
+            match f = case List.unsnoc (Noun.conjuncts f) of
+              Just (shared, Filter.Or [a, Filter.And (g : bs)]) | g == other -> Just (Noun.conjuncts a <> shared, bs <> shared)
+              _ -> Nothing
+         in Grammar.embed (Maybe.fromMaybe (Filter.And []) . make) match (Grammar.admitting (const (Maybe.isJust . make)) (Grammar.both (Grammar.after phrase " and other ") phrase))
       described a = case a of
         Affected.Matching f -> Reference.bearing (Noun.conjuncts f)
         _ -> id
    in Reference.noting described . matching . Grammar.choice $ case number of
         Oracle.Filter.Singular -> [itself Reference.source, itself (Reference.pronoun "it"), host, each (Reference.every "each " number)]
-        Oracle.Filter.Plural -> [each (Reference.every "" number), each (Reference.every "all " number)]
+        Oracle.Filter.Plural -> [each (Reference.every "" number), each (Reference.every "all " number), besides]
 
 -- | "Enchanted creature": what the source is attached to, while it is that (CR
 -- 303.4m).
@@ -856,6 +956,16 @@ host =
             fmap (Bifunctor.first (named <>)) (Grammar.render described s f)
         }
 
+-- | "Pay 3 life. If you don't, it enters tapped" (CR 614.1c).
+charged :: Grammar (EntryRewrite.EntryRewrite Ability Effect)
+charged =
+  let life = Grammar.partial (\n -> Monad.guard (n > 0) *> Just (EntryPrice.PayLife (Integer.toNaturalSaturating n))) (\p -> case p of EntryPrice.PayLife n -> Just (toInteger n); _ -> Nothing) (Grammar.before "pay " (Grammar.after Grammar.digits " life"))
+      revealed = Grammar.embed EntryPrice.Reveal (\p -> case p of EntryPrice.Reveal f -> Just f; _ -> Nothing) (Grammar.before "reveal " (Grammar.after (Syntax.Cost.articled Noun.Card) " from your hand"))
+   in Grammar.embed
+        (\p -> EntryRewrite.OrTapped OrTapped.MkOrTapped {OrTapped.price = p, OrTapped.unless = Nothing, OrTapped.counters = Nothing})
+        (\r -> case r of EntryRewrite.OrTapped o -> Just (OrTapped.price o); _ -> Nothing)
+        (Grammar.partial (Just . fst) (\p -> Just (p, ())) (Grammar.both (Grammar.choice [life, revealed]) (Grammar.choice [Grammar.word ". If you don't, it enters tapped", Grammar.word (". If you don't, " <> Reference.self <> " enters tapped")])))
+
 -- | The source's own entering, changed (CR 614.1d, CR 723.3a).
 entering :: Grammar Replacement
 entering =
@@ -876,8 +986,28 @@ entering =
       failing :: Grammar Condition.Type.Condition -> Grammar (EntryRewrite.EntryRewrite Ability Effect, Maybe Condition.Type.Condition)
       failing = Grammar.partial (\c -> Just (tapped, Just c)) (\(r, c) -> Monad.guard (r == tapped) *> c)
       provided :: Grammar a -> Grammar (a, Maybe Condition.Type.Condition)
-      provided g = Grammar.partial (\(r, c) -> Just (r, Just c)) (\(r, c) -> fmap ((,) r) c) (Grammar.both g (Grammar.before " if " Condition.condition))
-      with = Grammar.before "with " (Count.defining (const id) (const Nothing) laden)
+      provided g = Grammar.partial (\(r, c) -> Just (r, Just c)) (\(r, c) -> fmap ((,) r) c) (Grammar.both g (Grammar.before " if " (Grammar.admitting (const (/= Condition.fromHand)) asked)))
+      -- The source is what enters.
+      asked = Reference.speakingOf Target.selfSlot (Grammar.choice [Condition.condition, Condition.paid])
+      foremost :: Grammar a -> Grammar (a, Maybe Condition.Type.Condition)
+      foremost g = Grammar.partial (\(c, r) -> Just (r, Just c)) (\(r, c) -> fmap (\d -> (d, r)) c) (Grammar.both (Grammar.before "if " (Grammar.after asked ", it enters ")) g)
+      with = Grammar.before "with " (Reference.speakingOf Target.selfSlot (Count.defining (const id) (const Nothing) laden))
+      -- "With two +1/+1 counters on it and with trample" (CR 614.1c).
+      withKeywords :: Grammar (EntryRewrite.EntryRewrite Ability Effect)
+      withKeywords =
+        Grammar.partial
+          ( \(r, ks) -> case r of
+              EntryRewrite.WithCounters counted -> Just (EntryRewrite.EntersWith EntersWith.MkEntersWith {EntersWith.counters = Just counted, EntersWith.keywords = Set.fromList ks, EntersWith.abilities = Seq.empty, EntersWith.creatureTypes = Set.empty})
+              _ -> Nothing
+          )
+          ( \r -> case r of
+              EntryRewrite.EntersWith e
+                | Just counted <- EntersWith.counters e,
+                  e == EntersWith.MkEntersWith {EntersWith.counters = Just counted, EntersWith.keywords = EntersWith.keywords e, EntersWith.abilities = Seq.empty, EntersWith.creatureTypes = Set.empty} ->
+                    Just (EntryRewrite.WithCounters counted, Set.toList (EntersWith.keywords e))
+              _ -> Nothing
+          )
+          (Grammar.both with (Grammar.before " and with " (Syntax.Keyword.several "and")))
       -- "That player", after "as ~ enters, choose an opponent".
       named g =
         let known s = if Set.member Scope.Player (Scope.choices s) then s {Scope.whom = Just Reference.chosenPlayer} else s
@@ -916,9 +1046,11 @@ entering =
                   always with,
                   provided with
                 ],
+            foremost (Grammar.choice [with, withKeywords, Grammar.exactly "tapped" tapped]),
             always (Grammar.before ("As " <> Reference.self <> " enters, choose ") chosen),
+            always (Grammar.before ("As " <> Reference.self <> " enters, you may ") charged),
             always (Grammar.exactly ("As " <> Reference.self <> " enters, secretly choose an opponent") (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent True)),
-            always (Grammar.heard (Grammar.before "as it enters, choose " chosen)),
+            always (Scope.rarely (Grammar.before "As it enters, choose " chosen)),
             always (Grammar.embed avoiding avoided (Grammar.before ("As " <> Reference.self <> " enters, you may ") (Grammar.after price (". if you don't, " <> Reference.self <> " enters tapped")))),
             always (Grammar.embed avoiding avoided (Grammar.before ("As " <> Reference.self <> " enters, you may ") (Grammar.after price ". if you don't, it enters tapped")))
           ]
@@ -1092,6 +1224,52 @@ binding relation effect =
       PlayerStaticAbility.effect = effect
     }
 
+-- | "You may play lands and cast spells from the top of your library".
+playingAndCasting :: Grammar (PlayerStaticAbility.PlayerStaticAbility, PlayerStaticAbility.PlayerStaticAbility)
+playingAndCasting =
+  Grammar.partial
+    (\f -> Just (playingAtop, castingAtop f))
+    (\(r, c) -> Monad.guard (r == playingAtop) *> castFrom c)
+    (Grammar.before "you may play lands and cast " (Grammar.after castable " from the top of your library"))
+
+-- | The permission to play lands from the top of your library.
+playingAtop :: PlayerStaticAbility.PlayerStaticAbility
+playingAtop = binding PlayerRelation.You (PlayerEffect.PlayLandsFrom atop)
+
+atop :: InZone.InZone
+atop = InZone.MkInZone Zone.Library Reference.you
+
+-- | The permission to cast such spells from there.
+castingAtop :: Noun.Conjunct -> PlayerStaticAbility.PlayerStaticAbility
+castingAtop f =
+  binding PlayerRelation.You . PlayerEffect.CastFrom $
+    CastFromZone.MkCastFromZone
+      { CastFromZone.from = Just atop,
+        CastFromZone.matching = f,
+        CastFromZone.limit = PermissionLimit.Unlimited,
+        CastFromZone.verb = PermissionVerb.Cast,
+        CastFromZone.pool = PermissionPool.EveryCard,
+        CastFromZone.additionalCosts = [],
+        CastFromZone.reduction = 0,
+        CastFromZone.spending = ManaSpending.AsProduced,
+        CastFromZone.alternativeCost = Nothing,
+        CastFromZone.entersWith = Nothing,
+        CastFromZone.spellEnters = TapState.Untapped,
+        CastFromZone.exiledInstead = Nothing,
+        CastFromZone.amount = Nothing,
+        CastFromZone.creatureTypes = Set.empty,
+        CastFromZone.outsideTheGame = False,
+        CastFromZone.asThoughYours = False
+      }
+
+castFrom :: PlayerStaticAbility.PlayerStaticAbility -> Maybe Noun.Conjunct
+castFrom a = case PlayerStaticAbility.effect a of
+  PlayerEffect.CastFrom c | castingAtop (CastFromZone.matching c) == a -> Just (CastFromZone.matching c)
+  _ -> Nothing
+
+castable :: Grammar Noun.Conjunct
+castable = Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Plural)
+
 -- | A rule for players (CR 604.1).
 governing :: Grammar PlayerStaticAbility.PlayerStaticAbility
 governing =
@@ -1107,6 +1285,9 @@ governing =
           own "play with the top card of your library revealed" (top Audience.Everyone),
           Grammar.exactly "your opponents play with their hands revealed" (binding PlayerRelation.Opponent hands),
           Grammar.exactly "players play with their hands revealed" (binding PlayerRelation.AnyPlayer hands),
+          Grammar.exactly "players play with the top card of their libraries revealed" (binding PlayerRelation.AnyPlayer (top Audience.Everyone)),
+          Grammar.exactly "you may play lands from the top of your library" playingAtop,
+          Grammar.partial (Just . castingAtop) castFrom (Grammar.before "you may cast " (Grammar.after castable " from the top of your library")),
           Pricing.governing,
           uncastable
         ]
@@ -1120,6 +1301,9 @@ uncastable =
         (PlayerScope.Related relation, PlayerEffect.CantCastMatching f _) -> Just (relation, f)
         _ -> Nothing
       spells = Grammar.admitting (const (/= Filter.And [])) (Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Plural))
+      barred = Grammar.embed (\relation -> binding relation PlayerEffect.CantCastSpells) (\a -> case PlayerStaticAbility.scope a of PlayerScope.Related relation -> Just relation; _ -> Nothing) (Grammar.after whoever " can't cast spells")
+      yourTurn g = Grammar.partial (\a -> Just a {PlayerStaticAbility.condition = Just Condition.yourTurn}) (\a -> Monad.guard (PlayerStaticAbility.condition a == Just Condition.yourTurn) *> Just a {PlayerStaticAbility.condition = Nothing}) (Grammar.choice [Grammar.closed g " during your turn", Grammar.before "during your turn, " g])
       anyone = Grammar.partial (\f -> Just (PlayerRelation.AnyPlayer, f)) (\(relation, f) -> Monad.guard (relation == PlayerRelation.AnyPlayer) *> Just f)
       whoever = Grammar.choice [Grammar.exactly "your opponents" PlayerRelation.Opponent, Grammar.exactly "players" PlayerRelation.AnyPlayer, Grammar.exactly "you" PlayerRelation.You]
-   in Grammar.embed make match (Grammar.choice [anyone (Grammar.after spells " can't be cast"), Grammar.both (Grammar.after whoever " can't cast ") spells])
+      matching = Grammar.embed make match (Grammar.choice [anyone (Grammar.after spells " can't be cast"), Grammar.both (Grammar.after whoever " can't cast ") spells])
+   in Grammar.choice [matching, yourTurn (Grammar.choice [barred, matching])]

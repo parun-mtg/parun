@@ -739,14 +739,19 @@ caused resolving source controller body = do
 -- ability, a mana ability and a replacement's own effects goes through, so the
 -- moves it makes record their cause. Sacred Ground's scenarios prove it.
 applyEffectWith :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-applyEffectWith runSubgame resolving source controller legal chosen effect = caused resolving source controller $ do
+applyEffectWith = applyEffectAsOf Nothing
+
+-- applyEffectWith for a change joined to the one before it, told the board the
+-- first of them began on (Common.applyClauseStep).
+applyEffectAsOf :: Maybe GameState.GameState -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
+applyEffectAsOf began runSubgame resolving source controller legal chosen effect = caused resolving source controller $ do
   before <- State.gets GameState.exile
   logged <- State.gets (Seq.length . (TurnRegisters.events . GameState.turn))
   -- Read BEFORE the effect runs, while the resolving ability is surely still an
   -- object to read.
   ability <- State.gets (Slots.resolvingAbilityName resolving)
   acquisition <- State.gets (\g -> Game.readingAcquisition resolving source g source)
-  applyOneEffect runSubgame resolving source controller legal chosen effect
+  applyOneEffect began runSubgame resolving source controller legal chosen effect
   State.modify' (Common.recordExiledWith ExileLink.MkExileLink {ExileLink.source = source, ExileLink.ability = ability, ExileLink.acquisition = acquisition, ExileLink.chosen = False, ExileLink.controller = Just controller, ExileLink.tokens = Set.empty, ExileLink.copies = Set.empty} before)
   State.modify' (Common.recordCounteredWith source acquisition logged)
   State.modify' (Common.recordExilePile before)
@@ -788,11 +793,11 @@ applyEffectWith runSubgame resolving source controller legal chosen effect = cau
 -- `source`: for an ability the two differ (CR 113.7a), and that permanent can be
 -- gone before a later effect of the same list runs.
 -- Exhaustive, not over Parun.Engine.Children: an interpreter, every arm a call into its own Parun.Engine.Resolve.Arms function.
-applyOneEffect :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-applyOneEffect runSubgame resolving source controller legal chosen effect = case effect of
+applyOneEffect :: Maybe GameState.GameState -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
+applyOneEffect began runSubgame resolving source controller legal chosen effect = case effect of
   Effect.DealDamage payload -> Damage.dealDamage runPreventionRiders settleWith runSubgame resolving source controller legal payload
   Effect.Fight payload -> Damage.fight runPreventionRiders settleWith runSubgame resolving controller legal payload
-  Effect.ModifyTarget payload -> Damage.modifyTarget resolving source controller legal chosen payload
+  Effect.ModifyTarget payload -> Damage.modifyTarget began resolving source controller legal chosen payload
   Effect.ChangeText payload -> Damage.changeText resolving source controller legal payload
   Effect.AddMana payload -> Damage.addMana resolving source controller legal payload
   Effect.ActivateManaAbilities payload -> Damage.activateManaAbilities performManaAbility runSubgame resolving source controller legal payload
@@ -846,7 +851,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.MakeForetold payload -> Zones.makeForetold resolving source controller legal payload
   Effect.MakeWarped payload -> Zones.makeWarped resolving source controller legal payload
   Effect.Heal payload -> Zones.healArm resolving source controller legal payload
-  Effect.ForEach payload -> Zones.forEach (settleWith runSubgame) (Monad.void . Damage.dealBatch runPreventionRiders settleWith runSubgame) applyEffectWith memberOffers (announceWith runSubgame resolving source controller) runSubgame resolving source controller legal chosen payload
+  Effect.ForEach payload -> Zones.forEach (settleWith runSubgame) (Monad.void . Damage.dealBatch runPreventionRiders settleWith runSubgame) applyEffectAsOf memberOffers (announceWith runSubgame resolving source controller) runSubgame resolving source controller legal chosen payload
   Effect.ForEachNumber payload -> Zones.forEachNumber (settleWith runSubgame) applyLoopBody numberOffers (announceWith runSubgame resolving source controller) runSubgame resolving source controller legal chosen payload
   Effect.Repeat payload -> Zones.repeatArm applyLoopBody (instructionGatePaid runSubgame resolving source controller legal) runSubgame resolving source controller legal chosen payload
   Effect.RepeatIf payload -> Zones.repeatIf applyLoopBody runSubgame resolving source controller legal chosen payload
@@ -860,7 +865,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.Surveil payload -> Zones.surveil (settleWith runSubgame) resolving source controller legal payload
   Effect.Fateseal payload -> Zones.fateseal resolving source controller legal payload
   Effect.Clash payload -> Zones.clash resolving source controller legal payload
-  Effect.AsYouCascade payload -> Zones.asYouCascade applyOneEffect runSubgame resolving source controller legal chosen payload
+  Effect.AsYouCascade payload -> Zones.asYouCascade (applyOneEffect Nothing) runSubgame resolving source controller legal chosen payload
   Effect.Explore payload -> Zones.explore (settleWith runSubgame) resolving source controller legal payload
   Effect.Connive payload -> Zones.connive (settleWith runSubgame) resolving source controller legal payload
   Effect.Discard payload -> Zones.discard (settleWith runSubgame) resolving source controller legal chosen payload
@@ -2627,9 +2632,9 @@ announceWith runSubgame resolving source controller effect legal = case effect o
 -- the hand.
 applyLoopBody :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 applyLoopBody runSubgame resolving source controller legal chosen bodyDefined body =
-  let applyOne effect = do
+  let applyOne began effect = do
         defined <- State.gets (\gs -> Map.restrictKeys (Binding.targetsOf (Slots.slotBindings resolving gs)) bodyDefined)
-        applyEffectWith runSubgame resolving source controller (Map.union legal defined) (Map.union chosen defined) effect
+        applyEffectAsOf began runSubgame resolving source controller (Map.union legal defined) (Map.union chosen defined) effect
    in Common.applyClauseEffects resolving source applyOne (Foldable.toList body)
 
 -- The offer itself: who was offered this gate's cost, and which of them paid?

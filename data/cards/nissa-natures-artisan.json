@@ -93,7 +93,6 @@
                               "slot": "revealed"
                             }
                           },
-                          "slot": "lands",
                           "zone": "Battlefield"
                         }
                       }
@@ -110,8 +109,8 @@
                               "filter": {
                                 "type": "Not",
                                 "value": {
-                                  "type": "IsBound",
-                                  "value": "lands"
+                                  "type": "HasCardType",
+                                  "value": "Land"
                                 }
                               },
                               "slot": "revealed"

@@ -6,6 +6,7 @@
 module Parun.Oracle.Syntax.Noun where
 
 import qualified Control.Monad as Monad
+import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -22,6 +23,7 @@ import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AbilityTrait as AbilityTrait
 import qualified Parun.Types.BlockStatus as BlockStatus
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChoiceReading as ChoiceReading
@@ -79,17 +81,24 @@ phrase :: Kind -> Oracle.Filter.Number -> Grammar.Grammar Scope.Scope [Conjunct]
 phrase kind number =
   let phrasings = Grammar.both (Grammar.both adjectives (nouns kind number)) (qualifiers kind number)
       sorted as ns = (List.sortOn rank as, List.sortOn nounRank ns)
-      split fs =
+      -- Oracle text also has "nonwhite attacking" and "nontoken legendary".
+      arranged rare (as, ns) = fmap (\each -> (each, ns)) (ListUtils.nubOrd (as : (Monad.guard rare *> [reverse as])))
+      split s fs =
         let -- A list of nouns takes its colours after it.
             after f = kind == Permanent && hues f && Foldable.any Oracle.Filter.isDisjunction (filter (not . hues) (filter (Maybe.isNothing . rank) fs))
             (as, others) = List.partition (\f -> Maybe.isJust (rank f) && not (after f)) fs
             (qs, ns) = List.partition isQualifier others
-            orders ms rs =
+            orders bs ms rs =
               let (held, rest) = List.partition isHeld rs
-               in Monad.guard (coherent kind as ms rs) *> fmap ((,) (sorted as ms)) (ListUtils.nubOrd [rs, held <> rest, rest <> held])
+               in Monad.guard (coherent kind bs ms rs) *> ((,) <$> arranged rare (sorted bs ms) <*> ListUtils.nubOrd [rs, held <> rest, rest <> held])
             -- "Creature that's a Wolf or a Werewolf", past another noun.
             (choices, plainly) = List.partition Oracle.Filter.isDisjunction ns
-         in orders ns qs <> (Monad.guard (not (Foldable.null choices)) *> orders plainly (choices <> qs))
+            -- "Red creature that's attacking or blocking", "spell that's white or blue".
+            rare = Maybe.isJust (Scope.wanted s)
+            (following, leading) = List.partition Oracle.Filter.isDisjunction as
+         in orders as ns qs
+              <> (Monad.guard (not (Foldable.null choices)) *> orders as plainly (choices <> qs))
+              <> (Monad.guard rare *> following >>= \f -> orders (List.delete f following <> leading) ns (f : qs))
       -- Whatever order the text has, so that the same words come of either.
       whole ((as, ns), qs) =
         let moved = if Foldable.any Oracle.Filter.isDisjunction ns then [] else filter (Maybe.isJust . rank) qs
@@ -101,7 +110,7 @@ phrase kind number =
         Grammar.MkGrammar
           { Grammar.opens = Grammar.opens phrasings,
             Grammar.parse = Grammar.parse (Grammar.partial whole (const Nothing) phrasings),
-            Grammar.render = \s fs -> Foldable.concatMap (Grammar.render phrasings s) (split fs)
+            Grammar.render = \s fs -> Foldable.concatMap (Grammar.render phrasings s) (split s fs)
           }
    in Grammar.choice [plain, union kind number]
 
@@ -110,8 +119,8 @@ phrase kind number =
 together :: Kind -> Grammar.Grammar Scope.Scope [Conjunct]
 together kind =
   let make ((as, ns), qs) = Monad.guard (Foldable.length ns > 1 && coherent kind as [Filter.Or ns] qs) *> Just (as <> [Filter.Or ns] <> qs)
-      match fs = case fs of
-        [Filter.Or ns] | Foldable.length ns > 1 -> Just (([], ns), [])
+      match fs = case List.partition (Maybe.isJust . rank) fs of
+        (as, Filter.Or ns : qs) | Foldable.length ns > 1 -> Just ((as, ns), qs)
         _ -> Nothing
       noun = if kind == Permanent then "" else " " <> Text.unpack (kindWord kind Oracle.Filter.Singular)
    in Grammar.partial make match (Grammar.both (Grammar.both adjectives (Grammar.after (Grammar.listed "and" singularWord) noun)) (qualifiers kind Oracle.Filter.Singular))
@@ -300,7 +309,7 @@ subtyped number =
 
 -- | "A Wolf or a Werewolf", "an artifact, creature, or enchantment", "attacking
 -- or blocking": one of several, after "that's".
-eitherOf :: Oracle.Filter.Number -> Grammar.Grammar s Conjunct
+eitherOf :: Oracle.Filter.Number -> Grammar.Grammar Scope.Scope Conjunct
 eitherOf number =
   let several = Grammar.partial (\fs -> Monad.guard (Foldable.length fs > 1) *> Just (Filter.Or fs)) (\f -> case f of Filter.Or fs | Foldable.length fs > 1, Foldable.all simple fs, not (isPermanent fs) -> Just fs; _ -> Nothing)
       simple f = case f of
@@ -322,8 +331,8 @@ eitherOf number =
       fighting :: Grammar.Grammar s Conjunct
       fighting = Grammar.exactly "attacking or blocking" (Filter.Or [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing])
    in Grammar.choice $ case number of
-        Oracle.Filter.Singular -> [several (Grammar.listed "or" (articled word)), Grammar.heard (articled (several (Grammar.listed "or" word))), fighting]
-        Oracle.Filter.Plural -> [several (Grammar.listed "and/or" word), Grammar.heard (several (Grammar.listed "or" word)), fighting]
+        Oracle.Filter.Singular -> [several (Grammar.listed "or" (articled word)), Scope.rarely (articled (several (Grammar.listed "or" word))), fighting]
+        Oracle.Filter.Plural -> [several (Grammar.listed "and/or" word), Scope.rarely (several (Grammar.listed "or" word)), fighting]
 
 -- | The nouns, of which only the last is plural: "Goblin creatures", "artifacts
 -- and enchantments", "instant or sorcery cards".
@@ -368,6 +377,11 @@ nouns kind number =
               -- Spells a rule is about are "artifact and enchantment spells"
               -- (Aura of Silence).
               Grammar.after (disjunction (Grammar.listedBy (case (kind, number) of (Spell, Oracle.Filter.Plural) -> ["and", "or"]; (_, Oracle.Filter.Singular) -> ["or", "and/or"]; _ -> ["or", "and", "and/or"]) singular)) (" " <> plain),
+              -- "Goblin permanent card".
+              Grammar.partial
+                (\ns -> Monad.guard (kind == Card && not (Foldable.null ns)) *> Just (ns <> permanentCard))
+                (\ns -> case List.unsnoc ns of Just (front@(_ : _), final) | kind == Card, [final] == permanentCard -> Just front; _ -> Nothing)
+                (Grammar.after leading ("permanent " <> plain)),
               Grammar.after leading plain
             ]
 
@@ -424,11 +438,11 @@ qualifiers kind number =
             : defenders
             : thatEither
             : Grammar.exactly " your team controls" (holder PlayerRelation.YourTeam)
-            : Grammar.heard (Grammar.exactly " each opponent controls" (holder PlayerRelation.Opponent))
             : having (Set.member Scope.Player) (Grammar.exactly " the chosen player controls" (Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Chosen)))
             : Grammar.exactly " enchanted player controls" (Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Enchanted))
             : Grammar.exactly " the monarch controls" (Filter.ControlledByRole (PlayerRole.Holding (SoleDesignation.Crown Crown.Monarch)))
             : fmap (\o -> Grammar.exactly o (holder PlayerRelation.Opponent)) opponents
+              <> [Scope.rarely (Grammar.exactly " each opponent controls" (holder PlayerRelation.Opponent))]
       countered = case number of
         Oracle.Filter.Singular -> (" with a +1/+1 counter on it", " with a counter on it")
         Oracle.Filter.Plural -> (" with +1/+1 counters on them", " with counters on them")
@@ -458,6 +472,26 @@ thatPlayers :: Grammar.Grammar Scope.Scope Conjunct
 thatPlayers =
   let named s = Grammar.choice (foldMap (\slot -> [Grammar.exactly " that player controls" (Filter.HeldByBound Holder.Controller slot)]) (Scope.person s))
    in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" that player controls"], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s f -> Grammar.render (named s) s f}
+
+-- | A card's name after "named", cased as the source's text has it: up to any
+-- mark or space, what comes after telling which.
+title :: Grammar.Grammar Scope.Scope CardName.CardName
+title =
+  let shared whole t = Foldable.length (takeWhile (uncurry (==)) (Text.zip (Text.toLower whole) t))
+      ended rest = maybe True (\(c, _) -> Foldable.elem c (",. " :: String)) (Text.uncons rest)
+      -- Every word of a name is capitalized but for these, none of them the last.
+      minor = fmap Text.pack ["a", "an", "and", "at", "by", "for", "from", "in", "of", "on", "the", "to", "with"]
+      capital w = maybe False (not . Char.isLower . fst) (Text.uncons w)
+      sound name = case List.unsnoc (Text.words name) of
+        Just (front, final) -> capital final && maybe False (Char.isAlphaNum . snd) (Text.unsnoc final) && Foldable.all (\w -> capital w || Foldable.elem w minor) front
+        Nothing -> False
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.anything,
+          Grammar.parse = \s t -> do
+            (whole, n) <- Attempt.each (ListUtils.nubOrd (do whole <- Scope.cited s; n <- reverse [1 .. shared whole t]; Monad.guard (ended (Text.drop n t) && sound (Text.take n whole)); pure (Text.take n whole, n)))
+            pure (CardName.MkCardName whole, s, Text.drop n t),
+          Grammar.render = \s name -> [(CardName.unwrap name, s)]
+        }
 
 -- | " defending player controls": whom the source attacks, or any other of
 -- several (CR 508.5, CR 802.2a), but whom an event's own attacker does.

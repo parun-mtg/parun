@@ -92,13 +92,35 @@
                       "value": {
                         "type": "IsSource"
                       }
-                    },
-                    {
-                      "type": "HasSubtype",
-                      "value": "Human"
                     }
                   ]
                 }
+              }
+            }
+          },
+          "intervening": {
+            "type": "Compares",
+            "value": {
+              "comparison": "AtLeast",
+              "measured": {
+                "type": "Count",
+                "value": {
+                  "aggregation": {
+                    "type": "Members"
+                  },
+                  "filter": {
+                    "type": "HasSubtype",
+                    "value": "Human"
+                  },
+                  "scope": {
+                    "type": "OverBound",
+                    "value": "thatDepartedPermanent"
+                  }
+                }
+              },
+              "threshold": {
+                "type": "Literal",
+                "value": 1
               }
             }
           },

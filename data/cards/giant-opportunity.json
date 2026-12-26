@@ -23,27 +23,65 @@
               {
                 "effects": [
                   {
-                    "type": "PlayerSacrifices",
+                    "type": "Create",
                     "value": {
-                      "filter": {
-                        "type": "HasSubtype",
-                        "value": "Food"
-                      },
-                      "players": {
-                        "type": "EachInSlot",
-                        "value": "you"
+                      "card": {
+                        "faces": [
+                          {
+                            "colorIndicator": [
+                              "Green"
+                            ],
+                            "name": "Giant Token",
+                            "power": {
+                              "type": "Literal",
+                              "value": 7
+                            },
+                            "toughness": {
+                              "type": "Literal",
+                              "value": 7
+                            },
+                            "typeLine": {
+                              "subtypes": [
+                                "Giant"
+                              ],
+                              "types": [
+                                "Creature"
+                              ]
+                            }
+                          }
+                        ]
                       },
                       "quantity": {
                         "type": "Literal",
-                        "value": 2
+                        "value": 1
                       }
                     }
                   }
                 ],
-                "orElse": {
-                  "siblings": [
-                    1
-                  ]
+                "payGate": {
+                  "branch": "IfPaid",
+                  "cost": {
+                    "components": [
+                      {
+                        "type": "Sacrifice",
+                        "value": {
+                          "count": {
+                            "type": "Fixed",
+                            "value": 2
+                          },
+                          "whichPermanents": {
+                            "type": "HasSubtype",
+                            "value": "Food"
+                          }
+                        }
+                      }
+                    ],
+                    "mana": []
+                  },
+                  "payer": {
+                    "type": "InSlot",
+                    "value": "you"
+                  }
                 }
               },
               {
@@ -118,55 +156,31 @@
                     }
                   }
                 ],
-                "orElse": {
-                  "siblings": [
-                    0
-                  ]
-                }
-              },
-              {
-                "effects": [
-                  {
-                    "type": "Create",
-                    "value": {
-                      "card": {
-                        "faces": [
-                          {
-                            "colorIndicator": [
-                              "Green"
-                            ],
-                            "name": "Giant Token",
-                            "power": {
-                              "type": "Literal",
-                              "value": 7
-                            },
-                            "toughness": {
-                              "type": "Literal",
-                              "value": 7
-                            },
-                            "typeLine": {
-                              "subtypes": [
-                                "Giant"
-                              ],
-                              "types": [
-                                "Creature"
-                              ]
-                            }
+                "payGate": {
+                  "branch": "IfNotPaid",
+                  "cost": {
+                    "components": [
+                      {
+                        "type": "Sacrifice",
+                        "value": {
+                          "count": {
+                            "type": "Fixed",
+                            "value": 2
+                          },
+                          "whichPermanents": {
+                            "type": "HasSubtype",
+                            "value": "Food"
                           }
-                        ]
-                      },
-                      "quantity": {
-                        "type": "Literal",
-                        "value": 1
+                        }
                       }
-                    }
+                    ],
+                    "mana": []
+                  },
+                  "offeredAt": 0,
+                  "payer": {
+                    "type": "InSlot",
+                    "value": "you"
                   }
-                ],
-                "ifTaken": {
-                  "type": "AnyTaken",
-                  "value": [
-                    0
-                  ]
                 }
               }
             ]

@@ -135,9 +135,19 @@ choice gs =
 distinct :: (Ord a, Ord s) => Grammar s a -> Grammar s a
 distinct g = MkGrammar {opens = opens g, parse = \s t -> Attempt.among ListUtils.nubOrd (parse g s t), render = \s a -> ListUtils.nubOrd (render g s a)}
 
--- | A grammar read and never written, for words another says better.
-heard :: Grammar s a -> Grammar s a
-heard g = g {render = \_ _ -> []}
+-- | A grammar for text opening with the words given, which it reads itself.
+ahead :: String -> Grammar s a -> Grammar s a
+ahead literal g = g {opens = starting [literal], parse = \s t -> do _ <- Attempt.strip (Text.pack literal) t; parse g s t}
+
+-- | The first grammar where the text goes on to say any of the words given, the
+-- second where it does not, for what only later words need.
+foreseeing :: [String] -> Grammar s a -> Grammar s a -> Grammar s a
+foreseeing literals with without =
+  MkGrammar
+    { opens = anyOf [opens with, opens without],
+      parse = \s t -> if Foldable.any (\literal -> Text.isInfixOf (Text.pack literal) t) literals then parse with s t else parse without s t,
+      render = \s a -> render with s a <> render without s a
+    }
 
 -- | A grammar over another type. The functions must undo one another where both
 -- answer, which nothing checks: prefer 'embed'.
@@ -163,6 +173,26 @@ partials ways g =
         pure (b, s1, rest),
       render = \s b -> Foldable.concatMap (\(_, match) -> foldMap (render g s) (match b)) ways
     }
+
+-- | A grammar whose every reading holds these words, tried only where the text
+-- does: a check that costs less than reading what comes before them.
+mentioning :: String -> Grammar s a -> Grammar s a
+mentioning literal g =
+  let words_ = Text.toLower (Text.pack literal)
+   in g {parse = \s t -> if Text.isInfixOf words_ t then parse g s t else Attempt.at t []}
+
+-- | 'after', tried only where the words come at all.
+closed :: Grammar s a -> String -> Grammar s a
+closed g literal = mentioning literal (after g literal)
+
+-- | A grammar for what one sentence says.
+unbroken :: Grammar s a -> Grammar s a
+unbroken g =
+  let whole = not . Text.isInfixOf (Text.pack ". ")
+   in g
+        { parse = \s t -> Monad.mfilter (\(_, _, rest) -> whole (Text.dropEnd (Text.length rest) t)) (parse g s t),
+          render = \s a -> filter (whole . fst) (render g s a)
+        }
 
 -- | A grammar for the values the state admits.
 admitting :: (s -> a -> Bool) -> Grammar s a -> Grammar s a

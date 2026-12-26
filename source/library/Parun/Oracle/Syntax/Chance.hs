@@ -48,7 +48,7 @@ taken =
         Effect.RollDie r -> Just (toInteger (RollDie.sides r))
         _ -> Nothing
       -- CR 706.1a.
-      sided = Grammar.choice [Grammar.before "d" Grammar.digits, Grammar.heard (Grammar.after (Grammar.spelled (fmap (\n -> (Prose.cardinal n, n)) [4 .. 20])) "-sided die")]
+      sided = Grammar.choice [Grammar.before "d" Grammar.digits, Scope.rarely (Grammar.after (Grammar.spelled (fmap (\n -> (Prose.cardinal n, n)) [4 .. 20])) "-sided die")]
       fallen e s = case e of
         Effect.Clash c -> s {Scope.chance = Just (Scope.Clash (Clash.slot c))}
         Effect.FlipCoin f -> s {Scope.chance = Just ((if FlipCoin.count f == FlipCoin.defaultCount then Scope.Coin else Scope.Coins) (FlipCoin.slot f))}
@@ -124,7 +124,7 @@ row =
           [ Grammar.embed
               (\(least, most) -> Condition.All [compares slot Comparison.AtLeast least, compares slot Comparison.AtMost most])
               between
-              (Grammar.both (Grammar.partial (Just . fst) (\n -> Just (n, ())) (Grammar.both Grammar.digits (Grammar.choice [Grammar.word "\8212", Grammar.heard (Grammar.word "-")]))) (Grammar.after Grammar.digits " | ")),
+              (Grammar.both (Grammar.partial (Just . fst) (\n -> Just (n, ())) (Grammar.both Grammar.digits (Grammar.choice [Grammar.word "\8212", Scope.rarely (Grammar.word "-")]))) (Grammar.after Grammar.digits " | ")),
             exact slot Comparison.Exactly Grammar.digits,
             -- No die rolls more than its sides.
             Reference.laxly (exact slot Comparison.AtLeast Grammar.digits),

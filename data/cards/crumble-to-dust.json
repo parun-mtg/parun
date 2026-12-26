@@ -55,7 +55,6 @@
                           }
                         }
                       },
-                      "handSlot": "fromHand",
                       "owner": {
                         "type": "HolderOfBound",
                         "value": {
