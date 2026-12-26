@@ -483,7 +483,7 @@ described named =
         <> rows CombatRestriction Face.blockRequirements (\r -> mempty {RuleAbilities.blockRequirements = [r]})
         <> rows CombatRestriction Face.blockPermissions (\r -> mempty {RuleAbilities.blockPermissions = [r]})
         <> rows CombatRestriction Face.rulePermissions (\r -> mempty {RuleAbilities.rulePermissions = [r]})
-        <> each PlayerRule (also (Continuous.playerRule context) (worded . Ability.Rule)) (Face.playerAbilities face)
+        <> each PlayerRule (also (Continuous.playerRule context) (worded . Ability.Rules . pure)) (Face.playerAbilities face)
         <> rows Static Face.untapRestrictions (\u -> mempty {RuleAbilities.untapRestrictions = [u]})
         <> rows Static Face.activationProhibitions (\p -> mempty {RuleAbilities.activationProhibitions = [p]})
         <> each Static (worded . Ability.Uncounterable) (case Face.counterability face of Counterability.CantBeCountered c -> [c]; Counterability.Counterable -> [])

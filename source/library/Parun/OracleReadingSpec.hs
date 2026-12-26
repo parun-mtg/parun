@@ -865,7 +865,11 @@ unsaid face passages =
         Ability.Defining _ _ -> True
         _ -> False
       first = Foldable.concatMap (take 1 . snd) passages
-      known = Set.fromList (Foldable.concatMap (fmap (Meaning.written . Meaning.said) . snd) passages)
+      -- One sentence may lay down two rules, which the data holds apart.
+      apart a = case a of
+        Ability.Rules rs -> fmap (Ability.Rules . pure) (NonEmpty.toList rs)
+        _ -> [a]
+      known = Set.fromList (Foldable.concatMap (fmap (Meaning.written . Meaning.said) . Foldable.concatMap apart . snd) passages)
       lax = Foldable.concatMap (fmap (Meaning.written . Meaning.said) . Ability.parse (Oracle.scopeOf face) {Scope.lax = True} . fst) passages
       silent a = not (defining a || Set.member (Meaning.written (Meaning.said a)) known || Foldable.elem (Meaning.written (Meaning.said a)) lax)
       keywords = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Keywords ks -> fmap Meaning.keyword ks; _ -> []) first)
@@ -892,6 +896,7 @@ misread face passages =
         -- A sentence may state part of what the data puts in one ability, or
         -- more than one of its abilities.
         Ability.Static x -> Foldable.all (\p -> Set.member p parts) (Meaning.partsOf x)
+        Ability.Rules rs -> Foldable.all (\r -> Set.member (Meaning.written (Meaning.said (Ability.Rules (pure r)))) known) rs
         _ -> False
       printedKeywords = Set.map Meaning.keyword (Map.keysSet (Face.keywords face))
       parts = Set.fromList (Meaning.partsOf (ruledBy face))
@@ -907,7 +912,7 @@ held face =
     <> fmap Ability.Activated (Face.activatedAbilities face)
     <> fmap Ability.Triggered (Face.triggeredAbilities face)
     <> fmap Ability.Entering (Face.replacementEffects face)
-    <> fmap Ability.Rule (Face.playerAbilities face)
+    <> fmap (Ability.Rules . pure) (Face.playerAbilities face)
     <> (case Face.counterability face of Counterability.CantBeCountered c -> [Ability.Uncounterable c]; Counterability.Counterable -> [])
     <> fmap Ability.Additional (Oracle.additionalCosts face)
     <> fmap Ability.Costing (CastingCosts.costReductions (Face.castingCosts face))

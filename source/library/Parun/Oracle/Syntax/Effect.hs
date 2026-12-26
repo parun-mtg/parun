@@ -9,8 +9,8 @@ import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.List as List
-import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -42,6 +42,7 @@ import qualified Parun.Oracle.Syntax.Token as Token
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Amass as Amass
 import qualified Parun.Types.AmassKind as AmassKind
+import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.Card as Card
@@ -146,6 +147,7 @@ import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Quotient as Quotient
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Replace as Replace
@@ -153,6 +155,7 @@ import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Reveal as Reveal
+import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.Search as Search
@@ -169,6 +172,7 @@ import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.Times as Times
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Vote as Vote
 import qualified Parun.Types.VoteChoices as VoteChoices
@@ -771,7 +775,11 @@ action person who =
       draws, discards, mills, scries, surveils, gains, loses, forfeits, randomly, searches, gets :: Grammar Effect
       draws = Grammar.embed (\n -> Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = n, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing}) (\e -> case e of Effect.Draw d -> Just (Draw.quantity d); _ -> Nothing) (Grammar.before (verb "draw" "draws") drawn)
       discards = Grammar.embed (\n -> Effect.Discard (Discard.Counted CountedDiscard.MkCountedDiscard {CountedDiscard.player = who, CountedDiscard.quantity = n, CountedDiscard.discarded = Nothing, CountedDiscard.revealed = False})) (\e -> case e of Effect.Discard (Discard.Counted d) | not (CountedDiscard.revealed d) -> Just (CountedDiscard.quantity d); _ -> Nothing) (Grammar.before (verb "discard" "discards") cards)
-      mills = Grammar.embed (\n -> Effect.Mill Mill.MkMill {Mill.player = who, Mill.quantity = n, Mill.tally = Nothing, Mill.slot = Nothing}) (\e -> case e of Effect.Mill m -> Just (Mill.quantity m); _ -> Nothing) (Grammar.before (verb "mill" "mills") cards)
+      -- "Half their library, rounded down".
+      halved = Grammar.choice $ do
+        (literal, rounding) <- [("down", Rounding.Down), ("up", Rounding.Up)]
+        pure (Grammar.exactly ("half " <> (if who == Reference.you then "your" else "their") <> " library, rounded " <> literal) (Quantity.Arithmetic (Arithmetic.Quotient Quotient.MkQuotient {Quotient.quantity = Quantity.Count (Count.members Zone.Library who (Filter.And [])), Quotient.divisor = Quantity.Literal 2, Quotient.rounding = rounding})))
+      mills = Grammar.embed (\n -> Effect.Mill Mill.MkMill {Mill.player = who, Mill.quantity = n, Mill.tally = Nothing, Mill.slot = Nothing}) (\e -> case e of Effect.Mill m -> Just (Mill.quantity m); _ -> Nothing) (Grammar.before (verb "mill" "mills") (Grammar.choice [cards, halved]))
       scries = Grammar.embed (Effect.Scry . pair) (\e -> case e of Effect.Scry q -> Just (PlayerQuantity.quantity q); _ -> Nothing) (Grammar.before (verb "scry" "scries") Number.amount)
       surveils = Grammar.embed (\n -> Effect.Surveil Surveil.MkSurveil {Surveil.player = who, Surveil.quantity = n, Surveil.slot = Nothing}) (\e -> case e of Effect.Surveil v -> Just (Surveil.quantity v); _ -> Nothing) (Grammar.before (verb "surveil" "surveils") Number.amount)
       gains = Grammar.embed (Effect.GainLife . pair) (\e -> case e of Effect.GainLife q -> Just (PlayerQuantity.quantity q); _ -> Nothing) (Grammar.before (verb "gain" "gains") life)
@@ -823,7 +831,7 @@ action person who =
         Grammar.embed
           (\(n, f) -> Effect.PlayerSacrifices PlayerSacrifices.MkPlayerSacrifices {PlayerSacrifices.players = case who of PlayerRef.InSlot slot -> PlayerRef.EachInSlot slot; _ -> who, PlayerSacrifices.who = Nothing, PlayerSacrifices.filter = f, PlayerSacrifices.also = [], PlayerSacrifices.quantity = n, PlayerSacrifices.permanents = Nothing, PlayerSacrifices.buried = Nothing, PlayerSacrifices.selection = CardSelection.ByChoice})
           (\e -> case e of Effect.PlayerSacrifices c -> Just (PlayerSacrifices.quantity c, PlayerSacrifices.filter c); _ -> Nothing)
-          (Grammar.admitting (const (Foldable.notElem (Filter.Not Filter.IsSource) . Noun.conjuncts . snd)) . Grammar.before "sacrifices " $ Grammar.choice [Grammar.after offerings " of their choice", Grammar.heard offerings])
+          (Grammar.admitting (const (Foldable.notElem (Filter.Not Filter.IsSource) . Noun.conjuncts . snd)) . Grammar.before (verb "sacrifice" "sacrifices") $ Grammar.choice [Grammar.after offerings " of their choice", Grammar.heard offerings])
       offerings :: Grammar (Quantity.Quantity, Noun.Conjunct)
       offerings =
         Grammar.choice
@@ -833,7 +841,7 @@ action person who =
       shelved = Monad.guard (person == Third || who == Reference.you) *> Library.performs who
    in Grammar.choice . (<> shelved) $ case person of
         -- "Gain 3 life" is no instruction Oracle text gives; "you gain" is.
-        Imperative -> [draws, discards, mills, scries, surveils, randomly, searches] <> keyworded
+        Imperative -> [sacrifices, draws, discards, mills, scries, surveils, randomly, searches] <> keyworded
         Third -> sacrifices : Pile.turns who : spoken
         _ -> spoken
 
@@ -873,7 +881,26 @@ data Searching = MkSearching
 -- tapped, then shuffle" (CR 701.23a, CR 701.24b), said of one player or of each
 -- of several who may.
 searched :: Person -> PlayerRef.PlayerRef -> Grammar Effect
-searched person who =
+searched person who = seeking person who found
+
+-- | "Search your library for a card, put that card into your graveyard, then
+-- shuffle", whose cards no destination of a search's own takes there.
+buries :: Person -> PlayerRef.PlayerRef -> Grammar [Effect]
+buries person who =
+  let slot = SlotName.MkSlotName (Text.pack "found")
+      interred e = case e of
+        Effect.Search x -> [Effect.Search x {Search.slot = Just slot}, moving Zone.Graveyard Nothing LibraryPlacement.defaultValue (ObjectRef.InSlot slot), Effect.Shuffle who]
+        _ -> [e]
+      own s = Search.zones s == Set.singleton Zone.Library && Search.owner s == who
+      sought es = case es of
+        [Effect.Search x, _, _] | own x -> Just (Effect.Search x {Search.slot = Nothing})
+        _ -> Nothing
+      into verb your shuffling number = Grammar.choice (Monad.guard (shuffling == Own) *> [Grammar.partial (const (Just SearchDestination.Stay)) (\d -> Monad.guard (d == SearchDestination.Stay)) (inTurn [anyOf [", ", " and "], Grammar.word (verb "put"), foundCards number, Grammar.word (" into " <> your <> " graveyard"), shuffled verb your shuffling])])
+   in Grammar.partial (\e -> case e of Effect.Search x | own x -> Just (interred e); _ -> Nothing) (\es -> Monad.mfilter ((== es) . interred) (sought es)) (seeking person who into)
+
+-- | A search, given what becomes of the cards it finds.
+seeking :: Person -> PlayerRef.PlayerRef -> ((String -> String) -> String -> Shuffling -> Oracle.Filter.Number -> Grammar SearchDestination.SearchDestination) -> Grammar Effect
+seeking person who becoming =
   let (searcher, own) = case who of
         PlayerRef.EachInSlot _ -> (who, PlayerRef.Candidate)
         PlayerRef.Relative relation | relation /= PlayerRelation.You -> (who, PlayerRef.Candidate)
@@ -933,7 +960,7 @@ searched person who =
         Effect.Search x -> [MkSearching {searching = Search.searcher x, searchedOf = Search.owner x, places = Search.zones x, eitherOf = Search.andOr x}]
         _ -> []
       isOne ((many, _), _) = many == (Just (Quantity.Literal 1), False)
-      ending s = found verb (if who == Reference.you then "your" else "their") (if searchedOf s /= own then Others else if eitherOf s then Whichever else Own)
+      ending s = becoming verb (if who == Reference.you then "your" else "their") (if searchedOf s /= own then Others else if eitherOf s then Whichever else Own)
    in Grammar.depending (Grammar.before (verb "search") (Grammar.after where_ " for ")) told $ \s ->
         Grammar.embed (make s) match $
           Grammar.choice
@@ -949,11 +976,21 @@ oneSought =
       named = Grammar.before "a card named " (Grammar.choice [titled, together titled titled])
       plain = Syntax.Cost.articled Noun.Card
       together a b = Grammar.partial (\(f, g) -> Just (Filter.Or [f, g])) (\f -> case f of Filter.Or [g, h] -> Just (g, h); _ -> Nothing) (Grammar.both (Grammar.after a " or ") b)
-   in Grammar.choice [plain, named, together (Grammar.before "a card named " titled) (Grammar.before "a card named " titled), together (Syntax.Cost.single Noun.Card) named]
+   in Grammar.choice [plain, named, Grammar.before "a card" sameName, together (Grammar.before "a card named " titled) (Grammar.before "a card named " titled), together (Syntax.Cost.single Noun.Card) named]
 
 -- | A card of the name given (CR 201.2).
 titled :: Grammar Noun.Conjunct
 titled = Grammar.embed Filter.HasName (\f -> case f of Filter.HasName n -> Just n; _ -> Nothing) Noun.title
+
+-- | "With the same name as that creature" (CR 201.2).
+sameName :: Grammar Noun.Conjunct
+sameName =
+  let nouns = ["creature", "land", "permanent", "artifact", "enchantment", "card", "planeswalker"]
+   in Grammar.before " with the same name as " $
+        Grammar.embed
+          (Filter.Shares Trait.Name . Anchor.Bound Nothing)
+          (\f -> case f of Filter.Shares Trait.Name (Anchor.Bound Nothing slot) -> Just slot; _ -> Nothing)
+          (Grammar.choice (Reference.thatSpell : fmap (\noun -> Reference.lastKnown (Reference.pronoun ("that " <> noun))) nouns))
 
 -- | Several cards looked for: "up to two basic land cards", "three cards", "any
 -- number of cards named Forest". "Up to" is left out where a quality is asked
@@ -961,7 +998,7 @@ titled = Grammar.embed Filter.HasName (\f -> case f of Filter.HasName n -> Just 
 manySought :: Grammar ((Maybe Quantity.Quantity, Bool), Noun.Conjunct)
 manySought =
   let phrase = Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)
-      described = Grammar.choice [phrase, Grammar.before "cards named " titled]
+      described = Grammar.choice [phrase, Grammar.before "cards named " titled, Grammar.before "cards" sameName]
       quality f = f /= Filter.And []
       counted isUpTo g = Grammar.embed (\(n, f) -> ((Just n, isUpTo), f)) (\((many, _), f) -> fmap (\n -> (n, f)) many) (Grammar.both (Grammar.after g " ") described)
       ceiling_ isUpTo = counted isUpTo (Grammar.before "up to " Number.manifold)
@@ -990,20 +1027,10 @@ data Shuffling
 -- ", reveal it, put it into your hand, then shuffle".
 found :: (String -> String) -> String -> Shuffling -> Oracle.Filter.Number -> Grammar SearchDestination.SearchDestination
 found verb your shuffling number =
-  let any_ literals = Grammar.choice (zipWith (\i literal -> (if i == (0 :: Int) then id else Grammar.heard) (Grammar.word literal)) [0 ..] literals)
-      it = any_ (case number of Oracle.Filter.Singular -> ["it", "that card", "the card"]; Oracle.Filter.Plural -> ["them", "those cards", "the cards"])
-      -- One after another.
-      inTurn :: [Grammar ()] -> Grammar ()
-      inTurn = Foldable.foldr1 (\a b -> Grammar.partial (const (Just ())) (const (Just ((), ()))) (Grammar.both a b))
-      shuffle = verbless "shuffle"
-      verbless base = List.dropWhileEnd (== ' ') (verb base)
-      ends = case shuffling of
-        Own -> any_ [", then " <> shuffle, ". then " <> shuffle, ", then " <> shuffle <> " " <> your <> " library", ". then each player who searched their library this way shuffles"]
-        Others -> any_ [". then that player shuffles", ", then that player shuffles", ". then the player shuffles", ", then the player shuffles"]
-        Whichever -> any_ [". if you search your library this way, shuffle"]
+  let (it, ends) = (foundCards number, shuffled verb your shuffling)
       control = if shuffling == Others then " under your control" else ""
-      revealed = inTurn [any_ [", ", " and "], Grammar.word (verb "reveal"), it]
-      put joints place = inTurn [any_ joints, Grammar.word (verb "put"), it, Grammar.word place, ends]
+      revealed = inTurn [anyOf [", ", " and "], Grammar.word (verb "reveal"), it]
+      put joints place = inTurn [anyOf joints, Grammar.word (verb "put"), it, Grammar.word place, ends]
       first = [", ", " and ", ". "]
       later = [", ", ", and ", " and ", ". "]
       says words_ d = Grammar.partial (const (Just d)) (\x -> Monad.guard (x == d)) words_
@@ -1015,7 +1042,7 @@ found verb your shuffling number =
           says (inTurn [revealed, put later hand]) SearchDestination.RevealThenHand,
           says (put first (" onto the battlefield" <> control)) SearchDestination.Battlefield,
           says (put first (" onto the battlefield tapped" <> control)) SearchDestination.BattlefieldTapped,
-          says (inTurn [any_ first, Grammar.word (verb "exile"), it, ends]) SearchDestination.Exile
+          says (inTurn [anyOf first, Grammar.word (verb "exile"), it, ends]) SearchDestination.Exile
         ]
           <> ( if shuffling == Own && number == Oracle.Filter.Singular
                  then
@@ -1025,6 +1052,27 @@ found verb your shuffling number =
                      <> fmap (\(place, d) -> says (top (" " <> place <> " from the top")) d) nth
                  else []
              )
+
+-- | The words given, the first preferred.
+anyOf :: [String] -> Grammar ()
+anyOf literals = Grammar.choice (fmap Grammar.word (take 1 literals) <> fmap (Grammar.heard . Grammar.word) (drop 1 literals))
+
+-- | One after another.
+inTurn :: [Grammar ()] -> Grammar ()
+inTurn = Foldable.foldr1 (\a b -> Grammar.partial (const (Just ())) (const (Just ((), ()))) (Grammar.both a b))
+
+-- | What a search found, after its verb.
+foundCards :: Oracle.Filter.Number -> Grammar ()
+foundCards number = anyOf (case number of Oracle.Filter.Singular -> ["it", "that card", "the card"]; Oracle.Filter.Plural -> ["them", "those cards", "the cards"])
+
+-- | The shuffle ending a search.
+shuffled :: (String -> String) -> String -> Shuffling -> Grammar ()
+shuffled verb your shuffling =
+  let shuffle = List.dropWhileEnd (== ' ') (verb "shuffle")
+   in anyOf $ case shuffling of
+        Own -> [", then " <> shuffle, ". then " <> shuffle, ", then " <> shuffle <> " " <> your <> " library", ". then each player who searched their library this way shuffles"]
+        Others -> [". then that player shuffles", ", then that player shuffles", ". then the player shuffles", ", then the player shuffles"]
+        Whichever -> [". if you search your library this way, shuffle"]
 
 -- | What one player does, one thing or several.
 players :: Mood -> Grammar [Effect]
@@ -1059,6 +1107,7 @@ performed person who =
    in Grammar.choice
         [ Grammar.only g,
           Grammar.embed (uncurry (:)) List.uncons (Grammar.both (if person == Third then Pile.turns who else Grammar.choice []) (Grammar.before ", then " Pile.puts)),
+          buries person who,
           Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (Grammar.only created)),
           Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (Grammar.only (duplicate who))),
           Grammar.partial several several (Grammar.listed "and" g),
@@ -1275,6 +1324,8 @@ units place =
               (Grammar.both (Grammar.before "if " (Grammar.after Pile.condition ", ")) (Pile.either_ governed ". otherwise, " governed))
       -- "You may cast that card without paying its mana cost. If you don't, ..."
       spurned = Grammar.embed (clause Optionality.Mandatory Nothing . pure) (\c -> case effects c of [e] -> Just e; _ -> Nothing) (Grammar.before "you may " Pile.casting)
+      -- "You may play the exiled card without paying its mana cost if ..."
+      provided = Grammar.partial (\(c, x) -> Just c {Clause.condition = Just x}) (\c -> fmap ((,) c {Clause.condition = Nothing}) (Clause.condition c)) (Grammar.both spurned (Grammar.before " if " (Reference.sourceAlone Condition.resolving)))
       declined =
         Grammar.embed (clause Optionality.Mandatory (Just (IfTaken.NoneTaken (ClauseIndex.MkClauseIndex place :| [])))) (Just . effects) $
           Grammar.before ". if you don't" (Grammar.choice [Grammar.before ", " sentences, Grammar.heard (Grammar.before " cast it, " sentences), Grammar.heard (Grammar.before " cast that card, " sentences), Grammar.heard (Grammar.before " cast that card this way, " sentences)])
@@ -1320,7 +1371,7 @@ units place =
         MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only optional},
         MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only permitted},
         MkUnit {size = 2, bare = False, closing = False, grammar = Grammar.MkGrammar {Grammar.opens = Grammar.opens (two optional following), Grammar.parse = \s t -> Monad.guard (Scope.lax s || Foldable.null (Attempt.readings (Grammar.parse gated s t))) *> Grammar.parse (two optional following) s t, Grammar.render = Grammar.render (two optional following)}},
-        MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only (Grammar.choice [asking told, asking optional, revealed, conditioned])},
+        MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only (Grammar.choice [asking told, asking optional, revealed, conditioned, provided])},
         MkUnit {size = 2, bare = False, closing = False, grammar = two (asking optional) following},
         MkUnit {size = 2, bare = False, closing = False, grammar = parting},
         MkUnit {size = 2, bare = False, closing = False, grammar = two spurned declined},

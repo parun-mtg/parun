@@ -356,6 +356,11 @@ nouns kind number =
               -- Spells a rule is about are "artifact and enchantment spells"
               -- (Aura of Silence).
               Grammar.after (disjunction (Grammar.listedBy (case (kind, number) of (Spell, Oracle.Filter.Plural) -> ["and", "or"]; (_, Oracle.Filter.Singular) -> ["or", "and/or"]; _ -> ["or", "and", "and/or"]) singular)) (" " <> plain),
+              -- "Goblin permanent card".
+              Grammar.partial
+                (\ns -> Monad.guard (kind == Card && not (Foldable.null ns)) *> Just (ns <> permanentCard))
+                (\ns -> case List.unsnoc ns of Just (front@(_ : _), final) | kind == Card, [final] == permanentCard -> Just front; _ -> Nothing)
+                (Grammar.after leading ("permanent " <> plain)),
               Grammar.after leading plain
             ]
 

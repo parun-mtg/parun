@@ -10,6 +10,7 @@ import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -57,6 +58,7 @@ import qualified Parun.Types.CantBlockCreatures as CantBlockCreatures
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardTypeOffer as CardTypeOffer
+import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -80,9 +82,11 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LandAllowance as LandAllowance
 import qualified Parun.Types.LimitUnless as LimitUnless
+import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
@@ -91,6 +95,9 @@ import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
+import qualified Parun.Types.PermissionLimit as PermissionLimit
+import qualified Parun.Types.PermissionPool as PermissionPool
+import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -1014,6 +1021,56 @@ binding relation effect =
       PlayerStaticAbility.effect = effect
     }
 
+-- | One rule for players or two: "you may play lands and cast spells from the
+-- top of your library".
+governed :: Grammar (NonEmpty PlayerStaticAbility.PlayerStaticAbility)
+governed =
+  Grammar.choice
+    [ Grammar.partial (Just . pure) (\rs -> case rs of r :| [] -> Just r; _ -> Nothing) governing,
+      Grammar.partial
+        (\f -> Just (playingAtop :| [castingAtop f]))
+        (\rs -> case rs of r :| [c] | r == playingAtop -> castFrom c; _ -> Nothing)
+        (Grammar.before "you may play lands and cast " (Grammar.after castable " from the top of your library"))
+    ]
+
+-- | The permission to play lands from the top of your library.
+playingAtop :: PlayerStaticAbility.PlayerStaticAbility
+playingAtop = binding PlayerRelation.You (PlayerEffect.PlayLandsFrom atop)
+
+atop :: InZone.InZone
+atop = InZone.MkInZone Zone.Library Reference.you
+
+-- | The permission to cast such spells from there.
+castingAtop :: Noun.Conjunct -> PlayerStaticAbility.PlayerStaticAbility
+castingAtop f =
+  binding PlayerRelation.You . PlayerEffect.CastFrom $
+    CastFromZone.MkCastFromZone
+      { CastFromZone.from = Just atop,
+        CastFromZone.matching = f,
+        CastFromZone.limit = PermissionLimit.Unlimited,
+        CastFromZone.verb = PermissionVerb.Cast,
+        CastFromZone.pool = PermissionPool.EveryCard,
+        CastFromZone.additionalCosts = [],
+        CastFromZone.reduction = 0,
+        CastFromZone.spending = ManaSpending.AsProduced,
+        CastFromZone.alternativeCost = Nothing,
+        CastFromZone.entersWith = Nothing,
+        CastFromZone.spellEnters = TapState.Untapped,
+        CastFromZone.exiledInstead = Nothing,
+        CastFromZone.amount = Nothing,
+        CastFromZone.creatureTypes = Set.empty,
+        CastFromZone.outsideTheGame = False,
+        CastFromZone.asThoughYours = False
+      }
+
+castFrom :: PlayerStaticAbility.PlayerStaticAbility -> Maybe Noun.Conjunct
+castFrom a = case PlayerStaticAbility.effect a of
+  PlayerEffect.CastFrom c | castingAtop (CastFromZone.matching c) == a -> Just (CastFromZone.matching c)
+  _ -> Nothing
+
+castable :: Grammar Noun.Conjunct
+castable = Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Plural)
+
 -- | A rule for players (CR 604.1).
 governing :: Grammar PlayerStaticAbility.PlayerStaticAbility
 governing =
@@ -1026,6 +1083,9 @@ governing =
           own "you may play two additional lands on each of your turns" (lands 2),
           own "you may look at the top card of your library any time" (top Audience.ThatPlayer),
           own "play with the top card of your library revealed" (top Audience.Everyone),
+          Grammar.exactly "players play with the top card of their libraries revealed" (binding PlayerRelation.AnyPlayer (top Audience.Everyone)),
+          Grammar.exactly "you may play lands from the top of your library" playingAtop,
+          Grammar.partial (Just . castingAtop) castFrom (Grammar.before "you may cast " (Grammar.after castable " from the top of your library")),
           Pricing.governing,
           uncastable
         ]

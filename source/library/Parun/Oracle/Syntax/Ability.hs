@@ -8,6 +8,7 @@ import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
+import Data.List.NonEmpty (NonEmpty)
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Syntax.Cost as Cost
@@ -52,8 +53,8 @@ data Ability
     Entering Static.Replacement
   | -- | The power and toughness it says the source has (CR 604.3).
     Defining (Maybe Quantity.Quantity) (Maybe Quantity.Quantity)
-  | -- | A rule for players (CR 604.1).
-    Rule PlayerStaticAbility.PlayerStaticAbility
+  | -- | Rules for players (CR 604.1), one or two of a sentence.
+    Rules (NonEmpty PlayerStaticAbility.PlayerStaticAbility)
   | -- | It can't be countered, while the condition holds (CR 113.6g).
     Uncounterable (Maybe Condition.Type.Condition)
   | -- | What casting it costs besides its mana cost (CR 118.8).
@@ -74,7 +75,7 @@ ability =
       own (\a -> case a of Static x -> Just x; _ -> Nothing) Static Effect.statics,
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering Static.entering,
       own (\a -> case a of Defining p t -> Just (p, t); _ -> Nothing) (uncurry Defining) Static.characteristic,
-      own (\a -> case a of Rule r -> Just r; _ -> Nothing) Rule Static.governing,
+      own (\a -> case a of Rules rs -> Just rs; _ -> Nothing) Rules Static.governed,
       Grammar.exactly (Reference.self <> " can't be countered.") (Uncounterable Nothing),
       Grammar.embed Additional (\a -> case a of Additional c -> Just c; _ -> Nothing) (Grammar.after Cost.additional "."),
       Grammar.embed Costing (\a -> case a of Costing r -> Just r; _ -> Nothing) (Grammar.after Pricing.own "."),

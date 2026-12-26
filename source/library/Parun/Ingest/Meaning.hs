@@ -85,7 +85,7 @@ said a =
         Ability.Static x -> Value.string (show (partsOf x))
         Ability.Entering x -> Codec.encode (Codec.PrintedReplacement.codec Codec.Card.codec granted (Codec.Effect.codec Codec.Card.codec granted)) x
         Ability.Defining p t -> Value.array (fmap (maybe (Value.string "") (Codec.encode Codec.Quantity.codec)) [p, t])
-        Ability.Rule x -> Codec.encode Codec.PlayerStaticAbility.codec x
+        Ability.Rules xs -> Value.array (List.sortOn written (fmap (Codec.encode Codec.PlayerStaticAbility.codec) (NonEmpty.toList xs)))
         -- The options of a choice are in no order that means anything.
         Ability.Additional (Cost.Paid cs) -> Value.array (fmap (Codec.encode (Codec.CostComponent.codec Codec.Keyword.codec)) cs)
         Ability.Additional (Cost.OneOf (CostChoice.MkCostChoice cs)) -> Value.array (List.sortOn written (fmap (canonical . Codec.encode (Codec.Cost.codec Codec.Keyword.codec)) (NonEmpty.toList cs)))

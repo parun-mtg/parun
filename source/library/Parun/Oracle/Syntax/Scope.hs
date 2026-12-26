@@ -50,6 +50,8 @@ data Pile = MkPile
     sought :: Maybe (Filter.Filter Keyword.Keyword),
     -- | Whether that is said of several cards.
     several :: Bool,
+    -- | What holds the cards revealed out of it to be put into a hand.
+    taken :: Maybe SlotName.SlotName,
     -- | Whether an instruction that may not have been carried out made the pile,
     -- so that what more is said of it is said of having done so.
     contingent :: Bool
