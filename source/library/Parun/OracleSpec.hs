@@ -259,6 +259,10 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s kept (Normalise.withoutFlavorWords kept)
     Spec.assertEq s (Text.pack "Whenever ~ attacks, draw a card.\n{1}: Draw a card.") (Normalise.withoutFlavorWords (Text.pack "Do You Like Squirrels? \8212 Whenever ~ attacks, draw a card.\nI LOVE Squirrels! \8212 {1}: Draw a card."))
     Spec.assertEq s (Text.pack "\8226 Draw a card.\n\8226 {1} \8212 Draw a card.") (Normalise.withoutFlavorWords (Text.pack "\8226 Technopathy \8212 Draw a card.\n\8226 {1} \8212 Draw a card."))
+    let choice = Text.pack "IV \8212 Target opponent faces a villainous choice \8212 Draw a card."
+    Spec.assertEq s (Text.pack "II, III \8212 Draw a card.") (Normalise.withoutFlavorWords (Text.pack "II, III \8212 Gestalt Mode \8212 Draw a card."))
+    Spec.assertEq s (Text.pack "8+ | Draw a card.") (Normalise.withoutFlavorWords (Text.pack "8+ | Multivector Assault Mode \8212 Draw a card."))
+    Spec.assertEq s choice (Normalise.withoutFlavorWords choice)
 
   -- CR 201.5 / 201.5c / 700.7: a card names itself by its name, a legendary one by
   -- the part before the comma, the word before " of " or its first and last
@@ -725,7 +729,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "Target creature gets +3/+3 until end of turn.")) (Oracle.render growth)
     Spec.assertEq s [[Text.pack "Target creature gets +3/+3 until end of turn.", Text.pack "Until end of turn, target creature gets +3/+3."]] (Oracle.abilities growth)
     let horse = spell [clause [modify (ObjectRef.InSlot target) Duration.Indefinite (pt 2 2), modify (ObjectRef.InSlot target) Duration.Indefinite (Modification.GainKeyword Keyword.Horsemanship)]] [(target, TargetSlot.required Pool.Creatures Nothing)]
-    Spec.assertEq s [[Text.pack "Target creature gets +2/+2 and gains horsemanship."]] (Oracle.abilities horse)
+    Spec.assertEq s (Just (Text.pack "Target creature gets +2/+2 and gains horsemanship.")) (Oracle.render horse)
 
   -- A zero takes the other change's sign (Saltfield Recluse); several targets
   -- "each get" a change (Hearts on Fire) but "gain" a keyword (Wind Sail);

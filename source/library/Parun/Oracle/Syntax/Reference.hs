@@ -188,9 +188,10 @@ thatCalled nouns =
         [] -> s {Scope.antecedent = Scope.befallen s, Scope.plural = False}
         slots -> s {Scope.antecedent = slots}
       kept s after = after {Scope.antecedent = Scope.antecedent s, Scope.plural = Scope.plural s}
-      named s = fmap (\noun -> pronoun ("that " <> Text.unpack noun)) (ListUtils.nubOrd (nouns s))
+      -- "The token" is one named already.
+      named s = Foldable.concatMap (\noun -> fmap (\article -> pronoun (article <> Text.unpack noun)) ("that " : (Monad.guard (noun == Text.pack "token") *> ["the "]))) (ListUtils.nubOrd (nouns s))
    in Grammar.MkGrammar
-        { Grammar.opens = Grammar.starting ["that "],
+        { Grammar.opens = Grammar.starting ["that ", "the "],
           Grammar.parse = \s t -> foldMap (\g -> fmap (\(slot, after, rest) -> (slot, kept s after, rest)) (Grammar.parse g (turned s) t)) (named s),
           Grammar.render = \s slot -> Foldable.concatMap (\g -> fmap (fmap (kept s)) (Grammar.render g (turned s) slot)) (named s)
         }
@@ -207,10 +208,21 @@ anaphor number literal =
         Monad.guard (Scope.plural s == (number == Oracle.Filter.Plural) && (number == Oracle.Filter.Singular || Maybe.isNothing (Scope.gathered s)))
         -- The object it became, before the one it was.
         slot <- Attempt.each (if Scope.lax s then Scope.antecedent s else take 1 (Scope.antecedent s))
+        -- What is counted of a card put onto the battlefield is of the card it was,
+        -- by Sister Hospitaller's ruling.
+        Monad.guard (literal /= "its" || Scope.arrived s /= Just slot)
         ((), after, rest) <- Grammar.parse (Grammar.word literal) s t
-        pure (slot, after, rest),
-      Grammar.render = \s slot -> Monad.guard (Foldable.elem slot (Scope.antecedent s) && Scope.plural s == (number == Oracle.Filter.Plural) && (number == Oracle.Filter.Singular || Maybe.isNothing (Scope.gathered s))) *> [(Text.pack literal, s)]
+        pure (slot, reading slot after, rest),
+      Grammar.render = \s slot -> Monad.guard (Foldable.elem slot (Scope.antecedent s) && (literal /= "its" || Scope.arrived s /= Just slot) && Scope.plural s == (number == Oracle.Filter.Plural) && (number == Oracle.Filter.Singular || Maybe.isNothing (Scope.gathered s))) *> [(Text.pack literal, reading slot s)]
     }
+
+-- | A slot's object has been spoken of.
+reading :: SlotName.SlotName -> Scope.Scope -> Scope.Scope
+reading slot s = s {Scope.unread = Set.delete slot (Scope.unread s)}
+
+-- | "Those tokens", where tokens were named last.
+thoseTokens :: Grammar SlotName.SlotName
+thoseTokens = Grammar.admitting (\s _ -> Foldable.elem (Text.pack "token") (Scope.called s)) (Grammar.choice [pronouns "those tokens", pronouns "the tokens"])
 
 -- | Words announcing a target slot (CR 601.2c). Each slot is announced once, and
 -- takes the next name the scope supplies.
@@ -219,16 +231,17 @@ announced g =
   let -- "That player" after "target creature an opponent controls".
       opponents = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)
       held slot = bearing ((Monad.guard (TargetSlot.pool slot == Pool.Creatures) *> [Filter.HasCardType CardType.Creature]) <> foldMap Noun.conjuncts (TargetSlot.filter slot))
+      struck name slot s = if TargetSlot.pool slot == Pool.PlayersAndPlaneswalkers || TargetSlot.filter slot == Just opponentOrPlaneswalker then Just name else Scope.struck s
       holding name slot = Monad.guard (Foldable.elem opponents (foldMap Noun.conjuncts (TargetSlot.filter slot))) *> Just (PlayerRef.HolderOfBound Holder.Controller Hop.Itself name)
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> do
             (slot, after, rest) <- Grammar.parse g s t
             (name, names) <- foldMap pure (List.uncons (Scope.supply after))
-            pure (name, held slot after {Scope.slots = Map.insert name slot (Scope.slots after), Scope.supply = names, Scope.targeted = Scope.targeted after <> [name], Scope.whom = holding name slot}, rest),
+            pure (name, held slot after {Scope.slots = Map.insert name slot (Scope.slots after), Scope.supply = names, Scope.targeted = Scope.targeted after <> [name], Scope.whom = holding name slot, Scope.struck = struck name slot after}, rest),
           Grammar.render = \s name -> do
             slot <- foldMap pure (Map.lookup name (Scope.slots s))
-            fmap (fmap (\after -> held slot after {Scope.targeted = Scope.targeted after <> [name], Scope.whom = holding name slot})) (Grammar.render g s {Scope.slots = Map.delete name (Scope.slots s)} slot)
+            fmap (fmap (\after -> held slot after {Scope.targeted = Scope.targeted after <> [name], Scope.whom = holding name slot, Scope.struck = struck name slot after})) (Grammar.render g s {Scope.slots = Map.delete name (Scope.slots s)} slot)
         }
 
 -- | A target slot of the pool and filter given, with how many it takes before the
@@ -426,12 +439,16 @@ targetDamaged =
   naming Oracle.Filter.Singular $
     announced
       ( Grammar.choice
-          [ Grammar.exactly "target opponent or planeswalker" (TargetSlot.required Pool.AnyTarget (Just (Filter.Or [Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent), Filter.HasCardType CardType.Planeswalker]))),
+          [ Grammar.exactly "target opponent or planeswalker" (TargetSlot.required Pool.AnyTarget (Just opponentOrPlaneswalker)),
             Grammar.exactly "any target chosen at random" (TargetSlot.required Pool.AnyTarget Nothing) {TargetSlot.selection = CardSelection.AtRandom},
             Grammar.exactly "any target" (TargetSlot.required Pool.AnyTarget Nothing),
             Grammar.exactly "target player or planeswalker" (TargetSlot.required Pool.PlayersAndPlaneswalkers Nothing)
           ]
       )
+
+-- | An opponent or a planeswalker.
+opponentOrPlaneswalker :: Noun.Conjunct
+opponentOrPlaneswalker = Filter.Or [Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent), Filter.HasCardType CardType.Planeswalker]
 
 -- | The targets an amount is divided among (CR 601.2d): "one or two targets",
 -- "any number of target creatures".
@@ -515,7 +532,7 @@ hosting = forgetting host
 object :: Grammar ObjectRef.ObjectRef
 object =
   Grammar.choice
-    [ inSlot (Grammar.choice [again source (pronoun "it"), that, pronouns "them", pronouns "those creatures", targetPermanent Oracle.Filter.Singular, targetPermanent Oracle.Filter.Plural]),
+    [ inSlot (Grammar.choice [again source (pronoun "it"), that, pronouns "them", pronouns "those creatures", thoseTokens, targetPermanent Oracle.Filter.Singular, targetPermanent Oracle.Filter.Plural]),
       jointly,
       hosting
     ]
@@ -550,7 +567,7 @@ subject number = case number of
     Grammar.choice
       [ sourceAndTarget,
         inSlot (Grammar.after (Grammar.choice [targetPermanent number, pronouns "they"]) " each"),
-        inSlot (Grammar.choice [pronouns "they", pronouns "those creatures", targetPermanent number]),
+        inSlot (Grammar.choice [pronouns "they", pronouns "those creatures", thoseTokens, targetPermanent number]),
         gathered ["they", "those creatures"],
         Grammar.admitting (const (\r -> case r of ObjectRef.EachMatching f -> Foldable.any Noun.isHeld (Noun.conjuncts f); _ -> False)) (every "" number),
         every "all " number,

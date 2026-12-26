@@ -7,7 +7,9 @@
 module Parun.Oracle.Syntax.Quotation where
 
 import qualified Control.Monad as Monad
+import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -47,6 +49,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SpentOn as SpentOn
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnScope as TurnScope
@@ -66,17 +69,22 @@ type Payload = Modal.Modal Card.Card Ability
 quotation :: Grammar Payload -> Grammar Payload -> Grammar [Modification]
 quotation costed payload =
   let g = quotable costed payload
-      mark = Text.pack "\""
       stop = Text.pack "."
+      inner = Text.pack "'"
+      markIn s = if Scope.quoted s then inner else Text.pack "\""
+      -- What closes a quotation inside this one closes this one too.
       closed body = case Text.unsnoc body of
         Just (said, c) | Foldable.elem c (".," :: String) -> (said, Text.singleton c)
+        Just (said, '\'') | Just more <- Text.stripSuffix stop said -> (more <> inner, stop)
         _ -> (body, Text.empty)
+      -- An apostrophe is no closing mark: a letter follows it.
+      ends s t = filter (maybe True (not . Char.isAlphaNum . fst) . Text.uncons . Text.drop 1 . snd) (if Scope.quoted s then Text.Extra.breakOnAll ('\'' :| "") t else [Text.Extra.breakOn (markIn s) t])
    in Grammar.MkGrammar
-        { Grammar.opens = Grammar.starting ["\""],
+        { Grammar.opens = Grammar.starting ["\"", "'"],
           Grammar.parse = \s t -> do
-            quoted <- Attempt.strip mark t
-            let (body, end) = Text.Extra.breakOn mark quoted
-                (said, punctuation) = closed body
+            quoted <- Attempt.strip (markIn s) t
+            (body, end) <- Attempt.each (ends s quoted)
+            let (said, punctuation) = closed body
                 tried = do
                   (a, _, rest) <- Grammar.parse g (within s) (said <> stop)
                   Attempt.at rest (Monad.guard (Text.null rest) *> [a])
@@ -90,8 +98,9 @@ quotation costed payload =
             -- An X no words say the value of.
             Monad.guard (Maybe.isNothing (Scope.defined after))
             body <- foldMap pure (Text.stripSuffix stop t)
-            -- One quotation inside another is in other marks.
-            Monad.guard (not (Text.isInfixOf mark body))
+            let mark = markIn s
+            -- A third quotation has no marks left.
+            Monad.guard (not (Text.isInfixOf mark body) || Scope.quoted s && not (Text.isInfixOf (Text.pack " '") body))
             pure (mark <> Text.replace (Text.pack Reference.self) (holder s) body <> mark, s)
         }
 
@@ -103,10 +112,11 @@ within s =
       attached subtype = Set.member (Filter.HasSubtype subtype) kinds
    in Scope.empty
         { Scope.lax = Scope.lax s,
+          Scope.quoted = True,
           Scope.permanent = True,
           Scope.kinds = kinds,
           Scope.host = (Monad.guard (attached Subtype.Equipment) *> [Text.pack "equipped creature"]) <> (Monad.guard (attached Subtype.Aura) *> [Text.pack "enchanted creature"]),
-          Scope.granter = Monad.guard (Set.notMember Filter.IsToken kinds) *> Just Target.grantingSlot
+          Scope.granter = Monad.guard (Set.disjoint (Set.fromList [Filter.IsToken, Filter.IsEmblem]) kinds) *> Just Target.grantingSlot
         }
 
 -- | What a quoted ability calls the object holding it: "this creature".
@@ -116,13 +126,14 @@ holder s =
       types = [CardType.Creature, CardType.Planeswalker, CardType.Land, CardType.Artifact, CardType.Enchantment]
       noun
         | Set.member Filter.IsToken kinds = Text.pack "token"
+        | Set.member Filter.IsEmblem kinds = Text.pack "emblem"
         | otherwise = Maybe.maybe (Text.pack "permanent") (Oracle.Filter.cardType Oracle.Filter.Singular) (Foldable.find (\t -> Set.member (Filter.HasCardType t) kinds) types)
    in Text.pack "this " <> noun
 
 -- | The text with a period or comma after a quotation moved inside it, as Oracle
 -- text prints it.
 punctuated :: Text.Text -> Text.Text
-punctuated = Text.replace (Text.pack "\",") (Text.pack ",\"") . Text.replace (Text.pack "\".") (Text.pack ".\"")
+punctuated = Text.replace (Text.pack "'.\"") (Text.pack ".'\"") . Text.replace (Text.pack "\",") (Text.pack ",\"") . Text.replace (Text.pack "\".") (Text.pack ".\"")
 
 -- | What a quotation may hold, with its period: a keyword (CR 702.1), or an
 -- ability of a permanent (CR 113.3).
@@ -142,7 +153,7 @@ quotable costed payload =
         [ Grammar.embed (pure . Modification.GainKeyword) (\ms -> case ms of [Modification.GainKeyword k] -> Just k; _ -> Nothing) Syntax.Keyword.quoted,
           gaining GrantedAbility.Triggered (\a -> case a of GrantedAbility.Triggered t -> Just t; _ -> Nothing) (triggered payload),
           gaining GrantedAbility.Activated (\a -> case a of GrantedAbility.Activated x -> Just x; _ -> Nothing) (activated costed),
-          Grammar.embed stating (fmap mconcat . traverse stated) (sentence (Static.statics (Grammar.choice []))),
+          Grammar.embed stating (fmap mconcat . traverse stated) (sentence (Static.statics (quotation costed payload))),
           gaining GrantedAbility.Replacement (\a -> case a of GrantedAbility.Replacement r -> Just r; _ -> Nothing) (sentence Static.entering),
           gaining GrantedAbility.Player (\a -> case a of GrantedAbility.Player r -> Just r; _ -> Nothing) (sentence Static.governing)
         ]
@@ -151,23 +162,27 @@ quotable costed payload =
 -- what it does is read.
 activated :: Grammar Payload -> Grammar (ActivatedAbility.ActivatedAbility Card.Card Ability)
 activated payload =
-  let make ((c, m), rs) =
-        ActivatedAbility.MkActivatedAbility
-          { ActivatedAbility.cost = c,
-            ActivatedAbility.costChoices = [],
-            ActivatedAbility.maximumX = [],
-            ActivatedAbility.definedX = Nothing,
-            ActivatedAbility.modal = m,
-            ActivatedAbility.restrictions = rs,
-            ActivatedAbility.activator = Activator.Related PlayerRelation.You,
-            ActivatedAbility.condition = Nothing,
-            ActivatedAbility.name = Nothing,
-            ActivatedAbility.keyword = Nothing,
-            ActivatedAbility.copyability = Copyability.Copyable,
-            ActivatedAbility.chosenPlayer = Nothing
-          }
+  let make ((c, m), rs) = (costing c m) {ActivatedAbility.restrictions = rs}
       match a = Just ((ActivatedAbility.cost a, ActivatedAbility.modal a), ActivatedAbility.restrictions a)
    in Grammar.embed make match (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (paidFor (Trigger.about [Target.selfSlot] Cost.cost))) ": ") payload) restrictions)
+
+-- | An activated ability of that cost and no more words.
+costing :: Cost.Type.Cost Keyword.Keyword -> Payload -> ActivatedAbility.ActivatedAbility Card.Card Ability
+costing c m =
+  ActivatedAbility.MkActivatedAbility
+    { ActivatedAbility.cost = c,
+      ActivatedAbility.costChoices = [],
+      ActivatedAbility.maximumX = [],
+      ActivatedAbility.definedX = Nothing,
+      ActivatedAbility.modal = m,
+      ActivatedAbility.restrictions = [],
+      ActivatedAbility.activator = Activator.Related PlayerRelation.You,
+      ActivatedAbility.condition = Nothing,
+      ActivatedAbility.name = Nothing,
+      ActivatedAbility.keyword = Nothing,
+      ActivatedAbility.copyability = Copyability.Copyable,
+      ActivatedAbility.chosenPlayer = Nothing
+    }
 
 -- | An activation cost, any X in which is announced (CR 602.2b).
 paidFor :: Grammar (Cost.Type.Cost Keyword.Keyword) -> Grammar (Cost.Type.Cost Keyword.Keyword)
@@ -213,18 +228,7 @@ restrictions =
 -- | A triggered ability (CR 603.1), likewise.
 triggered :: Grammar Payload -> Grammar (TriggeredAbility.TriggeredAbility Card.Card Ability)
 triggered payload =
-  let make (((c, gate), m), limit) =
-        TriggeredAbility.MkTriggeredAbility
-          { TriggeredAbility.condition = c,
-            TriggeredAbility.modal = m,
-            TriggeredAbility.intervening = gate,
-            TriggeredAbility.checked = InterveningCheck.OnTriggerAndResolution,
-            TriggeredAbility.name = Nothing,
-            TriggeredAbility.limit = limit,
-            TriggeredAbility.functionsFrom = Set.empty,
-            TriggeredAbility.keyword = Nothing,
-            TriggeredAbility.fixed = []
-          }
+  let make (((c, gate), m), limit) = (triggering c m) {TriggeredAbility.intervening = gate, TriggeredAbility.limit = limit}
       match t = Just (((TriggeredAbility.condition t, TriggeredAbility.intervening t), TriggeredAbility.modal t), TriggeredAbility.limit t)
       limited = Grammar.choice [Grammar.exactly "" TriggerLimit.Unlimited, Grammar.exactly " This ability triggers only once each turn." (TriggerLimit.PerTurn (SpentOn.Triggering 1))]
       -- An X in the source's mana cost is no triggered ability's.
@@ -232,3 +236,18 @@ triggered payload =
       -- "If [condition]" after the event (CR 603.4).
       intervening = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "if " (Grammar.after Condition.resolving ", "))]
    in Grammar.embed make match (Grammar.both (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking unannounced) ", ") intervening) payload) limited)
+
+-- | A triggered ability on that event and no more words.
+triggering :: TriggerCondition.TriggerCondition -> Payload -> TriggeredAbility.TriggeredAbility Card.Card Ability
+triggering c m =
+  TriggeredAbility.MkTriggeredAbility
+    { TriggeredAbility.condition = c,
+      TriggeredAbility.modal = m,
+      TriggeredAbility.intervening = Nothing,
+      TriggeredAbility.checked = InterveningCheck.OnTriggerAndResolution,
+      TriggeredAbility.name = Nothing,
+      TriggeredAbility.limit = TriggerLimit.Unlimited,
+      TriggeredAbility.functionsFrom = Set.empty,
+      TriggeredAbility.keyword = Nothing,
+      TriggeredAbility.fixed = []
+    }

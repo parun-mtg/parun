@@ -1,42 +1,6 @@
 {
   "faces": [
     {
-      "combatRestrictions": [
-        {
-          "type": "CantBeBlockedBy",
-          "value": {
-            "affected": {
-              "type": "Matching",
-              "value": {
-                "type": "IsSource"
-              }
-            },
-            "blockers": {
-              "type": "Not",
-              "value": {
-                "type": "HasColor",
-                "value": "Black"
-              }
-            },
-            "unless": {
-              "type": "Compares",
-              "value": {
-                "comparison": "AtMost",
-                "measured": {
-                  "type": "ObjectCounters",
-                  "value": {
-                    "type": "Level"
-                  }
-                },
-                "threshold": {
-                  "type": "Literal",
-                  "value": 2
-                }
-              }
-            }
-          }
-        }
-      ],
       "keywords": [
         {
           "type": "LevelUp",
@@ -160,6 +124,34 @@
                 "toughness": {
                   "type": "Literal",
                   "value": 5
+                }
+              }
+            },
+            {
+              "type": "GainAbility",
+              "value": {
+                "type": "Rules",
+                "value": {
+                  "combatRestrictions": [
+                    {
+                      "type": "CantBeBlockedBy",
+                      "value": {
+                        "affected": {
+                          "type": "Matching",
+                          "value": {
+                            "type": "IsSource"
+                          }
+                        },
+                        "blockers": {
+                          "type": "Not",
+                          "value": {
+                            "type": "HasColor",
+                            "value": "Black"
+                          }
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }

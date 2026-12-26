@@ -20,6 +20,7 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.ActingPermanent as ActingPermanent
@@ -33,6 +34,7 @@ import qualified Parun.Types.BlockCount as BlockCount
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
@@ -104,6 +106,7 @@ condition =
     [ opening "When " "Whenever " once,
       opening "Whenever " "When " recurring,
       Grammar.before "At the beginning of " step,
+      Grammar.exactly "At end of combat" Time.endOfCombat,
       Grammar.before "When " lacking,
       exerting,
       befalling (noting (\s -> s {Scope.befallen = [Target.hostSlot]}) (Grammar.before "At the beginning of " hosted))
@@ -177,6 +180,8 @@ once =
           said False (left "is put into a graveyard from the battlefield" dying),
           left "leaves the battlefield" LeavesTrigger.defaultValue,
           own "becomes monstrous" (TriggerCondition.PermanentBecomesDesignated (PermanentBecomesDesignated.MkPermanentBecomesDesignated Designation.Monstrous Filter.IsSource)),
+          -- CR 717.2b.
+          about [Target.selfSlot] $ Grammar.embed (TriggerCondition.SelfBecomesClassLevel . ClassLevel.MkClassLevel . Integer.toNaturalSaturating) (\c -> case c of TriggerCondition.SelfBecomesClassLevel n -> Just (toInteger (ClassLevel.unwrap n)); _ -> Nothing) (Grammar.before (Reference.self <> " becomes level ") Grammar.digits),
           own "is turned face up" (TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue),
           about [Target.selfSlot] $ Grammar.exactly ("you cycle " <> Reference.self) (TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self DiscardWay.Cycled Batching.EachOccurrence TriggerFrequency.EveryTime)),
           about [Target.selfSlot] $ Grammar.exactly ("you cast " <> Reference.self) (TriggerCondition.SpellCast SpellCast.self),
@@ -297,6 +302,8 @@ recurring =
           turned "becomes tapped" TapState.Tapped,
           turned "becomes untapped" TapState.Untapped,
           exhumed,
+          -- The card is what "it" is, and the source is attached to nothing now.
+          noting (\s -> s {Scope.host = []}) (departing Trigger.departedPermanent (about [Target.becameSlot] (attached "dies" (\p -> TriggerCondition.Leaves (LeavesTrigger.dies (case p of ActingPermanent.Matching f -> LeavingPermanent.Matching f; _ -> LeavingPermanent.Self)))))),
           departing Trigger.departedPermanent $ uncurry (permanent Target.becameSlot "leaves the battlefield") leaving,
           departing Trigger.departedPermanent $ uncurry (apart "leaves the battlefield" (TriggerCondition.Leaves LeavesTrigger.defaultValue)) leaving,
           about [Target.becameSlot, Target.selfSlot] (Grammar.exactly (Reference.self <> " enters or dies") (TriggerCondition.AnyOf [enters, TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)])),

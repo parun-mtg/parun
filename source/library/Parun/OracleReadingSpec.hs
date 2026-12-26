@@ -36,6 +36,7 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Section as Section
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Registry as Registry
@@ -55,9 +56,11 @@ import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.DealDamage as DealDamage
+import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
@@ -75,6 +78,7 @@ import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RuleAbilities as RuleAbilities
@@ -141,8 +145,10 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.it s "each text read is worded so as to be read the same again" $ do
       let unstable = do
             (name, face, passages) <- faces
-            (passage, reading : _) <- passages
-            let wordings = fmap (Normalise.nounReferences . Text.toLower) (Ability.wordings id (Oracle.scopeOf face) reading)
+            (passage, said : _) <- passages
+            -- The box beside a station symbol is not in its text.
+            let reading = Ability.boxedBy (const Nothing) said
+                wordings = fmap (Normalise.nounReferences . Text.toLower) (Ability.wordings id (Oracle.scopeOf face) reading)
             Monad.guard (Foldable.notElem (Just reading) (fmap (Maybe.listToMaybe . Ability.parse (Oracle.scopeOf face)) wordings))
             pure (name, passage)
       Spec.assertEq s unstable []
@@ -199,9 +205,13 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- cast, other spells' in colored mana alone or the first of a turn, and
   -- abilities'; and a hand looked at, and the top cards of a library: one put
   -- onto the battlefield, one revealed, all put back, one exiled, one put into
-  -- a graveyard, and one asked about.
+  -- a graveyard, and one asked about; and planeswalkers, one making an emblem and
+  -- one of two loyalty costs apart in size, levels, station symbols with the box
+  -- beside the first, the second or none, and
+  -- chapters; and an exile that lasts while the source does, by either way of
+  -- writing it.
   Spec.it s "reads a card in full from what is printed on it" $ do
-    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization"]
+    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization", "Vraska, Golgari Queen", "Ob Nixilis Reignited", "Garruk, Cursed Huntsman", "Student of Warfare", "Zulaport Enforcer", "Lighthouse Chronologist", "Uthros Research Craft", "Dawnsire, Sunstar Dreadnought", "U.S.S. Prometheus, Prototype", "Kavaron, Memorial World", "History of Benalia", "Summon: Primal Garuda", "Banisher Priest", "Journey to Nowhere"]
         named name = filter ((== Text.pack name) . Ingest.cardKey) cards
     Foldable.for_ wanted $ \name -> do
       Spec.assertBool s (not (Foldable.null (named name))) (name <> ": no such card")
@@ -608,6 +618,18 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         Spec.assertEqWith s "the names" (fmap (fmap (Text.unpack . AbilityName.unwrap) . Map.keys . Face.delayedAbilities) made) [["when you do", "when you do 2"]]
         Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
 
+  -- CR 603.7: likewise those that trigger later, which are named apart from them.
+  Spec.it s "names each ability that triggers later apart" $ do
+    let text = Text.pack "When X enters, exile another target creature. Return that card to the battlefield under its owner's control at the beginning of the next end step.\nWhen X dies, draw a card at the beginning of the next turn's upkeep."
+        face = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just text) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) []) Nothing Nothing Map.empty
+        number = Just (Text.pack "1")
+    case Reading.card [(face, number, number)] of
+      Left why -> Spec.assertBool s False (show why)
+      Right card -> do
+        let made = Foldable.toList (Card.faces card)
+        Spec.assertEqWith s "the names" (fmap (fmap (Text.unpack . AbilityName.unwrap) . Map.keys . Face.delayedAbilities) made) [["later", "later 2"]]
+        Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
+
   -- CR 701.20e: the cards looked at, those taken and those left.
   Spec.it s "reads what is done with cards looked at" $
     Foldable.for_
@@ -677,6 +699,89 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         Spec.assertEqWith s "the triggers" (fmap watched made) [[named "when you do", named "when you do 2"]]
         Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
         Spec.assertEqWith s "and renders" (Oracle.render card) (Just text)
+
+  -- CR 702.159a, CR 711.2, CR 715.2, CR 717.2, CR 720.3, CR 722.2.
+  Spec.it s "reads what a symbol qualifies" $ do
+    Foldable.for_
+      [ "LEVEL 2-6\n3/3\nFirst strike",
+        "LEVEL 7+\n4/4\nFlying, trample\n{R}: ~ gets +1/+0 until end of turn.",
+        "LEVEL 1-4\n4/2",
+        "LEVEL 1-7\n{T}: Add {W}.",
+        "LEVEL 3+\n5/5\n~ can't be blocked except by black creatures.",
+        "3+ | Flying, haste",
+        "8+ | Flying\nWhenever ~ attacks, draw a card.\nOther artifacts you control have hexproof and indestructible.",
+        "3+ | You may play an additional land on each of your turns.",
+        "{2}{R}: Level 2\nWhenever you discard a card, draw a card.",
+        "{3}{W}: Level 3\nWhen ~ becomes level 3, draw a card.",
+        "To solve \8212 You control seven or more lands.",
+        "Solved \8212 {1}{B}, Sacrifice ~: Draw a card. Activate only as a sorcery.",
+        "Solved \8212 Whenever you cast an instant or sorcery spell, draw a card.",
+        "Solved \8212 Creatures you control get +1/+0.",
+        "I \8212 Draw a card.",
+        "Visit \8212 Creatures you control get +1/+0 until end of turn.",
+        "II, III \8212 Knights you control get +2/+1 until end of turn."
+      ]
+      (inWording Scope.empty)
+    -- The abilities a section comes to, by where the gate is.
+    let gates text = do
+          a <- Ability.parse Scope.empty (Text.toLower (Text.pack text))
+          x <- spread a
+          case x of
+            Ability.Static y -> fmap StaticAbility.condition (Static.changes y)
+            Ability.Triggered t -> [TriggeredAbility.intervening t]
+            Ability.Rule r -> [PlayerStaticAbility.condition r]
+            _ -> []
+        level comparison n = Condition.Compares (Compares.MkCompares (Quantity.ObjectCounters CounterKind.Level) comparison (Quantity.Literal n))
+        solved comparison n = Condition.Compares (Compares.MkCompares (Quantity.HasDesignation Designation.Solved) comparison (Quantity.Literal n))
+        yours = Condition.Compares (Compares.MkCompares (Quantity.IsActivePlayer (PlayerRef.Relative PlayerRelation.You)) Comparison.Exactly (Quantity.Literal 1))
+    Spec.assertEqWith s "between two levels" (gates "LEVEL 2-6\n3/3") [Just (Condition.All [level Comparison.AtLeast 2, level Comparison.AtMost 6])]
+    Spec.assertEqWith s "from a level" (gates "LEVEL 7+\n4/4\nOther creatures you control get +1/+1.") [Just (level Comparison.AtLeast 7), Just (level Comparison.AtLeast 7)]
+    Spec.assertEqWith s "a condition of its own" (gates "Solved \8212 During your turn, ~ has flying.") [Just (Condition.All [solved Comparison.AtLeast 1, yours])]
+    Spec.assertEqWith s "what is solved" (gates "Solved \8212 At the beginning of your upkeep, draw a card.") [Just (solved Comparison.AtLeast 1)]
+    Spec.assertEqWith s "chapters" (Foldable.length (gates "I, II \8212 Draw a card.")) 2
+
+  Spec.it s "reads no symbol with nothing it could qualify" $
+    Foldable.for_
+      [ "3+ | ",
+        "{1}{R}: Level 2",
+        "Solved \8212 Enchant creature",
+        "I \8212 Flying",
+        "To solve \8212 Draw a card."
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
+
+  -- CR 722.2b: the box is beside the symbol the reminder text names, or else the
+  -- last.
+  Spec.it s "finds the station symbol a box is beside" $ do
+    let at = Section.creatureAt . Text.pack
+    Spec.assertEqWith s "named" (at "Station (It's an artifact creature at 4+.)\n4+ | Flying\n8+ | Draw") (Just 4)
+    Spec.assertEqWith s "the last" (at "Station\n3+ | Flying\n12+ | Haste") (Just 12)
+    Spec.assertEqWith s "none" (at "Flying") Nothing
+
+  -- CR 606.4, CR 114.2, CR 903.3a.
+  Spec.it s "reads what a planeswalker says" $
+    Foldable.for_
+      [ "[+1]: Draw a card.",
+        "[0]: You gain 2 life.",
+        "[\8722\&3]: Destroy target creature.",
+        "[\8722X]: ~ deals X damage to target creature.",
+        "[\8722\&8]: ~ deals 10 damage to target player or planeswalker and each creature that player or that planeswalker's controller controls.",
+        "[\8722\&6]: You get an emblem with \"Creatures you control get +1/+1 and have flying.\"",
+        "[\8722\&6]: You get an emblem with \"Swamps you control have '{T}: Add {B}{B}.'\"",
+        "[\8722\&7]: Target opponent gets an emblem with \"At the beginning of your upkeep, this emblem deals 1 damage to you.\"",
+        "[\8722\&9]: You get an emblem with \"Creatures you control have haste\" and \"You have no maximum hand size.\"",
+        "~ can be your commander."
+      ]
+      ( \text -> do
+          let scope = Scope.empty {Scope.permanent = True}
+              read_ = Ability.parse scope (Normalise.nounReferences (Text.toLower (Text.pack text)))
+          Spec.assertEqWith s text (Foldable.length read_) 1
+          Spec.assertBool s (Foldable.all (Foldable.elem (Text.pack text) . Ability.render (Text.pack Reference.self) scope) read_) (text <> ": worded otherwise")
+      )
+
+  -- A second sentence's X is the first's, not one announced (CR 107.3i).
+  Spec.it s "reads no X a sentence before has said the value of" $
+    Spec.assertEq s (Ability.parse Scope.empty (Text.pack "[+2]: ~ deals x damage to each opponent, where x is the number of artifacts you control. you gain x life.")) []
 
   -- "That much" and "that many" are the amount of the event.
   Spec.it s "reads the amount of an event" $
@@ -834,6 +939,59 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       ]
       (inWording Scope.empty)
 
+  -- CR 611.2, CR 603.7, CR 610.3: each read one way and worded the same.
+  Spec.it s "reads how long an effect lasts and what is done later" $
+    Foldable.for_
+      [ "When ~ enters, exile target nonland permanent an opponent controls until ~ leaves the battlefield.",
+        "When ~ leaves the battlefield, return the exiled card to the battlefield under its owner's control.",
+        "Creatures your opponents control get -1/-0 until your next turn.",
+        "{2}, {T}: Target creature gets +2/-2 for as long as ~ remains tapped.",
+        "{2}{G}, {T}: Target Elf creature gets +2/+2 and has trample for as long as ~ remains tapped.",
+        "When ~ enters, another target permanent gains indestructible for as long as you control ~.",
+        "{T}: Tap target land. It doesn't untap during its controller's untap step for as long as ~ remains tapped.",
+        "When ~ enters, target creature can't block for as long as you control ~.",
+        "You gain 1 life. Draw a card at the beginning of the next turn's upkeep.",
+        "Whenever ~ blocks a creature, destroy that creature at end of combat.",
+        "When ~ dies, return it to its owner's hand at the beginning of the next end step.",
+        "When ~ dies, return it to the battlefield tapped under its owner's control with a +1/+1 counter on it.",
+        "When ~ enters, exile another target permanent. Return that card to the battlefield under its owner's control at the beginning of the next end step.",
+        "Exile target creature. At the beginning of the next end step, return that card to the battlefield under its owner's control with a +1/+1 counter on it.",
+        "Exile target creature you control, then return it to the battlefield under its owner's control.",
+        "Create a 7/1 red Elemental creature token with trample and haste. Exile it at the beginning of the next end step.",
+        "Create three 3/1 red Elemental creature tokens with haste. Exile them at the beginning of the next end step.",
+        "Whenever ~ attacks, create a 1/1 red Warrior creature token that's tapped and attacking. Sacrifice it at end of combat.",
+        "You may return target creature card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step.",
+        "At end of combat, if ~ attacked or blocked this combat, remove a +1/+0 counter from it."
+      ]
+      (inWording Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)})
+
+  -- A sentence that speaks of what an optional or paid instruction made is a
+  -- part of it, and one that does not is not.
+  Spec.it s "reads what is done with what a choice made as part of the choice" $ do
+    let sizes text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.toLower (Text.pack text))
+          x <- Foldable.toList (Modal.modes m)
+          [fmap (Foldable.length . Clause.effects) (Foldable.toList (Mode.clauses x))]
+    Spec.assertEqWith s "spoken of" (sizes "You may create a Treasure token. Sacrifice it at the beginning of the next end step.") [[2]]
+    Spec.assertEqWith s "not spoken of" (sizes "You may create a Treasure token. Draw a card at the beginning of the next turn's upkeep.") [[1, 1]]
+    Spec.assertEqWith s "spoken of, once paid for" (sizes "You may pay {R}. If you do, create a Treasure token. Sacrifice it at the beginning of the next end step.") [[2]]
+
+  Spec.it s "reads no delay or return that would be another" $
+    Foldable.for_
+      [ -- Both may be meant, or the second alone.
+        "You gain 1 life and draw a card at the beginning of the next end step.",
+        -- Chosen now, where the ability would choose it then.
+        "Destroy target creature at the beginning of the next end step.",
+        -- Nothing was exiled.
+        "Return that card to the battlefield under its owner's control.",
+        "{T}: Return the exiled card to the battlefield under its owner's control.",
+        -- What a target gains with no duration.
+        "Target creature gains haste.",
+        -- The card's as it was in the graveyard, by Sister Hospitaller's ruling.
+        "Return target creature card from your graveyard to the battlefield. You gain life equal to its toughness."
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
+
   Spec.it s "reads nothing where words would be taken for others" $ do
     Foldable.for_
       [ -- One of those counted, not the source.
@@ -900,7 +1058,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         refused types power text = either Foldable.toList (const []) (Reading.card [(alone types text, fmap Text.pack power, Nothing)])
     Spec.assertEqWith s "a passage not read" (refused [CardType.Instant] Nothing "Draw a card.\nWin a coin toss.") [Text.pack "not read: draw a card. >>>win a coin toss."]
     Spec.assertEqWith s "a loyalty the record lacks" (refused [CardType.Planeswalker] Nothing "") [Text.pack "type: loyalty or defense"]
-    Spec.assertEqWith s "text a level qualifies" (refused [CardType.Creature] Nothing "LEVEL 1-4\n2/2\nFlying") [Text.pack "text: a level, a station symbol or a solution"]
+    Spec.assertEqWith s "a passage a level qualifies" (refused [CardType.Creature] Nothing "LEVEL 1-4\n2/2\nWin a coin toss.") [Text.pack "not read: level 1-4\n2/2\n>>>win a coin toss."]
     Spec.assertEqWith s "a star nothing defines" (refused [CardType.Creature] (Just "*") "Flying") [Text.pack "power/toughness: a star no ability defines, or a number one does"]
     Spec.assertEqWith s "a spell's instructions on a permanent" (refused [CardType.Artifact] Nothing "Draw a card.") [Text.pack "text: an ability a card of its types does not have"]
     Spec.assertEqWith s "a static ability on a spell" (refused [CardType.Sorcery] Nothing "Creatures you control get +1/+1.") [Text.pack "text: an ability a card of its types does not have"]
@@ -920,7 +1078,13 @@ printed face =
   let measured q = case q of
         Quantity.Literal n -> Text.pack (show n)
         _ -> Text.pack "*"
-   in (bare face, fmap (measured . Power.unwrap) (Face.power face), fmap (measured . Toughness.unwrap) (Face.toughness face))
+      -- A station card's is what its last symbol makes it (CR 722.2b).
+      beside = Maybe.listToMaybe $ do
+        Ability.Section (Section.Station _ (Just box)) _ <- Foldable.concatMap snd (Oracle.readings face)
+        [box]
+      power = Monad.mplus (fmap Power.unwrap (Face.power face)) (fmap fst beside)
+      toughness = Monad.mplus (fmap Toughness.unwrap (Face.toughness face)) (fmap snd beside)
+   in ((bare face) {Face.loyalty = Face.loyalty face, Face.defense = Face.defense face}, fmap measured power, fmap measured toughness)
 
 -- | A face with none of its abilities, nor its power and toughness.
 bare :: Face.Face Card.Card -> Face.Face Card.Card
@@ -929,19 +1093,19 @@ bare face = (Oracle.Face.bare (Face.name face) (Face.oracleText face) (Face.mana
 -- | What a face read in full does and its text does not say.
 unsaid :: Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
 unsaid face passages =
-  let whole = not (Foldable.null passages) && not (Foldable.any (Foldable.null . snd) passages) && not (Oracle.qualified face)
+  let whole = not (Foldable.null passages) && not (Foldable.any (Foldable.null . snd) passages)
       -- 'held' offers a defining ability in more ways than the text says.
       defining a = case a of
         Ability.Defining _ _ -> True
         _ -> False
-      first = Foldable.concatMap (take 1 . snd) passages
-      known = Set.fromList (Foldable.concatMap (fmap (Meaning.written . Meaning.said) . snd) passages)
-      lax = Foldable.concatMap (fmap (Meaning.written . Meaning.said) . Ability.parse (Oracle.scopeOf face) {Scope.lax = True} . fst) passages
+      first = Foldable.concatMap (Foldable.concatMap spread . take 1 . snd) passages
+      known = Set.fromList (Foldable.concatMap (fmap (Meaning.written . Meaning.said) . Foldable.concatMap spread . snd) passages)
+      lax = Foldable.concatMap (fmap (Meaning.written . Meaning.said) . Foldable.concatMap spread . Ability.parse (Oracle.scopeOf face) {Scope.lax = True} . fst) passages
       silent a = not (defining a || Set.member (Meaning.written (Meaning.said a)) known || Foldable.elem (Meaning.written (Meaning.said a)) lax)
       keywords = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Keywords ks -> fmap Meaning.keyword ks; _ -> []) first)
       parts = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Static x -> Meaning.partsOf x; _ -> []) first)
       -- Whatever no passage could say.
-      rest = Face.withRuleAbilities mempty face {Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = [], CastingCosts.costReductions = []}, Face.characteristicPT = Nothing}
+      rest = Face.withRuleAbilities mempty face {Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.canBeYourCommander = False, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = [], CastingCosts.costReductions = []}, Face.characteristicPT = Nothing}
    in Monad.guard whole
         *> ( fmap (Text.pack . show) (filter silent (held face))
                <> fmap Text.pack (Set.toList (Set.difference (Set.map Meaning.keyword (Map.keysSet (Face.keywords face))) keywords))
@@ -965,9 +1129,15 @@ misread face passages =
         _ -> False
       printedKeywords = Set.map Meaning.keyword (Map.keysSet (Face.keywords face))
       parts = Set.fromList (Meaning.partsOf (ruledBy face))
-      fits readings = Foldable.any keyworded readings || holds readings
+      -- Each ability a section comes to is one the face has.
+      fits :: [Ability.Ability] -> Bool
+      fits = Foldable.any (\reading -> let as = spread reading in not (Foldable.null as) && Foldable.all (\a -> keyworded a || holds [a]) as)
       agrees (passage, readings) = fits readings || fits (Ability.parse (Oracle.scopeOf face) {Scope.lax = True} passage)
    in fmap fst (filter (\p -> not (Foldable.null (snd p)) && not (agrees p)) passages)
+
+-- | What a reading comes to in card data ('Ability.spread').
+spread :: Ability.Ability -> [Ability.Ability]
+spread = Foldable.concat . Ability.spread
 
 -- | A face's abilities of the kinds 'Ability.parse' reads, but for keywords.
 held :: Face.Face Card.Card -> [Ability.Ability]
@@ -981,6 +1151,7 @@ held face =
     <> (case Face.counterability face of Counterability.CantBeCountered c -> [Ability.Uncounterable c]; Counterability.Counterable -> [])
     <> fmap Ability.Additional (Oracle.additionalCosts face)
     <> fmap Ability.Costing (CastingCosts.costReductions (Face.castingCosts face))
+    <> (Monad.guard (Face.canBeYourCommander face) *> [Ability.Commanding])
     <> foldMap (defined face) (Face.characteristicPT face)
 
 -- | What a face says of permanents and lays down for them.

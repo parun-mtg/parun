@@ -91,6 +91,9 @@ data Scope = MkScope
     -- | Whether the last instruction changed the object named last, so that "and"
     -- may go on to say more of it with no subject.
     trailing :: Bool,
+    -- | Whether a sentence before this one said what its X is, which another X is
+    -- then too, so that it is none announced.
+    spent :: Bool,
     -- | Whether "add {G} or {W}" is a mode for each kind, not a choice made as
     -- the mana is added.
     modes :: Bool,
@@ -129,6 +132,24 @@ data Scope = MkScope
     -- | In a quoted ability, the object granting it, which it calls by name (CR
     -- 201.5a). None in one a token is created with.
     granter :: Maybe SlotName.SlotName,
+    -- | What was exiled last, in the slot holding it since, and whether it is
+    -- several: "that card", where "it" is what it was before.
+    exiled :: Maybe (SlotName.SlotName, Bool),
+    -- | The slot of what was put onto the battlefield last.
+    arrived :: Maybe SlotName.SlotName,
+    -- | The slots the instructions so far put objects in.
+    filled :: Set.Set SlotName.SlotName,
+    -- | Those no words have read yet. An ability that leaves one unread is read
+    -- without it.
+    unread :: Set.Set SlotName.SlotName,
+    -- | The source's name, which card data calls an emblem of its by, though it
+    -- has none (CR 114.3).
+    title :: Text.Text,
+    -- | The slot of the player or planeswalker targeted last.
+    struck :: Maybe SlotName.SlotName,
+    -- | Whether the words are quoted, so that a quotation in them is in other
+    -- marks.
+    quoted :: Bool,
     -- | Rendering, the text in lower case where only a wording in it is wanted.
     wanted :: Maybe Text.Text
   }
@@ -136,7 +157,7 @@ data Scope = MkScope
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, wanted = Nothing}
+empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False, exiled = Nothing, arrived = Nothing, filled = Set.empty, unread = Set.empty, wanted = Nothing}
 
 -- | A grammar read, and written only of a text wanted: for words another says
 -- better. It stands last in a 'Grammar.choice'.

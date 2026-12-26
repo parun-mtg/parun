@@ -250,14 +250,14 @@
                                 "type": "And",
                                 "value": [
                                   {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
-                                  {
                                     "type": "Not",
                                     "value": {
                                       "type": "IsSource"
                                     }
+                                  },
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
                                   }
                                 ]
                               }

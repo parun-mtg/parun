@@ -100,19 +100,10 @@
               "permanent": {
                 "type": "Matching",
                 "value": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Land"
-                    },
-                    {
-                      "type": "HasAttached",
-                      "value": {
-                        "type": "IsSource"
-                      }
-                    }
-                  ]
+                  "type": "HasAttached",
+                  "value": {
+                    "type": "IsSource"
+                  }
                 }
               }
             }

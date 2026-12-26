@@ -165,8 +165,23 @@ cost =
             (\c -> do m <- Cost.Type.mana c; Monad.guard (m /= free && not (Foldable.null (Cost.Type.components c))); Just (m, Cost.Type.components c))
             (Grammar.both (Grammar.after mana ", ") components),
           Grammar.embed (\m -> make m []) Cost.Type.mana mana,
-          Grammar.embed (make free) (Just . Cost.Type.components) components
+          Grammar.embed (make free) (Just . Cost.Type.components) components,
+          Grammar.embed (make free . pure) (Maybe.listToMaybe . Cost.Type.components) loyalty
         ]
+
+-- | A loyalty symbol (CR 606.4): "[+1]", "[0]", "[\8722X]".
+loyalty :: Grammar Component
+loyalty =
+  let added n = CostComponent.AddLoyaltyToThis (Integer.toNaturalSaturating n)
+      removed n = CostComponent.RemoveLoyaltyFromThis (CostAmount.Fixed (Integer.toNaturalSaturating n))
+      some = Grammar.admitting (const (> 0)) Grammar.digits
+   in Grammar.before "[" . (\g -> Grammar.after g "]") $
+        Grammar.choice
+          [ Grammar.exactly "0" (added 0),
+            Grammar.embed added (\c -> case c of CostComponent.AddLoyaltyToThis n -> Just (toInteger n); _ -> Nothing) (Grammar.before "+" some),
+            Grammar.embed removed (\c -> case c of CostComponent.RemoveLoyaltyFromThis (CostAmount.Fixed n) -> Just (toInteger n); _ -> Nothing) (Grammar.before "\8722" some),
+            Grammar.exactly "\8722X" (CostComponent.RemoveLoyaltyFromThis (CostAmount.Announced Target.xSlot))
+          ]
 
 -- | A cost's words partway through a sentence.
 lowered :: Grammar a -> Grammar a
@@ -252,6 +267,7 @@ announcing =
         CostComponent.Blight b -> varying (BlightCost.amount b)
         CostComponent.CollectEvidence _ a -> varying a
         CostComponent.PutCountersOnThis p -> varying (CountersOnThis.count p)
+        CostComponent.RemoveLoyaltyFromThis a -> varying a
         _ -> False
    in Foldable.any announces
 
@@ -430,6 +446,7 @@ component =
       removing kind n = case n of
         CostAmount.Announced _ -> CostComponent.RemoveCounters CountersFromPermanents.MkCountersFromPermanents {CountersFromPermanents.count = ObjectCount.Exactly n, CountersFromPermanents.kind = WhichCounters.OfKind kind, CountersFromPermanents.whichPermanent = Filter.IsSource, CountersFromPermanents.spread = CounterSpread.FromAmong, CountersFromPermanents.partner = Nothing}
         _ -> CostComponent.RemoveCountersFromThis CountersOnThis.MkCountersOnThis {CountersOnThis.kind = kind, CountersOnThis.count = n, CountersOnThis.holder = Nothing}
+      counted_ named = quantified (Number.counted (named <> " counter") (named <> " counters"))
       removal kind =
         let named = Text.unpack (counterWord kind)
          in Grammar.embed
@@ -439,7 +456,7 @@ component =
                   CostComponent.RemoveCounters r | ObjectCount.Exactly n@(CostAmount.Announced _) <- CountersFromPermanents.count r, removing kind n == c -> Just n
                   _ -> Nothing
               )
-              (Grammar.before "Remove " (Grammar.after (quantified (Number.counted (named <> " counter") (named <> " counters"))) (" from " <> Reference.self)))
+              (Grammar.before "Remove " (Grammar.choice [Grammar.after (counted_ named) (" from " <> Reference.self), Grammar.admitting (\s _ -> Scope.antecedent s == [Target.selfSlot]) (Grammar.after (counted_ named) " from it")]))
       granted slot = CostComponent.Sacrifice Sacrifice.MkSacrifice {Sacrifice.count = ObjectCount.Exactly (CostAmount.Fixed 1), Sacrifice.whichPermanents = Filter.IsBound slot, Sacrifice.differentIn = Set.empty}
       -- Braid of Fire's cumulative upkeep.
       types = ManaType.Colorless : fmap ManaType.Colored [minBound .. maxBound :: Color.Color]
