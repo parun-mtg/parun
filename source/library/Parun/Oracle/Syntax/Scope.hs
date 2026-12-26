@@ -121,6 +121,9 @@ data Scope = MkScope
     -- | What the source is, by its type line: a creature "dies" (CR 700.4), and
     -- "~ or another Ally", said of an Ally, is any of them.
     kinds :: Set.Set (Filter.Filter Keyword.Keyword),
+    -- | The source's text from after each "named", its own case kept, which names
+    -- are read out of.
+    titles :: [Text.Text],
     -- | The keywords printed above the source's backup ability (CR 702.165a).
     above :: Set.Set Keyword.Keyword,
     -- | What the one permanent sacrificed to pay the cost may be called: "the
@@ -148,4 +151,4 @@ data Scope = MkScope
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing}
+empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, titles = [], above = Set.empty, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing}

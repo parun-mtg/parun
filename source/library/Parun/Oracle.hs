@@ -167,6 +167,11 @@ scopeOf face =
       printedAbove = case List.break (Text.isPrefixOf (Text.pack "backup ")) (Text.lines (Normalise.withoutReminders (Text.toLower (Foldable.fold (Face.oracleText face))))) of
         (lines', _ : _) -> Set.fromList (Foldable.concatMap (Foldable.concat . take 1 . Ability.keywords . Text.strip) lines')
         _ -> Set.empty
+      -- What is after each "named ", and after the "or" of two names.
+      naming = do
+        after <- drop 1 (Text.splitOn (Text.pack "named ") printed)
+        ListUtils.nubOrd (after : drop 1 (Text.splitOn (Text.pack " or ") after))
+      printed = Normalise.withoutReminders (Foldable.fold (Face.oracleText face))
       opening = Text.pack "as an additional cost"
       -- What the text says is paid besides the mana cost.
       paid = do
@@ -182,6 +187,7 @@ scopeOf face =
    in Scope.empty
         { Scope.choices = Set.unions chosen,
           Scope.above = printedAbove,
+          Scope.titles = naming,
           Scope.victim = Syntax.Cost.victims paid,
           Scope.announced = Syntax.Cost.announcing paid || Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face),
           Scope.host = fmap Text.toLower (attachedTo face) <> becoming,

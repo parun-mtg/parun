@@ -178,6 +178,10 @@ thatMuchSlot = SlotName.MkSlotName (Text.pack "thatMuch")
 hostSlot :: SlotName.SlotName
 hostSlot = SlotName.MkSlotName (Text.pack "thatHost")
 
+-- | The slot the engine binds the players who took a "may" offered to several to.
+mayersSlot :: SlotName.SlotName
+mayersSlot = SlotName.MkSlotName (Text.pack "thoseWhoMay")
+
 -- | A number as digits ("3 damage", "4 life"), X, a power of X ("2ˣ"), or
 -- the amount a trigger event carried ("that much damage").
 amount :: Quantity.Quantity -> [Text.Text]

@@ -116,7 +116,7 @@ whoseLibrary = Grammar.choice [Grammar.exactly "your library" Reference.you, Gra
 -- last words given.
 topCards :: Grammar PlayerRef.PlayerRef -> Grammar ObjectRef.ObjectRef
 topCards whose =
-  let top (n, who) = ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = who, TopOfLibrary.count = n, TopOfLibrary.deck = Nothing, TopOfLibrary.end = LibraryPosition.Top}
+  let top (n, who) = topOf who n
       several = Grammar.choice [Number.literal Number.several, Number.x]
       counted =
         Grammar.choice
@@ -125,6 +125,9 @@ topCards whose =
             Grammar.after (Grammar.choice [Number.thatMuch "that many", Grammar.heard several]) " cards from the top of "
           ]
    in Grammar.embed top (\r -> case r of ObjectRef.TopOfLibrary t -> Just (TopOfLibrary.count t, TopOfLibrary.player t); _ -> Nothing) (Grammar.both counted whose)
+
+topOf :: PlayerRef.PlayerRef -> Quantity.Quantity -> ObjectRef.ObjectRef
+topOf who n = ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = who, TopOfLibrary.count = n, TopOfLibrary.deck = Nothing, TopOfLibrary.end = LibraryPosition.Top}
 
 -- | "Cards from the top of your library until you reveal a land card", the words
 -- given saying who does what.
