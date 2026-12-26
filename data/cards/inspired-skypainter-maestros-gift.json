@@ -35,55 +35,39 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "Enters",
-            "value": {}
-          },
-          "modal": {
-            "modes": [
+            "type": "AnyOf",
+            "value": [
               {
-                "clauses": [
-                  {
-                    "effects": [
+                "type": "Enters",
+                "value": {}
+              },
+              {
+                "type": "PermanentsDealDamageToPlayer",
+                "value": {
+                  "filter": {
+                    "type": "And",
+                    "value": [
                       {
-                        "type": "Designate",
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      },
+                      {
+                        "type": "IsToken"
+                      },
+                      {
+                        "type": "HeldBy",
                         "value": {
-                          "designation": "Prepared",
-                          "slot": "self"
+                          "holder": "Controller",
+                          "relation": "You"
                         }
                       }
                     ]
-                  }
-                ]
+                  },
+                  "kind": "Combat",
+                  "recipient": "AnyPlayer"
+                }
               }
             ]
-          }
-        },
-        {
-          "condition": {
-            "type": "PermanentsDealDamageToPlayer",
-            "value": {
-              "filter": {
-                "type": "And",
-                "value": [
-                  {
-                    "type": "HasCardType",
-                    "value": "Creature"
-                  },
-                  {
-                    "type": "IsToken"
-                  },
-                  {
-                    "type": "HeldBy",
-                    "value": {
-                      "holder": "Controller",
-                      "relation": "You"
-                    }
-                  }
-                ]
-              },
-              "kind": "Combat",
-              "recipient": "AnyPlayer"
-            }
           },
           "modal": {
             "modes": [

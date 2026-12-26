@@ -6,6 +6,7 @@
 module Parun.Oracle.Syntax.Noun where
 
 import qualified Control.Monad as Monad
+import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -372,6 +373,11 @@ nouns kind number =
               -- Spells a rule is about are "artifact and enchantment spells"
               -- (Aura of Silence).
               Grammar.after (disjunction (Grammar.listedBy (case (kind, number) of (Spell, Oracle.Filter.Plural) -> ["and", "or"]; (_, Oracle.Filter.Singular) -> ["or", "and/or"]; _ -> ["or", "and", "and/or"]) singular)) (" " <> plain),
+              -- "Goblin permanent card".
+              Grammar.partial
+                (\ns -> Monad.guard (kind == Card && not (Foldable.null ns)) *> Just (ns <> permanentCard))
+                (\ns -> case List.unsnoc ns of Just (front@(_ : _), final) | kind == Card, [final] == permanentCard -> Just front; _ -> Nothing)
+                (Grammar.after leading ("permanent " <> plain)),
               Grammar.after leading plain
             ]
 
@@ -471,6 +477,26 @@ thatPlayers :: Grammar.Grammar Scope.Scope Conjunct
 thatPlayers =
   let named s = Grammar.choice (foldMap (\slot -> [Grammar.exactly " that player controls" (Filter.HeldByBound Holder.Controller slot)]) (Scope.person s))
    in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" that player controls"], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s f -> Grammar.render (named s) s f}
+
+-- | A card's name after "named", cased as the source's text has it: up to any
+-- mark or space, what comes after telling which.
+title :: Grammar.Grammar Scope.Scope CardName.CardName
+title =
+  let shared whole t = Foldable.length (takeWhile (uncurry (==)) (Text.zip (Text.toLower whole) t))
+      ended rest = maybe True (\(c, _) -> Foldable.elem c (",. " :: String)) (Text.uncons rest)
+      -- Every word of a name is capitalized but for these, none of them the last.
+      minor = fmap Text.pack ["a", "an", "and", "at", "by", "for", "from", "in", "of", "on", "the", "to", "with"]
+      capital w = maybe False (not . Char.isLower . fst) (Text.uncons w)
+      sound name = case List.unsnoc (Text.words name) of
+        Just (front, final) -> capital final && maybe False (Char.isAlphaNum . snd) (Text.unsnoc final) && Foldable.all (\w -> capital w || Foldable.elem w minor) front
+        Nothing -> False
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.anything,
+          Grammar.parse = \s t -> do
+            (whole, n) <- Attempt.each (ListUtils.nubOrd (do whole <- Scope.cited s; n <- reverse [1 .. shared whole t]; Monad.guard (ended (Text.drop n t) && sound (Text.take n whole)); pure (Text.take n whole, n)))
+            pure (CardName.MkCardName whole, s, Text.drop n t),
+          Grammar.render = \s name -> [(CardName.unwrap name, s)]
+        }
 
 -- | " defending player controls": whom the source attacks, or any other of
 -- several (CR 508.5, CR 802.2a), but whom an event's own attacker does.

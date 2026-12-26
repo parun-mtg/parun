@@ -19,6 +19,7 @@ import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
+import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Types.Aggregation as Aggregation
@@ -28,12 +29,14 @@ import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.Craft as Craft
 import qualified Parun.Types.Cycling as Cycling
 import qualified Parun.Types.Devour as Devour
 import qualified Parun.Types.DevourCount as DevourCount
 import qualified Parun.Types.Emerge as Emerge
 import qualified Parun.Types.Equip as Equip
 import qualified Parun.Types.EquipTarget as EquipTarget
+import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCount as KeywordCount
@@ -84,7 +87,7 @@ protections =
 
 keyword :: Grammar Keyword.Type.Keyword
 keyword =
-  let every = Grammar.choice ([bare, chosenWalk, equipping, reconfiguring, equippingOnly, typecycling, splicing, emerging, devouring, championing, offering, suspending, backing] <> qualified <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords <> fmap numberedCosted Keyword.numberedCostedKeywords)
+  let every = Grammar.choice ([bare, chosenWalk, equipping, reconfiguring, equippingOnly, typecycling, splicing, emerging, devouring, crafting, championing, offering, suspending, backing] <> qualified <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords <> fmap numberedCosted Keyword.numberedCostedKeywords)
    in every {Grammar.render = \s k -> fmap (\t -> (Text.toLower t, s)) (Keyword.printed (Text.pack Reference.self) k)}
 
 -- | A keyword whose number the words after it say: "mobilize X, where X is the
@@ -192,6 +195,20 @@ devouring =
     (\(f, n) -> Just (Keyword.Type.Devour Devour.MkDevour {Devour.quality = Just f, Devour.count = DevourCount.Fixed (Integer.toNaturalSaturating n)}))
     (const Nothing)
     (Grammar.before "devour " (Grammar.both (Grammar.after described " ") Grammar.digits))
+
+-- | "Craft with artifact {1}{U}", "craft with one or more creatures {5}" (CR
+-- 702.167a).
+crafting :: Grammar Keyword.Type.Keyword
+crafting =
+  let materials n more f = ExileMaterials.MkExileMaterials {ExileMaterials.count = Integer.toNaturalSaturating n, ExileMaterials.orMore = more, ExileMaterials.whichObjects = f, ExileMaterials.oneEach = [], ExileMaterials.sharing = Nothing}
+      objects = Grammar.choice [Grammar.before " " (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)), Grammar.exactly "" (Filter.And [])]
+      number = Grammar.choice [Grammar.exactly "one or more" (True, 1), Grammar.partial (Just . (,) True) (const Nothing) (Grammar.after Number.several " or more"), Grammar.partial (Just . (,) False) (const Nothing) Number.several]
+      exiled =
+        Grammar.choice
+          [ Grammar.partial (Just . materials 1 False) (const Nothing) described,
+            Grammar.partial (\((more, n), f) -> Monad.guard (more || f /= Filter.And []) *> Just (materials n more f)) (const Nothing) (Grammar.both number objects)
+          ]
+   in priced (Grammar.before "craft with " exiled) (\m c -> Keyword.Type.Craft Craft.MkCraft {Craft.cost = c, Craft.materials = m})
 
 -- | "Champion an Elemental" (CR 702.72a).
 championing :: Grammar Keyword.Type.Keyword

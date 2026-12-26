@@ -183,9 +183,6 @@
               }
             }
           },
-          "functionsFrom": [
-            "Stack"
-          ],
           "modal": {
             "modes": [
               {

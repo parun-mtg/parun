@@ -52,7 +52,8 @@ normalise name =
 -- "on him"), and their "his owner" and "her owner" are written "its owner"
 -- (Bob, Reluctant HYDRA Agent). "Her" is also a possessive, so it is written
 -- "it" only after "counter on" or "counters on" (Mockingbird, Bobbi Morse), and
--- in "put her into" (God-Eternal Bontu).
+-- in "put her into" (God-Eternal Bontu). The first of a name's two words stands
+-- for it after "counter on" (Ajani Resolute).
 selfReferences :: CardName.CardName -> Text.Text -> Text.Text
 selfReferences name =
   let full = Text.toLower (CardName.unwrap name)
@@ -70,7 +71,11 @@ selfReferences name =
       regnal = case List.unsnoc (Text.words short) of
         Just (rest@(_ : _ : _), numeral) | Text.all (\x -> Foldable.elem x ("ivxlc" :: String)) numeral -> Text.unwords rest
         _ -> Text.empty
-   in referring [full, short, titled, regnal, beforeOf, epithet " the ", epithet " of "]
+      -- Ajani Resolute's "put a loyalty counter on Ajani".
+      countered = case Text.words full of
+        [first, _] -> replaceWord (Text.pack "counter on " <> first) (Text.pack "counter on ~")
+        _ -> id
+   in countered . referring [full, short, titled, regnal, beforeOf, epithet " the ", epithet " of "]
 
 -- | 'selfReferences' by the whole name alone.
 fullReferences :: CardName.CardName -> Text.Text -> Text.Text
@@ -86,7 +91,7 @@ nounReferences = referring []
 -- written "^".
 referring :: [Text.Text] -> Text.Text -> Text.Text
 referring names text =
-  let nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme", "class", "case", "saga", "siege", "spacecraft"]
+  let nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme", "class", "case", "saga", "siege", "spacecraft", "room"]
       written symbol needles t = Foldable.foldl' (\u needle -> replaceWord needle (Text.pack symbol) u) t needles
       unquoted = written "~" (nouns <> names)
       quoted = written "^" names . written "~" (Text.pack "this token" : Text.pack "this emblem" : nouns)

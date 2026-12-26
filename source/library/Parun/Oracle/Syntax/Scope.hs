@@ -27,15 +27,35 @@ data Choice
   | Player
   deriving (Eq, Ord, Show)
 
--- | Cards of a library looked at (CR 701.20e), which "the rest" are, some being
--- taken from among them.
+-- | What was done with the cards of a pile, which the words after say was done
+-- "this way".
+data Act
+  = Looked
+  | Revealed
+  | Exiled
+  | Milled
+  deriving (Bounded, Enum, Eq, Ord, Show)
+
+-- | Cards of a library looked at (CR 701.20e), revealed or exiled, which "the
+-- rest" are, some being taken from among them.
 data Pile = MkPile
   { cards :: SlotName.SlotName,
+    act :: Act,
     whose :: PlayerRef.PlayerRef,
     -- | How many are left, where the words say.
     left :: Maybe Integer,
     -- | Whether any has been taken, so that there is a rest.
-    parted :: Bool
+    parted :: Bool,
+    -- | What the cards went on until one was found of, "that card" then being
+    -- the one, or what all were taken of.
+    sought :: Maybe (Filter.Filter Keyword.Keyword),
+    -- | Whether that is said of several cards.
+    several :: Bool,
+    -- | What holds the cards revealed out of it to be put into a hand.
+    taken :: Maybe SlotName.SlotName,
+    -- | Whether an instruction that may not have been carried out made the pile,
+    -- so that what more is said of it is said of having done so.
+    contingent :: Bool
   }
   deriving (Eq, Ord, Show)
 
@@ -110,6 +130,9 @@ data Scope = MkScope
     -- | What the source is, by its type line: a creature "dies" (CR 700.4), and
     -- "~ or another Ally", said of an Ally, is any of them.
     kinds :: Set.Set (Filter.Filter Keyword.Keyword),
+    -- | The source's text from after each "named", its own case kept, which names
+    -- are read out of.
+    cited :: [Text.Text],
     -- | The keywords printed above the source's backup ability (CR 702.165a).
     above :: Set.Set Keyword.Keyword,
     -- | What the one permanent sacrificed to pay the cost may be called: "the
@@ -128,6 +151,8 @@ data Scope = MkScope
     variable :: Maybe Quantity.Quantity,
     -- | The cards looked at last.
     pile :: Maybe Pile,
+    -- | The cards exiled face down, and whether they are several.
+    hidden :: Maybe (SlotName.SlotName, Bool),
     -- | Whether the sentence before looked at them only if a cost was paid, so
     -- that the next instruction, being of them, is of that sentence.
     lent :: Bool,
@@ -177,4 +202,4 @@ tallying said (one, many) q s = s {tallies = ((Text.pack one, Text.pack many), q
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty, much = Nothing, tallies = [], pile = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False, exiled = Nothing, arrived = Nothing, filled = Set.empty, unread = Set.empty, variable = Nothing, lent = False}
+empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, cited = [], above = Set.empty, victim = [], choices = Set.empty, much = Nothing, tallies = [], pile = Nothing, hidden = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False, exiled = Nothing, arrived = Nothing, filled = Set.empty, unread = Set.empty, variable = Nothing, lent = False}

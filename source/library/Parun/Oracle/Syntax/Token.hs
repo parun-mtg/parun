@@ -21,6 +21,7 @@ import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
+import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -103,13 +104,19 @@ described quotation number =
       after = Grammar.both (Grammar.both (Grammar.after size " ") (Grammar.both subtypes types)) (Grammar.before (noun <> (case number of Oracle.Filter.Singular -> " that's "; Oracle.Filter.Plural -> " that are ")) colors)
       makeAfter ((pt, (ss, ts)), cs) = created pt cs ss ts []
       make (((pt, cs), (ss, ts)), ks) = created pt cs ss ts ks
+      -- "Token named Hornet with flying", "token with flying named Hornet": a name
+      -- in place of its subtypes (CR 111.4).
+      called = Grammar.before " named " (Grammar.admitting (const (not . Text.isInfixOf (Text.pack ". ") . CardName.unwrap)) Noun.title)
+      entitled c name = c {Card.faces = fmap (\f -> f {Face.Type.name = name}) (Card.faces c)}
+      first = Grammar.both (Grammar.both (Grammar.both (Grammar.after size " ") (Grammar.after colors " ")) (Grammar.both subtypes types)) (Grammar.both (Grammar.before noun called) keywords)
+      titled = Grammar.mentioning " named " (Grammar.choice [Grammar.partial (\(w, name) -> Just (entitled (make w) name)) (const Nothing) (Grammar.both whole called), Grammar.partial (\(d, (name, ks)) -> Monad.guard (not (Foldable.null ks)) *> Just (entitled (make (d, ks)) name)) (const Nothing) first])
       pick (singular, plural) = case number of
         Oracle.Filter.Singular -> singular
         Oracle.Filter.Plural -> plural
       plain =
         Grammar.MkGrammar
           { Grammar.opens = Grammar.anything,
-            Grammar.parse = Grammar.parse (Grammar.choice [Grammar.partial (Just . make) (const Nothing) whole, Grammar.partial (Just . makeAfter) (const Nothing) after]),
+            Grammar.parse = Grammar.parse (Grammar.choice [Grammar.partial (Just . make) (const Nothing) whole, Grammar.partial (Just . makeAfter) (const Nothing) after, titled]),
             Grammar.render = \s c -> do
               wording <- Face.token (Oracle.Keyword.keywordWord (Text.pack Reference.self)) c
               [(pick wording, s)]

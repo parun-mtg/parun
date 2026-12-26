@@ -52,16 +52,16 @@ import qualified Parun.Types.TypeLine as TypeLine
 
 type Face = Face.Face Card.Card
 
--- | The card whose faces 'Ingest.printedFaces' gives, or why it is not read, every
--- passage not read being a reason: one normal face, or a preparation card's two
--- (CR 723).
-card :: [(Face, Maybe Text.Text, Maybe Text.Text)] -> Either (NonEmpty Text.Text) Card.Card
-card printed = do
-  faces <- every (fmap face printed)
-  case faces of
-    [only] -> Right Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = only :| []}
-    [own, spell] -> Right Card.MkCard {Card.synthetic = False, Card.layout = Layout.Preparation, Card.faces = own :| [spell]}
-    _ -> refuse "faces: neither one nor two"
+-- | The card whose layout and faces 'Ingest.printedFaces' gives, or why it is not
+-- read, every passage not read being a reason.
+card :: (Layout.Layout, [(Face, Maybe Text.Text, Maybe Text.Text)]) -> Either (NonEmpty Text.Text) Card.Card
+card (layout, printed) = do
+  let turned = layout == Layout.Transforming
+  faces <- every (zipWith face (False : repeat turned) printed)
+  let whole = fmap (\each -> Card.MkCard {Card.synthetic = False, Card.layout = layout, Card.faces = each}) (NonEmpty.nonEmpty faces)
+  case whole of
+    Just read_ | Maybe.isJust (Oracle.renderable read_) -> Right read_
+    _ -> refuse "faces: not as many as its layout has"
 
 -- | One reason alone.
 refuse :: String -> Either (NonEmpty Text.Text) a
@@ -73,11 +73,14 @@ every xs = case Either.partitionEithers xs of
   ([], as) -> Right as
   (reasons : more, _) -> Left (Semigroup.sconcat (reasons :| more))
 
--- | One face, its power and toughness as printed.
-face :: (Face, Maybe Text.Text, Maybe Text.Text) -> Either (NonEmpty Text.Text) Face
-face (printed, power, toughness) = do
+-- | One face, its power and toughness as printed; and whether it is the back of a
+-- nonmodal double-faced card, a planeswalker there printing no loyalty where its
+-- permanent keeps the counters it had (Garruk, the Veil-Cursed).
+face :: Bool -> (Face, Maybe Text.Text, Maybe Text.Text) -> Either (NonEmpty Text.Text) Face
+face turned (printed, power, toughness) = do
   let types = TypeLine.types (Face.typeLine printed)
-      numbered = [Set.member CardType.Planeswalker types == Maybe.isJust (Face.loyalty printed), Set.member CardType.Battle types == Maybe.isJust (Face.defense printed)]
+      loyal = Maybe.isJust (Face.loyalty printed)
+      numbered = [Set.member CardType.Planeswalker types == loyal || (turned && not loyal), Set.member CardType.Battle types == Maybe.isJust (Face.defense printed)]
   Monad.unless (Foldable.and numbered) (refuse "type: loyalty or defense")
   plain <- every (fmap (Bifunctor.first NonEmpty.singleton . one) (Oracle.stopping printed))
   -- The text overload changes (CR 702.96a) is a second set of instructions,
@@ -177,6 +180,7 @@ add f ability =
         Ability.Entering r -> lasting f {Face.replacementEffects = Face.replacementEffects f <> [r]}
         Ability.Replacing rs -> lasting f {Face.replacementEffects = Face.replacementEffects f <> rs}
         Ability.Rule r -> lasting f {Face.playerAbilities = Face.playerAbilities f <> [r]}
+        Ability.Rules _ _ -> maybe misplaced (Foldable.foldlM add f) (Ability.spread ability)
         -- A spell on the stack has it (CR 113.6g).
         Ability.Uncounterable c -> Right f {Face.counterability = Counterability.CantBeCountered c}
         Ability.Additional (Cost.Paid cs) -> Right f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.additionalCosts = CastingCosts.additionalCosts (Face.castingCosts f) <> cs}}
