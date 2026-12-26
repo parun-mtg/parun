@@ -538,12 +538,6 @@ describedBy heard named =
         pure whole
       each k word = fmap (\x -> MkDescribed k (show x) (word x))
       grouped k xs = fmap (MkDescribed k (show xs))
-      -- Two rules one sentence lays down: "you may play lands and cast spells from
-      -- the top of your library".
-      rulings rules = case rules of
-        r : next : more | both@(_ : _) <- worded (Ability.Joined [Ability.Rule r, Ability.Rule next]) -> MkDescribed PlayerRule (show [r, next]) both : rulings more
-        r : more -> each PlayerRule (also (Continuous.playerRule context) (worded . Ability.Rule)) [r] <> rulings more
-        [] -> []
       -- Free: five conditional landwalks, one per basic land type, printed as
       -- the domain word's one sentence (CR 702.14a, Magnigoth Treefolk).
       domainWalk basic s = do
@@ -615,7 +609,7 @@ describedBy heard named =
           <> rows CombatRestriction Face.blockRequirements (\r -> mempty {RuleAbilities.blockRequirements = [r]})
           <> rows CombatRestriction Face.blockPermissions (\r -> mempty {RuleAbilities.blockPermissions = [r]})
           <> rows CombatRestriction Face.rulePermissions (\r -> mempty {RuleAbilities.rulePermissions = [r]})
-          <> rulings (Face.playerAbilities face)
+          <> each PlayerRule (also (Continuous.playerRule context) (worded . Ability.Rule)) (Face.playerAbilities face)
           <> rows Static Face.untapRestrictions (\u -> mempty {RuleAbilities.untapRestrictions = [u]})
           <> rows Static Face.activationProhibitions (\p -> mempty {RuleAbilities.activationProhibitions = [p]})
           <> each Static (worded . Ability.Uncounterable) (case Face.counterability face of Counterability.CantBeCountered c -> [c]; Counterability.Counterable -> [])
@@ -638,8 +632,10 @@ lacking :: Face.Face Card.Card -> Ability.Ability -> Maybe (Face.Face Card.Card)
 lacking f a =
   let less :: (Eq b) => b -> [b] -> Maybe [b]
       less x xs = Monad.guard (Foldable.elem x xs) *> Just (List.delete x xs)
+      -- One keyword heads each of several abilities (Loot, the Pathfinder).
+      shared k = Foldable.length (filter ((== Just k) . ActivatedAbility.keyword) (Face.activatedAbilities f)) > 1
    in case a of
-        Ability.Keywords ks -> Monad.guard (Foldable.all (\k -> Map.member k (Face.keywords f)) ks) *> Just f {Face.keywords = Foldable.foldl' (flip (Map.update (\n -> if n > 1 then Just (n - 1) else Nothing))) (Face.keywords f) ks}
+        Ability.Keywords ks -> Monad.guard (Foldable.all (\k -> Map.member k (Face.keywords f)) ks) *> Just f {Face.keywords = Foldable.foldl' (\held k -> if shared k then held else Map.update (\n -> if n > 1 then Just (n - 1) else Nothing) k held) (Face.keywords f) ks}
         Ability.Activated x -> fmap (\xs -> f {Face.activatedAbilities = xs}) (less x (Face.activatedAbilities f))
         Ability.Triggered x -> fmap (\xs -> f {Face.triggeredAbilities = xs}) (less x (Face.triggeredAbilities f))
         Ability.Static x -> Static.without x f
