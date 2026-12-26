@@ -548,6 +548,10 @@ activatedAbilityOffendsGiven armed ability =
         if millsAsCost (ActivatedAbility.cost ability)
           then Set.singleton Binding.milledCard
           else Set.empty
+      returned =
+        if returnsAsCost (ActivatedAbility.cost ability)
+          then Set.singleton Binding.returnedPermanent
+          else Set.empty
       removed =
         if CardSpec.removesCountersAsCost (ActivatedAbility.cost ability)
           then Set.singleton Binding.removedCounters
@@ -574,7 +578,7 @@ activatedAbilityOffendsGiven armed ability =
           else Set.empty
       -- CR 115.10a: the player the activation announced (Lodestone Bauble).
       chosen = foldMap (Set.singleton . PlayerSlot.slot) (ActivatedAbility.chosenPlayer ability)
-   in CardSpec.modalSlotsOffend armed (Set.unions [Set.fromList [Binding.triggerSource, Binding.you, Binding.thisAbility, Binding.attachedHost], announcedX, defining, unattached, granter, chosen, sacrificed, tapped, tappedForTotal, exiled, exiledPermanents, totalled, discarded, graveyarded, milled, removed, rolled, CardSpec.payGateBound (ActivatedAbility.modal ability)]) (ActivatedAbility.modal ability)
+   in CardSpec.modalSlotsOffend armed (Set.unions [Set.fromList [Binding.triggerSource, Binding.you, Binding.thisAbility, Binding.attachedHost], announcedX, defining, unattached, granter, chosen, sacrificed, tapped, tappedForTotal, exiled, exiledPermanents, totalled, discarded, graveyarded, milled, returned, removed, rolled, CardSpec.payGateBound (ActivatedAbility.modal ability)]) (ActivatedAbility.modal ability)
 
 -- Does this cost tap permanents to reach a THRESHOLD? Parun.CardSpec's
 -- turnedAsCost's shape, and the same reason one rule over: CR 601.2h's payment binds
@@ -630,6 +634,20 @@ millsAsCost =
         CostComponent.MoveTopOfLibrary move -> MoveTopOfLibrary.destination move == Zone.Graveyard
         _ -> False
    in Foldable.any isMill . Cost.Type.components
+
+-- Does this cost return permanents the payer CHOOSES to hand?
+-- graveyardsExiledAsCost's shape: CR 601.2h's payment binds
+-- Binding.returnedPermanent (Cost.payComponent's ReturnPermanents arm, folded on
+-- by Activate), so Wonderscape Sage's "that land" is an ordinary slot read. Not
+-- offered on the CAST side: no spell's text reads what its additional cost
+-- returned (Scryfall `o:"as an additional cost to cast this spell, return"`,
+-- 2026-12-25, six cards, none reading it).
+returnsAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
+returnsAsCost =
+  let isReturn component = case component of
+        CostComponent.ReturnPermanents {} -> True
+        _ -> False
+   in Foldable.any isReturn . Cost.Type.components
 
 -- Does this cost exile cards Parun.Engine.Cost.linkPaidExiles links to its
 -- source on the activated road (CR 607.2a)? Its ExilePermanents,
@@ -2473,6 +2491,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         tokenDrawing slot = (CardSpec.vanillaFace "Token" CardSpec.instantLine) {Face.activatedAbilities = [CardSpec.oneEffectActivated Nothing (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot slot) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing))]}
     Spec.assertBool s (sweeps (CardSpec.mintingSpell CardSpec.createToken (tokenDrawing Binding.triggerPlayer))) "a token's ability reading thatPlayer is caught"
     Spec.assertBool s (not (sweeps (CardSpec.mintingSpell CardSpec.createToken (tokenDrawing Binding.you)))) "and one reading you is accepted"
+    Spec.assertBool s (sweeps (CardSpec.mintingSpell CardSpec.createToken (tokenDrawing Binding.returnedPermanent))) "one reading a returned permanent its cost never returns is caught"
     -- Guards the sweep against passing vacuously, in both directions: an empty
     -- pool of abilities, and a pool in which none reads a slot at all (where
     -- every ability would pass on an empty read side whatever the lint said).
