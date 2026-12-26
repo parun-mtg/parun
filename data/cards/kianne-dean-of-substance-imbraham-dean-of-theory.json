@@ -36,6 +36,43 @@
                           "slot": "exiled",
                           "zone": "Exile"
                         }
+                      },
+                      {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "IsBound",
+                                    "value": "exiled"
+                                  },
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Land"
+                                  }
+                                ]
+                              },
+                              "scope": {
+                                "type": "InZone",
+                                "value": {
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "AnyPlayer"
+                                  },
+                                  "zone": "Exile"
+                                }
+                              }
+                            }
+                          },
+                          "slot": "lands"
+                        }
                       }
                     ]
                   },
@@ -45,35 +82,8 @@
                       "value": {
                         "comparison": "AtLeast",
                         "measured": {
-                          "type": "Count",
-                          "value": {
-                            "aggregation": {
-                              "type": "Members"
-                            },
-                            "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "IsBound",
-                                  "value": "exiled"
-                                },
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Land"
-                                }
-                              ]
-                            },
-                            "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "AnyPlayer"
-                                },
-                                "zone": "Exile"
-                              }
-                            }
-                          }
+                          "type": "InSlot",
+                          "value": "lands"
                         },
                         "threshold": {
                           "type": "Literal",
@@ -98,44 +108,14 @@
                     "condition": {
                       "type": "Compares",
                       "value": {
-                        "comparison": "AtLeast",
+                        "comparison": "Exactly",
                         "measured": {
-                          "type": "Count",
-                          "value": {
-                            "aggregation": {
-                              "type": "Members"
-                            },
-                            "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "IsBound",
-                                  "value": "exiled"
-                                },
-                                {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "HasCardType",
-                                    "value": "Land"
-                                  }
-                                }
-                              ]
-                            },
-                            "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "AnyPlayer"
-                                },
-                                "zone": "Exile"
-                              }
-                            }
-                          }
+                          "type": "InSlot",
+                          "value": "lands"
                         },
                         "threshold": {
                           "type": "Literal",
-                          "value": 1
+                          "value": 0
                         }
                       }
                     },

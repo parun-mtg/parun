@@ -106,8 +106,10 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChoosePermanent",
-          "with": "$a"
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "$a"
+          ]
         }
       },
       "player": "alice",
