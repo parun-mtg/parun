@@ -39,11 +39,13 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Cycling as Cycling
 import qualified Parun.Types.DataRoot as DataRoot
+import qualified Parun.Types.Defense as Defense
 import qualified Parun.Types.Devour as Devour
 import qualified Parun.Types.Emerge as Emerge
 import qualified Parun.Types.Equip as Equip
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.TypeLine as TypeLine
 
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> [(FilePath, Either Text.Text Card.Card)] -> n ()
@@ -234,6 +236,15 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
     Spec.assertEq s (reason "{\"name\":\"X // Y\",\"faces\":[]}") (Left (Text.pack "faces: more than one"))
     Spec.assertEq s (reason "{\"name\":\"X\",\"manaCost\":null,\"supertypes\":[],\"types\":[\"Vanguard\"],\"subtypes\":[],\"text\":null,\"hand\":\"+1\"}") (Left (Text.pack "vanguard: one modifier without the other"))
     Spec.assertEq s (reason "{\"name\":\"X\",\"manaCost\":\"{1}\",\"supertypes\":[],\"types\":[\"Creature\"],\"subtypes\":[\"Nonesuch\"],\"power\":\"1\",\"toughness\":\"1\",\"text\":null}") (Left (Text.pack "subtype: Nonesuch"))
+
+  -- CR 306.5a, CR 310.4a, CR 107.3: a printed loyalty, which may be an X, and
+  -- defense.
+  Spec.it s "printed reads a loyalty and a defense" $ do
+    let numbers field = Common.parse (Text.pack ("{\"name\":\"X\",\"manaCost\":null,\"supertypes\":[],\"types\":[],\"subtypes\":[],\"text\":null," <> field <> "}")) >>= Ingest.printed >>= \(face, _, _) -> Right (Face.loyalty face, Face.defense face)
+    Spec.assertEq s (numbers "\"loyalty\":\"5\"") (Right (Just (Loyalty.Literal 5), Nothing))
+    Spec.assertEq s (numbers "\"loyalty\":\"X\"") (Right (Just Loyalty.Variable, Nothing))
+    Spec.assertEq s (numbers "\"defense\":\"4\",\"loyalty\":null") (Right (Nothing, Just (Defense.MkDefense 4)))
+    Spec.assertEq s (numbers "\"loyalty\":\"*\"") (Left (Text.pack "loyalty: *"))
 
 -- A printed keyword as its constructor's name: each word capitalised, then
 -- everything but letters dropped ("Jump-start" is JumpStart).

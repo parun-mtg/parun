@@ -83,6 +83,7 @@ import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PayerAnswer as PayerAnswer
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.PhyrexianPayment as PhyrexianPayment
+import qualified Parun.Types.PlanarDieFace as PlanarDieFace
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerId as PlayerId
@@ -247,7 +248,8 @@ data Prompt r where
   -- on the Wall's controller.
   --
   -- The ThrowResults are what every die of the roll came up, in roll order,
-  -- the NATURAL result each shows now, and the Natural indexes the one the
+  -- the NATURAL result each shows now, or the planar die's face (CR 901.3a),
+  -- and the Natural indexes the one the
   -- offer rerolls: rule 706.2b hands the offer that die's result, and Night
   -- Shift of the Living Dead's ruling lets the seat see all of them before
   -- deciding. A coin is the face it landed on, beside every coin its flipper
@@ -270,7 +272,7 @@ data Prompt r where
   -- them rerolls, for its one cost (Monitor Monitor's "reroll one or more dice
   -- you rolled"). The answer indexes the results, in roll order; the empty set
   -- declines. Rethrow's seat and cost, for its reasons.
-  RerollDice :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty Natural.Natural -> Maybe (Cost.Cost Keyword.Keyword) -> Prompt (Set.Set Natural.Natural)
+  RerollDice :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty ThrowResult.ThrowResult -> Maybe (Cost.Cost Keyword.Keyword) -> Prompt (Set.Set Natural.Natural)
   -- | CR 706.2b's second step: whether an increase-or-decrease modifier a
   -- permanent offers is taken, on which die, and which way (Night Shift of the
   -- Living Dead's "you may pay 1 life. If you do, increase or decrease the
@@ -281,15 +283,16 @@ data Prompt r where
   -- in roll order, since the printed ruling lets the roller see them all before
   -- picking the one to shift. The results are Integers, unclamped: the
   -- instruction's own modifier may have taken one below zero, and CR 706.2
-  -- clamps nothing before the last modifier. Rethrow's seat and cost, for its
+  -- clamps nothing before the last modifier; the planar die is its face, which
+  -- no amount moves (CR 901.9d). Rethrow's seat and cost, for its
   -- reasons; the lone Natural is the amount.
-  AdjustDieRoll :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty Integer -> Natural.Natural -> Maybe (Cost.Cost Keyword.Keyword) -> Prompt (Maybe (Natural.Natural, RollAdjustment.RollAdjustment))
+  AdjustDieRoll :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Either PlanarDieFace.PlanarDieFace Integer) -> Natural.Natural -> Maybe (Cost.Cost Keyword.Keyword) -> Prompt (Maybe (Natural.Natural, RollAdjustment.RollAdjustment))
   -- | CR 706.2b: which of two or more competing modifiers the player who
   -- rolled applies next, an index into the candidates, each named by the object
   -- stating it and the die it reaches, by its place in the roll and its natural
   -- result, which tells apart two dice showing the same number (Nothing: the
   -- whole roll); re-asked after each one applies or is declined.
-  ChooseRollModifier :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe ObjectId.ObjectId, Maybe (Natural.Natural, Natural.Natural)) -> Prompt Natural.Natural
+  ChooseRollModifier :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe ObjectId.ObjectId, Maybe (Natural.Natural, ThrowResult.ThrowResult)) -> Prompt Natural.Natural
   -- | CR 705.1: which face a flipped coin came up, asked after CallCoin (CR
   -- 705.2). RandomObject's reasons for carrying neither Decider nor PlayerId.
   FlipCoin :: Prompt CoinFace.CoinFace

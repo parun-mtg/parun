@@ -1334,7 +1334,10 @@ picker naming request =
                     most' = Maybe.fromMaybe (Natural.length among) $ Protocol.field "most" offer >>= Protocol.naturalOf
                     -- An option the offer names under "names" (a mode's text, a card
                     -- outside the game) by that name.
-                    names = foldMap (fmap Offer.textOf) (Protocol.field "names" offer >>= Protocol.arrayOf) <> repeat Nothing
+                    -- CR 706.2b: a die to reroll by what it shows.
+                    names
+                      | kind == "RerollDice" = foldMap (fmap (Just . (Text.pack "The die showing " <>) . Offer.landedName)) (Protocol.field "results" offer >>= Protocol.arrayOf) <> repeat Nothing
+                      | otherwise = foldMap (fmap Offer.textOf) (Protocol.field "names" offer >>= Protocol.arrayOf) <> repeat Nothing
                     -- CR 701.34a: the permanents, then the players by their bare ids.
                     sent picks
                       | kind == "ChooseProliferate" = R.Array [R.Array (filter (Maybe.isJust . Offer.objectOf) picks), R.Array (do R.Array [_, player] <- picks; pure player)]

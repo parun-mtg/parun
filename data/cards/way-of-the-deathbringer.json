@@ -62,30 +62,6 @@
                           {
                             "effects": [
                               {
-                                "type": "PlayerSacrifices",
-                                "value": {
-                                  "filter": {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
-                                  "players": {
-                                    "type": "EachInSlot",
-                                    "value": "you"
-                                  },
-                                  "quantity": {
-                                    "type": "Literal",
-                                    "value": 1
-                                  }
-                                }
-                              }
-                            ],
-                            "optionality": {
-                              "type": "Optional"
-                            }
-                          },
-                          {
-                            "effects": [
-                              {
                                 "type": "Create",
                                 "value": {
                                   "card": {
@@ -126,11 +102,30 @@
                                 }
                               }
                             ],
-                            "ifTaken": {
-                              "type": "AnyTaken",
-                              "value": [
-                                0
-                              ]
+                            "payGate": {
+                              "branch": "IfPaid",
+                              "cost": {
+                                "components": [
+                                  {
+                                    "type": "Sacrifice",
+                                    "value": {
+                                      "count": {
+                                        "type": "Fixed",
+                                        "value": 1
+                                      },
+                                      "whichPermanents": {
+                                        "type": "HasCardType",
+                                        "value": "Creature"
+                                      }
+                                    }
+                                  }
+                                ],
+                                "mana": []
+                              },
+                              "payer": {
+                                "type": "InSlot",
+                                "value": "you"
+                              }
                             }
                           }
                         ]

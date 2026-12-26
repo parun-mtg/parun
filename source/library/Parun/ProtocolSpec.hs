@@ -137,6 +137,7 @@ import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Placement as Placement
+import qualified Parun.Types.PlanarDieFace as PlanarDieFace
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Printing as Printing
@@ -470,6 +471,13 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "a mutate's sides" (options (Prompt.ChooseMutateSide alice S.alice o7 o9)) (Right [MutateSide.Over, MutateSide.Under])
     Spec.assertEqWith s "a library's ends" (options (Prompt.ChooseLibraryEnd alice S.alice o7 0)) (Right [LibraryPosition.Top, LibraryPosition.Bottom])
     Spec.assertEqWith s "a die reroll, with no source, beside every die of the roll" (fmap (\key -> field key (PromptOffer.offerOf Protocol.namer gs (Prompt.Rethrow alice S.alice (fmap ((,) Nothing) (ThrowResult.DieCameUp 4 :| [ThrowResult.DieCameUp 2])) 1 Nothing))) ["source", "result", "results", "place", "cost"]) [Nothing, Just (R.Number 2), Just (R.Array [R.Number 4, R.Number 2]), Just (R.Number 1), Nothing]
+    let chaos = ThrowResult.PlanarDieCameUp PlanarDieFace.Chaos
+        spelled :: String -> Prompt.Prompt r -> Maybe R.Reply
+        spelled key = field key . PromptOffer.offerOf Protocol.namer gs
+        faces = Just (R.Array [R.Text (Text.pack "Chaos")])
+    Spec.assertEqWith s "CR 901.3a the planar die by its face" (spelled "result" (Prompt.Rethrow alice S.alice ((Nothing, chaos) :| []) 0 Nothing)) (Just (R.Text (Text.pack "Chaos")))
+    Spec.assertEqWith s "CR 901.3a and in an offer over several dice" (spelled "results" (Prompt.RerollDice alice S.alice (chaos :| []) Nothing)) faces
+    Spec.assertEqWith s "CR 901.3a and in an adjustment's" (spelled "results" (Prompt.AdjustDieRoll alice S.alice (Left PlanarDieFace.Chaos :| []) 1 Nothing)) faces
     Spec.assertBool s (Foldable.all (Scenario.withinOffer dredge) [OptionalDecision.Exercises, OptionalDecision.Declines]) "every option within the offer"
 
   Spec.it s "a prompt answered by a set offers each candidate as an element of the answer, within its bounds" $ do
@@ -525,7 +533,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "CR 702.88a / 716.3d rebound's exile and an Adventure's by name" (offered (Prompt.ChooseReplacement alice S.alice [exiled SpellExile.Adventure, exiled SpellExile.Rebound])) (Right ([0, 1], entries (fmap (\name -> R.Object [(Text.pack "source", PromptOffer.object Protocol.namer looked), (Text.pack "text", R.Text (Text.pack name))]) ["Adventure", "Rebound"])))
     Spec.assertEqWith s "CR 614.1c an entry option as its shape" (fmap (fmap (fmap (fmap (Codec.decode Codec.EntryOption.codec . Codec.Reply.toValue)) . (>>= arrayOf))) (offered (Prompt.ChooseEntryOption alice S.alice o7 [shape]))) (Right ([0], Just [Right shape]))
     Spec.assertEqWith s "CR 603.7b an event the seat saw, and null for one it did not" (offered (Prompt.ChooseDelayedTriggerEvent alice S.alice o7 (GameEvent.DamageDealt hit :| [hidden]))) (Right ([0, 1], entries [Reply.encode (Reply.viaCodec Codec.GameEvent.codec) Protocol.namer (GameEvent.DamageDealt hit), R.Null]))
-    Spec.assertEqWith s "CR 706.2b a modifier by its object and its die's result and place, null for none" (offered (Prompt.ChooseRollModifier alice S.alice ((Just o7, Just (1, 3)) :| [(Nothing, Nothing)]))) (Right ([0, 1], entries [R.Object [(Text.pack "source", PromptOffer.object Protocol.namer o7), (Text.pack "result", R.Number 3), (Text.pack "place", R.Number 1)], R.Object [(Text.pack "source", R.Null), (Text.pack "result", R.Null), (Text.pack "place", R.Null)]]))
+    Spec.assertEqWith s "CR 706.2b a modifier by its object and its die's result and place, null for none" (offered (Prompt.ChooseRollModifier alice S.alice ((Just o7, Just (1, ThrowResult.DieCameUp 3)) :| [(Nothing, Nothing)]))) (Right ([0, 1], entries [R.Object [(Text.pack "source", PromptOffer.object Protocol.namer o7), (Text.pack "result", R.Number 3), (Text.pack "place", R.Number 1)], R.Object [(Text.pack "source", R.Null), (Text.pack "result", R.Null), (Text.pack "place", R.Null)]]))
     Spec.assertEqWith s "CR 123.5c a keeper by its card's name" (offered (Prompt.ChooseStickerKeeper alice S.alice (printing :| [printing]))) (Right ([0, 1], entries (replicate 2 (R.Text (Text.pack "Hill Giant")))))
     Spec.assertEqWith s "CR 315.5a a hand as its cards" (offered (Prompt.KeepHand alice S.alice ([o7] :| [[]]))) (Right ([0, 1], entries [R.Array [PromptOffer.object Protocol.namer o7], R.Array []]))
     Spec.assertEqWith s "CR 706.4 a result as its number" (offered (Prompt.ChooseDieResult alice S.alice (Just o7) False ((4, S.alice, [], []) :| [(4, S.alice, [], [])]))) (Right ([0, 1], entries [R.Number 4, R.Number 4]))
@@ -552,7 +560,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         bounds :: Prompt.Prompt r -> [Maybe R.Reply]
         bounds prompt = fmap (\key -> field key (PromptOffer.offerOf Protocol.namer gs prompt)) ["source", "least", "greatest"]
         kicker = Keyword.Kicker (Cost.Type.MkCost Nothing [])
-        adjust = Prompt.AdjustDieRoll alice S.alice (4 :| [-1]) 2 Nothing
+        adjust = Prompt.AdjustDieRoll alice S.alice (Right 4 :| [Right (-1)]) 2 Nothing
         options = maybe (Left (Text.pack "no options")) Right (field "options" (PromptOffer.offerOf Protocol.namer gs adjust) >>= arrayOf) >>= traverse (Protocol.decodeAnswer adjust)
     Spec.assertEqWith s "CR 601.2b a kicker from none to its limit" (bounds (Prompt.ChooseKicker alice S.alice o7 (OptionalCostSource.OfKeyword kicker) Nothing (Just 1))) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 0), Just (R.Number 1)]
     Spec.assertEqWith s "CR 702.33c and with no greatest for any number of times" (bounds (Prompt.ChooseKicker alice S.alice o7 (OptionalCostSource.OfKeyword kicker) Nothing Nothing)) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 0), Nothing]

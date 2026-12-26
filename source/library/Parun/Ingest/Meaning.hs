@@ -85,13 +85,16 @@ said a =
         Ability.Static x -> Value.string (show (partsOf x))
         Ability.Entering x -> Codec.encode (Codec.PrintedReplacement.codec Codec.Card.codec granted (Codec.Effect.codec Codec.Card.codec granted)) x
         Ability.Defining p t -> Value.array (fmap (maybe (Value.string "") (Codec.encode Codec.Quantity.codec)) [p, t])
-        Ability.Rules xs -> Value.array (List.sortOn written (fmap (Codec.encode Codec.PlayerStaticAbility.codec) (NonEmpty.toList xs)))
+        Ability.Rule x -> Codec.encode Codec.PlayerStaticAbility.codec x
+        Ability.Rules _ _ -> Value.array (fmap said (Foldable.concat (Ability.spread a)))
         -- The options of a choice are in no order that means anything.
         Ability.Additional (Cost.Paid cs) -> Value.array (fmap (Codec.encode (Codec.CostComponent.codec Codec.Keyword.codec)) cs)
         Ability.Additional (Cost.OneOf (CostChoice.MkCostChoice cs)) -> Value.array (List.sortOn written (fmap (canonical . Codec.encode (Codec.Cost.codec Codec.Keyword.codec)) (NonEmpty.toList cs)))
         Ability.Additional (Cost.Optional c) -> Codec.encode Codec.OptionalCost.codec c
         -- The slot is the spell's, which this ability does not hold.
         Ability.Costing r -> renamed (foldMap (\slot -> [(Text.unpack (SlotName.unwrap slot), "target")]) (Pricing.counted r)) (Codec.encode Codec.CostReduction.codec r)
+        Ability.Commanding -> Value.string "commander"
+        Ability.Section _ _ -> Value.array (fmap said (Foldable.concat (Ability.spread a)))
         Ability.Uncounterable x -> Codec.encode Codec.Counterability.codec (Counterability.CantBeCountered x)
 
 -- | An ability with the target slots of each mode in it, a quoted ability's and a
@@ -204,6 +207,7 @@ settled ps =
       emptyAnd = tagged "And" (Value.array [])
       hosted = tagged "HasAttached" source
       creature = tagged "HasCardType" (Value.string "Creature")
+      planeswalker = tagged "HasCardType" (Value.string "Planeswalker")
       -- What a default already says: an ability is about its source, and an
       -- empty conjunction asks nothing.
       kept = filter (\(k, v) -> v /= tag "Self" && v /= emptyAnd && not (graveyard k v)) ps
@@ -217,10 +221,11 @@ settled ps =
               placed = filter (/= tagged "IsInZone" (Value.string "Battlefield")) flat
               -- Only a creature attacks or blocks (CR 508.1a, CR 509.1a).
               asked = if Foldable.any (\v -> Foldable.elem v [tag "IsAttacking", tag "IsBlocking"]) placed then List.delete creature placed else placed
-              -- What an Equipment or an Aura on a creature is attached to.
+              -- What an Equipment or an Aura on a creature or a planeswalker is
+              -- attached to.
               -- "~ or another": what else is asked is so of the source.
               (mixed, rest) = List.partition ((== Just True) . fmap (Foldable.elem source) . members "Or") asked
-              over = if Foldable.elem hosted asked then hosted : List.delete creature (List.delete hosted asked) else asked
+              over = if Foldable.elem hosted asked then hosted : List.delete planeswalker (List.delete creature (List.delete hosted asked)) else asked
            in case (mixed, sortedOf over) of
                 ([one], _) ->
                   let others = Foldable.concatMap (filter (/= source)) (members "Or" one)
@@ -277,6 +282,8 @@ settled ps =
                in tagged "LeavesZone" (object (("card", tagged "Matching" (settled [("type", Value.string "And"), ("value", Value.array cards)])) : filter ((/= "card") . fst) fs))
         -- One player a slot holds is that player.
         (Just "Players", Just v) | Just [("players", one)] <- fields v, tagOf one == Just "InSlot" -> one
+        -- An emblem has no name (CR 114.3).
+        (Just "CreateEmblem", Just v) | Just fs <- fields v, v /= unnamed v -> tagged "CreateEmblem" (unnamed (object fs))
         -- What an instruction's source measures is read against the source.
         (Just t, Just v) | Foldable.elem t ["Draw", "DealDamage", "GainLife", "LoseLife", "Create", "AddMana", "Mill", "BindAmount", "PutCounters"], v /= sourced v -> tagged t (sourced v)
         (Just "RemoveCounters", Just v)
@@ -294,6 +301,13 @@ settled ps =
         -- Only its controller sacrifices a permanent (CR 701.21a).
         (Just "Sacrifice", Just v) | Just fs <- fields v -> tagged "Sacrifice" (object (fmap (fmap unheld) fs))
         _ -> object (if Foldable.elem "type" (fmap fst ps) then ps else fmap (joined . fmap worked) kept)
+
+-- | An emblem's instruction without what card data calls the emblem.
+unnamed :: Value.Value -> Value.Value
+unnamed v =
+  let at key f x = maybe x (object . fmap (\(k, y) -> (k, if k == key then f y else y))) (fields x)
+      nameless = maybe (Value.array []) (object . filter ((/= "name") . fst)) . fields
+   in at "card" (at "faces" (Value.array . fmap nameless . elements)) v
 
 -- | Conjuncts as one filter, if there are any.
 conjoined :: [Value.Value] -> Maybe Value.Value

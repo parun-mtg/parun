@@ -10,7 +10,6 @@ import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
-import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -1021,17 +1020,13 @@ binding relation effect =
       PlayerStaticAbility.effect = effect
     }
 
--- | One rule for players or two: "you may play lands and cast spells from the
--- top of your library".
-governed :: Grammar (NonEmpty PlayerStaticAbility.PlayerStaticAbility)
-governed =
-  Grammar.choice
-    [ Grammar.partial (Just . pure) (\rs -> case rs of r :| [] -> Just r; _ -> Nothing) governing,
-      Grammar.partial
-        (\f -> Just (playingAtop :| [castingAtop f]))
-        (\rs -> case rs of r :| [c] | r == playingAtop -> castFrom c; _ -> Nothing)
-        (Grammar.before "you may play lands and cast " (Grammar.after castable " from the top of your library"))
-    ]
+-- | "You may play lands and cast spells from the top of your library".
+playingAndCasting :: Grammar (PlayerStaticAbility.PlayerStaticAbility, PlayerStaticAbility.PlayerStaticAbility)
+playingAndCasting =
+  Grammar.partial
+    (\f -> Just (playingAtop, castingAtop f))
+    (\(r, c) -> Monad.guard (r == playingAtop) *> castFrom c)
+    (Grammar.before "you may play lands and cast " (Grammar.after castable " from the top of your library"))
 
 -- | The permission to play lands from the top of your library.
 playingAtop :: PlayerStaticAbility.PlayerStaticAbility

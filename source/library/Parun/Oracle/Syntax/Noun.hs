@@ -31,6 +31,7 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
@@ -38,6 +39,7 @@ import qualified Parun.Types.NameChooser as NameChooser
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.Subtype as Subtype
@@ -160,7 +162,7 @@ coherent kind as ns qs =
         _ | isHeld f -> True
         Filter.HeldByBound Holder.Controller _ -> True
         Filter.Measures m -> Measures.measure m == Measure.ManaValue
-        Filter.Or _ -> hues f
+        Filter.Or _ -> hues f || Maybe.isJust (eitherHeld f)
         -- "Artifact and creature spells of the chosen color", as above.
         _ | isChosen f -> kind /= Permanent
         _ -> f == Filter.Or [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing]
@@ -382,7 +384,7 @@ isHeld f = case f of
 
 isQualifier :: Conjunct -> Bool
 isQualifier f = case f of
-  _ | isHeld f || hues f -> True
+  _ | isHeld f || hues f || Maybe.isJust (eitherHeld f) -> True
   Filter.HasKeyword _ -> True
   Filter.Not (Filter.HasKeyword _) -> True
   Filter.Not (Filter.Or fs) -> Oracle.Filter.historic fs
@@ -408,6 +410,7 @@ qualifiers kind number =
           Grammar.exactly " you control" (holder PlayerRelation.You)
             : Grammar.exactly " you don't control" (Filter.Not (holder PlayerRelation.You))
             : thatPlayers
+            : thatEither
             : Grammar.exactly " your team controls" (holder PlayerRelation.YourTeam)
             : Grammar.heard (Grammar.exactly " each opponent controls" (holder PlayerRelation.Opponent))
             : having (Set.member Scope.Player) (Grammar.exactly " the chosen player controls" (Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Chosen)))
@@ -463,6 +466,24 @@ title =
             pure (CardName.MkCardName whole, s, Text.drop n t),
           Grammar.render = \s name -> [(CardName.unwrap name, s)]
         }
+
+-- | " that player or that planeswalker's controller controls", of the player or
+-- planeswalker targeted last.
+thatEither :: Grammar.Grammar Scope.Scope Conjunct
+thatEither =
+  let words_ = " that player or that planeswalker's controller controls"
+      named s = Grammar.choice (foldMap (\slot -> [Grammar.exactly words_ (heldByEither slot)]) (Scope.struck s))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [words_], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s f -> Grammar.render (named s) s f}
+
+-- | Controlled by the player the slot holds, or by the controller of the
+-- planeswalker it does.
+heldByEither :: SlotName.SlotName -> Conjunct
+heldByEither slot = Filter.Or [Filter.HeldByBound Holder.Controller slot, Filter.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot]
+
+eitherHeld :: Conjunct -> Maybe SlotName.SlotName
+eitherHeld f = case f of
+  Filter.Or [Filter.HeldByBound Holder.Controller slot, _] | f == heldByEither slot -> Just slot
+  _ -> Nothing
 
 -- | Whether a conjunct asks for a quality the source chose (CR 607.2d).
 isChosen :: Conjunct -> Bool
