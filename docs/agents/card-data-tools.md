@@ -69,4 +69,9 @@ throughout. Rules only: the incidents behind them are in git history.
   reads as something the card's data does not say fails. Take that for a bug
   in the card first and in the grammar second. Where both are right, say why
   in `data/oracle-misread/<slug>.txt`, by hand; a file no longer needed fails
-  too.
+  too. A card read in full renders, or has such a file.
+
+- Text read in full must come back among the wordings written of what it says,
+  so words another says better are `Scope.rarely`, not left unwritten. A card
+  whose text does not has a marker in `data/oracle-reworded/`; `parun oracle`
+  syncs them and counts the cards read in full by how near their wording comes.

@@ -101,12 +101,6 @@
                         "type": "Search",
                         "value": {
                           "andOr": true,
-                          "descriptions": [
-                            {
-                              "type": "HasName",
-                              "value": "Nicol Bolas, the Deceiver"
-                            }
-                          ],
                           "destination": "RevealThenHand",
                           "filter": {
                             "type": "HasName",

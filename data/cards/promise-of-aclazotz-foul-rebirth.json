@@ -117,69 +117,37 @@
               {
                 "effects": [
                   {
-                    "type": "Sacrifice",
+                    "type": "PlayerSacrifices",
                     "value": {
-                      "permanents": "sacrificed",
-                      "ref": {
-                        "type": "ChosenPermanents",
-                        "value": {
-                          "filter": {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "HasCardType",
-                                "value": "Creature"
-                              },
-                              {
-                                "type": "Not",
-                                "value": {
-                                  "type": "HasSubtype",
-                                  "value": "Demon"
-                                }
-                              },
-                              {
-                                "type": "HeldBy",
-                                "value": {
-                                  "holder": "Controller",
-                                  "relation": "You"
-                                }
-                              }
-                            ]
+                      "filter": {
+                        "type": "And",
+                        "value": [
+                          {
+                            "type": "HasCardType",
+                            "value": "Creature"
+                          },
+                          {
+                            "type": "Not",
+                            "value": {
+                              "type": "HasSubtype",
+                              "value": "Demon"
+                            }
                           }
-                        }
+                        ]
                       },
-                      "sacrificer": "PermanentController"
+                      "players": {
+                        "type": "InSlot",
+                        "value": "you"
+                      },
+                      "quantity": {
+                        "type": "Literal",
+                        "value": 1
+                      }
                     }
                   }
                 ]
               },
               {
-                "condition": {
-                  "type": "Compares",
-                  "value": {
-                    "comparison": "AtLeast",
-                    "measured": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": []
-                        },
-                        "scope": {
-                          "type": "OverBound",
-                          "value": "sacrificed"
-                        }
-                      }
-                    },
-                    "threshold": {
-                      "type": "Literal",
-                      "value": 1
-                    }
-                  }
-                },
                 "effects": [
                   {
                     "type": "Create",
@@ -223,7 +191,13 @@
                       }
                     }
                   }
-                ]
+                ],
+                "ifTaken": {
+                  "type": "AnyTaken",
+                  "value": [
+                    0
+                  ]
+                }
               }
             ]
           }

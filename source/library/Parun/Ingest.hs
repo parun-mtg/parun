@@ -107,14 +107,31 @@ printed value = do
           }
   pure ((Oracle.Face.bare (CardName.MkCardName name) (Just text) cost (Set.fromList indicator) typeLine Nothing Nothing Map.empty) {Face.loyalty = loyal, Face.defense = defended, Face.vanguard = vanguard}, power, toughness)
 
--- | Each face a record prints ('printed'): those of its @faces@, a card of
--- more than one face (CR 723's preparation card), or the record's own.
-printedFaces :: Value.Value -> Either Text.Text [(Face.Face Card.Card, Maybe Text.Text, Maybe Text.Text)]
+-- | A record's layout and each face it prints ('printed'): those of its
+-- @faces@, or for a normal card the record's own.
+printedFaces :: Value.Value -> Either Text.Text (Layout.Layout, [(Face.Face Card.Card, Maybe Text.Text, Maybe Text.Text)])
 printedFaces value = do
   fields <- Common.asObject value
   case Common.optionalField "faces" fields of
-    Nothing -> fmap pure (printed value)
-    Just faces -> Common.asArray faces >>= traverse printed
+    Nothing -> fmap ((,) Layout.Normal . pure) (printed value)
+    Just listed -> do
+      faces <- Common.asArray listed >>= traverse printed
+      named <- Common.field "layout" fields >>= Common.asText
+      let has subtype = Foldable.any (\(face, _, _) -> Foldable.elem subtype (TypeLine.subtypes (Face.typeLine face))) faces
+      kind <- case Text.unpack named of
+        -- CR 709.5: a Room is a split card whose halves share a type line.
+        "split" -> Right (if has Subtype.Room then Layout.Room else Layout.Split)
+        -- CR 702.127a: aftermath is a keyword of an ordinary split card's half.
+        "aftermath" -> Right Layout.Split
+        "flip" -> Right Layout.Flip
+        -- CR 721.1: an omen card, which MTGJSON calls an adventure.
+        "adventure" -> Right (if has Subtype.Omen then Layout.Omen else Layout.Adventure)
+        "prepare" -> Right Layout.Preparation
+        "transform" -> Right Layout.Transforming
+        "modal_dfc" -> Right Layout.ModalDoubleFaced
+        "meld" -> fmap (Layout.Meld . CardName.MkCardName) (Common.field "meldsWith" fields >>= Common.asText)
+        _ -> Left (Text.pack "layout: " <> named)
+      pure (kind, faces)
 
 -- | Every face's Oracle text from the reduction's @texts@, keyed by card name
 -- (faces joined by " // ", as MTGJSON names a card) and face name; and, for a

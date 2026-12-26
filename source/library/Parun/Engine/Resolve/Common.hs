@@ -591,7 +591,7 @@ defineOnToken face modification =
 applyClauseEffects ::
   ObjectId.ObjectId ->
   ObjectId.ObjectId ->
-  (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) ->
+  (Maybe GameState.GameState -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) ->
   [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] ->
   Game.Type.Game ()
 applyClauseEffects resolving source applyOne =
@@ -607,7 +607,7 @@ applyClause ::
   Settle.Settle ->
   ObjectId.ObjectId ->
   ObjectId.ObjectId ->
-  (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) ->
+  (Maybe GameState.GameState -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) ->
   Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) ->
   Game.Type.Game ()
 applyClause settle resolving source applyOne clause =
@@ -615,7 +615,7 @@ applyClause settle resolving source applyOne clause =
    in if Clause.simultaneous clause
         then do
           board <- State.get
-          Event.simultaneously . Event.together $ Event.asPartOf board DestructionCause.ByEffect (run (\effect -> applyOne effect <* Event.noteDeparted))
+          Event.simultaneously . Event.together $ Event.asPartOf board DestructionCause.ByEffect (run (\began effect -> applyOne began effect <* Event.noteDeparted))
           -- A regression fence: no card tells Reins of Power's two control
           -- effects at two timestamps from one.
           State.modify' (asOneControlEffect board)
@@ -628,21 +628,30 @@ applyClause settle resolving source applyOne clause =
 -- instruction before it. Apart from the fold for CR 608.2e's loop
 -- (Parun.Engine.Resolve.Arms.Zones's forEach), which runs one action for
 -- every member before the next and so carries a `previous` per member.
+--
+-- CR 608.2h / 611.2c / 611.2d: a change joined to the one before it ("gains
+-- trample and gets +X/+0") is told the board the first of them began on, so
+-- what it reads is read once for the whole instruction. The scenarios
+-- fatal-frenzy-reads-its-x-before-the-trample-costs-a-petroglyphs-bonus and
+-- overwhelming-stampede-reads-its-x-before-the-trample-costs-a-petroglyphs-bonus
+-- prove it.
 applyClauseStep ::
   ObjectId.ObjectId ->
   ObjectId.ObjectId ->
-  (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) ->
+  (Maybe GameState.GameState -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) ->
   Maybe Asked ->
   Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) ->
   Game.Type.Game Asked
 applyClauseStep resolving source applyOne previous effect = do
   arms <- State.gets (armsReflexive resolving source effect)
-  let skipped = arms && maybe False (not . instructionDone) previous
   before <- State.get
-  Monad.unless skipped (applyOne effect)
+  let skipped = arms && maybe False (not . instructionDone) previous
+      change = changeOf effect
+      joined = previous >>= \asked -> if Maybe.isJust change && askedChange asked == change then Just (askedBegan asked) else Nothing
+  Monad.unless skipped (applyOne joined effect)
   after <- State.get
   let ahead = maybe False (\asked -> aheadOfNext asked && admitsNone asked) previous
-  pure (MkAsked (carriedOut [effect] before after) before after (ahead || choosesAnyNumber effect) (Children.choiceAhead effect))
+  pure (MkAsked (carriedOut [effect] before after) before after (ahead || choosesAnyNumber effect) (Children.choiceAhead effect) change (Maybe.isJust joined) (Maybe.fromMaybe before joined))
 
 -- One instruction of applyClauseEffects' fold, as the next one asks about it:
 -- whether it happened (`carriedOut`), the states it ran between, whether its choice -- or one written ahead of it
@@ -653,8 +662,27 @@ data Asked = MkAsked
     askedBefore :: GameState.GameState,
     askedAfter :: GameState.GameState,
     admitsNone :: Bool,
-    aheadOfNext :: Bool
+    aheadOfNext :: Bool,
+    askedChange :: Maybe (ObjectRef.ObjectRef, Duration.Duration),
+    -- Whether it is a change joined to the one before it, and the board the
+    -- first of them began on.
+    askedJoined :: Bool,
+    askedBegan :: GameState.GameState
   }
+
+-- A loop's pass began on one board for all its members, unless the change it
+-- made is joined to the pass before's.
+beganBy :: GameState.GameState -> Asked -> Asked
+beganBy board asked = if askedJoined asked then asked else asked {askedBegan = board}
+
+-- CR 611.2: what a change to objects is a change to, and for how long.
+-- Neighbours in a clause or a loop's body that agree on both are one
+-- instruction, one effect the DSL writes a part at a time, which is how
+-- Parun.Oracle.Effect.instructions words them.
+changeOf :: Effect.Effect card ability -> Maybe (ObjectRef.ObjectRef, Duration.Duration)
+changeOf effect = case effect of
+  Effect.ModifyTarget modify -> Just (ModifyTarget.ref modify, ModifyTarget.duration modify)
+  _ -> Nothing
 
 -- CR 603.12's "when you do", asked of the instruction before an arm.
 instructionDone :: Asked -> Bool
@@ -852,18 +880,23 @@ actionBoard :: ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game GameStat
 actionBoard resolving source = State.gets $ \live ->
   case Snapshots.enclosingEvent (GameState.snapshots live) of
     Nothing -> live
-    Just enclosing ->
-      let board = EnclosingEvent.board enclosing
-          under now was = was {Object.bindings = Object.bindings now}
-          -- The object as the board has it, under its live bindings; one the
-          -- board lacks, as it is live.
-          carried oid = maybe id (\now -> Map.insertWith (\_ was -> under now was) oid now) (Game.lookupObject oid live)
-       in board
-            { GameState.objects = carried source (carried resolving (GameState.objects board)),
-              GameState.detachedBindings = GameState.detachedBindings live,
-              GameState.scratch = GameState.scratch live,
-              GameState.snapshots = (GameState.snapshots board) {Snapshots.stackArchive = Snapshots.stackArchive (GameState.snapshots live)}
-            }
+    Just enclosing -> boardAsOf resolving source (EnclosingEvent.board enclosing) live
+
+-- `board`, an earlier one of this resolution, under what the resolution has
+-- bound since (`live`): what an action (actionBoard) or a joined change
+-- (applyClauseStep) reads.
+boardAsOf :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState -> GameState.GameState
+boardAsOf resolving source board live =
+  let under now was = was {Object.bindings = Object.bindings now}
+      -- The object as the board has it, under its live bindings; one the
+      -- board lacks, as it is live.
+      carried oid = maybe id (\now -> Map.insertWith (\_ was -> under now was) oid now) (Game.lookupObject oid live)
+   in board
+        { GameState.objects = carried source (carried resolving (GameState.objects board)),
+          GameState.detachedBindings = GameState.detachedBindings live,
+          GameState.scratch = GameState.scratch live,
+          GameState.snapshots = (GameState.snapshots board) {Snapshots.stackArchive = Snapshots.stackArchive (GameState.snapshots live)}
+        }
 
 -- CR 608.2e: a loop body cut into its actions, each the choices written ahead
 -- of it and the instruction that acts on them. A body ending on a choice has

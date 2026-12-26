@@ -49,19 +49,33 @@
               {
                 "clauses": [
                   {
+                    "effects": [
+                      {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "HasPlayerDesignation",
+                            "value": {
+                              "designation": "CitysBlessing",
+                              "player": {
+                                "type": "Relative",
+                                "value": "You"
+                              }
+                            }
+                          },
+                          "slot": "asked"
+                        }
+                      }
+                    ]
+                  },
+                  {
                     "condition": {
                       "type": "Compares",
                       "value": {
-                        "comparison": "AtMost",
+                        "comparison": "Exactly",
                         "measured": {
-                          "type": "HasPlayerDesignation",
-                          "value": {
-                            "designation": "CitysBlessing",
-                            "player": {
-                              "type": "Relative",
-                              "value": "You"
-                            }
-                          }
+                          "type": "InSlot",
+                          "value": "asked"
                         },
                         "threshold": {
                           "type": "Literal",
@@ -90,10 +104,6 @@
                                   "value": "Creature"
                                 },
                                 {
-                                  "type": "IsInZone",
-                                  "value": "Battlefield"
-                                },
-                                {
                                   "type": "HeldBy",
                                   "value": {
                                     "holder": "Controller",
@@ -102,8 +112,7 @@
                                 }
                               ]
                             }
-                          },
-                          "slot": "those"
+                          }
                         }
                       }
                     ]
@@ -114,14 +123,8 @@
                       "value": {
                         "comparison": "AtLeast",
                         "measured": {
-                          "type": "HasPlayerDesignation",
-                          "value": {
-                            "designation": "CitysBlessing",
-                            "player": {
-                              "type": "Relative",
-                              "value": "You"
-                            }
-                          }
+                          "type": "InSlot",
+                          "value": "asked"
                         },
                         "threshold": {
                           "type": "Literal",
@@ -150,10 +153,6 @@
                                   "value": "Creature"
                                 },
                                 {
-                                  "type": "IsInZone",
-                                  "value": "Battlefield"
-                                },
-                                {
                                   "type": "HeldBy",
                                   "value": {
                                     "holder": "Controller",
@@ -162,8 +161,7 @@
                                 }
                               ]
                             }
-                          },
-                          "slot": "those"
+                          }
                         }
                       }
                     ]

@@ -104,19 +104,6 @@
                 }
               },
               "second": {
-                "count": {
-                  "type": "Computed",
-                  "value": {
-                    "type": "Exactly",
-                    "value": {
-                      "type": "TimesPaid",
-                      "value": {
-                        "type": "Printed",
-                        "value": "Kicker"
-                      }
-                    }
-                  }
-                },
                 "filter": {
                   "type": "Not",
                   "value": {

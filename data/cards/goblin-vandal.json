@@ -44,6 +44,22 @@
                           },
                           "regenerability": "Regenerable"
                         }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
+                          "modification": {
+                            "type": "AssignCombatDamage",
+                            "value": "NoCombatDamage"
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
                       }
                     ],
                     "payGate": {
@@ -63,32 +79,6 @@
                         "type": "InSlot",
                         "value": "you"
                       }
-                    }
-                  },
-                  {
-                    "effects": [
-                      {
-                        "type": "ModifyTarget",
-                        "value": {
-                          "duration": {
-                            "type": "UntilEndOfTurn"
-                          },
-                          "modification": {
-                            "type": "AssignCombatDamage",
-                            "value": "NoCombatDamage"
-                          },
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "self"
-                          }
-                        }
-                      }
-                    ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
                     }
                   }
                 ],
