@@ -580,7 +580,7 @@ conjure settle resolving source controller legal chosen payload =
 
 -- | CR 303.4i / 301.5e: the hosts an entry rider's slot names, for
 -- Event.createTokens to judge: Nothing where the effect specified none, and
--- otherwise every object the slot names -- none for the rules' undefined object
+-- otherwise every host the slot names -- none for the rules' undefined object
 -- (Preston Garvey, Minuteman at zero targets), several for Dunbarrow
 -- Revivalist's "one of them", whose CR 608.2d choice among the legal hosts
 -- Event.createTokens makes once the token exists.
@@ -590,9 +590,12 @@ specifiedHosts resolving legal chosen entry = case EntryRiders.attachedTo entry 
   Just (EntryHost.Chosen {}) -> pure Nothing
   Just (EntryHost.Specified slot) -> Just <$> hostsNamed resolving legal chosen slot
 
--- | CR 303.4i: every object a slot names, as hosts.
+-- | CR 303.4i: every object or player a slot names, as hosts. Selenia, the
+-- Cursed Heart's scenario proves the player.
 hostsNamed :: ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SlotName.SlotName -> Game.Type.Game [Recipient.Recipient]
-hostsNamed resolving legal chosen slot = fmap Recipient.ToObject <$> Common.fromAmongMembers legal resolving chosen slot
+hostsNamed resolving legal chosen slot = do
+  objects <- Common.fromAmongMembers legal resolving chosen slot
+  pure (fmap Recipient.ToObject objects <> Common.playersIn slot legal)
 
 createCopy :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> CreateCopy.CreateCopy Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 createCopy settle resolving source controller legal chosen (CreateCopy.MkCreateCopy quantity original entry mSlot exceptions creator linked linkExiled) = do

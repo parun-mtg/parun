@@ -20,7 +20,7 @@ data ConjureEntry = MkConjureEntry
     -- every printing states the bare "attacking", which is that type\'s
     -- @Chosen@.
     attacking :: Bool,
-    -- | CR 303.4i / 301.5e: it enters attached to the object the slot names
+    -- | CR 303.4i / 301.5e: it enters attached to the object or player the slot names
     -- (Perforator Crocodile). A slot rather than an
     -- 'Parun.Types.EntryHost.EntryHost': no conjure describes a host to choose.
     attachedTo :: Maybe SlotName.SlotName
