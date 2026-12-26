@@ -4596,7 +4596,9 @@ neededLimit = 8
 -- The trigger's own event is scanned again (`eventTriggers`) against that
 -- board, with the event's snapshot re-read there (`resnapshot`), and must
 -- yield the same ability of the same source under the same controller, its CR
--- 603.4 "if" still holding.
+-- 603.4 "if" still holding. It is scanned under its own group, since a match on
+-- an amount of damage sums the group's logged events (CR 603.2c):
+-- Parun.RangeOfInfluenceSpec's lent Matoc, Lavamancer proves it.
 --
 -- Answers False -- the effects count -- wherever the question cannot be put: a
 -- delayed, reflexive or state trigger, which has no event scan to repeat, and
@@ -4638,7 +4640,7 @@ firesWithout gone pending gs =
               && interveningHolds without p
        in case resnapshot gs without (LoggedEvent.event logged) of
             Nothing -> False
-            Just event' -> Foldable.any same (eventTriggers [LoggedEvent.MkLoggedEvent (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) event'] without)
+            Just event' -> Foldable.any same (eventTriggers [logged {LoggedEvent.event = event'}] without)
     _ -> False
 
 -- CR 603.2: the abilities `event` would trigger were it to leave the game as

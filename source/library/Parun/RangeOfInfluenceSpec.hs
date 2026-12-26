@@ -44,8 +44,10 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Combat as Combat
+import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
+import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.LoopTally as LoopTally
 import qualified Parun.Engine.Projection as Projection
@@ -56,9 +58,12 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
+import qualified Parun.Types.DamageEvent as DamageEvent
+import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
@@ -68,6 +73,8 @@ import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.OptionalDecision as OptionalDecision
+import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
@@ -75,7 +82,10 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Result as Result
+import qualified Parun.Types.Settle as Settle
+import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.Timestamp as Timestamp
+import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
@@ -376,6 +386,42 @@ spec s registry =
           Spec.assertEqWith s "CR 801.16 with alice's Spore Tithe on frank's Hill Giant only dave is still playing" (Game.stillPlaying tithed) [S.dave]
           Spec.assertEqWith s "CR 801.16 with Sporemound beside frank's Hill Giant dave and erin are still playing" (Game.stillPlaying (loopedBeside withGiant S.alice S.bob (S.withRange 1))) [S.dave, erin]
           Spec.assertEqWith s "CR 104.4b at an unlimited range the game is a draw" (GameState.result (looped S.bob id)) (Just Result.Drawn)
+          -- The first board with carol's Matoc, Lavamancer, lent to bob by her
+          -- Assault Suit: it triggers on each 2 damage his Aether Flash deals,
+          -- an ability of bob's only through the Suit, so her neighbour dave
+          -- draws too. A Matoc of bob's own wearing the Suit triggers without it.
+          matoc <- S.printingOf s registry "Matoc, Lavamancer"
+          suit <- S.printingOf s registry "Assault Suit"
+          let suited owner _ gs =
+                let (matocId, g1) = S.addPermanent matoc owner gs
+                    (suitId, g2) = S.addPermanent suit S.carol g1
+                    upkeep = GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Beginning BeginningStep.Upkeep) S.bob)
+                    lending :: Prompt.Prompt r -> r
+                    lending p = case p of
+                      Prompt.ChooseOptional {} -> OptionalDecision.Exercises
+                      _ -> S.identityAnswer p
+                    during pid = Game.overTurn (\registers -> registers {TurnRegisters.activePlayer = pid})
+                    lent = S.runPure lending (during S.bob (S.withEvents [upkeep] (S.attach suitId matocId g2))) (Engine.settleForPriority >> Engine.priorityLoop)
+                 in -- The Suit's own trigger came before the loop, which loopBoard
+                    -- seeds as though half run.
+                    during (TurnRegisters.activePlayer (GameState.turn gs)) lent {GameState.loopInvolvement = Map.empty}
+              suitedBy owner = loopedBeside (suited owner) S.alice S.bob (S.withRange 1)
+          Spec.assertEqWith s "CR 801.16 with carol's Matoc lent to bob only erin is still playing" (Game.stillPlaying (suitedBy S.carol)) [erin]
+          Spec.assertEqWith s "CR 801.16 with bob's own Matoc in carol's Assault Suit dave and erin are still playing" (Game.stillPlaying (suitedBy S.bob)) [S.dave, erin]
+
+        -- CR 603.2c / 801.16: a trigger summing a batch is asked again over the
+        -- whole batch. Two Goblin Pikers deal alice's Innocent Bystander 2 each at
+        -- once. Asked of the entry point directly.
+        Spec.it s "CR 801.16 a trigger on 3 or more damage is asked again of the whole batch" $ do
+          bystander <- S.printingOf s registry "Innocent Bystander"
+          piker <- S.printingOf s registry "Goblin Piker"
+          let (bystanderId, g0) = S.addPermanent bystander S.alice S.fourPlayerGame
+              (first, g1) = S.addPermanent piker S.bob g0
+              (second, g2) = S.addPermanent piker S.bob g1
+              hit src = DamageEvent.MkDamageEvent src (Recipient.ToCreature bystanderId) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False
+              dealt = S.runPure S.identityAnswer g2 (Damage.applyDamage Settle.none [hit first, hit second])
+              triggers = filter (\p -> PendingTrigger.source p == TriggerSource.OfObject bystanderId) (Trigger.eventTriggers (Foldable.toList (TurnRegisters.events (GameState.turn dealt))) dealt)
+          Spec.assertEqWith s "it triggered once, and does again" (fmap (\p -> Trigger.firesWithout Set.empty p dealt) triggers) [True]
 
         -- CR 801.16's "involved in that loop", at the guard itself: carol's stamp
         -- predates the tally's getting halfway, which a loop's every cycle outlasts,
