@@ -2,15 +2,14 @@
 
 -- Cards moved out of graveyards and hands (CR 400.7): "return all creature cards
 -- from your graveyard to the battlefield tapped", "put a land card from your hand
--- onto the battlefield", "target player shuffles their graveyard into their
--- library".
+-- onto the battlefield", "each player returns all creature cards from their
+-- graveyard to the battlefield".
 module Parun.Oracle.Syntax.Return where
 
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor as Functor
-import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -29,7 +28,6 @@ import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
-import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryAttack as EntryAttack
 import qualified Parun.Types.EntryController as EntryController
@@ -38,7 +36,6 @@ import qualified Parun.Types.EntryHost as EntryHost
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
-import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
@@ -51,7 +48,6 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCardInGraveyard as RandomCardInGraveyard
-import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
@@ -293,8 +289,7 @@ move manner =
             Grammar.before "put " (from fromHand laid),
             Grammar.before "exile " (from (Grammar.choice [fromGraveyards, whole]) exiled),
             Grammar.exactly "exile all graveyards" Effect.ExileAllGraveyards,
-            Grammar.exactly "exile all cards from all graveyards" Effect.ExileAllGraveyards,
-            shuffled
+            Grammar.exactly "exile all cards from all graveyards" Effect.ExileAllGraveyards
           ]
       -- "You may put up to two" is a choice of how many.
       counted wanted = Grammar.admitting (const ((== wanted) . bounded)) moves
@@ -341,42 +336,6 @@ whole =
             Grammar.exactly "each opponent's graveyard" (everything (related PlayerRelation.Opponent))
           ]
    in taking Oracle.Filter.Plural False Nothing (Grammar.choice [graveyard, Grammar.before "all cards from " graveyard])
-
-shuffling :: Maybe PlayerRef.PlayerRef -> ObjectRef.ObjectRef -> Effect
-shuffling library r = Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = library, ShuffleIntoLibrary.ref = r, ShuffleIntoLibrary.slot = Nothing}
-
--- | "Shuffle it into its owner's library" (CR 701.24).
-shuffled :: Grammar Effect
-shuffled =
-  let taken e = case e of
-        Effect.ShuffleIntoLibrary x -> Just (ShuffleIntoLibrary.ref x)
-        _ -> Nothing
-      one = Reference.inSlot (Grammar.choice [Reference.source, Reference.pronoun "it", Reference.targetPermanent Oracle.Filter.Singular, Reference.targetCard PlayerRelation.AnyPlayer Oracle.Filter.Singular])
-   in Grammar.embed (shuffling Nothing) taken (Grammar.before "shuffle " (Grammar.after one " into its owner's library"))
-
--- | What a player shuffles into their library: "shuffles their hand and graveyard
--- into their library", after the verb and its space.
-shuffles :: Bool -> PlayerRef.PlayerRef -> Grammar Effect
-shuffles third who =
-  let your = if third then "their" else "your"
-      zones = case who of
-        PlayerRef.InSlot slot -> Just (ZoneScope.InSlot slot)
-        PlayerRef.Relative relation -> Just (related relation)
-        _ -> Nothing
-      named graveyards =
-        let pile = buried graveyards (Filter.And [])
-            hand = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = graveyards, EachCardInHiddenZone.filter = Nothing}
-            place = " from " <> your <> " graveyard"
-         in [ Grammar.exactly (your <> " graveyard") pile,
-              Grammar.exactly (your <> " hand and graveyard") (ObjectRef.AllOf (hand :| [pile])),
-              Grammar.exactly (your <> " hand") hand
-            ]
-              <> fmap (Reference.inSlot . Reference.targetCardIn graveyards Nothing place) numbers
-              <> fmap (all_ graveyards place) numbers
-   in Grammar.embed
-        (shuffling (Just who))
-        (\e -> case e of Effect.ShuffleIntoLibrary x -> Just (ShuffleIntoLibrary.ref x); _ -> Nothing)
-        (Grammar.after (Grammar.choice (foldMap named zones)) (" into " <> your <> " library"))
 
 -- | "Each player returns all creature cards from their graveyard to the
 -- battlefield", each card under its owner's control, who puts it there (CR
@@ -431,5 +390,4 @@ putting r =
    in case r of
         ObjectRef.EachCardInGraveyard e -> holders (EachCardInGraveyard.graveyards e)
         ObjectRef.ChosenCardInGraveyard c -> holders (ChosenCardInGraveyard.players c)
-        ObjectRef.ChosenCardInHand c -> [ChosenCardInHand.player c]
         _ -> []

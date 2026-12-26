@@ -1158,14 +1158,6 @@ change mood =
         Just (Modification.GainAbility _) -> True
         _ -> False
       saying wanted = Grammar.admitting (const ((== wanted) . Foldable.any quoting))
-      -- By an amount said at the sentence's end, the duration being said first or
-      -- last. Other changes are written with it last alone, for the wordings of
-      -- several together would be too many.
-      computed e = case fmap snd (modified e) of
-        Just (Modification.ModifyPowerToughness c) -> case ModifyPowerToughness.power c of
-          Quantity.Literal _ -> False
-          _ -> True
-        _ -> False
       -- One duration for all of it, which 'make' leaves at the end of the turn.
       dated es d = fmap (\e -> case e of Effect.ModifyTarget m -> Effect.ModifyTarget m {ModifyTarget.duration = d}; _ -> e) es
       undated es = do
@@ -1577,7 +1569,7 @@ action person who =
           (\e -> case e of Effect.Discard (Discard.These d) | ObjectRef.RandomCard c <- TheseDiscard.cards d -> Just (RandomCard.count c); _ -> Nothing)
           (Grammar.before (verb "discard" "discards") (Grammar.after plain " at random"))
       searches = searched person who
-      investigates, manifests, discovers, incubates, amasses, extra, buries, shuffles, wins :: Grammar Effect
+      investigates, manifests, discovers, incubates, amasses, extra, shuffles, wins :: Grammar Effect
       investigates = Grammar.exactly (unspaced "investigate" "investigates") (investigated who)
       unspaced base third = if person == Third then third else base
       manifests = Grammar.exactly (verb "manifest" "manifests" <> "dread") (Effect.ManifestDread ManifestDread.MkManifestDread {ManifestDread.player = who, ManifestDread.quantity = Quantity.Literal 1, ManifestDread.slot = Nothing})
@@ -1600,7 +1592,7 @@ action person who =
       -- CR 701.24a.
       shuffles = Grammar.choice [Grammar.exactly (unspaced "shuffle" "shuffles") (Effect.Shuffle who), Scope.rarely (Grammar.exactly (verb "shuffle" "shuffles" <> (if who == Reference.you then "your library" else "their library")) (Effect.Shuffle who))]
       wins = Grammar.exactly (verb "win" "wins" <> "the game") (Effect.WinGame who)
-      keyworded = [investigates, manifests, discovers, incubates, amasses, extra, buries, shuffles]
+      keyworded = [investigates, manifests, discovers, incubates, amasses, extra, shuffles]
       crowned, leading :: [Grammar Effect]
       -- Only one player can be the monarch (CR 726.3) or have the initiative (CR
       -- 727.3).
@@ -1608,8 +1600,6 @@ action person who =
         PlayerRef.InSlot slot -> [MonarchTarget.InSlot slot]
         _ -> Monad.guard (who == Reference.you) *> [MonarchTarget.TheController]
       leading = Monad.guard (who == Reference.you) *> [Grammar.exactly "take the initiative" (Effect.TakeTheInitiative InitiativeTarget.TheController)]
-      -- CR 701.24a.
-      buries = Grammar.before (verb "shuffle" "shuffles") (Return.shuffles (person == Third) who)
       gets = Grammar.before (verb "get" "gets") (Grammar.choice (fmap (tokened who) [minBound .. maxBound]))
       spoken = [gains, loses, draws, discards, mills, scries, surveils, forfeits, wins, randomly, searches, gets, takes] <> Hand.actions verb who <> keyworded <> crowned <> leading
       takes = Grammar.before (verb "gain" "gains" <> "control of ") (controlled who)
@@ -2031,12 +2021,10 @@ actor e = case e of
   Effect.Amass a -> [Amass.player a]
   Effect.TakeExtraTurn t -> [TakeExtraTurn.player t]
   Effect.Shuffle p -> [p]
-  Effect.ShuffleIntoLibrary x -> foldMap pure (ShuffleIntoLibrary.library x)
-  Effect.MoveToZone m -> Return.putting (MoveToZone.ref m)
   Effect.WinGame p -> [p]
   Effect.GainControl g -> [GainControl.to g]
   Effect.Reveal r | who@(_ : _) <- atop (Reveal.ref r) -> who
-  Effect.MoveToZone m | who@(_ : _) <- atop (MoveToZone.ref m) -> who
+  Effect.MoveToZone m | who@(_ : _) <- atop (MoveToZone.ref m) <> Return.putting (MoveToZone.ref m) -> who
   Effect.ShuffleIntoLibrary x -> Foldable.toList (ShuffleIntoLibrary.library x)
   Effect.Cloak x -> [Cloak.player x]
   _ -> Hand.actor e
@@ -2692,9 +2680,9 @@ clauses =
             -- A line of a table is printed as one.
             next (Grammar.choice [apart ".\n", Scope.rarely (apart ". ")]) (from place (Just u) True),
             -- "Scry 3, then you may reveal the top card of your library".
-            Scope.rarely (next (apart ", then ") (Grammar.ahead "you may " (from place (Just u) False))),
-            -- "Mill three cards, then you may return ..."
-            Grammar.partial (Just . snd) (\cs -> Monad.guard (afterBare && not (Foldable.null cs)) *> Just ((), cs)) (Grammar.both (apart ", then ") (Grammar.admitting (const (Foldable.any voluntary . take 1)) (from place True)))
+            if bare u
+              then next (apart ", then ") (Grammar.admitting (const (Foldable.any voluntary . take 1)) (from place (Just u) False))
+              else Scope.rarely (next (apart ", then ") (Grammar.ahead "you may " (from place (Just u) False)))
           ]
       next joint rest = Grammar.partial (Just . snd) (\cs -> Monad.guard (not (Foldable.null cs)) *> Just ((), cs)) (Grammar.both joint rest)
    in harming (from 0 Nothing False)

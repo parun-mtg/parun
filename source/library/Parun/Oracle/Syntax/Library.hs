@@ -18,6 +18,7 @@ import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Syntax.Return as Return
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.BoundReading as BoundReading
@@ -44,7 +45,6 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
-import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
@@ -90,17 +90,17 @@ shuffles who =
       own scope =
         let graveyard f = ObjectRef.EachCardInGraveyard EachCardInGraveyard.MkEachCardInGraveyard {EachCardInGraveyard.graveyards = scope, EachCardInGraveyard.filter = f}
             everything = graveyard (Filter.And [])
-            described = Grammar.embed graveyard (\r -> case r of ObjectRef.EachCardInGraveyard e -> Just (EachCardInGraveyard.filter e); _ -> Nothing) (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))
          in [ into Nothing $
                 Grammar.choice
                   [ Grammar.exactly (their who "graveyard") everything,
+                    Grammar.exactly (their who "hand") (handOf scope),
                     Grammar.exactly (their who "hand and graveyard") (ObjectRef.AllOf (handOf scope :| [everything]))
                   ],
               -- What is counted after: "then draw that many cards".
               counting who movedSlot . into (Just movedSlot) $
                 Grammar.choice
                   [ Grammar.exactly ("the cards from " <> their who "hand") (handOf scope),
-                    Grammar.before "all " (Grammar.after described (" from " <> their who "graveyard"))
+                    Grammar.choice (fmap (Return.all_ scope (" from " <> their who "graveyard")) numbers)
                   ]
             ]
       targeted = case who of
@@ -193,7 +193,7 @@ returned =
   let object = Reference.inSlot (Grammar.choice [Reference.source, Reference.pronoun "it", Reference.targetPermanent Oracle.Filter.Singular])
    in Reference.noting owned . Reference.forgetting $
         Grammar.choice
-          [ intoOwners (Grammar.before "shuffle " (Grammar.after object " into its owner's library")),
+          [ intoOwners (Grammar.before "shuffle " (Grammar.after (Grammar.choice [object, Reference.inSlot (Reference.targetCard PlayerRelation.AnyPlayer Oracle.Filter.Singular)]) " into its owner's library")),
             beneath (Grammar.both (Grammar.before "put " (Grammar.after object " into its owner's library ")) nth)
           ]
 
