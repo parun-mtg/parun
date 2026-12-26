@@ -293,14 +293,17 @@ choose offered =
       ending :: String -> Grammar ()
       ending those =
         let said (joint, who) = Grammar.word (joint <> who <> " " <> (if who == "they" then "discard " else "discards ") <> those)
-         in Grammar.choice (fmap said [(". ", "that player"), (", then ", "that player")] <> fmap (Grammar.heard . said) [(joint, who) | joint <- [". ", ", then ", " and "], who <- ["that player", "they", "the player"], (joint == " and ") || who /= "that player"])
+         in Grammar.choice (fmap said [(". ", "that player"), (", then ", "that player")] <> fmap (Grammar.heard . said) (do joint <- [". ", ", then ", " and "]; who <- ["that player", "they", "the player"]; Monad.guard (joint == " and " || who /= "that player"); pure (joint, who)))
       -- Exiling it is yours to do or that player's, which is the same.
       exiling = fmap (<> "exile that card") [". ", " and ", ", then "] <> [". that player exiles that card"]
       done make match g joints = Grammar.embed make match (Grammar.partial (Just . fst) (\a -> Just (a, ())) (Grammar.both g joints))
       taking h =
         let slot = Scope.shownIn h
             one = oneOf h
-            opened = if offered then Grammar.word "choose " else if Scope.lookedAt h then Grammar.choice [Grammar.word "choose ", Grammar.heard (Grammar.word "you choose ")] else Grammar.choice [Grammar.word "you choose ", Grammar.heard (Grammar.word "choose ")]
+            opened
+              | offered = Grammar.word "choose "
+              | Scope.lookedAt h = Grammar.choice [Grammar.word "choose ", Grammar.heard (Grammar.word "you choose ")]
+              | otherwise = Grammar.choice [Grammar.word "you choose ", Grammar.heard (Grammar.word "choose ")]
          in Grammar.partial (Just . snd) (\e -> Just ((), e)) . Grammar.both opened $
               Grammar.choice
                 [ done (discarding Nothing . among slot) (discarded Monad.>=> found slot) one (ending "that card"),
@@ -437,6 +440,6 @@ namesake =
       named s = Grammar.choice (fmap (\noun -> Reference.pronoun ("that " <> Text.unpack noun)) (nouns s))
       g = Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s slot -> Grammar.render (named s) s slot}
    in Grammar.embed
-        (\slot -> Filter.Shares Trait.Name (Anchor.Bound Nothing slot))
+        (Filter.Shares Trait.Name . Anchor.Bound Nothing)
         (\f -> case f of Filter.Shares _ (Anchor.Bound _ slot) -> Just slot; _ -> Nothing)
         g
