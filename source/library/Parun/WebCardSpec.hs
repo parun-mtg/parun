@@ -53,7 +53,7 @@ spec s registry = Spec.describe s "WebCard" $ do
         o <- maybe (Spec.assertFailure s (name <> ": not in view")) pure (Wording.recalled view oid)
         sides <- either (Spec.assertFailure s . show) pure (Web.Card.sidesOf Printed.MkComing lookUp o)
         let reading = Web.Card.MkReading oid sides pinned choice
-        pure (reading, Web.Card.sheet Wording.unnamed Map.empty view o reading [] Just Nothing)
+        pure (reading, Web.Card.sheet Wording.unnamed Map.empty view (Just o) reading [] Just Nothing)
       still _ = id
       -- What the sheet says in a view, a list a side.
       textsIn view = Maybe.mapMaybe (Side.textIn view) . Web.Card.sides
@@ -128,5 +128,5 @@ spec s registry = Spec.describe s "WebCard" $ do
 
   Spec.it s "CR 114.3 an object with no Oracle text has no control, whatever was picked" $ do
     let reading = Web.Card.MkReading (ObjectId.MkObjectId 5) (Web.Card.unprinted [Text.pack "Flying"]) True (Just Side.MkOracle)
-        html = Web.Card.sheet Wording.unnamed Map.empty PlayerViewSpec.testView ObjectViewSpec.hidden reading [] Just Nothing
+        html = Web.Card.sheet Wording.unnamed Map.empty PlayerViewSpec.testView (Just ObjectViewSpec.hidden) reading [] Just Nothing
     Spec.assertBool s (has "<p>Flying</p>" html && not (has "aria-pressed" html)) "its text alone"

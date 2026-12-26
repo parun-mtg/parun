@@ -2378,6 +2378,8 @@ library
     Parun.Codec.VentureMarkerEnteredSpec
     Parun.Codec.ViewIs
     Parun.Codec.ViewIsSpec
+    Parun.Codec.Viewpoint
+    Parun.Codec.ViewpointSpec
     Parun.Codec.Vote
     Parun.Codec.VoteChoices
     Parun.Codec.Voted

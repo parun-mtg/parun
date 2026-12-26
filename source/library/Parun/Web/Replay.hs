@@ -215,7 +215,7 @@ data Frame = MkFrame
     question :: Maybe Request.Request,
     -- | Why the run stopped short of this position.
     failure :: Maybe Text.Text,
-    reading :: Maybe Card.Reading,
+    reading :: Maybe (Card.Reading ObjectId.ObjectId),
     -- | The Oracle text of each object the seat sees (Card.written).
     written :: Map.Map ObjectId.ObjectId [Text.Text],
     -- | The key of the game finished here replayed (History.key), to
@@ -509,11 +509,11 @@ thirdPerson phrase =
    in conjugated <> rest
 
 -- | The sheet of a card read.
-sheet :: Naming.Naming -> Frame -> Card.Reading -> Maybe (Html.Html Event)
+sheet :: Naming.Naming -> Frame -> Card.Reading ObjectId.ObjectId -> Maybe (Html.Html Event)
 sheet naming frame r = do
   b <- board frame
   o <- Wording.recalled b (Card.object r)
-  pure (Card.sheet naming (written frame) b o r [] (MkTable . Web.Question.MkSwitch) (MkTable Web.Question.MkClose))
+  pure (Card.sheet naming (written frame) b (Just o) r [] (MkTable . Web.Question.MkSwitch) (MkTable Web.Question.MkClose))
 
 -- | The replays screen, laid out as the Decks screen is: its heading, the
 -- games finished here and the scenarios as tabs, then the list shown.

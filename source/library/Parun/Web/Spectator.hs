@@ -7,6 +7,7 @@
 -- host says.
 module Parun.Web.Spectator where
 
+import qualified Control.Exception as Exception
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -14,12 +15,16 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
+import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Play.Wording as Wording
+import qualified Parun.Types.Card as Card.Type
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.SeatView as SeatView
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.Board as Board
 import qualified Parun.Web.Card as Card
 import qualified Parun.Web.Change as Change
@@ -28,7 +33,10 @@ import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Icon as Icon
+import qualified Parun.Web.Link as Link
+import qualified Parun.Web.Printed as Printed
 import qualified Parun.Web.Question as Web.Question
+import qualified Parun.Web.Seat as Seat
 
 data Spectator = MkSpectator
   { -- | What the page calls each seat (Web.Name.naming).
@@ -46,19 +54,37 @@ data Spectator = MkSpectator
     -- chosen, since the board's first changes with the turn.
     footed :: Maybe PlayerId.PlayerId,
     -- | The card read.
-    reading :: Maybe Card.Reading
+    reading :: Maybe Reading,
+    -- | What the host shows this page (Link.levels), as the host says.
+    level :: Viewpoint.Viewpoint
   }
+
+-- | A card read: one of a library, by its name alone, or an object.
+type Reading = Card.Reading (Either CardName.CardName ObjectId.ObjectId)
 
 data Event
   = -- | Puts this seat at the foot of the table.
     MkFoot PlayerId.PlayerId
+  | -- | Reads the card of this name, listed in a library.
+    MkNamed CardName.CardName
   | -- | Something tapped on the table, its sheet or the menu.
     MkTable Web.Question.Event
   deriving (Eq, Show)
 
--- | A game about to be watched, having `seen'` this much of it.
-new :: Naming.Naming -> Ending.Seen -> Spectator
-new called seen' = MkSpectator called Nothing 0 Nothing seen' Clock.none Nothing Nothing
+-- | A game about to be watched, shown at `level'`, having `seen'` this much
+-- of it.
+new :: Naming.Naming -> Viewpoint.Viewpoint -> Ending.Seen -> Spectator
+new called level' seen' = MkSpectator called Nothing 0 Nothing seen' Clock.none Nothing Nothing level'
+
+-- | The text of a card the table shows, `pinned` if tapped rather than
+-- previewed (Seat.readingIn), or of one a library or a supplementary deck
+-- lists; Nothing where the table shows neither.
+readingOf :: Printed.Texts -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Type.Card)) -> PlayerView.PlayerView -> Either CardName.CardName ObjectId.ObjectId -> Bool -> Maybe Reading
+readingOf texts lookUp shown card pinned = case card of
+  Right object -> (\r -> r {Card.object = card}) <$> Seat.readingIn texts lookUp shown object pinned
+  Left name ->
+    let listed s = Foldable.elem name (SeatView.libraryNames s <> Foldable.concat (SeatView.sideDeckNames s))
+     in Card.MkReading card (either (Card.unprinted . pure . Text.pack . Exception.displayException) id (Card.namedSides lookUp name)) pinned Nothing <$ Monad.guard (Foldable.any listed (PlayerView.seats shown))
 
 -- | The game come to `seat`'s decision, the table as the host shows it then,
 -- at this depth, with these clocks, its new entries logged.
@@ -81,16 +107,16 @@ noted change state = state {seen = Ending.note change Nothing (seen state)}
 table :: Spectator -> Maybe PlayerView.PlayerView
 table state = fmap (maybe id Board.turned (footed state)) (board state)
 
--- | The state after an event, `readingOf` giving the text of a card the
--- table shows, `pinned` if tapped rather than previewed.
-update :: (PlayerView.PlayerView -> ObjectId.ObjectId -> Bool -> Maybe Card.Reading) -> Event -> Spectator -> Spectator
-update readingOf event state =
-  let open object pinned = state {reading = Foldable.asum [board state >>= \shown -> readingOf shown object pinned, reading state]}
+-- | The state after an event, `read'` giving a card's text ('readingOf').
+update :: (PlayerView.PlayerView -> Either CardName.CardName ObjectId.ObjectId -> Bool -> Maybe Reading) -> Event -> Spectator -> Spectator
+update read' event state =
+  let open card pinned = state {reading = Foldable.asum [board state >>= \shown -> read' shown card pinned, reading state]}
       pinnedOpen = maybe False Card.pinned (reading state)
    in case event of
         MkFoot seat -> state {footed = Just seat}
-        MkTable (Web.Question.MkRead object) -> open object True
-        MkTable (Web.Question.MkPeek object) | not pinnedOpen -> open object False
+        MkNamed card -> open (Left card) True
+        MkTable (Web.Question.MkRead object) -> open (Right object) True
+        MkTable (Web.Question.MkPeek object) | not pinnedOpen -> open (Right object) False
         MkTable Web.Question.MkUnpeek | not pinnedOpen -> state {reading = Nothing}
         MkTable (Web.Question.MkSwitch v) -> state {reading = fmap (\r -> r {Card.choice = Just v}) (reading state)}
         MkTable Web.Question.MkClose -> state {reading = Nothing}
@@ -98,31 +124,32 @@ update readingOf event state =
 
 -- | The card read as the table now shows it, in the view picked, or none
 -- once the table no longer shows it.
-reread :: (PlayerView.PlayerView -> ObjectId.ObjectId -> Bool -> Maybe Card.Reading) -> Spectator -> Spectator
-reread readingOf state =
+reread :: (PlayerView.PlayerView -> Either CardName.CardName ObjectId.ObjectId -> Bool -> Maybe Reading) -> Spectator -> Spectator
+reread read' state =
   state
     { reading = do
         r <- reading state
         shown <- board state
-        again <- readingOf shown (Card.object r) (Card.pinned r)
+        again <- read' shown (Card.object r) (Card.pinned r)
         pure again {Card.choice = Card.choice r}
     }
 
 -- | The page: the turn bar, whose menu leaves for the home screen and never
 -- concedes; the table and the foot seat's hand, opening sheets only, each
 -- spell's text as `texts` holds it (Card.written); and beside them what the
--- game waits on, the seat to put at the foot, the card read and the log.
+-- game waits on, what the host shows this page, the seat to put at the foot,
+-- the card read and the log.
 view :: Map.Map ObjectId.ObjectId [Text.Text] -> [Clock.Face] -> Spectator -> Html.Html Event
 view texts faces state =
   let naming = names state
       shown = table state
-      marks = Web.Question.readOnly MkTable
-      linked = case (shown, reading state) of
-        (Just b, Just r) -> Board.linking b (Card.object r) marks
+      marks = (Web.Question.readOnly MkTable) {Board.named = Just . MkNamed}
+      linked = case (shown, reading state >>= either (const Nothing) Just . Card.object) of
+        (Just b, Just object) -> Board.linking b object marks
         _ -> marks
       sheet r = do
         b <- shown
-        o <- Wording.recalled b (Card.object r)
+        o <- either (const (Just Nothing)) (fmap Just . Wording.recalled b) (Card.object r)
         pure (Card.sheet naming texts b o r [] (MkTable . Web.Question.MkSwitch) (MkTable Web.Question.MkClose))
       seats = List.sort (foldMap (fmap SeatView.player . PlayerView.seats) shown)
       status = maybe "The game is starting\x2026" (Web.Question.waitingOn naming . List.singleton) (deciding state)
@@ -134,6 +161,7 @@ view texts faces state =
             (Text.pack "Watching")
             ( foldMap (pure . Web.Question.eyebrow naming) shown
                 <> [Element.el "p" ["waiting"] [] [Icon.loading ["small"], Element.string status]]
+                <> [Element.el "p" ["level-seen"] [] [Element.string "You see: ", Element.el "strong" [] [] [Element.text (Link.levelName (level state))], Element.string ". ", Element.el "span" ["muted"] [] [Element.text (Link.levelNote (level state))]]]
                 <> ( Monad.guard (Foldable.length seats > 1)
                        *> [ Element.el "p" ["subhead"] [] [Element.string "Seat at the foot of the table"],
                             Board.seatPicker "Seat at the foot of the table" MkFoot (shown >>= Board.foot) (fmap (\pid -> (pid, Wording.player naming pid)) seats)

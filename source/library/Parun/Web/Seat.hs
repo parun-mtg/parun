@@ -132,12 +132,12 @@ seatNamed :: PlayerId.PlayerId -> Seat -> Bool
 seatNamed seat state = handed state || (Set.size (yours state) > 1 && Set.member seat (yours state))
 
 -- | Card `object`'s text as the request's board shows it ('readingIn').
-readingOf :: Printed.Texts -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Request.Request -> ObjectId.ObjectId -> Bool -> Maybe Web.Card.Reading
+readingOf :: Printed.Texts -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Request.Request -> ObjectId.ObjectId -> Bool -> Maybe (Web.Card.Reading ObjectId.ObjectId)
 readingOf texts lookUp request object pinned = Request.view request >>= \shown -> readingIn texts lookUp shown object pinned
 
 -- | Card `object`'s text as this board shows it, `pinned` if tapped rather
 -- than previewed, its printed text among `texts`.
-readingIn :: Printed.Texts -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> PlayerView.PlayerView -> ObjectId.ObjectId -> Bool -> Maybe Web.Card.Reading
+readingIn :: Printed.Texts -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> PlayerView.PlayerView -> ObjectId.ObjectId -> Bool -> Maybe (Web.Card.Reading ObjectId.ObjectId)
 readingIn texts lookUp shown object pinned = do
   o <- Wording.recalled shown object
   pure (Web.Card.MkReading object (either (Web.Card.unprinted . pure . Text.pack . Exception.displayException) id (Web.Card.sidesOf texts lookUp o)) pinned Nothing)
@@ -145,7 +145,7 @@ readingIn texts lookUp shown object pinned = do
 -- | The card the screen last drawn read, as `request`'s board shows it,
 -- while that board still shows it (Web.Question.replaced), in the view its
 -- reader picked.
-readOn :: Printed.Texts -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Request.Request -> Seat -> Maybe Web.Card.Reading
+readOn :: Printed.Texts -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Request.Request -> Seat -> Maybe (Web.Card.Reading ObjectId.ObjectId)
 readOn texts lookUp request state = do
   (old, screen) <- onScreen state
   r <- Web.Question.reading (Web.Question.replaced old request screen)
@@ -153,7 +153,7 @@ readOn texts lookUp request state = do
 
 -- | The page's state with the screen last drawn reading `r` instead, or
 -- with only that drawn where none was.
-reread :: Maybe Web.Card.Reading -> Seat -> Seat
+reread :: Maybe (Web.Card.Reading ObjectId.ObjectId) -> Seat -> Seat
 reread r state = state {onScreen = Just (fmap (\screen -> screen {Web.Question.reading = r}) (Maybe.fromMaybe (Nothing, Web.Question.blank) (onScreen state)))}
 
 -- | The page's state with the card the screen last drawn reads shown in this

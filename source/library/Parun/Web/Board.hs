@@ -51,7 +51,10 @@ import qualified Parun.Web.Mana as Web.Mana
 data Marks msg = MkMarks
   { object :: ObjectView.ObjectView -> Card.Cue msg,
     -- | A seat that may be tapped (as a target, say), and how.
-    seat :: PlayerId.PlayerId -> Maybe (Card.Cue msg)
+    seat :: PlayerId.PlayerId -> Maybe (Card.Cue msg),
+    -- | What tapping a card shown by its name alone, a library's
+    -- (SeatView.libraryNames), sends, if anything.
+    named :: CardName.CardName -> Maybe msg
   }
 
 -- | The marks with every object linked to `oid` either way (Card.linkedTo)
@@ -361,7 +364,7 @@ seatHead naming marks board own s =
       zoneChip z = chipWith (Card.traffic board pid z) "zone" . iconLabel (Icon.zoneIcon z)
       -- A public zone's pile, newest first.
       zonePile z title = pile naming marks board [] (Card.traffic board pid z) (Icon.zoneIcon z) title . reverse
-      named k = fmap ((,) (Text.pack k))
+      keyedBy k = fmap ((,) (Text.pack k))
       counterWord = Text.unpack . Oracle.Cost.playerCounterWord
       -- CR 903.10a: the combat damage each commander has dealt the seat, in
       -- one quiet chip by the most any one has dealt, opening to each by its
@@ -454,15 +457,16 @@ seatHead naming marks board own s =
               "div"
               ["counts"]
               []
-              ( named "holding" holding
-                  <> named "commander-damage" commanderDamage
-                  <> named "hand" (if own || SeatView.handSize s == 0 then [zoneChip Zone.Hand "Hand" (show (SeatView.handSize s)) "Cards in hand"] else [handPile naming marks board s])
-                  <> named "library" [zoneChip Zone.Library "Library" (show (SeatView.librarySize s)) "Cards in library"]
-                  <> named "graveyard" (zonePile Zone.Graveyard "Graveyard" (SeatView.graveyard s))
-                  <> named "exile" (zonePile Zone.Exile "Exile" (SeatView.exile s))
-                  <> named "ante" (zonePile Zone.Ante "Ante" (SeatView.ante s))
-                  <> named "phased" (pile naming marks board ["phased"] [] (Just Icon.MkPhasedOut) "Phased out" (phasedOut board pid))
-                  <> named "designation" designations
+              ( keyedBy "holding" holding
+                  <> keyedBy "commander-damage" commanderDamage
+                  <> keyedBy "hand" (if own || SeatView.handSize s == 0 then [zoneChip Zone.Hand "Hand" (show (SeatView.handSize s)) "Cards in hand"] else [handPile naming marks board s])
+                  <> keyedBy "library" (if Foldable.null (SeatView.libraryNames s) then [zoneChip Zone.Library "Library" (show (SeatView.librarySize s)) "Cards in library"] else [namesPile marks (Card.traffic board pid Zone.Library) (Icon.zoneIcon Zone.Library) "Library" (SeatView.libraryNames s)])
+                  <> fmap (\(deck, cards) -> let title = capitalized (Text.unpack (Wording.sideDeck deck)) in (Text.pack title, namesPile marks [] Nothing title cards)) (filter (not . Foldable.null . snd) (Map.toList (SeatView.sideDeckNames s)))
+                  <> keyedBy "graveyard" (zonePile Zone.Graveyard "Graveyard" (SeatView.graveyard s))
+                  <> keyedBy "exile" (zonePile Zone.Exile "Exile" (SeatView.exile s))
+                  <> keyedBy "ante" (zonePile Zone.Ante "Ante" (SeatView.ante s))
+                  <> keyedBy "phased" (pile naming marks board ["phased"] [] (Just Icon.MkPhasedOut) "Phased out" (phasedOut board pid))
+                  <> keyedBy "designation" designations
               )
           ]
           <> ( do
@@ -521,6 +525,27 @@ opening classes held summaryAttributes summary cards =
       Element.keyed "div" ["pile-cards"] [] cards
     ]
 
+-- | A face-down pile a spectator is shown whole, a chip by its name and
+-- count opening to its cards' names, top first, each opening its card
+-- ('named'). Keyed from the bottom, so a card drawn leaves the rest as they were.
+namesPile :: Marks msg -> [Attribute.Attribute msg] -> Maybe Icon.Icon -> String -> [CardName.CardName] -> Html.Html msg
+namesPile marks summaryAttributes glyph title cards =
+  let size = Foldable.length cards
+      line (n, card) =
+        ( Text.pack (show (size - n)),
+          Element.el
+            "button"
+            ["named-card"]
+            ([Element.attr "type" (Text.pack "button")] <> foldMap (\msg -> [Element.on "click" msg]) (named marks card))
+            [Element.el "span" ["k"] [] [Element.string (show n)], Element.text (CardName.unwrap card)]
+        )
+   in opening
+        ["names"]
+        False
+        ([Element.attr "title" (Text.pack (title <> ", top first")), Element.attr "aria-label" (Text.pack (title <> ", " <> show size <> (if size == 1 then " card" else " cards") <> ", top first"))] <> summaryAttributes)
+        [Element.el "span" ["k"] [] (iconLabel glyph title), Element.string (show size)]
+        (fmap line (zip [1 ..] cards))
+
 -- | CR 406.4: the cards in no face-down exiled pile, then each pile's under a
 -- heading, by its number and how many of its cards are here.
 piledTiles :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> [ObjectView.ObjectView] -> [(Text.Text, Html.Html msg)]
@@ -540,7 +565,8 @@ keyedTiles naming marks board = fmap (\o -> (key o, Card.tile naming board (obje
 -- | Another seat's hand, a chip by its count, how many of its cards the viewer
 -- sees (CR 402.3, 701.20a) and how many it saw earlier (SeatView.knownHand),
 -- opening to those and a back for each of the rest; held open while the prompt
--- offers one seen now.
+-- offers one seen now, or where a view of no seat's shows it whole and only
+-- two players are left, whose hands both fit beside the battlefields.
 handPile :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> SeatView.SeatView -> Html.Html msg
 handPile naming marks board s =
   let size = SeatView.handSize s
@@ -551,12 +577,13 @@ handPile naming marks board s =
         let cue = object marks o
          in cue {Card.marks = ["reads", Card.remembered], Card.tap = maybe (Card.tap cue) (\(_, _, open) -> open) (Card.peek cue), Card.proposed = []}
       hidden = Natural.minusSaturating size (seen + recalled)
+      duel = Foldable.length (filter ((== Status.Playing) . SeatView.status) (PlayerView.seats board)) == 2
       cards n = if n == 1 then "card" else "cards"
       said = "Hand, " <> show size <> " " <> cards size <> (if seen == 0 then "" else ", " <> show seen <> " seen") <> (if recalled == 0 then "" else ", " <> show recalled <> " seen earlier")
       icon glyph = Element.el "span" ["k"] [] [Icon.icon [] glyph]
    in opening
         []
-        (Foldable.any (Card.picking . object marks) (SeatView.hand s))
+        (Foldable.any (Card.picking . object marks) (SeatView.hand s) || (Maybe.isNothing (PlayerView.viewer board) && hidden == 0 && duel))
         ([Element.attr "title" (Text.pack "Cards in hand"), Element.attr "aria-label" (Text.pack said)] <> Card.traffic board (SeatView.player s) Zone.Hand)
         ([icon Icon.MkHand, Element.string (show size)] <> (Monad.guard (seen > 0) *> [icon Icon.MkSeen, Element.string (show seen)]) <> (Monad.guard (recalled > 0) *> [Element.el "span" [Card.remembered] [] [icon Icon.MkSeen, Element.string (show recalled)]]))
         ( keyedTiles naming marks board (Wording.handOrder board (SeatView.hand s))

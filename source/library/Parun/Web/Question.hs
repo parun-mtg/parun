@@ -432,7 +432,7 @@ oneTap shown offer sources =
 -- so far, the card the seat is reading, and the game log.
 data Screen = MkScreen
   { selected :: Set.Set (Natural.Type.Natural, Natural.Type.Natural),
-    reading :: Maybe Card.Reading,
+    reading :: Maybe (Card.Reading ObjectId.ObjectId),
     -- | Everything the seat has seen happen, oldest first.
     logged :: Seq.Seq Log.Entry,
     -- | How many of the newest entries arrived since the seat last decided.
@@ -561,7 +561,7 @@ watching naming facing deciding conceded request screen = do
           | Just (PlayerView.active b) /= PlayerView.viewer b -> Text.unpack (Wording.player naming (PlayerView.active b)) <> " is taking their turn\x2026"
         _ -> "Moving on\x2026"
       shown = request {Request.view = fmap (\b -> b {PlayerView.priority = Nothing}) (Request.view request), Request.question = (Request.question request) {Question.offer = R.Null}}
-  pure . table naming shown screen (autoPass (level screen)) (barControls (if conceded || left then Nothing else Just MkConcede)) (Board.MkMarks (reader [] . ObjectView.object) (const Nothing)) $
+  pure . table naming shown screen (autoPass (level screen)) (barControls (if conceded || left then Nothing else Just MkConcede)) (Board.MkMarks (reader [] . ObjectView.object) (const Nothing) (const Nothing)) $
     foldMap (pure . eyebrow naming) (Request.view request) <> changed naming screen <> [Element.el "p" ["waiting"] [] [Icon.loading ["small"], Element.string status]]
 
 -- | What the game waits on while these seats decide, or the other
@@ -607,7 +607,7 @@ barControls concede = [Bar.settingsButton Icon.MkMenu "Menu" (Just MkHome) conce
 
 -- | Every tile opens its sheet, by this event, and no seat may be tapped.
 readOnly :: (Event -> msg) -> Board.Marks msg
-readOnly event = Board.MkMarks (\o -> Card.MkCue [] (event (MkRead (ObjectView.object o))) Nothing []) (const Nothing)
+readOnly event = Board.MkMarks (\o -> Card.MkCue [] (event (MkRead (ObjectView.object o))) Nothing []) (const Nothing) (const Nothing)
 
 -- | The links a log entry's names make: to the sheet of each object the
 -- view shows.
@@ -638,7 +638,7 @@ table naming request screen passing controls given prompt =
 -- which on a phone opens over the table instead (style.css); and the log.
 -- Then, beside the column, the card previewed, which floats by the pointer
 -- (page.js's placePeek) and leaves the column as it was.
-side :: Text.Text -> [Html.Html msg] -> Maybe Card.Reading -> (Card.Reading -> Maybe (Html.Html msg)) -> [Html.Html msg] -> [Html.Html msg]
+side :: Text.Text -> [Html.Html msg] -> Maybe (Card.Reading object) -> (Card.Reading object -> Maybe (Html.Html msg)) -> [Html.Html msg] -> [Html.Html msg]
 side label prompt opened sheetOf entries =
   let shown tapped = do r <- opened; Monad.guard (Card.pinned r == tapped); sheetOf r
       card = shown True
@@ -703,7 +703,7 @@ logView naming board viewer screen =
 
 -- | The sheet for the card being read, with what the seat may do with it
 -- now: its actions, or picking it.
-sheetFor :: Naming.Naming -> Request.Request -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> Board.Marks Event -> Card.Reading -> Maybe (Html.Html Event)
+sheetFor :: Naming.Naming -> Request.Request -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> Board.Marks Event -> Card.Reading ObjectId.ObjectId -> Maybe (Html.Html Event)
 sheetFor naming request texts board marks r =
   let optionAt i = Protocol.arrayOf (Question.offer (Request.question request)) >>= lookup i . zip [0 ..]
    in do
@@ -715,7 +715,7 @@ sheetFor naming request texts board marks r =
               MkAnswer reply -> [primary (MkAnswer reply) (Text.pack "Use")]
               MkFocus g -> [primary (MkFocus g) (Text.pack "Block with this")]
               _ -> []
-        pure (Card.sheet naming texts board o r actions MkSwitch MkClose)
+        pure (Card.sheet naming texts board (Just o) r actions MkSwitch MkClose)
 
 -- | Each object's actions in a ChooseAction offer, by index and label;
 -- every copy of a card in hand its own, though the prompt lists one
@@ -878,7 +878,7 @@ cues naming request chosen focused =
       -- Every tile previews its sheet under a resting pointer, and opens it
       -- on a long press, which leaves a pick it toggles unmade.
       previewing o = (objectCue o) {Card.peek = Just (MkPeek (ObjectView.object o), MkUnpeek, MkRead (ObjectView.object o)), Card.proposed = Map.findWithDefault [] (ObjectView.object o) (proposals request chosen)}
-   in Board.MkMarks previewing (\pid -> fmap toggled (Map.lookup pid players))
+   in Board.MkMarks previewing (\pid -> fmap toggled (Map.lookup pid players)) (const Nothing)
 
 -- | What the picks so far would have each tile attack (CR 508.1), block
 -- (CR 509.1) or target (CR 601.2c), drawn dashed until the answer is sent.

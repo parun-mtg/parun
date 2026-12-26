@@ -22,6 +22,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Question as Question
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Clock as Clock
 import qualified Parun.Web.Ending as Ending
@@ -42,19 +43,21 @@ spec s =
                     Link.MkHello Nothing Nothing,
                     Link.MkMatchup [Link.MkPlace (Just (Text.pack "Maya")) False (Just (0, True)) Link.MkChosen (Just True) False (Set.fromList [Color.Green, Color.White]), Link.MkPlace Nothing True (Just (1, False)) Link.MkChoosing (Just False) False Set.empty, Link.MkPlace (Just (Text.pack "Zoe")) False Nothing Link.MkRandom Nothing True Set.empty, Link.MkPlace Nothing False Nothing Link.MkChosen Nothing False Set.empty] [(Text.pack "Play for ante", Text.pack "Yes"), (Text.pack "Attacks", Text.pack "Attack left")],
                     Link.MkMatchup [] [],
-                    Link.MkReady True,
-                    Link.MkReady False,
-                    Link.MkStart Nothing Ending.unseen,
+                    Link.MkReady True [(Text.pack "Clock", Text.pack "Off")],
+                    Link.MkReady False [],
+                    Link.MkStart Viewpoint.Public Ending.unseen,
+                    Link.MkStart Viewpoint.EverySeat Ending.unseen,
+                    Link.MkStart Viewpoint.Everything Ending.unseen,
                     Link.MkEnd (Ending.MkEnding (Ending.MkWonBy (PlayerId.MkPlayerId 1)) [] Text.empty Seq.empty Nothing False []),
-                    Link.MkStart (Just (PlayerId.MkPlayerId 2)) Ending.unseen,
-                    Link.MkStart (Just (PlayerId.MkPlayerId 1)) (Ending.MkSeen (Map.fromList [((Just (PlayerId.MkPlayerId 1), 0), (3, 2)), ((Nothing, 0), (1, 1))]) (Map.singleton (Just (PlayerId.MkPlayerId 1)) (Seq.fromList [Log.MkPregame, Log.MkTurn 3 (PlayerId.MkPlayerId 0), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")])) (Seq.fromList [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (3, [(PlayerId.MkPlayerId 0, 18), (PlayerId.MkPlayerId 1, 20)])])),
+                    Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 2)) Ending.unseen,
+                    Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) (Ending.MkSeen (Map.fromList [((Just (PlayerId.MkPlayerId 1), 0), (3, 2)), ((Nothing, 0), (1, 1))]) (Map.singleton (Just (PlayerId.MkPlayerId 1)) (Seq.fromList [Log.MkPregame, Log.MkTurn 3 (PlayerId.MkPlayerId 0), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")])) (Seq.fromList [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (3, [(PlayerId.MkPlayerId 0, 18), (PlayerId.MkPlayerId 1, 20)])])),
                     Link.MkAsk request Map.empty,
                     Link.MkAsk request (Map.fromList [(PlayerId.MkPlayerId 0, 59.25), (PlayerId.MkPlayerId 1, 300)]),
                     Link.MkDeciding (PlayerId.MkPlayerId 2) PlayerViewSpec.testView 1 (Map.singleton (PlayerId.MkPlayerId 2) 0.5),
                     Link.MkAnswer (R.Object [(Text.pack "action", R.Text (Text.pack "Pass"))]),
                     Link.MkConcede,
                     Link.MkChanged (Change.MkBotSeated (PlayerId.MkPlayerId 2)),
-                    Link.MkStart (Just (PlayerId.MkPlayerId 1)) (Ending.note (Change.MkBotSeated (PlayerId.MkPlayerId 2)) (Just (PlayerId.MkPlayerId 1)) Ending.unseen),
+                    Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) (Ending.note (Change.MkBotSeated (PlayerId.MkPlayerId 2)) (Just (PlayerId.MkPlayerId 1)) Ending.unseen),
                     Link.MkEnd (Ending.MkEnding Ending.MkLost [Text.pack "Player 1 wins."] (Text.pack "{}\n") (Seq.fromList [Log.MkTurn 1 (PlayerId.MkPlayerId 0), Log.MkMana (PlayerId.MkPlayerId 0) [Text.pack "Forest", Text.pack "Forest"], Log.MkEvent Log.MkMajor (Text.pack "Player 1 casts Grizzly Bears."), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")]) (Just (PlayerId.MkPlayerId 1)) False [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (4, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, -2)])]),
                     Link.MkEnd (Ending.MkEnding Ending.MkWon [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 2)) False []),
                     Link.MkEnd (Ending.MkEnding (Ending.MkWonBy (PlayerId.MkPlayerId 1)) [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 0)) True []),
@@ -108,7 +111,7 @@ spec s =
 
         Spec.describe s "decode" $ do
           Spec.it s "refuses a message from another build" $ do
-            Spec.assertBool s (either (Text.isInfixOf (Text.pack "another build")) (const False) (Link.decode (Text.pack "new") (Link.encode (Text.pack "old") (Link.MkReady True)))) "refused"
+            Spec.assertBool s (either (Text.isInfixOf (Text.pack "another build")) (const False) (Link.decode (Text.pack "new") (Link.encode (Text.pack "old") (Link.MkReady True [])))) "refused"
 
           Spec.it s "refuses a type it does not know" $ do
             Spec.assertEq s (Link.decode (Text.pack "b") (Text.pack "{\"type\":\"shout\",\"build\":\"b\"}")) (Left (Text.pack "not a message: shout"))

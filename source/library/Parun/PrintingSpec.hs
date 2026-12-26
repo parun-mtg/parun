@@ -253,7 +253,7 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
     Spec.assertEqWith s "coming" (printedIn coming) [("Lightning Bolt", ["Loading the printed text\x2026"])]
     Spec.assertEqWith s "failed" (printedIn failed) [("Lightning Bolt", ["The printed text didn't load. Choose Printed again to retry."])]
     let reading = Web.Card.MkReading oid coming True (Just Side.MkPrinted)
-        html = Html.toText (Web.Card.sheet Wording.unnamed Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs) o reading [] Just Nothing)
+        html = Html.toText (Web.Card.sheet Wording.unnamed Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs) (Just o) reading [] Just Nothing)
         has needle = Text.isInfixOf (Text.pack needle) html
     Spec.assertBool s (has "aria-pressed=\"true\">Printed</button>") "the third button"
     Spec.assertBool s (has ">LEA 161</p>") ("its printing: " <> Text.unpack html)

@@ -88,6 +88,7 @@ import qualified Parun.Codec.VanguardSpec
 import qualified Parun.Codec.VanillaCreatureTokenSpec
 import qualified Parun.Codec.VentureMarkerEnteredSpec
 import qualified Parun.Codec.ViewIsSpec
+import qualified Parun.Codec.ViewpointSpec
 import qualified Parun.Codec.VoteFinishedSpec
 import qualified Parun.Codec.VoteSpec
 import qualified Parun.Codec.VotedSpec
@@ -123,6 +124,7 @@ spec s = do
   Parun.Codec.TappedForManaTriggerSpec.spec s
   Parun.Codec.TappedPermanentSpec.spec s
   Parun.Codec.TimesHappenedSpec.spec s
+  Parun.Codec.ViewpointSpec.spec s
   Parun.Codec.WhichTurnSpec.spec s
   Parun.Codec.TurnedUpOffDeckSpec.spec s
   Parun.Codec.TextBoxSpec.spec s

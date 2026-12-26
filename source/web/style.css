@@ -2090,9 +2090,14 @@ main.lobby.new-game.play-on {
   content: " \2713";
 }
 
-.invite-warning {
+.invite-warning,
+.level-note,
+.level-seen {
   margin: 0;
   font-size: 13px;
+}
+
+.invite-warning {
   color: var(--muted);
 }
 
@@ -2816,6 +2821,12 @@ details.commander-damage > summary::-webkit-details-marker {
   top: 0;
 }
 
+/* A pile open in a head can leave it taller than its zone, where a head that
+   stuck would cover permanents no scroll could reach. */
+.seat .seat-head:has(details.pile[open]) {
+  position: static;
+}
+
 .seat.you .seat-head {
   position: static;
   flex: none;
@@ -2996,6 +3007,40 @@ details.pile[open] {
   color: var(--muted);
   font-size: 12px;
   font-weight: 700;
+}
+
+/* A library or a supplementary deck a spectator is shown whole
+   (Parun.Web.Board's namesPile): its cards' names, numbered, in order along
+   each row, scrolling past a few rows. */
+details.names[open] {
+  display: block;
+}
+
+details.names .pile-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11em, 1fr));
+  gap: 0 var(--gap);
+  max-height: 10em;
+  overflow-y: auto;
+}
+
+#app .named-card {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  padding: 2px 6px;
+  border: 0;
+  background: none;
+  text-align: start;
+  white-space: normal;
+  font-size: 13px;
+}
+
+.named-card .k {
+  min-width: 1.6em;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 
 /* An unseen card's back (Parun.Web.Card's unseen), in the pile's own gaps. */

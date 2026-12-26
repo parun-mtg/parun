@@ -68,6 +68,7 @@ import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.BotSettings as BotSettings
 import qualified Parun.Web.Clock as Clock
 import qualified Parun.Web.DeckBrowser as DeckBrowser
@@ -526,6 +527,9 @@ data Invite = MkInvite
     guestName :: Maybe Name.Name,
     -- | Whether they are ready to start; never said of a spectator.
     guestReady :: Bool,
+    -- | What a spectator is shown (Link.levels); never read of a player, who
+    -- is shown their seat's view.
+    sees :: Viewpoint.Viewpoint,
     -- | Why the connection failed or ended.
     inviteProblem :: Maybe Text.Text
   }
@@ -548,9 +552,15 @@ inviteStage lobby invitee = case invitee of
     | Maybe.isJust (playingOn lobby) -> Route.MkSeated
     | otherwise -> Route.MkGathering
 
--- | An invite just made over link number `n`: no link yet, nothing typed.
+-- | An invite just made over link number `n`: no link yet, nothing typed, a
+-- spectator shown public information.
 newInvite :: Int -> Invite
-newInvite n = MkInvite n Nothing Text.empty False Nothing Nothing False Nothing
+newInvite n = MkInvite n Nothing Text.empty False Nothing Nothing False Viewpoint.Public Nothing
+
+-- | An invite made afresh, saying why, under its own number and with what a
+-- spectator is shown still as the host chose.
+renewed :: Text.Text -> Invite -> Invite
+renewed problem invite = (newInvite (linkNumber invite)) {sees = sees invite, inviteProblem = Just problem}
 
 -- | Every invite, by its link's number, and whose it is.
 invitees :: Lobby -> Map.Map Int (Invitee, Invite)
@@ -619,6 +629,9 @@ data Event
   | -- | Uninvites the spectator of this link number; the shell closes the
     -- link.
     MkDropSpectator Int
+  | -- | Shows the spectator of this link number the level whose value is
+    -- chosen (Link.levels).
+    MkSees Int
   | -- | Starts the game.
     MkStart
   | -- | Opens the deck builder; the shell does it.
@@ -1048,6 +1061,7 @@ updated event typed lobby =
           MkReplyCode _ -> fresh
           MkAddSpectator -> fresh
           MkDropSpectator _ -> fresh
+          MkSees _ -> fresh
           MkReady -> fresh
           MkName _ -> fresh
           _ ->
@@ -1119,6 +1133,7 @@ newGameUpdated event typed lobby =
         MkEdit _ -> lobby
         MkAddSpectator -> lobby {spectators = Map.insert (nextLink lobby) (newInvite (nextLink lobby)) (spectators lobby), nextLink = nextLink lobby + 1}
         MkDropSpectator n -> lobby {spectators = Map.delete n (spectators lobby)}
+        MkSees n -> maybe lobby (\level -> reinvited (MkSpectator n) (\invite -> invite {sees = level}) lobby) (valued Link.levels)
         MkReplyCode invitee -> reinvited invitee (\invite -> invite {replyCode = typed}) lobby
         MkConnect _ -> lobby
         MkReady -> lobby {ready = not (ready lobby)}
@@ -1228,7 +1243,8 @@ removable lobby i = i >= 0 && i < Foldable.length (theirs lobby)
 
 -- | The lobby once this invitee's page said this (Parun.Web.Link): their
 -- name, and a player's deck, but in a game played on, whose decks are fixed,
--- and whether they are ready. A spectator says nothing but their name.
+-- and whether they are ready, unless it is under other options than they are
+-- now 'told'. A spectator says nothing but their name.
 heard :: Invitee -> Link.Message -> Lobby -> Lobby
 heard invitee message lobby =
   let adjust f = reinvited invitee f lobby
@@ -1237,7 +1253,7 @@ heard invitee message lobby =
         MkSpectator _ -> False
    in settled lobby $ case message of
         Link.MkHello name contents -> adjust (\invite -> invite {guestName = name >>= Name.listed, guestDeck = if playing && Maybe.isNothing (playingOn lobby) then Foldable.asum [contents, guestDeck invite] else guestDeck invite})
-        Link.MkReady on | playing -> adjust (\invite -> invite {guestReady = on})
+        Link.MkReady on options' | playing, not on || options' == told invitee lobby -> adjust (\invite -> invite {guestReady = on})
         _ -> lobby
 
 -- | An invitee's link made, connected, or ended, saying why.
@@ -1246,10 +1262,11 @@ linked invitee f lobby = settled lobby (reinvited invitee f lobby)
 
 -- | The lobby after a change, every ready flag and Start's refusal cleared
 -- where the match-up changed: a deck, a seat, an invite, an option, or a
--- spectator invited or uninvited, but not one connecting or dropping.
+-- spectator invited, uninvited or shown another level, but not one
+-- connecting or dropping.
 settled :: Lobby -> Lobby -> Lobby
 settled before after =
-  let matchupOf l = (mine l, theirs l, locals l, options l, teams l, emperors l, playingOn l, fmap (\invite -> (connected invite, guestDeck invite)) (invites l), Map.keysSet (spectators l))
+  let matchupOf l = (mine l, theirs l, locals l, options l, teams l, emperors l, playingOn l, fmap (\invite -> (connected invite, guestDeck invite)) (invites l), fmap sees (spectators l))
    in if matchupOf before == matchupOf after
         then after
         else (unready after) {refusal = Nothing}
@@ -1368,16 +1385,19 @@ wiredName lobby place = Monad.join (Maybe.listToMaybe (drop place (seatNames lob
 
 -- | The game's options as an invited player or a spectator is told them,
 -- each a label and its value as 'optionsView' shows them, in a game played on
--- the clock, its only option; then, where there are any, how many spectators
--- there are.
-told :: Lobby -> [(Text.Text, Text.Text)]
-told lobby =
+-- the clock, its only option; then, where there are any, each spectator and
+-- what they see, and a spectator what they see themselves.
+told :: Invitee -> Lobby -> [(Text.Text, Text.Text)]
+told invitee lobby =
   let timed = (Text.pack "Clock", labelIn Clock.choices (clock chosen'))
       chosen' = options lobby
       yesNo on = Text.pack (if on then "Yes" else "No")
       labelIn :: (Eq a) => [(a, (String, String))] -> a -> Text.Text
       labelIn choices option = Text.pack (maybe "" snd (List.lookup option choices))
-      watched = Monad.guard (not (Map.null (spectators lobby))) *> [(Text.pack "Spectators", Text.pack (show (Map.size (spectators lobby))))]
+      watched = Monad.guard (not (Map.null (spectators lobby))) *> [(Text.pack "Spectators", Text.intercalate (Text.pack "; ") (zipWith (\label invite -> label <> Text.pack ": " <> Link.levelName (sees invite)) (spectatorLabels lobby) (Map.elems (spectators lobby))))]
+      own = case invitee of
+        MkPlayer _ -> []
+        MkSpectator n -> foldMap (\invite -> [(Text.pack "You see", Link.levelName (sees invite))]) (Map.lookup n (spectators lobby))
    in ( if Maybe.isJust (playingOn lobby)
           then [timed]
           else
@@ -1405,6 +1425,7 @@ told lobby =
               <> (Monad.guard (chosesAttacks lobby) *> [(Text.pack "Range of influence", labelIn ranges (rangeOfInfluence chosen'))])
       )
         <> watched
+        <> own
 
 -- | Your deck, to start a game with; or why it may not: the problems a
 -- check found with it, or none while there is no deck.
@@ -1708,13 +1729,17 @@ seatsView lobby =
              )
           <> [spectatorsView lobby, optionsView lobby, startView lobby]
 
+-- | Each spectator's label, in link-number order: their name, else their number
+-- among them, counting from one.
+spectatorLabels :: Lobby -> [Text.Text]
+spectatorLabels lobby = Name.labels (zipWith (\n invite -> (Text.pack ("Spectator " <> show n), guestName invite)) [1 :: Int ..] (Map.elems (spectators lobby)))
+
 -- | The spectators invited, each by their name or their number among them,
 -- how to connect them and the way to uninvite them; and the way to invite
 -- another. None is waited on.
 spectatorsView :: Lobby -> Html.Html Event
 spectatorsView lobby =
-  let named = Name.labels (zipWith (\n invite -> (Text.pack ("Spectator " <> show n), guestName invite)) [1 :: Int ..] (Map.elems (spectators lobby)))
-      spectator (label, (n, invite)) =
+  let spectator (label, (n, invite)) =
         ( Text.pack (show n),
           Element.el
             "div"
@@ -1728,6 +1753,9 @@ spectatorsView lobby =
                     Element.el "span" ["seat-note", "muted"] [] [Element.string (if connected invite then "Connected" else "Not connected")]
                   ]
               ]
+              <> [ optionMenu ("sees-" <> show n) (MkSees n) "Sees" (fmap (\(level, (value, name)) -> (value, name, level == sees invite)) Link.levels),
+                   Element.el "p" ["level-note", "muted"] [] [Element.text (Link.levelNote (sees invite))]
+                 ]
               <> inviteSteps (MkSpectator n) invite
               <> [Element.el "div" ["seat-actions"] [] [Element.el "button" ["quiet", "drop-seat"] [Element.attr "type" (Text.pack "button"), Element.on "click" (MkDropSpectator n), Element.attr "aria-label" (Text.pack "Remove " <> label)] [Element.string "Remove"]]]
         )
@@ -1736,7 +1764,7 @@ spectatorsView lobby =
         ["lobby-spectators"]
         [Element.attr "role" (Text.pack "group"), Element.attr "aria-labelledby" (Text.pack "spectators")]
         [ Element.el "span" ["eyebrow"] [Element.attr "id" (Text.pack "spectators")] [Element.string "Spectators"],
-          Element.keyed "div" ["spectator-list"] [] (fmap spectator (zip named (Map.toList (spectators lobby)))),
+          Element.keyed "div" ["spectator-list"] [] (fmap spectator (zip (spectatorLabels lobby) (Map.toList (spectators lobby)))),
           Element.el "div" ["seat-choices"] [] [Element.button ["add-spectator"] MkAddSpectator [Element.string "Invite a spectator"]]
         ]
 
@@ -2006,8 +2034,8 @@ inviteSteps invitee invite =
   let field :: String -> Text.Text
       field name = Text.pack (name <> "-" <> token)
       (token, warning) = case invitee of
-        MkPlayer i -> (show i, "Your browser runs the game, so you could see their hidden cards: invite only friends.")
-        MkSpectator n -> ("spectator-" <> show n, "They see public information only: no player's hand, library or face-down cards.")
+        MkPlayer i -> (show i, [Element.el "p" ["invite-warning"] [] [Element.string "Your browser runs the game, so you could see their hidden cards: invite only friends."]])
+        MkSpectator n -> ("spectator-" <> show n, [])
    in ( if connected invite
           then []
           else case link invite of
@@ -2025,7 +2053,7 @@ inviteSteps invitee invite =
               ]
       )
         <> fmap (\p -> Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p]) (Maybe.maybeToList (inviteProblem invite))
-        <> [Element.el "p" ["invite-warning"] [] [Element.string warning]]
+        <> warning
 
 -- | The seat the player invited to this bot's slot plays.
 seatOf :: Int -> PlayerId.PlayerId
