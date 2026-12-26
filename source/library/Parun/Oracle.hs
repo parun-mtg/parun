@@ -348,7 +348,7 @@ described named =
       -- each worded as one ability, and the face without them.
       (face, sectioned) =
         Foldable.foldl'
-          (\(f, found) x -> maybe (f, found) (\left -> (left, MkDescribed Section (show x) (headed (wording x)) : found)) (Ability.spread x >>= Foldable.foldlM lacking f))
+          (\(f, found) x -> maybe (f, found) (\left -> (left, MkDescribed Section (show x) (headed (wording x <> passed x)) : found)) (Ability.spread x >>= Foldable.foldlM lacking f))
           (inlined, [])
           (do (_, meanings) <- heard; x@(Ability.Section _ _) <- take 1 meanings; pure x)
       self = CardName.unwrap (Face.name face)
