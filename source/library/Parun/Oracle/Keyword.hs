@@ -27,6 +27,7 @@ import qualified Parun.Types.ChoiceReading as ChoiceReading
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.Craft as Craft
 import qualified Parun.Types.Crew as Crew
 import qualified Parun.Types.Cycling as Cycling
 import qualified Parun.Types.Devour as Devour
@@ -36,6 +37,7 @@ import qualified Parun.Types.Emerge as Emerge
 import qualified Parun.Types.Equip as Equip
 import qualified Parun.Types.EquipTarget as EquipTarget
 import qualified Parun.Types.Exert as Exert
+import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.Impending as Impending
@@ -55,6 +57,7 @@ import qualified Parun.Types.NinjutsuVariant as NinjutsuVariant
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PartnerText as PartnerText
 import qualified Parun.Types.Protection as Protection
+import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Reinforce as Reinforce
 import qualified Parun.Types.Splice as Splice
 import qualified Parun.Types.Subtype as Subtype
@@ -75,7 +78,21 @@ abilities self keywords =
       -- CR 105.2.
       hues = fmap (Keyword.Hexproof . Just . Filter.Type.HasColor) [minBound .. maxBound]
       (hexproofs, others) = if Foldable.all (\k -> Foldable.elem k unprotected) hues then (hues, unprotected List.\\ hues) else ([], unprotected)
-   in fmap (printed self) others <> (Monad.guard (not (Foldable.null hexproofs)) *> [[Text.pack "Hexproof from each color"]]) <> (Monad.guard (not (Foldable.null protections)) *> [protectionLine self protections])
+      -- Two kicker abilities on one line (CR 702.33b), in either order.
+      isKicker k = case k of
+        Keyword.Kicker _ -> True
+        _ -> False
+      (kickers, unkicked) = case List.partition isKicker others of
+        (ks@[_, _], rest) | joined@(_ : _) <- Foldable.concatMap together (List.permutations ks) -> ([joined], rest)
+        _ -> ([], others)
+      together ks = case fmap (printed self) ks of
+        [as, bs] -> do
+          a <- as
+          b <- bs
+          cost <- foldMap pure (Text.stripPrefix (Text.pack "Kicker ") b)
+          [a <> Text.pack " and/or " <> cost]
+        _ -> []
+   in fmap (printed self) unkicked <> kickers <> (Monad.guard (not (Foldable.null hexproofs)) *> [[Text.pack "Hexproof from each color"]]) <> (Monad.guard (not (Foldable.null protections)) *> [protectionLine self protections])
 
 -- | Whether the keyword is a protection (CR 702.16).
 isProtection :: Keyword.Keyword -> Bool
@@ -365,12 +382,16 @@ printed self keyword = case keyword of
   Keyword.BedtimeStory -> [Text.pack "Bedtime story"]
   Keyword.Ravenous -> [Text.pack "Ravenous"]
   Keyword.Squad c -> Cost.keyworded self (keywordWord self) (Text.pack "Squad") c
-  Keyword.Prototype {} -> []
+  -- CR 719.1: the inset frame's mana cost, power and toughness.
+  Keyword.Prototype p -> [Text.unwords [Text.pack "Prototype", Cost.manaCost (Prototype.cost p), Text.pack "\8212", Text.pack (show (Prototype.power p) <> "/" <> show (Prototype.toughness p))]]
   Keyword.ForMirrodin -> [Text.pack "For Mirrodin!"]
   Keyword.Toxic n -> [numbered "Toxic" n]
   Keyword.Backup b -> [numbered "Backup" (Backup.count b)]
   Keyword.Bargain -> [Text.pack "Bargain"]
-  Keyword.Craft {} -> []
+  -- CR 702.167a.
+  Keyword.Craft c -> do
+    materials <- crafted self (Craft.materials c)
+    Cost.keyworded self (keywordWord self) (Text.pack "Craft with " <> materials) (Craft.cost c)
   Keyword.Disguise c -> Cost.keyworded self (keywordWord self) (Text.pack "Disguise") c
   Keyword.Plot c -> Cost.keyworded self (keywordWord self) (Text.pack "Plot") c
   Keyword.Saddle n -> [numbered "Saddle" n]
@@ -518,6 +539,21 @@ quality self f =
         -- spells".
         Filter.Type.And [Filter.Type.IsInZone Zone.Stack, Filter.Type.HasCardType t] | Foldable.elem t [CardType.Instant, CardType.Sorcery] -> [Text.toLower (Filter.cardTypeWord t) <> Text.pack " spells"]
         _ -> general
+
+-- | What a craft ability exiles (CR 702.167a): "artifact", "two creatures", "one
+-- or more". One of each of several, or cards sharing something, is not spelled
+-- out here.
+crafted :: Text.Text -> ExileMaterials.ExileMaterials Keyword.Keyword -> [Text.Text]
+crafted self m =
+  let n = toInteger (ExileMaterials.count m)
+      f = ExileMaterials.whichObjects m
+      number = Prose.cardinal n <> (if ExileMaterials.orMore m then Text.pack " or more" else Text.empty)
+      plain = Foldable.null (ExileMaterials.oneEach m) && Maybe.isNothing (ExileMaterials.sharing m)
+   in Monad.guard plain
+        *> case (n, ExileMaterials.orMore m, f) of
+          (1, False, _) -> singular self f
+          (_, _, Filter.Type.And []) -> [number]
+          _ -> fmap (\t -> Text.unwords [number, t]) (quality self f)
 
 -- | A keyword as a filter names it: "with flying".
 keywordWord :: Text.Text -> Keyword.Keyword -> [Text.Text]

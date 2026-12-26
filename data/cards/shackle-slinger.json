@@ -54,39 +54,53 @@
               {
                 "clauses": [
                   {
+                    "effects": [
+                      {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "IsBound",
+                                    "value": "target"
+                                  },
+                                  {
+                                    "type": "IsTapped"
+                                  }
+                                ]
+                              },
+                              "scope": {
+                                "type": "InZone",
+                                "value": {
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "AnyPlayer"
+                                  },
+                                  "zone": "Battlefield"
+                                }
+                              }
+                            }
+                          },
+                          "slot": "asked"
+                        }
+                      }
+                    ]
+                  },
+                  {
                     "condition": {
                       "type": "Compares",
                       "value": {
                         "comparison": "AtLeast",
                         "measured": {
-                          "type": "Count",
-                          "value": {
-                            "aggregation": {
-                              "type": "Members"
-                            },
-                            "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "IsBound",
-                                  "value": "target"
-                                },
-                                {
-                                  "type": "IsTapped"
-                                }
-                              ]
-                            },
-                            "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "AnyPlayer"
-                                },
-                                "zone": "Battlefield"
-                              }
-                            }
-                          }
+                          "type": "InSlot",
+                          "value": "asked"
                         },
                         "threshold": {
                           "type": "Literal",
@@ -117,36 +131,10 @@
                     "condition": {
                       "type": "Compares",
                       "value": {
-                        "comparison": "AtMost",
+                        "comparison": "Exactly",
                         "measured": {
-                          "type": "Count",
-                          "value": {
-                            "aggregation": {
-                              "type": "Members"
-                            },
-                            "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "IsBound",
-                                  "value": "target"
-                                },
-                                {
-                                  "type": "IsTapped"
-                                }
-                              ]
-                            },
-                            "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "AnyPlayer"
-                                },
-                                "zone": "Battlefield"
-                              }
-                            }
-                          }
+                          "type": "InSlot",
+                          "value": "asked"
                         },
                         "threshold": {
                           "type": "Literal",

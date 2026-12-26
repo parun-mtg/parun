@@ -271,16 +271,6 @@
     },
     {
       "do": {
-        "ChooseToPay": {
-          "decision": "Pays"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 5
-    },
-    {
-      "do": {
         "Answer": {
           "prompt": "ChooseSacrifices",
           "with": [

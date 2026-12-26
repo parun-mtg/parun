@@ -204,16 +204,22 @@ restricted context r
             one <- Filter.describe Filter.Singular Target.permanent (Filter.merge p spell)
             many <- Filter.describe Filter.Plural Target.permanent (Filter.merge p spell)
             pure (many, Prose.article one <> Text.pack " " <> one)
+          -- "Activate an ability of an Elemental" (Primal Beyond).
+          alone f = do
+            p <- Filter.phrase (Filter.Type.And (filter (/= battlefield) (conjuncts f))) (Target.keyword context)
+            one <- Filter.describe Filter.Singular Target.permanent p
+            pure (Text.pack "activate an ability of " <> Prose.article one <> Text.pack " " <> one)
           activates f = do
             Monad.guard (plain f)
             case filter (/= battlefield) (conjuncts f) of
-              [] -> pure (Text.pack "activate abilities", Text.pack "activate an ability", Text.pack "activate abilities")
+              [] -> pure (Text.pack "activate abilities", Text.pack "activate an ability", Text.pack "activate abilities", Text.pack "activate an ability")
               more -> do
                 p <- Filter.phrase (Filter.Type.And more) (Target.keyword context)
                 many <- Filter.describe Filter.Plural Target.permanent p
+                one <- Filter.describe Filter.Singular Target.permanent p
                 source <- Filter.describe Filter.Singular Target.permanent (Filter.merge p origin)
                 sources <- Filter.describe Filter.Plural Target.permanent (Filter.merge p origin)
-                pure (Text.pack "activate abilities of " <> many, Text.pack "activate an ability of " <> Prose.article source <> Text.pack " " <> source, Text.pack "activate abilities of " <> sources)
+                pure (Text.pack "activate abilities of " <> many, Text.pack "activate an ability of " <> Prose.article source <> Text.pack " " <> source, Text.pack "activate abilities of " <> sources, Text.pack "activate an ability of " <> Prose.article one <> Text.pack " " <> one)
           only :: [Text.Text] -> [[Text.Text]]
           only = fmap (\purpose -> [Text.pack "Spend this mana only to " <> purpose <> Text.pack "."])
       case (ManaRestriction.casts r, ManaRestriction.activations r) of
@@ -221,19 +227,22 @@ restricted context r
           (many, single) <- casts c
           only (fmap (Text.pack "cast " <>) [many, single])
         (Nothing, Just a) -> do
-          (many, single, sources) <- activates a
-          only [many, single, sources]
+          (many, single, sources, one) <- activates a
+          only (ListUtils.nubOrd [many, single, sources, one])
         (Just c, Just a) -> do
           (many, single) <- casts c
-          (activateMany, activateSingle, activateSources) <- activates a
-          only
+          (activateMany, activateSingle, activateSources, activateOne) <- activates a
+          only . ListUtils.nubOrd $
             [ Text.pack "cast " <> many <> Text.pack " or " <> activateMany,
               Text.pack "cast " <> single <> Text.pack " or " <> activateSingle,
               Text.pack "cast " <> single <> Text.pack " or to " <> activateSingle,
               Text.pack "cast " <> many <> Text.pack " or " <> activateSources,
               Text.pack "cast " <> many <> Text.pack " and " <> activateSources,
-              activateSingle <> Text.pack " or cast " <> single
+              activateSingle <> Text.pack " or cast " <> single,
+              -- Primal Beyond.
+              Text.pack "cast " <> single <> Text.pack " or " <> activateOne
             ]
+              <> fmap ((Text.pack "cast " <> single <> Text.pack " or ") <>) (alone a)
         (Nothing, Nothing) -> []
 
 -- | "That player sacrifices a creature of their choice" (CR 701.21a): a

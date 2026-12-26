@@ -120,7 +120,6 @@
                       {
                         "type": "DealDamage",
                         "value": {
-                          "dealer": "self",
                           "parts": [
                             {
                               "quantity": {

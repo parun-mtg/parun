@@ -64,25 +64,39 @@
                       {
                         "clauses": [
                           {
+                            "effects": [
+                              {
+                                "type": "BindAmount",
+                                "value": {
+                                  "quantity": {
+                                    "type": "Count",
+                                    "value": {
+                                      "aggregation": {
+                                        "type": "Members"
+                                      },
+                                      "filter": {
+                                        "type": "HasSubtype",
+                                        "value": "Wizard"
+                                      },
+                                      "scope": {
+                                        "type": "OverBound",
+                                        "value": "self"
+                                      }
+                                    }
+                                  },
+                                  "slot": "asked"
+                                }
+                              }
+                            ]
+                          },
+                          {
                             "condition": {
                               "type": "Compares",
                               "value": {
                                 "comparison": "Exactly",
                                 "measured": {
-                                  "type": "Count",
-                                  "value": {
-                                    "aggregation": {
-                                      "type": "Members"
-                                    },
-                                    "filter": {
-                                      "type": "HasSubtype",
-                                      "value": "Wizard"
-                                    },
-                                    "scope": {
-                                      "type": "OverBound",
-                                      "value": "self"
-                                    }
-                                  }
+                                  "type": "InSlot",
+                                  "value": "asked"
                                 },
                                 "threshold": {
                                   "type": "Literal",
@@ -116,20 +130,8 @@
                               "value": {
                                 "comparison": "AtLeast",
                                 "measured": {
-                                  "type": "Count",
-                                  "value": {
-                                    "aggregation": {
-                                      "type": "Members"
-                                    },
-                                    "filter": {
-                                      "type": "HasSubtype",
-                                      "value": "Wizard"
-                                    },
-                                    "scope": {
-                                      "type": "OverBound",
-                                      "value": "self"
-                                    }
-                                  }
+                                  "type": "InSlot",
+                                  "value": "asked"
                                 },
                                 "threshold": {
                                   "type": "Literal",

@@ -5,11 +5,13 @@
 -- passage not read, or read two ways, is none.
 module Parun.Ingest.Reading where
 
+import Control.Applicative ((<|>))
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -25,11 +27,13 @@ import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
+import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Section as Section
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Syntax.Trigger as Trigger
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
@@ -49,16 +53,16 @@ import qualified Parun.Types.TypeLine as TypeLine
 
 type Face = Face.Face Card.Card
 
--- | The card whose faces 'Ingest.printedFaces' gives, or why it is not read, every
--- passage not read being a reason: one normal face, or a preparation card's two
--- (CR 723).
-card :: [(Face, Maybe Text.Text, Maybe Text.Text)] -> Either (NonEmpty Text.Text) Card.Card
-card printed = do
-  faces <- every (fmap face printed)
-  case faces of
-    [only] -> Right Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = only :| []}
-    [own, spell] -> Right Card.MkCard {Card.synthetic = False, Card.layout = Layout.Preparation, Card.faces = own :| [spell]}
-    _ -> refuse "faces: neither one nor two"
+-- | The card whose layout and faces 'Ingest.printedFaces' gives, or why it is not
+-- read, every passage not read being a reason.
+card :: (Layout.Layout, [(Face, Maybe Text.Text, Maybe Text.Text)]) -> Either (NonEmpty Text.Text) Card.Card
+card (layout, printed) = do
+  let turned = layout == Layout.Transforming
+  faces <- every (zipWith face (False : repeat turned) printed)
+  let whole = fmap (\each -> Card.MkCard {Card.synthetic = False, Card.layout = layout, Card.faces = each}) (NonEmpty.nonEmpty faces)
+  case whole of
+    Just read_ | Maybe.isJust (Oracle.renderable read_) -> Right read_
+    _ -> refuse "faces: not as many as its layout has"
 
 -- | One reason alone.
 refuse :: String -> Either (NonEmpty Text.Text) a
@@ -70,11 +74,14 @@ every xs = case Either.partitionEithers xs of
   ([], as) -> Right as
   (reasons : more, _) -> Left (Semigroup.sconcat (reasons :| more))
 
--- | One face, its power and toughness as printed.
-face :: (Face, Maybe Text.Text, Maybe Text.Text) -> Either (NonEmpty Text.Text) Face
-face (printed, power, toughness) = do
+-- | One face, its power and toughness as printed; and whether it is the back of a
+-- nonmodal double-faced card, a planeswalker there printing no loyalty where its
+-- permanent keeps the counters it had (Garruk, the Veil-Cursed).
+face :: Bool -> (Face, Maybe Text.Text, Maybe Text.Text) -> Either (NonEmpty Text.Text) Face
+face turned (printed, power, toughness) = do
   let types = TypeLine.types (Face.typeLine printed)
-      numbered = [Set.member CardType.Planeswalker types == Maybe.isJust (Face.loyalty printed), Set.member CardType.Battle types == Maybe.isJust (Face.defense printed)]
+      loyal = Maybe.isJust (Face.loyalty printed)
+      numbered = [Set.member CardType.Planeswalker types == loyal || (turned && not loyal), Set.member CardType.Battle types == Maybe.isJust (Face.defense printed)]
   Monad.unless (Foldable.and numbered) (refuse "type: loyalty or defense")
   plain <- every (fmap (Bifunctor.first NonEmpty.singleton . one) (Oracle.stopping printed))
   -- The text overload changes (CR 702.96a) is a second set of instructions,
@@ -100,6 +107,85 @@ face (printed, power, toughness) = do
       defined = Foldable.foldr (\a (x, y) -> case a of Ability.Defining q r -> (x || Maybe.isJust q, y || Maybe.isJust r); _ -> (x, y)) (False, False) abilities
   Monad.unless (starred == defined) (refuse "power/toughness: a star no ability defines, or a number one does")
   Right whole
+
+-- | 'Oracle.rendering', with 'described'.
+rendering :: Card.Card -> Maybe (NonEmpty (CardName.CardName, [[Text.Text]]))
+rendering = Oracle.renderingBy described
+
+-- | A face's abilities, each with its wordings: as the text writes them,
+-- unless more have one as the data does.
+described :: Face -> [Oracle.Described]
+described f = describedBy (Oracle.readings f) f
+
+-- | 'described', given the face's 'Oracle.readings'.
+describedBy :: [(Text.Text, [Ability.Ability])] -> Face -> [Oracle.Described]
+describedBy heard f =
+  let own = Oracle.describedBy heard f
+      as = asRead heard f
+      read_ = Oracle.describedBy heard as
+      -- Asked first: finding that the data's way has no wording can mean trying
+      -- every one its parts have.
+      whole = Foldable.null (blanks read_)
+      blanks = filter (Foldable.null . Oracle.wordings)
+   in if as /= Reflexive.inlinedFace f && (whole || Foldable.length (blanks read_) <= Foldable.length (blanks own)) then read_ else own
+
+-- | A face with each ability its text says written as the text is read, the data
+-- having other ways to write the same ('Meaning.said', 'Scope.lax'):
+-- Parun.OracleReadingSpec holds the data to the text by the same two.
+asRead :: [(Text.Text, [Ability.Ability])] -> Face -> Face
+asRead passages named =
+  let -- As 'Oracle.readings' gives an ability a payload holds.
+      f = Reflexive.inlinedFace named
+      -- A section says each ability it comes to.
+      comes a = Maybe.fromMaybe [a] (Ability.spread a)
+      heard = fmap (Foldable.concatMap comes . take 1 . snd) passages
+      written = Meaning.written . Meaning.said
+      loosely = do
+        (passage, a : _) <- passages
+        b <- Ability.parse (Oracle.scopeOf f) {Scope.lax = True} passage
+        Monad.guard (Foldable.length (comes b) == Foldable.length (comes a))
+        zipWith (\y x -> (written y, x)) (comes b) (comes a)
+      -- The first of each wins.
+      first :: [(String, Ability.Ability)] -> Map.Map String Ability.Ability
+      first = Map.fromListWith (\_ a -> a)
+      strictly = first (fmap (\a -> (written a, a)) (Foldable.concat heard))
+      loose = first loosely
+      meaning a = Map.lookup (written a) strictly <|> Map.lookup (written a) loose
+      as :: (a -> Ability.Ability) -> (Ability.Ability -> Maybe a) -> a -> a
+      as make match a = Maybe.fromMaybe a (meaning (make a) >>= match)
+      keywords = Map.fromList (Foldable.concatMap (\a -> case a of Ability.Keywords ks -> fmap (\k -> (Meaning.keyword k, k)) ks; _ -> []) (Foldable.concat heard))
+      -- A sentence may say part of one static ability or more than one, so they
+      -- are taken all together or not at all.
+      statics = Foldable.fold (Maybe.mapMaybe (\a -> case a of Ability.Static x -> Just x; _ -> Nothing) (Foldable.concat heard))
+      held = Static.MkStatics {Static.changes = Face.staticAbilities f, Static.rules = Face.ruleAbilities f}
+      parts = List.sort . Meaning.partsOf
+      settled g = if statics /= held && parts statics == parts held then Face.withRuleAbilities (Static.rules statics) g {Face.staticAbilities = Static.changes statics} else g
+      costs = Face.castingCosts f
+      defining q = Foldable.asum (fmap meaning [Ability.Defining (Just q) Nothing, Ability.Defining Nothing (Just q), Ability.Defining (Just q) (Just q)])
+      amount q = case defining q of
+        Just (Ability.Defining p t) -> Maybe.fromMaybe q (p <|> t)
+        _ -> q
+   in settled
+        f
+          { Face.keywords = Map.mapKeysWith (+) (\k -> Map.findWithDefault k (Meaning.keyword k) keywords) (Face.keywords f),
+            Face.enchant = fmap (as Ability.Enchant (\a -> case a of Ability.Enchant x -> Just x; _ -> Nothing)) (Face.enchant f),
+            Face.spell = if Face.spell f == Face.defaultSpell then Face.spell f else as Ability.Spell (\a -> case a of Ability.Spell x -> Just x; _ -> Nothing) (Face.spell f),
+            Face.activatedAbilities = fmap (as Ability.Activated (\a -> case a of Ability.Activated x -> Just x; _ -> Nothing)) (Face.activatedAbilities f),
+            Face.triggeredAbilities = fmap (as Ability.Triggered (\a -> case a of Ability.Triggered x -> Just x; _ -> Nothing)) (Face.triggeredAbilities f),
+            Face.replacementEffects = fmap (as Ability.Entering (\a -> case a of Ability.Entering x -> Just x; _ -> Nothing)) (Face.replacementEffects f),
+            Face.playerAbilities = fmap (as Ability.Rule (\a -> case a of Ability.Rule x -> Just x; _ -> Nothing)) (Face.playerAbilities f),
+            Face.counterability = case Face.counterability f of
+              Counterability.CantBeCountered c -> Counterability.CantBeCountered (as Ability.Uncounterable (\a -> case a of Ability.Uncounterable x -> Just x; _ -> Nothing) c)
+              Counterability.Counterable -> Counterability.Counterable,
+            Face.characteristicPT = fmap (\pt -> CharacteristicPT.MkCharacteristicPT (amount (CharacteristicPT.power pt)) (amount (CharacteristicPT.toughness pt))) (Face.characteristicPT f),
+            Face.castingCosts =
+              costs
+                { CastingCosts.additionalCosts = if Foldable.null (CastingCosts.additionalCosts costs) then [] else as (Ability.Additional . Cost.Paid) (\a -> case a of Ability.Additional (Cost.Paid x) -> Just x; _ -> Nothing) (CastingCosts.additionalCosts costs),
+                  CastingCosts.additionalCostChoices = fmap (as (Ability.Additional . Cost.OneOf) (\a -> case a of Ability.Additional (Cost.OneOf x) -> Just x; _ -> Nothing)) (CastingCosts.additionalCostChoices costs),
+                  CastingCosts.optionalCosts = fmap (as (Ability.Additional . Cost.Optional) (\a -> case a of Ability.Additional (Cost.Optional x) -> Just x; _ -> Nothing)) (CastingCosts.optionalCosts costs),
+                  CastingCosts.costReductions = fmap (as Ability.Costing (\a -> case a of Ability.Costing x -> Just x; _ -> Nothing)) (CastingCosts.costReductions costs)
+                }
+          }
 
 overloads :: Keyword.Keyword -> Bool
 overloads k = case k of
@@ -162,6 +248,7 @@ add f ability =
         Ability.Entering r -> lasting f {Face.replacementEffects = Face.replacementEffects f <> [r]}
         Ability.Replacing rs -> lasting f {Face.replacementEffects = Face.replacementEffects f <> rs}
         Ability.Rule r -> lasting f {Face.playerAbilities = Face.playerAbilities f <> [r]}
+        Ability.Rules _ _ -> maybe misplaced (Foldable.foldlM add f) (Ability.spread ability)
         -- A spell on the stack has it (CR 113.6g).
         Ability.Uncounterable c -> Right f {Face.counterability = Counterability.CantBeCountered c}
         Ability.Additional (Cost.Paid cs) -> Right f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.additionalCosts = CastingCosts.additionalCosts (Face.castingCosts f) <> cs}}

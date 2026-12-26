@@ -90,6 +90,7 @@ counterKinds =
     CounterKind.Finality
   ]
     <> fmap (CounterKind.Named . CounterName.UnsafeMkCounterName . Text.pack) ["charge", "oil", "storage", "spore", "quest", "verse", "study", "page", "blood", "ki", "depletion", "plan", "divinity", "ice", "brick", "wish", "omen", "healing"]
+    <> fmap (CounterKind.Named . CounterName.UnsafeMkCounterName . Text.pack) ["coin", "component", "fuse", "luck"]
     <> fmap CounterKind.Keyword [Keyword.Flying, Keyword.FirstStrike, Keyword.DoubleStrike, Keyword.Deathtouch, Keyword.Decayed, Keyword.Exalted, Keyword.Haste, Keyword.Hexproof Nothing, Keyword.Indestructible, Keyword.Lifelink, Keyword.Menace, Keyword.Reach, Keyword.Shadow, Keyword.Trample, Keyword.Vigilance]
     <> resizing
 
@@ -270,6 +271,17 @@ announcing =
         CostComponent.RemoveLoyaltyFromThis a -> varying a
         _ -> False
    in Foldable.any announces
+
+-- | The slot paying a component leaves its proof in, for those another sentence
+-- asks about.
+binding :: Component -> [SlotName.SlotName]
+binding c =
+  let slot = SlotName.MkSlotName . Text.pack
+   in case c of
+        CostComponent.Sacrifice _ -> [Target.sacrificedSlot]
+        CostComponent.Blight _ -> [slot "thatBlightCost"]
+        CostComponent.Waterbend _ -> [slot "thatWaterbendCost"]
+        _ -> []
 
 -- | What the one permanent these sacrifice may be called afterward: "the
 -- sacrificed creature" (CR 608.2h).
@@ -480,7 +492,7 @@ component =
             Grammar.exactly ("Discard " <> Reference.self) (CostComponent.DiscardThis DiscardCause.Ordinary),
             Grammar.exactly "Discard your hand" everything,
             Grammar.exactly ("Exert " <> Reference.self) CostComponent.ExertThis,
-            Grammar.partial (Just . sacrifice) sacrificed (Grammar.before "Sacrifice " (Grammar.choice [numbered Noun.Permanent "", Grammar.heard (Grammar.after one " of their choice")])),
+            Grammar.partial (Just . sacrifice) sacrificed (Grammar.before "Sacrifice " (Grammar.choice [numbered Noun.Permanent "", Scope.rarely (Grammar.after one " of their choice")])),
             -- Written only, for a description whose "you control" was printed
             -- (Ruthless Technomancer).
             Grammar.partial (const Nothing) sacrificedOwn (Grammar.before "Sacrifice " (numbered Noun.Permanent "")),

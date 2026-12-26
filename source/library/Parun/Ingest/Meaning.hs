@@ -53,7 +53,7 @@ partsOf :: Static.Statics -> [String]
 partsOf statics =
   let granted = Codec.GrantedAbility.codec Codec.Card.codec
    in fmap
-        (written . canonical . slotted . targeted)
+        (written . canonical . slotted . amounted . targeted)
         ( do
             a <- Static.changes statics
             m <- Foldable.toList (StaticAbility.modifications a)
@@ -79,7 +79,7 @@ said a =
   let granted = Codec.GrantedAbility.codec Codec.Card.codec
       -- The name another ability calls it by is no part of what it says.
       replacement r = Codec.encode (Codec.PrintedReplacement.codec Codec.Card.codec granted (Codec.Effect.codec Codec.Card.codec granted)) r {PrintedReplacement.name = Nothing}
-   in canonical . slotted . targeted $ case a of
+   in canonical . slotted . amounted . targeted $ case a of
         Ability.Keywords ks -> Value.array (List.sortOn written (fmap (Codec.encode Codec.Keyword.codec) ks))
         Ability.Enchant slot -> Codec.encode Codec.TargetSlot.codec slot
         Ability.Spell m -> Codec.encode (Codec.Modal.codec Codec.Card.codec granted) m
@@ -90,6 +90,7 @@ said a =
         Ability.Replacing xs -> Value.array (fmap replacement xs)
         Ability.Defining p t -> Value.array (fmap (maybe (Value.string "") (Codec.encode Codec.Quantity.codec)) [p, t])
         Ability.Rule x -> Codec.encode Codec.PlayerStaticAbility.codec x
+        Ability.Rules _ _ -> Value.array (fmap said (Foldable.concat (Ability.spread a)))
         -- The options of a choice are in no order that means anything.
         Ability.Additional (Cost.Paid cs) -> Value.array (fmap (Codec.encode (Codec.CostComponent.codec Codec.Keyword.codec)) cs)
         Ability.Additional (Cost.OneOf (CostChoice.MkCostChoice cs)) -> Value.array (List.sortOn written (fmap (canonical . Codec.encode (Codec.Cost.codec Codec.Keyword.codec)) (NonEmpty.toList cs)))
@@ -161,20 +162,47 @@ slotted value =
       every = within value
       slotOf v = do
         t <- tagOf v
-        Monad.guard (Foldable.elem t ["LookAt", "Reveal", "MoveToZone", "Create", "CreateCopy"])
+        Monad.guard (Foldable.elem t ["LookAt", "Reveal", "MoveToZone", "Create", "CreateCopy", "ShuffleIntoLibrary", "Cloak", "Mill", "Clash", "FlipCoin", "RollDie", "BindObjects"])
         slot <- fields v >>= lookup "value" >>= fields >>= lookup "slot"
         Monad.guard (Foldable.notElem slot (fmap (Value.string . Text.unpack . SlotName.unwrap) [Target.selfSlot, Target.becameSlot, Target.youSlot, Target.xSlot]))
         Just (t, slot)
-      bound = Maybe.mapMaybe slotOf every
+      -- What else names a slot: the cards discarded, and those a search found in a
+      -- hand.
+      asideOf v = do
+        t <- tagOf v
+        key <- lookup t [("These", "discarded"), ("Search", "handSlot")]
+        slot <- fields v >>= lookup "value" >>= fields >>= lookup key
+        Just (t, slot)
+      bound = Maybe.mapMaybe slotOf every <> Maybe.mapMaybe asideOf every
       -- A look has a slot whether or not anything reads it.
-      idle slot = Foldable.notElem ("LookAt", slot) bound && Foldable.length (filter (== slot) every) == 1
+      idle slot = Foldable.notElem ("LookAt", slot) bound && Foldable.length (filter (== slot) every) == Foldable.length (filter ((== slot) . snd) bound)
       names = zip (ListUtils.nubOrdOn written (filter (not . idle) (fmap snd bound))) (fmap (\n -> Value.string ("slot " <> show n)) [1 :: Integer ..])
       ordering v = case v of
         Value.String _ -> Maybe.fromMaybe v (lookup v names)
         Value.Array (Array.MkArray vs) -> Value.array (fmap ordering vs)
-        Value.Object (Object.MkObject ps) -> Value.Object (Object.MkObject (fmap (\(Pair.MkPair k x) -> Pair.MkPair k (ordering x)) (filter (\(Pair.MkPair k x) -> not (String.unwrap k == Text.pack "slot" && idle x && Foldable.elem x (fmap snd bound))) ps)))
+        Value.Object (Object.MkObject ps) -> Value.Object (Object.MkObject (fmap (\(Pair.MkPair k x) -> Pair.MkPair k (ordering x)) (filter (\(Pair.MkPair k x) -> not (Foldable.elem (String.unwrap k) (fmap Text.pack ["slot", "discarded", "handSlot"]) && idle x && Foldable.elem x (fmap snd bound))) ps)))
         _ -> v
    in ordering value
+
+-- | An ability with the slots its own instructions hold amounts in named by their
+-- order, and whether each is a tally, the names meaning nothing. Only an amount read is renamed, since a kind
+-- of counter may have the slot's name.
+amounted :: Value.Value -> Value.Value
+amounted value =
+  let boundIn v = case v of
+        Value.Array (Array.MkArray vs) -> foldMap boundIn vs
+        Value.Object (Object.MkObject ps) -> (Monad.guard (tagOf v == Just "BindAmount") *> foldMap pure (fields v >>= lookup "value" >>= fields >>= \fs -> fmap (flip (,) (maybe False natural (lookup "quantity" fs))) (lookup "slot" fs))) <> foldMap (\(Pair.MkPair _ x) -> boundIn x) ps
+        _ -> []
+      names = zipWith (\(slot, tally) n -> (slot, Value.string ((if tally then "tally " else "amount ") <> show n))) (ListUtils.nubOrdOn (written . fst) (boundIn value)) [1 :: Integer ..]
+      named v = case v of
+        Value.Array (Array.MkArray vs) -> Value.array (fmap named vs)
+        Value.Object (Object.MkObject ps) -> case fields v of
+          Just fs
+            | tagOf v == Just "InSlot", Just slot <- lookup "value" fs, Just name <- lookup slot names -> tagged "InSlot" name
+            | tagOf v == Just "BindAmount", Just inner <- lookup "value" fs >>= fields -> tagged "BindAmount" (object (fmap (\(k, x) -> (k, if k == "slot" then Maybe.fromMaybe x (lookup x names) else named x)) inner))
+          _ -> Value.Object (Object.MkObject (fmap (\(Pair.MkPair k x) -> Pair.MkPair k (named x)) ps))
+        _ -> v
+   in if Foldable.null names then value else named value
 
 -- | The equivalences 'said' applies, innermost first. Everything here goes
 -- unchecked, so each is two ways to write one thing, never two things.
@@ -186,10 +214,11 @@ canonical value = case value of
   Value.String t | Text.toLower (String.unwrap t) == Text.pack "x" -> Value.string "X"
   _ -> value
 
--- | Subtypes in one order, which means nothing (CR 205.3).
+-- | Subtypes in one order, which means nothing (CR 205.3), and restrictions on
+-- activating, each of which must hold.
 ordered :: Text.Text -> Value.Value -> Value.Value
 ordered key v = case v of
-  Value.Array (Array.MkArray vs) | key == Text.pack "subtypes" -> Value.array (List.sortOn written vs)
+  Value.Array (Array.MkArray vs) | Foldable.elem key (fmap Text.pack ["subtypes", "restrictions"]) -> Value.array (List.sortOn written vs)
   _ -> v
 
 -- | "Add {G}{G}" as one mana twice, whatever the count beside it.
@@ -254,12 +283,22 @@ settled ps =
            in tagged "Or" (Value.array (sortedOf (fmap another vs)))
         (Just "IsHostOfSource", Nothing) -> hosted
         (Just "IsBound", Just v) | v == Value.string "self" -> source
+        -- Every number is whole (CR 107.1).
+        (Just "Compares", Just v)
+          | Just fs <- fields v,
+            Just comparison <- lookup "comparison" fs >>= textOf,
+            Just (loose, step) <- lookup comparison [("LessThan", ("AtMost", -1)), ("GreaterThan", ("AtLeast", 1))],
+            k : _ <- filter (\n -> lookup "threshold" fs == Just (tagged "Literal" (Value.integer n))) [-30 .. 30] ->
+              settled [("type", Value.string "Compares"), ("value", object (("comparison", Value.string loose) : ("threshold", tagged "Literal" (Value.integer (k + step))) : filter (\(key, _) -> Foldable.notElem key ["comparison", "threshold"]) fs))]
+        -- The source's own number.
+        (Just "Compares", Just v) | v /= sourced v -> settled [("type", Value.string "Compares"), ("value", sourced v)]
         -- A count is never below zero.
         (Just "Compares", Just v)
           | Just fs <- fields v,
             lookup "comparison" fs == Just (Value.string "AtMost"),
             lookup "threshold" fs == Just (tagged "Literal" (Value.integer 0)),
-            Just "Count" <- lookup "measured" fs >>= tagOf ->
+            Just measured <- lookup "measured" fs,
+            natural measured ->
               settled [("type", Value.string "Compares"), ("value", object (("comparison", Value.string "Exactly") : filter ((/= "comparison") . fst) fs))]
         -- What the source is attached to (CR 303.4m), by either name.
         (Just "Attached", Nothing) -> tagged "Matching" hosted
@@ -267,6 +306,10 @@ settled ps =
         (Just "EachPlayerExcept", Just v) | v == Value.string "you" -> tagged "Relative" (Value.string "AnotherPlayer")
         -- Text that names one player there names every one the slot holds.
         (Just "PlayerSacrifices", Just v) | Just fs <- fields v, Just who <- lookup "players" fs, tagOf who == Just "InSlot", who /= tagged "InSlot" (Value.string "you") -> tagged "PlayerSacrifices" (object (fmap (\(k, x) -> if k == "players" then (k, object (("type", Value.string "EachInSlot") : filter ((/= "type") . fst) (Foldable.concat (fields x)))) else (k, x)) fs))
+        -- One chosen among the cards of a slot, by either name.
+        (Just "OneChosenAmong", Just v) | tagOf v == Just "EachCardFromAmong", Just x <- fields v >>= lookup "value" -> tagged "ChosenCardFromAmong" x
+        -- The one player "you" names, likewise.
+        (Just "EachInSlot", Just v) | v == Value.string "you" -> tagged "InSlot" v
         (Just "EachMatching", Just v) | v == source -> tagged "InSlot" (Value.string "self")
         (Just "Matching", Just v) | v == source -> tag "Self"
         -- The total over the one object a slot holds is that object's.
@@ -277,7 +320,7 @@ settled ps =
             lookup "aggregation" fs == Just (tagged "Total" measure),
             Just slot <- lookup "scope" fs >>= fields >>= lookup "value",
             lookup "scope" fs == Just (tagged "OverBound" slot),
-            lookup "filter" fs == Just (tagged "IsBound" slot) ->
+            Foldable.elem (lookup "filter" fs) [Just (tagged "IsBound" slot), Nothing] ->
               tagged "AgainstSlot" (object [("quantity", measure), ("slot", slot)])
         -- No token leaves a graveyard (CR 111.8).
         (Just "LeavesZone", Just v)
@@ -306,9 +349,49 @@ settled ps =
               settled (("pool", tag "Creatures") : fmap ((,) "filter") (Maybe.maybeToList (conjoined (List.delete creature fs))) <> filter (\(k, _) -> Foldable.notElem k ["pool", "filter"]) ps)
         -- The name of an ability held inside what creates it means nothing.
         (Just "ArmDelayedTrigger", Just v) | Just fs <- fields v, Just _ <- lookup "ability" fs -> tagged "ArmDelayedTrigger" (object (filter ((/= "name") . fst) fs))
+        _ | Just others <- qualified ps -> settled others
         -- Only its controller sacrifices a permanent (CR 701.21a).
         (Just "Sacrifice", Just v) | Just fs <- fields v -> tagged "Sacrifice" (object (fmap (fmap unheld) fs))
         _ -> object (if Foldable.elem "type" (fmap fst ps) then ps else fmap (joined . fmap worked) kept)
+
+-- | Whether a number is of things counted, so never below zero: the total or the
+-- greatest of a power may be (CR 107.1b), and so may an amount bound earlier.
+natural :: Value.Value -> Bool
+natural q = case tagOf q of
+  Just "AgainstSlot" -> maybe False natural (fields q >>= lookup "value" >>= fields >>= lookup "quantity")
+  Just "InSlot" -> maybe False (List.isPrefixOf "tally ") (fields q >>= lookup "value" >>= textOf)
+  Just "Count" -> case fields q >>= lookup "value" >>= fields >>= lookup "aggregation" of
+    Just a | Foldable.elem (tagOf a) [Just "Total", Just "Greatest"] -> maybe False natural (fields a >>= lookup "value")
+    _ -> True
+  Just t -> Foldable.elem t ["TimesPaid", "HasPlayerDesignation", "IsMonarch", "LifeChanged", "AttackersDeclaredThisTurn", "CardsDrawn", "CrimesCommittedThisTurn", "HasDesignation", "HasDaytime", "PartySize", "DungeonsCompleted", "ObjectCounters", "ManaSpent", "WasBound", "TributeWasPaid", "Speed", "SpellsCastUsingThisTurn", "TagWasSpent", "WasAttacking", "WasToken"]
+  Nothing -> False
+
+-- | A rule or change on the source, or on what it is attached to, while that is
+-- so of it, as one on such an object (CR 611.3a): "as long as ~ is equipped".
+qualified :: [(String, Value.Value)] -> Maybe [(String, Value.Value)]
+qualified ps = do
+  affected <- lookup "affected" ps
+  let source = tag "IsSource"
+      hosted = tagged "HasAttached" source
+      described = case tagOf affected of
+        Just "Self" -> [source]
+        Just "Matching" -> foldMap (\f -> Maybe.fromMaybe [f] (members "And" f)) (fields affected >>= lookup "value")
+        _ -> []
+      -- The one object it is about, and what the gate asks of it.
+      asked comparison k gate = do
+        fs <- fields gate >>= lookup "value" >>= fields
+        Monad.guard (tagOf gate == Just "Compares" && lookup "comparison" fs == Just (Value.string comparison) && lookup "threshold" fs == Just (tagged "Literal" (Value.integer k)))
+        counted <- lookup "measured" fs
+        Monad.guard (tagOf counted == Just "Count")
+        count <- fields counted >>= lookup "value" >>= fields
+        zone <- lookup "scope" count >>= fields >>= lookup "value" >>= fields
+        Monad.guard (lookup "zone" zone == Just (Value.string "Battlefield") && lookup "player" zone == Just (tagged "Relative" (Value.string "AnyPlayer")) && lookup "aggregation" count == Just (tag "Members"))
+        conjuncts <- lookup "filter" count >>= members "And"
+        one <- Foldable.find (\f -> Foldable.elem f described && Foldable.elem f [source, hosted]) conjuncts
+        Just (List.delete one conjuncts)
+      gates = [("condition", asked "AtLeast" 1), ("while", asked "AtLeast" 1), ("unless", asked "Exactly" 0)]
+  (key, more) <- Maybe.listToMaybe (Maybe.mapMaybe (\(key, ask) -> fmap ((,) key) (lookup key ps >>= ask)) gates)
+  Just (("affected", tagged "Matching" (settled [("type", Value.string "And"), ("value", Value.array (described <> more))])) : filter (\(k, _) -> k /= "affected" && k /= key) ps)
 
 -- | An emblem's instruction without what card data calls the emblem.
 unnamed :: Value.Value -> Value.Value

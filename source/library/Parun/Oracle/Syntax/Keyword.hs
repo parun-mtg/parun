@@ -18,6 +18,7 @@ import qualified Parun.Oracle.Keyword as Keyword
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
+import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Types.Backup as Backup
@@ -25,12 +26,14 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Cost as Cost.Type
+import qualified Parun.Types.Craft as Craft
 import qualified Parun.Types.Cycling as Cycling
 import qualified Parun.Types.Devour as Devour
 import qualified Parun.Types.DevourCount as DevourCount
 import qualified Parun.Types.Emerge as Emerge
 import qualified Parun.Types.Equip as Equip
 import qualified Parun.Types.EquipTarget as EquipTarget
+import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.ManaCost as ManaCost
@@ -39,6 +42,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Protection as Protection
+import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Splice as Splice
 import qualified Parun.Types.Suspend as Suspend
 import qualified Parun.Types.SuspendCounters as SuspendCounters
@@ -47,7 +51,19 @@ type Grammar = Reference.Grammar
 
 -- | One line's keywords, in the order printed, which means nothing.
 line :: Grammar [Keyword.Type.Keyword]
-line = Grammar.chunked (Grammar.choice [Grammar.word ", ", Grammar.word "; "]) (Grammar.choice [protections, alone])
+line = Grammar.chunked (Grammar.choice [Grammar.word ", ", Grammar.word "; "]) (Grammar.choice [protections, alone, kickers])
+
+-- | "Kicker {2}{U} and/or {1}{B}": two kicker abilities (CR 702.33b).
+kickers :: Grammar [Keyword.Type.Keyword]
+kickers =
+  let alone_ m = Keyword.Type.Kicker Cost.Type.MkCost {Cost.Type.mana = Just m, Cost.Type.components = []}
+      manaOf k = case k of
+        Keyword.Type.Kicker c -> Cost.Type.mana c
+        _ -> Nothing
+   in Grammar.embed
+        (\(a, b) -> [alone_ a, alone_ b])
+        (\ks -> case ks of [a, b] -> (,) <$> manaOf a <*> manaOf b; _ -> Nothing)
+        (Grammar.both (Grammar.before "Kicker " (Grammar.after Cost.mana " and/or ")) Cost.mana)
 
 -- | A list of one.
 alone :: Grammar [Keyword.Type.Keyword]
@@ -78,7 +94,7 @@ protections =
 
 keyword :: Grammar Keyword.Type.Keyword
 keyword =
-  let every = Grammar.choice ([bare, chosenWalk, equipping, reconfiguring, equippingOnly, typecycling, splicing, emerging, devouring, championing, offering, suspending, backing] <> qualified <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords <> fmap numberedCosted Keyword.numberedCostedKeywords)
+  let every = Grammar.choice ([bare, chosenWalk, equipping, reconfiguring, equippingOnly, typecycling, splicing, emerging, devouring, crafting, championing, offering, suspending, prototyping, backing] <> qualified <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords <> fmap numberedCosted Keyword.numberedCostedKeywords)
    in every {Grammar.render = \s k -> fmap (\t -> (Text.toLower t, s)) (Keyword.printed (Text.pack Reference.self) k)}
 
 -- | A keyword with nothing after its name but words of its own: "gift a card".
@@ -121,6 +137,7 @@ quality =
           Noun.having (Set.member Scope.Player) (Grammar.exactly "the chosen player" Filter.OfChosenPlayer),
           Noun.having (Set.member Scope.CardType) (Grammar.exactly "the chosen card type" (Filter.HasChosenCardType ChoiceOrdinal.First)),
           Grammar.before "the " Noun.chosenQuality,
+          Grammar.before "that " Noun.settledQuality,
           Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
         ]
 
@@ -167,6 +184,20 @@ devouring =
     (const Nothing)
     (Grammar.before "devour " (Grammar.both (Grammar.after described " ") Grammar.digits))
 
+-- | "Craft with artifact {1}{U}", "craft with one or more creatures {5}" (CR
+-- 702.167a).
+crafting :: Grammar Keyword.Type.Keyword
+crafting =
+  let materials n more f = ExileMaterials.MkExileMaterials {ExileMaterials.count = Integer.toNaturalSaturating n, ExileMaterials.orMore = more, ExileMaterials.whichObjects = f, ExileMaterials.oneEach = [], ExileMaterials.sharing = Nothing}
+      objects = Grammar.choice [Grammar.before " " (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)), Grammar.exactly "" (Filter.And [])]
+      number = Grammar.choice [Grammar.exactly "one or more" (True, 1), Grammar.partial (Just . (,) True) (const Nothing) (Grammar.after Number.several " or more"), Grammar.partial (Just . (,) False) (const Nothing) Number.several]
+      exiled =
+        Grammar.choice
+          [ Grammar.partial (Just . materials 1 False) (const Nothing) described,
+            Grammar.partial (\((more, n), f) -> Monad.guard (more || f /= Filter.And []) *> Just (materials n more f)) (const Nothing) (Grammar.both number objects)
+          ]
+   in priced (Grammar.before "craft with " exiled) (\m c -> Keyword.Type.Craft Craft.MkCraft {Craft.cost = c, Craft.materials = m})
+
 -- | "Champion an Elemental" (CR 702.72a).
 championing :: Grammar Keyword.Type.Keyword
 championing = Grammar.partial (Just . Keyword.Type.Champion) (const Nothing) (Grammar.before "champion " (Cost.single Noun.Permanent))
@@ -178,6 +209,14 @@ offering = Grammar.partial (Just . Keyword.Type.Offering) (const Nothing) (Gramm
 -- | "Suspend X--{X}{W}{W}. X can't be 0." (CR 107.3d).
 suspending :: Grammar Keyword.Type.Keyword
 suspending = Grammar.partial (\c -> Just (Keyword.Type.Suspend (Just Suspend.MkSuspend {Suspend.counters = SuspendCounters.Variable 1, Suspend.cost = c}))) (const Nothing) (Grammar.before "suspend x\8212" (Grammar.after Cost.cost ". x can't be 0."))
+
+-- | "Prototype {2}{B}{B} \8212 3/3" (CR 719.1).
+prototyping :: Grammar Keyword.Type.Keyword
+prototyping =
+  Grammar.partial
+    (\(c, (p, t)) -> Just (Keyword.Type.Prototype Prototype.MkPrototype {Prototype.cost = c, Prototype.power = p, Prototype.toughness = t}))
+    (const Nothing)
+    (Grammar.before "prototype " (Grammar.both (Grammar.after Cost.mana " \8212 ") (Grammar.both (Grammar.after Grammar.digits "/") Grammar.digits)))
 
 -- | "Backup 2", which grants none of the keywords printed above it (CR
 -- 702.165a).

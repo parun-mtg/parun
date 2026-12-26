@@ -80,7 +80,6 @@
                       {
                         "type": "FlipCoin",
                         "value": {
-                          "misses": "lost",
                           "slot": "won"
                         }
                       }
@@ -90,14 +89,14 @@
                     "condition": {
                       "type": "Compares",
                       "value": {
-                        "comparison": "AtLeast",
+                        "comparison": "Exactly",
                         "measured": {
                           "type": "InSlot",
-                          "value": "lost"
+                          "value": "won"
                         },
                         "threshold": {
                           "type": "Literal",
-                          "value": 1
+                          "value": 0
                         }
                       }
                     },
@@ -118,7 +117,7 @@
                     "condition": {
                       "type": "Compares",
                       "value": {
-                        "comparison": "AtLeast",
+                        "comparison": "Exactly",
                         "measured": {
                           "type": "InSlot",
                           "value": "won"
