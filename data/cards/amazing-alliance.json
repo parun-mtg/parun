@@ -70,8 +70,17 @@
               "value": {
                 "attackers": {
                   "filter": {
-                    "type": "HasSupertype",
-                    "value": "Legendary"
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      },
+                      {
+                        "type": "HasSupertype",
+                        "value": "Legendary"
+                      }
+                    ]
                   },
                   "floor": 1
                 },

@@ -123,8 +123,14 @@ data Scope = MkScope
     -- | What "that much" and "that many" are: the amount of the event that
     -- triggered.
     much :: Maybe Quantity.Quantity,
+    -- | What X is where the event that triggered says so and nothing later does:
+    -- the X of the spell it cast (CR 107.3e).
+    variable :: Maybe Quantity.Quantity,
     -- | The cards looked at last.
     pile :: Maybe Pile,
+    -- | Whether the sentence before looked at them only if a cost was paid, so
+    -- that the next instruction, being of them, is of that sentence.
+    lent :: Bool,
     -- | The words voted for, each a slot holding its votes (CR 701.38a).
     ballot :: [SlotName.SlotName],
     -- | The cards "revealed this way".
@@ -160,7 +166,7 @@ data Scope = MkScope
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False, exiled = Nothing, arrived = Nothing, filled = Set.empty, unread = Set.empty, wanted = Nothing}
+empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False, exiled = Nothing, arrived = Nothing, filled = Set.empty, unread = Set.empty, variable = Nothing, lent = False, wanted = Nothing}
 
 -- | A grammar read, and written only of a text wanted: for words another says
 -- better. It stands last in a 'Grammar.choice'.

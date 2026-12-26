@@ -140,11 +140,16 @@ sourceAlone g =
         }
 
 -- | Words written only where the text wanted has them, if one is. Of what holds a
--- quotation only the words before it are looked for, a quoted ability calling its
+-- quotation only the words outside it are looked for, a quoted ability calling its
 -- holder otherwise.
 wanting :: Grammar a -> Grammar a
 wanting g =
-  let has s (t, _) = Foldable.all (Text.isInfixOf (Text.takeWhile (/= '"') (Text.toLower t))) (Scope.wanted s)
+  let outside pieces = case pieces of
+        before : _ : rest -> before : outside rest
+        _ -> pieces
+      -- What closes a quotation may move inside it.
+      loose = Text.dropWhile (\c -> Foldable.elem c (".," :: String))
+      has s (t, _) = Foldable.all (\text -> Foldable.all (\piece -> Text.isInfixOf (loose piece) text) (outside (Text.splitOn (Text.pack "\"") (Text.toLower t)))) (Scope.wanted s)
    in g {Grammar.render = \s a -> filter (has s) (Grammar.render g s a)}
 
 -- | Words after which the scope is changed as given.
@@ -528,13 +533,13 @@ every determiner number =
 -- | The permanent the source is attached to (CR 303.4b, CR 301.5a).
 host :: Grammar ObjectRef.ObjectRef
 host =
-  let nouns = fmap Text.pack ["creature", "permanent", "land", "artifact", "enchantment", "planeswalker"]
+  let nouns = fmap Text.pack ["creature", "permanent", "land", "artifact", "enchantment", "planeswalker", "Plains", "Island", "Swamp", "Mountain", "Forest"]
       phrasings = (<>) <$> fmap Text.pack ["enchanted ", "equipped ", "fortified "] <*> nouns
       ref = ObjectRef.EachMatching Filter.IsHostOfSource
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.starting (fmap Text.unpack phrasings),
           Grammar.parse = Grammar.parse (Grammar.spelled (fmap (\w -> (w, ref)) phrasings)),
-          Grammar.render = \s r -> Monad.guard (r == ref) *> fmap (\w -> (w, s)) (filter (\w -> Foldable.elem w phrasings) (Scope.host s))
+          Grammar.render = \s r -> Monad.guard (r == ref) *> fmap (\w -> (w, s)) (Scope.host s >>= \w -> filter ((== Text.toLower w) . Text.toLower) phrasings)
         }
 
 -- | 'host' as an instruction names it, after which "it" is not the source.
@@ -700,9 +705,21 @@ lastKnown :: Grammar SlotName.SlotName -> Grammar SlotName.SlotName
 lastKnown g =
   Grammar.MkGrammar
     { Grammar.opens = Grammar.opens g,
-      Grammar.parse = \s t -> fmap (\(slot, after, rest) -> (if slot == Target.becameSlot then Maybe.fromMaybe slot (Scope.departed s) else slot, after, rest)) (Grammar.parse g s t),
-      Grammar.render = \s slot -> Foldable.concatMap (Grammar.render g s) ((Monad.guard (Scope.departed s == Just slot) *> [Target.becameSlot]) <> [slot])
+      Grammar.parse = \s t -> fmap (\(slot, after, rest) -> (if Foldable.elem slot arrivals then Maybe.fromMaybe slot (Scope.departed s) else slot, after, rest)) (Grammar.parse g s t),
+      Grammar.render = \s slot -> Foldable.concatMap (Grammar.render g s) ((Monad.guard (Scope.departed s == Just slot) *> arrivals) <> [slot])
     }
+
+-- | What an object that left became: of the event's, or of the source's host.
+arrivals :: [SlotName.SlotName]
+arrivals = [Target.becameSlot, Trigger.departedCard]
+
+-- | Whether the event was the source's host leaving the battlefield.
+widowed :: Scope.Scope -> Bool
+widowed = Foldable.elem Trigger.departedCard . Scope.befallen
+
+-- | An Aura by name once its host has died, the card it became (CR 400.7f).
+remains :: Grammar SlotName.SlotName
+remains = Grammar.admitting (\s _ -> widowed s && Set.member (Filter.HasSubtype Subtype.Aura) (Scope.kinds s)) (Grammar.exactly self Target.becameSlot)
 
 -- | "The sacrificed creature", sacrificed to pay the cost, which is then what
 -- "it" means (CR 608.2c).

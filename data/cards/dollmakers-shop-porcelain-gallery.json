@@ -32,11 +32,20 @@
                 "attacker": "You",
                 "attackers": {
                   "filter": {
-                    "type": "Not",
-                    "value": {
-                      "type": "HasSubtype",
-                      "value": "Toy"
-                    }
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      },
+                      {
+                        "type": "Not",
+                        "value": {
+                          "type": "HasSubtype",
+                          "value": "Toy"
+                        }
+                      }
+                    ]
                   },
                   "floor": 1
                 }

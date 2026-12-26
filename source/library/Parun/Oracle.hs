@@ -520,7 +520,9 @@ describedBy heard named =
       (linked, triggers) = case List.partition ((== Syntax.Trigger.exerted) . TriggeredAbility.condition) (Face.triggeredAbilities face) of
         (ts, others) | Map.lookup exert (Face.keywords face) == Just (List.genericLength ts) -> (ts, others)
         _ -> ([], Face.triggeredAbilities face)
-      keywords = if Foldable.null linked then Face.keywords face else Map.delete exert (Face.keywords face)
+      keywords = Map.delete exert (Face.keywords face)
+      -- The option alone, where nothing says "when you do" of it.
+      unlinked = Monad.guard (Foldable.null linked && Map.member exert (Face.keywords face)) *> [exert]
       exerting t = do
         option <- worded (Ability.Keywords [exert])
         Monad.guard (Text.isPrefixOf (Text.pack "You may ") option)
@@ -535,6 +537,7 @@ describedBy heard named =
         _ -> d
    in fmap briefly $
         grouped Keyword keywords (Keyword.abilities self keywords)
+          <> each Keyword (filter (Text.isPrefixOf (Text.pack "You may ")) . worded . Ability.Keywords . pure) unlinked
           <> each Enchant (worded . Ability.Enchant) (Face.enchant face)
           <> each DefiningPowerToughness (also (headed . Continuous.defining context (Face.power face) (Face.toughness face)) starred) (Maybe.maybeToList (Face.characteristicPT face))
           <> each DefiningColors (colorDefining self) (Maybe.maybeToList (Face.characteristicColors face))
