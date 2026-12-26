@@ -886,13 +886,7 @@ castFree =
       pile = ObjectRef.EachCardInExiledPile EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Nothing, EachCardInExiledPile.top = False, EachCardInExiledPile.departed = False}
       free f = (priced True) {CastOffer.restriction = Monad.guard (f /= Filter.And []) *> Just f}
       origins = Grammar.choice [Grammar.exactly " from your hand" hand, Grammar.exactly (" from among cards exiled with " <> Reference.self) pile]
-      -- What a card exiled several, each may be played.
-      played = Effect.OfferCast (offerOf pile (priced True)) {OfferCast.verb = PermissionVerb.Play, OfferCast.repetition = CastRepetition.AnyNumber}
-   in Grammar.choice
-        [ Grammar.embed make match (Grammar.before "you may cast " (Grammar.after (Grammar.both (Syntax.Cost.articled Noun.Spell) origins) " without paying its mana cost")),
-          Grammar.exactly "you may cast the exiled card without paying its mana cost" (make (Filter.And [], pile)),
-          Grammar.exactly "you may play the exiled card without paying its mana cost" played
-        ]
+   in Grammar.embed make match (Grammar.before "you may cast " (Grammar.after (Grammar.both (Syntax.Cost.articled Noun.Spell) origins) " without paying its mana cost"))
 
 -- | An offer to cast one of those cards as this resolves (CR 608.2g).
 offerOf :: ObjectRef.ObjectRef -> CastOffer.CastOffer -> OfferCast.OfferCast
@@ -2430,7 +2424,7 @@ payload selection memory modes = Modal.MkModal {Modal.modes = Seq.fromList modes
 -- to the period ending it.
 mode :: Grammar (Mode.Mode Card.Card Ability)
 mode =
-  let -- "The exiled card" of 'castFree' is what another ability exiled (CR
+  let -- "The exiled card" of 'Pile.casting' is what another ability exiled (CR
       -- 607.2a), so not where this one exiles something.
       linked e = case e of
         Effect.OfferCast o | Just (ObjectRef.EachCardInExiledPile _) <- OfferCast.ref o -> True
