@@ -21,6 +21,7 @@ import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFrom as CastFrom
@@ -34,6 +35,7 @@ import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.CrownHeld as CrownHeld
 import qualified Parun.Types.CrownMoment as CrownMoment
 import qualified Parun.Types.Daytime as Daytime
+import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.DistinctOf as DistinctOf
 import qualified Parun.Types.EventShape as EventShape
@@ -175,6 +177,7 @@ conditionOver ofSource sourceStatus =
       -- CR 601.2a: from where, or from anywhere.
       castFrom from = compares (Quantity.WasCastFrom CastFrom.MkCastFrom {CastFrom.caster = Reference.you, CastFrom.from = fmap (\zone -> InZone.MkInZone zone Reference.you) from, CastFrom.ordinal = Nothing}) Comparison.AtLeast 1
       wasCast literal from = Grammar.partial (const (Just (castFrom from))) (\c -> Monad.guard (c == castFrom from) *> Just ()) (Grammar.before "you cast " (Grammar.after (itself "it") literal))
+      fought = compares (Quantity.Count (ofSource (Filter.Or [Filter.DeclaredAttackerThisCombat, Filter.DeclaredThisTurn AttackWindow.ThisCombat (DeclaredRole.Blocked Nothing)]))) Comparison.AtLeast 1
       monstrous = compares (Quantity.HasDesignation Designation.Monstrous) Comparison.AtLeast 1
       powers = Quantity.Count ((permanents (Filter.And [Filter.HasCardType CardType.Creature, held PlayerRelation.You])) {Count.Type.aggregation = Aggregation.Distinct DistinctOf.Powers})
       coven = Grammar.embed (uncurry (compares powers)) (\c -> case c of Condition.Compares (Compares.MkCompares _ comparison (Quantity.Literal k)) -> Just (comparison, k); _ -> Nothing)
@@ -222,6 +225,7 @@ conditionOver ofSource sourceStatus =
           life (Grammar.before "you have " (Grammar.after Grammar.digits " or less life")),
           holding permanents (besides (Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You)) (Grammar.after (one Noun.Permanent) " is attacking you")),
           Grammar.before "at least " castFor,
+          Grammar.partial (const (Just fought)) (\c -> Monad.guard (c == fought) *> Just Target.selfSlot) (Grammar.after Reference.source " attacked or blocked this combat"),
           Grammar.partial (Just . snd) (\c -> Just (Target.selfSlot, c)) (Grammar.both (Grammar.after (Reference.possessed Reference.source) " ") statistic),
           Grammar.partial (Just . snd) (\c -> Just ((), c)) (Grammar.both (itself "its ") statistic),
           about (itself "it's "),

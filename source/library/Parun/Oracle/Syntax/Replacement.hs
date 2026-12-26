@@ -73,7 +73,6 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Quantity as Quantity
-import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
@@ -291,7 +290,6 @@ rewriting saying =
       -- "Prevent that damage and put that many +1/+1 counters on it", of all it
       -- would have been.
       offered = SlotName.MkSlotName (Text.pack "thatDamage")
-      done = Grammar.choice [instruction saying, removing]
       instead :: Grammar [Effect] -> Grammar (DamageRewrite.DamageRewrite Effect, [Effect])
       instead = Grammar.partial (\es -> Just (DamageRewrite.RunEffects (Seq.fromList es) Seq.empty, [])) (\(r, rs) -> case r of DamageRewrite.RunEffects es rest | Foldable.null rest, Foldable.null rs -> Just (Foldable.toList es); _ -> Nothing)
    in Grammar.choice
@@ -303,7 +301,7 @@ rewriting saying =
           bare (Grammar.embed (DamageRewrite.PreventAllBut . Integer.toNaturalSaturating) (\r -> case r of DamageRewrite.PreventAllBut n -> Just (toInteger n); _ -> Nothing) (Grammar.before "prevent all but " (Grammar.after Grammar.digits " of that damage"))),
           bare (Grammar.exactly "prevent that damage" DamageRewrite.PreventAll),
           bare (Grammar.exactly "prevent half that damage, rounded up" (DamageRewrite.PreventHalf Rounding.Up)),
-          riding (Grammar.before "prevent that damage" (Grammar.choice [rider saying, obliged (Grammar.before " and " (amounting offered done)), obliged (Grammar.before ". " (amounting offered done))])),
+          riding (Grammar.before "prevent that damage" (Grammar.choice [rider saying, obliged (Grammar.before " and " (amounting offered (instruction saying))), obliged (Grammar.before ". " (amounting offered (instruction saying)))])),
           instead (Grammar.after (amounting Target.thatMuchSlot (instruction saying)) " instead"),
           Grammar.heard (instead (Grammar.before "instead " (amounting Target.thatMuchSlot (instruction saying))))
         ]
@@ -322,12 +320,6 @@ amounting slot g =
           Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, left s after, rest)) (Grammar.parse g (entered s) t),
           Grammar.render = \s a -> fmap (fmap (left s)) (Grammar.render g (entered s) a)
         }
-
--- | "Remove a +1/+1 counter from ~" (CR 122).
-removing :: Grammar [Effect]
-removing =
-  let make ((n, kind), r) = Effect.RemoveCounters RemoveCounters.MkRemoveCounters {RemoveCounters.kind = kind, RemoveCounters.quantity = n, RemoveCounters.ref = r, RemoveCounters.tally = Nothing}
-   in Grammar.only (Grammar.embed make (\e -> case e of Effect.RemoveCounters c -> Just ((RemoveCounters.quantity c, RemoveCounters.kind c), RemoveCounters.ref c); _ -> Nothing) (Grammar.before "remove " (Grammar.both (Grammar.after Cost.tallied " from ") (Reference.inSlot (Grammar.choice [Reference.source, Reference.pronoun "it"])))))
 
 -- | "If a creature you control would die, exile it instead" (CR 700.4), or
 -- whatever else is put into a graveyard.

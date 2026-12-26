@@ -48,7 +48,6 @@ import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Activator as Activator
-import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
@@ -56,7 +55,6 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CharacteristicColors as CharacteristicColors
-import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostChoice as CostChoice
@@ -65,7 +63,6 @@ import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DeckLimit as DeckLimit
 import qualified Parun.Types.DuringPhase as DuringPhase
-import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
@@ -339,7 +336,7 @@ data Kind
 -- here renders keeps the card unrendered rather than silently left out.
 described :: Face.Face Card.Card -> [Described]
 described named =
-  let -- As the text has them, a reflexive ability being part of what creates it.
+  let -- As the text has them, a delayed ability being part of what creates it.
       inlined = Reflexive.inlinedFace named
       -- The sections the grammar reads in the face's own text and the face holds,
       -- each worded as one ability, and the face without them.
@@ -350,19 +347,10 @@ described named =
           (do (_, meanings) <- heard; x@(Ability.Section _ _) <- take 1 meanings; pure x)
       self = CardName.unwrap (Face.name face)
       host = attachedTo face
-      context = (contextOf self host) {Target.types = Set.toList (TypeLine.types (Face.typeLine face)), Target.delayed = Face.delayedAbilities face}
+      context = (contextOf self host) {Target.types = Set.toList (TypeLine.types (Face.typeLine face))}
       -- A printed loyalty (CR 306.5a), defense (CR 310.4a) or vanguard modifier
       -- (CR 313.6, CR 313.7) is no Oracle text, as power is not.
-      rest = face {Face.loyalty = Nothing, Face.defense = Nothing, Face.canBeYourCommander = False, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.blockRequirements = [], Face.blockPermissions = [], Face.rulePermissions = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.castingRestrictions = [], Face.castingCosts = (Face.castingCosts face) {CastingCosts.costReductions = [], CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = []}, Face.delayedAbilities = if Set.isSubsetOf (Map.keysSet (Face.delayedAbilities face)) armed then Map.empty else Face.delayedAbilities face}
-      -- The delayed abilities the spell's own instructions arm, which they word.
-      armed =
-        Set.fromList
-          ( do
-              mode <- Foldable.toList (Modal.modes (Face.spell face))
-              clause <- Foldable.toList (Mode.clauses mode)
-              Effect.ArmDelayedTrigger a <- Foldable.toList (Clause.effects clause)
-              [ArmDelayedTrigger.name a]
-          )
+      rest = face {Face.loyalty = Nothing, Face.defense = Nothing, Face.canBeYourCommander = False, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.blockRequirements = [], Face.blockPermissions = [], Face.rulePermissions = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.castingRestrictions = [], Face.castingCosts = (Face.castingCosts face) {CastingCosts.costReductions = [], CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = []}}
       unread = rest /= Face.Oracle.bare (Face.name face) (Face.oracleText face) (Face.manaCost face) (Face.colorIndicator face) (Face.typeLine face) (Face.power face) (Face.toughness face) Map.empty
       -- Free for fathomless descent on a spell: printed (Terror Tide).
       spell = Monad.guard (Face.spell face /= Face.defaultSpell) *> [spellText]
@@ -379,7 +367,8 @@ described named =
       -- but does not choose.
       passed a = do
         (passage, meanings) <- heard
-        Monad.guard (meanings == [a]) *> [passage]
+        Monad.guard (meanings == [a]) *> [bulleted passage]
+      bulleted = Text.replace (Text.pack " \8226 ") (Text.pack "\n\8226 ")
       -- The slot a cost counts goes by card data's own name, not the one read.
       costing r = Monad.guard (Maybe.isJust (Pricing.counted r) || known (Ability.Costing r)) *> Ability.render (Text.pack "this spell") (scopeOf face) (Ability.Costing r)
       -- A rule in no sentence read: only a face with no text has it said alone.
@@ -391,7 +380,7 @@ described named =
       stating x = do
         w <- wording (Ability.Static x)
         [w, firstOccurrence (Text.pack " gets ") (Text.pack " gets an additional ") w]
-      wording = fmap (Text.replace (Text.pack " \8226 ") (Text.pack "\n\8226 ")) . Ability.render self (scopeOf face)
+      wording = fmap bulleted . Ability.render self (scopeOf face)
       -- An ability word means nothing (CR 207.2c), so what it heads is the
       -- stamped text's to say.
       headings = foldMap Normalise.abilityWords (Face.oracleText face)
@@ -577,7 +566,7 @@ countsAsNamed n =
 -- | What an ability of the card named `self` renders in, `host` being what an
 -- aura's or equipment's ability calls the object it is attached to.
 contextOf :: Text.Text -> [Text.Text] -> Target.Context
-contextOf self host = Target.MkContext self Map.empty (Keyword.keywordWord self) [Text.pack " "] Map.empty [] [] [] [] [] host self [] grantedText Map.empty
+contextOf self host = Target.MkContext self Map.empty (Keyword.keywordWord self) [Text.pack " "] Map.empty [] [] [] [] [] host self [] grantedText
 
 -- | "Cast this spell only during the declare attackers step." (CR 601.3,
 -- CR 507.1): any other restriction on casting is not spelled out here.

@@ -16,7 +16,6 @@ import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Prose as Prose
-import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
@@ -54,7 +53,6 @@ import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Times as Times
 import qualified Parun.Types.Together as Together
-import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
 
@@ -107,10 +105,7 @@ data Context = MkContext
     -- | How an ability the source grants reads, quoted (CR 113.3d): the
     -- context of the object granted it, and the ability. Set where the
     -- abilities' own renderers are in scope ('Parun.Oracle.grantedText').
-    granted :: Context -> GrantedAbility.GrantedAbility Card.Card -> [Text.Text],
-    -- | The source's delayed triggered abilities by name (CR 603.7), which an
-    -- instruction arming one reads its words from.
-    delayed :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))
+    granted :: Context -> GrantedAbility.GrantedAbility Card.Card -> [Text.Text]
   }
 
 -- | Words that name something, with the target slots they announce (each slot
@@ -659,7 +654,11 @@ object context determiner ref = case ref of
         many <- Filter.describe Filter.Plural permanent p
         case ChosenPermanents.count c of
           -- "another permanent", as Parun.Oracle.Cost.some reads "other" (Invasive Species).
-          HowMany.Exactly (Quantity.Literal 1) -> [MkReference (maybe (Prose.article one <> Text.pack " " <> one) (Text.pack "another " <>) (Text.stripPrefix (Text.pack "other ") one)) [] Filter.Singular []]
+          -- Free: "a creature you control other than ~" (Wormfang Drake).
+          HowMany.Exactly (Quantity.Literal 1) ->
+            let articled t = Prose.article t <> Text.pack " " <> t
+                worded = maybe [articled one] (\t -> [Text.pack "another " <> t, articled t <> otherThanSelf]) (Text.stripPrefix (Text.pack "other ") one)
+             in fmap (\t -> MkReference t [] Filter.Singular []) worded
           HowMany.Exactly (Quantity.Literal n) | n > 1 -> [MkReference (Prose.cardinal n <> Text.pack " " <> many) [] Filter.Plural []]
           HowMany.UpTo (Just (Quantity.Literal 1)) -> [MkReference (Text.pack "up to one " <> one) [] Filter.Singular []]
           HowMany.UpTo (Just (Quantity.Literal n)) | n > 1 -> [MkReference (Text.pack "up to " <> Prose.cardinal n <> Text.pack " " <> many) [] Filter.Plural []]
