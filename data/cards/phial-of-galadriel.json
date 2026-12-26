@@ -79,25 +79,8 @@
             "type": "DrawR",
             "value": {
               "rewrite": {
-                "type": "RunEffects",
-                "value": {
-                  "effects": [
-                    {
-                      "type": "Draw",
-                      "value": {
-                        "player": {
-                          "type": "Relative",
-                          "value": "You"
-                        },
-                        "quantity": {
-                          "type": "Literal",
-                          "value": 2
-                        }
-                      }
-                    }
-                  ],
-                  "optional": false
-                }
+                "type": "DrawInstead",
+                "value": 2
               },
               "whose": {
                 "type": "You"
