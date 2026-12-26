@@ -31,27 +31,47 @@ data Grammar s a = MkGrammar
     render :: s -> a -> [(Text.Text, s)]
   }
 
--- | Whether a grammar may read no words at all, and the letters it may open with
--- otherwise; or nothing, where any text might do. 'choice' tries only the
--- grammars the next letter allows.
-type Opening = Maybe (Bool, Set.Set Char)
+-- | What a grammar may open with, or nothing, where any text might do. 'choice'
+-- tries only the grammars the text allows.
+type Opening = Maybe Opened
+
+data Opened = MkOpened
+  { -- | Whether it may read no words at all.
+    empties :: Bool,
+    -- | The letters it may open with otherwise.
+    letters :: Set.Set Char,
+    -- | Words it always opens with otherwise, in lower case.
+    phrase :: Text.Text
+  }
+
+-- | Whether text may be opened so.
+opened :: Text.Text -> Opening -> Bool
+opened t = maybe True (\o -> empties o || Text.isPrefixOf (phrase o) t)
 
 -- | Any text might do.
 anything :: Opening
 anything = Nothing
 
--- | One of these words or another, in lower case.
+-- | The first letter of one of these words or another, in lower case.
 starting :: [String] -> Opening
-starting literals = Just (Foldable.any Foldable.null literals, Set.fromList (foldMap (fmap Char.toLower . take 1) literals))
+starting literals = Just MkOpened {empties = Foldable.any Foldable.null literals, letters = Set.fromList (foldMap (fmap Char.toLower . take 1) literals), phrase = Text.empty}
+
+-- | Exactly these words.
+verbatim :: String -> Opening
+verbatim literal = fmap (\o -> o {phrase = Text.toLower (Text.pack literal)}) (starting [literal])
 
 -- | What any of these allow.
 anyOf :: [Opening] -> Opening
-anyOf = fmap (\each -> (Foldable.any fst each, foldMap snd each)) . sequenceA
+anyOf openings = do
+  each <- sequenceA openings
+  let common a b = maybe Text.empty (\(both_, _, _) -> both_) (Text.commonPrefixes a b)
+      literals = fmap phrase each
+  pure MkOpened {empties = Foldable.any empties each, letters = foldMap letters each, phrase = if Foldable.null literals then Text.empty else Foldable.foldr1 common literals}
 
 -- | What the first allows, and the second where the first may read nothing.
 followed :: Opening -> Opening -> Opening
 followed first second = case first of
-  Just (True, letters) -> fmap (fmap (letters <>)) second
+  Just o | empties o -> fmap (\after_ -> after_ {letters = letters o <> letters after_, phrase = Text.empty}) second
   _ -> first
 
 -- | The readings of the whole text.
@@ -73,7 +93,7 @@ word literal =
   let text = Text.pack literal
       lower = Text.toLower text
    in MkGrammar
-        { opens = starting [literal],
+        { opens = verbatim literal,
           parse = \s t -> fmap (\rest -> ((), s, rest)) (Attempt.strip lower t),
           render = \s () -> [(text, s)]
         }
@@ -120,12 +140,12 @@ after g literal = partial (Just . fst) (\a -> Just (a, ())) (both g (word litera
 choice :: [Grammar s a] -> Grammar s a
 choice gs =
   let -- The grammars to try by the next letter, and at any other or the end.
-      allowing letter = filter (maybe True (\(empties, letters) -> empties || Set.member letter letters) . opens) gs
-      byLetter = Map.fromSet allowing (foldMap (foldMap snd . opens) gs)
-      rest = filter (maybe True fst . opens) gs
+      allowing letter = filter (maybe True (\o -> empties o || Set.member letter (letters o)) . opens) gs
+      byLetter = Map.fromSet allowing (foldMap (foldMap letters . opens) gs)
+      rest = filter (maybe True empties . opens) gs
    in MkGrammar
         { opens = anyOf (fmap opens gs),
-          parse = \s t -> Attempt.at t [] <> foldMap (\g -> parse g s t) (maybe rest (\(letter, _) -> Map.findWithDefault rest letter byLetter) (Text.uncons t)),
+          parse = \s t -> Attempt.at t [] <> foldMap (\g -> if opened t (opens g) then parse g s t else mempty) (maybe rest (\(letter, _) -> Map.findWithDefault rest letter byLetter) (Text.uncons t)),
           render = \s a -> Foldable.concatMap (\g -> render g s a) gs
         }
 
@@ -137,7 +157,7 @@ distinct g = MkGrammar {opens = opens g, parse = \s t -> Attempt.among ListUtils
 
 -- | A grammar for text opening with the words given, which it reads itself.
 ahead :: String -> Grammar s a -> Grammar s a
-ahead literal g = g {opens = starting [literal], parse = \s t -> do _ <- Attempt.strip (Text.pack literal) t; parse g s t}
+ahead literal g = g {opens = verbatim literal, parse = \s t -> do _ <- Attempt.strip (Text.pack literal) t; parse g s t}
 
 -- | The first grammar where the text goes on to say any of the words given, the
 -- second where it does not, for what only later words need.
@@ -229,15 +249,14 @@ spelled :: (Ord a) => [(Text.Text, a)] -> Grammar s a
 spelled entries =
   let spellings = Map.fromListWith (flip (<>)) (fmap (\(t, a) -> (Text.toLower t, [a])) entries)
       wordings = Map.fromListWith (flip (<>)) (fmap (\(t, a) -> (a, [t])) entries)
-      -- The spellings a letter starts, with their lengths, the longest first.
-      tables = fmap (\table -> (List.sortOn Ord.Down (ListUtils.nubOrd (fmap Text.length (Map.keys table))), table)) (Map.fromListWith Map.union (fmap (\(t, as) -> (Text.take 1 t, Map.singleton t as)) (Map.toList spellings)))
+      -- The spellings each first word starts, the longest first: a spelling ends
+      -- where a word does, so text opening with one opens with its first word.
+      tables = fmap (List.sortOn (Ord.Down . Text.length . fst)) (Map.fromListWith (<>) (fmap (\(t, as) -> (Text.takeWhile Char.isAlphaNum t, [(t, as)])) (Map.toList spellings)))
       ends t = maybe True (not . Char.isAlphaNum . fst) (Text.uncons t)
       found t = do
-        (lengths, table) <- foldMap pure (Map.lookup (Text.take 1 t) tables)
-        n <- lengths
-        let (prefix, rest) = Text.splitAt n t
+        (prefix, values) <- Map.findWithDefault [] (Text.takeWhile Char.isAlphaNum t) tables
+        rest <- foldMap pure (Text.stripPrefix prefix t)
         Monad.guard (ends rest || maybe False (not . Char.isAlphaNum . snd) (Text.unsnoc prefix))
-        values <- foldMap pure (Map.lookup prefix table)
         pure (values, rest)
    in MkGrammar
         { opens = starting (fmap (Text.unpack . fst) entries),

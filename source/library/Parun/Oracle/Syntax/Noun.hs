@@ -173,7 +173,7 @@ union kind number =
             Foldable.all isHeld qs ->
               Just (conjunction (shared <> conjuncts f) : fs, qs)
         _ -> Nothing
-   in Grammar.partial whole match (Grammar.both (Grammar.listedBy conjunctions part) (qualifiers kind number))
+   in Grammar.whereSaid (fmap (\w -> " " <> w <> " ") conjunctions) (Grammar.partial whole match (Grammar.both (Grammar.listedBy conjunctions part) (qualifiers kind number)))
 
 -- | A word qualifying a list of nouns may qualify all of them or the nearest
 -- one ("artifact or creature with flying"), so a list takes only those every
@@ -372,7 +372,10 @@ nouns kind number =
       joined = case number of
         Oracle.Filter.Singular -> [Grammar.listedBy ["or", "and/or"] singular]
         Oracle.Filter.Plural -> [Grammar.listedBy ["and", "and/or", "or"] (nounWord number)]
-   in case kind of
+      -- Each way below opens with one of these words, looked for once.
+      opening = Grammar.choice [Grammar.partial (const (Just ())) (const Nothing) (nounWord number), Grammar.partial (const (Just ())) (const Nothing) singular, Grammar.word plain, Grammar.word "permanent"]
+      guarded g = g {Grammar.parse = \s t -> if Foldable.null (Attempt.readings (Grammar.parse opening s t)) then Attempt.at t [] else Grammar.parse g s t}
+   in guarded $ case kind of
         Permanent ->
           Grammar.choice
             ( [ run (nounWord number),
