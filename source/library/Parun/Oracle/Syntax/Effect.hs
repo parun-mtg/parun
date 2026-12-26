@@ -847,7 +847,9 @@ action person who =
         -- "Gain 3 life" is no instruction Oracle text gives; "you gain" is.
         Imperative -> [sacrifices, draws, discards, mills, scries, surveils, randomly, searches] <> keyworded
         Third -> sacrifices : Pile.turns who : spoken
-        _ -> spoken
+        -- What you may do and act on having done is read as a cost.
+        Second -> Reference.laxly sacrifices : spoken
+        Bare -> spoken
 
 -- | The counters of one kind a player gets (CR 122.1), of which energy and
 -- tickets go by their symbols (CR 107.14, CR 107.17).

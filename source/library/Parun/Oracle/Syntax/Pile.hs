@@ -7,6 +7,7 @@ module Parun.Oracle.Syntax.Pile where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -47,6 +48,7 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
+import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -491,12 +493,25 @@ instruction manner =
       only = Grammar.embed pure (\as -> case as of [a] -> Just a; _ -> Nothing)
       moves = [reveal manner, exile manner]
    in case manner of
-        Told -> Grammar.choice (only (arrange manner) : put manner : separated : only singled : fmap only moves)
+        Told -> Grammar.choice (only (arrange manner) : put manner : separated : only singled : facedown : fmap only moves)
         Offered -> Grammar.choice (only (arrange manner) : put manner : fmap only moves)
         Allowed ->
           let -- "You may put one of them" as a choice of none or one.
               loosened = Reference.laxly (Grammar.partial (traverse loosen) (const Nothing) (instruction Offered))
            in Grammar.before "you may " (Grammar.choice [put manner, only (reveal manner), loosened])
+
+-- | "Exile one of them face down", "exile it face down", which having looked at it
+-- you may go on doing (CR 406.3).
+facedown :: Grammar [Effect]
+facedown =
+  let hide ref = case putting ref (Zone.Exile, (TapState.Untapped, LibraryPlacement.defaultValue)) of
+        Effect.MoveToZone m -> [Effect.MoveToZone m {MoveToZone.slot = Just exiledSlot, MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.exiledFaceDown = True}}, Effect.GrantLookAtExiled GrantLookAtExiled.MkGrantLookAtExiled {GrantLookAtExiled.cards = ObjectRef.InSlot exiledSlot, GrantLookAtExiled.player = Reference.you, GrantLookAtExiled.followsExiler = False}]
+        e -> [e]
+      match es = case es of
+        Effect.MoveToZone m : _ | hide (MoveToZone.ref m) == es -> Just (MoveToZone.ref m)
+        _ -> Nothing
+      hiding number = Reference.noting (\_ s -> s {Scope.hidden = Just (exiledSlot, number == Oracle.Filter.Plural)}) (Grammar.partial (Just . hide) match (Grammar.before "exile " (Grammar.after (ofNumber number (Grammar.choice [picked Told, held])) " face down")))
+   in Grammar.admitting (\s _ -> fmap Scope.act (Scope.pile s) == Just Scope.Looked) (Grammar.choice (fmap hiding [Oracle.Filter.Singular, Oracle.Filter.Plural]))
 
 -- | "An opponent separates those cards into two piles. Put one pile into your
 -- hand and the other into your graveyard", or you do and an opponent chooses.
@@ -573,7 +588,16 @@ picked manner =
       match (k, r) = case r of
         ObjectRef.ChosenCardFromAmong c | number (ChosenCardFromAmong.count c) == k -> Just (ChosenCardFromAmong.count c, r)
         _ -> Nothing
-   in Grammar.partial (\(n, r) -> Just (number n, r)) match (Grammar.admitting (const (admits . fst)) chosen)
+      -- "A creature card and/or a land card from among them": none or one of each.
+      each pile = fmap (ObjectRef.ChosenCardFromAmong . amongst (Scope.cards pile) (HowMany.UpTo (Just (Quantity.Literal 1))))
+      both_ =
+        Reference.forgetting $
+          from
+            (\pile (f, g) -> Just (Oracle.Filter.Plural, ObjectRef.AllOf (each pile (f :| [g]))))
+            (\pile r -> case r of (Oracle.Filter.Plural, ObjectRef.AllOf refs@(ObjectRef.ChosenCardFromAmong a :| [ObjectRef.ChosenCardFromAmong b])) | each pile (ChosenCardFromAmong.filter a :| [ChosenCardFromAmong.filter b]) == refs -> Just (ChosenCardFromAmong.filter a, ChosenCardFromAmong.filter b); _ -> Nothing)
+            (\_ pile -> pile {Scope.parted = True, Scope.left = Nothing})
+            (Grammar.both (Grammar.after (Cost.single Noun.Card) " and/or ") (Grammar.after (Cost.single Noun.Card) " from among them"))
+   in Grammar.choice (Grammar.partial (\(n, r) -> Just (number n, r)) match (Grammar.admitting (const (admits . fst)) chosen) : (Monad.guard (manner == Allowed) *> [both_]))
 
 -- | "Put one of them into your hand and the rest into your graveyard".
 put :: Manner -> Grammar [Effect]
@@ -869,22 +893,30 @@ permitted =
         Effect.GrantPlayFromExile g -> Just (GrantPlayFromExile.duration g, ((GrantPlayFromExile.verb g, GrantPlayFromExile.ref g), GrantPlayFromExile.spending g))
         _ -> Nothing
       exiled = Grammar.admitting (\s _ -> fmap Scope.act (Scope.pile s) == Just Scope.Exiled)
-      any_ = Grammar.choice [ofNumber Oracle.Filter.Singular allowed, ofNumber Oracle.Filter.Plural allowed]
+      any_ = Grammar.choice [exiled (ofNumber Oracle.Filter.Singular allowed), exiled (ofNumber Oracle.Filter.Plural allowed), unseen]
+      -- What was exiled face down, whatever has been done with the rest since.
+      unseen =
+        let named several = if several then ["those cards", "the exiled cards"] else ["that card", "it", "the exiled card"]
+            worded s = foldMap (\(slot, several) -> fmap (\literal -> Grammar.exactly literal (ObjectRef.InSlot slot)) (named several)) (Scope.hidden s)
+         in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (Grammar.choice (worded s)) s t, Grammar.render = \s r -> Grammar.render (Grammar.choice (worded s)) s r}
       deed =
-        exiled $
-          Grammar.choice
-            [ Grammar.both (Grammar.exactly "play " PermissionVerb.Play) any_,
-              Grammar.both (Grammar.exactly "cast " PermissionVerb.Cast) any_,
-              Grammar.both (Grammar.exactly "cast spells from among " PermissionVerb.Cast) (ofNumber Oracle.Filter.Plural allowed)
-            ]
+        Grammar.choice
+          [ Grammar.both (Grammar.exactly "play " PermissionVerb.Play) any_,
+            Grammar.both (Grammar.exactly "cast " PermissionVerb.Cast) any_,
+            Grammar.both (Grammar.exactly "cast spells from among " PermissionVerb.Cast) (exiled (ofNumber Oracle.Filter.Plural allowed))
+          ]
       nextEnd = Duration.UntilNextStepOf NextStepOf.MkNextStepOf {NextStepOf.step = Phase.Ending EndingStep.EndStep, NextStepOf.player = Reference.you, NextStepOf.edge = StepEdge.Begins}
       leading = [("until end of turn", Duration.UntilEndOfTurn), ("until the end of your next turn", Duration.UntilEndOfYourNextTurn)]
       trailing = [("this turn", Duration.UntilEndOfTurn), ("until the end of your next turn", Duration.UntilEndOfYourNextTurn), ("until your next end step", nextEnd), ("until you exile another card with " <> Reference.self, Duration.UntilEvent DurationEvent.SourceExiledCard), ("for as long as it remains exiled", Duration.Indefinite), ("for as long as they remain exiled", Duration.Indefinite)]
       mana =
-        Grammar.choice
-          [ Grammar.exactly "" ManaSpending.AsProduced,
-            Grammar.exactly ", and you may spend mana as though it were mana of any color to cast that spell" (ManaSpending.AnyColor ManaFilter.Any)
-          ]
+        let spent = ["that spell", "it", "those spells", "them"]
+            worded kind literal = fmap (\what -> Grammar.exactly (literal <> what) kind) spent
+         in Grammar.choice
+              ( Grammar.exactly "" ManaSpending.AsProduced
+                  : worded ManaSpending.AnyType ", and mana of any type can be spent to cast "
+                    <> worded (ManaSpending.AnyColor ManaFilter.Any) ", and you may spend mana as though it were mana of any color to cast "
+                    <> fmap Grammar.heard (worded ManaSpending.AnyType ", and you may spend mana as though it were mana of any type to cast ")
+              )
       before_ = Grammar.both (Grammar.after (Grammar.choice (fmap (uncurry Grammar.exactly) leading)) ", you may ") deed
       after_ = Grammar.partial (\(a, b) -> Just (b, a)) (\(b, a) -> Just (a, b)) (Grammar.both (Grammar.before "you may " deed) (Grammar.before " " (Grammar.choice (fmap (uncurry Grammar.exactly) trailing))))
       shaped = Grammar.partial (\((d, x), m) -> Just (d, (x, m))) (\(d, (x, m)) -> Just ((d, x), m)) (Grammar.both (Grammar.choice [before_, after_]) mana)

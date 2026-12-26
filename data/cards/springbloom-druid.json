@@ -37,6 +37,30 @@
                   {
                     "effects": [
                       {
+                        "type": "PlayerSacrifices",
+                        "value": {
+                          "filter": {
+                            "type": "HasCardType",
+                            "value": "Land"
+                          },
+                          "players": {
+                            "type": "EachInSlot",
+                            "value": "you"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
+                  },
+                  {
+                    "effects": [
+                      {
                         "type": "Search",
                         "value": {
                           "destination": "BattlefieldTapped",
@@ -68,30 +92,11 @@
                         }
                       }
                     ],
-                    "payGate": {
-                      "branch": "IfPaid",
-                      "cost": {
-                        "components": [
-                          {
-                            "type": "Sacrifice",
-                            "value": {
-                              "count": {
-                                "type": "Fixed",
-                                "value": 1
-                              },
-                              "whichPermanents": {
-                                "type": "HasCardType",
-                                "value": "Land"
-                              }
-                            }
-                          }
-                        ],
-                        "mana": []
-                      },
-                      "payer": {
-                        "type": "InSlot",
-                        "value": "you"
-                      }
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        0
+                      ]
                     }
                   }
                 ]
