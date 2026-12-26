@@ -934,6 +934,8 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       [ -- No hand is known.
         "You choose a nonland card from it. That player discards that card.",
         "Target player discards that card.",
+        -- The card is in no hand of yours.
+        "Target opponent reveals their hand. You may choose a nonland card from it. If you do, you discard that card.",
         -- The words of a choice you may decline.
         "Target opponent reveals their hand. You choose a nonland card from it. If you do, that player discards that card.",
         -- Each has a hand of their own.

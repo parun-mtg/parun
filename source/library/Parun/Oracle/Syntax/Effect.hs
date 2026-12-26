@@ -203,7 +203,7 @@ data Mood
 -- | One instruction or more said in one breath.
 instruction :: Mood -> Grammar [Effect]
 instruction mood =
-  let commands = [Grammar.only (Grammar.choice [move, status, stack, special, counters, Pile.look, Hand.choose (mood == Offered), Choosing.choose, Chance.taken]), Hand.purge, mana, repeated]
+  let commands = [Grammar.only (Grammar.choice [move, status, stack, special, counters, Pile.look, Hand.choose (mood == Offered), Choosing.choose, Chance.taken]), Hand.purge, Grammar.only Choosing.mana, mana, repeated]
       statements = [Grammar.only (damage mood), Grammar.only (acts mood), change mood, players mood]
    in -- A pile's words come first below, a card in a library not being returned.
       Grammar.distinct . Reference.noting (\es s -> s {Scope.trailing = Foldable.all modifying es}) . Grammar.choice $ case mood of
@@ -715,13 +715,8 @@ mana =
           (\n -> add n production)
           (\e -> case e of Effect.AddMana a -> Just (ManaAddition.count a); _ -> Nothing)
           (Grammar.after (Grammar.choice [Number.literal Number.several, Number.x]) suffix)
-      -- What is chosen is the mana's color alone (CR 105.4).
-      ofOne, one :: Grammar Quantity.Quantity
-      ofOne = Grammar.choice [Count.scaled one, one, Grammar.before "an amount of mana of that color equal to " Count.amount]
-      one = Grammar.exactly "one mana of that color" (Quantity.Literal 1)
-      settled :: Grammar Effect
-      settled = Grammar.before "choose a color. add " (Grammar.embed (\n -> add n (ManaProduction.AnyColor ColorSpread.OneColor)) (\e -> case e of Effect.AddMana a -> Just (ManaAddition.count a); _ -> Nothing) ofOne)
-   in Grammar.choice . (<> [Grammar.only settled]) . pure . Grammar.before "add " $
+   in Grammar.before
+        "add "
         ( Grammar.choice
             [ Grammar.separated (Grammar.word "") typed,
               picking (Grammar.choice [Grammar.separated (Grammar.word "") (Grammar.embed ManaProduction.OfType (\p -> case p of ManaProduction.OfType t -> Just t; _ -> Nothing) symbol), Grammar.partial (Just . pure) (\ps -> case ps of [p] -> Just p; _ -> Nothing) ofChosen]) (add (Quantity.Literal 1)),
@@ -1169,7 +1164,7 @@ units place =
       optional = Grammar.embed (clause may Nothing) (Just . effects) (Grammar.choice [Grammar.before "you may " (offered (instruction Offered)), Grammar.before "you may have " (offered (instruction Had))])
       following = Grammar.embed (clause Optionality.Mandatory (Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex place :| [])))) (Just . effects) (Grammar.before ". if you do, " sentences)
       -- "You may choose a card from it. If you do, ... If you don't, ..."
-      picking_ = Grammar.embed (clause may Nothing) (Just . effects) (Grammar.before "you may " (Grammar.only Hand.option))
+      taking = Grammar.embed (clause may Nothing) (Just . effects) (Grammar.before "you may " (Grammar.only Hand.option))
       refusing = Grammar.embed (clause Optionality.Mandatory (Just (IfTaken.NoneTaken (ClauseIndex.MkClauseIndex place :| [])))) (Just . effects) (Grammar.before ". if you don't, " sentences)
       paying branch (payer, cs) es = (clause Optionality.Mandatory Nothing es) {Clause.payGate = Just (gate payer branch cs)}
       paid c = fmap (\g -> ((PayGate.payer g, CostChoice.unwrap (PayGate.cost g)), effects c)) (Clause.payGate c)
@@ -1184,7 +1179,7 @@ units place =
       general = Grammar.admitting (\s _ -> place > 0 || not (Scope.permanent s)) (Reference.sourceAlone Condition.resolving)
       lining = provided Chance.row
       -- What a line says in two clauses, each asked for the same results.
-      lining2 g = Grammar.partial (\(c, cs) -> Just (fmap (\x -> x {Clause.condition = Just c}) cs)) (\cs -> case cs of x : rest | Just c <- Clause.condition x, Foldable.all ((== Just c) . Clause.condition) rest -> Just (c, fmap (\y -> y {Clause.condition = Nothing}) cs); _ -> Nothing) (Grammar.both Chance.row g)
+      liningBoth g = Grammar.partial (\(c, cs) -> Just (fmap (\x -> x {Clause.condition = Just c}) cs)) (\cs -> case cs of x : rest | Just c <- Clause.condition x, Foldable.all ((== Just c) . Clause.condition) rest -> Just (c, fmap (\y -> y {Clause.condition = Nothing}) cs); _ -> Nothing) (Grammar.both Chance.row g)
       -- What is chosen on a condition is chosen for the sentence after it.
       told = Grammar.choice [Grammar.admitting (const (not . chosenAlone . effects)) (Grammar.embed (clause Optionality.Mandatory Nothing) (Just . effects) sentence), chosenFor]
       chosenAlone es = Foldable.all (Maybe.isJust . Choosing.chosen) (es :: [Effect])
@@ -1241,9 +1236,9 @@ units place =
         MkUnit {size = 1, bare = False, closing = False, lined = False, grammar = Grammar.only (Grammar.choice [asking told, asking optional, revealed, settledOn])},
         MkUnit {size = 2, bare = False, closing = False, lined = False, grammar = two (asking optional) following},
         MkUnit {size = 1, bare = False, closing = False, lined = True, grammar = Grammar.only (lining (Grammar.choice [plain, optional]))},
-        MkUnit {size = 2, bare = False, closing = False, lined = True, grammar = lining2 (two optional (Grammar.choice [following, Grammar.before ". " plain]))},
-        MkUnit {size = 2, bare = False, closing = False, lined = False, grammar = two picking_ following},
-        MkUnit {size = 3, bare = False, closing = False, lined = False, grammar = Grammar.embed (uncurry (:)) uncons (Grammar.both picking_ (two following refusing))},
+        MkUnit {size = 2, bare = False, closing = False, lined = True, grammar = liningBoth (two optional (Grammar.choice [following, Grammar.before ". " plain]))},
+        MkUnit {size = 2, bare = False, closing = False, lined = False, grammar = two taking following},
+        MkUnit {size = 3, bare = False, closing = False, lined = False, grammar = Grammar.embed (uncurry (:)) uncons (Grammar.both taking (two following refusing))},
         MkUnit {size = 1, bare = False, closing = False, lined = False, grammar = Grammar.only gated},
         MkUnit {size = 1, bare = False, closing = True, lined = False, grammar = Grammar.only reflexive},
         MkUnit {size = 1, bare = False, closing = False, lined = False, grammar = Grammar.only unless},

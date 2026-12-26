@@ -9,6 +9,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -21,16 +22,21 @@ import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenQuality as ChosenQuality
+import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.ColorlessOption as ColorlessOption
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EarlierChoices as EarlierChoices
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ManaAddition as ManaAddition
+import qualified Parun.Types.ManaProduction as ManaProduction
+import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.QualityChooser as QualityChooser
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -116,3 +122,23 @@ retype =
         Oracle.Filter.Plural -> " become that type until end of turn"
       of_ number family = Noun.settling (Set.member (Scope.Subtype family)) (Grammar.embed (make family) match (Grammar.after (Reference.subject number) (become number)))
    in Grammar.choice (of_ <$> [Oracle.Filter.Singular, Oracle.Filter.Plural] <*> [SubtypeFamily.CreatureType, SubtypeFamily.BasicLandType, SubtypeFamily.LandType])
+
+-- | "Choose a color. Add one mana of that color for each charge counter on ~":
+-- what is chosen is the mana's color alone (CR 105.4).
+mana :: (Eq card, Eq ability) => Grammar (Effect.Effect card ability)
+mana =
+  let add n =
+        Effect.AddMana
+          ManaAddition.MkManaAddition
+            { ManaAddition.player = Reference.you,
+              ManaAddition.production = ManaProduction.AnyColor ColorSpread.OneColor,
+              ManaAddition.count = n,
+              ManaAddition.retention = ManaRetention.Ordinary,
+              ManaAddition.restriction = Nothing,
+              ManaAddition.rider = Nothing,
+              ManaAddition.whenSpent = Nothing,
+              ManaAddition.choosesColor = False
+            }
+      one = Grammar.exactly "one mana of that color" (Quantity.Literal 1) :: Grammar Quantity.Quantity
+   in Grammar.before "choose a color. add " $
+        Grammar.embed add (\e -> case e of Effect.AddMana a -> Just (ManaAddition.count a); _ -> Nothing) (Grammar.choice [Count.scaled one, one, Grammar.before "an amount of mana of that color equal to " Count.amount])
