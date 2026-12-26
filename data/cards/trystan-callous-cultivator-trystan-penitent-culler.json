@@ -275,8 +275,8 @@
                         "mana": []
                       },
                       "payer": {
-                        "type": "InSlot",
-                        "value": "you"
+                        "type": "Relative",
+                        "value": "You"
                       }
                     }
                   }

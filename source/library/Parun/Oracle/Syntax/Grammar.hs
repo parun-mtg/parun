@@ -149,10 +149,6 @@ foreseeing literals with without =
       render = \s a -> render with s a <> render without s a
     }
 
--- | A grammar read and never written, for words another says better.
-heard :: Grammar s a -> Grammar s a
-heard g = g {render = \_ _ -> []}
-
 -- | A grammar tried only where the text goes on to hold the words, without which
 -- it has no reading. What comes before them may be long, a quoted ability with
 -- another in it, and is otherwise read again at every depth.

@@ -447,7 +447,7 @@ once =
       said wanted g = g {Grammar.render = \s a -> Monad.guard (Foldable.any (\f -> Set.member f (Scope.kinds s)) [Filter.HasCardType CardType.Creature, Filter.HasSubtype Subtype.Vehicle] == wanted) *> Grammar.render g s a}
    in Grammar.choice
         [ own "enters" enters,
-          Grammar.heard (own "enter" enters),
+          Scope.rarely (own "enter" enters),
           said True (left "dies" dying),
           said False (left "is put into a graveyard from the battlefield" dying),
           left "leaves the battlefield" LeavesTrigger.defaultValue,
@@ -1215,12 +1215,12 @@ acting =
           noting (\s -> s {Scope.called = [Text.pack "source"]}) . amounting . about [Trigger.combatDamager] $
             Grammar.exactly ("a source deals damage to " <> Reference.self) (TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage ActingPermanent.Self Nothing Nothing) Batching.EachOccurrence False False 0 TriggerFrequency.EveryTime)),
           -- What a name of two people or more says of itself.
-          Grammar.heard (own "enters the battlefield" enters),
-          Grammar.heard (own "enter the battlefield" enters),
-          Grammar.heard (attacking (own "attack" (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)))),
-          Grammar.heard (attacking (own "enter or attack" (TriggerCondition.AnyOf [enters, TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)]))),
-          Grammar.heard (departing Target.selfSlot (about [Target.becameSlot, Target.selfSlot] (Grammar.exactly (Reference.self <> " die") (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))))),
-          Grammar.heard (amounting (befalling (own "deal combat damage to a player" (deals ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (players PlayerRelation.AnyPlayer)))))),
+          Scope.rarely (own "enters the battlefield" enters),
+          Scope.rarely (own "enter the battlefield" enters),
+          Scope.rarely (attacking (own "attack" (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)))),
+          Scope.rarely (attacking (own "enter or attack" (TriggerCondition.AnyOf [enters, TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)]))),
+          Scope.rarely (departing Target.selfSlot (about [Target.becameSlot, Target.selfSlot] (Grammar.exactly (Reference.self <> " die") (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))))),
+          Scope.rarely (amounting (befalling (own "deal combat damage to a player" (deals ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (players PlayerRelation.AnyPlayer)))))),
           attacking . about [Target.selfSlot] $
             Grammar.embed
               (\c -> TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.while = Just c}))

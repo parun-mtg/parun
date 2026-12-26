@@ -7,9 +7,11 @@ module Parun.Oracle.Syntax.Token where
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Face as Face
@@ -124,7 +126,15 @@ described quotation number =
       -- "With flying and \"This token can't block.\"", or that in a sentence of
       -- its own.
       tail_ = Grammar.choice [Grammar.before " with " given, Grammar.before (pick (". it has ", ". they have ")) given]
-      given = Grammar.admitting (const (Foldable.any isAbility)) (Static.granted quotation)
+      given = anyOrder (Grammar.admitting (const (Foldable.any isAbility)) (Static.granted quotation))
+      -- A token keeps no order of its keywords, which a text wanted has.
+      anyOrder g =
+        g
+          { Grammar.render = \s ms ->
+              let (keyworded, others) = List.partition (not . isAbility) ms
+                  orders = if Maybe.isJust (Scope.wanted s) && Foldable.length keyworded <= 4 then List.permutations keyworded else [keyworded]
+               in orders >>= \ks -> Grammar.render g s (ks <> others)
+          }
    in Grammar.choice
         [ plain,
           Grammar.partial

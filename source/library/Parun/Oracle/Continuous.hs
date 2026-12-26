@@ -698,11 +698,3 @@ attachedWord subtypes bestowed
   | Set.member Subtype.Aura subtypes || bestowed = Just (Text.pack "enchanted")
   | Set.member Subtype.Equipment subtypes = Just (Text.pack "equipped")
   | otherwise = Nothing
-
--- | An Aura's enchant ability (CR 702.5a): "Enchant creature". One enchanting
--- a card in a graveyard is not spelled out here.
-enchant :: Target.Context -> TargetSlot.TargetSlot -> [Text.Text]
-enchant context slot = do
-  Monad.guard (case TargetSlot.pool slot of Pool.CardsInGraveyard _ -> False; _ -> True)
-  (one, _) <- Target.described context slot
-  [Text.pack "Enchant " <> one]
