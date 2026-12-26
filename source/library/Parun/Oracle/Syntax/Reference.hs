@@ -128,11 +128,11 @@ speakingOf slot g =
         }
 
 -- | Words in which nothing but the source has been named, so that "another" and
--- "it" are of the source.
+-- "it" are of the source, as "it" is after them where they are what named it.
 sourceAlone :: Grammar a -> Grammar a
 sourceAlone g =
   let entered s = s {Scope.antecedent = filter (== Target.selfSlot) (Scope.antecedent s)}
-      left s after = after {Scope.antecedent = Scope.antecedent s}
+      left s after = if Scope.antecedent after == Scope.antecedent (entered s) then after {Scope.antecedent = Scope.antecedent s} else after
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, left s after, rest)) (Grammar.parse g (entered s) t),
@@ -159,7 +159,15 @@ pronoun = anaphor Oracle.Filter.Singular
 -- | "That creature", or "that" and what the object was described as: the object
 -- named last, or the one the event befell where that is the source.
 that :: Grammar SlotName.SlotName
-that = thatCalled (\s -> if Foldable.any (\noun -> Foldable.elem (Text.pack noun) (Scope.called s)) ["spell", "card"] then Scope.called s else Text.pack "creature" : Scope.called s)
+that =
+  let calls s noun = Foldable.elem (Text.pack noun) (Scope.called s)
+      creature = Text.pack "creature"
+      nouns s
+        | Foldable.any (calls s) ["spell", "card"] = Scope.called s
+        -- What was described as no creature is called what it was sooner.
+        | calls s "permanent" = Scope.called s <> [creature]
+        | otherwise = creature : Scope.called s
+   in thatCalled nouns
 
 -- | "That spell".
 thatSpell :: Grammar SlotName.SlotName
@@ -244,7 +252,8 @@ counted number plain others =
             [ described several,
               described upTo,
               described ranging,
-              described (Grammar.exactly "any number of" TargetCount.anyNumber)
+              described (Grammar.exactly "any number of" TargetCount.anyNumber),
+              described (Grammar.exactly "one or more" TargetCount.MkTargetCount {TargetCount.least = 1, TargetCount.most = Nothing})
             ]
 
 -- | A way to say a pool and filter in a description's conjuncts, both ways.
@@ -325,7 +334,15 @@ targetPermanent number =
       phrase = Noun.phrase Noun.Permanent number
       whole = counted number (described (Grammar.choice [phrase, besides phrase])) (described (other phrase))
       final = Grammar.embed (uncurry TargetSlot.required) (\t -> Just (TargetSlot.pool t, TargetSlot.filter t)) (Grammar.before "a third target " (described (third phrase)))
-   in naming number (announced (if number == Oracle.Filter.Singular then Grammar.choice [whole, final] else whole))
+      -- "That land" or "that permanent", after "target land".
+      typed f = case f of
+        Filter.HasCardType t -> Just t
+        _ -> Nothing
+      nouns s = case Maybe.mapMaybe typed (Set.toList (Scope.bearer s)) of
+        ts | Foldable.elem CardType.Creature ts -> []
+        ts -> fmap (Oracle.Filter.cardType Oracle.Filter.Singular) ts <> [Text.pack "permanent"]
+   in noting (\_ s -> if number == Oracle.Filter.Singular then s {Scope.called = nouns s} else s) $
+        naming number (announced (if number == Oracle.Filter.Singular then Grammar.choice [whole, final] else whole))
 
 -- | The land "earthbend N" targets (CR 701.66a), which no words name for "that
 -- creature" to mean.
@@ -370,6 +387,10 @@ targetSpell =
   let phrase = Noun.phrase Noun.Spell Oracle.Filter.Singular
       described = Grammar.partials [pooled Pool.Spells []]
    in noting (\_ s -> s {Scope.called = [Text.pack "spell"]}) . naming Oracle.Filter.Singular . announced $ counted Oracle.Filter.Singular (described phrase) (described (other phrase))
+
+-- | "Target spell or permanent".
+targetSpellOrPermanent :: Grammar SlotName.SlotName
+targetSpellOrPermanent = naming Oracle.Filter.Singular (announced (Grammar.exactly "target spell or permanent" (TargetSlot.required Pool.SpellsAndPermanents Nothing)))
 
 -- | A target card in the graveyards of players so related to you.
 targetCard :: PlayerRelation.PlayerRelation -> Oracle.Filter.Number -> Grammar SlotName.SlotName
@@ -473,15 +494,25 @@ every determiner number =
               ( Grammar.choice
                   [ Grammar.before (determiner <> "other ") (other phrase),
                     Grammar.before determiner phrase,
-                    Grammar.before determiner (besides phrase)
+                    Grammar.before determiner (besides phrase),
+                    Grammar.before determiner (targetedPlayers phrase)
                   ]
               )
           )
 
+-- | "Creatures target player controls", whose player is a target of the
+-- instruction's own (CR 115.1).
+targetedPlayers :: Grammar [Noun.Conjunct] -> Grammar [Noun.Conjunct]
+targetedPlayers g =
+  Grammar.partial
+    (\(fs, slot) -> Monad.guard (not (Foldable.any Noun.isHeld fs)) *> Just (fs <> [Filter.HeldByBound Holder.Controller slot]))
+    (\fs -> case List.unsnoc fs of Just (rest, Filter.HeldByBound Holder.Controller slot) -> Just (rest, slot); _ -> Nothing)
+    (Grammar.both g (Grammar.before " " (Grammar.after targetPlayer " controls")))
+
 -- | The permanent the source is attached to (CR 303.4b, CR 301.5a).
 host :: Grammar ObjectRef.ObjectRef
 host =
-  let nouns = fmap Text.pack ["creature", "permanent", "land", "artifact", "enchantment", "planeswalker"]
+  let nouns = fmap Text.pack ["creature", "permanent", "land", "artifact", "enchantment", "planeswalker", "plains", "island", "swamp", "mountain", "forest"]
       phrasings = (<>) <$> fmap Text.pack ["enchanted ", "equipped ", "fortified "] <*> nouns
       ref = ObjectRef.EachMatching Filter.IsHostOfSource
    in Grammar.MkGrammar

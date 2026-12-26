@@ -44,27 +44,6 @@
                         "type": "UntilEndOfTurn"
                       },
                       "modification": {
-                        "type": "Colors",
-                        "value": {
-                          "colors": [
-                            "Blue"
-                          ],
-                          "mode": "Replace"
-                        }
-                      },
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "target"
-                      }
-                    }
-                  },
-                  {
-                    "type": "ModifyTarget",
-                    "value": {
-                      "duration": {
-                        "type": "UntilEndOfTurn"
-                      },
-                      "modification": {
                         "type": "CreatureSubtype",
                         "value": {
                           "mode": "Replace",
@@ -88,6 +67,27 @@
                         "value": {
                           "mode": "InAddition",
                           "subtype": "Illusion"
+                        }
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      }
+                    }
+                  },
+                  {
+                    "type": "ModifyTarget",
+                    "value": {
+                      "duration": {
+                        "type": "UntilEndOfTurn"
+                      },
+                      "modification": {
+                        "type": "Colors",
+                        "value": {
+                          "colors": [
+                            "Blue"
+                          ],
+                          "mode": "Replace"
                         }
                       },
                       "ref": {

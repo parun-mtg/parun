@@ -65,6 +65,13 @@
             {
               "type": "CardType",
               "value": {
+                "cardType": "Artifact",
+                "mode": "InAddition"
+              }
+            },
+            {
+              "type": "CardType",
+              "value": {
                 "cardType": "Creature",
                 "mode": "InAddition"
               }
@@ -72,7 +79,7 @@
             {
               "type": "CreatureSubtype",
               "value": {
-                "mode": "InAddition",
+                "mode": "Replace",
                 "subtype": "Golem"
               }
             },

@@ -4,12 +4,7 @@
       "activatedAbilities": [
         {
           "cost": {
-            "mana": [
-              {
-                "type": "Generic",
-                "value": 0
-              }
-            ]
+            "mana": []
           },
           "modal": {
             "modes": [
@@ -38,6 +33,25 @@
                                 }
                               ]
                             }
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
+                          "modification": {
+                            "type": "CardType",
+                            "value": {
+                              "cardType": "Artifact",
+                              "mode": "InAddition"
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
                           }
                         }
                       },

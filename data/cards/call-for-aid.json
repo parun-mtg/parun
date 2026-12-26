@@ -23,12 +23,9 @@
               {
                 "effects": [
                   {
-                    "type": "GainControl",
+                    "type": "BindObjects",
                     "value": {
-                      "duration": {
-                        "type": "UntilEndOfTurn"
-                      },
-                      "ref": {
+                      "objects": {
                         "type": "EachMatching",
                         "value": {
                           "type": "And",
@@ -48,6 +45,18 @@
                         }
                       },
                       "slot": "taken"
+                    }
+                  },
+                  {
+                    "type": "GainControl",
+                    "value": {
+                      "duration": {
+                        "type": "UntilEndOfTurn"
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "taken"
+                      }
                     }
                   },
                   {

@@ -426,8 +426,15 @@ qualifiers kind number =
         ]
       more = Grammar.choice (held <> described <> [chosen])
       cons = Grammar.partial (Just . uncurry (:)) List.uncons
+      -- "Without flying or islandwalk", neither of them.
+      lacking =
+        Grammar.partial
+          (\ks -> Monad.guard (Foldable.length ks > 1) *> Just (fmap (Filter.Not . Filter.HasKeyword) ks))
+          (\fs -> Monad.guard (Foldable.length fs > 1) *> traverse (\f -> case f of Filter.Not (Filter.HasKeyword k) -> Just k; _ -> Nothing) fs)
+          (Grammar.before " without " (Grammar.listed "or" keyword))
    in Grammar.choice
-        [ cons (Grammar.both more (qualifiers kind number)),
+        [ lacking,
+          cons (Grammar.both more (qualifiers kind number)),
           Grammar.partial (const (Just [])) (\qs -> if Foldable.null qs then Just () else Nothing) (Grammar.word "")
         ]
 

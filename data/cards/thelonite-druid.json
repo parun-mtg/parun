@@ -65,19 +65,11 @@
                                   "value": "Forest"
                                 },
                                 {
-                                  "type": "HasCardType",
-                                  "value": "Land"
-                                },
-                                {
                                   "type": "HeldBy",
                                   "value": {
                                     "holder": "Controller",
                                     "relation": "You"
                                   }
-                                },
-                                {
-                                  "type": "IsInZone",
-                                  "value": "Battlefield"
                                 }
                               ]
                             }
@@ -113,19 +105,11 @@
                                   "value": "Forest"
                                 },
                                 {
-                                  "type": "HasCardType",
-                                  "value": "Land"
-                                },
-                                {
                                   "type": "HeldBy",
                                   "value": {
                                     "holder": "Controller",
                                     "relation": "You"
                                   }
-                                },
-                                {
-                                  "type": "IsInZone",
-                                  "value": "Battlefield"
                                 }
                               ]
                             }

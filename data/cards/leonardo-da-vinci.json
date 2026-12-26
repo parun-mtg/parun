@@ -32,34 +32,6 @@
                   {
                     "effects": [
                       {
-                        "type": "BindAmount",
-                        "value": {
-                          "quantity": {
-                            "type": "Count",
-                            "value": {
-                              "aggregation": {
-                                "type": "Members"
-                              },
-                              "filter": {
-                                "type": "And",
-                                "value": []
-                              },
-                              "scope": {
-                                "type": "InZone",
-                                "value": {
-                                  "player": {
-                                    "type": "Relative",
-                                    "value": "You"
-                                  },
-                                  "zone": "Hand"
-                                }
-                              }
-                            }
-                          },
-                          "slot": "cards"
-                        }
-                      },
-                      {
                         "type": "ModifyTarget",
                         "value": {
                           "duration": {
@@ -69,12 +41,48 @@
                             "type": "SetBasePowerToughness",
                             "value": {
                               "power": {
-                                "type": "InSlot",
-                                "value": "cards"
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Members"
+                                  },
+                                  "filter": {
+                                    "type": "And",
+                                    "value": []
+                                  },
+                                  "scope": {
+                                    "type": "InZone",
+                                    "value": {
+                                      "player": {
+                                        "type": "Relative",
+                                        "value": "You"
+                                      },
+                                      "zone": "Hand"
+                                    }
+                                  }
+                                }
                               },
                               "toughness": {
-                                "type": "InSlot",
-                                "value": "cards"
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Members"
+                                  },
+                                  "filter": {
+                                    "type": "And",
+                                    "value": []
+                                  },
+                                  "scope": {
+                                    "type": "InZone",
+                                    "value": {
+                                      "player": {
+                                        "type": "Relative",
+                                        "value": "You"
+                                      },
+                                      "zone": "Hand"
+                                    }
+                                  }
+                                }
                               }
                             }
                           },
@@ -83,10 +91,6 @@
                             "value": {
                               "type": "And",
                               "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
                                 {
                                   "type": "HasSubtype",
                                   "value": "Thopter"

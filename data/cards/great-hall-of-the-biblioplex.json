@@ -104,7 +104,7 @@
                     "condition": {
                       "type": "Compares",
                       "value": {
-                        "comparison": "AtMost",
+                        "comparison": "AtLeast",
                         "measured": {
                           "type": "Count",
                           "value": {
@@ -112,8 +112,11 @@
                               "type": "Members"
                             },
                             "filter": {
-                              "type": "HasCardType",
-                              "value": "Creature"
+                              "type": "Not",
+                              "value": {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              }
                             },
                             "scope": {
                               "type": "OverBound",
@@ -123,7 +126,7 @@
                         },
                         "threshold": {
                           "type": "Literal",
-                          "value": 0
+                          "value": 1
                         }
                       }
                     },

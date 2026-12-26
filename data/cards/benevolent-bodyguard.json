@@ -6,16 +6,7 @@
           "cost": {
             "components": [
               {
-                "type": "Sacrifice",
-                "value": {
-                  "count": {
-                    "type": "Fixed",
-                    "value": 1
-                  },
-                  "whichPermanents": {
-                    "type": "IsSource"
-                  }
-                }
+                "type": "SacrificeThis"
               }
             ],
             "mana": []
@@ -68,23 +59,14 @@
                 "targetSlots": {
                   "target": {
                     "filter": {
-                      "type": "And",
-                      "value": [
-                        {
-                          "type": "HasCardType",
-                          "value": "Creature"
-                        },
-                        {
-                          "type": "HeldBy",
-                          "value": {
-                            "holder": "Controller",
-                            "relation": "You"
-                          }
-                        }
-                      ]
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
                     },
                     "pool": {
-                      "type": "Permanents"
+                      "type": "Creatures"
                     }
                   }
                 }

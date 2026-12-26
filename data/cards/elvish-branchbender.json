@@ -146,17 +146,8 @@
                 "targetSlots": {
                   "target": {
                     "filter": {
-                      "type": "And",
-                      "value": [
-                        {
-                          "type": "HasCardType",
-                          "value": "Land"
-                        },
-                        {
-                          "type": "HasSubtype",
-                          "value": "Forest"
-                        }
-                      ]
+                      "type": "HasSubtype",
+                      "value": "Forest"
                     },
                     "pool": {
                       "type": "Permanents"

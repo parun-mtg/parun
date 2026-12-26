@@ -52,10 +52,6 @@
                               "type": "And",
                               "value": [
                                 {
-                                  "type": "HasCardType",
-                                  "value": "Artifact"
-                                },
-                                {
                                   "type": "Not",
                                   "value": {
                                     "type": "HasCardType",
@@ -68,6 +64,10 @@
                                     "type": "HasSubtype",
                                     "value": "Vehicle"
                                   }
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Artifact"
                                 },
                                 {
                                   "type": "HeldBy",
@@ -99,10 +99,6 @@
                               "type": "And",
                               "value": [
                                 {
-                                  "type": "HasCardType",
-                                  "value": "Artifact"
-                                },
-                                {
                                   "type": "Not",
                                   "value": {
                                     "type": "HasCardType",
@@ -115,6 +111,10 @@
                                     "type": "HasSubtype",
                                     "value": "Vehicle"
                                   }
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Artifact"
                                 },
                                 {
                                   "type": "HeldBy",
@@ -146,10 +146,6 @@
                               "type": "And",
                               "value": [
                                 {
-                                  "type": "HasCardType",
-                                  "value": "Artifact"
-                                },
-                                {
                                   "type": "Not",
                                   "value": {
                                     "type": "HasCardType",
@@ -162,6 +158,10 @@
                                     "type": "HasSubtype",
                                     "value": "Vehicle"
                                   }
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Artifact"
                                 },
                                 {
                                   "type": "HeldBy",
@@ -196,10 +196,6 @@
                               "type": "And",
                               "value": [
                                 {
-                                  "type": "HasCardType",
-                                  "value": "Artifact"
-                                },
-                                {
                                   "type": "Not",
                                   "value": {
                                     "type": "HasCardType",
@@ -212,6 +208,10 @@
                                     "type": "HasSubtype",
                                     "value": "Vehicle"
                                   }
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Artifact"
                                 },
                                 {
                                   "type": "HeldBy",
@@ -244,10 +244,6 @@
                               "type": "And",
                               "value": [
                                 {
-                                  "type": "HasCardType",
-                                  "value": "Artifact"
-                                },
-                                {
                                   "type": "Not",
                                   "value": {
                                     "type": "HasCardType",
@@ -260,6 +256,10 @@
                                     "type": "HasSubtype",
                                     "value": "Vehicle"
                                   }
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Artifact"
                                 },
                                 {
                                   "type": "HeldBy",
@@ -309,15 +309,15 @@
                       "type": "And",
                       "value": [
                         {
-                          "type": "HasCardType",
-                          "value": "Artifact"
-                        },
-                        {
                           "type": "Not",
                           "value": {
                             "type": "HasCardType",
                             "value": "Creature"
                           }
+                        },
+                        {
+                          "type": "HasCardType",
+                          "value": "Artifact"
                         }
                       ]
                     },

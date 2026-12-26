@@ -237,38 +237,40 @@ separated separator g =
 -- | One or more chunks run together, with a separator between. Every way of
 -- cutting the list into chunks is a wording, longer chunks first.
 chunked :: Grammar s () -> Grammar s [a] -> Grammar s [a]
-chunked separator g =
-  let chunks = separated separator g
-   in MkGrammar
-        { opens = opens chunks,
-          parse = \s t -> fmap (\(as, s1, t1) -> (Foldable.concat as, s1, t1)) (parse chunks s t),
-          render = \s as -> do
-            n <- reverse [1 .. Foldable.length as]
-            let (chunk, rest) = splitAt n as
-            (t1, s1) <- render g s chunk
-            if Foldable.null rest
-              then [(t1, s1)]
-              else do
-                (t2, s2) <- render separator s1 ()
-                (t3, s3) <- render (chunked separator g) s2 rest
-                pure (t1 <> t2 <> t3, s3)
-        }
+chunked = chunkedBetween (\_ _ -> True)
+
+-- | 'chunked', cut only between two neighbours that may be apart.
+chunkedBetween :: (a -> a -> Bool) -> Grammar s () -> Grammar s [a] -> Grammar s [a]
+chunkedBetween = cutting reverse
 
 -- | 'chunked', written in as many chunks as may be before as few.
 sentenced :: Grammar s () -> Grammar s [a] -> Grammar s [a]
-sentenced separator g =
-  let chunks = chunked separator g
-   in chunks
-        { render = \s as -> do
-            n <- [1 .. Foldable.length as]
-            let (chunk, rest) = splitAt n as
-            (t1, s1) <- render g s chunk
-            if Foldable.null rest
-              then [(t1, s1)]
-              else do
-                (t2, s2) <- render separator s1 ()
-                (t3, s3) <- render (sentenced separator g) s2 rest
-                pure (t1 <> t2 <> t3, s3)
+sentenced = sentencedBetween (\_ _ -> True)
+
+-- | 'sentenced', cut only between two neighbours that may be apart.
+sentencedBetween :: (a -> a -> Bool) -> Grammar s () -> Grammar s [a] -> Grammar s [a]
+sentencedBetween = cutting id
+
+-- | Chunks, given in what order to try the lengths of the next, the least first.
+cutting :: ([Int] -> [Int]) -> (a -> a -> Bool) -> Grammar s () -> Grammar s [a] -> Grammar s [a]
+cutting order may separator g =
+  let chunks = separated separator g
+      -- The lengths after which the list ends or may be cut.
+      lengths as = fmap fst (filter snd (zip [1 ..] (zipWith may as (drop 1 as) <> (Monad.guard (not (Foldable.null as)) *> [True]))))
+      write s as = do
+        n <- order (lengths as)
+        let (chunk, rest) = splitAt n as
+        (t1, s1) <- render g s chunk
+        if Foldable.null rest
+          then [(t1, s1)]
+          else do
+            (t2, s2) <- render separator s1 ()
+            (t3, s3) <- write s2 rest
+            pure (t1 <> t2 <> t3, s3)
+   in MkGrammar
+        { opens = opens chunks,
+          parse = \s t -> fmap (\(as, s1, t1) -> (Foldable.concat as, s1, t1)) (parse chunks s t),
+          render = write
         }
 
 -- | A list in prose: "a", "a or b", "a, b, or c". A conjunction with its own

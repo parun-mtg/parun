@@ -20,6 +20,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
+import qualified Parun.Oracle.Syntax.Becoming as Becoming
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
@@ -348,7 +349,8 @@ regated gate =
 statics :: Grammar [Modification] -> Grammar Statics
 statics quotation =
   let make ((who, parts), gate) = do
-        let (ms, laid) = Either.partitionEithers parts
+        let (said, laid) = Either.partitionEithers parts
+            ms = Becoming.losingFirst said
             -- These matter where the source is no permanent yet.
             casting = who == Affected.Matching Filter.IsSource && Foldable.any (\k -> Foldable.elem (Modification.GainKeyword k) ms) asSpell
             -- "If" and "unless" are said of rules alone.
@@ -356,7 +358,10 @@ statics quotation =
               Nothing -> True
               Just (While _) -> True
               _ -> False
-        Monad.guard (not casting && (Foldable.null ms || common))
+            -- What says it of its own source defines it, which no change does (CR
+            -- 604.3).
+            defining = who == Affected.Matching Filter.IsSource && Maybe.isNothing gate && Foldable.any (\m -> case m of Modification.Colors {} -> True; Modification.AddEverySubtype _ -> True; _ -> False) ms
+        Monad.guard (not casting && not defining && (Foldable.null ms || common))
         condition <- if Foldable.null ms then Just Nothing else traverse holding gate
         let changed = mempty {changes = fmap (while who condition) (foldMap pure (NonEmpty.nonEmpty ms))}
         fmap (mappend changed . Foldable.fold) (traverse (ruling who gate) laid)
@@ -371,7 +376,10 @@ statics quotation =
         said <- (one <> other) : (Monad.guard (not (Foldable.null one || Foldable.null other)) *> [other <> one])
         pure ((who, said), gate)
       -- The greater power is than the subject's, which only the source's own is.
-      saying number = Grammar.admitting (const ofItself) (Grammar.both (Grammar.after (subject number) " ") (Grammar.chunked joint (part quotation number)))
+      saying number = Grammar.admitting (const ofItself) (Grammar.both (Grammar.after (subject number) " ") (Grammar.chunkedBetween severed joint (part quotation number)))
+      severed a b = case (a, b) of
+        (Left x, Left y) -> Becoming.separate x y
+        _ -> True
       ofItself (who, said) = who == Affected.Matching Filter.IsSource || not (Foldable.any (either othering (== CantBeBlocked PairwiseFrame.Source (outpowered Comparison.GreaterThan))) said)
       -- "For each other Sliver" is other than each that gets it, not the source.
       othering m = case m of
@@ -382,8 +390,10 @@ statics quotation =
         Quantity.Arithmetic (Arithmetic.Negate n) -> besides n
         Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes _ n)) -> besides n
         _ -> False
+      -- "As long as it's your turn, it's a 3/3 Bear creature and has trample".
+      contracted = Grammar.both (Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just (Affected.Matching Filter.IsSource)) (\who -> Monad.guard (who == Affected.Matching Filter.IsSource) *> Just Target.selfSlot) (Reference.pronoun "it's ")) (headed joint (being quotation Oracle.Filter.Singular) (part quotation Oracle.Filter.Singular))
       joint = Grammar.choice (fmap Grammar.word [" and ", ", and ", ", "])
-      plain = Grammar.choice [saying Oracle.Filter.Singular, saying Oracle.Filter.Plural, luring, outmatched, walking, bonded quotation]
+      plain = Grammar.choice [saying Oracle.Filter.Singular, saying Oracle.Filter.Plural, contracted, luring, outmatched, walking, bonded quotation]
       gated :: Grammar (a, Gate) -> Grammar (a, Maybe Gate)
       gated = Grammar.partial (\(a, c) -> Just (a, Just c)) (\(a, c) -> fmap ((,) a) c)
       swapped = Grammar.partial (\(c, a) -> Just (a, c)) (\(a, c) -> Just (c, a))
@@ -399,7 +409,67 @@ statics quotation =
             Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) whole),
             Grammar.render = \scope s -> Foldable.concatMap (Grammar.render whole scope) (filter ((== Just s) . make) (matches s))
           }
-   in Grammar.choice [sentence, chained quotation, animated quotation, elective, everywhere quotation, inert, capped]
+   in Grammar.choice [sentence, chained quotation, animated quotation, retaining quotation, controlling, elective, everywhere quotation, inert, capped]
+
+-- | The first grammar, then any number of the second, with a separator between.
+headed :: Grammar () -> Grammar [a] -> Grammar [a] -> Grammar [a]
+headed separator first others =
+  let more = Grammar.both first (Grammar.both separator (Grammar.chunked separator others))
+   in Grammar.choice
+        [ first,
+          Grammar.MkGrammar
+            { Grammar.opens = Grammar.opens first,
+              Grammar.parse = Grammar.parse (Grammar.partial (\(a, ((), b)) -> Just (a <> b)) (const Nothing) more),
+              Grammar.render = \s as -> do
+                n <- [1 .. Foldable.length as - 1]
+                let (a, b) = splitAt n as
+                Grammar.render more s (a, ((), b))
+            }
+        ]
+
+-- | What something is said to be, after "is" (CR 613.1): "a blue Frog creature
+-- with base power and toughness 1/1", "black", "legendary".
+being :: Grammar [Modification] -> Oracle.Filter.Number -> Grammar [Either Modification Rule]
+being quotation number =
+  Grammar.partial (Just . fmap Left) (traverse (either Just (const Nothing))) $
+    Grammar.choice
+      [ -- "Its mana value" is that of whatever this is said of.
+        Becoming.described quotation (Grammar.choice [Grammar.exactly "its mana value" (Quantity.Measure Measure.ManaValue), Count.amount]) number,
+        Grammar.only (Becoming.coloring number),
+        Grammar.exactly "legendary" [Modification.AddSupertype Supertype.Legendary],
+        Grammar.exactly "every creature type" [Modification.AddEverySubtype SubtypeFamily.CreatureType],
+        Grammar.exactly
+          ("every basic land type in addition to " <> (case number of Oracle.Filter.Singular -> "its"; Oracle.Filter.Plural -> "their") <> " other types")
+          (fmap (Modification.LandSubtype ChangeMode.InAddition) [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest])
+      ]
+
+-- | "Enchanted land is a 4/2 red Dragon creature with flying. It's still a
+-- land." (CR 205.1b).
+retaining :: Grammar [Modification] -> Grammar Statics
+retaining quotation =
+  let said number = Grammar.both (Grammar.both (Grammar.after (subject number) " ") (part quotation number)) (Becoming.stillAfter number)
+      make ((who, parts), still) = do
+        _ <- still
+        ms <- traverse (either Just (const Nothing)) parts >>= Becoming.retained >>= NonEmpty.nonEmpty
+        Just mempty {changes = [while who Nothing ms]}
+      whole = Grammar.choice (fmap said [Oracle.Filter.Singular, Oracle.Filter.Plural])
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens whole,
+          Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) whole),
+          Grammar.render = \scope s -> do
+            a <- foldMap pure (case changes s of [a] | s == mempty {changes = [while (StaticAbility.affected a) Nothing (StaticAbility.modifications a)]} -> Just a; _ -> Nothing)
+            before <- Becoming.unretained (Foldable.toList (StaticAbility.modifications a))
+            t <- Becoming.stillTypes (Foldable.toList (StaticAbility.modifications a))
+            Grammar.render whole scope ((StaticAbility.affected a, fmap Left before), Just (Becoming.Still t))
+        }
+
+-- | "You control enchanted creature" (CR 303.4e, CR 613.1b), whatever the Aura
+-- may enchant, which is all it can be attached to (CR 303.4c).
+controlling :: Grammar Statics
+controlling =
+  let s_ = mempty {changes = [while Affected.Attached Nothing (Modification.SetControllerToSource Nothing NonEmpty.:| [])]}
+      hosts s = Grammar.choice (fmap (\w -> Grammar.exactly ("you control " <> Text.unpack w) s_) (Scope.host s))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["you control "], Grammar.parse = \s t -> Grammar.parse (hosts s) s t, Grammar.render = \s x -> Grammar.render (hosts s) s x}
 
 -- | A gate before what it is of: "during your turn, ".
 opening :: Grammar Gate
@@ -645,7 +715,10 @@ granted quotation =
 -- | One thing said of the subject.
 part :: Grammar [Modification] -> Oracle.Filter.Number -> Grammar [Either Modification Rule]
 part quotation number =
-  let (gets, more, has) = case number of
+  let loses = case number of
+        Oracle.Filter.Singular -> "loses "
+        Oracle.Filter.Plural -> "lose "
+      (gets, more, has) = case number of
         Oracle.Filter.Singular -> ("gets ", ["gets an additional ", "also gets "], "has ")
         Oracle.Filter.Plural -> ("get ", ["get an additional ", "also get "], "have ")
       (is, whose) = case number of
@@ -733,6 +806,9 @@ part quotation number =
           Grammar.only (Grammar.choice (Grammar.before gets (change resized) : fmap (\literal -> Grammar.heard (Grammar.before literal (change resized))) more)),
           Grammar.before has (changed (Grammar.choice [granted quotation, spared])),
           Grammar.only (Grammar.before is (change (becoming number))),
+          Grammar.before is (being quotation number),
+          Grammar.only (Grammar.before has (change (Becoming.based (Grammar.choice [Grammar.exactly "its mana value" (Quantity.Measure Measure.ManaValue), Count.amount])))),
+          Grammar.before loses (changed Becoming.losing),
           Grammar.exactly "can't attack or block" [Right CantAttack, Right CantBlock],
           Grammar.exactly "can't attack or block alone" [Right CantAttackAlone, Right CantBlockAlone],
           Grammar.exactly (attacks <> " or " <> blocks <> " each combat if able") [Right MustAttack, Right MustBlock],
@@ -887,6 +963,7 @@ entering =
                   always with,
                   provided with
                 ],
+            failing (Grammar.before "If " (Grammar.after Condition.condition (", " <> Reference.self <> " enters tapped"))),
             always (Grammar.before ("As " <> Reference.self <> " enters, choose ") chosen),
             always (Grammar.exactly ("As " <> Reference.self <> " enters, secretly choose an opponent") (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent True)),
             always (Grammar.heard (Grammar.before "as it enters, choose " chosen))

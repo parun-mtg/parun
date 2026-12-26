@@ -6,16 +6,7 @@
           "cost": {
             "components": [
               {
-                "type": "Sacrifice",
-                "value": {
-                  "count": {
-                    "type": "Fixed",
-                    "value": 1
-                  },
-                  "whichPermanents": {
-                    "type": "IsSource"
-                  }
-                }
+                "type": "SacrificeThis"
               }
             ],
             "mana": [
