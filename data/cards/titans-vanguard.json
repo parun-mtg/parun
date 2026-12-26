@@ -42,82 +42,31 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "SpellCast",
-            "value": {
-              "scope": {
-                "type": "PlayersTurn",
+            "type": "AnyOf",
+            "value": [
+              {
+                "type": "SpellCast",
                 "value": {
-                  "type": "Relative",
-                  "value": "AnyPlayer"
+                  "scope": {
+                    "type": "PlayersTurn",
+                    "value": {
+                      "type": "Relative",
+                      "value": "AnyPlayer"
+                    }
+                  },
+                  "spell": {
+                    "type": "Self"
+                  }
                 }
               },
-              "spell": {
-                "type": "Self"
-              }
-            }
-          },
-          "modal": {
-            "modes": [
               {
-                "clauses": [
-                  {
-                    "effects": [
-                      {
-                        "type": "PutCounters",
-                        "value": {
-                          "kind": {
-                            "type": "PlusOnePlusOne"
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          },
-                          "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                {
-                                  "type": "Measures",
-                                  "value": {
-                                    "comparison": "Exactly",
-                                    "measure": "ColorCount",
-                                    "operand": {
-                                      "type": "Literal",
-                                      "value": 0
-                                    }
-                                  }
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "relation": "You"
-                                  }
-                                }
-                              ]
-                            }
-                          }
-                        }
-                      }
-                    ]
-                  }
-                ]
+                "type": "Attacks",
+                "value": {
+                  "type": "Attacker",
+                  "value": {}
+                }
               }
             ]
-          }
-        },
-        {
-          "condition": {
-            "type": "Attacks",
-            "value": {
-              "type": "Attacker",
-              "value": {}
-            }
           },
           "modal": {
             "modes": [

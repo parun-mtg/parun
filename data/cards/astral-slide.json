@@ -98,7 +98,14 @@
                           "slot": "exiled",
                           "zone": "Exile"
                         }
-                      },
+                      }
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
+                  },
+                  {
+                    "effects": [
                       {
                         "type": "ArmDelayedTrigger",
                         "value": {
@@ -106,8 +113,11 @@
                         }
                       }
                     ],
-                    "optionality": {
-                      "type": "Optional"
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        0
+                      ]
                     }
                   }
                 ],

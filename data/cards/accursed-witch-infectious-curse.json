@@ -201,8 +201,8 @@
                         "type": "LoseLife",
                         "value": {
                           "player": {
-                            "type": "PlayerHostOfBound",
-                            "value": "self"
+                            "type": "InSlot",
+                            "value": "thatPlayer"
                           },
                           "quantity": {
                             "type": "Literal",

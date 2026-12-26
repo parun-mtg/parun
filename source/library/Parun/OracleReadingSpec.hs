@@ -253,6 +253,30 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     . Foldable.for_ [("Food", Engine.Keyword.foodToken), ("Treasure", Engine.Keyword.treasureToken)]
     $ \(name, token) -> Spec.assertEqWith s name (lookup (Text.pack name) Predefined.tokens) (Just token)
 
+  -- Events (CR 603.1), in wordings the pool's own cards do not all hold.
+  Spec.it s "reads the event a triggered ability waits for" $
+    Foldable.for_
+      [ "Whenever ~ and at least one other creature attack, you gain 1 life.",
+        "Whenever another creature you control attacks alone, it gets +1/+1 until end of turn.",
+        "Whenever a Goblin you control attacks one of your opponents, that player loses 1 life.",
+        "Whenever a Goblin dealt damage by ~ this turn dies, you gain 1 life.",
+        "When ~ enters and whenever you expend 4, draw a card.",
+        "Whenever you cast a black spell or a Swamp you control enters, you gain 1 life.",
+        "Whenever ~ becomes the target of a spell an opponent controls, draw a card.",
+        "Whenever a Goblin you control explores, put a +1/+1 counter on it.",
+        "Whenever you commit a crime during your turn, draw a card.",
+        "Whenever a creature you control enters during combat, draw a card.",
+        "Whenever one or more creature cards are put into your graveyard from your library, you gain 1 life.",
+        "Whenever you attack with two or more Goblins, draw that many cards.",
+        "Whenever one or more +1/+1 counters are put on another creature you control, you gain that much life.",
+        "Whenever you tap a Forest for mana, add an additional {G}.",
+        "Whenever a player taps a land for mana, that player adds one mana of any type that land produced.",
+        "Whenever you cast or copy a red spell, you gain 1 life.",
+        "Whenever an opponent casts a creature spell from exile, you gain 1 life.",
+        "Whenever you activate an ability of an artifact that isn't a mana ability, you gain 1 life."
+      ]
+      (inWording Scope.empty)
+
   -- What is chosen, in wordings the cards above do not hold.
   Spec.it s "reads what a permanent chooses as it enters" $
     Foldable.for_
@@ -745,8 +769,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       [ "You gain that much life.",
         "Whenever ~ attacks, draw that many cards.",
         "When ~ enters, ~ deals that much damage to any target.",
-        -- A filter says nothing of whether what dealt it was a permanent.
-        "Whenever a creature deals damage to a player, you gain that much life."
+        "Whenever a creature becomes tapped, you gain that much life."
       ]
       (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
 
