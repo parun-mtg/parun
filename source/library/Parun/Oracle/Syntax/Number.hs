@@ -23,15 +23,15 @@ amount = Grammar.choice [literal Grammar.digits, x]
 x :: Grammar Quantity.Quantity
 x =
   let named = Grammar.word "X"
-      announced = Quantity.InSlot Target.xSlot
+      announced s = Maybe.fromMaybe (Quantity.InSlot Target.xSlot) (Scope.variable s)
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens named,
-          Grammar.parse = \s t -> fmap (\((), after, rest) -> (Maybe.fromMaybe announced (Scope.defined s), after, rest)) (Grammar.parse named s t),
+          Grammar.parse = \s t -> fmap (\((), after, rest) -> (Maybe.fromMaybe (announced s) (Scope.defined s), after, rest)) (Grammar.parse named s t),
           Grammar.render = \s q -> case q of
             Quantity.Literal _ -> []
             Quantity.Arithmetic (Arithmetic.Negate _) -> []
             _
-              | q == announced -> Monad.guard (Maybe.isNothing (Scope.defined s)) *> Grammar.render named s ()
+              | q == announced s -> Monad.guard (Maybe.isNothing (Scope.defined s)) *> Grammar.render named s ()
               | otherwise -> Monad.guard (maybe True (== q) (Scope.defined s)) *> Grammar.render named s {Scope.defined = Just q} ()
         }
 

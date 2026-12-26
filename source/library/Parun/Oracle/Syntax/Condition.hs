@@ -21,6 +21,7 @@ import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFrom as CastFrom
@@ -34,6 +35,7 @@ import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.CrownHeld as CrownHeld
 import qualified Parun.Types.CrownMoment as CrownMoment
 import qualified Parun.Types.Daytime as Daytime
+import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.DistinctOf as DistinctOf
 import qualified Parun.Types.EventShape as EventShape
@@ -46,6 +48,7 @@ import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeStart as LifeStart
 import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.ManaSpent as ManaSpent
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
@@ -156,6 +159,11 @@ conditionOver ofSource sourceStatus =
       itself literal = Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just ()) (const (Just Target.selfSlot)) (Reference.pronoun literal)
       about subject = Grammar.partial (Just . snd) (\c -> Just ((), c)) (Grammar.both subject status)
       named = Grammar.partial (const (Just ())) (const (Just Target.selfSlot)) (Grammar.after Reference.source " is ")
+      named_ = Grammar.partial (const (Just ())) (const (Just Target.selfSlot)) Reference.source
+      -- CR 508.1, CR 509.1: declared so, whatever became of it since.
+      fought subject =
+        let declared = compares (Quantity.Count (ofSource (Filter.Or [Filter.DeclaredAttackerThisCombat, Filter.DeclaredThisTurn AttackWindow.ThisCombat (DeclaredRole.Blocked Nothing)]))) Comparison.AtLeast 1
+         in Grammar.partial (const (Just declared)) (\c -> Monad.guard (c == declared) *> Just ()) (Grammar.after subject " attacked or blocked this combat")
       cardsInHand :: Grammar (Comparison.Comparison, Integer) -> Grammar ((Comparison.Comparison, Integer), Noun.Conjunct)
       cardsInHand = Grammar.partial (\n -> Just (n, Filter.And [])) (\(n, f) -> Monad.guard (f == Filter.And []) *> Just n)
       -- CR 601.2h: the mana that paid for the spell the event cast.
@@ -176,6 +184,7 @@ conditionOver ofSource sourceStatus =
       wasCast literal from = Grammar.partial (const (Just (castFrom from))) (\c -> Monad.guard (c == castFrom from) *> Just ()) (Grammar.before "you cast " (Grammar.after (itself "it") literal))
       monstrous = compares (Quantity.HasDesignation Designation.Monstrous) Comparison.AtLeast 1
       powers = Quantity.Count ((permanents (Filter.And [Filter.HasCardType CardType.Creature, held PlayerRelation.You])) {Count.Type.aggregation = Aggregation.Distinct DistinctOf.Powers})
+      total = Quantity.Count ((permanents (Filter.And [Filter.HasCardType CardType.Creature, held PlayerRelation.You])) {Count.Type.aggregation = Aggregation.Total (Quantity.Measure Measure.Power)})
       coven = Grammar.embed (uncurry (compares powers)) (\c -> case c of Condition.Compares (Compares.MkCompares _ comparison (Quantity.Literal k)) -> Just (comparison, k); _ -> Nothing)
       -- CR 903.3: yours by ownership.
       commanding = compares (Quantity.Count (permanents (Filter.And [Filter.IsCommander, Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You), held PlayerRelation.You]))) Comparison.AtLeast 1
@@ -186,6 +195,7 @@ conditionOver ofSource sourceStatus =
           Grammar.exactly "you control your commander" commanding,
           -- CR 701.37b.
           Grammar.partial (const (Just monstrous)) (\c -> Monad.guard (c == monstrous) *> Just Target.selfSlot) (Grammar.after Reference.source " is monstrous"),
+          reaching total (Grammar.before "creatures you control have total power " (Grammar.after Grammar.digits " or greater")),
           coven (Grammar.before "you control " (Grammar.after quantifier " creatures with different powers")),
           -- CR 102.4.
           holding permanents (controlling PlayerRelation.YourTeam (Grammar.before "your team controls " (one Noun.Permanent))),
@@ -221,6 +231,8 @@ conditionOver ofSource sourceStatus =
           Grammar.before "at least " castFor,
           Grammar.partial (Just . snd) (\c -> Just (Target.selfSlot, c)) (Grammar.both (Grammar.after (Reference.possessed Reference.source) " ") statistic),
           Grammar.partial (Just . snd) (\c -> Just ((), c)) (Grammar.both (itself "its ") statistic),
+          fought (itself "it"),
+          fought named_,
           about (itself "it's "),
           about (itself "it is "),
           about named

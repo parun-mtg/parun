@@ -213,7 +213,7 @@ restrictions =
 -- | A triggered ability (CR 603.1), likewise.
 triggered :: Grammar Payload -> Grammar (TriggeredAbility.TriggeredAbility Card.Card Ability)
 triggered payload =
-  let make (((c, gate), m), limit) =
+  let make ((((c, gate), zones), m), limit) =
         TriggeredAbility.MkTriggeredAbility
           { TriggeredAbility.condition = c,
             TriggeredAbility.modal = m,
@@ -221,14 +221,14 @@ triggered payload =
             TriggeredAbility.checked = InterveningCheck.OnTriggerAndResolution,
             TriggeredAbility.name = Nothing,
             TriggeredAbility.limit = limit,
-            TriggeredAbility.functionsFrom = Set.empty,
+            TriggeredAbility.functionsFrom = zones,
             TriggeredAbility.keyword = Nothing,
             TriggeredAbility.fixed = []
           }
-      match t = Just (((TriggeredAbility.condition t, TriggeredAbility.intervening t), TriggeredAbility.modal t), TriggeredAbility.limit t)
+      match t = Just ((((TriggeredAbility.condition t, TriggeredAbility.intervening t), TriggeredAbility.functionsFrom t), TriggeredAbility.modal t), TriggeredAbility.limit t)
       limited = Grammar.choice [Grammar.exactly "" TriggerLimit.Unlimited, Grammar.exactly " This ability triggers only once each turn." (TriggerLimit.PerTurn (SpentOn.Triggering 1))]
       -- An X in the source's mana cost is no triggered ability's.
-      unannounced = Reference.noting (\_ s -> s {Scope.announced = False}) Trigger.condition
+      unannounced = Reference.noting (\_ s -> s {Scope.announced = False}) (Trigger.header intervening)
       -- "If [condition]" after the event (CR 603.4).
       intervening = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "if " (Grammar.after Condition.resolving ", "))]
-   in Grammar.embed make match (Grammar.both (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking unannounced) ", ") intervening) payload) limited)
+   in Grammar.embed make match (Grammar.both (Grammar.both (Trigger.speaking unannounced) payload) limited)

@@ -561,7 +561,7 @@ namedPlayers name ref = case ref of
 
 -- | The slots Parun.Engine.Binding binds a trigger event's objects and players
 -- to, which this layer cannot import.
-becameSlot, thatPlayer, thatAttacker, thatBlocker, departedPermanent, tappedPermanent, combatDamager, attackingPlayer, attackingCreature, castSpell :: SlotName.SlotName
+becameSlot, thatPlayer, thatAttacker, thatBlocker, departedPermanent, tappedPermanent, combatDamager, attackingPlayer, attackingCreature, attackingCreatures, castSpell, castSpellX, thatAbility, departedCard, manaSource, formerHost :: SlotName.SlotName
 becameSlot = Target.becameSlot
 thatPlayer = SlotName.MkSlotName (Text.pack "thatPlayer")
 thatAttacker = SlotName.MkSlotName (Text.pack "thatAttacker")
@@ -571,7 +571,13 @@ tappedPermanent = SlotName.MkSlotName (Text.pack "thatTappedPermanent")
 combatDamager = SlotName.MkSlotName (Text.pack "thatDamager")
 attackingPlayer = SlotName.MkSlotName (Text.pack "thatAttackingPlayer")
 attackingCreature = SlotName.MkSlotName (Text.pack "thatAttackingCreature")
+attackingCreatures = SlotName.MkSlotName (Text.pack "thoseAttackingCreatures")
 castSpell = SlotName.MkSlotName (Text.pack "thatSpell")
+castSpellX = SlotName.MkSlotName (Text.pack "thatSpellsX")
+thatAbility = SlotName.MkSlotName (Text.pack "thatAbility")
+departedCard = SlotName.MkSlotName (Text.pack "thatDepartedCard")
+manaSource = SlotName.MkSlotName (Text.pack "thatManaSource")
+formerHost = SlotName.MkSlotName (Text.pack "thatFormerHost")
 
 -- | An intervening "if" clause's condition (CR 603.4): a count of cards in
 -- a hand ("you have no cards in hand"), of permanents ("you control no
