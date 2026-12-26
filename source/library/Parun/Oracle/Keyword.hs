@@ -57,6 +57,7 @@ import qualified Parun.Types.NinjutsuVariant as NinjutsuVariant
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PartnerText as PartnerText
 import qualified Parun.Types.Protection as Protection
+import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Reinforce as Reinforce
 import qualified Parun.Types.Splice as Splice
 import qualified Parun.Types.Subtype as Subtype
@@ -367,7 +368,8 @@ printed self keyword = case keyword of
   Keyword.BedtimeStory -> [Text.pack "Bedtime story"]
   Keyword.Ravenous -> [Text.pack "Ravenous"]
   Keyword.Squad c -> Cost.keyworded self (keywordWord self) (Text.pack "Squad") c
-  Keyword.Prototype {} -> []
+  -- CR 719.1: the inset frame's mana cost, power and toughness.
+  Keyword.Prototype p -> [Text.unwords [Text.pack "Prototype", Cost.manaCost (Prototype.cost p), Text.pack "\8212", Text.pack (show (Prototype.power p) <> "/" <> show (Prototype.toughness p))]]
   Keyword.ForMirrodin -> [Text.pack "For Mirrodin!"]
   Keyword.Toxic n -> [numbered "Toxic" n]
   Keyword.Backup b -> [numbered "Backup" (Backup.count b)]
