@@ -139,6 +139,12 @@ distinct g = MkGrammar {opens = opens g, parse = \s t -> Attempt.among ListUtils
 heard :: Grammar s a -> Grammar s a
 heard g = g {render = \_ _ -> []}
 
+-- | A grammar tried only where one of these, in lower case, is somewhere ahead.
+whereSaid :: [String] -> Grammar s a -> Grammar s a
+whereSaid needles g =
+  let packed = fmap Text.pack needles
+   in g {parse = \s t -> Attempt.at t [] <> (Monad.guard (Foldable.any (\w -> Text.isInfixOf w t) packed) *> parse g s t)}
+
 -- | A grammar over another type. The functions must undo one another where both
 -- answer, which nothing checks: prefer 'embed'.
 partial :: (a -> Maybe b) -> (b -> Maybe a) -> Grammar s a -> Grammar s b

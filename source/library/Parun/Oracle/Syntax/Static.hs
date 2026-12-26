@@ -456,7 +456,7 @@ retaining quotation =
       whole = Grammar.choice (fmap said [Oracle.Filter.Singular, Oracle.Filter.Plural])
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens whole,
-          Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) whole),
+          Grammar.parse = Grammar.parse (Grammar.whereSaid [". it's still ", ". they're still "] (Grammar.partial make (const Nothing) whole)),
           Grammar.render = \scope s -> do
             a <- foldMap pure (case changes s of [a] | s == mempty {changes = [while (StaticAbility.affected a) Nothing (StaticAbility.modifications a)]} -> Just a; _ -> Nothing)
             before <- Becoming.unretained (Foldable.toList (StaticAbility.modifications a))

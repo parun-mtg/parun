@@ -1051,12 +1051,9 @@ altered mood =
         let told = Grammar.both (Grammar.after (Grammar.choice (Reference.subject number : (Monad.guard (number == Oracle.Filter.Singular) *> [spelt]))) " ")
             -- "Has base power and toughness 4/4 until end of turn and gains trample
             -- until end of turn".
-            severally = Grammar.heard (Grammar.both (Grammar.exactly "" Duration.UntilEndOfTurn) (Grammar.admitting (const ((> 1) . Foldable.length . snd)) (told (Grammar.chunked (Grammar.word " and ") (Grammar.after (verbs number) " until end of turn")))))
+            severally = Grammar.whereSaid [" until end of turn and "] (Grammar.heard (Grammar.both (Grammar.exactly "" Duration.UntilEndOfTurn) (Grammar.admitting (const ((> 1) . Foldable.length . snd)) (told (Grammar.chunked (Grammar.word " and ") (Grammar.after (verbs number) " until end of turn"))))))
          in Grammar.choice
-              ( [ Grammar.partial (\(x, d) -> Just (d, x)) (\(d, x) -> Just (x, d)) (Grammar.both (told (verbs number)) Time.trailing),
-                  Grammar.both forGood (ending (told (verbs number))),
-                  severally
-                ]
+              ( [Grammar.partial (\(x, d) -> Just (d, x)) (\(d, x) -> Just (x, d)) (Grammar.both (told (verbs number)) (Grammar.choice [Time.trailing, ending forGood])), severally]
                   <> (Monad.guard (mood == Stated) *> [Grammar.both Time.leading (ending (told (verbs number)))])
               )
       whole = Grammar.choice (fmap (\number -> Grammar.both (timed number) (Becoming.stillAfter number)) [Oracle.Filter.Singular, Oracle.Filter.Plural])
@@ -1068,7 +1065,8 @@ altered mood =
         naming
         Grammar.MkGrammar
           { Grammar.opens = Grammar.opens whole,
-            Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) whole),
+            -- One of these is in all such words, and to look is cheaper than to read.
+            Grammar.parse = Grammar.parse (Grammar.whereSaid ["become", " base ", "lose", "protection from the color of your choice", "all creature types"] (Grammar.partial make (const Nothing) whole)),
             Grammar.render = \s es -> take 24 $ do
               said@(_, final) <- filter ((== Just es) . make) (matches es)
               (t, after) <- Grammar.render whole s said
@@ -1110,7 +1108,7 @@ retaining g =
       read_ = Grammar.partial make (const Nothing) whole
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
-          Grammar.parse = \s t -> Monad.guard (Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) [", where x is "] && Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) [". it's still ", ". they're still "]) *> Grammar.parse read_ s t,
+          Grammar.parse = Grammar.parse (Grammar.whereSaid [", where x is "] (Grammar.whereSaid [". it's still ", ". they're still "] read_)),
           Grammar.render = \s es -> do
             (_, _, ms) <- foldMap pure (changedAlike es)
             before <- Becoming.unretained ms
