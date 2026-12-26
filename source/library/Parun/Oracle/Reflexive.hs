@@ -1,8 +1,8 @@
 {-# LANGUAGE Safe #-}
 
--- Reflexive triggered abilities (CR 603.12), "when you do, ...", as the text
--- holds them: inside the instruction that creates them, where a face keeps them
--- by name in Face.delayedAbilities.
+-- Delayed triggered abilities (CR 603.7), the reflexive "when you do, ..." (CR
+-- 603.12) among them, as the text holds them: inside the instruction that
+-- creates them, where a face keeps them by name in Face.delayedAbilities.
 module Parun.Oracle.Reflexive where
 
 import qualified Control.Monad.Trans.State.Strict as State
@@ -47,16 +47,45 @@ type Arm = ArmDelayedTrigger.ArmDelayedTrigger Ability
 held :: AbilityName.AbilityName
 held = AbilityName.MkAbilityName (Text.pack "when you do")
 
+-- | The name of any other delayed ability held inside its instruction.
+postponed :: AbilityName.AbilityName
+postponed = AbilityName.MkAbilityName (Text.pack "later")
+
+-- | The name an ability held inside its instruction goes by.
+heldName :: Triggered -> AbilityName.AbilityName
+heldName t = if TriggeredAbility.condition t == TriggerCondition.Reflexive then held else postponed
+
 -- | 'held', numbered past the names taken.
 fresh :: Set.Set AbilityName.AbilityName -> AbilityName.AbilityName
-fresh taken =
-  let numbered n = AbilityName.MkAbilityName (AbilityName.unwrap held <> Text.pack (' ' : show n))
-   in Maybe.fromMaybe held (Foldable.find (\n -> Set.notMember n taken) (held : fmap numbered [2 :: Integer ..]))
+fresh = freshly held
+
+-- | A name, numbered past the names taken.
+freshly :: AbilityName.AbilityName -> Set.Set AbilityName.AbilityName -> AbilityName.AbilityName
+freshly name taken =
+  let numbered n = AbilityName.MkAbilityName (AbilityName.unwrap name <> Text.pack (' ' : show n))
+   in Maybe.fromMaybe name (Foldable.find (\n -> Set.notMember n taken) (name : fmap numbered [2 :: Integer ..]))
 
 -- | The instruction creating a reflexive ability with this payload.
 arm :: Payload -> Effect.Effect Card.Card Ability
 arm m =
   Effect.ArmDelayedTrigger (holding held) {ArmDelayedTrigger.ability = Just (GrantedAbility.Triggered (triggered m))}
+
+-- | The instruction creating an ability that triggers at a later moment (CR
+-- 603.7a).
+delay :: Onset.Onset -> TriggerCondition.TriggerCondition -> Payload -> Effect.Effect Card.Card Ability
+delay onset condition m =
+  Effect.ArmDelayedTrigger (holding postponed) {ArmDelayedTrigger.onset = onset, ArmDelayedTrigger.ability = Just (GrantedAbility.Triggered (triggered m) {TriggeredAbility.condition = condition})}
+
+-- | What 'delay' was given, if it created the instruction.
+delayed :: Effect.Effect Card.Card Ability -> Maybe ((Onset.Onset, TriggerCondition.TriggerCondition), Payload)
+delayed e = case e of
+  Effect.ArmDelayedTrigger a
+    | Just (GrantedAbility.Triggered t) <- ArmDelayedTrigger.ability a,
+      TriggeredAbility.condition t /= TriggerCondition.Reflexive,
+      let (onset, condition, m) = (ArmDelayedTrigger.onset a, TriggeredAbility.condition t, TriggeredAbility.modal t),
+      e == delay onset condition m ->
+        Just ((onset, condition), m)
+  _ -> Nothing
 
 holding :: AbilityName.AbilityName -> Arm
 holding name =
@@ -99,34 +128,35 @@ arms f m =
       mode x = fmap (\cs -> x {Mode.clauses = cs}) (Traversable.traverse clause (Mode.clauses x))
    in fmap (\ms -> m {Modal.modes = ms}) (Traversable.traverse mode (Modal.modes m))
 
--- | A payload with each reflexive ability it creates by name held inside it, and
+-- | A payload with each delayed ability it creates by name held inside it, and
 -- the names.
 inlined :: Named -> Payload -> (Payload, Set.Set AbilityName.AbilityName)
 inlined named m =
-  let one a = case Map.lookup (ArmDelayedTrigger.name a) named of
-        Just t
-          | TriggeredAbility.condition t == TriggerCondition.Reflexive,
-            a == holding (ArmDelayedTrigger.name a) -> do
-              -- No ability creates itself, whatever a file says.
-              let (inner, names) = inlined (Map.delete (ArmDelayedTrigger.name a) named) (TriggeredAbility.modal t)
-              State.modify' (Set.insert (ArmDelayedTrigger.name a) . Set.union names)
-              pure a {ArmDelayedTrigger.name = held, ArmDelayedTrigger.ability = Just (GrantedAbility.Triggered t {TriggeredAbility.modal = inner})}
+  let within without t a = do
+        let (inner, names) = inlined without (TriggeredAbility.modal t)
+        State.modify' (Set.union names)
+        pure a {ArmDelayedTrigger.name = heldName t, ArmDelayedTrigger.ability = Just (GrantedAbility.Triggered t {TriggeredAbility.modal = inner})}
+      one a = case (ArmDelayedTrigger.ability a, Map.lookup (ArmDelayedTrigger.name a) named) of
+        (Just (GrantedAbility.Triggered t), _) -> within named t a
+        (Nothing, Just t) -> do
+          State.modify' (Set.insert (ArmDelayedTrigger.name a))
+          -- No ability creates itself, whatever a file says.
+          within (Map.delete (ArmDelayedTrigger.name a) named) t a
         _ -> pure a
    in State.runState (arms one m) Set.empty
 
--- | A payload with each reflexive ability held inside it moved to the face's
+-- | A payload with each delayed ability held inside it moved to the face's
 -- abilities by name.
 outlined :: Named -> Payload -> (Payload, Named)
 outlined named m =
   let one a = case ArmDelayedTrigger.ability a of
         Just (GrantedAbility.Triggered t)
-          | ArmDelayedTrigger.name a == held,
-            TriggeredAbility.condition t == TriggerCondition.Reflexive -> do
+          | ArmDelayedTrigger.name a == heldName t -> do
               inner <- arms one (TriggeredAbility.modal t)
               taken <- State.get
-              let name = fresh (Map.keysSet taken)
+              let name = freshly (heldName t) (Map.keysSet taken)
               State.put (Map.insert name t {TriggeredAbility.modal = inner} taken)
-              pure (holding name)
+              pure a {ArmDelayedTrigger.name = name, ArmDelayedTrigger.ability = Nothing}
         _ -> pure a
    in State.runState (arms one m) named
 
@@ -139,7 +169,7 @@ relinked f c = case c of
      in TriggerCondition.PermanentActs watched {PermanentActsTrigger.acted = acted {PermanentActed.linked = fmap f (PermanentActed.linked acted)}}
   _ -> c
 
--- | A face with each reflexive ability it names held inside what creates it, and
+-- | A face with each delayed ability it names held inside what creates it, and
 -- each exert paragraph's name dropped, as its text has them.
 inlinedFace :: Face.Face Card.Card -> Face.Face Card.Card
 inlinedFace face =

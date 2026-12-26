@@ -725,7 +725,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "Target creature gets +3/+3 until end of turn.")) (Oracle.render growth)
     Spec.assertEq s [[Text.pack "Target creature gets +3/+3 until end of turn.", Text.pack "Until end of turn, target creature gets +3/+3."]] (Oracle.abilities growth)
     let horse = spell [clause [modify (ObjectRef.InSlot target) Duration.Indefinite (pt 2 2), modify (ObjectRef.InSlot target) Duration.Indefinite (Modification.GainKeyword Keyword.Horsemanship)]] [(target, TargetSlot.required Pool.Creatures Nothing)]
-    Spec.assertEq s [[Text.pack "Target creature gets +2/+2 and gains horsemanship."]] (Oracle.abilities horse)
+    Spec.assertEq s (Just (Text.pack "Target creature gets +2/+2 and gains horsemanship.")) (Oracle.render horse)
 
   -- A zero takes the other change's sign (Saltfield Recluse); several targets
   -- "each get" a change (Hearts on Fire) but "gain" a keyword (Wind Sail);

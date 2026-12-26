@@ -1,0 +1,100 @@
+{-# LANGUAGE Safe #-}
+
+-- When things are: how long an effect lasts (CR 611.2) and when a delayed
+-- triggered ability triggers (CR 603.7).
+module Parun.Oracle.Syntax.Time where
+
+import qualified Data.Text as Text
+import qualified Parun.Oracle.Syntax.Condition as Condition
+import qualified Parun.Oracle.Syntax.Count as Count
+import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Noun as Noun
+import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Types.BeginningStep as BeginningStep
+import qualified Parun.Types.CombatStep as CombatStep
+import qualified Parun.Types.Comparison as Comparison
+import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.Duration as Duration
+import qualified Parun.Types.EndingStep as EndingStep
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.NextStepOf as NextStepOf
+import qualified Parun.Types.Onset as Onset
+import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.StepBegins as StepBegins
+import qualified Parun.Types.StepEdge as StepEdge
+import qualified Parun.Types.TriggerCondition as TriggerCondition
+import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.WhileLimit as WhileLimit
+import qualified Parun.Types.Zone as Zone
+
+type Grammar = Reference.Grammar
+
+-- | How long an effect lasts, by the words said before it or after it.
+durations :: [(String, Duration.Duration)]
+durations =
+  let next phase = Duration.UntilNextStepOf NextStepOf.MkNextStepOf {NextStepOf.step = phase, NextStepOf.player = Reference.you, NextStepOf.edge = StepEdge.Begins}
+   in [ ("until end of turn", Duration.UntilEndOfTurn),
+        ("until your next turn", Duration.UntilNextTurnOf Reference.you),
+        ("until the end of your next turn", Duration.UntilEndOfYourNextTurn),
+        ("until end of combat", Duration.UntilEndOfCombat),
+        ("until your next upkeep", next (Phase.Beginning BeginningStep.Upkeep)),
+        ("until your next end step", next (Phase.Ending EndingStep.EndStep))
+      ]
+
+-- | The durations a state of the source ends (CR 611.2b), which it must be in
+-- for the effect to start.
+whiles :: [(String, Duration.Duration)]
+whiles =
+  let yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+      name = Reference.self
+      while fs = Duration.ForAsLongAs (Condition.compares (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Noun.conjunction (Filter.IsSource : fs)))) Comparison.Exactly 1) WhileLimit.Unlimited
+   in [ ("for as long as " <> name <> " remains tapped", while [Filter.IsTapped]),
+        ("for as long as you control " <> name, while [yours]),
+        ("for as long as you control " <> name <> " and " <> name <> " remains tapped", while [yours, Filter.IsTapped]),
+        ("for as long as " <> name <> " remains on the battlefield", while []),
+        ("until " <> name <> " leaves the battlefield", while [])
+      ]
+
+-- | A duration after what it is the duration of.
+trailing :: Grammar Duration.Duration
+trailing = Grammar.spelled (fmap (\(t, d) -> (Text.pack (' ' : t), d)) (durations <> whiles))
+
+-- | A duration of a state of the source alone.
+lingering :: Grammar Duration.Duration
+lingering = Grammar.spelled (fmap (\(t, d) -> (Text.pack (' ' : t), d)) whiles)
+
+-- | A duration opening the sentence.
+leading :: Grammar Duration.Duration
+leading = Grammar.spelled (fmap (\(t, d) -> (Text.pack (t <> ", "), d)) (durations <> whiles))
+
+-- | When a delayed ability triggers, and from when it watches (CR 603.7a).
+type Moment = (Onset.Onset, TriggerCondition.TriggerCondition)
+
+moments :: [(String, Moment)]
+moments =
+  let begins phase relation = TriggerCondition.StepBegins (StepBegins.MkStepBegins phase Nothing (TurnScope.PlayersTurn (PlayerRef.Relative relation)))
+      upkeep = Phase.Beginning BeginningStep.Upkeep
+      end = Phase.Ending EndingStep.EndStep
+   in [ ("at the beginning of the next end step", (Onset.Immediately, begins end PlayerRelation.AnyPlayer)),
+        ("at end of combat", (Onset.Immediately, endOfCombat)),
+        ("at the beginning of the next turn's upkeep", (Onset.FromNextTurnOf Nothing, begins upkeep PlayerRelation.AnyPlayer)),
+        ("at the beginning of the next upkeep", (Onset.Immediately, begins upkeep PlayerRelation.AnyPlayer)),
+        ("at the beginning of your next upkeep", (Onset.Immediately, begins upkeep PlayerRelation.You)),
+        ("at the beginning of your next end step", (Onset.Immediately, begins end PlayerRelation.You)),
+        ("at the beginning of the next cleanup step", (Onset.Immediately, begins (Phase.Ending EndingStep.Cleanup) PlayerRelation.AnyPlayer))
+      ]
+
+endOfCombat :: TriggerCondition.TriggerCondition
+endOfCombat = TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Combat CombatStep.EndOfCombat) Nothing (TurnScope.PlayersTurn Count.anyone))
+
+-- | The moment after what is done then.
+later :: Grammar Moment
+later = Grammar.spelled (fmap (\(t, m) -> (Text.pack (' ' : t), m)) moments)
+
+-- | The moment opening the sentence.
+then_ :: Grammar Moment
+then_ = Grammar.spelled (fmap (\(t, m) -> (Text.pack (t <> ", "), m)) moments)
