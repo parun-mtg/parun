@@ -154,12 +154,31 @@
                       "value": {
                         "comparison": "AtLeast",
                         "measured": {
-                          "type": "Measure",
-                          "value": "Power"
+                          "type": "Count",
+                          "value": {
+                            "aggregation": {
+                              "type": "Members"
+                            },
+                            "filter": {
+                              "type": "Measures",
+                              "value": {
+                                "comparison": "AtLeast",
+                                "measure": "Power",
+                                "operand": {
+                                  "type": "Literal",
+                                  "value": 4
+                                }
+                              }
+                            },
+                            "scope": {
+                              "type": "OverBound",
+                              "value": "self"
+                            }
+                          }
                         },
                         "threshold": {
                           "type": "Literal",
-                          "value": 4
+                          "value": 1
                         }
                       }
                     },

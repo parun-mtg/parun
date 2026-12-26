@@ -103,7 +103,14 @@
                             "value": 2
                           }
                         }
-                      },
+                      }
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
+                  },
+                  {
+                    "effects": [
                       {
                         "type": "LoseLife",
                         "value": {
@@ -118,8 +125,11 @@
                         }
                       }
                     ],
-                    "optionality": {
-                      "type": "Optional"
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        0
+                      ]
                     }
                   }
                 ]

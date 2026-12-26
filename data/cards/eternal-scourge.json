@@ -30,16 +30,7 @@
           "condition": {
             "type": "BecomesTargeted",
             "value": {
-              "relation": "Opponent",
-              "subject": {
-                "type": "Permanent",
-                "value": {
-                  "type": "Matching",
-                  "value": {
-                    "type": "IsSource"
-                  }
-                }
-              }
+              "relation": "Opponent"
             }
           },
           "modal": {

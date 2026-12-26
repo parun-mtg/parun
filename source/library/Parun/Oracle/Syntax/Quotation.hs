@@ -233,43 +233,26 @@ restrictions =
 -- | A triggered ability (CR 603.1), likewise.
 triggered :: Grammar Payload -> Grammar (TriggeredAbility.TriggeredAbility Card.Card Ability)
 triggered payload =
-  let make (((c, gate), m), limit) = built c gate m limit
-      built c gate m limit =
-        (triggering c m)
-          { TriggeredAbility.intervening = gate,
-            TriggeredAbility.limit = limit,
-            TriggeredAbility.functionsFrom = if gate == Just Condition.buried then Set.singleton Zone.Graveyard else Set.empty
-          }
-      match t = Just (((TriggeredAbility.condition t, TriggeredAbility.intervening t), TriggeredAbility.modal t), TriggeredAbility.limit t)
+  let make ((((c, gate), zones), m), limit) = (triggering c m) {TriggeredAbility.intervening = gate, TriggeredAbility.functionsFrom = maybe zones (Set.union zones) (gate >>= whence), TriggeredAbility.limit = limit}
+      match t = Just ((((TriggeredAbility.condition t, TriggeredAbility.intervening t), maybe id (flip Set.difference) (TriggeredAbility.intervening t >>= whence) (TriggeredAbility.functionsFrom t)), TriggeredAbility.modal t), TriggeredAbility.limit t)
+      -- Where a condition has the source be (CR 113.6).
+      whence gate = Monad.guard (gate == Condition.buried) *> Just (Set.singleton Zone.Graveyard)
       limited = Grammar.choice [Grammar.exactly "" TriggerLimit.Unlimited, Grammar.exactly " This ability triggers only once each turn." (TriggerLimit.PerTurn (SpentOn.Triggering 1))]
       -- An X in the source's mana cost is no triggered ability's.
-      unannounced = Reference.noting (\_ s -> s {Scope.announced = False}) Trigger.condition
+      unannounced = Reference.noting (\_ s -> s {Scope.announced = False}) (Trigger.header intervening)
       -- "If [condition]" after the event (CR 603.4).
       intervening = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "if " (Grammar.after (Grammar.choice [Condition.resolving, Condition.ofNamed, Grammar.exactly (Reference.self <> " is in your graveyard") Condition.buried]) ", "))]
-      whole = Grammar.embed make match (Grammar.both (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking unannounced) ", ") intervening) payload) limited)
-      -- "Whenever you cast a spell during your turn": the event's own turn where
-      -- it has one, and else asked beside it.
-      timed =
-        Grammar.partials
-          [ ( \((c, m), limit) -> Just (case Trigger.within PlayerRelation.You c of Just d -> built d Nothing m limit; Nothing -> built c mine m limit),
-              \t -> do
-                (c, gate) <- Just (TriggeredAbility.condition t, TriggeredAbility.intervening t)
-                d <- if gate == mine then Just c else Monad.guard (Maybe.isNothing gate) *> Trigger.without PlayerRelation.You c
-                Just ((d, TriggeredAbility.modal t), TriggeredAbility.limit t)
-            )
-          ]
-          (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking unannounced) " during your turn, ") payload) limited)
-      beside = Reference.laxly (Grammar.partial (\((c, m), limit) -> Just (built c mine m limit)) (const Nothing) (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking unannounced) " during your turn, ") payload) limited))
+      whole = Grammar.embed make match (Grammar.both (Grammar.both (Trigger.speaking unannounced) payload) limited)
+      beside = Reference.laxly (Grammar.partial (\((c, m), limit) -> Just ((triggering c m) {TriggeredAbility.intervening = Just Condition.yourTurn, TriggeredAbility.limit = limit})) (const Nothing) (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (Reference.noting (\_ s -> s {Scope.announced = False}) Trigger.condition)) " during your turn, ") payload) limited))
       theirs =
         Grammar.partial
-          (\((c, m), limit) -> fmap (\d -> built d Nothing m limit) (Trigger.within PlayerRelation.Opponent c))
+          (\((c, m), limit) -> fmap (\d -> (triggering d m) {TriggeredAbility.limit = limit}) (Trigger.within PlayerRelation.Opponent c))
           ( \t -> do
               c <- Trigger.without PlayerRelation.Opponent (TriggeredAbility.condition t)
               Monad.guard (Maybe.isNothing (TriggeredAbility.intervening t)) *> Just ((c, TriggeredAbility.modal t), TriggeredAbility.limit t)
           )
-          (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking unannounced) " during an opponent's turn, ") payload) limited)
-      mine = Just Condition.yourTurn
-   in Grammar.choice [whole, Grammar.mentioning " during your turn, " (Grammar.choice [timed, beside]), Grammar.mentioning " during an opponent's turn, " theirs]
+          (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (Reference.noting (\_ s -> s {Scope.announced = False}) Trigger.condition)) " during an opponent's turn, ") payload) limited)
+   in Grammar.choice [whole, Grammar.mentioning " during your turn, " beside, Grammar.mentioning " during an opponent's turn, " theirs]
 
 -- | A triggered ability on that event and no more words.
 triggering :: TriggerCondition.TriggerCondition -> Payload -> TriggeredAbility.TriggeredAbility Card.Card Ability

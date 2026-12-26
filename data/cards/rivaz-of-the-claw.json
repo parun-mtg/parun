@@ -154,10 +154,6 @@
                       "value": "Creature"
                     },
                     {
-                      "type": "WasCastFrom",
-                      "value": "Graveyard"
-                    },
-                    {
                       "type": "HeldBy",
                       "value": {
                         "holder": "CastFromPile",
@@ -166,7 +162,8 @@
                     }
                   ]
                 }
-              }
+              },
+              "zone": "Graveyard"
             }
           },
           "modal": {
