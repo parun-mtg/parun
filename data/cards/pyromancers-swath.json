@@ -26,13 +26,6 @@
                   "type": "And",
                   "value": [
                     {
-                      "type": "HeldBy",
-                      "value": {
-                        "holder": "Controller",
-                        "relation": "You"
-                      }
-                    },
-                    {
                       "type": "Or",
                       "value": [
                         {
@@ -44,6 +37,13 @@
                           "value": "Sorcery"
                         }
                       ]
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
                     }
                   ]
                 }

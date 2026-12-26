@@ -110,20 +110,6 @@
                     }
                   },
                   {
-                    "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "AtLeast",
-                        "measured": {
-                          "type": "WasBound",
-                          "value": "exiled"
-                        },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 1
-                        }
-                      }
-                    },
                     "effects": [
                       {
                         "type": "BecomeCopy",
@@ -152,7 +138,13 @@
                           "name": "return it"
                         }
                       }
-                    ]
+                    ],
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        0
+                      ]
+                    }
                   }
                 ],
                 "targetSlots": {

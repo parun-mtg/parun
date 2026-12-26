@@ -14,9 +14,9 @@
   Coveted Falcon's "for each one they gained control of this way". Kiora
   Bests the Sea God's "Untap it" is the target whatever became of its
   control, and a group reads no differently.
-- **Site**: `data/cards/broadcast-takeover.json` and
-  `data/cards/my-crushing-masterstroke.json`, which bind the group before
-  gaining control of it; proved by the scenarios
+- **Site**: `Parun.Oracle.Syntax.Effect`'s `seized`, which reads such a group as
+  bound before control of it is gained, and every card whose later sentence
+  names the group, Mob Rule and Insurrection among them; proved by the scenarios
   `broadcast-takeover-untaps-an-artifact-guardian-beast-keeps-from-it` and
   `my-crushing-masterstroke-untaps-an-artifact-guardian-beast-keeps-from-it`.
 - **Issue**: #15604.

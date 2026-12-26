@@ -34,6 +34,21 @@
                             "type": "UntilEndOfTurn"
                           },
                           "modification": {
+                            "type": "LoseAllAbilities"
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
+                          "modification": {
                             "type": "CreatureSubtype",
                             "value": {
                               "mode": "Replace",
@@ -64,21 +79,6 @@
                                 "value": 1
                               }
                             }
-                          },
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "self"
-                          }
-                        }
-                      },
-                      {
-                        "type": "ModifyTarget",
-                        "value": {
-                          "duration": {
-                            "type": "UntilEndOfTurn"
-                          },
-                          "modification": {
-                            "type": "LoseAllAbilities"
                           },
                           "ref": {
                             "type": "InSlot",

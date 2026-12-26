@@ -62,9 +62,9 @@
                   {
                     "effects": [
                       {
-                        "type": "MoveToZone",
+                        "type": "BindObjects",
                         "value": {
-                          "ref": {
+                          "objects": {
                             "type": "ChosenCardFromAmong",
                             "value": {
                               "filter": {
@@ -77,7 +77,7 @@
                               "slot": "looked"
                             }
                           },
-                          "zone": "Exile"
+                          "slot": "chosen"
                         }
                       }
                     ],
@@ -87,6 +87,16 @@
                   },
                   {
                     "effects": [
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "chosen"
+                          },
+                          "zone": "Exile"
+                        }
+                      },
                       {
                         "type": "Draw",
                         "value": {

@@ -1,0 +1,1 @@
+Names the tapped creatures once, ahead of the counters, so that "them" is those same creatures whatever the counters do.

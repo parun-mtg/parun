@@ -142,8 +142,20 @@ modal context m = case (Foldable.toList (Modal.modes m), Modal.selection m) of
         (heading, listed) <- differing <> [(heading', modes)]
         bodies <- traverse (mode context {Target.breaks = [Text.pack " "]}) listed
         let bulleted = heading <> mconcat (zipWith (\b body -> Text.pack "\n" <> b <> body) (bullets selection) bodies)
-        bulleted : (Monad.guard ((selection, Modal.memory m) == (ModeSelection.ChooseExactly 1, ModeMemory.NoMemory)) *> Maybe.maybeToList (eitherPump bodies))
+        bulleted : (Monad.guard ((selection, Modal.memory m) == (ModeSelection.ChooseExactly 1, ModeMemory.NoMemory)) *> (Maybe.maybeToList (eitherPump bodies) <> Maybe.maybeToList (eitherMana bodies)))
   _ -> []
+
+-- | Modes that each add mana and then say the same, as one choice of mana: "Add
+-- {U} or {R}. Spend this mana only to cast a noncreature spell." (The Emperor of
+-- Palamecia).
+eitherMana :: [Text.Text] -> Maybe Text.Text
+eitherMana bodies = do
+  let split body = fmap (Text.breakOn (Text.pack ". ")) (Text.stripPrefix (Text.pack "Add ") body)
+  adding <- traverse split bodies
+  rest <- case ListUtils.nubOrd (fmap snd adding) of
+    [rest] | not (Text.null rest) -> Just rest
+    _ -> Nothing
+  pure (Text.pack "Add " <> Prose.listing "or" (fmap fst adding) <> rest)
 
 -- | Modes that each give the same creature one change until end of turn, as one
 -- sentence: "Enchanted creature gets +1/-1 or -1/+1 until end of turn."
@@ -902,7 +914,9 @@ instructions context es = case es of
         Monad.guard (Foldable.length (Foldable.concatMap (Foldable.concatMap (Foldable.toList . Clause.effects) . Mode.clauses) (Modal.modes (TriggeredAbility.modal t))) == 1)
         stated <- modal context (TriggeredAbility.modal t)
         body <- Foldable.toList (Text.stripSuffix (Text.pack ".") stated)
-        let p = Predicate.MkPredicate Nothing (Prose.decapitalise body <> Text.pack " at the beginning of the next end step") [] [] Nothing False
+        -- Free: the moment first (Teferi, Hero of Dominaria).
+        said <- [Prose.decapitalise body <> Text.pack " at the beginning of the next end step", Text.pack "at the beginning of the next end step, " <> Prose.decapitalise body]
+        let p = Predicate.MkPredicate Nothing said [] [] Nothing False
         fmap (p :) (instructions (noting context [e]) rest)
   -- A number bound for the move that follows it: "put a creature card with
   -- mana value equal to the number of charge counters on this artifact from

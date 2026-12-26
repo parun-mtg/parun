@@ -89,15 +89,15 @@
                       "type": "And",
                       "value": [
                         {
-                          "type": "HasCardType",
-                          "value": "Enchantment"
-                        },
-                        {
                           "type": "Not",
                           "value": {
                             "type": "HasSubtype",
                             "value": "Aura"
                           }
+                        },
+                        {
+                          "type": "HasCardType",
+                          "value": "Enchantment"
                         },
                         {
                           "type": "HeldBy",

@@ -119,7 +119,7 @@ untargeted graveyards place number_ =
       random (n, f) = ObjectRef.RandomCardInGraveyard RandomCardInGraveyard.MkRandomCardInGraveyard {RandomCardInGraveyard.players = graveyards, RandomCardInGraveyard.filter = f, RandomCardInGraveyard.count = n}
       certain = Grammar.partial (\(n, f) -> case n of HowMany.Exactly q -> Just (q, f); HowMany.UpTo _ -> Nothing) (\(q, f) -> Just (HowMany.Exactly q, f)) (picked number_)
    in [ Grammar.embed chosen (\r -> case r of ObjectRef.ChosenCardInGraveyard c -> Just (ChosenCardInGraveyard.count c, ChosenCardInGraveyard.filter c); _ -> Nothing) (Grammar.after (picked number_) place),
-        Grammar.embed random (\r -> case r of ObjectRef.RandomCardInGraveyard c -> Just (RandomCardInGraveyard.count c, RandomCardInGraveyard.filter c); _ -> Nothing) (Grammar.choice [Grammar.after certain (" at random" <> place), Grammar.heard (Grammar.after certain (place <> " at random"))])
+        Grammar.embed random (\r -> case r of ObjectRef.RandomCardInGraveyard c -> Just (RandomCardInGraveyard.count c, RandomCardInGraveyard.filter c); _ -> Nothing) (Grammar.choice [Grammar.after certain (" at random" <> place), Scope.rarely (Grammar.after certain (place <> " at random"))])
       ]
 
 -- | Every card of a description in the graveyards the words after it name.
@@ -200,7 +200,7 @@ riding mine_ number_ =
         Oracle.Filter.Plural -> [" under their owners' control", " under their owner's control"]
       controlled =
         Grammar.choice
-          ( (if mine_ then [Grammar.exactly "" mine, Grammar.heard (Grammar.exactly " under your control" mine)] else [Grammar.exactly " under your control" mine, Grammar.exactly "" mine])
+          ( (if mine_ then [Grammar.exactly "" mine, Scope.rarely (Grammar.exactly " under your control" mine)] else [Grammar.exactly " under your control" mine, Grammar.exactly "" mine])
               <> fmap (\words_ -> Grammar.exactly words_ (EntryController.Stated Nothing)) owners
           )
       on = case number_ of
@@ -279,7 +279,7 @@ move manner =
       returned taken = Grammar.choice (entering " to the battlefield" taken : hand taken)
       -- Of your own targeted cards "return" is the word.
       own taken = case ref taken of
-        ObjectRef.InSlot _ | yours taken -> Grammar.heard
+        ObjectRef.InSlot _ | yours taken -> Scope.rarely
         _ -> id
       put taken = Grammar.choice (own taken (entering " onto the battlefield" taken) : (Monad.guard (yours taken) *> [own taken (elsewhere taken " into your hand" (Zone.Hand, LibraryPlacement.defaultValue))]) <> library taken)
       exiled taken = elsewhere taken "" (Zone.Exile, LibraryPlacement.defaultValue)

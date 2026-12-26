@@ -1,0 +1,1 @@
+Names the attacking creatures once, so that "those creatures" is the ones that got +1/+1, whatever has stopped attacking since.

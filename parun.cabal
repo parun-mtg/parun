@@ -2857,13 +2857,19 @@ library
     Parun.Oracle.SharedAmount
     Parun.Oracle.Syntax.Ability
     Parun.Oracle.Syntax.Attempt
+    Parun.Oracle.Syntax.Becoming
+    Parun.Oracle.Syntax.Casting
+    Parun.Oracle.Syntax.Chance
+    Parun.Oracle.Syntax.Choosing
     Parun.Oracle.Syntax.Condition
     Parun.Oracle.Syntax.Cost
     Parun.Oracle.Syntax.Count
     Parun.Oracle.Syntax.Damage
     Parun.Oracle.Syntax.Effect
     Parun.Oracle.Syntax.Grammar
+    Parun.Oracle.Syntax.Hand
     Parun.Oracle.Syntax.Keyword
+    Parun.Oracle.Syntax.Library
     Parun.Oracle.Syntax.Noun
     Parun.Oracle.Syntax.Number
     Parun.Oracle.Syntax.Pile
@@ -2875,6 +2881,7 @@ library
     Parun.Oracle.Syntax.Return
     Parun.Oracle.Syntax.Scope
     Parun.Oracle.Syntax.Section
+    Parun.Oracle.Syntax.Spending
     Parun.Oracle.Syntax.Static
     Parun.Oracle.Syntax.Time
     Parun.Oracle.Syntax.Token
