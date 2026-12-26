@@ -24,6 +24,7 @@ import qualified Parun.Engine.Keyword as Engine.Keyword
 import qualified Parun.Ingest as Ingest
 import qualified Parun.Ingest.Meaning as Meaning
 import qualified Parun.Ingest.Reading as Reading
+import qualified Parun.Json.Value as Value
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Face as Oracle.Face
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
@@ -1229,13 +1230,29 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "one" (names "Search your library for a card named Jace, the Mind Sculptor, reveal it, put it into your hand, then shuffle.") [name "Jace, the Mind Sculptor"]
     Spec.assertEqWith s "either" (names "Search your library for a card named Festering Newt or Bubbling Cauldron, put it onto the battlefield tapped, then shuffle.") [Filter.Or [name "Festering Newt", name "Bubbling Cauldron"]]
 
+  -- A power may be below zero (CR 107.1b), as no number of things counted may.
+  Spec.it s "holds at most none for none of a tally alone" $ do
+    let same measured =
+          let asked comparison = Meaning.canonical (Meaning.tagged "Compares" (Meaning.object [("comparison", Value.string comparison), ("measured", measured), ("threshold", Meaning.tagged "Literal" (Value.integer 0))]))
+           in Meaning.written (asked "AtMost") == Meaning.written (asked "Exactly")
+        count aggregation = Meaning.tagged "Count" (Meaning.object [("aggregation", aggregation)])
+    Spec.assertBool s (same (count (Meaning.tag "Members"))) "creatures"
+    Spec.assertBool s (not (same (count (Meaning.tagged "Total" (Meaning.tag "Power"))))) "their total power"
+    Spec.assertBool s (not (same (count (Meaning.tagged "Greatest" (Meaning.tag "Power"))))) "the greatest power among them"
+
   -- An empty library reveals no card, so that "otherwise" draws one
-  -- (docs/decisions/whether-enduring-renewal-draws-when-it-reveals-nothing.md),
-  -- which the opposite of the condition does not say.
+  -- (docs/decisions/whether-enduring-renewal-draws-when-it-reveals-nothing.md):
+  -- it asks for no land card, not for a card that is no land.
+  Spec.it s "reads what is done otherwise as done with nothing revealed" $ do
+    let asked text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.toLower (Text.pack text))
+          Condition.Compares (Compares.MkCompares _ comparison threshold) <- Foldable.concatMap (Maybe.mapMaybe Clause.condition . Foldable.toList . Mode.clauses) (Modal.modes m)
+          pure (comparison, threshold)
+    Spec.assertEqWith s "a land card, or none" (asked "Reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, draw a card.") [(Comparison.AtLeast, Quantity.Literal 1), (Comparison.Exactly, Quantity.Literal 0)]
+
   Spec.it s "reads no pile where the words are of none" $
     Foldable.for_
-      [ "Reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, draw a card.",
-        "Put the rest into your graveyard.",
+      [ "Put the rest into your graveyard.",
         "You may play those cards this turn.",
         -- Only what you have looked at may you go on looking at (CR 406.3).
         "Reveal the top card of your library. Exile it face down.",
