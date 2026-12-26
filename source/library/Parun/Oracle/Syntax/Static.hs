@@ -520,8 +520,18 @@ qualifiedHost quotation =
          in Affected.Matching (Noun.conjunction (List.sortOn Noun.rank as <> List.sortOn Noun.nounRank ns <> [attached]))
       plainly g = Foldable.notElem (Filter.Not Filter.IsSource) (Noun.conjuncts g)
       said = Grammar.chunked (Grammar.choice [Grammar.word " and ", Grammar.word ", and "]) (part quotation number)
-      before_ = Grammar.partial (\((f, g), ms) -> Monad.guard (plainly g) *> Just (whole f g, ms)) (const Nothing) (Grammar.both (Reference.noting (\(f, g) -> Reference.bearing (Noun.conjuncts f <> Noun.conjuncts g)) (Grammar.before "As long as " (Grammar.both (Grammar.after host " is ") (Grammar.after quality ", it ")))) said)
-      after_ = Grammar.partial (\((f, ms), g) -> Monad.guard (plainly g) *> Just (whole f g, ms)) (const Nothing) (Grammar.both (Grammar.both (Grammar.after host " ") said) (Grammar.before " as long as it's " quality))
+      -- What the host is called and what it is besides, of one filter.
+      halves :: Affected.Affected -> [(Noun.Conjunct, Noun.Conjunct)]
+      halves who = do
+        Affected.Matching held <- [who]
+        let cs = filter (/= Filter.HasAttached Filter.IsSource) (Noun.conjuncts held)
+        g <- cs
+        let f = Noun.conjunction (filter (/= g) cs <> [Filter.HasAttached Filter.IsSource])
+        Monad.guard (whole f g == who && plainly g) *> [(f, g)]
+      saidOf :: (Noun.Conjunct -> Noun.Conjunct -> [Either Modification Rule] -> a) -> (a -> Maybe (Affected.Affected, [Either Modification Rule])) -> Grammar a -> Grammar (Affected.Affected, [Either Modification Rule])
+      saidOf arrange make g = (Grammar.partial make (const Nothing) g) {Grammar.render = \s (who, ms) -> halves who >>= \(f, h) -> Grammar.render g s (arrange f h ms)}
+      before_ = saidOf (\f g ms -> ((f, g), ms)) (\((f, g), ms) -> Monad.guard (plainly g) *> Just (whole f g, ms)) (Grammar.both (Reference.noting (\(f, g) -> Reference.bearing (Noun.conjuncts f <> Noun.conjuncts g)) (Grammar.before "As long as " (Grammar.both (Grammar.after host " is ") (Grammar.after quality ", it ")))) said)
+      after_ = saidOf (\f g ms -> ((f, ms), g)) (\((f, ms), g) -> Monad.guard (plainly g) *> Just (whole f g, ms)) (Grammar.both (Grammar.both (Grammar.after host " ") said) (Grammar.before " as long as it's " quality))
    in Scope.rarely (Grammar.choice [before_, Grammar.mentioning " as long as it's " after_])
 
 -- | "All creatures able to block ~ do so", "all Walls able to block ~ do so" (CR

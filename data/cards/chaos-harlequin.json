@@ -72,7 +72,7 @@
                     "condition": {
                       "type": "Compares",
                       "value": {
-                        "comparison": "Exactly",
+                        "comparison": "AtLeast",
                         "measured": {
                           "type": "InSlot",
                           "value": "lands"

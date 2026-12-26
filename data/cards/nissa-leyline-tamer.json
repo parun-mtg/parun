@@ -149,36 +149,7 @@
                           },
                           "slot": "revealed"
                         }
-                      }
-                    ]
-                  },
-                  {
-                    "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "Exactly",
-                        "measured": {
-                          "type": "AgainstSlot",
-                          "value": {
-                            "quantity": {
-                              "type": "TimesHappened",
-                              "value": {
-                                "happening": {
-                                  "type": "ToAbility",
-                                  "value": "Resolved"
-                                }
-                              }
-                            },
-                            "slot": "thisAbility"
-                          }
-                        },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 1
-                        }
-                      }
-                    },
-                    "effects": [
+                      },
                       {
                         "type": "MoveToZone",
                         "value": {
@@ -192,43 +163,9 @@
                               "slot": "revealed"
                             }
                           },
-                          "riders": {
-                            "under": {
-                              "type": "Owner"
-                            }
-                          },
                           "zone": "Battlefield"
                         }
-                      }
-                    ]
-                  },
-                  {
-                    "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "Exactly",
-                        "measured": {
-                          "type": "AgainstSlot",
-                          "value": {
-                            "quantity": {
-                              "type": "TimesHappened",
-                              "value": {
-                                "happening": {
-                                  "type": "ToAbility",
-                                  "value": "Resolved"
-                                }
-                              }
-                            },
-                            "slot": "thisAbility"
-                          }
-                        },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 1
-                        }
-                      }
-                    },
-                    "effects": [
+                      },
                       {
                         "type": "MoveToZone",
                         "value": {
