@@ -14,6 +14,7 @@ import qualified Data.Text as Text
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Types.AbilityTrait as AbilityTrait
 import qualified Parun.Types.AloneAmong as AloneAmong
+import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -30,6 +31,7 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Zone as Zone
 
 -- | A description in three parts, in the order English puts them: words
@@ -322,6 +324,11 @@ outlaw fs = fmap Set.fromList (traverse subtypeOf fs) == Just (Set.fromList [Sub
 -- | CR 700.6's "historic": legendary, artifact or Saga.
 historicFilter :: Filter.Filter k
 historicFilter = Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasSupertype Supertype.Legendary, Filter.HasSubtype Subtype.Saga]
+
+-- | CR 700.9's "modified": with a counter, an Equipment, or an Aura its
+-- controller controls.
+modifiedFilter :: Filter.Filter k
+modifiedFilter = Filter.Or [Filter.HasCountersOfAnyKind, Filter.HasAttached (Filter.HasSubtype Subtype.Equipment), Filter.HasAttached (Filter.And [Filter.HasSubtype Subtype.Aura, Filter.Shares Trait.Controller Anchor.Host])]
 
 -- | Whether a disjunction is 'historicFilter', in any order.
 historic :: [Filter.Filter k] -> Bool

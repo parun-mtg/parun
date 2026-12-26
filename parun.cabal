@@ -2878,6 +2878,7 @@ library
     Parun.Oracle.Syntax.Time
     Parun.Oracle.Syntax.Token
     Parun.Oracle.Syntax.Trigger
+    Parun.Oracle.Syntax.Verb
     Parun.Oracle.Target
     Parun.Oracle.Trigger
     Parun.OracleReadingSpec
