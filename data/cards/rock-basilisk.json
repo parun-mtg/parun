@@ -29,18 +29,17 @@
                         "type": "Destroy",
                         "value": {
                           "ref": {
-                            "type": "InSlot",
-                            "value": "thatAttacker"
-                          },
-                          "regenerability": "Regenerable"
-                        }
-                      },
-                      {
-                        "type": "Destroy",
-                        "value": {
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "thatBlocker"
+                            "type": "AllOf",
+                            "value": [
+                              {
+                                "type": "InSlot",
+                                "value": "thatAttacker"
+                              },
+                              {
+                                "type": "InSlot",
+                                "value": "thatBlocker"
+                              }
+                            ]
                           },
                           "regenerability": "Regenerable"
                         }

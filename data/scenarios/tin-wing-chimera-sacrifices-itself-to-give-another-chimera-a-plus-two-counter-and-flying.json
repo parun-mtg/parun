@@ -153,9 +153,13 @@
     {
       "check": {
         "Counters": {
-          "count": 2,
+          "count": 1,
           "kind": {
-            "type": "PlusOnePlusOne"
+            "type": "PowerToughness",
+            "value": [
+              2,
+              2
+            ]
           },
           "object": "$s"
         }

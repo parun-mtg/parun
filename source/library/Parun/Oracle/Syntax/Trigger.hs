@@ -20,6 +20,7 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.ActingPermanent as ActingPermanent
@@ -105,6 +106,7 @@ condition =
     [ opening "When " "Whenever " once,
       opening "Whenever " "When " recurring,
       Grammar.before "At the beginning of " step,
+      Grammar.exactly "At end of combat" Time.endOfCombat,
       Grammar.before "When " lacking,
       exerting,
       befalling (noting (\s -> s {Scope.befallen = [Target.hostSlot]}) (Grammar.before "At the beginning of " hosted))
@@ -300,6 +302,8 @@ recurring =
           turned "becomes tapped" TapState.Tapped,
           turned "becomes untapped" TapState.Untapped,
           exhumed,
+          -- The card is what "it" is, and the source is attached to nothing now.
+          noting (\s -> s {Scope.host = []}) (departing Trigger.departedPermanent (about [Target.becameSlot] (attached "dies" (\p -> TriggerCondition.Leaves (LeavesTrigger.dies (case p of ActingPermanent.Matching f -> LeavingPermanent.Matching f; _ -> LeavingPermanent.Self)))))),
           departing Trigger.departedPermanent $ uncurry (permanent Target.becameSlot "leaves the battlefield") leaving,
           departing Trigger.departedPermanent $ uncurry (apart "leaves the battlefield" (TriggerCondition.Leaves LeavesTrigger.defaultValue)) leaving,
           about [Target.becameSlot, Target.selfSlot] (Grammar.exactly (Reference.self <> " enters or dies") (TriggerCondition.AnyOf [enters, TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)])),
