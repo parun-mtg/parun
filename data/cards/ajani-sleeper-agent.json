@@ -127,15 +127,17 @@
                                     {
                                       "type": "Not",
                                       "value": {
-                                        "type": "HasCardType",
-                                        "value": "Creature"
-                                      }
-                                    },
-                                    {
-                                      "type": "Not",
-                                      "value": {
-                                        "type": "HasCardType",
-                                        "value": "Planeswalker"
+                                        "type": "Or",
+                                        "value": [
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Creature"
+                                          },
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Planeswalker"
+                                          }
+                                        ]
                                       }
                                     }
                                   ]

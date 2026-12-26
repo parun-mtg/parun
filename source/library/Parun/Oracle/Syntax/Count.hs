@@ -273,11 +273,26 @@ amount =
         [ Grammar.before "the number of " (counting Oracle.Filter.Plural),
           twice (Grammar.before "twice the number of " many),
           characteristic,
+          discovered,
           aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the greatest " (Grammar.after measure " among ")) many),
           aggregated Aggregation.Total (\a -> case a of Aggregation.Total q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the total " (Grammar.after measure " of ")) many),
           Grammar.exactly "the amount of life you gained this turn" (Quantity.LifeChanged (LifeTally.MkLifeTally Reference.you LifeDirection.Gained WhichTurn.ThisTurn)),
           Grammar.before "your devotion to " devoted
         ]
+
+-- | "That card's mana value", of the card others were turned over to find.
+discovered :: Grammar Quantity.Quantity
+discovered =
+  let card s = Monad.mfilter (not . Scope.several) (Scope.pile s) >>= \turned -> fmap ((,) (Scope.cards turned)) (Scope.sought turned)
+      total (slot, f) = Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound slot, Count.filter = Filter.And (Filter.IsBound slot : Noun.conjuncts f), Count.aggregation = Aggregation.Total (Quantity.Measure Measure.ManaValue)}
+      g = Grammar.choice [Grammar.word "that card's mana value", Scope.rarely (Grammar.word "its mana value")]
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
+            sought <- foldMap pure (card s)
+            fmap (\((), after, rest) -> (total sought, after, rest)) (Grammar.parse g s t),
+          Grammar.render = \s q -> Monad.guard (fmap total (card s) == Just q) *> Grammar.render g s ()
+        }
 
 -- | A characteristic of an object named already.
 characteristic :: Grammar Quantity.Quantity
@@ -290,6 +305,21 @@ characteristic =
             (Text.pack "total toxic value", Measure.TotalKeywordValue KeywordFamily.Toxic)
           ]
       named = Grammar.exactly (Reference.self <> "'s") Target.selfSlot
+      -- The one card revealed or exiled, whatever else has been named since.
+      atop =
+        let card :: Scope.Scope -> Maybe SlotName.SlotName
+            card s = do
+              turned <- Scope.pile s
+              Monad.guard (Scope.left turned == Just 1 && not (Scope.parted turned) && Foldable.all (== Target.selfSlot) (Scope.antecedent s))
+              pure (Scope.cards turned)
+            g = Grammar.word "that card's"
+         in Grammar.MkGrammar
+              { Grammar.opens = Grammar.opens g,
+                Grammar.parse = \s t -> do
+                  slot <- foldMap pure (card s)
+                  fmap (\((), after, rest) -> (slot, after, rest)) (Grammar.parse g s t),
+                Grammar.render = \s slot -> Monad.guard (Foldable.elem slot (card s)) *> Grammar.render g s ()
+              }
       whose = Reference.lastKnown (Grammar.choice [named, Reference.possessed Reference.granting, Reference.pronoun "its", Reference.possessed Reference.that, Reference.possessed Reference.victim])
    in Grammar.partial
         (\(slot, m) -> Just (measured slot m))
@@ -300,6 +330,7 @@ characteristic =
         )
         ( Grammar.choice
             [ Grammar.both (Grammar.after whose " ") measures,
+              Grammar.both (Grammar.after atop " ") measures,
               Grammar.both (Grammar.after (Reference.possessed (Reference.targetPermanent Oracle.Filter.Singular)) " ") measures,
               Grammar.partial (\(m, slot) -> Just (slot, m)) (\(slot, m) -> Just (m, slot)) (Grammar.both (Grammar.before "the " (Grammar.after measures " of ")) (Reference.targetPermanent Oracle.Filter.Singular))
             ]

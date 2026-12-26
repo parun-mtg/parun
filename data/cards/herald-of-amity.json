@@ -79,8 +79,8 @@
                             "type": "EachCardFromAmong",
                             "value": {
                               "filter": {
-                                "type": "IsInZone",
-                                "value": "Exile"
+                                "type": "And",
+                                "value": []
                               },
                               "slot": "exiled"
                             }
@@ -95,14 +95,8 @@
                             "value": "Bottom"
                           },
                           "ref": {
-                            "type": "EachCardFromAmong",
-                            "value": {
-                              "filter": {
-                                "type": "IsInZone",
-                                "value": "Exile"
-                              },
-                              "slot": "exiled"
-                            }
+                            "type": "InSlot",
+                            "value": "exiled"
                           },
                           "zone": "Library"
                         }

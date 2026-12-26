@@ -53,6 +53,7 @@ import qualified Parun.Types.BlockCount as BlockCount
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.BoundReading as BoundReading
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ClassLevel as ClassLevel
@@ -147,6 +148,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedForManaTrigger as TappedForManaTrigger
 import qualified Parun.Types.TappedPermanent as TappedPermanent
 import qualified Parun.Types.TargetedSubject as TargetedSubject
+import qualified Parun.Types.TransformTrigger as TransformTrigger
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TurnScope as TurnScope
@@ -453,6 +455,10 @@ once =
           -- CR 717.2b.
           about [Target.selfSlot] $ Grammar.embed (TriggerCondition.SelfBecomesClassLevel . ClassLevel.MkClassLevel . Integer.toNaturalSaturating) (\c -> case c of TriggerCondition.SelfBecomesClassLevel n -> Just (toInteger (ClassLevel.unwrap n)); _ -> Nothing) (Grammar.before (Reference.self <> " becomes level ") Grammar.digits),
           own "is turned face up" (TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue),
+          -- CR 701.27f.
+          own ("transforms into " <> Reference.self) transforms,
+          own ("enters or transforms into " <> Reference.self) (TriggerCondition.AnyOf [enters, transforms]),
+          unlocking,
           own "enters untapped" (TriggerCondition.Enters (EntersTrigger.matching (Filter.And [Filter.IsSource, Filter.Not Filter.IsTapped]))),
           own "becomes plotted" TriggerCondition.SelfBecomesPlotted,
           own "is put into a graveyard from anywhere" (TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard)),
@@ -472,6 +478,21 @@ once =
           turnedUp "encounter " "",
           Grammar.exactly ("you planeswalk away from " <> Reference.self) TriggerCondition.SelfPlaneswalkedAwayFrom
         ]
+
+-- | "You unlock this door": the half whose text this is (CR 709.5h).
+unlocking :: Grammar TriggerCondition.TriggerCondition
+unlocking =
+  let door s = TriggerCondition.SelfHalfUnlocked (CardName.MkCardName (Scope.title s))
+      g = Grammar.word "you unlock this door"
+   in about [Target.selfSlot] $
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.opens g,
+            Grammar.parse = \s t -> fmap (\((), after, rest) -> (door s, after, rest)) (Grammar.parse g s t),
+            Grammar.render = \s c -> Monad.guard (c == door s) *> Grammar.render g s ()
+          }
+
+transforms :: TriggerCondition.TriggerCondition
+transforms = TriggerCondition.Transforms TransformTrigger.defaultValue {TransformTrigger.intoItself = True}
 
 discarding :: DiscardSubject.DiscardSubject -> TriggerCondition.TriggerCondition
 discarding subject = TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger subject DiscardWay.AnyDiscard Batching.EachOccurrence TriggerFrequency.EveryTime)

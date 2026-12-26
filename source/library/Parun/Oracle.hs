@@ -127,14 +127,25 @@ abilities card = case renderable card of
   Just faces -> Foldable.concatMap faceAbilities faces
   Nothing -> Foldable.concatMap (fmap (const []) . faceAbilities) (Card.faces card)
 
--- | The card's faces, when it is a card this renders: one normal face, or a
--- preparation card's (CR 723), each face's text its own. A card of any other
--- layout is not rendered yet, even one whose faces hold nothing.
+-- | The card's faces, each one's text its own, when they are as many as its
+-- layout has: one for a normal card and a meld card (CR 713.1b), and more for
+-- any other.
 renderable :: Card.Card -> Maybe (NonEmpty.NonEmpty (Face.Face Card.Card))
-renderable card = case (Card.layout card, Card.faces card) of
-  (Layout.Normal, faces@(_ :| [])) -> Just faces
-  (Layout.Preparation, faces) -> Just faces
-  _ -> Nothing
+renderable card = do
+  let single = Foldable.length (Card.faces card) == 1
+      alone = case Card.layout card of
+        Layout.Normal -> True
+        Layout.Meld _ -> True
+        Layout.Split -> False
+        Layout.Room -> False
+        Layout.Flip -> False
+        Layout.Adventure -> False
+        Layout.Omen -> False
+        Layout.Preparation -> False
+        Layout.Transforming -> False
+        Layout.ModalDoubleFaced -> False
+  Monad.guard (single == alone)
+  Just (Card.faces card)
 
 -- | What a face that attaches is to its host: "enchanted", "equipped".
 attachedWord :: Face.Face Card.Card -> Maybe Text.Text
@@ -173,6 +184,11 @@ scopeOf face =
       printedAbove = case List.break (Text.isPrefixOf (Text.pack "backup ")) (Text.lines (Normalise.withoutReminders (Text.toLower (Foldable.fold (Face.oracleText face))))) of
         (lines', _ : _) -> Set.fromList (Foldable.concatMap (Foldable.concat . take 1 . Ability.keywords . Text.strip) lines')
         _ -> Set.empty
+      -- What is after each "named ", and after the "or" of two names.
+      naming = do
+        after <- drop 1 (Text.splitOn (Text.pack "named ") printed)
+        ListUtils.nubOrd (after : drop 1 (Text.splitOn (Text.pack " or ") after))
+      printed = Normalise.withoutReminders (Foldable.fold (Face.oracleText face))
       opening = Text.pack "as an additional cost"
       -- What the text says is paid besides the mana cost.
       paid = do
@@ -189,6 +205,7 @@ scopeOf face =
         { Scope.title = CardName.unwrap (Face.name face),
           Scope.choices = Set.unions chosen,
           Scope.above = printedAbove,
+          Scope.cited = naming,
           Scope.victim = Syntax.Cost.victims paid,
           Scope.announced = Syntax.Cost.announcing paid || Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face),
           Scope.host = ListUtils.nubOrd (fmap Text.toLower (attachedTo face) <> named),
@@ -492,6 +509,12 @@ describedBy heard named =
         pure whole
       each k word = fmap (\x -> MkDescribed k (show x) (word x))
       grouped k xs = fmap (MkDescribed k (show xs))
+      -- Two rules one sentence lays down: "you may play lands and cast spells from
+      -- the top of your library".
+      rulings rules = case rules of
+        r : next : more | both@(_ : _) <- worded (Ability.Rules r next) -> MkDescribed PlayerRule (show [r, next]) both : rulings more
+        r : more -> each PlayerRule (also (Continuous.playerRule context) (worded . Ability.Rule)) [r] <> rulings more
+        [] -> []
       -- Free: five conditional landwalks, one per basic land type, printed as
       -- the domain word's one sentence (CR 702.14a, Magnigoth Treefolk).
       domainWalk basic s = do
@@ -553,7 +576,7 @@ describedBy heard named =
           <> rows CombatRestriction Face.blockRequirements (\r -> mempty {RuleAbilities.blockRequirements = [r]})
           <> rows CombatRestriction Face.blockPermissions (\r -> mempty {RuleAbilities.blockPermissions = [r]})
           <> rows CombatRestriction Face.rulePermissions (\r -> mempty {RuleAbilities.rulePermissions = [r]})
-          <> each PlayerRule (also (Continuous.playerRule context) (worded . Ability.Rule)) (Face.playerAbilities face)
+          <> rulings (Face.playerAbilities face)
           <> rows Static Face.untapRestrictions (\u -> mempty {RuleAbilities.untapRestrictions = [u]})
           <> rows Static Face.activationProhibitions (\p -> mempty {RuleAbilities.activationProhibitions = [p]})
           <> each Static (worded . Ability.Uncounterable) (case Face.counterability face of Counterability.CantBeCountered c -> [c]; Counterability.Counterable -> [])

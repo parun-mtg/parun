@@ -46,6 +46,7 @@ import qualified Parun.Types.Emerge as Emerge
 import qualified Parun.Types.Equip as Equip
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.TypeLine as TypeLine
 
@@ -103,13 +104,13 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
             pure (Text.unpack (CardName.unwrap (Face.name face)))
     Spec.assertEq s missing []
 
-  Spec.it s "render answers for a pool card it renders and not for a split card" $ do
+  Spec.it s "render answers for a pool card it renders, each face apart" $ do
     elves <- Registry.named registry "Llanowar Elves"
     Spec.assertEq s (fmap (fmap Oracle.render) elves) (Right (Just (Just (Text.pack "{T}: Add {G}."))))
     angel <- Registry.named registry "Serra Angel"
     Spec.assertEq s (fmap (fmap Oracle.render) angel) (Right (Just (Just (Text.pack "Flying\nVigilance"))))
     wax <- Registry.named registry "Wax"
-    Spec.assertEq s (fmap (fmap Oracle.render) wax) (Right (Just Nothing))
+    Spec.assertEq s (fmap (fmap Oracle.render) wax) (Right (Just (Just (Text.pack "Target creature gets +2/+2 until end of turn.\n//\nDestroy target enchantment."))))
 
   Spec.it s "each standalone keyword prints as its codec tag spells it" $
     Foldable.for_
@@ -135,7 +136,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
   -- The witness that the payload tables are complete over the pool: every
   -- keyword a pool card carries that prints as one line of a name and a
   -- number, a mana cost (CR 107.4) or both reads back as itself, except where
-  -- the name carries a filter (devour, splice, typecycling, and equip and
+  -- the name carries a filter (devour, splice, craft, typecycling, and equip and
   -- emerge with a quality) or the payload means more than it prints (backup, CR
   -- 702.165a).
   Spec.it s "keyword reads back each pool keyword printed with a number or a mana cost" $ do
@@ -143,6 +144,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
           Keyword.Type.Backup _ -> True
           Keyword.Type.Devour d -> Maybe.isJust (Devour.quality d)
           Keyword.Type.Splice _ -> True
+          Keyword.Type.Craft _ -> True
           Keyword.Type.Cycling c -> Maybe.isJust (Cycling.searchFor c)
           Keyword.Type.Equip e -> Maybe.isJust (Equip.quality e)
           Keyword.Type.Emerge e -> Maybe.isJust (Emerge.quality e)
@@ -237,6 +239,29 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
     Spec.assertEq s (reason "{\"name\":\"X // Y\",\"faces\":[]}") (Left (Text.pack "faces: more than one"))
     Spec.assertEq s (reason "{\"name\":\"X\",\"manaCost\":null,\"supertypes\":[],\"types\":[\"Vanguard\"],\"subtypes\":[],\"text\":null,\"hand\":\"+1\"}") (Left (Text.pack "vanguard: one modifier without the other"))
     Spec.assertEq s (reason "{\"name\":\"X\",\"manaCost\":\"{1}\",\"supertypes\":[],\"types\":[\"Creature\"],\"subtypes\":[\"Nonesuch\"],\"power\":\"1\",\"toughness\":\"1\",\"text\":null}") (Left (Text.pack "subtype: Nonesuch"))
+
+  -- MTGJSON's names for the layouts, with what tells two of one name apart: a
+  -- Room by its subtype (CR 709.5), an omen card by its own (CR 721.1), a meld
+  -- card's counterpart (CR 713.1a).
+  Spec.it s "printedFaces reads a record's layout" $ do
+    let face subtypes = "{\"name\":\"X\",\"manaCost\":null,\"supertypes\":[],\"types\":[],\"subtypes\":[" <> subtypes <> "],\"text\":null}"
+        read_ fields faces = Common.parse (Text.pack ("{\"name\":\"X // X\"," <> fields <> "\"faces\":[" <> List.intercalate "," faces <> "]}")) >>= Ingest.printedFaces >>= \(layout, each) -> Right (layout, Foldable.length each)
+        two fields subtype = read_ ("\"layout\":\"" <> fields <> "\",") [face "", face subtype]
+    Foldable.for_
+      [ ("split", "", Layout.Split),
+        ("split", "\"Room\"", Layout.Room),
+        ("aftermath", "", Layout.Split),
+        ("flip", "", Layout.Flip),
+        ("adventure", "\"Adventure\"", Layout.Adventure),
+        ("adventure", "\"Omen\"", Layout.Omen),
+        ("prepare", "", Layout.Preparation),
+        ("transform", "", Layout.Transforming),
+        ("modal_dfc", "", Layout.ModalDoubleFaced)
+      ]
+      (\(named, subtype, layout) -> Spec.assertEqWith s (named <> subtype) (two named subtype) (Right (layout, 2)))
+    Spec.assertEq s (read_ "\"layout\":\"meld\",\"meldsWith\":\"Y\"," [face ""]) (Right (Layout.Meld (CardName.MkCardName (Text.pack "Y")), 1))
+    Spec.assertEq s (two "augment" "") (Left (Text.pack "layout: augment"))
+    Spec.assertEq s (fmap (fmap Foldable.length) (Common.parse (Text.pack (face "")) >>= Ingest.printedFaces)) (Right (Layout.Normal, 1))
 
   -- CR 306.5a, CR 310.4a, CR 107.3: a printed loyalty, which may be an X, and
   -- defense.

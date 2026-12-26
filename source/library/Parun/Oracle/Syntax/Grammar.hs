@@ -135,10 +135,19 @@ choice gs =
 distinct :: (Ord a, Ord s) => Grammar s a -> Grammar s a
 distinct g = MkGrammar {opens = opens g, parse = \s t -> Attempt.among ListUtils.nubOrd (parse g s t), render = \s a -> ListUtils.nubOrd (render g s a)}
 
--- | A grammar read and never written, which 'Parun.Oracle.Syntax.Scope.rarely'
--- is for words that can be.
-heard :: Grammar s a -> Grammar s a
-heard g = g {render = \_ _ -> []}
+-- | A grammar for text opening with the words given, which it reads itself.
+ahead :: String -> Grammar s a -> Grammar s a
+ahead literal g = g {opens = starting [literal], parse = \s t -> do _ <- Attempt.strip (Text.pack literal) t; parse g s t}
+
+-- | The first grammar where the text goes on to say any of the words given, the
+-- second where it does not, for what only later words need.
+foreseeing :: [String] -> Grammar s a -> Grammar s a -> Grammar s a
+foreseeing literals with without =
+  MkGrammar
+    { opens = anyOf [opens with, opens without],
+      parse = \s t -> if Foldable.any (\literal -> Text.isInfixOf (Text.pack literal) t) literals then parse with s t else parse without s t,
+      render = \s a -> render with s a <> render without s a
+    }
 
 -- | A grammar over another type. The functions must undo one another where both
 -- answer, which nothing checks: prefer 'embed'.

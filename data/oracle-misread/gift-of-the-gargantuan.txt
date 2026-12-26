@@ -1,0 +1,1 @@
+Reveals one card and then the other, each a choice of its own; the text reveals both at once.
