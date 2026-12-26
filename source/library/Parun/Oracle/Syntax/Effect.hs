@@ -2407,9 +2407,6 @@ units place =
       parting =
         let way = Grammar.choice [told, optional]
             under c x = x {Clause.condition = c}
-            -- One you may decline is otherwise done too (Fecund Greenshell's
-            -- ruling), which no opposite of the condition says.
-            told_ x = Clause.optionality x == Optionality.Mandatory
             free x = Maybe.isNothing (Clause.condition x)
             -- Nothing after says "it" of a card that went one way or the other.
             alone slot x = case effects x of
@@ -2419,8 +2416,8 @@ units place =
             -- a ruling (Fecund Greenshell).
             apart_ x = if Clause.optionality x == may && moving_ (effects x) then Pile.unplaced else Pile.opposite
          in Grammar.partial
-              (\(c, (x, y)) -> Monad.guard (free x && told_ x && free y && moving_ (effects y)) *> fmap (\d -> [under (Just c) (alone Nothing x), under (Just d) (alone Nothing y)]) (apart_ x c))
-              (\cs -> case cs of [x, y] | Just c <- Clause.condition x, Just d <- Clause.condition y, apart_ x c == Just d, moving_ (effects y), told_ x -> Just (c, (under Nothing (alone (Just Pile.putSlot) x), under Nothing (alone (Just Pile.putSlot) y))); _ -> Nothing)
+              (\(c, (x, y)) -> Monad.guard (free x && free y && moving_ (effects y)) *> fmap (\d -> [under (Just c) (alone Nothing x), under (Just d) (alone Nothing y)]) (apart_ x c))
+              (\cs -> case cs of [x, y] | Just c <- Clause.condition x, Just d <- Clause.condition y, apart_ x c == Just d, moving_ (effects y) -> Just (c, (under Nothing (alone (Just Pile.putSlot) x), under Nothing (alone (Just Pile.putSlot) y))); _ -> Nothing)
               (Grammar.both (Grammar.before "if " (Grammar.after Pile.condition ", ")) (Pile.either_ way ". otherwise, " way))
       -- "You may cast that card without paying its mana cost. If you don't, ..."
       freely = Grammar.embed (clause Optionality.Mandatory Nothing . pure) (\c -> case effects c of [e] -> Just e; _ -> Nothing) (Grammar.before "you may " Pile.casting)
