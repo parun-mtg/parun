@@ -505,7 +505,7 @@ describedBy heard named =
           (\(f, found) x -> maybe (f, found) (\left -> (left, (x, headed (stating x <> passed (Ability.Static x))) : found)) (Static.without x f))
           (face, [])
           (do (_, meanings) <- heard; Ability.Static x <- take 1 meanings; Monad.guard (Static.rules x /= mempty); pure x)
-      (statics, combat, joint) = Continuous.evasive context attached (Face.enchant face) (Face.staticAbilities bared) (Face.combatRestrictions bared)
+      (statics, combat, joint) = Continuous.evasive context attached (Face.enchant face) ungathered (Face.combatRestrictions bared)
       entering = also (Replacement.replacement context) (\r -> worded (Ability.Entering r) <> worded (Ability.Replacing [r]))
       -- Two printed in one paragraph: "This land enters tapped. As it enters,
       -- choose a color."
@@ -528,12 +528,16 @@ describedBy heard named =
         r : next : more | both@(_ : _) <- worded (Ability.Rules r next) -> MkDescribed PlayerRule (show [r, next]) both : rulings more
         r : more -> each PlayerRule (also (Continuous.playerRule context) (worded . Ability.Rule)) [r] <> rulings more
         [] -> []
-      -- Two changes one paragraph states: "~ has trample as long as it's your turn.
-      -- Otherwise, it has hexproof".
-      contrasts changes = case changes of
-        a : next : more | both@(_ : _) <- filter (Text.isInfixOf (Text.pack ". Otherwise, ")) (said mempty {Static.changes = [a, next]}) -> MkDescribed Static (show [a, next]) both : contrasts more
-        a : more -> each Static (also (Continuous.static context attached (Face.enchant face)) (\s -> said mempty {Static.changes = [s]})) [a] <> contrasts more
-        [] -> []
+      -- The changes one paragraph states, which the text is read as: "~ has trample
+      -- as long as it's your turn. Otherwise, it has hexproof".
+      (gathered, ungathered) =
+        let stated = do
+              (_, meanings) <- heard
+              Ability.Static x <- take 1 meanings
+              Monad.guard (Foldable.length (Static.changes x) > 1 && x {Static.changes = []} == mempty)
+              pure x
+            step (found, left) x = if Foldable.all (\s -> Foldable.elem s left) (Static.changes x) then (found <> [x], left List.\\ Static.changes x) else (found, left)
+         in Foldable.foldl' step ([], Face.staticAbilities bared) stated
       -- Free: five conditional landwalks, one per basic land type, printed as
       -- the domain word's one sentence (CR 702.14a, Magnigoth Treefolk).
       domainWalk basic s = do
@@ -584,8 +588,9 @@ describedBy heard named =
           <> each DefiningPowerToughness (also (headed . Continuous.defining context (Face.power face) (Face.toughness face)) starred) (Maybe.maybeToList (Face.characteristicPT face))
           <> each DefiningColors (colorDefining self) (Maybe.maybeToList (Face.characteristicColors face))
           <> fmap (\(x, words_) -> MkDescribed Static (show x) words_) (reverse sentences)
-          <> grouped Static (filter (\y -> Foldable.notElem y statics) (Face.staticAbilities bared), filter (\y -> Foldable.notElem y combat) (Face.combatRestrictions bared)) joint
-          <> contrasts (filter (\y -> Foldable.notElem y (domain <> coloring)) statics)
+          <> grouped Static (filter (\y -> Foldable.notElem y statics) ungathered, filter (\y -> Foldable.notElem y combat) (Face.combatRestrictions bared)) joint
+          <> each Static said gathered
+          <> each Static (also (Continuous.static context attached (Face.enchant face)) (\s -> said mempty {Static.changes = [s]})) (filter (\y -> Foldable.notElem y (domain <> coloring)) statics)
           <> grouped Static domain (Monad.guard (not (Foldable.null domain)) *> [[domainSentence]])
           <> grouped Static coloring (Monad.guard (not (Foldable.null coloring)) *> [[coloringSentence]])
           <> each Static (headed . costing) (CastingCosts.costReductions (Face.castingCosts face))

@@ -131,6 +131,9 @@ modal context m = case (Foldable.toList (Modal.modes m), Modal.selection m) of
       Foldable.all ((== rest) . snd) others -> do
         following <- mode context rest
         followedBy context (Prose.sentence (Text.pack "add " <> Prose.listing "or" (fmap fst split))) following
+    | (selection, Modal.memory m) == (ModeSelection.ChooseExactly 1, ModeMemory.NoMemory),
+      worded@(_ : _) <- eitherMana (fmap (mode context) modes) ->
+        worded
     | otherwise -> do
         heading' <- choose context (Modal.memory m) selection (Foldable.length modes)
         -- Free: "Each mode must target a different player." over plain
@@ -144,6 +147,22 @@ modal context m = case (Foldable.toList (Modal.modes m), Modal.selection m) of
         let bulleted = heading <> mconcat (zipWith (\b body -> Text.pack "\n" <> b <> body) (bullets selection) bodies)
         bulleted : (Monad.guard ((selection, Modal.memory m) == (ModeSelection.ChooseExactly 1, ModeMemory.NoMemory)) *> Maybe.maybeToList (eitherPump bodies))
   _ -> []
+
+-- | Modes that each add mana to be spent on the same things, as one choice of
+-- mana: "Add {U} or {R}. Spend this mana only to cast a noncreature spell."
+eitherMana :: [[Text.Text]] -> [Text.Text]
+eitherMana modes =
+  let split body = do
+        (symbols, spent) <- fmap (Text.breakOn (Text.pack ". ")) (Text.stripPrefix (Text.pack "Add ") body)
+        Monad.guard (Text.isPrefixOf (Text.pack ". Spend this mana only ") spent && Text.isPrefixOf (Text.pack "{") symbols)
+        pure (spent, symbols)
+      each = fmap (Map.fromList . Maybe.mapMaybe split) modes
+   in case each of
+        first : _ -> do
+          spent <- Map.keys first
+          symbols <- Maybe.maybeToList (traverse (Map.lookup spent) each)
+          [Text.pack "Add " <> Prose.listing "or" symbols <> spent]
+        [] -> []
 
 -- | Modes that each give the same creature one change until end of turn, as one
 -- sentence: "Enchanted creature gets +1/-1 or -1/+1 until end of turn."
