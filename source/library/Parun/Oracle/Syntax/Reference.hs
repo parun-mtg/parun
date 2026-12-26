@@ -269,7 +269,8 @@ pooled pool implied =
 other :: Grammar [Noun.Conjunct] -> Grammar [Noun.Conjunct]
 other g =
   let others s =
-        let bound = filter (\slot -> Foldable.notElem slot [Target.selfSlot, Trigger.castSpell]) (Scope.antecedent s)
+        let -- No permanent is one of a library's cards.
+            bound = filter (\slot -> Foldable.notElem slot [Target.selfSlot, Trigger.castSpell] && Just slot /= fmap Scope.cards (Scope.pile s)) (Scope.antecedent s)
             -- What the source has become is another object (CR 400.7).
             unmoved = Foldable.notElem Target.selfSlot (Scope.antecedent s) || Foldable.null bound
             -- An Aura's "other creatures" are other than the one it enchants.

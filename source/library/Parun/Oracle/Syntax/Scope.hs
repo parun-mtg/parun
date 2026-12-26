@@ -27,15 +27,32 @@ data Choice
   | Player
   deriving (Eq, Ord, Show)
 
--- | Cards of a library looked at (CR 701.20e), which "the rest" are, some being
--- taken from among them.
+-- | What was done with the cards of a pile, which the words after say was done
+-- "this way".
+data Act
+  = Looked
+  | Revealed
+  | Exiled
+  deriving (Bounded, Enum, Eq, Ord, Show)
+
+-- | Cards of a library looked at (CR 701.20e), revealed or exiled, which "the
+-- rest" are, some being taken from among them.
 data Pile = MkPile
   { cards :: SlotName.SlotName,
+    act :: Act,
     whose :: PlayerRef.PlayerRef,
     -- | How many are left, where the words say.
     left :: Maybe Integer,
     -- | Whether any has been taken, so that there is a rest.
-    parted :: Bool
+    parted :: Bool,
+    -- | What the cards went on until one was found of, "that card" then being
+    -- the one, or what all were taken of.
+    sought :: Maybe (Filter.Filter Keyword.Keyword),
+    -- | Whether that is said of several cards.
+    several :: Bool,
+    -- | Whether an instruction that may not have been carried out made the pile,
+    -- so that what more is said of it is said of having done so.
+    contingent :: Bool
   }
   deriving (Eq, Ord, Show)
 

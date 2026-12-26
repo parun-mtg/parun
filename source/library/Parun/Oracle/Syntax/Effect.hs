@@ -90,8 +90,6 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.GateX as GateX
-import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
-import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
@@ -110,7 +108,6 @@ import qualified Parun.Types.ManaAmong as ManaAmong
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaRetention as ManaRetention
-import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManifestDread as ManifestDread
@@ -131,7 +128,6 @@ import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayerGrouping as PayerGrouping
-import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounters as PlayerCounters
@@ -167,6 +163,7 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.Times as Times
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
+import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Vote as Vote
 import qualified Parun.Types.VoteChoices as VoteChoices
@@ -203,8 +200,8 @@ instruction mood =
       statements = [Grammar.only (damage mood), Grammar.only (acts mood), change mood, players mood]
    in -- A pile's words come first below, a card in a library not being returned.
       Grammar.distinct . Reference.noting (\es s -> s {Scope.trailing = Foldable.all modifying es}) . Grammar.choice $ case mood of
-        Stated -> Grammar.only (Grammar.choice [prohibited, unblockable, elided, Grammar.exactly "the Ring tempts you" Effect.TemptWithTheRing, vote, parley]) : impulse : fmap Pile.instruction [Pile.Told, Pile.Allowed] <> statements <> commands
-        Offered -> Pile.instruction Pile.Offered : commands <> [performed Second Reference.you]
+        Stated -> Grammar.only (Grammar.choice [prohibited, unblockable, elided, Grammar.exactly "the Ring tempts you" Effect.TemptWithTheRing, vote, Pile.turned, Pile.permitted, Grammar.before "you may " Pile.casting]) : fmap Pile.instruction [Pile.Told, Pile.Allowed] <> statements <> commands
+        Offered -> Pile.instruction Pile.Offered : Grammar.only Pile.turned : commands <> [performed Second Reference.you]
         Had -> statements
 
 -- | Whether an effect is a change to what an object is.
@@ -830,7 +827,7 @@ action person who =
    in Grammar.choice $ case person of
         -- "Gain 3 life" is no instruction Oracle text gives; "you gain" is.
         Imperative -> [draws, discards, mills, scries, surveils, randomly, searches] <> keyworded
-        Third -> sacrifices : spoken
+        Third -> sacrifices : Pile.turns who : spoken
         _ -> spoken
 
 -- | The counters of one kind a player gets (CR 122.1), of which energy and
@@ -933,6 +930,7 @@ performed person who =
           (Grammar.partial alike (\(tapped, ks) -> Just (fmap (fmap ((,) tapped)) (NonEmpty.toList ks))) (Grammar.listed "and" (Token.tokens quotation)))
    in Grammar.choice
         [ Grammar.only g,
+          Grammar.embed (uncurry (:)) List.uncons (Grammar.both (if person == Third then Pile.turns who else Grammar.choice []) (Grammar.before ", then " Pile.puts)),
           Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (Grammar.only created)),
           Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (Grammar.only (duplicate who))),
           Grammar.partial several several (Grammar.listed "and" g),
@@ -962,48 +960,6 @@ duplicate who =
       original = Reference.inSlot (Reference.lastKnown (Grammar.choice [Reference.source, Grammar.admitting (\s slot -> Foldable.notElem slot (Scope.targeted s)) (Reference.pronoun "it"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular]))
    in Grammar.embed make match (Grammar.both article original)
 
--- | "Exile the top card of your library. You may play that card this turn."
-impulse :: Grammar [Effect]
-impulse =
-  let slot = SlotName.MkSlotName (Text.pack "exiled")
-      top n = ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = Reference.you, TopOfLibrary.count = n, TopOfLibrary.deck = Nothing, TopOfLibrary.end = LibraryPosition.Top}
-      exiled n = Effect.MoveToZone MoveToZone.MkMoveToZone {MoveToZone.ref = top n, MoveToZone.zone = Zone.Exile, MoveToZone.riders = EntryRiders.defaultValue, MoveToZone.slot = Just slot, MoveToZone.origin = Nothing, MoveToZone.placement = LibraryPlacement.defaultValue, MoveToZone.duration = Nothing, MoveToZone.piling = Piling.Unpiled}
-      played duration =
-        Effect.GrantPlayFromExile
-          GrantPlayFromExile.MkGrantPlayFromExile
-            { GrantPlayFromExile.duration = duration,
-              GrantPlayFromExile.player = Reference.you,
-              GrantPlayFromExile.ref = ObjectRef.InSlot slot,
-              GrantPlayFromExile.spending = ManaSpending.AsProduced,
-              GrantPlayFromExile.alternativeCost = Nothing,
-              GrantPlayFromExile.condition = Nothing,
-              GrantPlayFromExile.verb = PermissionVerb.Play,
-              GrantPlayFromExile.increase = 0,
-              GrantPlayFromExile.increaseUnless = Nothing,
-              GrantPlayFromExile.landEnters = TapState.Untapped,
-              GrantPlayFromExile.spellEnters = TapState.Untapped,
-              GrantPlayFromExile.upTo = Nothing,
-              GrantPlayFromExile.keywords = [],
-              GrantPlayFromExile.zone = GrantZone.Exile,
-              GrantPlayFromExile.matching = Filter.And []
-            }
-      match es = case es of
-        [Effect.MoveToZone m, Effect.GrantPlayFromExile g] | ObjectRef.TopOfLibrary t <- MoveToZone.ref m -> Just (TopOfLibrary.count t, GrantPlayFromExile.duration g)
-        _ -> Nothing
-      lasting those =
-        Grammar.choice
-          [ Grammar.exactly ("you may play " <> those <> " this turn") Duration.UntilEndOfTurn,
-            Grammar.exactly ("until the end of your next turn, you may play " <> those) Duration.UntilEndOfYourNextTurn,
-            Grammar.exactly ("until end of turn, you may play " <> those) Duration.UntilEndOfTurn,
-            Grammar.exactly ("you may play " <> those <> " until the end of your next turn") Duration.UntilEndOfYourNextTurn
-          ]
-      phrased g those also = Grammar.both (Grammar.after g ". ") (Grammar.choice [lasting those, lasting also])
-   in Reference.forgetting . Grammar.embed (\(n, duration) -> [exiled n, played duration]) match $
-        Grammar.choice
-          [ phrased (Grammar.exactly "exile the top card of your library" (Quantity.Literal 1)) "that card" "it",
-            phrased (Grammar.before "exile the top " (Grammar.after Number.manifold " cards of your library")) "those cards" "them"
-          ]
-
 -- | "Starting with you, each player votes for time or knowledge" (CR 701.38a),
 -- after which the words are votes.
 vote :: Grammar Effect
@@ -1022,13 +978,6 @@ vote =
         _ -> Nothing
    in Reference.noting (\e s -> s {Scope.ballot = foldMap (\(a, b) -> [a, b]) (match e)}) . Reference.forgetting $
         Grammar.embed make match (Grammar.before "starting with you, each player votes for " (Grammar.both (Grammar.after letters " or ") letters))
-
--- | "Each player reveals the top card of their library" (CR 701.20a).
-parley :: Grammar Effect
-parley =
-  let top = ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = PlayerRef.Relative PlayerRelation.AnyPlayer, TopOfLibrary.count = Quantity.Literal 1, TopOfLibrary.deck = Nothing, TopOfLibrary.end = LibraryPosition.Top}
-   in Reference.noting (\_ s -> s {Scope.shown = Just Pile.revealedSlot}) . Reference.forgetting $
-        Grammar.exactly "each player reveals the top card of their library" (Effect.Reveal Reveal.MkReveal {Reveal.ref = top, Reveal.slot = Just Pile.revealedSlot, Reveal.revealer = Nothing})
 
 -- | "Time gets more votes", "knowledge gets more votes or the vote is tied".
 prevailing :: Grammar Condition.Type.Condition
@@ -1069,6 +1018,15 @@ actor e = case e of
   Effect.TakeExtraTurn t -> [TakeExtraTurn.player t]
   Effect.Shuffle p -> [p]
   Effect.WinGame p -> [p]
+  Effect.Reveal r -> atop (Reveal.ref r)
+  Effect.MoveToZone m -> atop (MoveToZone.ref m)
+  _ -> []
+
+-- | Whose library the top cards are of.
+atop :: ObjectRef.ObjectRef -> [PlayerRef.PlayerRef]
+atop r = case r of
+  ObjectRef.TopOfLibrary t -> [TopOfLibrary.player t]
+  ObjectRef.TopOfLibraryUntil t -> [TopOfLibraryUntil.player t]
   _ -> []
 
 -- | A clause with nothing but effects, taken or not as told.
@@ -1138,9 +1096,11 @@ units place =
       sentences = Grammar.distinct $ Grammar.sentenced (Grammar.choice (fmap apart [". ", ". then "])) sentence
       -- "You may" governs what is joined to it, not the next sentence.
       offered = defining . Grammar.chunked (Grammar.choice (fmap Grammar.word [" and ", ", then "]))
-      plain = Grammar.embed (clause Optionality.Mandatory Nothing) (Just . effects) sentences
+      plain = Pile.settled (Grammar.embed (clause Optionality.Mandatory Nothing) (Just . effects) sentences)
+      -- The pile of a branch, whose words go on for as long as they are of it.
+      branching = Reference.noting (\_ s -> s {Scope.pile = fmap (\pile -> pile {Scope.contingent = True}) (Scope.pile s)}) sentences
       optional = Grammar.embed (clause may Nothing) (Just . effects) (Grammar.choice [Grammar.before "you may " (offered (instruction Offered)), Grammar.before "you may have " (offered (instruction Had))])
-      following = Grammar.embed (clause Optionality.Mandatory (Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex place :| [])))) (Just . effects) (Grammar.before ". if you do, " sentences)
+      following = Grammar.embed (clause Optionality.Mandatory (Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex place :| [])))) (Just . effects) (Grammar.before ". if you do, " branching)
       paying branch (payer, cs) es = (clause Optionality.Mandatory Nothing es) {Clause.payGate = Just (gate payer branch cs)}
       paid c = fmap (\g -> ((PayGate.payer g, CostChoice.unwrap (PayGate.cost g)), effects c)) (Clause.payGate c)
       youSlot = PlayerRef.InSlot Target.youSlot
@@ -1151,8 +1111,31 @@ units place =
       -- Of a triggered ability's first words it would be its own (CR 603.4).
       general = Grammar.admitting (\s _ -> place > 0 || not (Scope.permanent s)) (Reference.sourceAlone Condition.resolving)
       told = Grammar.embed (clause Optionality.Mandatory Nothing) (Just . effects) sentence
+      -- "If it's a land card, put it onto the battlefield. Otherwise, put it into
+      -- your hand", which is asked of the card where it was.
+      parting =
+        let governed = Grammar.choice [told, optional]
+            asked c x = x {Clause.condition = c}
+            free x = Maybe.isNothing (Clause.condition x)
+            -- Nothing after says "it" of a card that went one way or the other.
+            alone slot x = case effects x of
+              [e] -> x {Clause.effects = Seq.singleton (Pile.becoming slot e)}
+              _ -> x
+            -- Another instruction is one for a library with no card in it too.
+            moving_ x = Foldable.all (\e -> case e of Effect.MoveToZone m | ObjectRef.InSlot slot <- MoveToZone.ref m -> Foldable.elem slot [Pile.lookedSlot, Pile.shownSlot, Pile.exiledSlot]; _ -> False) (effects x)
+         in Grammar.partial
+              (\(c, (x, y)) -> Monad.guard (free x && free y && moving_ y) *> fmap (\d -> [asked (Just c) (alone Nothing x), asked (Just d) (alone Nothing y)]) (Pile.opposite c))
+              (\cs -> case cs of [x, y] | Just c <- Clause.condition x, Just d <- Clause.condition y, Pile.opposite c == Just d, moving_ y -> Just (c, (asked Nothing (alone (Just Pile.putSlot) x), asked Nothing (alone (Just Pile.putSlot) y))); _ -> Nothing)
+              (Grammar.both (Grammar.before "if " (Grammar.after Pile.condition ", ")) (Pile.either_ governed ". otherwise, " governed))
+      -- "You may cast that card without paying its mana cost. If you don't, ..."
+      spurned = Grammar.embed (clause Optionality.Mandatory Nothing . pure) (\c -> case effects c of [e] -> Just e; _ -> Nothing) (Grammar.before "you may " Pile.casting)
+      declined =
+        Grammar.embed (clause Optionality.Mandatory (Just (IfTaken.NoneTaken (ClauseIndex.MkClauseIndex place :| [])))) (Just . effects) $
+          Grammar.before ". if you don't" (Grammar.choice [Grammar.before ", " sentences, Grammar.heard (Grammar.before " cast it, " sentences), Grammar.heard (Grammar.before " cast that card, " sentences), Grammar.heard (Grammar.before " cast that card this way, " sentences)])
       -- What revealing the card is followed by, since nothing stops a reveal.
-      revealed = Reference.laxly (Grammar.partial (\(a, b) -> Just a {Clause.effects = Clause.effects a <> Clause.effects b}) (const Nothing) (Grammar.both (asking optional) following))
+      revealed = Reference.laxly (Grammar.partial (\(a, b) -> Just a {Clause.effects = Clause.effects a <> Clause.effects b}) (const Nothing) (Grammar.both (Grammar.choice [asking optional, optional]) following))
+      -- What else is said of a card there is only then.
+      conditioned = Reference.laxly (asking (Grammar.admitting (const ((> 1) . Foldable.length . Clause.effects)) plain))
       -- What you may do and then act on having done is a cost (CR 118.12), which
       -- the pool writes either way, but for these.
       instructed c = case c of
@@ -1161,7 +1144,7 @@ units place =
         CostComponent.ReturnPermanents _ -> True
         CostComponent.RevealCardsFromHand _ -> True
         _ -> False
-      gated = whenPaid (Grammar.before ". if you do, " sentences)
+      gated = whenPaid (Grammar.before ". if you do, " branching)
       whenPaid g = announcing (Grammar.embed (uncurry (paying (PayBranch.IfPaid Nothing))) paid (Grammar.both payable g))
       payable = Reference.noting (spending . snd) . yours . Grammar.before "you may " . Grammar.admitting (const (not . Foldable.any (Foldable.any instructed . Cost.Type.components))) $ Syntax.Cost.options Syntax.Cost.Base
       -- "[Instructions] unless [a player] [pays]" (CR 118.12a).
@@ -1190,8 +1173,10 @@ units place =
    in [ MkUnit {size = 1, bare = True, closing = False, grammar = Grammar.only plain},
         MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only optional},
         MkUnit {size = 2, bare = False, closing = False, grammar = Grammar.MkGrammar {Grammar.opens = Grammar.opens (two optional following), Grammar.parse = \s t -> Monad.guard (Scope.lax s || Foldable.null (Attempt.readings (Grammar.parse gated s t))) *> Grammar.parse (two optional following) s t, Grammar.render = Grammar.render (two optional following)}},
-        MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only (Grammar.choice [asking told, asking optional, revealed])},
+        MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only (Grammar.choice [asking told, asking optional, revealed, conditioned])},
         MkUnit {size = 2, bare = False, closing = False, grammar = two (asking optional) following},
+        MkUnit {size = 2, bare = False, closing = False, grammar = parting},
+        MkUnit {size = 2, bare = False, closing = False, grammar = two spurned declined},
         MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only gated},
         MkUnit {size = 1, bare = False, closing = True, grammar = Grammar.only reflexive},
         MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only unless},
