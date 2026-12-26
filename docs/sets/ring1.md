@@ -9,7 +9,8 @@ against `data/cards/`, at b78690096 for the first finish (#16080), 9aa233958
 for the second (#16110), 6e3322ab1 for the third (#16143), a01708111 for the
 fourth (#16164) and 59b55e194 for the fifth (#16192), by whole card name, a
 meld card by its front's face name and the melded card dropped, and a
-reversible printing, MTGJSON's `X // X`, as `X`. Each set list is
+reversible printing, MTGJSON's `X // X`, as `X`. Mystery Booster Commander
+Edition's row waited for its last card (#16193). Each set list is
 `data/decks/sets/<code>/all.txt`,
 which the suite reads, so every card of the set stays in the pool. The decks
 column counts the deck lists the set's directory already held.
@@ -53,6 +54,7 @@ column counts the deck lists the set's directory already held.
 
 | Set | Code | Released | Cards | Decks |
 | --- | --- | --- | --- | --- |
+| Mystery Booster Commander Edition | MBC | 2026-10-19 | 80 | 0 |
 | The Zeta Set | SLZ | 2026-09-02 | 128 | 0 |
 | Marvel Universe | MAR | 2025-09-26 | 94 | 0 |
 | Innistrad Remastered | INR | 2025-01-24 | 297 | 0 |
@@ -96,13 +98,12 @@ column counts the deck lists the set's directory already held.
 
 ## Sets not listed
 
-Six sets of the run have no list, as each prints a card the pool lacks. The
-exclusions are the owner's (#15834); every other card of the six is in the
+Five sets of the run have no list, as each prints a card the pool lacks. The
+exclusions are the owner's (#15834); every other card of the five is in the
 pool.
 
 | Set | Code | Released | Cards | Left out |
 | --- | --- | --- | --- | --- |
-| Mystery Booster Commander Edition | MBC | 2026-10-19 | 80 | None excluded: Joven and Chandler is missing, and waits on #16193 |
 | Mystery Booster 2 | MB2 | 2024-08-02 | 384 | 115: its playtest cards |
 | The List | PLST | 2020-09-26 | 5307 | 4: the conspiracies Hymn of the Wilds and Iterative Analysis; Agent of Acquisitions and Cogwork Librarian, which matter only while drafting |
 | Secret Lair Drop | SLD | 2019-12-02 | 1838 | 6 un-cards: Applejack, Blacker Lotus, Fluttershy, Pinkie Pie, Rainbow Dash and the sticker sheet |
@@ -111,7 +112,8 @@ pool.
 
 ## How it went
 
-Finished 2026-12-26, but for #16193.
+Finished 2026-12-26. Joven and Chandler, the last card, came after the fifth
+finish (#16193) and is in none of the figures below.
 
 | Route | Cards | PRs |
 | --- | --- | --- |
@@ -131,7 +133,7 @@ Finished 2026-12-26, but for #16193.
   was the lists: 63 reversible printings already in the pool were sent to a
   census, six more were censused twice, once under each spelling, and one
   card, Joven and Chandler, was given to no census and excluded by none.
-  `candidates.jq` drops a real card sharing a funny card's name (#16193).
+  `candidates.jq` dropped a real card sharing a funny card's name until #16193.
   What a census per set would have cost is not recorded.
 - **Audits**: 7 of 88 capability PRs; the other engine diffs were read inline
   and none was found unsound. Six audits led to a fix the units' own checks

@@ -19955,8 +19955,6 @@
     "CMB1": {
       "16": {"card":"Animate Spell"},
       "53": {"card":"Bombardment"},
-      "97": {"card":"Pick Your Poison"},
-      "62": {"card":"Red Herring"},
       "102": {"card":"Slivdrazi Monstrosity"},
       "67": {"card":"Transcantation"},
       "52": {"card":"Yawgmoth's Testament"}
@@ -19964,8 +19962,6 @@
     "CMB2": {
       "16": {"card":"Animate Spell"},
       "53": {"card":"Bombardment"},
-      "97": {"card":"Pick Your Poison"},
-      "62": {"card":"Red Herring"},
       "102": {"card":"Slivdrazi Monstrosity"},
       "67": {"card":"Transcantation"},
       "52": {"card":"Yawgmoth's Testament"}
@@ -52983,6 +52979,7 @@
       "42": {"card":"Jandor, Fortuned Traveler"},
       "69": {"card":"Jet Collector"},
       "75": {"card":"Jeweled Amulet"},
+      "24": {"card":"Joven and Chandler"},
       "15": {"card":"Kuroki, Thief of Talents"},
       "43": {"card":"Lyna, Veil of Vengeance"},
       "45": {"card":"Massimo, the Magician"},
@@ -66151,7 +66148,6 @@
     },
     "OUNK": {
       "20241006": {"card":"Mojave Desert"},
-      "20241007": {"card":"No Way Out"},
       "20241011": {"card":"Raiders' Allegiance"},
       "20260510": {"card":"Raiders' Allegiance"}
     },
@@ -105491,7 +105487,6 @@
     "UNK": {
       "20230542": {"card":"Autumn Willow and Baron Sengir"},
       "20240208": {"card":"Disguise Agent"},
-      "20250218": {"card":"Fast // Furious"},
       "20250232": {"card":"Gomif, Fast Racer"},
       "20261112": {"card":"Ms. Bumbleflower, No Longer Kind"},
       "20250222": {"card":"Now THIS Is Aether Racing"},

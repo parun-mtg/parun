@@ -6,12 +6,12 @@
 # it was printed in for `parun read --set`; every face's Oracle
 # text by card and face name, which both stamp on the cards they write; and
 # every card's legalities by its faces' names, as Parun.Ingest.cardKey joins
-# them, which `parun ingest` writes to data/legalities.json for the pool. The
-# texts and the legalities both skip a funny card that shares a real card's
-# name (Red Herring): a bare name means the real card. A reversible card is a
-# second printing of a card, so it is left out. A Theros challenge deck's card
-# (Battle the Horde, Face the Hydra, Defeat a God) is no Magic card, so it is
-# left out of everything. Run as
+# them, which `parun ingest` writes to data/legalities.json for the pool. All
+# three skip a funny card that shares a real card's name (Joven and Chandler):
+# a bare name means the real card. A reversible card is a second printing of a
+# card, so it is left out. A Theros challenge deck's card (Battle the Horde,
+# Face the Hydra, Defeat a God) is no Magic card, so it is left out of
+# everything. Run as
 #   jq -f script/ingest/candidates.jq _scratch/AtomicCards.json > _scratch/candidates.json
 def challenge: all(.printings[]; . == "TBTH" or . == "TFTH" or . == "TDAG");
 def real: (map(select((.isFunny // false) == false)) | select(length > 0)) // .;
@@ -22,6 +22,7 @@ def printed: {manaCost, colorIndicator, supertypes, types, subtypes, power, toug
   date: .meta.date,
   cards: [
     .data[]
+    | real
     | select(all(.[]; (.isFunny // false) == false))
     | if length == 1 and (.[0].layout == "normal" or .[0].layout == "scheme" or .[0].layout == "planar") then
         .[0] | {name} + printed + {printings}

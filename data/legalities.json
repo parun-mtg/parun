@@ -14659,6 +14659,7 @@
     "Jousting Dummy": {"brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","pauper":"Legal","paupercommander":"Legal","pioneer":"Legal","timeless":"Legal","vintage":"Legal"},
     "Jousting Lance": {"brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","pauper":"Legal","paupercommander":"Legal","penny":"Legal","pioneer":"Legal","timeless":"Legal","vintage":"Legal"},
     "Joven": {"commander":"Legal","duel":"Legal","legacy":"Legal","oathbreaker":"Legal","pauper":"Legal","paupercommander":"Legal","predh":"Legal","premodern":"Legal","vintage":"Legal"},
+    "Joven and Chandler": {"commander":"Legal","duel":"Legal","oathbreaker":"Legal"},
     "Joven's Ferrets": {"commander":"Legal","duel":"Legal","legacy":"Legal","oathbreaker":"Legal","pauper":"Legal","paupercommander":"Legal","penny":"Legal","predh":"Legal","premodern":"Legal","vintage":"Legal"},
     "Joven's Tools": {"commander":"Legal","duel":"Legal","legacy":"Legal","oathbreaker":"Legal","predh":"Legal","premodern":"Legal","vintage":"Legal"},
     "Jovial Evil": {"commander":"Legal","duel":"Legal","legacy":"Legal","oathbreaker":"Legal","oldschool":"Legal","predh":"Legal","vintage":"Legal"},
