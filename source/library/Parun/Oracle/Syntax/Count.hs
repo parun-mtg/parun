@@ -33,6 +33,8 @@ import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTally as LifeTally
@@ -197,6 +199,7 @@ counting number =
           voted (plural " vote" " votes"),
           counters (plural " counter on " " counters on "),
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) manaFrom,
+          kicked (plural "time " "times "),
           counted (shown number),
           Grammar.exactly (plural "creature" "creatures" <> " in your party") (Quantity.PartySize Reference.you),
           Grammar.exactly (plural "card" "cards" <> " you've drawn this turn") (Quantity.Tallied (TurnTally.CardsDrawn WhichTurn.ThisTurn) Reference.you)
@@ -205,6 +208,14 @@ counting number =
 -- | The source: "~", or "it".
 itself :: Grammar SlotName.SlotName
 itself = Grammar.admitting (const (== Target.selfSlot)) (Grammar.choice [Grammar.exactly Reference.self Target.selfSlot, Reference.lastKnown (Reference.pronoun "it")])
+
+-- | "Time it was kicked" (CR 702.33c), of a source with multikicker.
+kicked :: String -> Grammar Quantity.Quantity
+kicked noun =
+  let offered s = filter (\k -> case k of Keyword.Multikicker _ -> True; _ -> False) (Set.toList (Scope.offers s))
+      paid k = Quantity.TimesPaid (KeywordDesignator.OfKeyword k)
+      named s = Grammar.choice (fmap (\k -> Grammar.partial (const (Just (paid k))) (\q -> Monad.guard (q == paid k) *> Just Target.selfSlot) (Grammar.before noun (Grammar.after itself " was kicked"))) (offered s))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [noun], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s q -> Grammar.render (named s) s q}
 
 -- | "Mana from a Cave spent to cast it" (CR 106.3), the source.
 manaFrom :: Grammar Quantity.Quantity

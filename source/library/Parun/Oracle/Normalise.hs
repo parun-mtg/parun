@@ -137,12 +137,12 @@ reminders =
 -- Vision), when that is a phrase (it opens with a letter or digit and holds no
 -- sentence or reminder punctuation, a thousands separator aside: Jumbo
 -- Cactuar's "10,000 Needles"; a mode's heading may hold a comma too: Test of
--- Loyalty's "Plain, Simple Garak") that is neither an ability word (CR 207.2c), which
--- the renderer prints, nor a chapter symbol's numeral (CR 715.2). Only the stamped side goes through this, so a heading the
+-- Loyalty's "Plain, Simple Garak") that is neither an ability word (CR 207.2c) or
+-- "Max speed" (CR 702.178a), which the renderer prints, nor a chapter symbol's numeral (CR 715.2). Only the stamped side goes through this, so a heading the
 -- renderer prints that is not an ability word fails the check until it is
 -- exempted here.
 withoutFlavorWords :: Text.Text -> Text.Text
-withoutFlavorWords = withoutHeadingsBut abilityWordKeys
+withoutFlavorWords = withoutHeadingsBut (Set.insert (headingKey (Text.pack "Max speed")) abilityWordKeys)
 
 abilityWordKeys :: Set.Set Text.Text
 abilityWordKeys = Set.fromList (fmap (headingKey . Text.pack . show) [minBound .. maxBound :: AbilityWord.AbilityWord])

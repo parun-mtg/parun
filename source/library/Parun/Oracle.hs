@@ -167,6 +167,11 @@ scopeOf face =
       printedAbove = case List.break (Text.isPrefixOf (Text.pack "backup ")) (Text.lines (Normalise.withoutReminders (Text.toLower (Foldable.fold (Face.oracleText face))))) of
         (lines', _ : _) -> Set.fromList (Foldable.concatMap (Foldable.concat . take 1 . Ability.keywords . Text.strip) lines')
         _ -> Set.empty
+      offered =
+        Set.fromList $ do
+          line <- fmap Text.strip (Text.lines (Normalise.withoutReminders (Text.toLower (Foldable.fold (Face.oracleText face)))))
+          Monad.guard (Foldable.any (\w -> Text.isPrefixOf (Text.pack w) line) ["multikicker ", "teamwork "])
+          Foldable.concat (take 1 (Ability.keywords line))
       opening = Text.pack "as an additional cost"
       -- What the text says is paid besides the mana cost.
       paid = do
@@ -182,6 +187,7 @@ scopeOf face =
    in Scope.empty
         { Scope.choices = Set.unions chosen,
           Scope.above = printedAbove,
+          Scope.offers = offered,
           Scope.victim = Syntax.Cost.victims paid,
           Scope.announced = Syntax.Cost.announcing paid || Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face),
           Scope.host = fmap Text.toLower (attachedTo face) <> becoming,
@@ -408,7 +414,7 @@ described named =
       -- text and the face holds, each one ability, and the face without them.
       (bared, sentences) =
         Foldable.foldl'
-          (\(f, found) x -> maybe (f, found) (\left -> (left, (x, headed (stating x)) : found)) (Static.without x f))
+          (\(f, found) x -> maybe (f, found) (\left -> (left, (x, headed (stating x <> passed (Ability.Static x))) : found)) (Static.without x f))
           (face, [])
           (do (_, meanings) <- heard; Ability.Static x <- take 1 meanings; Monad.guard (Static.rules x /= mempty); pure x)
       (statics, combat, joint) = Continuous.evasive context attached (Face.enchant face) (Face.staticAbilities bared) (Face.combatRestrictions bared)

@@ -47,7 +47,19 @@ type Grammar = Reference.Grammar
 
 -- | One line's keywords, in the order printed, which means nothing.
 line :: Grammar [Keyword.Type.Keyword]
-line = Grammar.chunked (Grammar.choice [Grammar.word ", ", Grammar.word "; "]) (Grammar.choice [protections, alone])
+line = Grammar.chunked (Grammar.choice [Grammar.word ", ", Grammar.word "; "]) (Grammar.choice [protections, alone, kickers])
+
+-- | "Kicker {2}{U} and/or {1}{B}": two kicker abilities (CR 702.33b).
+kickers :: Grammar [Keyword.Type.Keyword]
+kickers =
+  let alone_ m = Keyword.Type.Kicker Cost.Type.MkCost {Cost.Type.mana = Just m, Cost.Type.components = []}
+      manaOf k = case k of
+        Keyword.Type.Kicker c -> Cost.Type.mana c
+        _ -> Nothing
+   in Grammar.embed
+        (\(a, b) -> [alone_ a, alone_ b])
+        (\ks -> case ks of [a, b] -> (,) <$> manaOf a <*> manaOf b; _ -> Nothing)
+        (Grammar.both (Grammar.before "Kicker " (Grammar.after Cost.mana " and/or ")) Cost.mana)
 
 -- | A list of one.
 alone :: Grammar [Keyword.Type.Keyword]

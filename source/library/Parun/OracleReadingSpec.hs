@@ -11,6 +11,7 @@ module Parun.OracleReadingSpec where
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -66,6 +67,8 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordDesignator as KeywordDesignator
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
@@ -681,6 +684,132 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "You may have ~ enter as a copy of any creature on the battlefield."
       ]
       (inWording Scope.empty {Scope.permanent = True})
+
+  -- CR 608.2i, CR 601.2h, CR 702.33: what an "if", "unless", "as long as" or a
+  -- restriction asks, of this turn's history, the players, the source and how it
+  -- was cast.
+  Spec.it s "reads what a permanent's condition asks" $
+    Foldable.for_
+      [ "When ~ enters, if it was kicked, draw a card.",
+        "When ~ enters, if it was kicked with its {1}{G} kicker, draw a card.",
+        "When ~ enters, if it was bargained, draw a card.",
+        "When ~ enters, if evidence was collected, draw a card.",
+        "When ~ enters, if tribute wasn't paid, draw a card.",
+        "When ~ enters, if {R} was spent to cast it, draw a card.",
+        "When ~ enters, if {W}{W} was spent to cast it, draw a card.",
+        "When ~ enters, if at least three red mana was spent to cast it, draw a card.",
+        "When ~ enters, if mana from a Treasure was spent to cast it, draw a card.",
+        "When ~ enters, if an opponent controls more lands than you, draw a card.",
+        "When ~ leaves the battlefield, if it had counters on it, draw a card.",
+        "When ~ leaves the battlefield, if it had a +1/+1 counter on it, draw a card.",
+        "Whenever you cast a spell, if five or more mana was spent to cast that spell, draw a card.",
+        "Whenever a player casts a spell, if it's not their turn, draw a card.",
+        "Whenever ~ attacks, if you attacked with creatures with total power 6 or greater this combat, draw a card.",
+        "At the beginning of your end step, if a permanent left the battlefield under your control this turn, draw a card.",
+        "At the beginning of your end step, if two or more nonland permanents entered the battlefield under your control this turn, draw a card.",
+        "At the beginning of your end step, if two or more creatures died under your control this turn, draw a card.",
+        "At the beginning of your end step, if a nonland permanent left the battlefield this turn or a spell was warped this turn, draw a card.",
+        "At the beginning of your end step, if a card left your graveyard this turn, draw a card.",
+        "At the beginning of your end step, if you descended this turn, draw a card.",
+        "At the beginning of your end step, if you gained 3 or more life this turn, draw a card.",
+        "At the beginning of your end step, if you gained or lost life this turn, draw a card.",
+        "At the beginning of your end step, if an opponent lost life this turn, draw a card.",
+        "At the beginning of your end step, if an opponent has three or more poison counters, draw a card.",
+        "At the beginning of your end step, if you've completed a dungeon, draw a card.",
+        "At the beginning of your end step, if you control a Desert or there is a Desert card in your graveyard, draw a card.",
+        "At the beginning of your end step, if you control an artifact and you control an enchantment, draw a card.",
+        "At the beginning of your upkeep, if ~ is in your graveyard, draw a card.",
+        "Whenever a creature you control enters, draw a card. If this is the second time this ability has resolved this turn, you gain 2 life.",
+        "~ gets +1/+1 as long as you have the city's blessing.",
+        "~ can't attack or block unless you have max speed.",
+        "~ gets +1/+1 as long as an opponent has eight or more cards in their graveyard.",
+        "~ gets +1/+1 as long as you control exactly one creature.",
+        "~ gets +1/+1 as long as it has three or more +1/+1 counters on it.",
+        "~ gets +1/+1 as long as it's equipped.",
+        "~ has first strike during your turn.",
+        "As long as ~ is in your graveyard and you control a Mountain, creatures you control have haste.",
+        "~ enters tapped unless a player has 13 or less life.",
+        "If ~ was kicked, it enters with two +1/+1 counters on it.",
+        "If ~ was kicked, it enters with two +1/+1 counters on it and with flying.",
+        "~ enters with a +1/+1 counter on it if a permanent left the battlefield under your control this turn.",
+        "{T}: Draw a card. Activate only if you control an artifact.",
+        "{T}: Draw a card. Activate only if creatures you control have total power 8 or greater.",
+        "Whenever ~ attacks while saddled, draw a card.",
+        "When ~ enters and whenever it attacks while saddled, draw a card.",
+        "Whenever you cast a spell during your turn, draw a card.",
+        "Whenever ~ becomes tapped during your turn, untap it.",
+        "Your opponents can't cast spells during your turn.",
+        "Saproling creatures and other Treefolk creatures get +1/+1.",
+        "Max speed — ~ gets +1/+1 and has menace.",
+        "Max speed — {T}: Add {C}{C}.",
+        "Max speed — Whenever you draw a card, you gain 1 life.",
+        "Max speed — Spells you cast cost {1} less to cast.",
+        "~ has trample as long as you control an artifact. Otherwise, it has reach.",
+        "When ~ enters, sacrifice it unless {U} was spent to cast it.",
+        "When ~ enters, draw a card if you control an artifact.",
+        "When ~ enters, sacrifice it. When you do, target player draws a card.",
+        "When ~ leaves the battlefield, you may exile it. When you do, target player draws a card."
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
+
+  -- CR 608.2c: one thing done, or another in its place.
+  Spec.it s "reads what a spell does instead or otherwise" $ do
+    Foldable.for_
+      [ "~ deals 2 damage to any target. If ~ was kicked, it deals 4 damage instead.",
+        "~ deals 3 damage to target creature. If you attacked this turn, ~ deals 5 damage instead.",
+        "Target creature gets -2/-2 until end of turn. If ~ was kicked, that creature gets -5/-5 until end of turn instead.",
+        "Draw two cards. If you control an artifact, draw three cards instead.",
+        "Create two 1/1 white Soldier creature tokens. If ~ was kicked, create four of those tokens instead.",
+        "Target creature gets +3/+1 until end of turn. If it's your turn, that creature gains trample until end of turn. Otherwise, it gains first strike until end of turn.",
+        "Draw a card. If the gift was promised, draw a card.",
+        "Draw a card if ~ was cast from a graveyard.",
+        "Draw a card. If you cast ~ during your main phase, you gain 2 life.",
+        "Discard a card. If you do, draw a card.",
+        "You may sacrifice a Food. If you do, draw two cards. Otherwise, draw a card.",
+        "You may pay {2}. If you don't, you lose 2 life.",
+        "Counter target spell. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.",
+        "Choose one. If ~ was kicked, choose both instead. • Draw a card. • You gain 2 life."
+      ]
+      (inWording Scope.empty)
+
+  let -- Each clause of a spell's one mode, with what it asks.
+      gates text = do
+        Ability.Spell m <- Ability.parse Scope.empty (Text.toLower (Text.pack text))
+        [foldMap (fmap Clause.condition . Foldable.toList . Mode.clauses) (Modal.modes m)]
+      asks q comparison k = Just (Condition.Compares (Compares.MkCompares q comparison (Quantity.Literal k)))
+
+  -- CR 608.2c, CR 608.2h: what the first clause might change is worked out once,
+  -- ahead of both, and what it can't is asked of each.
+  Spec.it s "reads an \"instead\" as decided once" $ do
+    let asked = Quantity.InSlot (SlotName.MkSlotName (Text.pack "asked"))
+        kicked = Quantity.TimesPaid (KeywordDesignator.Printed KeywordFamily.Kicker)
+    Spec.assertEqWith s "a board" (gates "Draw a card. If you control an artifact, draw two cards instead.") [[Nothing, asks asked Comparison.Exactly 0, asks asked Comparison.AtLeast 1]]
+    Spec.assertEqWith s "a cost paid" (gates "Draw a card. If ~ was kicked, draw two cards instead.") [[asks kicked Comparison.Exactly 0, asks kicked Comparison.AtLeast 1]]
+    Spec.assertEqWith s "otherwise" (gates "If you control an artifact, draw two cards. Otherwise, draw a card.") [[Nothing, asks asked Comparison.AtLeast 1, asks asked Comparison.Exactly 0]]
+
+  -- "It" dealing damage is the spell the "if" named, not the target before it.
+  Spec.it s "reads \"it\" after \"if ~ was kicked\" as the spell" $ do
+    let dealers = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.pack "tap target creature. if ~ was kicked, it deals 2 damage to any target.")
+          c <- Foldable.concatMap (Foldable.toList . Mode.clauses) (Modal.modes m)
+          Effect.DealDamage d <- Foldable.toList (Clause.effects c)
+          [DealDamage.dealer d]
+    Spec.assertEqWith s "the dealer" dealers [Nothing]
+
+  Spec.it s "reads no condition where it has no place" $
+    Foldable.for_
+      [ -- CR 603.4: an "if" right after the event is the ability's own.
+        "Whenever ~ attacks, if you control an artifact, draw a card. Otherwise, you lose 1 life.",
+        -- CR 601.2c: only a cost paid says which targets are chosen.
+        "Tap target creature. If you control an artifact, instead tap two target creatures.",
+        -- Nothing was cast, or kicked, by a permanent's static ability.
+        "~ gets +1/+1 as long as it was kicked.",
+        "~ gets +1/+1 as long as X is 5 or more.",
+        "Max speed — ~ gets +1/+1 as long as you control an artifact.",
+        -- What a spell itself was has no wording for a permanent.
+        "When ~ enters, if ~ was cast from a graveyard, draw a card."
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty {Scope.permanent = List.isPrefixOf "~" text || List.isPrefixOf "Wh" text} (Text.toLower (Text.pack text))) [])
 
   -- CR 113.3, CR 111.3: an ability in quotation marks, which something gives or a
   -- token is created with, each read one way and worded the same. "~" is the source

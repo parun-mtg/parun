@@ -65,39 +65,39 @@
                       }
                     }
                   },
-                  "intervening": {
-                    "type": "Compares",
-                    "value": {
-                      "comparison": "Exactly",
-                      "measured": {
-                        "type": "Count",
-                        "value": {
-                          "aggregation": {
-                            "type": "Members"
-                          },
-                          "filter": {
-                            "type": "DeclaredThisTurn",
-                            "value": {
-                              "type": "Attacked"
-                            }
-                          },
-                          "scope": {
-                            "type": "OverBound",
-                            "value": "self"
-                          }
-                        }
-                      },
-                      "threshold": {
-                        "type": "Literal",
-                        "value": 0
-                      }
-                    }
-                  },
                   "modal": {
                     "modes": [
                       {
                         "clauses": [
                           {
+                            "condition": {
+                              "type": "Compares",
+                              "value": {
+                                "comparison": "AtMost",
+                                "measured": {
+                                  "type": "Count",
+                                  "value": {
+                                    "aggregation": {
+                                      "type": "Members"
+                                    },
+                                    "filter": {
+                                      "type": "DeclaredThisTurn",
+                                      "value": {
+                                        "type": "Attacked"
+                                      }
+                                    },
+                                    "scope": {
+                                      "type": "OverBound",
+                                      "value": "self"
+                                    }
+                                  }
+                                },
+                                "threshold": {
+                                  "type": "Literal",
+                                  "value": 0
+                                }
+                              }
+                            },
                             "effects": [
                               {
                                 "type": "Sacrifice",

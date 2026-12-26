@@ -75,7 +75,21 @@ abilities self keywords =
       -- CR 105.2.
       hues = fmap (Keyword.Hexproof . Just . Filter.Type.HasColor) [minBound .. maxBound]
       (hexproofs, others) = if Foldable.all (\k -> Foldable.elem k unprotected) hues then (hues, unprotected List.\\ hues) else ([], unprotected)
-   in fmap (printed self) others <> (Monad.guard (not (Foldable.null hexproofs)) *> [[Text.pack "Hexproof from each color"]]) <> (Monad.guard (not (Foldable.null protections)) *> [protectionLine self protections])
+      -- Two kicker abilities on one line (CR 702.33b), in either order.
+      isKicker k = case k of
+        Keyword.Kicker _ -> True
+        _ -> False
+      (kickers, unkicked) = case List.partition isKicker others of
+        (ks@[_, _], rest) | joined@(_ : _) <- Foldable.concatMap together (List.permutations ks) -> ([joined], rest)
+        _ -> ([], others)
+      together ks = case fmap (printed self) ks of
+        [as, bs] -> do
+          a <- as
+          b <- bs
+          cost <- foldMap pure (Text.stripPrefix (Text.pack "Kicker ") b)
+          [a <> Text.pack " and/or " <> cost]
+        _ -> []
+   in fmap (printed self) unkicked <> kickers <> (Monad.guard (not (Foldable.null hexproofs)) *> [[Text.pack "Hexproof from each color"]]) <> (Monad.guard (not (Foldable.null protections)) *> [protectionLine self protections])
 
 -- | Whether the keyword is a protection (CR 702.16).
 isProtection :: Keyword.Keyword -> Bool

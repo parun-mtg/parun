@@ -78,6 +78,8 @@ bearing fs s =
         Filter.HasCardType _ -> [f]
         Filter.HasSubtype subtype
           | Maybe.isJust (Subtype.creatureTypeWord subtype) -> [Filter.HasCardType CardType.Creature]
+          | subtype == Subtype.Equipment -> [f, Filter.HasCardType CardType.Artifact]
+          | subtype == Subtype.Aura -> [f, Filter.HasCardType CardType.Enchantment]
           | Foldable.elem subtype [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest] -> [Filter.HasCardType CardType.Land]
         Filter.And gs -> foldMap kind gs
         Filter.Or (g : gs) | Foldable.all ((== kind g) . kind) gs -> kind g
