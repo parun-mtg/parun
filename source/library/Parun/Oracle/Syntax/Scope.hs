@@ -146,6 +146,9 @@ data Scope = MkScope
     -- | What "that much" and "that many" are: the amount of the event that
     -- triggered.
     much :: Maybe Quantity.Quantity,
+    -- | What an instruction or a cost before is asked the number of: "card
+    -- discarded", in both numbers, which "this way" follows.
+    tallies :: [((Text.Text, Text.Text), Quantity.Quantity)],
     -- | What X is where the event that triggered says so and nothing later does:
     -- the X of the spell it cast (CR 107.3e).
     variable :: Maybe Quantity.Quantity,
@@ -189,9 +192,22 @@ data Scope = MkScope
   }
   deriving (Eq, Ord, Show)
 
+-- | Words that have spoken of the slots a number is read off.
+heeding :: Quantity.Quantity -> Scope -> Scope
+heeding q s =
+  let slot = case q of
+        Quantity.InSlot name -> Set.singleton name
+        Quantity.BoundCount name -> Set.singleton name
+        _ -> Set.empty
+   in s {unread = Set.difference (unread s) slot}
+
+-- | A number the words after may ask for: "that many", or by what it is of.
+tallying :: Bool -> (String, String) -> Quantity.Quantity -> Scope -> Scope
+tallying said (one, many) q s = s {tallies = ((Text.pack one, Text.pack many), q) : tallies s, much = if said then Just q else much s}
+
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, cited = [], above = Set.empty, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, hidden = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False, exiled = Nothing, arrived = Nothing, filled = Set.empty, unread = Set.empty, variable = Nothing, lent = False, wanted = Nothing}
+empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, cited = [], above = Set.empty, victim = [], choices = Set.empty, much = Nothing, tallies = [], pile = Nothing, hidden = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False, exiled = Nothing, arrived = Nothing, filled = Set.empty, unread = Set.empty, variable = Nothing, lent = False, wanted = Nothing}
 
 -- | A grammar read, and written only of a text wanted: for words another says
 -- better. It stands last in a 'Grammar.choice'.

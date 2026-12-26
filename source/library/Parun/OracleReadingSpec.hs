@@ -46,6 +46,7 @@ import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AffectedUnless as AffectedUnless
+import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -84,6 +85,7 @@ import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
+import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Quantity as Quantity
@@ -218,9 +220,14 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- beside the first, the second or none, and
   -- chapters; and an exile that lasts while the source does, by either way of
   -- writing it; and each layout of more than one face, a meld card, and what only
-  -- their faces say; and a prototype card and a mutating creature.
+  -- their faces say; and a prototype card and a mutating creature;
+  -- and prices for each card in a hand and of a defined X, a life total no less
+  -- than zero, a size of one and a star, cards of its own name, life lost and
+  -- counters removed "this way" and as many cards as discarded, a tax on
+  -- attackers, counters and power doubled, half a life total, mana in the amount
+  -- of a power, and a life total set.
   Spec.it s "reads a card in full from what is printed on it" $ do
-    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization", "Vraska, Golgari Queen", "Ob Nixilis Reignited", "Garruk, Cursed Huntsman", "Student of Warfare", "Zulaport Enforcer", "Lighthouse Chronologist", "Uthros Research Craft", "Dawnsire, Sunstar Dreadnought", "U.S.S. Prometheus, Prototype", "Kavaron, Memorial World", "History of Benalia", "Summon: Primal Garuda", "Banisher Priest", "Journey to Nowhere", "Reckless Waif // Merciless Predator", "Baithook Angler // Hook-Haunt Drifter", "Captive Weird // Compleated Conjurer", "Ulrich of the Krallenhorde // Ulrich, Uncontested Alpha", "Befriending the Moths // Imperial Moth", "Garland, Knight of Cornelia // Chaos, the Endless", "Jecht, Reluctant Guardian // Braska's Final Aeon", "Oteclan Landmark // Oteclan Levitator", "Arlinn Kord // Arlinn, Embraced by the Moon", "Pinnacle Monk // Mystic Peak", "Barkchannel Pathway // Tidechannel Pathway", "Assault // Battery", "Claim // Fame", "Bottomless Pool // Locker Room", "Glassworks // Shattered Yard", "Orochi Eggwatcher // Shidako, Broodmistress", "Aquatic Alchemist // Bubble Up", "Sagu Wildling // Roost Seek", "Midnight Scavengers", "Stingerquill Voxmancer // Vicious Verse", "Blitz Automaton", "Boneyard Lurker"]
+    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization", "Vraska, Golgari Queen", "Ob Nixilis Reignited", "Garruk, Cursed Huntsman", "Student of Warfare", "Zulaport Enforcer", "Lighthouse Chronologist", "Uthros Research Craft", "Dawnsire, Sunstar Dreadnought", "U.S.S. Prometheus, Prototype", "Kavaron, Memorial World", "History of Benalia", "Summon: Primal Garuda", "Banisher Priest", "Journey to Nowhere", "Reckless Waif // Merciless Predator", "Baithook Angler // Hook-Haunt Drifter", "Captive Weird // Compleated Conjurer", "Ulrich of the Krallenhorde // Ulrich, Uncontested Alpha", "Befriending the Moths // Imperial Moth", "Garland, Knight of Cornelia // Chaos, the Endless", "Jecht, Reluctant Guardian // Braska's Final Aeon", "Oteclan Landmark // Oteclan Levitator", "Arlinn Kord // Arlinn, Embraced by the Moon", "Pinnacle Monk // Mystic Peak", "Barkchannel Pathway // Tidechannel Pathway", "Assault // Battery", "Claim // Fame", "Bottomless Pool // Locker Room", "Glassworks // Shattered Yard", "Orochi Eggwatcher // Shidako, Broodmistress", "Aquatic Alchemist // Bubble Up", "Sagu Wildling // Roost Seek", "Midnight Scavengers", "Stingerquill Voxmancer // Vicious Verse", "Extravagant Spirit", "In the Eye of Chaos", "Death's Shadow", "Gaea's Avenger", "Accumulated Knowledge", "Exsanguinate", "Mage-Ring Network", "Cavalier of Flame", "Propaganda", "Big Mother Mouser", "Bulk Up", "Quietus Spike", "Rainveil Rejuvenator", "Blessed Wind", "Blitz Automaton", "Boneyard Lurker"]
         named name = filter ((== Text.pack name) . Ingest.cardKey) cards
     Foldable.for_ wanted $ \name -> do
       Spec.assertBool s (not (Foldable.null (named name))) (name <> ": no such card")
@@ -1092,6 +1099,64 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
 
   -- CR 615.1, CR 614.9, CR 614.3: as an instruction, for the turn.
+  Spec.it s "reads amounts" $
+    Foldable.for_
+      [ "Target creature gets +1/+1 until end of turn for each creature you control.",
+        "Target creature gets -1/-1 until end of turn for each Swamp you control.",
+        "Whenever ~ becomes blocked, it gets +2/+2 until end of turn for each creature blocking it.",
+        "Whenever ~ becomes blocked, it gets -1/-1 until end of turn for each creature blocking it beyond the first.",
+        "~ gets +X/+X, where X is the number of artifacts you control.",
+        "Counter target spell unless its controller pays {1} for each card in your hand.",
+        "Counter target spell unless its controller pays {X}, where X is ~'s power.",
+        "Counter target spell unless its controller pays {2} plus an additional {2} for each creature you control.",
+        "{T}: Add {G} for each creature you control.",
+        "{T}: Add an amount of {G} equal to ~'s power.",
+        "~ deals X damage to any target, where X is 2 plus the number of artifacts you control.",
+        "~ deals damage to target creature equal to twice the number of creatures you control.",
+        "You gain X life, where X is the number of cards in your hand minus 4.",
+        "Target player loses X life, where X is 3 minus the number of cards in their hand.",
+        "Create X 1/1 red Goblin creature tokens, where X is half the number of Mountains you control, rounded down.",
+        "Target player loses half their life, rounded up.",
+        "You gain X plus 3 life.",
+        "Each opponent loses 3 life. You gain life equal to the life lost this way.",
+        "Discard any number of cards, then draw that many cards.",
+        "Sacrifice any number of creatures. You gain 2 life for each creature sacrificed this way.",
+        "{T}, Remove any number of charge counters from ~: Add {G} for each charge counter removed this way.",
+        "Double the number of +1/+1 counters on ~.",
+        "Double the number of +1/+1 counters on each creature you control.",
+        "Double the number of each kind of counter on target creature.",
+        "Double target creature's power until end of turn.",
+        "Double the power and toughness of each creature you control until end of turn.",
+        "Your life total becomes 10.",
+        "Exchange life totals with target opponent.",
+        "Put a number of +1/+1 counters on ~ equal to the number of lands you control.",
+        "Each creature you control assigns combat damage equal to its toughness rather than its power.",
+        "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you."
+      ]
+      (inWording Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature), Scope.antecedent = []})
+
+  Spec.it s "reads no amount or choice that would be another" $
+    Foldable.for_
+      [ -- Each attacker's own defending player (CR 508.5a).
+        "Each attacking creature gets +1/+0 until end of turn for each land defending player controls.",
+        -- The X is the keyword's cost's, which the words do not define.
+        "~ has ward {X}, where X is your life total.",
+        "You gain life equal to the life lost this way.",
+        "Draw a card for each card discarded this way.",
+        "{T}: Add {G} for each charge counter removed this way.",
+        "Counter target spell unless its controller pays {2} plus an additional {1} for each creature you control.",
+        -- Fecund Greenshell's ruling: declined, the land is put into your hand.
+        "Look at the top card of your library. If it's a land card, you may put it onto the battlefield tapped. Otherwise, put it into your hand."
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty {Scope.permanent = True} (Text.toLower (Text.pack text))) [])
+
+  Spec.it s "reads a price as of the instruction it follows alone" $ do
+    -- CR 118.12a: the counter is put whatever is paid.
+    let gated a = case a of
+          Ability.Spell m -> fmap (fmap (Maybe.isJust . Clause.payGate) . Foldable.toList . Mode.clauses) (Foldable.toList (Modal.modes m))
+          _ -> []
+    Spec.assertEq s (fmap gated (Ability.parse Scope.empty {Scope.permanent = True} (Text.pack "put a +1/+1 counter on ~, then sacrifice ~ unless you pay {1}."))) [[[False, True]]]
+
   Spec.it s "reads what prevents, redirects or replaces for a turn" $
     Foldable.for_
       [ "Prevent the next 3 damage that would be dealt to any target this turn.",
@@ -1321,6 +1386,7 @@ printed :: Face.Face Card.Card -> (Face.Face Card.Card, Maybe Text.Text, Maybe T
 printed face =
   let measured q = case q of
         Quantity.Literal n -> Text.pack (show n)
+        Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Literal n) Quantity.Star)) -> Text.pack (show n <> "+*")
         _ -> Text.pack "*"
       -- A station card's is what its last symbol makes it (CR 722.2b).
       beside = Maybe.listToMaybe $ do
@@ -1406,7 +1472,10 @@ ruledBy face = Static.MkStatics {Static.changes = Face.staticAbilities face, Sta
 -- as stars, for one of both or one of each.
 defined :: Face.Face Card.Card -> CharacteristicPT.CharacteristicPT -> [Ability.Ability]
 defined face pt =
-  let starred measure = Monad.guard (measure == Just Quantity.Star)
-      power = starred (fmap Power.unwrap (Face.power face)) *> Just (CharacteristicPT.power pt)
-      toughness = starred (fmap Toughness.unwrap (Face.toughness face)) *> Just (CharacteristicPT.toughness pt)
+  let starred measure star = case measure of
+        Just Quantity.Star -> Just star
+        Just (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n Quantity.Star))) -> Just (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n star)))
+        _ -> Nothing
+      power = starred (fmap Power.unwrap (Face.power face)) (CharacteristicPT.power pt)
+      toughness = starred (fmap Toughness.unwrap (Face.toughness face)) (CharacteristicPT.toughness pt)
    in [Ability.Defining power toughness, Ability.Defining power Nothing, Ability.Defining Nothing toughness]

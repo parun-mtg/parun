@@ -32,46 +32,62 @@
                         "type": "ModifyPowerToughness",
                         "value": {
                           "power": {
+                            "type": "Literal",
+                            "value": -2
+                          },
+                          "toughness": {
+                            "type": "Literal",
+                            "value": -2
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      }
+                    }
+                  },
+                  {
+                    "type": "ModifyTarget",
+                    "value": {
+                      "duration": {
+                        "type": "UntilEndOfTurn"
+                      },
+                      "modification": {
+                        "type": "ModifyPowerToughness",
+                        "value": {
+                          "power": {
                             "type": "Negate",
                             "value": {
-                              "type": "Plus",
+                              "type": "Count",
                               "value": {
-                                "left": {
-                                  "type": "Literal",
-                                  "value": 2
+                                "aggregation": {
+                                  "type": "Members"
                                 },
-                                "right": {
-                                  "type": "Count",
-                                  "value": {
-                                    "aggregation": {
-                                      "type": "Members"
+                                "filter": {
+                                  "type": "And",
+                                  "value": [
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Desert"
                                     },
-                                    "filter": {
-                                      "type": "And",
-                                      "value": [
-                                        {
-                                          "type": "HasSubtype",
-                                          "value": "Desert"
-                                        },
-                                        {
-                                          "type": "HeldBy",
-                                          "value": {
-                                            "holder": "Controller",
-                                            "relation": "You"
-                                          }
-                                        }
-                                      ]
-                                    },
-                                    "scope": {
-                                      "type": "InZone",
+                                    {
+                                      "type": "HeldBy",
                                       "value": {
-                                        "player": {
-                                          "type": "Relative",
-                                          "value": "AnyPlayer"
-                                        },
-                                        "zone": "Battlefield"
+                                        "holder": "Controller",
+                                        "relation": "You"
                                       }
                                     }
+                                  ]
+                                },
+                                "scope": {
+                                  "type": "InZone",
+                                  "value": {
+                                    "player": {
+                                      "type": "Relative",
+                                      "value": "AnyPlayer"
+                                    },
+                                    "zone": "Battlefield"
                                   }
                                 }
                               }
@@ -80,44 +96,35 @@
                           "toughness": {
                             "type": "Negate",
                             "value": {
-                              "type": "Plus",
+                              "type": "Count",
                               "value": {
-                                "left": {
-                                  "type": "Literal",
-                                  "value": 2
+                                "aggregation": {
+                                  "type": "Members"
                                 },
-                                "right": {
-                                  "type": "Count",
-                                  "value": {
-                                    "aggregation": {
-                                      "type": "Members"
+                                "filter": {
+                                  "type": "And",
+                                  "value": [
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Desert"
                                     },
-                                    "filter": {
-                                      "type": "And",
-                                      "value": [
-                                        {
-                                          "type": "HasSubtype",
-                                          "value": "Desert"
-                                        },
-                                        {
-                                          "type": "HeldBy",
-                                          "value": {
-                                            "holder": "Controller",
-                                            "relation": "You"
-                                          }
-                                        }
-                                      ]
-                                    },
-                                    "scope": {
-                                      "type": "InZone",
+                                    {
+                                      "type": "HeldBy",
                                       "value": {
-                                        "player": {
-                                          "type": "Relative",
-                                          "value": "AnyPlayer"
-                                        },
-                                        "zone": "Battlefield"
+                                        "holder": "Controller",
+                                        "relation": "You"
                                       }
                                     }
+                                  ]
+                                },
+                                "scope": {
+                                  "type": "InZone",
+                                  "value": {
+                                    "player": {
+                                      "type": "Relative",
+                                      "value": "AnyPlayer"
+                                    },
+                                    "zone": "Battlefield"
                                   }
                                 }
                               }

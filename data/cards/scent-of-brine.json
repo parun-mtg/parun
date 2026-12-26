@@ -83,8 +83,8 @@
                         "type": "Members"
                       },
                       "filter": {
-                        "type": "IsBound",
-                        "value": "revealed"
+                        "type": "And",
+                        "value": []
                       },
                       "scope": {
                         "type": "OverBound",

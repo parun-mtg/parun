@@ -75,10 +75,6 @@
                 "type": "And",
                 "value": [
                   {
-                    "type": "HasCardType",
-                    "value": "Creature"
-                  },
-                  {
                     "type": "HasSubtype",
                     "value": "Hero"
                   },
@@ -110,17 +106,8 @@
                             "type": "AgainstSlot",
                             "value": {
                               "quantity": {
-                                "type": "Times",
-                                "value": {
-                                  "factor": {
-                                    "type": "Literal",
-                                    "value": 1
-                                  },
-                                  "quantity": {
-                                    "type": "BlockersBeyond",
-                                    "value": 0
-                                  }
-                                }
+                                "type": "BlockersBeyond",
+                                "value": 0
                               },
                               "slot": "thatAttackingCreature"
                             }

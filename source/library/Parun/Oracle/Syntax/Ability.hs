@@ -193,6 +193,7 @@ unqualified :: Grammar Ability
 unqualified =
   Grammar.choice
     [ Grammar.embed Keywords (\a -> case a of Keywords ks -> Just ks; _ -> Nothing) Syntax.Keyword.line,
+      Grammar.embed Keywords (\a -> case a of Keywords ks -> Just ks; _ -> Nothing) (Grammar.before (Reference.self <> " has ") (Grammar.after (Grammar.only Syntax.Keyword.reckoned) ".")),
       -- CR 701.43d.
       Grammar.exactly ("You may exert " <> Reference.self <> " as it attacks.") (Keywords [Keyword.Exert Exert.plain]),
       Grammar.embed Enchant (\a -> case a of Enchant t -> Just t; _ -> Nothing) (Grammar.before "Enchant " Reference.enchantable),

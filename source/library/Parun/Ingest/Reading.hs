@@ -24,6 +24,7 @@ import qualified Parun.Ingest as Ingest
 import qualified Parun.Ingest.Meaning as Meaning
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Reflexive as Reflexive
+import qualified Parun.Oracle.SharedAmount as SharedAmount
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
@@ -32,6 +33,7 @@ import qualified Parun.Oracle.Syntax.Section as Section
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Syntax.Trigger as Trigger
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -45,6 +47,7 @@ import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeMemory as ModeMemory
+import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Toughness as Toughness
@@ -103,7 +106,8 @@ face turned (printed, power, toughness) = do
       beyond = Maybe.mapMaybe Pricing.counted (CastingCosts.costReductions (Face.castingCosts whole))
   Monad.unless (Foldable.all (\slot -> chosen == [slot]) beyond) (refuse "text: a cost for targets the spell does not choose")
   -- A star is what an ability says it is, and nothing else is (CR 208.2a).
-  let starred = (p == Just Quantity.Star, t == Just Quantity.Star)
+  let isStarred = maybe False (Foldable.elem Quantity.Star . SharedAmount.within)
+      starred = (isStarred p, isStarred t)
       defined = Foldable.foldr (\a (x, y) -> case a of Ability.Defining q r -> (x || Maybe.isJust q, y || Maybe.isJust r); _ -> (x, y)) (False, False) abilities
   Monad.unless (starred == defined) (refuse "power/toughness: a star no ability defines, or a number one does")
   Right whole
@@ -201,7 +205,18 @@ number t = case Text.stripPrefix (Text.pack "-") t of
     case n of
       Quantity.Literal k | k > 0 -> Right (Quantity.Literal (negate k))
       _ -> Ingest.literal t
-  Nothing -> if t == Text.pack "*" then Right Quantity.Star else Ingest.literal t
+  Nothing -> case Text.stripSuffix (Text.pack "*") t of
+    Just rest | Text.null rest -> Right Quantity.Star
+    -- "1+*" (An-Havva Constable).
+    Just rest | Just base <- Text.stripSuffix (Text.pack "+") rest -> fmap (\n -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n Quantity.Star))) (Ingest.literal base)
+    _ -> Ingest.literal t
+
+-- | What the star of a printed number is, given what the whole number is.
+star :: Quantity.Quantity -> Quantity.Quantity -> Maybe Quantity.Quantity
+star printed whole = case (printed, whole) of
+  (Quantity.Star, _) -> Just whole
+  (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n Quantity.Star)), Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus m rest))) -> Monad.guard (n == m) *> Just rest
+  _ -> Nothing
 
 -- | What a passage says, if it says one thing. One not read is given with ">>>"
 -- where it stops, @rest@ being what is left of it there.
@@ -261,6 +276,11 @@ add f ability =
         Ability.Defining p t -> do
           -- One ability defining one box is written into both, as
           -- Parun.Codec.Face writes it; the number printed in the other wins.
-          stated <- maybe misplaced Right (Monad.mplus p t)
+          let starring printed whole = Monad.join (star <$> printed <*> whole)
+              misstated = Left (Text.pack "power/toughness: not what an ability says it is")
+              power = starring (fmap Power.unwrap (Face.power f)) p
+              toughness = starring (fmap Toughness.unwrap (Face.toughness f)) t
+          Monad.when (Maybe.isJust p && Maybe.isNothing power || Maybe.isJust t && Maybe.isNothing toughness) misstated
+          stated <- maybe misplaced Right (Monad.mplus power toughness)
           let held = Maybe.fromMaybe (CharacteristicPT.MkCharacteristicPT stated stated) (Face.characteristicPT f)
-          Right f {Face.characteristicPT = Just held {CharacteristicPT.power = Maybe.fromMaybe (CharacteristicPT.power held) p, CharacteristicPT.toughness = Maybe.fromMaybe (CharacteristicPT.toughness held) t}}
+          Right f {Face.characteristicPT = Just held {CharacteristicPT.power = Maybe.fromMaybe (CharacteristicPT.power held) power, CharacteristicPT.toughness = Maybe.fromMaybe (CharacteristicPT.toughness held) toughness}}

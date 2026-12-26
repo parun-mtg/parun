@@ -115,6 +115,7 @@ within s =
    in Scope.empty
         { Scope.lax = Scope.lax s,
           Scope.quoted = True,
+          Scope.title = Scope.title s,
           Scope.permanent = True,
           Scope.kinds = kinds,
           Scope.host = (Monad.guard (attached Subtype.Equipment) *> [Text.pack "equipped creature"]) <> (Monad.guard (attached Subtype.Aura) *> [Text.pack "enchanted creature"]),
@@ -193,7 +194,7 @@ paidFor =
   Reference.noting
     ( \c s ->
         let granter = Cost.granterNamed (Cost.Type.components c)
-         in s
+         in (Cost.removals (Cost.Type.components c) s)
               { Scope.announced = Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Cost.Type.mana c) || Cost.announcing (Cost.Type.components c),
                 Scope.victim = Cost.victims (Cost.Type.components c),
                 Scope.modes = True,

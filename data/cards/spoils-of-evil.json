@@ -56,7 +56,7 @@
                           }
                         }
                       },
-                      "slot": "cards"
+                      "slot": "counted"
                     }
                   },
                   {
@@ -64,7 +64,7 @@
                     "value": {
                       "count": {
                         "type": "InSlot",
-                        "value": "cards"
+                        "value": "counted"
                       },
                       "production": {
                         "type": "OfType",
@@ -83,7 +83,7 @@
                       },
                       "quantity": {
                         "type": "InSlot",
-                        "value": "cards"
+                        "value": "counted"
                       }
                     }
                   }

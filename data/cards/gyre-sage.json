@@ -21,30 +21,9 @@
                         "type": "AddMana",
                         "value": {
                           "count": {
-                            "type": "Count",
+                            "type": "ObjectCounters",
                             "value": {
-                              "aggregation": {
-                                "type": "Total",
-                                "value": {
-                                  "type": "ObjectCounters",
-                                  "value": {
-                                    "type": "PlusOnePlusOne"
-                                  }
-                                }
-                              },
-                              "filter": {
-                                "type": "IsSource"
-                              },
-                              "scope": {
-                                "type": "InZone",
-                                "value": {
-                                  "player": {
-                                    "type": "Relative",
-                                    "value": "AnyPlayer"
-                                  },
-                                  "zone": "Battlefield"
-                                }
-                              }
+                              "type": "PlusOnePlusOne"
                             }
                           },
                           "production": {

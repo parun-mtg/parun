@@ -57,7 +57,7 @@
                           "duration": {
                             "type": "UntilEndOfTurn"
                           },
-                          "each": "dragon",
+                          "each": "creature",
                           "modification": {
                             "type": "ModifyPowerToughness",
                             "value": {
@@ -68,7 +68,7 @@
                                     "type": "Measure",
                                     "value": "Power"
                                   },
-                                  "slot": "dragon"
+                                  "slot": "creature"
                                 }
                               },
                               "toughness": {

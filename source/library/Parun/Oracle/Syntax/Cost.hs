@@ -271,6 +271,20 @@ announcing =
         _ -> False
    in Foldable.any announces
 
+-- | What the words after a cost may ask the number of: "each storage counter
+-- removed this way".
+removals :: [Component] -> Scope.Scope -> Scope.Scope
+removals cs s =
+  let slot = Quantity.InSlot Target.removedCountersSlot
+      variable r = CountersFromPermanents.count r == ObjectCount.Every || CountersFromPermanents.spread r == CounterSpread.FromAmongAtLeast
+      noted c after = case c of
+        CostComponent.RemoveCounters r
+          | WhichCounters.OfKind kind <- CountersFromPermanents.kind r,
+            variable r ->
+              let word = Text.unpack (counterWord kind) in Scope.tallying True (word <> " counter removed", word <> " counters removed") slot after
+        _ -> after
+   in Foldable.foldr noted s cs
+
 -- | What the one permanent these sacrifice may be called afterward: "the
 -- sacrificed creature" (CR 608.2h).
 victims :: [Component] -> [Text.Text]
@@ -457,6 +471,13 @@ component =
                   _ -> Nothing
               )
               (Grammar.before "Remove " (Grammar.choice [Grammar.after (counted_ named) (" from " <> Reference.self), Grammar.admitting (\s _ -> Scope.antecedent s == [Target.selfSlot]) (Grammar.after (counted_ named) " from it")]))
+      -- "Remove any number of storage counters from ~", "remove all +1/+1 counters
+      -- from ~".
+      emptying (kind, (held, spread)) = CostComponent.RemoveCounters CountersFromPermanents.MkCountersFromPermanents {CountersFromPermanents.count = held, CountersFromPermanents.kind = WhichCounters.OfKind kind, CountersFromPermanents.whichPermanent = Filter.IsSource, CountersFromPermanents.spread = spread, CountersFromPermanents.partner = Nothing}
+      emptied c = case c of
+        CostComponent.RemoveCounters r | WhichCounters.OfKind kind <- CountersFromPermanents.kind r -> Just (kind, (CountersFromPermanents.count r, CountersFromPermanents.spread r))
+        _ -> Nothing
+      many_ = Grammar.choice [Grammar.exactly "any number of " (ObjectCount.Exactly (CostAmount.Fixed 0), CounterSpread.FromAmongAtLeast), Grammar.exactly "one or more " (ObjectCount.Exactly (CostAmount.Fixed 1), CounterSpread.FromAmongAtLeast), Grammar.exactly "all " (ObjectCount.Every, CounterSpread.FromAmong)]
       granted slot = CostComponent.Sacrifice Sacrifice.MkSacrifice {Sacrifice.count = ObjectCount.Exactly (CostAmount.Fixed 1), Sacrifice.whichPermanents = Filter.IsBound slot, Sacrifice.differentIn = Set.empty}
       -- Braid of Fire's cumulative upkeep.
       types = ManaType.Colorless : fmap ManaType.Colored [minBound .. maxBound :: Color.Color]
@@ -471,6 +492,7 @@ component =
             Grammar.exactly "Put a card from your hand on top of your library" topping,
             Grammar.exactly "{Q}" CostComponent.UntapThis,
             Grammar.exactly ("Sacrifice " <> Reference.self) CostComponent.SacrificeThis,
+            Grammar.embed emptying emptied (Grammar.before "Remove " (Grammar.partial (\(n, kind) -> Just (kind, n)) (\(kind, n) -> Just (n, kind)) (Grammar.both many_ (Grammar.after counterKind (" counters from " <> Reference.self))))),
             Grammar.before "Sacrifice " (Grammar.embed granted (\c -> case c of CostComponent.Sacrifice s | Filter.IsBound slot <- Sacrifice.whichPermanents s -> Just slot; _ -> Nothing) Reference.granting),
             Grammar.before "Unattach " (Grammar.embed (CostComponent.Unattach . Filter.IsBound) (\c -> case c of CostComponent.Unattach (Filter.IsBound slot) -> Just slot; _ -> Nothing) Reference.granting),
             Grammar.embed CostComponent.PayLife (\c -> case c of CostComponent.PayLife a -> Just a; _ -> Nothing) (Grammar.before "Pay " (Grammar.after amount " life")),

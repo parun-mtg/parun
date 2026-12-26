@@ -42,6 +42,8 @@ import qualified Parun.Types.AloneUnless as AloneUnless
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AsCopy as AsCopy
+import qualified Parun.Types.AttackCost as AttackCost
+import qualified Parun.Types.AttackCostScope as AttackCostScope
 import qualified Parun.Types.AttackLimitScope as AttackLimitScope
 import qualified Parun.Types.AttackLimitUnless as AttackLimitUnless
 import qualified Parun.Types.AttackRequirement as AttackRequirement
@@ -65,6 +67,7 @@ import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorlessOption as ColorlessOption
+import qualified Parun.Types.CombatDamageAmount as CombatDamageAmount
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.CompanyCount as CompanyCount
 import qualified Parun.Types.Compares as Compares
@@ -73,6 +76,7 @@ import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.CopyRecipient as CopyRecipient
+import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryPrice as EntryPrice
@@ -86,8 +90,10 @@ import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LandAllowance as LandAllowance
 import qualified Parun.Types.LimitUnless as LimitUnless
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSpent as ManaSpent
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modification as Modification
@@ -96,6 +102,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
+import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.PermissionPool as PermissionPool
 import qualified Parun.Types.PermissionVerb as PermissionVerb
@@ -172,7 +179,8 @@ without s face =
         waived <- less (RuleAbilities.rulePermissions said) (RuleAbilities.rulePermissions whole)
         untaps <- less (RuleAbilities.untapRestrictions said) (RuleAbilities.untapRestrictions whole)
         barred <- less (RuleAbilities.activationProhibitions said) (RuleAbilities.activationProhibitions whole)
-        Just (Face.withRuleAbilities whole {RuleAbilities.combatRestrictions = combat, RuleAbilities.attackRequirements = attacks, RuleAbilities.blockRequirements = blocks, RuleAbilities.blockPermissions = more, RuleAbilities.rulePermissions = waived, RuleAbilities.untapRestrictions = untaps, RuleAbilities.activationProhibitions = barred} face {Face.staticAbilities = statics'})
+        taxes <- less (RuleAbilities.attackCosts said) (RuleAbilities.attackCosts whole)
+        Just (Face.withRuleAbilities whole {RuleAbilities.attackCosts = taxes, RuleAbilities.combatRestrictions = combat, RuleAbilities.attackRequirements = attacks, RuleAbilities.blockRequirements = blocks, RuleAbilities.blockPermissions = more, RuleAbilities.rulePermissions = waived, RuleAbilities.untapRestrictions = untaps, RuleAbilities.activationProhibitions = barred} face {Face.staticAbilities = statics'})
 
 -- | A rule on attacking, blocking or untapping, before the permanents it binds
 -- (CR 508.1c, CR 508.1d, CR 509.1b, CR 509.1c, CR 502.3).
@@ -402,13 +410,19 @@ statics quotation =
             gated (swapped (Grammar.both opening plain)),
             gated (Grammar.both plain closing)
           ]
+      -- "Enchanted creature gets +X/+X, where X is the number of cards in your
+      -- hand."
+      -- In a quotation, whose wordings multiply with those of what is around
+      -- it, only what has no other.
+      stated = defined {Grammar.render = \scope a -> let plainly = Grammar.render whole scope a in if Scope.quoted scope && Foldable.any (Maybe.isNothing . Scope.defined . snd) plainly then plainly else Grammar.render defined scope a}
+      defined = Count.defining (const id) (const Nothing) whole
       sentence =
         Grammar.MkGrammar
-          { Grammar.opens = Grammar.opens whole,
-            Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) whole),
-            Grammar.render = \scope s -> Foldable.concatMap (Grammar.render whole scope) (filter ((== Just s) . make) (matches s))
+          { Grammar.opens = Grammar.opens stated,
+            Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) stated),
+            Grammar.render = \scope s -> Foldable.concatMap (Grammar.render stated scope) (filter ((== Just s) . make) (matches s))
           }
-   in Grammar.choice [sentence, chained quotation, animated quotation, elective, everywhere quotation, inert, capped]
+   in Grammar.choice [sentence, chained quotation, animated quotation, elective, everywhere quotation, inert, capped, taxed]
 
 -- | A gate before what it is of: "during your turn, ".
 opening :: Grammar Gate
@@ -504,6 +518,31 @@ capped =
           said (attacking (Just (AttackLimitScope.Players yourself))) " can attack you each combat",
           said blocking " can block each combat"
         ]
+
+-- | "Creatures can't attack you unless their controller pays {2} for each creature
+-- they control that's attacking you" (CR 508.1h).
+taxed :: Grammar Statics
+taxed =
+  let make (gate, ((who, kinds), price)) = do
+        while_ <- traverse holding gate
+        Just mempty {rules = mempty {RuleAbilities.attackCosts = [AttackCost.MkAttackCost {AttackCost.subject = who, AttackCost.perAttacker = price, AttackCost.scope = AttackCostScope.Protecting kinds, AttackCost.while = while_}]}}
+      match s = case RuleAbilities.attackCosts (rules s) of
+        [c] | AttackCostScope.Protecting kinds <- AttackCost.scope c -> Just (fmap While (AttackCost.while c), ((AttackCost.subject c, kinds), AttackCost.perAttacker c))
+        _ -> Nothing
+      you = Set.singleton AttackTargetKind.OfPlayer
+      walkers = Set.fromList [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker]
+      among = Grammar.choice [Grammar.exactly " can't attack you" you, Grammar.exactly " can't attack you or planeswalkers you control" walkers, Grammar.exactly " can't attack planeswalkers you control" (Set.singleton AttackTargetKind.OfPlaneswalker)]
+      attacking = Grammar.choice (fmap Grammar.word [" for each creature they control that's attacking you", " for each of those creatures", " for each creature they control that's attacking a planeswalker you control"])
+      fixed m = PerCreature.Fixed Cost.Type.MkCost {Cost.Type.mana = Just m, Cost.Type.components = []}
+      paid :: Grammar PerCreature.PerCreature
+      paid =
+        Grammar.choice
+          [ Grammar.embed (\(m, ()) -> fixed m) (\p -> case p of PerCreature.Fixed c -> fmap (\m -> (m, ())) (Cost.Type.mana c); _ -> Nothing) (Grammar.both (Grammar.admitting (const (Foldable.notElem ManaSymbol.Variable . ManaCost.unwrap)) Syntax.Cost.mana) attacking),
+            Grammar.embed (\((), q) -> PerCreature.Counted q) (\p -> case p of PerCreature.Counted q -> Just ((), q); _ -> Nothing) (Grammar.both (Grammar.before "{X}" attacking) (Grammar.before ", where X is " Count.amount))
+          ]
+      gated :: Grammar (Maybe Gate)
+      gated = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id opening]
+   in Grammar.mentioning " their controller pays " $ Grammar.partial make (\s -> Monad.mfilter ((== Just s) . make) (match s)) (Grammar.both gated (Grammar.both (Grammar.both (subject Oracle.Filter.Plural) among) (Grammar.before " unless their controller pays " paid)))
 
 -- | "~ gets +0/+2 as long as you control a Plains, has flying as long as you
 -- control an Island, and ...": several abilities, each while its own condition
@@ -677,49 +716,30 @@ part quotation number =
       resized :: Grammar Modification
       resized =
         Grammar.embed
-          (\(p, t) -> Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t))
-          (\m -> case m of Modification.ModifyPowerToughness c -> Just (ModifyPowerToughness.power c, ModifyPowerToughness.toughness c); _ -> Nothing)
+          (\(p, t) -> Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (bounded p) (bounded t)))
+          (\m -> case m of Modification.ModifyPowerToughness c -> Just (unbounded (ModifyPowerToughness.power c), unbounded (ModifyPowerToughness.toughness c)); _ -> Nothing)
           Number.change
+      bounded = Count.nonNegative . located
+      unbounded q = case q of
+        Quantity.Arithmetic (Arithmetic.Negate n) -> Quantity.Arithmetic (Arithmetic.Negate (unbounded n))
+        Quantity.Arithmetic (Arithmetic.NonNegative n) -> unlocated n
+        _ -> unlocated q
       -- "Gets +1/+0 for each artifact you control".
       scaled :: Grammar Modification
       scaled =
         Grammar.partial
-          (\((p, t), q) -> sized <$> each (located q) p <*> each (located q) t)
-          ( \m -> case m of
-              Modification.ModifyPowerToughness c -> do
-                q <- Maybe.listToMaybe (Maybe.mapMaybe counted [ModifyPowerToughness.power c, ModifyPowerToughness.toughness c])
-                p <- once q (ModifyPowerToughness.power c)
-                t <- once q (ModifyPowerToughness.toughness c)
-                Just ((p, t), unlocated q)
-              _ -> Nothing
-          )
+          (fmap (uncurry sized) . Count.resized located)
+          (\m -> case m of Modification.ModifyPowerToughness c -> fmap (fmap unlocated) (Count.unresized (ModifyPowerToughness.power c, ModifyPowerToughness.toughness c)); _ -> Nothing)
           (Grammar.both Number.change (Grammar.before " for each " (Count.counting Oracle.Filter.Singular)))
       -- The source's counters, whatever else gets this for them.
       located q = case q of
+        Quantity.Arithmetic (Arithmetic.Negate n) -> Quantity.Arithmetic (Arithmetic.Negate (located n))
         Quantity.ObjectCounters _ -> Quantity.Count (Count.members Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer) Filter.IsSource) {Count.Type.aggregation = Aggregation.Total q}
         _ -> q
       unlocated q = case q of
         Quantity.Count c | Aggregation.Total n <- Count.Type.aggregation c, located n == q -> n
         _ -> q
       sized p t = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t)
-      negated = Quantity.Arithmetic . Arithmetic.Negate
-      each q n = case n of
-        Quantity.Literal 0 -> Just n
-        Quantity.Literal 1 -> Just q
-        Quantity.Literal k
-          | k > 1 -> Just (Count.times k q)
-          | otherwise -> fmap negated (each q (Quantity.Literal (negate k)))
-        _ -> Nothing
-      counted n = case n of
-        Quantity.Literal _ -> Nothing
-        Quantity.Arithmetic (Arithmetic.Negate m) -> counted m
-        Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal _) q)) -> Just q
-        _ -> Just n
-      once q n = case n of
-        Quantity.Literal 0 -> Just n
-        Quantity.Arithmetic (Arithmetic.Negate m) -> once q m >>= \k -> case k of Quantity.Literal i | i > 0 -> Just (Quantity.Literal (negate i)); _ -> Nothing
-        Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes k m)) | m == q -> Just k
-        _ -> Monad.guard (n == q) *> Just (Quantity.Literal 1)
       -- CR 702.122a, CR 702.171a: "crews Vehicles as though its power were 2
       -- greater".
       tapped :: Grammar Modification
@@ -746,6 +766,7 @@ part quotation number =
           Grammar.exactly "can't attack or block alone" [Right CantAttackAlone, Right CantBlockAlone],
           Grammar.exactly (attacks <> " or " <> blocks <> " each combat if able") [Right MustAttack, Right MustBlock],
           Grammar.only (rule (Grammar.embed CantActivate (\r -> case r of CantActivate k -> Just k; _ -> Nothing) (Grammar.before (whose <> " activated abilities can't be activated") exempting))),
+          Grammar.only (change (sturdy number)),
           stated "can't attack" CantAttack,
           stated "can't block" CantBlock,
           stated "can't attack you" (CantAttackYou (Set.singleton AttackTargetKind.OfPlayer)),
@@ -769,6 +790,15 @@ part quotation number =
           stated ("can block creatures with shadow as though " <> it <> " had shadow") (Waived (RuleWaiver.ShadowEvasion BlockRole.Blocker)),
           Grammar.only (rule (Grammar.before (stays <> " untap during ") (Grammar.choice [Grammar.exactly "your untap step" (StaysTapped Yours), Grammar.exactly their (StaysTapped Controllers)])))
         ]
+
+-- | "Assigns combat damage equal to its toughness rather than its power" (CR
+-- 510.1a).
+sturdy :: Oracle.Filter.Number -> Grammar Modification
+sturdy number =
+  let words_ = case number of
+        Oracle.Filter.Singular -> "assigns combat damage equal to its toughness rather than its power"
+        Oracle.Filter.Plural -> "assign combat damage equal to their toughness rather than their power"
+   in Grammar.exactly words_ (Modification.AssignCombatDamage CombatDamageAmount.EqualToToughness)
 
 -- | "The chosen color", "the chosen type in addition to its other types": what
 -- the source chose as it entered (CR 105.3, CR 205.1b).

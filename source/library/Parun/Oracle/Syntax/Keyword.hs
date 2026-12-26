@@ -16,16 +16,19 @@ import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Keyword as Keyword
 import qualified Parun.Oracle.Syntax.Cost as Cost
+import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Cost as Cost.Type
+import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Craft as Craft
 import qualified Parun.Types.Cycling as Cycling
 import qualified Parun.Types.Devour as Devour
@@ -36,6 +39,8 @@ import qualified Parun.Types.EquipTarget as EquipTarget
 import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordCount as KeywordCount
+import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Measure as Measure
@@ -43,6 +48,7 @@ import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Prototype as Prototype
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Splice as Splice
 import qualified Parun.Types.Suspend as Suspend
 import qualified Parun.Types.SuspendCounters as SuspendCounters
@@ -51,7 +57,7 @@ type Grammar = Reference.Grammar
 
 -- | One line's keywords, in the order printed, which means nothing.
 line :: Grammar [Keyword.Type.Keyword]
-line = Grammar.chunked (Grammar.choice [Grammar.word ", ", Grammar.word "; "]) (Grammar.choice [protections, alone])
+line = Grammar.chunked (Grammar.choice [Grammar.word ", ", Grammar.word "; "]) (Grammar.choice [protections, alone, Grammar.only reckoned])
 
 -- | A list of one.
 alone :: Grammar [Keyword.Type.Keyword]
@@ -84,6 +90,26 @@ keyword :: Grammar Keyword.Type.Keyword
 keyword =
   let every = Grammar.choice ([bare, chosenWalk, equipping, reconfiguring, equippingOnly, typecycling, splicing, emerging, devouring, crafting, championing, offering, suspending, prototyping, backing] <> qualified <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords <> fmap numberedCosted Keyword.numberedCostedKeywords)
    in every {Grammar.render = \s k -> fmap (\t -> (Text.toLower t, s)) (Keyword.printed (Text.pack Reference.self) k)}
+
+-- | A keyword whose number the words after it say: "mobilize X, where X is the
+-- number of creature cards in your graveyard" (CR 107.3i).
+reckoned :: Grammar Keyword.Type.Keyword
+reckoned =
+  let make q = case q of
+        Quantity.Measure Measure.Power -> Just KeywordCount.Power
+        Quantity.Count c | Count.Type.aggregation c == Aggregation.Members -> Just (KeywordCount.Tally KeywordTally.MkKeywordTally {KeywordTally.scope = Count.Type.scope c, KeywordTally.filter = Count.Type.filter c})
+        _ -> Nothing
+      match n = case n of
+        KeywordCount.Power -> Just (Quantity.Measure Measure.Power)
+        KeywordCount.Tally c -> Just (Quantity.Count Count.Type.MkCount {Count.Type.scope = KeywordTally.scope c, Count.Type.filter = KeywordTally.filter c, Count.Type.aggregation = Aggregation.Members})
+        _ -> Nothing
+      said literal wrap unwrap = Grammar.partial (fmap wrap . make) (unwrap Monad.>=> match) (Grammar.before (literal <> " X, where X is ") Count.amount)
+   in Grammar.choice
+        [ said "bushido" Keyword.Type.Bushido (\k -> case k of Keyword.Type.Bushido n -> Just n; _ -> Nothing),
+          said "firebending" Keyword.Type.Firebending (\k -> case k of Keyword.Type.Firebending n -> Just n; _ -> Nothing),
+          said "mobilize" Keyword.Type.Mobilize (\k -> case k of Keyword.Type.Mobilize n -> Just n; _ -> Nothing),
+          said "soulshift" Keyword.Type.Soulshift (\k -> case k of Keyword.Type.Soulshift n -> Just n; _ -> Nothing)
+        ]
 
 -- | A keyword with nothing after its name but words of its own: "gift a card".
 bare :: Grammar Keyword.Type.Keyword

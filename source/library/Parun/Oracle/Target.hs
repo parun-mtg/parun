@@ -168,6 +168,11 @@ grantingSlot = SlotName.MkSlotName (Text.pack "thatGrantingPermanent")
 thatMuchSlot :: SlotName.SlotName
 thatMuchSlot = SlotName.MkSlotName (Text.pack "thatMuch")
 
+-- | The slot the engine binds how many counters a cost removed to, where the
+-- cost is any number of them or all (CR 602.2b).
+removedCountersSlot :: SlotName.SlotName
+removedCountersSlot = SlotName.MkSlotName (Text.pack "thatManyCountersRemoved")
+
 -- | The slot naming what the source was attached to as its ability triggered
 -- ("that creature" after "enchanted creature's controller").
 hostSlot :: SlotName.SlotName

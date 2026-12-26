@@ -48,6 +48,7 @@ import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Activator as Activator
+import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
@@ -80,6 +81,7 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
@@ -420,7 +422,7 @@ describedBy heard named =
       context = (contextOf self host) {Target.types = Set.toList (TypeLine.types (Face.typeLine face))}
       -- A printed loyalty (CR 306.5a), defense (CR 310.4a) or vanguard modifier
       -- (CR 313.6, CR 313.7) is no Oracle text, as power is not.
-      rest = face {Face.loyalty = Nothing, Face.defense = Nothing, Face.canBeYourCommander = False, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.blockRequirements = [], Face.blockPermissions = [], Face.rulePermissions = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.castingRestrictions = [], Face.castingCosts = (Face.castingCosts face) {CastingCosts.costReductions = [], CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = []}}
+      rest = face {Face.loyalty = Nothing, Face.defense = Nothing, Face.canBeYourCommander = False, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackCosts = [], Face.attackRequirements = [], Face.blockRequirements = [], Face.blockPermissions = [], Face.rulePermissions = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.castingRestrictions = [], Face.castingCosts = (Face.castingCosts face) {CastingCosts.costReductions = [], CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = []}}
       unread = rest /= Face.Oracle.bare (Face.name face) (Face.oracleText face) (Face.manaCost face) (Face.colorIndicator face) (Face.typeLine face) (Face.power face) (Face.toughness face) Map.empty
       -- Free for fathomless descent on a spell: printed (Terror Tide).
       spell = Monad.guard (Face.spell face /= Face.defaultSpell) *> [spellText]
@@ -477,7 +479,11 @@ describedBy heard named =
       attached = attachedWord face
       -- What the numbers printed as stars are, said at once or each by itself.
       starred pt =
-        let star measure q = Monad.guard (measure == Just Quantity.Star) *> Just q
+        let star measure q = case measure of
+              Just Quantity.Star -> Just q
+              -- "1+*" is one more than the star (An-Havva Constable).
+              Just (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n Quantity.Star))) -> Just (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n q)))
+              _ -> Nothing
             p = star (fmap Power.unwrap (Face.power face)) (CharacteristicPT.power pt)
             t = star (fmap Toughness.unwrap (Face.toughness face)) (CharacteristicPT.toughness pt)
             apart = do
@@ -544,6 +550,9 @@ describedBy heard named =
         (ts, others) | Map.lookup exert (Face.keywords face) == Just (List.genericLength ts) -> (ts, others)
         _ -> ([], Face.triggeredAbilities face)
       keywords = Map.delete exert (Face.keywords face)
+      -- Those only the grammar words: "bushido X, where X is ...".
+      beyond = Foldable.concatMap (\(k, n) -> List.genericReplicate n k) (Map.toAscList (Map.withoutKeys keywords (Map.keysSet spelled)))
+      spelled = Map.filterWithKey (\k _ -> not (Foldable.all Foldable.null (Keyword.abilities self (Map.singleton k 1))) || Foldable.null (worded (Ability.Keywords [k]))) keywords
       -- The option alone, where nothing says "when you do" of it.
       unlinked = Monad.guard (Foldable.null linked && Map.member exert (Face.keywords face)) *> [exert]
       exerting t = do
@@ -559,7 +568,8 @@ describedBy heard named =
               d {wordings = ListUtils.nubOrd (wordings d >>= \w -> [w, Text.replace self short w])}
         _ -> d
    in fmap briefly $
-        grouped Keyword keywords (Keyword.abilities self keywords)
+        grouped Keyword spelled (Keyword.abilities self spelled)
+          <> each Keyword (worded . Ability.Keywords . pure) beyond
           <> each Keyword (filter (Text.isPrefixOf (Text.pack "You may ")) . worded . Ability.Keywords . pure) unlinked
           <> each Enchant (worded . Ability.Enchant) (Face.enchant face)
           <> each DefiningPowerToughness (also (headed . Continuous.defining context (Face.power face) (Face.toughness face)) starred) (Maybe.maybeToList (Face.characteristicPT face))
@@ -572,6 +582,7 @@ describedBy heard named =
           <> each Static (headed . costing) (CastingCosts.costReductions (Face.castingCosts face))
           <> entries
           <> grouped CombatRestriction combat (Continuous.combatRestrictions context attached (Face.enchant face) combat)
+          <> rows CombatRestriction Face.attackCosts (\c -> mempty {RuleAbilities.attackCosts = [c]})
           <> rows CombatRestriction Face.attackRequirements (\r -> mempty {RuleAbilities.attackRequirements = [r]})
           <> rows CombatRestriction Face.blockRequirements (\r -> mempty {RuleAbilities.blockRequirements = [r]})
           <> rows CombatRestriction Face.blockPermissions (\r -> mempty {RuleAbilities.blockPermissions = [r]})
