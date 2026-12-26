@@ -365,12 +365,12 @@ stillA number =
   let one t = case number of
         Oracle.Filter.Singular -> let word = Oracle.Filter.cardType number t in Prose.article word <> Text.pack " " <> word
         Oracle.Filter.Plural -> Oracle.Filter.cardType number t
-      -- Only what it is known to be is written.
+      -- Only what it is known to be is written, but of a text wanted.
       known s k = case k of
         Still t -> Set.member (Filter.HasCardType t) (Scope.bearer s)
         _ -> False
       every = Grammar.embed Still (\k -> case k of Still t -> Just t; _ -> Nothing) (Grammar.spelled (fmap (\t -> (one t, t)) [CardType.Land, CardType.Planeswalker, CardType.Artifact, CardType.Enchantment, CardType.Creature]))
-   in every {Grammar.render = \s k -> Monad.guard (known s k) *> Grammar.render every s k}
+   in every {Grammar.render = \s k -> Monad.guard (known s k || Maybe.isJust (Scope.wanted s)) *> Grammar.render every s k}
 
 -- | "It's still a land." after what a sentence says it becomes, as part of that
 -- (CR 205.1b): nothing where there is no such sentence.
