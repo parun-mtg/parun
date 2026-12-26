@@ -2862,6 +2862,7 @@ library
     Parun.Oracle.Syntax.Condition
     Parun.Oracle.Syntax.Cost
     Parun.Oracle.Syntax.Count
+    Parun.Oracle.Syntax.Damage
     Parun.Oracle.Syntax.Effect
     Parun.Oracle.Syntax.Grammar
     Parun.Oracle.Syntax.Hand
@@ -2869,9 +2870,11 @@ library
     Parun.Oracle.Syntax.Noun
     Parun.Oracle.Syntax.Number
     Parun.Oracle.Syntax.Pile
+    Parun.Oracle.Syntax.Prevention
     Parun.Oracle.Syntax.Pricing
     Parun.Oracle.Syntax.Quotation
     Parun.Oracle.Syntax.Reference
+    Parun.Oracle.Syntax.Replacement
     Parun.Oracle.Syntax.Scope
     Parun.Oracle.Syntax.Section
     Parun.Oracle.Syntax.Static

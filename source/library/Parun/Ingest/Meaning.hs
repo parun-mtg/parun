@@ -44,6 +44,7 @@ import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StaticAbility as StaticAbility
 
@@ -76,6 +77,8 @@ keyword = written . canonical . Codec.encode Codec.Keyword.codec
 said :: Ability.Ability -> Value.Value
 said a =
   let granted = Codec.GrantedAbility.codec Codec.Card.codec
+      -- The name another ability calls it by is no part of what it says.
+      replacement r = Codec.encode (Codec.PrintedReplacement.codec Codec.Card.codec granted (Codec.Effect.codec Codec.Card.codec granted)) r {PrintedReplacement.name = Nothing}
    in canonical . slotted . targeted $ case a of
         Ability.Keywords ks -> Value.array (List.sortOn written (fmap (Codec.encode Codec.Keyword.codec) ks))
         Ability.Enchant slot -> Codec.encode Codec.TargetSlot.codec slot
@@ -83,7 +86,8 @@ said a =
         Ability.Activated x -> Codec.encode (Codec.ActivatedAbility.codec Codec.Card.codec granted) x
         Ability.Triggered x -> Codec.encode (Codec.TriggeredAbility.codec Codec.Card.codec granted) x
         Ability.Static x -> Value.string (show (partsOf x))
-        Ability.Entering x -> Codec.encode (Codec.PrintedReplacement.codec Codec.Card.codec granted (Codec.Effect.codec Codec.Card.codec granted)) x
+        Ability.Entering x -> replacement x
+        Ability.Replacing xs -> Value.array (fmap replacement xs)
         Ability.Defining p t -> Value.array (fmap (maybe (Value.string "") (Codec.encode Codec.Quantity.codec)) [p, t])
         Ability.Rule x -> Codec.encode Codec.PlayerStaticAbility.codec x
         -- The options of a choice are in no order that means anything.
@@ -231,7 +235,7 @@ settled ps =
               -- A filter over permanents looks at the battlefield anyway (CR 109.2).
               placed = filter (/= tagged "IsInZone" (Value.string "Battlefield")) flat
               -- Only a creature attacks or blocks (CR 508.1a, CR 509.1a).
-              asked = if Foldable.any (\v -> Foldable.elem v [tag "IsAttacking", tag "IsBlocking"]) placed then List.delete creature placed else placed
+              asked = if Foldable.any (\v -> Foldable.elem v [tag "IsAttacking", tag "IsBlocking"] || tagOf v == Just "HasBlockStatus") placed then List.delete creature placed else placed
               -- What an Equipment or an Aura on a creature or a planeswalker is
               -- attached to.
               -- "~ or another": what else is asked is so of the source.

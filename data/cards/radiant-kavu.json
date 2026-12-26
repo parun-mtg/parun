@@ -48,21 +48,39 @@
                                   "type": "And",
                                   "value": [
                                     {
-                                      "type": "HasCardType",
-                                      "value": "Creature"
-                                    },
-                                    {
                                       "type": "Or",
                                       "value": [
                                         {
-                                          "type": "HasColor",
-                                          "value": "Blue"
+                                          "type": "And",
+                                          "value": [
+                                            {
+                                              "type": "HasColor",
+                                              "value": "Blue"
+                                            },
+                                            {
+                                              "type": "HasCardType",
+                                              "value": "Creature"
+                                            }
+                                          ]
                                         },
                                         {
-                                          "type": "HasColor",
-                                          "value": "Black"
+                                          "type": "And",
+                                          "value": [
+                                            {
+                                              "type": "HasColor",
+                                              "value": "Black"
+                                            },
+                                            {
+                                              "type": "HasCardType",
+                                              "value": "Creature"
+                                            }
+                                          ]
                                         }
                                       ]
+                                    },
+                                    {
+                                      "type": "IsInZone",
+                                      "value": "Battlefield"
                                     }
                                   ]
                                 },
