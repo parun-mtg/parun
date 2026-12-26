@@ -1317,13 +1317,26 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         shown :: Prompt.Prompt r -> Html.Html Question.Web.Event
         shown prompt = Question.Web.view Wording.unnamed (requestFor gs prompt) Question.Web.blank
         button label = Maybe.isJust . Html.labelled (Text.pack "button") (Text.pack label)
-        modifiers = shown (Prompt.ChooseRollModifier alice S.alice ((Just w1, Just (0, 2)) :| [(Just w2, Just (1, 2)), (Nothing, Nothing)]))
+        modifiers = shown (Prompt.ChooseRollModifier alice S.alice ((Just w1, Just (0, ThrowResult.DieCameUp 2)) :| [(Just w2, Just (1, ThrowResult.DieCameUp 2)), (Nothing, Nothing)]))
     Spec.assertBool s (button "Your Wall of Fortune 0/4: die 1, showing 2" modifiers) "the first die"
     Spec.assertBool s (button "Your Wall of Fortune 0/4: die 2, showing 2" modifiers) "the second die, showing the same number"
     Spec.assertBool s (button "A rule: the whole roll" modifiers) "the whole roll"
     let rethrow = shown (Prompt.Rethrow alice S.alice (fmap ((,) Nothing) (ThrowResult.DieCameUp 2 :| [ThrowResult.DieCameUp 3])) 1 Nothing)
     Spec.assertBool s (Text.isInfixOf (Text.pack "Reroll die 2 of 2, showing 3? The roll: 2, 3.") (Html.content rethrow)) "a reroll names its die and the roll"
     Spec.assertBool s (button "Reroll" rethrow && button "Keep it" rethrow) "a reroll is a yes or no"
+    let chaos = ThrowResult.PlanarDieCameUp PlanarDieFace.Chaos
+        blank = ThrowResult.PlanarDieCameUp PlanarDieFace.Blank
+        drawn = Html.spoken . Html.element (Text.pack "p") [] . Web.Mana.rich . Text.pack
+        planarReroll landed = Prompt.Rethrow alice S.alice ((Nothing, landed) :| []) 0 Nothing
+        named :: Prompt.Prompt r -> String -> Bool
+        named prompt label = Maybe.isJust (Html.search (\node -> Html.spoken node == drawn label) (shown prompt))
+    Spec.assertBool s (named (planarReroll chaos) "Reroll the die showing {CHAOS}?") "CR 901.3a a reroll names the planar die's face"
+    Spec.assertBool s (drawn "{CHAOS}" /= drawn "{PW}" && not (Text.null (drawn "{CHAOS}"))) "each symbol is read by its own name"
+    Spec.assertBool s (named (planarReroll blank) "Reroll the die showing a blank?") "CR 901.3a and a blank one"
+    Spec.assertBool s (named (Prompt.ChooseRollModifier alice S.alice ((Just w1, Just (0, chaos)) :| [(Nothing, Nothing)])) "Your Wall of Fortune 0/4: die 1, showing {CHAOS}") "CR 901.3a a modifier names the planar die's face"
+    Spec.assertBool s (named (Prompt.RerollDice alice S.alice (chaos :| []) Nothing) "The die showing {CHAOS}") "CR 901.3a a reroll of several names the planar die's face"
+    Spec.assertBool s (named (Prompt.RerollDice alice S.alice (ThrowResult.DieCameUp 5 :| [ThrowResult.DieCameUp 2]) Nothing) "The die showing 5") "CR 706.2b a reroll of several names each die by its result"
+    Spec.assertBool s (named (Prompt.AdjustDieRoll alice S.alice (Left PlanarDieFace.Chaos :| []) 1 Nothing) "Decrease the die showing {CHAOS} by 1") "CR 901.3a an adjustment names the planar die's face"
     let reflip = shown (Prompt.Rethrow alice S.alice (fmap ((,) Nothing) (ThrowResult.CoinCameUp CoinFace.Tails :| [ThrowResult.CoinCameUp CoinFace.Heads])) 1 Nothing)
     Spec.assertBool s (Text.isInfixOf (Text.pack "Reflip coin 2 of 2, showing heads? The coins: tails, heads.") (Html.content reflip)) "a reflip names its coin and every coin of its unit"
     Spec.assertBool s (button "Reflip" reflip && button "Keep it" reflip) "a reflip is a yes or no"
@@ -1338,8 +1351,9 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf (Text.pack "The coins: tails (your Wall of Fortune 0/4), heads (Player 2).") (Html.content reflipFor)) "CR 608.2d a reflip's coins beside whom each is for"
     Spec.assertBool s (Text.isInfixOf (Text.pack "For Player 2.") (Html.content reflipFor)) "CR 608.2d whom the coin offered is for"
     let thrownBeside = gs {GameState.scratch = (GameState.scratch gs) {Scratch.thrownBeside = Seq.singleton (ThrownBeside.MkThrownBeside S.bob [(Nothing, ThrowResult.DieCameUp 10)])}}
-        shift = Question.Web.view Wording.unnamed (requestFor thrownBeside (Prompt.AdjustDieRoll alice S.alice (10 :| []) 1 Nothing)) Question.Web.blank
+        shift = Question.Web.view Wording.unnamed (requestFor thrownBeside (Prompt.AdjustDieRoll alice S.alice (Right 10 :| []) 1 Nothing)) Question.Web.blank
     Spec.assertBool s (Text.isInfixOf (Text.pack "Thrown at the same time by Player 2: 10.") (Html.content shift)) "CR 608.2f a result is adjusted beside another player's"
+    Spec.assertBool s (button "Increase the die showing 10 by 1" shift && button "None" shift) "CR 706.2b an adjustment names its die, or none"
     let results = shown (Prompt.ChooseDieResult alice S.alice Nothing False ((5, S.bob, [], []) :| [(5, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult 6 S.alice 3], [])]))
     Spec.assertBool s (button "5 (thrown by Player 2)" results) "a result another player threw"
     Spec.assertBool s (button "5 (you rolled 3)" results) "a result carrying a natural result"

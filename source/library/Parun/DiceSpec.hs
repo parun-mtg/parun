@@ -74,6 +74,7 @@ module Parun.DiceSpec where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
@@ -331,8 +332,8 @@ nightShiftAnswer index p = case p of
   Prompt.AdjustDieRoll _ _ results _ _ -> do
     (rolls, rerolls, shifts, shown) <- State.get
     case shifts of
-      h : t -> State.put (rolls, rerolls, t, NonEmpty.toList results : shown) >> pure h
-      [] -> State.put (rolls, rerolls, [], NonEmpty.toList results : shown) >> pure Nothing
+      h : t -> State.put (rolls, rerolls, t, Either.rights (NonEmpty.toList results) : shown) >> pure h
+      [] -> State.put (rolls, rerolls, [], Either.rights (NonEmpty.toList results) : shown) >> pure Nothing
   Prompt.ChooseDieResult {} -> pure index
   -- CR 701.67a's offer, ascending: the last entry taps the most.
   Prompt.ChooseCost _ _ _ offered _ _ | Just (_, final) <- List.unsnoc offered -> pure final

@@ -172,6 +172,18 @@
                 12
               ],
               "amount": 1,
+              "entries": [
+                {
+                  "result": 12,
+                  "adjustment": "Increase",
+                  "amount": 1
+                },
+                {
+                  "result": 12,
+                  "adjustment": "Decrease",
+                  "amount": 1
+                }
+              ],
               "cost": {
                 "mana": [],
                 "components": [

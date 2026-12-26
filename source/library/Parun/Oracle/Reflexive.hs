@@ -7,6 +7,7 @@ module Parun.Oracle.Reflexive where
 
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
+import qualified Data.Functor.Identity as Identity
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -17,6 +18,7 @@ import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Clause as Clause
+import qualified Parun.Types.CreateEmblem as CreateEmblem
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
@@ -124,7 +126,12 @@ arms f m =
   let effect e = case e of
         Effect.ArmDelayedTrigger a -> fmap Effect.ArmDelayedTrigger (f a)
         _ -> pure e
-      clause c = fmap (\es -> c {Clause.effects = es}) (Traversable.traverse effect (Clause.effects c))
+   in effects effect m
+
+-- | Each instruction of the clauses.
+effects :: (Applicative f) => (Effect.Effect Card.Card Ability -> f (Effect.Effect Card.Card Ability)) -> Payload -> f Payload
+effects effect m =
+  let clause c = fmap (\es -> c {Clause.effects = es}) (Traversable.traverse effect (Clause.effects c))
       mode x = fmap (\cs -> x {Mode.clauses = cs}) (Traversable.traverse clause (Mode.clauses x))
    in fmap (\ms -> m {Modal.modes = ms}) (Traversable.traverse mode (Modal.modes m))
 
@@ -143,7 +150,11 @@ inlined named m =
           -- No ability creates itself, whatever a file says.
           within (Map.delete (ArmDelayedTrigger.name a) named) t a
         _ -> pure a
-   in State.runState (arms one m) Set.empty
+      -- An emblem's abilities name their own.
+      emblem e = case e of
+        Effect.CreateEmblem c -> Effect.CreateEmblem c {CreateEmblem.card = (CreateEmblem.card c) {Card.faces = fmap inlinedFace (Card.faces (CreateEmblem.card c))}}
+        _ -> e
+   in State.runState (arms one (Identity.runIdentity (effects (Identity.Identity . emblem) m))) Set.empty
 
 -- | A payload with each delayed ability held inside it moved to the face's
 -- abilities by name.

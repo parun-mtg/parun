@@ -1588,6 +1588,9 @@ throwSettled runSubgame roll perDie = do
       -- blanks to one of them, since nothing tells them apart (CR 901.3a). Its
       -- own binding because a reroll runs it a second time.
       faceOf rolled = if rolled >= 1 && rolled <= sides && (numbered || Planechase.faceOf rolled /= PlanarDieFace.Blank) then rolled else 1
+      -- What a die of this roll shows a seat: the planar die its face, since
+      -- which number stands for which is Planechase.faceOf's own (CR 901.3a).
+      showing natural = if numbered then ThrowResult.DieCameUp natural else ThrowResult.PlanarDieCameUp (Planechase.faceOf natural)
       -- The face a reroll's event reads, which the planar die's reads none of
       -- (`recordRerolls`), so that dice differing in it alone are not told apart.
       readFace face = if numbered then face else 1
@@ -1709,12 +1712,12 @@ throwSettled runSubgame roll perDie = do
             settle = (taken, next, slots)
         candidates <- fmap (unrepeated (ownDice slots) . Foldable.concat) (traverse candidatesOver (zip [0 :: Natural.Type.Natural ..] dice))
         several <- severalOver dice
-        let dieOf = either (const Nothing) (\reached -> case reached of [(index, natural, _)] -> Just (index, natural); _ -> Nothing)
+        let dieOf = either (const Nothing) (\reached -> case reached of [(index, natural, _)] -> Just (index, showing natural); _ -> Nothing)
         effect <- Dice.pickModifier controller dieOf (fmap (\(payer, stated, reached) -> (payer, stated, Right reached)) (effectsOf candidates) <> several)
         case effect of
           Just ((payer, stated, Left (offer, reached)), _) -> rerollingDice taken next slots dice payer stated offer reached
           Just ((payer, stated, Right reached), _) -> do
-            picked <- Dice.pickModifier payer (\(index, natural, _) -> Just (index, natural)) (fmap (\die -> (payer, stated, die)) reached)
+            picked <- Dice.pickModifier payer (\(index, natural, _) -> Just (index, showing natural)) (fmap (\die -> (payer, stated, die)) reached)
             case (picked, picked >>= \((_, _, (index, _, _)), _) -> Maybe.listToMaybe (List.genericDrop index dice)) of
               (Just ((_, _, (index, natural, kind)), _), Just (Right (byNumber, thrower, _, declined, finish))) -> do
                 outcome <- takeOffer (shownDice natural dice) index thrower natural payer stated kind
@@ -1755,7 +1758,7 @@ throwSettled runSubgame roll perDie = do
       -- What every die of the roll shows now, in roll order, for the seat
       -- deciding on one of them (Night Shift of the Living Dead's ruling).
       -- Defensive: no slot at all shows the die the offer reaches.
-      shownDice natural slots = Maybe.fromMaybe (ThrowResult.DieCameUp natural :| []) (NonEmpty.nonEmpty (fmap (ThrowResult.DieCameUp . either (\(_, number, _, _) -> number) (\(_, _, number, _, _) -> number)) slots))
+      shownDice natural slots = Maybe.fromMaybe (showing natural :| []) (NonEmpty.nonEmpty (fmap (showing . either (\(_, number, _, _) -> number) (\(_, _, number, _, _) -> number)) slots))
       -- One offer put to its payer over one die, the `index`th of `dice`:
       -- Nothing where it is declined, or the die the reroll threw.
       takeOffer dice index thrower natural payer stated kind = do
@@ -1994,7 +1997,7 @@ throwSettled runSubgame roll perDie = do
             Just (chosen@(payer, stated, (offer, amount)), rest) -> do
               let mCost = ModifiedRoll.cost offer
                   passed = adjustingThrough rest (chosen : idle <> waiting) results
-              taken <- askPaying Set.empty controller payer stated mCost (State.get >>= \now -> Game.choose (Prompt.AdjustDieRoll (Decide.deciderFor payer now) payer shown amount mCost))
+              taken <- askPaying Set.empty controller payer stated mCost (State.get >>= \now -> Game.choose (Prompt.AdjustDieRoll (Decide.deciderFor payer now) payer (fmap (\n -> if numbered then Right n else Left (Planechase.faceOf (Integer.toNaturalSaturating n))) shown) amount mCost))
               case taken of
                 Nothing -> passed
                 Just (index, direction) -> do
@@ -2045,7 +2048,7 @@ throwSettled runSubgame roll perDie = do
               payGateCost runSubgame (PaymentMoment.DuringResolution Seq.empty False) Map.empty (PaymentSubject.ForNeither Nothing ManaNarrowing.none) payer oid cost
             Common.payAgain failed (taken, answered) paid (fmap (const taken)) (\failed' -> askPaying failed' roller payer stated mCost ask)
           _ -> pure answer
-      duringRoll natural = Common.withThrowing (ThrowResult.DieCameUp natural)
+      duringRoll natural = Common.withThrowing (showing natural)
       windowCandidates = fmap (\(pid, oid, ability) -> (pid, Just oid, Right (oid, ability))) . windowAbilities
       -- CR 706.2b's first step over several dice at once: a modifier reaching
       -- any number of the dice its payer rolled at the same time, for one
@@ -2097,7 +2100,7 @@ throwSettled runSubgame roll perDie = do
                 let mCost = ModifiedRoll.cost offer
                 taken <- askPaying Set.empty payer payer stated mCost $ do
                   now <- State.get
-                  chosen <- Game.choose (Prompt.RerollDice (Decide.deciderFor payer now) payer (fmap snd shown) mCost)
+                  chosen <- Game.choose (Prompt.RerollDice (Decide.deciderFor payer now) payer (fmap (showing . snd) shown) mCost)
                   -- FILTERED, NOT TRUSTED: an index past the end is dropped.
                   let kept = Set.filter (< List.genericLength reached) chosen
                   pure (if Set.null kept then Nothing else Just kept)
@@ -2234,7 +2237,7 @@ throwSettled runSubgame roll perDie = do
         RerolledDice dice settle -> RerolledDice (fmap reopened dice) settle
         SharedDice key inner -> SharedDice key (reopened inner)
         TakenDie _ -> slot
-      shownAs = ThrownBeside.MkThrownBeside controller . fmap ((,) Nothing . ThrowResult.DieCameUp)
+      shownAs = ThrownBeside.MkThrownBeside controller . fmap ((,) Nothing . showing)
       landedDice thrownFaces landed next slots =
         LandedThrow.MkLandedThrow
           { LandedThrow.showing = shownAs (fmap (either (\(_, number, _, _) -> number) (\(_, _, number, _, _) -> number)) (Foldable.concatMap slotDice slots)),

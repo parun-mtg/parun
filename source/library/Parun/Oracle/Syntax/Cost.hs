@@ -165,8 +165,23 @@ cost =
             (\c -> do m <- Cost.Type.mana c; Monad.guard (m /= free && not (Foldable.null (Cost.Type.components c))); Just (m, Cost.Type.components c))
             (Grammar.both (Grammar.after mana ", ") components),
           Grammar.embed (\m -> make m []) Cost.Type.mana mana,
-          Grammar.embed (make free) (Just . Cost.Type.components) components
+          Grammar.embed (make free) (Just . Cost.Type.components) components,
+          Grammar.embed (make free . pure) (Maybe.listToMaybe . Cost.Type.components) loyalty
         ]
+
+-- | A loyalty symbol (CR 606.4): "[+1]", "[0]", "[\8722X]".
+loyalty :: Grammar Component
+loyalty =
+  let added n = CostComponent.AddLoyaltyToThis (Integer.toNaturalSaturating n)
+      removed n = CostComponent.RemoveLoyaltyFromThis (CostAmount.Fixed (Integer.toNaturalSaturating n))
+      some = Grammar.admitting (const (> 0)) Grammar.digits
+   in Grammar.before "[" . (\g -> Grammar.after g "]") $
+        Grammar.choice
+          [ Grammar.exactly "0" (added 0),
+            Grammar.embed added (\c -> case c of CostComponent.AddLoyaltyToThis n -> Just (toInteger n); _ -> Nothing) (Grammar.before "+" some),
+            Grammar.embed removed (\c -> case c of CostComponent.RemoveLoyaltyFromThis (CostAmount.Fixed n) -> Just (toInteger n); _ -> Nothing) (Grammar.before "\8722" some),
+            Grammar.exactly "\8722X" (CostComponent.RemoveLoyaltyFromThis (CostAmount.Announced Target.xSlot))
+          ]
 
 -- | A cost's words partway through a sentence.
 lowered :: Grammar a -> Grammar a
@@ -252,6 +267,7 @@ announcing =
         CostComponent.Blight b -> varying (BlightCost.amount b)
         CostComponent.CollectEvidence _ a -> varying a
         CostComponent.PutCountersOnThis p -> varying (CountersOnThis.count p)
+        CostComponent.RemoveLoyaltyFromThis a -> varying a
         _ -> False
    in Foldable.any announces
 

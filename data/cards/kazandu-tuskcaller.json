@@ -87,6 +87,19 @@
           },
           "modifications": [
             {
+              "type": "SetBasePowerToughness",
+              "value": {
+                "power": {
+                  "type": "Literal",
+                  "value": 1
+                },
+                "toughness": {
+                  "type": "Literal",
+                  "value": 1
+                }
+              }
+            },
+            {
               "type": "GainAbility",
               "value": {
                 "type": "Activated",
@@ -175,6 +188,19 @@
             }
           },
           "modifications": [
+            {
+              "type": "SetBasePowerToughness",
+              "value": {
+                "power": {
+                  "type": "Literal",
+                  "value": 1
+                },
+                "toughness": {
+                  "type": "Literal",
+                  "value": 1
+                }
+              }
+            },
             {
               "type": "GainAbility",
               "value": {
