@@ -3519,7 +3519,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Tamiyo, Collector of Tales", 1), -- its +1's move from among the revealed cards
         ("The Stone Brain", 1), -- its own search, Ancient Vendetta's shape
         ("Curse of Silence", 2), -- Anointed Peacekeeper's tax and its trigger condition
-        ("Gideon's Intervention", 3) -- its printed player ability and its two damage rows' sources
+        ("Gideon's Intervention", 2) -- its printed player ability and its damage row's source
       ]
   -- CR 702.16k's chosen player: answerable only where Keyword.withChosenPlayer
   -- bakes it, a bare quality granted by a static ability or a resolution, or
@@ -4284,10 +4284,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- At most, against the mana value, in an enter-as-copy offer's eligible
     -- filter: Mockingbird.
     --
-    -- Less than, against the mana value, in a dies trigger's slot whose amount
-    -- reads the creature that died as it last was: Jackdaw Savior.
-    -- The same in a sacrifice trigger's slot, against the sacrificed creature's
-    -- last-known mana value: Riveteers Ascendancy.
+    -- Less than, against the mana value, in a sacrifice trigger's slot, whose
+    -- amount reads the sacrificed creature as it last was: Riveteers Ascendancy.
     -- The same in an enters trigger's slot, totalling the creature that
     -- entered: Clement, the Worrywort. The same in a copy's reference pick,
     -- totalling the creature that entered: Stonehewer Giant Avatar.
@@ -4429,9 +4427,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Halo Forager", 1),
         ("Wishing Well", 1),
         ("Sidisi, Regent of the Mire", 1),
-        ("Jackdaw Savior", 1),
         ("Scrap Trawler", 1),
-        ("Orah, Skyclave Hierophant", 1),
         ("Riveteers Ascendancy", 1),
         ("Clement, the Worrywort", 1),
         ("Invasion of Lorwyn", 1),

@@ -17,6 +17,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Integer as Integer
@@ -34,20 +35,26 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Pile as Pile
+import qualified Parun.Oracle.Syntax.Prevention as Prevention
 import qualified Parun.Oracle.Syntax.Quotation as Quotation
 import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Syntax.Replacement as Replacement
 import qualified Parun.Oracle.Syntax.Return as Return
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Syntax.Token as Token
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.AffectPlayers as AffectPlayers
+import qualified Parun.Types.AffectedPlayers as AffectedPlayers
+import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Amass as Amass
 import qualified Parun.Types.AmassKind as AmassKind
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
@@ -64,6 +71,7 @@ import qualified Parun.Types.CopyTargets as CopyTargets
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterKind as CounterKind
@@ -144,11 +152,13 @@ import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounters as PlayerCounters
+import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRecord as PlayerRecord
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
+import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.Prohibition as Prohibition
@@ -163,8 +173,10 @@ import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Reveal as Reveal
+import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Sacrificer as Sacrificer
+import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
@@ -184,6 +196,8 @@ import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Vote as Vote
 import qualified Parun.Types.VoteChoices as VoteChoices
 import qualified Parun.Types.Zone as Zone
+import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
+import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
 
@@ -212,13 +226,120 @@ data Mood
 -- | One instruction or more said in one breath.
 instruction :: Mood -> Grammar [Effect]
 instruction mood =
-  let commands = [Grammar.only (Grammar.choice [exiling (Grammar.choice [move, Return.move (if mood == Offered then Pile.Offered else Pile.Told)]), status, stack, special, counters, distributed, uncounting, Pile.look]), mana, repeated]
+  let commands = [Grammar.only (Grammar.choice [exiling (Grammar.choice [move, Return.move (if mood == Offered then Pile.Offered else Pile.Told)]), status, stack, special, counters, distributed, uncounting, Pile.look]), mana, repeated, Prevention.prevention rider]
       statements = [Grammar.only (damage mood), Grammar.only (acts mood), change mood, players mood]
    in -- A pile's words come first below, a card in a library not being returned.
       Grammar.distinct . Reference.noting (\es s -> s {Scope.trailing = Foldable.all modifying es}) . Grammar.choice $ case mood of
-        Stated -> Grammar.only (Grammar.choice [prohibited, unblockable, elided, Grammar.exactly "the Ring tempts you" Effect.TemptWithTheRing, vote, parley, exiling (Return.move Pile.Allowed)]) : impulse : fmap Pile.instruction [Pile.Told, Pile.Allowed] <> statements <> commands
+        Stated -> Grammar.only (Replacement.lasting instructing) : Grammar.only (Grammar.choice [unprevented, shieldless, prohibited, unblockable, elided, Grammar.exactly "the Ring tempts you" Effect.TemptWithTheRing, vote, parley, exiling (Return.move Pile.Allowed)]) : impulse : struck : fmap Pile.instruction [Pile.Told, Pile.Allowed] <> statements <> commands
         Offered -> Pile.instruction Pile.Offered : commands <> [performed Second Reference.you]
         Had -> statements
+
+-- | How instructions are said in place of an event.
+instructing :: Replacement.Saying
+instructing = Replacement.MkSaying {Replacement.instruction = instruction Stated, Replacement.rider = rider}
+
+-- | What else happens as damage is prevented (CR 615.5), of "the damage
+-- prevented this way": what prevents it is said first.
+rider :: Grammar (RiderObligation.RiderObligation, [Effect])
+rider =
+  let prevented = Quantity.InSlot Target.thatMuchSlot
+      stated = Replacement.obliged . Grammar.before ". "
+      life :: Grammar [Effect]
+      life = Grammar.exactly "you gain life equal to the damage prevented this way" [Effect.GainLife (PlayerQuantity.MkPlayerQuantity Reference.you prevented)]
+      -- "For each 1 damage prevented this way, create a token".
+      each = Grammar.partial (traverse (scale prevented)) (traverse (unscale prevented)) (instruction Stated)
+      way = "for each 1 damage prevented this way"
+      dealt_ = Replacement.amounting Target.thatMuchSlot (instruction Stated)
+      offered = Grammar.partial (Just . (,) RiderObligation.Optional) (\(obligation, es) -> Monad.guard (obligation == RiderObligation.Optional) *> Just es) (Grammar.before ". if damage is prevented this way, you may have " (Replacement.amounting Target.thatMuchSlot (instruction Had)))
+   in Grammar.choice [stated life, stated (Grammar.before (way <> ", ") each), stated (Grammar.after each (" " <> way)), stated (Grammar.before "if damage is prevented this way, " dealt_), offered]
+
+-- | "Damage can't be prevented this turn" (CR 615.12).
+unprevented :: Grammar Effect
+unprevented =
+  Grammar.exactly
+    "damage can't be prevented this turn"
+    (Effect.AffectPlayers AffectPlayers.MkAffectPlayers {AffectPlayers.duration = Duration.UntilEndOfTurn, AffectPlayers.players = AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer), AffectPlayers.effect = PlayerEffect.DamageCantBePrevented (Prevention.matching Nothing (Filter.And []) (Nothing, Nothing))})
+
+-- | Damage whose recipients are named for a later instruction's "dealt damage
+-- this way" to mean. No name where no instruction does, and no reading where no
+-- damage was dealt before one.
+harming :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clause Card.Card Ability]
+harming =
+  let named slot e = case e of
+        Effect.DealDamage d -> Effect.DealDamage d {DealDamage.damaged = slot}
+        _ -> e
+      bound f = Foldable.elem (Filter.IsBound Replacement.damagedSlot) (Noun.conjuncts f)
+      mentions e = case e of
+        Effect.Replace r | ReplacementEffect.ZoneChangeR z <- Replace.effect r -> bound (ZoneChangePattern.whatObject (ZoneChangeR.matching z))
+        _ -> Foldable.any (\(r, _) -> case r of ObjectRef.EachMatching f -> bound f; _ -> False) (affecting e)
+      asked c = case c of
+        Condition.Type.Compares (Compares.MkCompares (Quantity.Count n) _ _) -> bound (Count.Type.filter n) || c == playerHarmed
+        _ -> False
+      deals e = case e of
+        Effect.DealDamage _ -> True
+        _ -> False
+      -- Whether each condition and effect, in order, asks for the name or could
+      -- take it.
+      steps c = foldMap (\x -> [(asked x, False)]) (Clause.condition c) <> fmap (\e -> (mentions e, deals e)) (Foldable.toList (Clause.effects c))
+      make cs =
+        let (before, after) = break fst (Foldable.concatMap steps cs)
+         in case (after, fmap fst (filter (snd . snd) (zip [0 :: Int ..] before))) of
+              ([], _) -> Just cs
+              (_, dealings) -> fmap (\at -> snd (Traversable.mapAccumL (place at) 0 cs)) (Maybe.listToMaybe (reverse dealings))
+      place at n c =
+        let (end, es) = Traversable.mapAccumL (\k e -> (k + 1, if k == at then named (Just Replacement.damagedSlot) e else e)) (n + Foldable.length (Clause.condition c)) (Foldable.toList (Clause.effects c))
+         in (end, c {Clause.effects = Seq.fromList es})
+      nameless :: [Clause.Clause Card.Card Ability] -> [Clause.Clause Card.Card Ability]
+      nameless = fmap (\c -> c {Clause.effects = fmap (named Nothing) (Clause.effects c)})
+   in Grammar.partial make (\cs -> Monad.guard (make (nameless cs) == Just cs) *> Just (nameless cs))
+
+-- | What an instruction of these kinds does its work on, and the same done to
+-- something else.
+affecting :: Effect -> Maybe (ObjectRef.ObjectRef, ObjectRef.ObjectRef -> Effect)
+affecting e = case e of
+  Effect.Destroy d -> Just (Destroy.ref d, \r -> Effect.Destroy d {Destroy.ref = r})
+  Effect.ModifyTarget m -> Just (ModifyTarget.ref m, \r -> Effect.ModifyTarget m {ModifyTarget.ref = r})
+  Effect.Prohibit p | RestrictedCreatures.Named x <- Prohibit.affected p -> Just (x, \r -> Effect.Prohibit p {Prohibit.affected = RestrictedCreatures.Named r})
+  Effect.Tap t -> Just (Tap.ref t, \r -> Effect.Tap t {Tap.ref = r})
+  _ -> Nothing
+
+-- | "If a creature is dealt damage this way, destroy it": to every one there is.
+struck :: Grammar [Effect]
+struck =
+  let one = ObjectRef.InSlot Replacement.damagedSlot
+      every f = ObjectRef.EachMatching (Noun.conjunction (Filter.IsBound Replacement.damagedSlot : Noun.conjuncts f))
+      turned from to e = affecting e >>= \(r, with) -> Monad.guard (r == from) *> Just (with to)
+      match es = do
+        e <- Maybe.listToMaybe es
+        (ObjectRef.EachMatching (Filter.And (Filter.IsBound slot : fs)), _) <- affecting e
+        Monad.guard (slot == Replacement.damagedSlot && not (Foldable.null fs))
+        let f = Noun.conjunction fs
+        fmap ((,) f) (traverse (turned (every f) one) es)
+      it g = Grammar.MkGrammar {Grammar.opens = Grammar.opens g, Grammar.parse = Grammar.parse g . spoken, Grammar.render = Grammar.render g . spoken}
+      spoken s = s {Scope.antecedent = [Replacement.damagedSlot], Scope.called = [], Scope.gathered = Nothing, Scope.plural = False}
+   in Grammar.partial (\(f, es) -> traverse (turned one (every f)) es) match (Grammar.both (Grammar.before "if " (Grammar.after (Syntax.Cost.articled Noun.Permanent) " is dealt damage this way, ")) (it (instruction Stated)))
+
+-- | "A creature dealt damage this way can't be regenerated this turn" (CR
+-- 701.19c).
+shieldless :: Grammar Effect
+shieldless =
+  let every = ObjectRef.EachMatching (Filter.And [Filter.IsBound Replacement.damagedSlot, Filter.HasCardType CardType.Creature])
+      barred = Effect.Prohibit Prohibit.MkProhibit {Prohibit.what = Prohibition.Regenerate, Prohibit.duration = Duration.UntilEndOfTurn, Prohibit.affected = RestrictedCreatures.Named every}
+   in Grammar.choice (fmap (\literal -> Grammar.exactly (literal <> " dealt damage this way can't be regenerated this turn") barred) ["a creature", "creatures"])
+
+-- | "A Dinosaur is dealt damage this way", "a player is dealt damage this way".
+harmed :: Grammar Condition.Type.Condition
+harmed =
+  let count f = Condition.compares (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Noun.conjunction (Filter.IsBound Replacement.damagedSlot : Noun.conjuncts f)))) Comparison.AtLeast 1
+      match c = case c of
+        Condition.Type.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Filter.And (_ : fs) <- Count.Type.filter n -> Just (Noun.conjunction fs)
+        _ -> Nothing
+      -- "It" would be one of them.
+      unnamed s = s {Scope.antecedent = filter (== Target.selfSlot) (Scope.antecedent s), Scope.gathered = Nothing}
+   in Reference.noting (const unnamed) (Grammar.choice [Grammar.exactly "a player is dealt damage this way" playerHarmed, Grammar.embed count match (Grammar.after (Syntax.Cost.articled Noun.Permanent) " is dealt damage this way")])
+
+playerHarmed :: Condition.Type.Condition
+playerHarmed = Condition.compares (Quantity.Count Count.Type.MkCount {Count.Type.scope = Scope.Type.OverPlayers (PlayerRef.EachInSlot Replacement.damagedSlot), Count.Type.filter = Filter.And [], Count.Type.aggregation = Aggregation.Members}) Comparison.AtLeast 1
 
 -- | Whether an effect is a change to what an object is.
 modifying :: Effect -> Bool
@@ -252,7 +373,7 @@ damage mood =
 -- | Damage by whom the words before it name.
 dealing :: Grammar SlotName.SlotName -> Grammar Effect
 dealing dealers =
-  let make dealer parts =
+  let make dealer (parts, unpreventable) =
         Effect.DealDamage
           DealDamage.MkDealDamage
             { DealDamage.parts = Seq.fromList (fmap (\(n, r) -> DamagePart.MkDamagePart r n) parts),
@@ -262,15 +383,17 @@ dealing dealers =
               DealDamage.tally = Nothing,
               DealDamage.damaged = Nothing,
               DealDamage.excessTally = Nothing,
-              DealDamage.unpreventable = False
+              DealDamage.unpreventable = unpreventable
             }
       match e = case e of
-        Effect.DealDamage d -> Just (fmap (\p -> (DamagePart.quantity p, DamagePart.ref p)) (Foldable.toList (DealDamage.parts d)))
+        Effect.DealDamage d -> Just (fmap (\p -> (DamagePart.quantity p, DamagePart.ref p)) (Foldable.toList (DealDamage.parts d)), DealDamage.unpreventable d)
         _ -> Nothing
+      -- CR 615.12.
+      prevented = Grammar.choice [Grammar.exactly "" False, Grammar.exactly ". the damage can't be prevented" True, Grammar.exactly " and the damage can't be prevented" True]
       told e = case e of
         Effect.DealDamage d -> [Maybe.fromMaybe Target.selfSlot (DealDamage.dealer d)]
         _ -> []
-   in Grammar.depending dealers told (\dealer -> Grammar.embed (make dealer) match (dealt dealer))
+   in Grammar.depending dealers told (\dealer -> Grammar.embed (make dealer) match (Grammar.both (dealt dealer) prevented))
 
 -- | What a dealer deals: so much to each of so many.
 dealt :: SlotName.SlotName -> Grammar [(Quantity.Quantity, ObjectRef.ObjectRef)]
@@ -664,6 +787,8 @@ prohibited =
         (\e -> case e of Effect.Prohibit p | RestrictedCreatures.Named r <- Prohibit.affected p -> Just (r, (Prohibit.what p, Prohibit.duration p)); _ -> Nothing)
         ( Grammar.choice
             [ said Prohibition.Block (Grammar.both (Grammar.choice [one, many]) block),
+              -- CR 701.19c.
+              said Prohibition.Regenerate (Grammar.both (Grammar.choice [one, many]) (Grammar.exactly " can't be regenerated this turn" Duration.UntilEndOfTurn)),
               said (Prohibition.Untap UntapScope.UntapStep) (Grammar.both one (untap " doesn't untap during its controller's untap step")),
               said (Prohibition.Untap UntapScope.UntapStep) (Grammar.both many (untap " don't untap during their controllers' untap steps"))
             ]
@@ -1381,7 +1506,7 @@ units place =
       yours = Grammar.partial (Just . (,) youSlot) (\(p, cs) -> Monad.guard (p == youSlot) *> Just cs)
       -- "If it's a land card, you may ...", which governs its own sentence alone.
       asking :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
-      asking g = Grammar.partial (\(c, x) -> Monad.guard (Maybe.isNothing (Clause.condition x)) *> Just x {Clause.condition = Just c}) (\x -> fmap (\c -> (c, x {Clause.condition = Nothing})) (Clause.condition x)) (Grammar.both (Grammar.before "if " (Grammar.after (Grammar.choice [Pile.condition, prevailing, general]) ", ")) g)
+      asking g = Grammar.partial (\(c, x) -> Monad.guard (Maybe.isNothing (Clause.condition x)) *> Just x {Clause.condition = Just c}) (\x -> fmap (\c -> (c, x {Clause.condition = Nothing})) (Clause.condition x)) (Grammar.both (Grammar.before "if " (Grammar.after (Grammar.choice [Pile.condition, prevailing, harmed, general]) ", ")) g)
       -- Of a triggered ability's first words it would be its own (CR 603.4).
       general = Grammar.admitting (\s _ -> place > 0 || not (Scope.permanent s)) (Reference.sourceAlone Condition.resolving)
       told = continued sentence (Grammar.embed (clause Optionality.Mandatory Nothing) (Just . effects) sentence)
@@ -1636,7 +1761,7 @@ clauses =
             -- "Mill three cards, then you may return ..."
             Grammar.partial (Just . snd) (\cs -> Monad.guard (afterBare && not (Foldable.null cs)) *> Just ((), cs)) (Grammar.both (apart ", then ") (Grammar.admitting (const (Foldable.any voluntary . take 1)) (from place True)))
           ]
-   in from 0 False
+   in harming (from 0 False)
 
 -- | Whether a clause is a player's to take or leave, or to pay for.
 voluntary :: Clause.Clause Card.Card Ability -> Bool
