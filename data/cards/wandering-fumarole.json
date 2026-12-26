@@ -182,12 +182,7 @@
                               "type": "Activated",
                               "value": {
                                 "cost": {
-                                  "mana": [
-                                    {
-                                      "type": "Generic",
-                                      "value": 0
-                                    }
-                                  ]
+                                  "mana": []
                                 },
                                 "modal": {
                                   "modes": [

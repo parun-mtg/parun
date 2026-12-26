@@ -34,7 +34,6 @@
                         "type": "InSlot",
                         "value": "target"
                       },
-                      "slot": "returned",
                       "zone": "Hand"
                     }
                   },
@@ -52,7 +51,7 @@
                             "type": "Measure",
                             "value": "ManaValue"
                           },
-                          "slot": "returned"
+                          "slot": "target"
                         }
                       }
                     }

@@ -53,11 +53,13 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.ObjectCount as ObjectCount
+import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
@@ -90,6 +92,7 @@ counterKinds =
     CounterKind.Finality
   ]
     <> fmap (CounterKind.Named . CounterName.UnsafeMkCounterName . Text.pack) ["charge", "oil", "storage", "spore", "quest", "verse", "study", "page", "blood", "ki", "depletion", "plan", "divinity", "ice", "brick", "wish", "omen", "healing"]
+    <> fmap (CounterKind.Named . CounterName.UnsafeMkCounterName . Text.pack) ["coin", "component", "fuse", "luck"]
     <> fmap CounterKind.Keyword [Keyword.Flying, Keyword.FirstStrike, Keyword.DoubleStrike, Keyword.Deathtouch, Keyword.Decayed, Keyword.Exalted, Keyword.Haste, Keyword.Hexproof Nothing, Keyword.Indestructible, Keyword.Lifelink, Keyword.Menace, Keyword.Reach, Keyword.Shadow, Keyword.Trample, Keyword.Vigilance]
     <> resizing
 
@@ -183,6 +186,13 @@ loyalty =
             Grammar.exactly "\8722X" (CostComponent.RemoveLoyaltyFromThis (CostAmount.Announced Target.xSlot))
           ]
 
+-- | Whether a cost is a loyalty symbol's (CR 606.4).
+isLoyalty :: Component -> Bool
+isLoyalty c = case c of
+  CostComponent.AddLoyaltyToThis _ -> True
+  CostComponent.RemoveLoyaltyFromThis _ -> True
+  _ -> False
+
 -- | A cost's words partway through a sentence.
 lowered :: Grammar a -> Grammar a
 lowered g = g {Grammar.render = \s c -> fmap (\(t, after) -> (Text.toLower (Text.take 1 t) <> Text.drop 1 t, after)) (Grammar.render g s c)}
@@ -252,12 +262,14 @@ announcing =
       several n = case n of
         ObjectCount.Exactly a -> varying a
         ObjectCount.Every -> False
+      -- "An artifact with mana value X".
+      asks f = Foldable.any (\g -> case g of Filter.Measures m -> Measures.operand m == Operand.AmountInSlot Target.xSlot; _ -> False) (Noun.conjuncts f)
       -- Every component 'component' reads an X in.
       announces c = case c of
         CostComponent.PayLife a -> varying a
         CostComponent.PayEnergy a -> varying a
-        CostComponent.Sacrifice s -> several (Sacrifice.count s)
-        CostComponent.DiscardCards d -> several (DiscardCards.count d)
+        CostComponent.Sacrifice s -> several (Sacrifice.count s) || asks (Sacrifice.whichPermanents s)
+        CostComponent.DiscardCards d -> several (DiscardCards.count d) || asks (DiscardCards.whichCards d)
         CostComponent.MoveCardsFromGraveyard m -> several (MoveCardsFromGraveyard.count m)
         CostComponent.MoveCardsFromHand m -> varying (MoveCardsFromHand.count m)
         CostComponent.RevealCardsFromHand r -> several (CardsFromHand.count r)
@@ -284,6 +296,17 @@ removals cs s =
               let word = Text.unpack (counterWord kind) in Scope.tallying True (word <> " counter removed", word <> " counters removed") slot after
         _ -> after
    in Foldable.foldr noted s cs
+
+-- | The slot paying a component leaves its proof in, for those another sentence
+-- asks about.
+binding :: Component -> [SlotName.SlotName]
+binding c =
+  let slot = SlotName.MkSlotName . Text.pack
+   in case c of
+        CostComponent.Sacrifice _ -> [Target.sacrificedSlot]
+        CostComponent.Blight _ -> [slot "thatBlightCost"]
+        CostComponent.Waterbend _ -> [slot "thatWaterbendCost"]
+        _ -> []
 
 -- | What the one permanent these sacrifice may be called afterward: "the
 -- sacrificed creature" (CR 608.2h).
@@ -500,6 +523,7 @@ component =
             Grammar.embed (discarding CardSelection.ByChoice) discarded (Grammar.before "Discard " (numbered Noun.Card "")),
             Grammar.embed (discarding CardSelection.AtRandom) discarded (Grammar.before "Discard " (numbered Noun.Card " at random")),
             Grammar.exactly ("Discard " <> Reference.self) (CostComponent.DiscardThis DiscardCause.Ordinary),
+            Grammar.exactly ("Reveal " <> Reference.self <> " from your hand") CostComponent.RevealThis,
             Grammar.exactly "Discard your hand" everything,
             Grammar.exactly ("Exert " <> Reference.self) CostComponent.ExertThis,
             Grammar.partial (Just . sacrifice) sacrificed (Grammar.before "Sacrifice " (Grammar.choice [numbered Noun.Permanent "", Scope.rarely (Grammar.after one " of their choice")])),
@@ -511,6 +535,8 @@ component =
             Grammar.exactly ("Exile " <> Reference.self <> " from your hand") (leaving Zone.Hand),
             Grammar.exactly ("Return " <> Reference.self <> " to its owner's hand") CostComponent.ReturnThis,
             Grammar.embed (exhuming PlayerRelation.You Nothing) exhumed (Grammar.before "Exile " (numbered Noun.Card " from your graveyard")),
+            -- Of a card that leaves the graveyard to be cast, as escape's do.
+            Grammar.embed (exhuming PlayerRelation.You Nothing) exhumed (Grammar.admitting (\s _ -> not (Scope.permanent s)) (Grammar.before "Exile " (Grammar.both (Grammar.after several " other ") (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " from your graveyard")))),
             Grammar.embed (exhuming PlayerRelation.AnyPlayer Nothing) exhumed (Grammar.before "Exile " (lone Noun.Card " from a graveyard")),
             Grammar.embed (exhuming PlayerRelation.AnyPlayer (Just Trait.Owner)) exhumed (Grammar.before "Exile " (many Noun.Card " from a single graveyard")),
             Grammar.embed fromHand (\c -> case c of CostComponent.MoveCardsFromHand m -> Just (MoveCardsFromHand.count m, MoveCardsFromHand.whichCards m); _ -> Nothing) (Grammar.before "Exile " (numbered Noun.Card " from your hand")),

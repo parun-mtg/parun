@@ -105,7 +105,7 @@ shuffles who =
             ]
       targeted = case who of
         PlayerRef.Relative PlayerRelation.You -> fmap (Reference.targetCard PlayerRelation.You) numbers
-        PlayerRef.InSlot slot -> fmap (Reference.targetCardIn (Pool.CardsInGraveyard (ZoneScope.InSlot slot)) Nothing " from their graveyard") numbers
+        PlayerRef.InSlot slot -> fmap (Reference.targetCardIn (ZoneScope.InSlot slot) Nothing " from their graveyard") numbers
         _ -> []
       numbers = [Oracle.Filter.Singular, Oracle.Filter.Plural]
    in Reference.forgetting . Grammar.before (verb who "shuffle") . flip Grammar.after (" into " <> their who "library") . Grammar.choice $

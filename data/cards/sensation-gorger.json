@@ -168,17 +168,7 @@
                             }
                           }
                         }
-                      }
-                    ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        1
-                      ]
-                    }
-                  },
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "Draw",
                         "value": {

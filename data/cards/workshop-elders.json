@@ -92,6 +92,25 @@
                           "modification": {
                             "type": "CardType",
                             "value": {
+                              "cardType": "Artifact",
+                              "mode": "InAddition"
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target"
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Indefinite"
+                          },
+                          "modification": {
+                            "type": "CardType",
+                            "value": {
                               "cardType": "Creature",
                               "mode": "InAddition"
                             }
@@ -165,15 +184,15 @@
                       "type": "And",
                       "value": [
                         {
-                          "type": "HasCardType",
-                          "value": "Artifact"
-                        },
-                        {
                           "type": "Not",
                           "value": {
                             "type": "HasCardType",
                             "value": "Creature"
                           }
+                        },
+                        {
+                          "type": "HasCardType",
+                          "value": "Artifact"
                         },
                         {
                           "type": "HeldBy",

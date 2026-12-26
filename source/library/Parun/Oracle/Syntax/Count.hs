@@ -12,6 +12,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Syntax.Chance as Chance
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
@@ -34,6 +35,8 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Happening as Happening
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTally as LifeTally
@@ -91,7 +94,7 @@ objects number =
   let phrase = Noun.phrase Noun.Permanent number
       described = Grammar.choice ([Grammar.before "other " (Reference.other phrase), phrase] <> (Monad.guard (number == Oracle.Filter.Singular) *> [Scope.rarely (Noun.together Noun.Permanent)]))
       placed :: [Noun.Conjunct] -> Bool
-      placed = Foldable.any (\g -> Noun.isHeld g || Foldable.elem g [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing])
+      placed = Foldable.any (\g -> Noun.isHeld g || Noun.isChosen g || Foldable.elem g [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing])
       other = Filter.Not Filter.IsSource
       make (fs, at) = case at of
         Within -> Monad.guard (placed fs) *> Just (standing fs)
@@ -209,8 +212,10 @@ counting number =
           voted (plural " vote" " votes"),
           thisWay (\(one, many) -> Monad.guard (one /= many) *> [plural one many]),
           blocking number,
+          Grammar.admitting (const (const (number == Oracle.Filter.Singular))) Chance.wins,
           counters (plural " counter on " " counters on "),
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) manaFrom,
+          kicked (plural "time " "times "),
           counted (shown number),
           Grammar.exactly (plural "creature" "creatures" <> " in your party") (Quantity.PartySize Reference.you),
           Grammar.exactly (plural "card" "cards" <> " you've drawn this turn") (Quantity.Tallied (TurnTally.CardsDrawn WhichTurn.ThisTurn) Reference.you)
@@ -244,6 +249,14 @@ blocking number =
 -- | The source: "~", or "it".
 itself :: Grammar SlotName.SlotName
 itself = Grammar.admitting (const (== Target.selfSlot)) (Grammar.choice [Grammar.exactly Reference.self Target.selfSlot, Reference.lastKnown (Reference.pronoun "it")])
+
+-- | "Time it was kicked" (CR 702.33c), of a source with multikicker.
+kicked :: String -> Grammar Quantity.Quantity
+kicked noun =
+  let offered s = filter (\k -> case k of Keyword.Multikicker _ -> True; _ -> False) (Set.toList (Scope.offers s))
+      paid k = Quantity.TimesPaid (KeywordDesignator.OfKeyword k)
+      named s = Grammar.choice (fmap (\k -> Grammar.partial (const (Just (paid k))) (\q -> Monad.guard (q == paid k) *> Just Target.selfSlot) (Grammar.before noun (Grammar.after itself " was kicked"))) (offered s))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [noun], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s q -> Grammar.render (named s) s q}
 
 -- | "Mana from a Cave spent to cast it" (CR 106.3), the source.
 manaFrom :: Grammar Quantity.Quantity
@@ -350,7 +363,8 @@ term =
           -- CR 702.140d.
           Grammar.exactly ("the number of times " <> Reference.self <> " has mutated") (Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Mutated WhichTurn.ThisGame)),
           Grammar.exactly "the amount of life you gained this turn" (Quantity.LifeChanged (LifeTally.MkLifeTally Reference.you LifeDirection.Gained WhichTurn.ThisTurn)),
-          Grammar.before "your devotion to " devoted
+          Grammar.before "your devotion to " devoted,
+          Chance.result
         ]
 
 -- | "That card's mana value", of the card others were turned over to find.
@@ -393,7 +407,11 @@ characteristic =
                   fmap (\((), after, rest) -> (slot, after, rest)) (Grammar.parse g s t),
                 Grammar.render = \s slot -> Monad.guard (Foldable.elem slot (card s)) *> Grammar.render g s ()
               }
-      whose = Reference.lastKnown (Grammar.choice [named, Reference.possessed Reference.granting, Reference.pronoun "its", Reference.possessed Reference.that, Reference.possessed Reference.victim])
+      whose = Reference.lastKnown (Grammar.choice [named, Reference.possessed Reference.granting, Reference.pronoun "its", Reference.possessed Reference.that, Reference.possessed revealed, Reference.possessed Reference.victim])
+      -- A card just revealed (CR 701.20a).
+      revealed =
+        let card s = Grammar.choice (foldMap (\(slot, _) -> [Grammar.exactly "that card" slot, Grammar.exactly "the revealed card" slot]) (Scope.exposed s))
+         in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that card", "the revealed card"], Grammar.parse = \s t -> Grammar.parse (card s) s t, Grammar.render = \s slot -> Grammar.render (card s) s slot}
    in Grammar.partial
         (\(slot, m) -> Just (measured slot m))
         ( \q -> case q of
@@ -550,7 +568,8 @@ defining share unshare g =
               <> ( do
                      -- The comma may be inside a quotation's marks.
                      Monad.guard (Foldable.any (\w -> Text.isInfixOf w t) [clause, Text.pack ",\" where x is "])
-                     (bare, before, rest) <- Grammar.parse g s t
+                     -- An X nothing has announced is the one defined here.
+                     (bare, before, rest) <- Grammar.parse g s {Scope.known = Scope.Announced} t
                      closing <- foldMap pure (Text.stripPrefix clause rest)
                      (q, closed, end) <- Grammar.parse amount before closing
                      (a, after, again) <- Grammar.parse g s {Scope.defined = Just q} t

@@ -114,16 +114,16 @@
                   "value": "Creature"
                 },
                 {
-                  "type": "HasKeyword",
-                  "value": {
-                    "type": "Flying"
-                  }
-                },
-                {
                   "type": "HeldBy",
                   "value": {
                     "holder": "Controller",
                     "relation": "You"
+                  }
+                },
+                {
+                  "type": "HasKeyword",
+                  "value": {
+                    "type": "Flying"
                   }
                 }
               ]

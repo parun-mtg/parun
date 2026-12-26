@@ -79,7 +79,7 @@
                             ]
                           },
                           "creator": {
-                            "type": "EachInSlot",
+                            "type": "InSlot",
                             "value": "target"
                           },
                           "quantity": {

@@ -39,6 +39,7 @@ import qualified Parun.Types.CountersFromPermanents as CountersFromPermanents
 import qualified Parun.Types.CountersOnPayer as CountersOnPayer
 import qualified Parun.Types.CountersOnThis as CountersOnThis
 import qualified Parun.Types.DiscardCards as DiscardCards
+import qualified Parun.Types.ExilePermanents as ExilePermanents
 import qualified Parun.Types.ExileTopFromGraveyard as ExileTopFromGraveyard
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GroupQuantifier as GroupQuantifier
@@ -219,6 +220,9 @@ component self named c =
         CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Announced _)) f axes) | Set.null axes -> do
           p <- Filter.phrase f named
           fmap (Text.pack "Sacrifice X " <>) (Filter.describe Filter.Plural permanent p)
+        CostComponent.ExilePermanents e | ExilePermanents.zone e == Zone.Battlefield -> do
+          p <- Filter.phrase (ExilePermanents.whichPermanents e) named
+          fmap (Text.pack "Exile " <>) (some (toInteger (ExilePermanents.count e)) permanent p)
         -- Faerie Impostor's and the Lairs' "unless you return ... to its owner's hand".
         CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed n) f) -> do
           p <- Filter.phrase f named

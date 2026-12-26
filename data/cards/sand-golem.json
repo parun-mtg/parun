@@ -44,10 +44,7 @@
                                   "type": "PlusOnePlusOne"
                                 }
                               }
-                            ],
-                            "under": {
-                              "type": "Owner"
-                            }
+                            ]
                           },
                           "zone": "Battlefield"
                         }

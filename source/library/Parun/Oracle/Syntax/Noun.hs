@@ -19,10 +19,13 @@ import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AbilityTrait as AbilityTrait
 import qualified Parun.Types.BlockStatus as BlockStatus
+import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -31,6 +34,8 @@ import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.EnteredZone as EnteredZone
+import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
@@ -41,10 +46,13 @@ import qualified Parun.Types.NameChooser as NameChooser
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+import qualified Parun.Types.Zone as Zone
 
 type Conjunct = Filter.Filter Keyword.Keyword
 
@@ -68,6 +76,14 @@ conjunction :: [Conjunct] -> Conjunct
 conjunction fs = case fs of
   [f] -> f
   _ -> Filter.And fs
+
+-- | A description that measures nothing against the source.
+workedOut :: Grammar.Grammar s Conjunct -> Grammar.Grammar s Conjunct
+workedOut =
+  let asks f = case f of
+        Filter.Measures (Measures.MkMeasures _ _ (Operand.OfSource _)) -> True
+        _ -> False
+   in Grammar.admitting (const (not . Foldable.any asks . conjuncts))
 
 -- | A phrase as one filter.
 filtered :: Grammar.Grammar s [Conjunct] -> Grammar.Grammar s Conjunct
@@ -225,15 +241,13 @@ adjectiveWords =
       ]
         <> fmap (\s -> (Oracle.Filter.supertype s, Filter.HasSupertype s)) [minBound .. maxBound]
         <> fmap (\s -> (non (Oracle.Filter.supertype s), Filter.Not (Filter.HasSupertype s))) [minBound .. maxBound]
+        <> [(Text.pack "nontoken", Filter.Not Filter.IsToken)]
         <> fmap (\c -> (Oracle.Filter.color c, Filter.HasColor c)) [minBound .. maxBound]
         -- CR 105.2.
         <> [(Text.pack "colorless", colorCount Comparison.Exactly 0), (Text.pack "multicolored", colorCount Comparison.AtLeast 2)]
         <> fmap (\t -> (non (Oracle.Filter.cardType Oracle.Filter.Singular t), Filter.Not (Filter.HasCardType t))) [minBound .. maxBound]
-        <> [ (Text.pack "nontoken", Filter.Not Filter.IsToken),
-             -- CR 301.5a, CR 700.9.
-             (Text.pack "equipped", Filter.HasAttached (Filter.HasSubtype Subtype.Equipment)),
-             (Text.pack "modified", Oracle.Filter.modifiedFilter)
-           ]
+        -- CR 301.5a, CR 700.9.
+        <> [(Text.pack "equipped", Filter.HasAttached (Filter.HasSubtype Subtype.Equipment)), (Text.pack "modified", Oracle.Filter.modifiedFilter)]
         <> fmap (\s -> (Text.pack "non-" <> Subtype.subtypeWord s, Filter.Not (Filter.HasSubtype s))) [minBound .. maxBound]
         <> fmap (\c -> (non (Oracle.Filter.color c), Filter.Not (Filter.HasColor c))) [minBound .. maxBound]
 
@@ -342,6 +356,7 @@ nouns kind number =
       -- A card that could be a permanent (CR 110.4a).
       permanentSpell = [Filter.Or (fmap Filter.HasCardType [CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Planeswalker])]
       permanentCard = [Filter.Or (fmap Filter.HasCardType [CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Land, CardType.Planeswalker])]
+      permanents = if kind == Spell then permanentSpell else permanentCard
       singular = nounWord Oracle.Filter.Singular
       disjunction =
         Grammar.partial
@@ -372,10 +387,10 @@ nouns kind number =
             )
         _ ->
           Grammar.choice
-            [ Grammar.admitting (const (const (kind /= Source))) (Grammar.exactly (Text.unpack (Text.pack "permanent " <> counted)) (if kind == Spell then permanentSpell else permanentCard)),
+            [ Grammar.admitting (const (const (kind /= Source))) (Grammar.exactly (Text.unpack (Text.pack "permanent " <> counted)) permanents),
               -- Spells a rule is about are "artifact and enchantment spells"
               -- (Aura of Silence).
-              Grammar.after (disjunction (Grammar.listedBy (case (kind, number) of (Spell, Oracle.Filter.Plural) -> ["and", "or"]; (_, Oracle.Filter.Singular) -> ["or", "and/or"]; _ -> ["or", "and", "and/or"]) singular)) (" " <> plain),
+              Grammar.after (disjunction (Grammar.listedBy (case (kind, number) of (Spell, Oracle.Filter.Plural) -> ["and", "or", "and/or"]; (_, Oracle.Filter.Singular) -> ["or", "and/or"]; _ -> ["or", "and", "and/or"]) singular)) (" " <> plain),
               -- "Goblin permanent card".
               Grammar.partial
                 (\ns -> Monad.guard (kind == Card && not (Foldable.null ns)) *> Just (ns <> permanentCard))
@@ -417,6 +432,7 @@ isQualifier f = case f of
   Filter.Not (Filter.HasName _) -> True
   Filter.Not (Filter.HasAbility Nothing) -> True
   Filter.HasAbility (Just AbilityTrait.IsManaAbility) -> True
+  Filter.Not g | isChosen g -> True
   _ -> isChosen f
 
 -- | What follows the nouns: "you control", "with flying", "with power 2 or
@@ -452,6 +468,10 @@ qualifiers kind number =
           Grammar.before " with " (Grammar.embed Filter.HasKeyword (\f -> case f of Filter.HasKeyword k -> Just k; _ -> Nothing) keyword),
           Grammar.before " without " (Grammar.embed (Filter.Not . Filter.HasKeyword) (\f -> case f of Filter.Not (Filter.HasKeyword k) -> Just k; _ -> Nothing) keyword),
           Grammar.before " with " measured,
+          Grammar.before " with " (compared variable),
+          Grammar.before " with " outmeasured,
+          Grammar.before " with lesser " lesser,
+          Grammar.before " with " (outgrown " " (case number of Oracle.Filter.Singular -> "its"; Oracle.Filter.Plural -> "their")),
           Grammar.exactly " with no abilities" (Filter.Not (Filter.HasAbility Nothing)),
           Grammar.exactly (case number of Oracle.Filter.Singular -> " with a mana ability"; Oracle.Filter.Plural -> " with mana abilities") (Filter.HasAbility (Just AbilityTrait.IsManaAbility)),
           Grammar.exactly (case number of Oracle.Filter.Singular -> " that's not historic"; Oracle.Filter.Plural -> " that aren't historic") (Filter.Not Oracle.Filter.historicFilter),
@@ -460,10 +480,17 @@ qualifiers kind number =
           -- A spell's place among the turn's casts.
           Grammar.before " that's the " (Grammar.after (Grammar.embed (Filter.Measures . Measures.MkMeasures Measure.CastOrdinal Comparison.Exactly . Operand.Literal) (\f -> case f of Filter.Measures (Measures.MkMeasures _ _ (Operand.Literal n)) -> Just n; _ -> Nothing) (Grammar.spelled (Foldable.concatMap (\n -> fmap (\w -> (w, n)) (Prose.ordinal n)) [1 .. 10]))) " spell cast this turn")
         ]
-      more = Grammar.choice (held <> described <> [chosen, namesake])
+      more = Grammar.choice (held <> described <> [chosen, unchosen number, namesake])
       cons = Grammar.partial (Just . uncurry (:)) List.uncons
+      -- "Without flying or islandwalk", neither of them.
+      lacking =
+        Grammar.partial
+          (\ks -> Monad.guard (Foldable.length ks > 1) *> Just (fmap (Filter.Not . Filter.HasKeyword) ks))
+          (\fs -> Monad.guard (Foldable.length fs > 1) *> traverse (\f -> case f of Filter.Not (Filter.HasKeyword k) -> Just k; _ -> Nothing) fs)
+          (Grammar.before " without " (Grammar.listed "or" keyword))
    in Grammar.choice
-        [ cons (Grammar.both more (qualifiers kind number)),
+        [ lacking,
+          cons (Grammar.both more (qualifiers kind number)),
           Grammar.partial (const (Just [])) (\qs -> if Foldable.null qs then Just () else Nothing) (Grammar.word "")
         ]
 
@@ -474,6 +501,35 @@ namesake =
   let words_ s = "named " <> (if Scope.quoted s then "^" else "~")
       own s = let f = Filter.HasName (CardName.MkCardName (Scope.title s)) in Grammar.choice [Grammar.exactly (" " <> words_ s) f, Grammar.exactly (" not " <> words_ s) (Filter.Not f)]
    in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" "], Grammar.parse = \s t -> Grammar.parse (own s) s t, Grammar.render = \s f -> Grammar.render (own s) s f}
+
+-- | Since when a card has been in the graveyard its description names, which is
+-- said after it: " that was put there from the battlefield this turn".
+putThere :: Oracle.Filter.Number -> Grammar.Grammar s (Maybe Conjunct)
+putThere number =
+  let verb = case number of
+        Oracle.Filter.Singular -> " that was put there from "
+        Oracle.Filter.Plural -> " that were put there from "
+      entered from = Just (Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.from = from, EnteredZone.to = Zone.Graveyard, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False})
+   in Grammar.choice
+        [ Grammar.exactly "" Nothing,
+          Grammar.exactly (verb <> "the battlefield this turn") (entered (Set.singleton Zone.Battlefield)),
+          Grammar.exactly (verb <> "anywhere this turn") (entered Set.empty),
+          Grammar.exactly (verb <> "your library this turn") (entered (Set.singleton Zone.Library))
+        ]
+
+-- | Conjuncts with 'putThere' as the last, and apart from it.
+arriving :: [Conjunct] -> Maybe Conjunct -> Maybe [Conjunct]
+arriving fs f = let gs = fs <> foldMap pure f in Monad.guard (not (Foldable.null gs)) *> Just gs
+
+arrived :: [Conjunct] -> Maybe ([Conjunct], Maybe Conjunct)
+arrived fs =
+  let isArrival f = case f of
+        Filter.EnteredThisTurn _ -> True
+        _ -> False
+   in case List.partition isArrival fs of
+        ([], _) -> Just (fs, Nothing)
+        ([f], others) -> Just (others, Just f)
+        _ -> Nothing
 
 -- | " that player controls", of the player named last.
 thatPlayers :: Grammar.Grammar Scope.Scope Conjunct
@@ -542,9 +598,53 @@ isChosen f = case f of
   _ -> False
 
 -- | "Of the chosen color", said of a source that chose one as it entered (CR
--- 607.2d).
+-- 607.2d), or "of that color", of an ability that has had one chosen (CR
+-- 608.2d).
 chosen :: Grammar.Grammar Scope.Scope Conjunct
-chosen = Grammar.choice [Grammar.before " of the " chosenQuality, Grammar.before " with the " chosenName]
+chosen = Grammar.choice [Grammar.before " of the " chosenQuality, Grammar.before " with the " chosenName, Grammar.before " of that " settledQuality, Grammar.before " with that " settledName, demanding]
+
+-- | "Of the creature type of your choice", which the sentence is then to have
+-- chosen (CR 608.2d).
+demanding :: Grammar.Grammar Scope.Scope Conjunct
+demanding =
+  let demand choice literal f =
+        let g = Grammar.exactly literal f
+         in g
+              { Grammar.parse = \s t -> Monad.guard (Maybe.isNothing (Scope.demanded s) && not (Foldable.any (alike choice) (Scope.choices s))) *> Grammar.parse g s {Scope.demanded = Just choice} t,
+                Grammar.render = \s a -> Monad.guard (Scope.demanded s == Just choice) *> Grammar.render g s {Scope.demanded = Nothing} a
+              }
+   in Grammar.choice
+        [ demand Scope.Color " of the color of your choice" (Filter.HasChosenColor Nothing),
+          demand (Scope.Subtype SubtypeFamily.CreatureType) " of the creature type of your choice" (Filter.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First))
+        ]
+
+-- | Whether two choices go by the same words.
+alike :: Scope.Choice -> Scope.Choice -> Bool
+alike a b = a == b || (isSubtype a && isSubtype b)
+
+-- | "That aren't of the chosen type".
+unchosen :: Oracle.Filter.Number -> Grammar.Grammar Scope.Scope Conjunct
+unchosen number =
+  let verb = case number of
+        Oracle.Filter.Singular -> " that isn't"
+        Oracle.Filter.Plural -> " that aren't"
+   in Grammar.before verb (Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing) (Grammar.admitting (const isChosen) (Grammar.choice [Grammar.before " of the " chosenQuality, Grammar.before " of that " settledQuality])))
+
+-- | "Color" after "that": the quality of an object this ability has had chosen.
+settledQuality :: Grammar.Grammar Scope.Scope Conjunct
+settledQuality =
+  Grammar.choice
+    [ settling (Set.member Scope.Color) (Grammar.exactly "color" (Filter.HasChosenColor Nothing)),
+      settling (Foldable.any isSubtype) (Grammar.exactly "type" (Filter.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First))),
+      settling (Set.member Scope.CardType) (Grammar.exactly "type" (Filter.HasChosenCardType ChoiceOrdinal.First))
+    ]
+
+settledName :: Grammar.Grammar Scope.Scope Conjunct
+settledName = settling (Set.member Scope.CardName) (Grammar.exactly "name" (Filter.HasChosenName NameChooser.AnyChooser))
+
+-- | A grammar for an ability that has had these chosen.
+settling :: (Set.Set Scope.Choice -> Bool) -> Grammar.Grammar Scope.Scope a -> Grammar.Grammar Scope.Scope a
+settling held = Grammar.admitting (\s _ -> held (Scope.settled s))
 
 -- | "Chosen type": the quality of an object the source chose.
 chosenQuality :: Grammar.Grammar Scope.Scope Conjunct
@@ -580,27 +680,97 @@ keyword =
 
 -- | "power 4 or greater", "mana value 3" (CR 208.1, CR 202.3).
 measured :: Grammar.Grammar s Conjunct
-measured = measuredBy " "
+measured = numbered " "
 
 -- | 'measured', with the words given before the number: "power is 4 or greater".
 measuredBy :: String -> Grammar.Grammar s Conjunct
-measuredBy joint =
-  let compared comparison suffix =
+measuredBy joint = Grammar.choice [numbered joint, outgrown joint "its"]
+
+numbered :: String -> Grammar.Grammar s Conjunct
+numbered joint = comparedBy joint (Grammar.embed Operand.Literal (\o -> case o of Operand.Literal n -> Just n; _ -> Nothing) Grammar.digits)
+
+-- | A measure of something against another of its own, the pronoun given: "power
+-- greater than its toughness".
+outgrown :: String -> String -> Grammar.Grammar s Conjunct
+outgrown joint whose =
+  let own (comparison, words_) =
+        [ sides words_ "power" "toughness" (Filter.Measures (Measures.MkMeasures Measure.Power comparison (Operand.Own Measure.Toughness))),
+          sides words_ "toughness" "power" (Filter.Measures (Measures.MkMeasures Measure.Toughness comparison (Operand.Own Measure.Power)))
+        ]
+      sides words_ a c = Grammar.exactly (a <> joint <> words_ <> whose <> " " <> c)
+   in Grammar.choice (Foldable.concatMap own [(Comparison.GreaterThan, "greater than "), (Comparison.Exactly, "equal to ")])
+
+-- | A measure against the number given: "power X or less".
+compared :: Grammar.Grammar s Operand.Operand -> Grammar.Grammar s Conjunct
+compared = comparedBy " "
+
+comparedBy :: String -> Grammar.Grammar s Operand.Operand -> Grammar.Grammar s Conjunct
+comparedBy joint number =
+  let how comparison suffix =
         Grammar.embed
-          (\(m, n) -> Filter.Measures (Measures.MkMeasures m comparison (Operand.Literal n)))
-          (\f -> case f of Filter.Measures (Measures.MkMeasures m _ (Operand.Literal n)) -> Just (m, n); _ -> Nothing)
-          (Grammar.after (Grammar.both (Grammar.after characteristic joint) Grammar.digits) suffix)
-      characteristic =
-        Grammar.spelled
-          [ (Text.pack "power", Measure.Power),
-            (Text.pack "toughness", Measure.Toughness),
-            (Text.pack "mana value", Measure.ManaValue)
-          ]
-      -- "Power greater than its toughness", its own.
-      own comparison words_ =
-        let sides a c = Grammar.exactly (a <> words_ <> "its " <> c)
-         in Grammar.choice
-              [ sides "power" "toughness" (Filter.Measures (Measures.MkMeasures Measure.Power comparison (Operand.Own Measure.Toughness))),
-                sides "toughness" "power" (Filter.Measures (Measures.MkMeasures Measure.Toughness comparison (Operand.Own Measure.Power)))
-              ]
-   in Grammar.choice [compared Comparison.AtLeast " or greater", compared Comparison.AtMost " or less", compared Comparison.Exactly "", own Comparison.GreaterThan (joint <> "greater than "), own Comparison.Exactly (joint <> "equal to ")]
+          (\(m, n) -> Filter.Measures (Measures.MkMeasures m comparison n))
+          (\f -> case f of Filter.Measures (Measures.MkMeasures m _ n) -> Just (m, n); _ -> Nothing)
+          (Grammar.after (Grammar.both (Grammar.after characteristic joint) number) suffix)
+   in Grammar.choice [how Comparison.AtLeast " or greater", how Comparison.AtMost " or less", how Comparison.Exactly ""]
+
+characteristic :: Grammar.Grammar s Measure.Measure
+characteristic =
+  Grammar.spelled
+    [ (Text.pack "power", Measure.Power),
+      (Text.pack "toughness", Measure.Toughness),
+      (Text.pack "mana value", Measure.ManaValue)
+    ]
+
+-- | X in a description (CR 107.3): of a target, the number its slot holds, and of
+-- anything else the one announced.
+variable :: Grammar.Grammar Scope.Scope Operand.Operand
+variable =
+  let announced = Quantity.InSlot Target.xSlot
+      direct = Operand.AmountInSlot Target.xSlot
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens Number.x,
+          Grammar.parse = \s t -> do
+            (q, after, rest) <- Grammar.parse Number.x s t
+            Monad.guard (q /= announced || Scope.known s >= (if Maybe.isJust (Scope.limit s) then Scope.Announced else Scope.Paid))
+            o <- Attempt.each $ case Scope.limit s of
+              Just _ -> Operand.EnclosingAmount : (Monad.guard (Scope.lax s) *> (Monad.guard (q == announced) *> [direct]) <> (case q of Quantity.Measure m -> [Operand.OfSource m]; _ -> []))
+              Nothing -> Monad.guard (q == announced) *> [direct]
+            pure (o, after, rest),
+          Grammar.render = \s o -> case o of
+            -- As card data may write a number that is the source's own.
+            Operand.OfSource m | Maybe.isJust (Scope.limit s) -> Grammar.render Number.x s (Quantity.Measure m)
+            Operand.EnclosingAmount -> foldMap (Grammar.render Number.x s) (Monad.join (Scope.limit s))
+            _ -> Monad.guard (o == direct) *> Grammar.render Number.x s announced
+        }
+
+-- | "Lesser mana value", said of a target: than what left, as it last existed (CR
+-- 603.10a), or than the source.
+lesser :: Grammar.Grammar Scope.Scope Conjunct
+lesser =
+  let against s m = case Scope.departed s of
+        Just slot -> Just (Operand.OfBound (BoundMeasure.MkBoundMeasure slot m))
+        Nothing -> Monad.guard (Scope.antecedent s == [Target.selfSlot]) *> Just (Operand.OfSource m)
+      measuring s =
+        Grammar.partial
+          (\m -> Monad.guard (Maybe.isJust (Scope.limit s)) *> fmap (Filter.Measures . Measures.MkMeasures m Comparison.LessThan) (against s m))
+          (\f -> case f of Filter.Measures (Measures.MkMeasures m Comparison.LessThan _) -> Just m; _ -> Nothing)
+          characteristic
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens characteristic,
+          Grammar.parse = \s t -> Grammar.parse (measuring s) s t,
+          Grammar.render = \s f -> do
+            Monad.guard (Foldable.any (\m -> (against s m >>= \o -> Just (Filter.Measures (Measures.MkMeasures m Comparison.LessThan o))) == Just f) [Measure.Power, Measure.Toughness, Measure.ManaValue])
+            Grammar.render (measuring s) s f
+        }
+
+-- | "Mana value less than or equal to ~'s power", said of a target. What an
+-- instruction to more than targets asks is worked out before it, the source
+-- having perhaps been sacrificed, which 'workedOut' keeps from being read.
+outmeasured :: Grammar.Grammar Scope.Scope Conjunct
+outmeasured =
+  let against (comparison, joint) =
+        Grammar.embed
+          (\(m, n) -> Filter.Measures (Measures.MkMeasures m comparison (Operand.OfSource n)))
+          (\f -> case f of Filter.Measures (Measures.MkMeasures m _ (Operand.OfSource n)) -> Just (m, n); _ -> Nothing)
+          (Grammar.both (Grammar.after characteristic joint) (Grammar.before "~'s " characteristic))
+   in Grammar.choice (fmap against [(Comparison.AtMost, " less than or equal to "), (Comparison.LessThan, " less than "), (Comparison.GreaterThan, " greater than ")])

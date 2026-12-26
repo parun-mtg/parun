@@ -92,10 +92,6 @@
                           "ref": {
                             "type": "InSlot",
                             "value": "target"
-                          },
-                          "to": {
-                            "type": "InSlot",
-                            "value": "you"
                           }
                         }
                       }

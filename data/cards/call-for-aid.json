@@ -23,12 +23,9 @@
               {
                 "effects": [
                   {
-                    "type": "GainControl",
+                    "type": "BindObjects",
                     "value": {
-                      "duration": {
-                        "type": "UntilEndOfTurn"
-                      },
-                      "ref": {
+                      "objects": {
                         "type": "EachMatching",
                         "value": {
                           "type": "And",
@@ -47,14 +44,26 @@
                           ]
                         }
                       },
-                      "slot": "taken"
+                      "slot": "those"
+                    }
+                  },
+                  {
+                    "type": "GainControl",
+                    "value": {
+                      "duration": {
+                        "type": "UntilEndOfTurn"
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "those"
+                      }
                     }
                   },
                   {
                     "type": "Untap",
                     "value": {
                       "type": "InSlot",
-                      "value": "taken"
+                      "value": "those"
                     }
                   },
                   {
@@ -71,7 +80,7 @@
                       },
                       "ref": {
                         "type": "InSlot",
-                        "value": "taken"
+                        "value": "those"
                       }
                     }
                   },
@@ -121,7 +130,7 @@
                           "value": [
                             {
                               "type": "IsBound",
-                              "value": "taken"
+                              "value": "those"
                             },
                             {
                               "type": "HeldBy",

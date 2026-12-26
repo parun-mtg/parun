@@ -50,20 +50,10 @@
                       {
                         "type": "AddMana",
                         "value": {
-                          "production": {
-                            "type": "Chosen"
+                          "count": {
+                            "type": "Literal",
+                            "value": 2
                           },
-                          "restriction": {
-                            "activations": {
-                              "type": "HasCardType",
-                              "value": "Land"
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "type": "AddMana",
-                        "value": {
                           "production": {
                             "type": "Chosen"
                           },

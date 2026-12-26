@@ -57,7 +57,19 @@ type Grammar = Reference.Grammar
 
 -- | One line's keywords, in the order printed, which means nothing.
 line :: Grammar [Keyword.Type.Keyword]
-line = Grammar.chunked (Grammar.choice [Grammar.word ", ", Grammar.word "; "]) (Grammar.choice [protections, alone, Grammar.only reckoned])
+line = Grammar.chunked (Grammar.choice [Grammar.word ", ", Grammar.word "; "]) (Grammar.choice [protections, alone, kickers, Grammar.only reckoned])
+
+-- | "Kicker {2}{U} and/or {1}{B}": two kicker abilities (CR 702.33b).
+kickers :: Grammar [Keyword.Type.Keyword]
+kickers =
+  let alone_ m = Keyword.Type.Kicker Cost.Type.MkCost {Cost.Type.mana = Just m, Cost.Type.components = []}
+      manaOf k = case k of
+        Keyword.Type.Kicker c -> Cost.Type.mana c
+        _ -> Nothing
+   in Grammar.embed
+        (\(a, b) -> [alone_ a, alone_ b])
+        (\ks -> case ks of [a, b] -> (,) <$> manaOf a <*> manaOf b; _ -> Nothing)
+        (Grammar.both (Grammar.before "Kicker " (Grammar.after Cost.mana " and/or ")) Cost.mana)
 
 -- | A list of one.
 alone :: Grammar [Keyword.Type.Keyword]
@@ -151,6 +163,7 @@ quality =
           Noun.having (Set.member Scope.Player) (Grammar.exactly "the chosen player" Filter.OfChosenPlayer),
           Noun.having (Set.member Scope.CardType) (Grammar.exactly "the chosen card type" (Filter.HasChosenCardType ChoiceOrdinal.First)),
           Grammar.before "the " Noun.chosenQuality,
+          Grammar.before "that " Noun.settledQuality,
           Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
         ]
 

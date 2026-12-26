@@ -121,7 +121,14 @@
                             "value": "target"
                           }
                         }
-                      },
+                      }
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
+                  },
+                  {
+                    "effects": [
                       {
                         "type": "ModifyTarget",
                         "value": {
@@ -140,10 +147,7 @@
                           }
                         }
                       }
-                    ],
-                    "optionality": {
-                      "type": "Optional"
-                    }
+                    ]
                   }
                 ],
                 "targetSlots": {

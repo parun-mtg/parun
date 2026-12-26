@@ -135,6 +135,10 @@ import qualified Parun.Types.PlaysLand as PlaysLand
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.RollKind as RollKind
+import qualified Parun.Types.RollReading as RollReading
+import qualified Parun.Types.RollTrigger as RollTrigger
+import qualified Parun.Types.RolledNumber as RolledNumber
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
@@ -534,8 +538,12 @@ recurring =
       turning = (TriggerCondition.TurnedFaceUp . TurnedFaceUpTrigger.matching . Noun.conjunction . List.delete Filter.IsFaceDown . Noun.conjuncts, \c -> case c of TriggerCondition.TurnedFaceUp t | ActingPermanent.Matching f <- TurnedFaceUpTrigger.permanent t, t == TurnedFaceUpTrigger.matching f -> Just f; _ -> Nothing)
       dying = (TriggerCondition.Leaves . LeavesTrigger.dies . LeavingPermanent.Matching, \c -> case c of TriggerCondition.Leaves t | LeavingPermanent.Matching f <- LeavesTrigger.permanent t -> Just f; _ -> Nothing)
       leaving = (\f -> TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = LeavingPermanent.Matching f}, snd dying)
+      -- CR 702.171b.
+      saddled = TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = Filter.And [Filter.IsSource, Filter.HasDesignation Designation.Saddled]})
    in Grammar.choice
         [ attacking (own "attacks" attacks),
+          attacking (own "attacks while saddled" saddled),
+          attacking (own "enters and whenever it attacks while saddled" (TriggerCondition.AnyOf [enters, saddled])),
           attacking (own "attacks and isn't blocked" (TriggerCondition.Attacks (AttackTrigger.Unblocked UnblockedTrigger.defaultValue))),
           attacking . about [Trigger.attackingCreature] $
             Grammar.embed
@@ -551,6 +559,17 @@ recurring =
               (Grammar.before (Reference.self <> " blocks or becomes blocked by ") (Cost.articled Noun.Permanent)),
           attacking (own "blocks or becomes blocked" (TriggerCondition.AnyOf [blocking BlockRole.Blocker, blocking BlockRole.Attacker])),
           Grammar.exactly "chaos ensues" TriggerCondition.ChaosEnsues,
+          -- CR 705.2.
+          Grammar.exactly "you win a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.You FlipOutcome.Won)),
+          Grammar.exactly "you lose a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.You FlipOutcome.Lost)),
+          Grammar.exactly "a player wins a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.AnyPlayer FlipOutcome.Won)),
+          -- CR 706.1, "the result" being the total of them.
+          noting (\s -> s {Scope.chance = Just (Scope.Die rollTotal)}) (Grammar.exactly "you roll one or more dice" (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.RollDice PlayerRelation.You ()) TriggerFrequency.EveryTime))),
+          -- CR 706.2.
+          Grammar.embed
+            (\((comparison, n), reading) -> TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = comparison, RollTrigger.result = RolledNumber.Stated (Integer.toNaturalSaturating n), RollTrigger.roll = RollKind.AnyRoll, RollTrigger.reading = reading})
+            (\c -> case c of TriggerCondition.PlayerRollsResult t | RolledNumber.Stated n <- RollTrigger.result t -> Just ((RollTrigger.comparison t, toInteger n), RollTrigger.reading t); _ -> Nothing)
+            rolling,
           Grammar.exactly "you roll the planar die" (TriggerCondition.PlayerRollsPlanarDie (PlanarDieTrigger.MkPlanarDieTrigger PlayerRelation.You Nothing)),
           Grammar.exactly "you roll a blank on the planar die" (TriggerCondition.PlayerRollsPlanarDie (PlanarDieTrigger.MkPlanarDieTrigger PlayerRelation.You (Just PlanarDieFace.Blank))),
           befalling . about [Trigger.combatDamager] $
@@ -589,11 +608,12 @@ recurring =
           departing Trigger.departedPermanent $ uncurry (permanent Target.becameSlot "dies") (fmap (\match c -> Monad.mfilter aboutCreatures (match c)) dying),
           departing Trigger.departedPermanent $ uncurry (apart "dies" (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))) dying,
           departing Trigger.departedPermanent $ uncurry (permanent Target.becameSlot "is put into a graveyard from the battlefield") dying,
-          permanent
-            Trigger.attackingCreature
-            "attacks"
-            (\f -> TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = f}))
-            (\c -> case c of TriggerCondition.Attacks (AttackTrigger.Attacker t) -> Just (AttackerTrigger.creature t); _ -> Nothing),
+          attacking $
+            permanent
+              Trigger.attackingCreature
+              "attacks"
+              (\f -> TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = f}))
+              (\c -> case c of TriggerCondition.Attacks (AttackTrigger.Attacker t) -> Just (AttackerTrigger.creature t); _ -> Nothing),
           Grammar.before "you cast " (castBy (ControllerRelation.Related PlayerRelation.You)),
           Grammar.before "you cast your " (castNth (ControllerRelation.Related PlayerRelation.You)),
           befalling (Grammar.before "an opponent casts their " (castNth (ControllerRelation.Related PlayerRelation.Opponent))),
@@ -629,6 +649,24 @@ recurring =
           casting,
           happening
         ]
+
+-- | An event asked for in the turns of players so related to you, where it says
+-- whose turn it is in and does so for any.
+within :: PlayerRelation.PlayerRelation -> TriggerCondition.TriggerCondition -> Maybe TriggerCondition.TriggerCondition
+within = rescoped PlayerRelation.AnyPlayer
+
+-- | 'within' undone.
+without :: PlayerRelation.PlayerRelation -> TriggerCondition.TriggerCondition -> Maybe TriggerCondition.TriggerCondition
+without relation = rescoped relation PlayerRelation.AnyPlayer
+
+rescoped :: PlayerRelation.PlayerRelation -> PlayerRelation.PlayerRelation -> TriggerCondition.TriggerCondition -> Maybe TriggerCondition.TriggerCondition
+rescoped from to c =
+  let turns = TurnScope.PlayersTurn . PlayerRef.Relative
+   in case c of
+        TriggerCondition.SpellCast t | SpellCast.scope t == turns from, Maybe.isNothing (SpellCast.ordinal t) -> Just (TriggerCondition.SpellCast t {SpellCast.scope = turns to})
+        TriggerCondition.LeavesZone t | LeavesZoneTrigger.scope t == turns from -> Just (TriggerCondition.LeavesZone t {LeavesZoneTrigger.scope = turns to})
+        TriggerCondition.LifeChanges t | LifeTrigger.scope t == turns from -> Just (TriggerCondition.LifeChanges t {LifeTrigger.scope = turns to})
+        _ -> Nothing
 
 -- | "~ or another creature".
 another :: Grammar Noun.Conjunct
@@ -745,6 +783,21 @@ aboutCreatures =
         Filter.And fs -> Foldable.any creature fs
         _ -> False
    in Foldable.any creature . Noun.conjuncts
+
+-- | The slot the engine binds what was rolled to, which this layer cannot
+-- import.
+rollTotal :: SlotName.SlotName
+rollTotal = SlotName.MkSlotName (Text.pack "thatResult")
+
+-- | "You roll a 6", "you roll a 4 or higher", "you roll a natural 20".
+rolling :: Grammar ((Comparison.Comparison, Integer), RollReading.RollReading)
+rolling =
+  let as reading = Grammar.partial (\a -> Just (a, reading)) (\(a, r) -> Monad.guard (r == reading) *> Just a)
+      to comparison = Grammar.partial (\n -> Just (comparison, n)) (\(c, n) -> Monad.guard (c == comparison) *> Just n)
+   in Grammar.choice
+        [ as RollReading.FinalResult (Grammar.before "you roll a " (Grammar.choice [to Comparison.Exactly Grammar.digits, to Comparison.AtLeast (Grammar.after Grammar.digits " or higher")])),
+          as RollReading.NaturalResult (Grammar.before "you roll a natural " (to Comparison.Exactly Grammar.digits))
+        ]
 
 -- | The cards of a mill by such a player, or by nobody named: "a nonland card"
 -- (Glowing One), "one or more nonland cards" (The Wise Mothman).

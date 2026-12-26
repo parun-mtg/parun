@@ -139,19 +139,19 @@
                   "type": "And",
                   "value": [
                     {
-                      "type": "HeldBy",
-                      "value": {
-                        "holder": "Controller",
-                        "relation": "You"
-                      }
-                    },
-                    {
                       "type": "HasSubtype",
                       "value": "Dragon"
                     },
                     {
                       "type": "HasCardType",
                       "value": "Creature"
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
                     },
                     {
                       "type": "HeldBy",

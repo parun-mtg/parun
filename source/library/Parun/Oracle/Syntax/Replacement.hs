@@ -116,7 +116,10 @@ type Timed = Grammar (Maybe Condition.Type.Condition)
 replacing :: Saying -> Grammar [PrintedReplacement.PrintedReplacement Card.Card Ability Effect]
 replacing saying =
   let -- "While you have no cards in hand", closing the event.
-      timed = Grammar.choice [Grammar.exactly "" Nothing, Damage.some (Grammar.before " while " Condition.condition)]
+      timed = Grammar.choice [Grammar.exactly "" Nothing, Damage.some (Grammar.before " while " (Grammar.admitting (const (/= countered)) Condition.condition))]
+      -- What Damage.covered reads as the permanent's own: "~ while it has a +1/+1
+      -- counter on it".
+      countered = Condition.compares (Quantity.ObjectCounters CounterKind.PlusOnePlusOne) Comparison.AtLeast 1
       made = printed Set.empty
       apart p = (PrintedReplacement.condition p, PrintedReplacement.effect p)
       -- It says so wherever it is (CR 113.6).

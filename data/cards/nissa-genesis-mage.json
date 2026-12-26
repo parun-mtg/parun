@@ -21,15 +21,17 @@
                       {
                         "type": "Untap",
                         "value": {
-                          "type": "InSlot",
-                          "value": "creatures"
-                        }
-                      },
-                      {
-                        "type": "Untap",
-                        "value": {
-                          "type": "InSlot",
-                          "value": "lands"
+                          "type": "AllOf",
+                          "value": [
+                            {
+                              "type": "InSlot",
+                              "value": "creatures"
+                            },
+                            {
+                              "type": "InSlot",
+                              "value": "lands"
+                            }
+                          ]
                         }
                       }
                     ]

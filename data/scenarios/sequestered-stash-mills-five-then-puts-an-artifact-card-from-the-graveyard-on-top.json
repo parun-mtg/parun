@@ -102,11 +102,17 @@
     },
     {
       "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
         "Answer": {
-          "prompt": "ChooseCardsInGraveyards",
-          "with": [
-            "Sol Ring"
-          ]
+          "prompt": "ChooseCardInGraveyard",
+          "with": "Sol Ring"
         }
       },
       "player": "alice",

@@ -51,15 +51,11 @@
               "type": "And",
               "value": [
                 {
-                  "type": "HasCardType",
-                  "value": "Creature"
+                  "type": "IsAttacking"
                 },
                 {
                   "type": "HasSubtype",
                   "value": "Warrior"
-                },
-                {
-                  "type": "IsAttacking"
                 },
                 {
                   "type": "HeldBy",

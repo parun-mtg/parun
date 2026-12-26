@@ -112,6 +112,7 @@ look =
   let hand slot = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = ZoneScope.InSlot slot, EachCardInHiddenZone.filter = Nothing}
       seen ref s = case ref of
         ObjectRef.TopOfLibrary _ -> piling Scope.Looked ref s
+        ObjectRef.EachCardInHiddenZone _ -> piling Scope.Looked ref s
         _ -> s {Scope.pile = Nothing}
    in Grammar.embed looking looked . Grammar.before "look at " . Reference.noting seen . Count.defining (const id) (const Nothing) $
         Grammar.choice
@@ -189,6 +190,9 @@ piling act ref s =
                 _ -> holding Oracle.Filter.Plural slot piled
         ObjectRef.TopOfLibraryUntil t ->
           forgotten {Scope.pile = Just (pile (TopOfLibraryUntil.player t)) {Scope.sought = Just (TopOfLibraryUntil.filter t), Scope.several = TopOfLibraryUntil.count t /= Quantity.Literal 1}}
+        ObjectRef.EachCardInHiddenZone c
+          | ZoneScope.InSlot holder <- EachCardInHiddenZone.scope c ->
+              s {Scope.pile = Nothing, Scope.hand = Just Scope.MkHand {Scope.shownIn = lookedSlot, Scope.holder = PlayerRef.InSlot holder, Scope.entire = True, Scope.lookedAt = True}}
         _ -> s
 
 slotFor :: Scope.Act -> SlotName.SlotName
@@ -374,8 +378,8 @@ chosen =
       ofThem = Grammar.choice [Grammar.word " of them", Scope.rarely (Grammar.word " of those cards"), Scope.rarely (Grammar.word "")]
       unsaid g = Grammar.partial (Just . fst) (\n -> Just (n, ())) (Grammar.both g ofThem)
       some = Grammar.choice [Grammar.exactly "any number of them" (HowMany.UpTo Nothing), Scope.rarely (Grammar.exactly "any number of those cards" (HowMany.UpTo Nothing))]
-      phrase = Noun.filtered . Noun.phrase Noun.Card
-      single = Grammar.partial (\f -> Just (HowMany.one, f)) (\(n, f) -> Monad.guard (n == HowMany.one) *> Just f) (Cost.articled Noun.Card)
+      phrase = Noun.workedOut . Noun.filtered . Noun.phrase Noun.Card
+      single = Grammar.partial (\f -> Just (HowMany.one, f)) (\(n, f) -> Monad.guard (n == HowMany.one) *> Just f) (Noun.workedOut (Cost.articled Noun.Card))
    in Reference.forgetting . from make match taking $
         Grammar.choice
           [ anyCard (Grammar.choice [unsaid (Grammar.choice [Grammar.exactly "one" HowMany.one, exact Number.several, lone, ceiling_ (Grammar.before "up to " Number.several)]), some]),
