@@ -162,7 +162,9 @@ pile =
             -- What each player of several does is counted for that player.
             Grammar.admitting (\s _ -> Foldable.null (Scope.person s) && Scope.whom s /= Just Reference.chosenPlayer) (Grammar.exactly "their" PlayerRef.Candidate)
           ]
-   in Grammar.partial (\(p, z) -> Just (z, p)) (\(z, p) -> Just (p, z)) (Grammar.before " in " (Grammar.both whose zones))
+      -- Every player's.
+      every = [Grammar.exactly " in all graveyards" (Zone.Graveyard, anyone), Grammar.exactly " in your opponents' graveyards" (Zone.Graveyard, PlayerRef.Relative PlayerRelation.Opponent)]
+   in Grammar.choice (Grammar.partial (\(p, z) -> Just (z, p)) (\(z, p) -> Just (p, z)) (Grammar.before " in " (Grammar.both whose zones)) : every)
 
 counted :: Grammar Count -> Grammar Quantity.Quantity
 counted = Grammar.embed Quantity.Count (\q -> case q of Quantity.Count c -> Just c; _ -> Nothing)
@@ -378,7 +380,8 @@ defining share unshare g =
             Grammar.parse g s t
               <> ( do
                      Monad.guard (not (Text.null (snd (Text.Extra.breakOn clause t))))
-                     (_, before, rest) <- Grammar.parse g s t
+                     -- An X nothing has announced is the one defined here.
+                     (_, before, rest) <- Grammar.parse g s {Scope.known = Scope.Announced} t
                      closing <- foldMap pure (Text.stripPrefix clause rest)
                      (q, closed, end) <- Grammar.parse amount before closing
                      (a, after, again) <- Grammar.parse g s {Scope.defined = Just q} t

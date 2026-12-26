@@ -1,0 +1,1 @@
+Pays {2} any number of times and counts them; elsewhere the X is chosen as the cost is paid (CR 107.3f). They play the same.

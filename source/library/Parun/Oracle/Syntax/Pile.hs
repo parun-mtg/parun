@@ -173,8 +173,8 @@ chosen =
       ofThem = Grammar.choice [Grammar.word " of them", Grammar.heard (Grammar.word " of those cards"), Grammar.heard (Grammar.word "")]
       unsaid g = Grammar.partial (Just . fst) (\n -> Just (n, ())) (Grammar.both g ofThem)
       some = Grammar.choice [Grammar.exactly "any number of them" (HowMany.UpTo Nothing), Grammar.heard (Grammar.exactly "any number of those cards" (HowMany.UpTo Nothing))]
-      phrase = Noun.filtered . Noun.phrase Noun.Card
-      single = Grammar.partial (\f -> Just (HowMany.one, f)) (\(n, f) -> Monad.guard (n == HowMany.one) *> Just f) (Cost.articled Noun.Card)
+      phrase = Noun.workedOut . Noun.filtered . Noun.phrase Noun.Card
+      single = Grammar.partial (\f -> Just (HowMany.one, f)) (\(n, f) -> Monad.guard (n == HowMany.one) *> Just f) (Noun.workedOut (Cost.articled Noun.Card))
    in Reference.forgetting . from make match taking $
         Grammar.choice
           [ anyCard (Grammar.choice [unsaid (Grammar.choice [Grammar.exactly "one" HowMany.one, exact Number.several, lone, ceiling_ (Grammar.before "up to " Number.several)]), some]),

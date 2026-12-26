@@ -53,11 +53,13 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.ObjectCount as ObjectCount
+import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
@@ -252,12 +254,14 @@ announcing =
       several n = case n of
         ObjectCount.Exactly a -> varying a
         ObjectCount.Every -> False
+      -- "An artifact with mana value X".
+      asks f = Foldable.any (\g -> case g of Filter.Measures m -> Measures.operand m == Operand.AmountInSlot Target.xSlot; _ -> False) (Noun.conjuncts f)
       -- Every component 'component' reads an X in.
       announces c = case c of
         CostComponent.PayLife a -> varying a
         CostComponent.PayEnergy a -> varying a
-        CostComponent.Sacrifice s -> several (Sacrifice.count s)
-        CostComponent.DiscardCards d -> several (DiscardCards.count d)
+        CostComponent.Sacrifice s -> several (Sacrifice.count s) || asks (Sacrifice.whichPermanents s)
+        CostComponent.DiscardCards d -> several (DiscardCards.count d) || asks (DiscardCards.whichCards d)
         CostComponent.MoveCardsFromGraveyard m -> several (MoveCardsFromGraveyard.count m)
         CostComponent.MoveCardsFromHand m -> varying (MoveCardsFromHand.count m)
         CostComponent.RevealCardsFromHand r -> several (CardsFromHand.count r)
@@ -489,6 +493,8 @@ component =
             Grammar.exactly ("Exile " <> Reference.self <> " from your hand") (leaving Zone.Hand),
             Grammar.exactly ("Return " <> Reference.self <> " to its owner's hand") CostComponent.ReturnThis,
             Grammar.embed (exhuming PlayerRelation.You Nothing) exhumed (Grammar.before "Exile " (numbered Noun.Card " from your graveyard")),
+            -- Of a card that leaves the graveyard to be cast, as escape's do.
+            Grammar.embed (exhuming PlayerRelation.You Nothing) exhumed (Grammar.admitting (\s _ -> not (Scope.permanent s)) (Grammar.before "Exile " (Grammar.both (Grammar.after several " other ") (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " from your graveyard")))),
             Grammar.embed (exhuming PlayerRelation.AnyPlayer Nothing) exhumed (Grammar.before "Exile " (lone Noun.Card " from a graveyard")),
             Grammar.embed (exhuming PlayerRelation.AnyPlayer (Just Trait.Owner)) exhumed (Grammar.before "Exile " (many Noun.Card " from a single graveyard")),
             Grammar.embed fromHand (\c -> case c of CostComponent.MoveCardsFromHand m -> Just (MoveCardsFromHand.count m, MoveCardsFromHand.whichCards m); _ -> Nothing) (Grammar.before "Exile " (numbered Noun.Card " from your hand")),

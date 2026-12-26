@@ -50,9 +50,6 @@
               "player": "You"
             }
           },
-          "functionsFrom": [
-            "Graveyard"
-          ],
           "intervening": {
             "type": "Compares",
             "value": {
@@ -106,6 +103,7 @@
                       {
                         "type": "MoveToZone",
                         "value": {
+                          "origin": "Graveyard",
                           "ref": {
                             "type": "InSlot",
                             "value": "self"

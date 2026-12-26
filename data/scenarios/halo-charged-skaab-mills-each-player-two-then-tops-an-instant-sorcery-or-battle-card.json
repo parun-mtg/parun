@@ -25,6 +25,11 @@
             "label": "i5"
           }
         ],
+        "graveyard": [
+          {
+            "card": "Shock"
+          }
+        ],
         "hand": [
           {
             "card": "Halo-Charged Skaab",
@@ -142,7 +147,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 701.17a / 608.2d: Halo-Charged Skaab's entry has each player mill two, then alice may put an instant, sorcery, or battle card from her graveyard on top of her library",
-  "note": "Alice mills Divination and Grizzly Bears; the Bears is refused and Divination goes back on top. Bob's milled Opt is not hers to take.",
+  "note": "Alice mills Divination and Grizzly Bears with a Shock already in her graveyard; the Bears is refused and Divination goes back on top. Bob's milled Opt is not hers to take.",
   "timeline": [
     {
       "do": {
@@ -174,13 +179,19 @@
       "turn": 1
     },
     {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "player": "alice",
       "refuse": {
         "Answer": {
-          "prompt": "ChooseCardsInGraveyards",
-          "with": [
-            "Grizzly Bears"
-          ]
+          "prompt": "ChooseCardInGraveyard",
+          "with": "Grizzly Bears"
         }
       },
       "step": "PrecombatMain",
@@ -190,10 +201,8 @@
       "player": "alice",
       "refuse": {
         "Answer": {
-          "prompt": "ChooseCardsInGraveyards",
-          "with": [
-            "Opt"
-          ]
+          "prompt": "ChooseCardInGraveyard",
+          "with": "Opt"
         }
       },
       "step": "PrecombatMain",
@@ -202,10 +211,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseCardsInGraveyards",
-          "with": [
-            "Divination"
-          ]
+          "prompt": "ChooseCardInGraveyard",
+          "with": "Divination"
         }
       },
       "player": "alice",

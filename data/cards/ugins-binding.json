@@ -173,9 +173,6 @@
               }
             }
           },
-          "functionsFrom": [
-            "Graveyard"
-          ],
           "modal": {
             "modes": [
               {
@@ -185,6 +182,7 @@
                       {
                         "type": "MoveToZone",
                         "value": {
+                          "origin": "Graveyard",
                           "ref": {
                             "type": "InSlot",
                             "value": "self"
