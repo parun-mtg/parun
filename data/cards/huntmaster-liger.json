@@ -62,21 +62,6 @@
                   {
                     "effects": [
                       {
-                        "type": "BindAmount",
-                        "value": {
-                          "quantity": {
-                            "type": "TimesHappened",
-                            "value": {
-                              "happening": {
-                                "type": "Mutated"
-                              },
-                              "turn": "ThisGame"
-                            }
-                          },
-                          "slot": "times"
-                        }
-                      },
-                      {
                         "type": "ModifyTarget",
                         "value": {
                           "duration": {
@@ -86,12 +71,34 @@
                             "type": "ModifyPowerToughness",
                             "value": {
                               "power": {
-                                "type": "InSlot",
-                                "value": "times"
+                                "type": "AgainstSlot",
+                                "value": {
+                                  "quantity": {
+                                    "type": "TimesHappened",
+                                    "value": {
+                                      "happening": {
+                                        "type": "Mutated"
+                                      },
+                                      "turn": "ThisGame"
+                                    }
+                                  },
+                                  "slot": "self"
+                                }
                               },
                               "toughness": {
-                                "type": "InSlot",
-                                "value": "times"
+                                "type": "AgainstSlot",
+                                "value": {
+                                  "quantity": {
+                                    "type": "TimesHappened",
+                                    "value": {
+                                      "happening": {
+                                        "type": "Mutated"
+                                      },
+                                      "turn": "ThisGame"
+                                    }
+                                  },
+                                  "slot": "self"
+                                }
                               }
                             }
                           },
