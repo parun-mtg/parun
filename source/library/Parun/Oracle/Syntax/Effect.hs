@@ -1658,8 +1658,15 @@ units place =
             (uncurry (paying PayBranch.IfNotPaid))
             paid
             (Grammar.both (Grammar.both (Grammar.after Reference.player " may ") (Syntax.Cost.options Syntax.Cost.Base)) (Grammar.choice [Grammar.before ". if that player doesn't, " sentences, Grammar.before ". if they don't, " sentences]))
-      -- "Any player may sacrifice a creature. If a player does, counter ~."
       anyone = PlayerRef.Relative PlayerRelation.AnyPlayer
+      -- "Unless any player pays {2}": while none has.
+      unpaid =
+        announcing $
+          Grammar.embed
+            (\(es, cs) -> paying PayBranch.IfNonePaid (anyone, cs) es)
+            (fmap (\((_, cs), es) -> (es, cs)) . paid)
+            (Grammar.both sentence (Grammar.before " unless any player " (Syntax.Cost.options Syntax.Cost.Third)))
+      -- "Any player may sacrifice a creature. If a player does, counter ~."
       invited =
         announcing $
           Grammar.embed
@@ -1685,6 +1692,7 @@ units place =
         MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only unless},
         MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only refused},
         MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only invited},
+        MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only unpaid},
         MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only monstrosity}
       ]
 
