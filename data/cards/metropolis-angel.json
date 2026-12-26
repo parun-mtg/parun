@@ -45,7 +45,16 @@
               "value": {
                 "attackers": {
                   "filter": {
-                    "type": "HasCountersOfAnyKind"
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      },
+                      {
+                        "type": "HasCountersOfAnyKind"
+                      }
+                    ]
                   },
                   "floor": 1
                 },

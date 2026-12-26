@@ -460,7 +460,9 @@ described named =
       (linked, triggers) = case List.partition ((== Syntax.Trigger.exerted) . TriggeredAbility.condition) (Face.triggeredAbilities face) of
         (ts, others) | Map.lookup exert (Face.keywords face) == Just (List.genericLength ts) -> (ts, others)
         _ -> ([], Face.triggeredAbilities face)
-      keywords = if Foldable.null linked then Face.keywords face else Map.delete exert (Face.keywords face)
+      keywords = Map.delete exert (Face.keywords face)
+      -- The option alone, where nothing says "when you do" of it.
+      unlinked = Monad.guard (Foldable.null linked && Map.member exert (Face.keywords face)) *> [exert]
       exerting t = do
         option <- worded (Ability.Keywords [exert])
         Monad.guard (Text.isPrefixOf (Text.pack "You may ") option)
@@ -491,6 +493,7 @@ described named =
         <> each CastingRestriction castingRestriction (Face.castingRestrictions face)
         <> each Triggered (also (triggered context (Set.member CardType.Creature (TypeLine.types (Face.typeLine face)))) (worded . Ability.Triggered)) triggers
         <> each Triggered exerting linked
+        <> each Keyword (filter (Text.isPrefixOf (Text.pack "You may ")) . worded . Ability.Keywords . pure) unlinked
         <> reverse sectioned
         <> each Static (const (wording Ability.Commanding)) (filter id [Face.canBeYourCommander face])
         <> each DeckLimit (deckLimit self) (Maybe.maybeToList (Face.deckLimit face))

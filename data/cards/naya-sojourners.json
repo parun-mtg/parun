@@ -67,6 +67,15 @@
             "type": "AnyOf",
             "value": [
               {
+                "type": "Discards",
+                "value": {
+                  "subject": {
+                    "type": "Self"
+                  },
+                  "way": "Cycled"
+                }
+              },
+              {
                 "type": "Leaves",
                 "value": {
                   "destinations": [
@@ -74,15 +83,6 @@
                       "zone": "Graveyard"
                     }
                   ]
-                }
-              },
-              {
-                "type": "Discards",
-                "value": {
-                  "subject": {
-                    "type": "Self"
-                  },
-                  "way": "Cycled"
                 }
               }
             ]

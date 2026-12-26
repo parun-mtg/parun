@@ -85,10 +85,6 @@
           "condition": {
             "type": "Exploits",
             "value": {
-              "exploited": {
-                "type": "HasCardType",
-                "value": "Creature"
-              },
               "exploiter": {
                 "type": "Matching",
                 "value": {
