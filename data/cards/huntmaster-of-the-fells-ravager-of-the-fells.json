@@ -307,7 +307,7 @@
                       ]
                     },
                     "pool": {
-                      "type": "PlayersAndPlaneswalkers"
+                      "type": "AnyTarget"
                     }
                   }
                 }

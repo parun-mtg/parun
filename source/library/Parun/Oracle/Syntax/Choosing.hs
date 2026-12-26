@@ -1,0 +1,144 @@
+{-# LANGUAGE Safe #-}
+
+-- Qualities chosen as a spell or ability resolves (CR 608.2d): "choose a color",
+-- "choose a creature type", after which "that color" is the one chosen.
+module Parun.Oracle.Syntax.Choosing where
+
+import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
+import qualified Data.Maybe as Maybe
+import qualified Data.Set as Set
+import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Syntax.Count as Count
+import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Noun as Noun
+import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Static as Static
+import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.ChangeMode as ChangeMode
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Types.ChooseBetween as ChooseBetween
+import qualified Parun.Types.ChooseCardName as ChooseCardName
+import qualified Parun.Types.ChooseQuality as ChooseQuality
+import qualified Parun.Types.ChosenQuality as ChosenQuality
+import qualified Parun.Types.ColorSpread as ColorSpread
+import qualified Parun.Types.ColorlessOption as ColorlessOption
+import qualified Parun.Types.Duration as Duration
+import qualified Parun.Types.EarlierChoices as EarlierChoices
+import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryRewrite as EntryRewrite
+import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ManaAddition as ManaAddition
+import qualified Parun.Types.ManaProduction as ManaProduction
+import qualified Parun.Types.ManaRetention as ManaRetention
+import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifyTarget as ModifyTarget
+import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.QualityChooser as QualityChooser
+import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.SubtypeChoice as SubtypeChoice
+import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+
+type Grammar = Reference.Grammar
+
+type Quality = ChosenQuality.ChosenQuality Keyword.Keyword
+
+-- | The choice of a quality by you. A card's name is a choice of its own.
+choosing :: Quality -> Effect.Effect card ability
+choosing q = case q of
+  ChosenQuality.CardName f -> Effect.ChooseCardName ChooseCardName.MkChooseCardName {ChooseCardName.player = Reference.you, ChooseCardName.restriction = f, ChooseCardName.among = Nothing, ChooseCardName.selection = CardSelection.ByChoice, ChooseCardName.earlier = EarlierChoices.Forgotten}
+  _ -> Effect.ChooseQuality ChooseQuality.MkChooseQuality {ChooseQuality.quality = q, ChooseQuality.linked = False, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player Reference.you, ChooseQuality.among = Nothing}
+
+chosen :: Effect.Effect card ability -> Maybe Quality
+chosen e = case e of
+  Effect.ChooseCardName c -> Just (ChosenQuality.CardName (ChooseCardName.restriction c))
+  Effect.ChooseQuality c -> Just (ChooseQuality.quality c)
+  _ -> Nothing
+
+-- | What later words call a quality.
+kind :: Quality -> Maybe Scope.Choice
+kind q = case q of
+  ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) _ _ -> Just Scope.Color
+  ChosenQuality.Subtype s | SubtypeChoice.ordinal s == ChoiceOrdinal.First -> Just (Scope.Subtype (SubtypeChoice.family s))
+  ChosenQuality.CardType ChoiceOrdinal.First _ _ _ -> Just Scope.CardType
+  ChosenQuality.CardName _ -> Just Scope.CardName
+  _ -> Nothing
+
+-- | "Choose a color", where the source chose none as it entered, which "the
+-- chosen color" would be as well (CR 607.2d).
+choose :: (Eq card, Eq ability) => Grammar (Effect.Effect card ability)
+choose =
+  let apart s q = maybe False (\k -> not (Foldable.any (Noun.alike k) (Scope.choices s))) (kind q)
+      settle q s = case kind q of
+        Nothing -> s
+        Just k -> s {Scope.choices = Set.insert k (Scope.choices s), Scope.settled = Set.insert k (Scope.settled s)}
+   in Grammar.embed choosing chosen . Grammar.before "choose " . Reference.noting settle $ Grammar.admitting apart quality
+
+-- | A sentence that has what it says is of your choice chosen first: "creatures
+-- of the creature type of your choice get +2/+2 until end of turn".
+demanded :: (Eq card, Eq ability) => Grammar [Effect.Effect card ability] -> Grammar [Effect.Effect card ability]
+demanded g =
+  let choices = [(Scope.Color, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing), (Scope.Subtype SubtypeFamily.CreatureType, ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType))]
+      chosenFor s = Scope.demanded s >>= \k -> lookup k choices
+   in g
+        { Grammar.parse = \s t -> fmap (\(es, after, rest) -> (foldMap (pure . choosing) (chosenFor after) <> es, after {Scope.demanded = Nothing}, rest)) (Grammar.parse g s t),
+          Grammar.render = \s es ->
+            Grammar.render g s es <> do
+              (k, q) <- choices
+              e : rest <- [es]
+              Monad.guard (e == choosing q)
+              filter (Maybe.isNothing . Scope.demanded . snd) (Grammar.render g s {Scope.demanded = Just k} rest)
+        }
+
+quality :: Grammar Quality
+quality =
+  let creature = SubtypeChoice.plain SubtypeFamily.CreatureType
+      -- CR 205.3m.
+      besides, entering :: Grammar Quality
+      besides =
+        Grammar.embed
+          (\t -> ChosenQuality.Subtype creature {SubtypeChoice.except = [t]})
+          (\q -> case q of ChosenQuality.Subtype s | [t] <- SubtypeChoice.except s -> Just t; _ -> Nothing)
+          (Grammar.before "a creature type other than " (Grammar.spelled (fmap (\t -> (Subtype.subtypeWord t, t)) (filter (Maybe.isJust . Subtype.creatureTypeWord) [minBound .. maxBound]))))
+      entering =
+        Grammar.partial
+          (\r -> case r of EntryRewrite.ChooseQuality PlayerRelation.You q -> Monad.mfilter (Maybe.isJust . kind) (Just q); _ -> Nothing)
+          (Just . EntryRewrite.ChooseQuality PlayerRelation.You)
+          Static.choosable
+   in Grammar.choice [entering, besides]
+
+-- | "Each creature you control becomes that type until end of turn", of the type
+-- chosen (CR 205.1a).
+retype :: (Eq card, Eq ability) => Grammar (Effect.Effect card ability)
+retype =
+  let make family ref = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.UntilEndOfTurn, ModifyTarget.modification = Modification.ChosenSubtype ChoiceOrdinal.First ChangeMode.Replace family, ModifyTarget.ref = ref, ModifyTarget.each = Nothing}
+      match e = case e of
+        Effect.ModifyTarget m -> Just (ModifyTarget.ref m)
+        _ -> Nothing
+      become number = case number of
+        Oracle.Filter.Singular -> " becomes that type until end of turn"
+        Oracle.Filter.Plural -> " become that type until end of turn"
+      of_ number family = Noun.settling (Set.member (Scope.Subtype family)) (Grammar.embed (make family) match (Grammar.after (Reference.subject number) (become number)))
+   in Grammar.choice (of_ <$> [Oracle.Filter.Singular, Oracle.Filter.Plural] <*> [SubtypeFamily.CreatureType, SubtypeFamily.BasicLandType, SubtypeFamily.LandType])
+
+-- | "Choose a color. Add one mana of that color for each charge counter on ~":
+-- what is chosen is the mana's color alone (CR 105.4).
+mana :: (Eq card, Eq ability) => Grammar (Effect.Effect card ability)
+mana =
+  let add n =
+        Effect.AddMana
+          ManaAddition.MkManaAddition
+            { ManaAddition.player = Reference.you,
+              ManaAddition.production = ManaProduction.AnyColor ColorSpread.OneColor,
+              ManaAddition.count = n,
+              ManaAddition.retention = ManaRetention.Ordinary,
+              ManaAddition.restriction = Nothing,
+              ManaAddition.rider = Nothing,
+              ManaAddition.whenSpent = Nothing,
+              ManaAddition.choosesColor = False
+            }
+      one = Grammar.exactly "one mana of that color" (Quantity.Literal 1) :: Grammar Quantity.Quantity
+   in Grammar.before "choose a color. add " $
+        Grammar.embed add (\e -> case e of Effect.AddMana a -> Just (ManaAddition.count a); _ -> Nothing) (Grammar.choice [Count.scaled one, one, Grammar.before "an amount of mana of that color equal to " Count.amount])

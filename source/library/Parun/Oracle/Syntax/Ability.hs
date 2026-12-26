@@ -115,8 +115,9 @@ data Ability
     Section Section.Symbol [Ability]
   deriving (Eq, Ord, Show)
 
--- | What an ability comes to in card data: itself, or for a section those its
--- symbol makes of the ones it qualifies, if it can qualify them all.
+-- | What an ability comes to in card data: itself, two rules apart, or for a
+-- section those its symbol makes of the ones it qualifies, if it can qualify
+-- them all.
 spread :: Ability -> Maybe [Ability]
 spread a = case a of
   Replacing rs -> Just (fmap Entering rs)
@@ -132,6 +133,8 @@ spread a = case a of
           Triggered y
             | symbol == Section.Solved -> Just ([], gated (\c -> [Triggered y {TriggeredAbility.intervening = Just (Section.also c (TriggeredAbility.intervening y))}]))
             | otherwise -> Just ([Modification.GainAbility (GrantedAbility.Triggered y)], [])
+          -- Refused: no card says both when it holds and max speed.
+          Static y | symbol == Section.MaxSpeed, Foldable.any (Maybe.isJust . StaticAbility.condition) (Static.changes y) -> Nothing
           Static y ->
             Just
               ( if Static.rules y == mempty then [] else [Modification.GainAbility (GrantedAbility.Rules (Static.rules y))],
@@ -241,6 +244,8 @@ unqualified =
       activated,
       equipping,
       own (\a -> case a of Static x -> Just x; _ -> Nothing) Static Effect.statics,
+      own (\a -> case a of Static x -> Just x; _ -> Nothing) Static (Static.heading Effect.statics),
+      Grammar.embed Static (\a -> case a of Static x -> Just x; _ -> Nothing) (Static.headed (Quotation.triggered Effect.modal)),
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering Static.entering,
       own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Replacement.replacing Effect.instructing),
       own (\a -> case a of Defining p t -> Just (p, t); _ -> Nothing) (uncurry Defining) Static.characteristic,
@@ -304,7 +309,7 @@ parse scope = fst . stopping scope
 
 -- | 'parse', and what is left of the text where it stops if it has no reading.
 stopping :: Scope.Scope -> Text.Text -> ([Ability], Text.Text)
-stopping scope = Bifunctor.first (ListUtils.nubOrd . fmap fst) . Grammar.stopping ability scope
+stopping scope = Bifunctor.first (ListUtils.nubOrd . fmap fst . filter (Maybe.isNothing . Scope.demanded . snd)) . Grammar.stopping ability scope
 
 -- | What a passage says as a line of keywords alone.
 keywords :: Text.Text -> [[Keyword.Keyword]]

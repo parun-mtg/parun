@@ -25,6 +25,7 @@ import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.AbilityName as AbilityName
@@ -407,11 +408,11 @@ rules =
             of_ PlayerRelation.You once,
             of_ PlayerRelation.You unpriced,
             of_ PlayerRelation.AnyPlayer (Grammar.before "any player may " (hastened "")),
-            of_ PlayerRelation.AnyPlayer (Grammar.heard (Grammar.before "players may " (hastened ""))),
+            of_ PlayerRelation.AnyPlayer (Scope.rarely (Grammar.before "players may " (hastened ""))),
             of_ PlayerRelation.You (Grammar.exactly "you may play an additional land on each of your turns" extra),
             of_ PlayerRelation.AnyPlayer (Grammar.exactly "each player may play an additional land on each of their turns" extra),
-            of_ PlayerRelation.AnyPlayer (Grammar.heard (Grammar.exactly "each player may play an additional land during each of their turns" extra)),
-            of_ PlayerRelation.You (looked (Grammar.choice [Grammar.before "you may look at the top card of your library any time, and you may " played, Grammar.heard (Grammar.before "you may look at the top card of your library any time and you may " played)]))
+            of_ PlayerRelation.AnyPlayer (Scope.rarely (Grammar.exactly "each player may play an additional land during each of their turns" extra)),
+            of_ PlayerRelation.You (looked (Grammar.choice [Grammar.before "you may look at the top card of your library any time, and you may " played, Scope.rarely (Grammar.before "you may look at the top card of your library any time and you may " played)]))
           ]
       opening = Grammar.choice [Pricing.turns, Grammar.before "as long as " Condition.condition]
    in Grammar.embed make match $

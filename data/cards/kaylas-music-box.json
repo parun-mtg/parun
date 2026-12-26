@@ -26,7 +26,7 @@
                   {
                     "effects": [
                       {
-                        "type": "MoveToZone",
+                        "type": "LookAt",
                         "value": {
                           "ref": {
                             "type": "TopOfLibrary",
@@ -40,6 +40,16 @@
                                 "value": "You"
                               }
                             }
+                          },
+                          "slot": "looked"
+                        }
+                      },
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "looked"
                           },
                           "riders": {
                             "exiledFaceDown": true

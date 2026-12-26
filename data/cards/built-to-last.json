@@ -57,12 +57,31 @@
                           "type": "Members"
                         },
                         "filter": {
-                          "type": "HasCardType",
-                          "value": "Artifact"
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "IsBound",
+                              "value": "target"
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Artifact"
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            }
+                          ]
                         },
                         "scope": {
-                          "type": "OverBound",
-                          "value": "target"
+                          "type": "InZone",
+                          "value": {
+                            "player": {
+                              "type": "Relative",
+                              "value": "AnyPlayer"
+                            },
+                            "zone": "Battlefield"
+                          }
                         }
                       }
                     },

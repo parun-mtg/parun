@@ -99,8 +99,8 @@ to agents as written. What it doesn't say:
   project. Put any `@` or `#` not meant to link in a code span.
 
 - A change under `data/cards/` runs `cabal run -v0 parun -- oracle`, which
-  syncs the `data/oracle-unrendered/` markers, then the tests `-p
-  Parun.Ingest -p Parun.Engine.Card.Lint -p Parun.Cards -p
+  syncs the `data/oracle-unrendered/` and `data/oracle-reworded/` markers, then
+  the tests `-p Parun.Ingest -p Parun.Engine.Card.Lint -p Parun.Cards -p
   Parun.Oracle.Syntax` (`Parun.OracleReadingSpec`'s path) before the push: the
   pool-wide checks no scenario reaches, which turn CI red most often.
 

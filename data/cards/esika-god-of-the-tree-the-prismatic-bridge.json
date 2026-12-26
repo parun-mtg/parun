@@ -279,11 +279,6 @@
                               "slot": "revealed"
                             }
                           },
-                          "riders": {
-                            "under": {
-                              "type": "Owner"
-                            }
-                          },
                           "zone": "Battlefield"
                         }
                       }

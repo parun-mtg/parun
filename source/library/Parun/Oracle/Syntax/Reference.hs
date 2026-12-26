@@ -78,6 +78,8 @@ bearing fs s =
         Filter.HasCardType _ -> [f]
         Filter.HasSubtype subtype
           | Maybe.isJust (Subtype.creatureTypeWord subtype) -> [Filter.HasCardType CardType.Creature]
+          | subtype == Subtype.Equipment -> [f, Filter.HasCardType CardType.Artifact]
+          | subtype == Subtype.Aura -> [f, Filter.HasCardType CardType.Enchantment]
           | Foldable.elem subtype [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest] -> [Filter.HasCardType CardType.Land]
         Filter.And gs -> foldMap kind gs
         Filter.Or (g : gs) | Foldable.all ((== kind g) . kind) gs -> kind g
@@ -139,6 +141,19 @@ sourceAlone g =
           Grammar.render = \s a -> fmap (fmap (left s)) (Grammar.render g (entered s) a)
         }
 
+-- | Words written only where the text wanted has them, if one is. Of what holds a
+-- quotation only the words outside it are looked for, a quoted ability calling its
+-- holder otherwise.
+wanting :: Grammar a -> Grammar a
+wanting g =
+  let outside pieces = case pieces of
+        before : _ : rest -> before : outside rest
+        _ -> pieces
+      -- What closes a quotation may move inside it.
+      loose = Text.dropWhile (\c -> Foldable.elem c (".," :: String))
+      has s (t, _) = Foldable.all (\text -> Foldable.all (\piece -> Text.isInfixOf (loose piece) text) (outside (Text.splitOn (Text.pack "\"") (Text.toLower t)))) (Scope.wanted s)
+   in g {Grammar.render = \s a -> filter (has s) (Grammar.render g s a)}
+
 -- | Words after which the scope is changed as given.
 noting :: (a -> Scope.Scope -> Scope.Scope) -> Grammar a -> Grammar a
 noting named g =
@@ -156,10 +171,22 @@ source = noting (\slot s -> bearing [Filter.IsSource] s {Scope.antecedent = [slo
 pronoun :: String -> Grammar SlotName.SlotName
 pronoun = anaphor Oracle.Filter.Singular
 
+-- | The source by name or as "it", in the grammars given: an activated ability
+-- says its name again first, and any other "it".
+again :: Grammar a -> Grammar a -> Grammar a
+again name it =
+  (Grammar.choice [name, it])
+    { Grammar.render = \s a -> Foldable.concatMap (\g -> Grammar.render g s a) (if Scope.modes s then [name, it] else [it, name])
+    }
+
 -- | "That creature", or "that" and what the object was described as: the object
--- named last, or the one the event befell where that is the source.
+-- named last, or the one the event befell where that is the source. "Any target"
+-- need be no creature (CR 115.4).
 that :: Grammar SlotName.SlotName
-that = thatCalled (\s -> if Foldable.any (\noun -> Foldable.elem (Text.pack noun) (Scope.called s)) ["spell", "card"] then Scope.called s else Text.pack "creature" : Scope.called s)
+that =
+  let last_ s = Foldable.find (/= Target.selfSlot) (Scope.antecedent s) >>= \slot -> Map.lookup slot (Scope.slots s)
+      uncalled s = Foldable.any (\noun -> Foldable.elem (Text.pack noun) (Scope.called s)) ["spell", "card"] || fmap TargetSlot.pool (last_ s) == Just Pool.AnyTarget
+   in thatCalled (\s -> if uncalled s then Scope.called s else Text.pack "creature" : Scope.called s)
 
 -- | "That creature or planeswalker", or "that permanent", as the target was
 -- described.
@@ -234,6 +261,9 @@ announced g =
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> do
             (slot, after, rest) <- Grammar.parse g s t
+            -- Targets "of the color of your choice" are chosen before anything
+            -- resolves (CR 601.2c).
+            Monad.guard (Scope.demanded after == Scope.demanded s)
             (name, names) <- foldMap pure (List.uncons (Scope.supply after))
             pure (name, held name slot after {Scope.slots = Map.insert name slot (Scope.slots after), Scope.supply = names, Scope.targeted = Scope.targeted after <> [name], Scope.whom = holding name slot, Scope.struck = struck name slot after}, rest),
           Grammar.render = \s name -> do
@@ -261,8 +291,8 @@ counted number plain others =
    in Grammar.embed slot match $ case number of
         Oracle.Filter.Singular ->
           Grammar.choice
-            [ Grammar.both (Grammar.exactly "target " TargetCount.one) plain,
-              Grammar.both (Grammar.exactly "another target " TargetCount.one) others,
+            [ Grammar.both (Grammar.exactly "another target " TargetCount.one) others,
+              Grammar.both (Grammar.exactly "target " TargetCount.one) plain,
               described (Grammar.exactly "up to one" (TargetCount.upTo 1))
             ]
         Oracle.Filter.Plural ->
@@ -295,7 +325,8 @@ pooled pool implied =
 other :: Grammar [Noun.Conjunct] -> Grammar [Noun.Conjunct]
 other g =
   let others s =
-        let bound = filter (\slot -> Foldable.notElem slot [Target.selfSlot, Trigger.castSpell]) (Scope.antecedent s)
+        let -- No permanent is one of a library's cards.
+            bound = filter (\slot -> Foldable.notElem slot [Target.selfSlot, Trigger.castSpell] && Just slot /= fmap Scope.cards (Scope.pile s)) (Scope.antecedent s)
             -- What the source has become is another object (CR 400.7).
             unmoved = Foldable.notElem Target.selfSlot (Scope.antecedent s) || Foldable.null bound
             -- An Aura's "other creatures" are other than the one it enchants.
@@ -386,7 +417,8 @@ enchantable =
         (\t -> Just (TargetSlot.pool t, TargetSlot.filter t))
         ( Grammar.choice
             [ targeting creature g,
-              Grammar.exactly "player" (Pool.Players, Nothing)
+              Grammar.exactly "player" (Pool.Players, Nothing),
+              Grammar.exactly "opponent" (Pool.Players, Just (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent)))
             ]
         )
 
@@ -411,21 +443,28 @@ targetCard relation number =
 
 -- | A target card in such graveyards, with the words saying where.
 targetCardFrom :: PlayerRelation.PlayerRelation -> Maybe Together.Together -> String -> Oracle.Filter.Number -> Grammar SlotName.SlotName
-targetCardFrom relation together place number =
+targetCardFrom relation = targetCardIn (Pool.CardsInGraveyard (ZoneScope.Scoped (PlayerScope.Related relation)))
+
+-- | A target card of the pool given, likewise.
+targetCardIn :: Pool.Pool -> Maybe Together.Together -> String -> Oracle.Filter.Number -> Grammar SlotName.SlotName
+targetCardIn pool together place number =
   let phrase = Noun.phrase Noun.Card number
       grouped t = if TargetSlot.together t == together then Just t {TargetSlot.together = Nothing} else Nothing
-      described g = Grammar.after (Grammar.partials [pooled (Pool.CardsInGraveyard (ZoneScope.Scoped (PlayerScope.Related relation))) []] g) place
+      described g = Grammar.after (Grammar.partials [pooled pool []] g) place
    in naming number . announced . Grammar.embed (\t -> t {TargetSlot.together = together}) grouped $ counted number (described phrase) (described (other phrase))
 
 -- | A target player (CR 115.1).
 targetPlayer :: Grammar SlotName.SlotName
 targetPlayer =
   let opponent = Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent)
+      perhaps slot = slot {TargetSlot.count = SlotCount.Printed TargetCount.MkTargetCount {TargetCount.least = 0, TargetCount.most = Just 1}}
    in noting (\slot s -> s {Scope.person = Just slot}) $
         announced
           ( Grammar.choice
               [ Grammar.exactly "target player" (TargetSlot.required Pool.Players Nothing),
-                Grammar.exactly "target opponent" (TargetSlot.required Pool.Players (Just opponent))
+                Grammar.exactly "target opponent" (TargetSlot.required Pool.Players (Just opponent)),
+                Grammar.exactly "up to one target player" (perhaps (TargetSlot.required Pool.Players Nothing)),
+                Grammar.exactly "up to one target opponent" (perhaps (TargetSlot.required Pool.Players (Just opponent)))
               ]
           )
 
@@ -517,7 +556,7 @@ host =
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.starting (fmap Text.unpack phrasings),
           Grammar.parse = Grammar.parse (Grammar.spelled (fmap (\w -> (w, ref)) phrasings)),
-          Grammar.render = \s r -> Monad.guard (r == ref) *> fmap (\w -> (w, s)) (filter (\w -> Foldable.elem w phrasings) (Scope.host s))
+          Grammar.render = \s r -> Monad.guard (r == ref) *> fmap (\w -> (w, s)) (Scope.host s >>= \w -> filter ((== Text.toLower w) . Text.toLower) phrasings)
         }
 
 -- | 'host' as an instruction names it, after which "it" is not the source.
@@ -528,7 +567,7 @@ hosting = forgetting host
 object :: Grammar ObjectRef.ObjectRef
 object =
   Grammar.choice
-    [ inSlot (Grammar.choice [source, pronoun "it", that, pronouns "them", pronouns "those creatures", thoseTokens, targetPermanent Oracle.Filter.Singular, targetPermanent Oracle.Filter.Plural]),
+    [ inSlot (Grammar.choice [again source (pronoun "it"), that, pronouns "them", pronouns "those creatures", thoseTokens, targetPermanent Oracle.Filter.Singular, targetPermanent Oracle.Filter.Plural]),
       jointly,
       hosting
     ]
@@ -538,7 +577,7 @@ bearer :: Grammar ObjectRef.ObjectRef
 bearer =
   Grammar.choice
     [ jointly,
-      inSlot (Grammar.choice [source, pronoun "it", that, pronouns "each of them", targetPermanent Oracle.Filter.Singular, Grammar.before "each of " (targetPermanent Oracle.Filter.Plural)]),
+      inSlot (Grammar.choice [again source (pronoun "it"), that, pronouns "each of them", targetPermanent Oracle.Filter.Singular, Grammar.before "each of " (targetPermanent Oracle.Filter.Plural)]),
       hosting,
       every "each " Oracle.Filter.Singular
     ]
@@ -553,7 +592,7 @@ subject :: Oracle.Filter.Number -> Grammar ObjectRef.ObjectRef
 subject number = case number of
   Oracle.Filter.Singular ->
     Grammar.choice
-      [ inSlot (Grammar.choice [source, pronoun "it", that, targetPermanent number]),
+      [ inSlot (Grammar.choice [again source (pronoun "it"), that, targetPermanent number]),
         jointly,
         hosting,
         every "each " number,
@@ -565,8 +604,9 @@ subject number = case number of
         inSlot (Grammar.after (Grammar.choice [targetPermanent number, pronouns "they"]) " each"),
         inSlot (Grammar.choice [pronouns "they", pronouns "those creatures", thoseTokens, targetPermanent number]),
         gathered ["they", "those creatures"],
-        every "" number,
-        every "all " number
+        Grammar.admitting (const (\r -> case r of ObjectRef.EachMatching f -> Foldable.any Noun.isHeld (Noun.conjuncts f); _ -> False)) (every "" number),
+        every "all " number,
+        every "" number
       ]
 
 -- | "~ and up to one other target creature each" (Razorgrass Invoker).
@@ -653,7 +693,7 @@ eachOf =
         (Grammar.both g (Grammar.before " and " g))
 
 -- | "That player", the one named last or whom the event befell. "That opponent"
--- is read and not written, since nothing here knows them for one.
+-- is written only of a text wanted, since nothing here knows them for one.
 thatPlayer :: Grammar SlotName.SlotName
 thatPlayer =
   Grammar.MkGrammar
@@ -662,7 +702,7 @@ thatPlayer =
         slot <- foldMap pure (Scope.person s)
         ((), after, rest) <- Grammar.parse (Grammar.choice (fmap Grammar.word ["that player", "that opponent"])) s t
         pure (slot, after, rest),
-      Grammar.render = \s slot -> Monad.guard (Scope.person s == Just slot) *> [(Text.pack "that player", s)]
+      Grammar.render = \s slot -> Monad.guard (Scope.person s == Just slot) *> ((Text.pack "that player", s) : (Monad.guard (Maybe.isJust (Scope.wanted s)) *> [(Text.pack "that opponent", s)]))
     }
 
 -- | "They" or "their", said of the player named last.
@@ -720,6 +760,10 @@ holder =
         (\p -> case p of PlayerRef.HolderOfBound role Hop.Itself slot -> Just (slot, role); _ -> Nothing)
         (Grammar.both (Grammar.after whose " ") roles)
 
+-- | "Its controller's".
+possessor :: Grammar PlayerRef.PlayerRef
+possessor = possessed holder
+
 -- | "That player", known only as who held an object.
 whomever :: Grammar PlayerRef.PlayerRef
 whomever =
@@ -770,19 +814,21 @@ defender =
       Grammar.render = \s slot -> Monad.guard (Scope.defending s == Just slot) *> [(Text.pack "defending player", s {Scope.person = Just slot})]
     }
 
--- | "That creature", whichever of two events befell.
+-- | "That creature", whichever of two events befell, or "the blocking creature",
+-- the one that blocked.
 jointly :: Grammar ObjectRef.ObjectRef
 jointly =
   let ref s = case fmap ObjectRef.InSlot (Scope.joint s) of
         a : b : rest -> [ObjectRef.AllOf (a :| (b : rest))]
         one -> one
+      called s = Text.pack "that creature" : (Monad.guard (Scope.joint s == [Trigger.thatBlocker]) *> [Text.pack "the blocking creature"])
    in Grammar.MkGrammar
-        { Grammar.opens = Grammar.starting ["that creature"],
+        { Grammar.opens = Grammar.starting ["that creature", "the blocking creature"],
           Grammar.parse = \s t -> do
             r <- Attempt.each (ref s)
-            ((), after, rest) <- Grammar.parse (Grammar.word "that creature") s t
-            pure (r, after, rest),
-          Grammar.render = \s r -> Monad.guard (Foldable.elem r (ref s)) *> [(Text.pack "that creature", s)]
+            rest <- foldMap (\literal -> Attempt.strip literal t) (called s)
+            pure (r, s, rest),
+          Grammar.render = \s r -> Monad.guard (Foldable.elem r (ref s)) *> fmap (\literal -> (literal, s)) (called s)
         }
 
 -- | "Target player's".
@@ -804,8 +850,8 @@ player =
       -- "They" after these are not whoever was named before.
       noting (\_ s -> s {Scope.person = Nothing}) $
         Grammar.choice
-          [ Grammar.heard (Grammar.exactly "each of your opponents" (PlayerRef.Relative PlayerRelation.Opponent)),
-            Grammar.exactly "each opponent" (PlayerRef.Relative PlayerRelation.Opponent),
+          [ Grammar.exactly "each opponent" (PlayerRef.Relative PlayerRelation.Opponent),
+            Scope.rarely (Grammar.exactly "each of your opponents" (PlayerRef.Relative PlayerRelation.Opponent)),
             Grammar.exactly "each player" (PlayerRef.Relative PlayerRelation.AnyPlayer),
             otherPlayers
           ]

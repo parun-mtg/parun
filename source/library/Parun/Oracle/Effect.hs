@@ -902,7 +902,9 @@ instructions context es = case es of
         Monad.guard (Foldable.length (Foldable.concatMap (Foldable.concatMap (Foldable.toList . Clause.effects) . Mode.clauses) (Modal.modes (TriggeredAbility.modal t))) == 1)
         stated <- modal context (TriggeredAbility.modal t)
         body <- Foldable.toList (Text.stripSuffix (Text.pack ".") stated)
-        let p = Predicate.MkPredicate Nothing (Prose.decapitalise body <> Text.pack " at the beginning of the next end step") [] [] Nothing False
+        -- Free: the moment first (Teferi, Hero of Dominaria).
+        said <- [Prose.decapitalise body <> Text.pack " at the beginning of the next end step", Text.pack "at the beginning of the next end step, " <> Prose.decapitalise body]
+        let p = Predicate.MkPredicate Nothing said [] [] Nothing False
         fmap (p :) (instructions (noting context [e]) rest)
   -- A number bound for the move that follows it: "put a creature card with
   -- mana value equal to the number of charge counters on this artifact from

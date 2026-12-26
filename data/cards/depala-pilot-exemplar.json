@@ -150,31 +150,7 @@
                           },
                           "slot": "revealed"
                         }
-                      }
-                    ],
-                    "payGate": {
-                      "branch": "IfPaid",
-                      "cost": {
-                        "mana": [
-                          {
-                            "type": "Variable"
-                          }
-                        ]
                       },
-                      "payer": {
-                        "type": "InSlot",
-                        "value": "you"
-                      },
-                      "x": {
-                        "type": "Chosen",
-                        "value": {
-                          "slot": "x"
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "effects": [
                       {
                         "type": "MoveToZone",
                         "value": {
@@ -200,32 +176,7 @@
                           "slot": "kept",
                           "zone": "Hand"
                         }
-                      }
-                    ],
-                    "payGate": {
-                      "branch": "IfPaid",
-                      "cost": {
-                        "mana": [
-                          {
-                            "type": "Variable"
-                          }
-                        ]
                       },
-                      "offeredAt": 0,
-                      "payer": {
-                        "type": "InSlot",
-                        "value": "you"
-                      },
-                      "x": {
-                        "type": "Chosen",
-                        "value": {
-                          "slot": "x"
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "effects": [
                       {
                         "type": "MoveToZone",
                         "value": {
@@ -250,7 +201,6 @@
                           }
                         ]
                       },
-                      "offeredAt": 0,
                       "payer": {
                         "type": "InSlot",
                         "value": "you"
