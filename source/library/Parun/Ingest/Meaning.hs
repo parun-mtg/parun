@@ -216,7 +216,12 @@ settled ps =
       planeswalker = tagged "HasCardType" (Value.string "Planeswalker")
       -- What a default already says: an ability is about its source, and an
       -- empty conjunction asks nothing.
-      kept = filter (\(k, v) -> v /= tag "Self" && v /= emptyAnd && not (graveyard k v)) ps
+      kept = filter (\(k, v) -> v /= tag "Self" && v /= emptyAnd && not (graveyard k v) && not (exiled k v) && not (yours k v)) ps
+      -- What this put in exile comes out of it, or is another object by now (CR
+      -- 400.7).
+      exiled k v = k == "origin" && v == Value.string "Exile" && lookup "zone" ps == Just (Value.string "Battlefield") && Maybe.isJust (lookup "ref" ps >>= tagOf) && lookup "ref" ps /= Just (tagged "InSlot" (Value.string "self"))
+      -- CR 110.2a's default.
+      yours k v = k == "under" && Foldable.elem v (fmap (\t -> tagged t (tagged "InSlot" (Value.string "you"))) ["Instructed", "Under"]) || k == "riders" && v == object []
       -- A card targeted in a graveyard comes out of it.
       graveyard k v = k == "origin" && v == Value.string "Graveyard" && lookup "ref" ps /= Just (tagged "InSlot" (Value.string "self"))
       sortedOf = List.sortOn written
@@ -299,11 +304,13 @@ settled ps =
               tagged "RemoveCountersFromThis" (object (("kind", kind) : filter ((== "count") . fst) fs))
         -- A permanent that is a creature is a creature.
         _
-          | lookup "pool" ps == Just (tag "Permanents"),
+          | Foldable.elem (lookup "pool" ps) (fmap (Just . tag) ["Permanents", "Creatures"]),
             Just f <- lookup "filter" ps,
             let fs = Maybe.fromMaybe [f] (members "And" f),
             Foldable.elem creature fs ->
               settled (("pool", tag "Creatures") : fmap ((,) "filter") (Maybe.maybeToList (conjoined (List.delete creature fs))) <> filter (\(k, _) -> Foldable.notElem k ["pool", "filter"]) ps)
+        -- The name of an ability held inside what creates it means nothing.
+        (Just "ArmDelayedTrigger", Just v) | Just fs <- fields v, Just _ <- lookup "ability" fs -> tagged "ArmDelayedTrigger" (object (filter ((/= "name") . fst) fs))
         -- Only its controller sacrifices a permanent (CR 701.21a).
         (Just "Sacrifice", Just v) | Just fs <- fields v -> tagged "Sacrifice" (object (fmap (fmap unheld) fs))
         _ -> object (if Foldable.elem "type" (fmap fst ps) then ps else fmap (joined . fmap worked) kept)
