@@ -383,7 +383,7 @@ statics quotation =
         Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes _ n)) -> besides n
         _ -> False
       joint = Grammar.choice (fmap Grammar.word [" and ", ", and ", ", "])
-      plain = Grammar.choice [saying Oracle.Filter.Singular, saying Oracle.Filter.Plural, luring, outmatched, walking, bonded quotation]
+      plain = Grammar.choice [saying Oracle.Filter.Plural, saying Oracle.Filter.Singular, luring, outmatched, walking, bonded quotation]
       gated :: Grammar (a, Gate) -> Grammar (a, Maybe Gate)
       gated = Grammar.partial (\(a, c) -> Just (a, Just c)) (\(a, c) -> fmap ((,) a) c)
       swapped = Grammar.partial (\(c, a) -> Just (a, c)) (\(a, c) -> Just (c, a))
@@ -730,7 +730,7 @@ part quotation number =
    in Grammar.choice
         [ Grammar.only (change (Grammar.before gets scaled)),
           Grammar.only (change tapped),
-          Grammar.only (Grammar.choice (Grammar.before gets (change resized) : fmap (\literal -> Grammar.heard (Grammar.before literal (change resized))) more)),
+          Grammar.only (Grammar.choice (Grammar.before gets (change resized) : fmap (\literal -> Scope.rarely (Grammar.before literal (change resized))) more)),
           Grammar.before has (changed (Grammar.choice [granted quotation, spared])),
           Grammar.only (Grammar.before is (change (becoming number))),
           Grammar.exactly "can't attack or block" [Right CantAttack, Right CantBlock],
@@ -889,7 +889,7 @@ entering =
                 ],
             always (Grammar.before ("As " <> Reference.self <> " enters, choose ") chosen),
             always (Grammar.exactly ("As " <> Reference.self <> " enters, secretly choose an opponent") (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent True)),
-            always (Grammar.heard (Grammar.before "as it enters, choose " chosen))
+            always (Scope.rarely (Grammar.before "As it enters, choose " chosen))
           ]
 
 -- | The counters something enters with (CR 614.1c): "two +1/+1 counters on it",

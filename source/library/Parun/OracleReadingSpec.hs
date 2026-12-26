@@ -100,13 +100,21 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
 
   Foldable.for_ Spec.parts $ \(part, within) -> Spec.describe s part $ do
     let -- Each case reads this, so it is read once.
+        whole = fmap (\card -> (card, fmap (\face -> (Reflexive.inlinedFace face, Oracle.readings face)) (Foldable.toList (Card.faces card)))) (filter (within . slug) cards)
         faces = do
-          card <- filter (within . slug) cards
-          face <- Foldable.toList (Card.faces card)
-          pure (slug card, Reflexive.inlinedFace face, Oracle.readings face)
+          (card, each) <- whole
+          (face, passages) <- each
+          pure (slug card, face, passages)
         findings = fmap (\(name, face, passages) -> (name, misread face passages <> unsaid face passages)) faces
         misreadings = Map.fromListWith (flip (<>)) (filter (not . Foldable.null . snd) findings)
         directory = Registry.rootIn dataRoot <> "/../oracle-misread"
+        -- The cards of this part with a file in a directory of the data, which git
+        -- does not keep empty.
+        markers name = do
+          let path = Registry.rootIn dataRoot <> "/../" <> name
+          exists <- Directory.doesDirectoryExist path
+          files <- if exists then Directory.listDirectory path else pure []
+          pure (Set.fromList (filter within (fmap (\file -> maybe file Text.unpack (Text.stripSuffix (Text.pack ".txt") (Text.pack file))) files)))
 
     -- Each exception is a file of its own, data/oracle-misread/SLUG.txt, holding
     -- the reason, so that parallel branches cannot conflict.
@@ -138,6 +146,34 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
             Monad.guard (Foldable.notElem (Just reading) (fmap (Maybe.listToMaybe . Ability.parse (Oracle.scopeOf face)) wordings))
             pure (name, passage)
       Spec.assertEq s unstable []
+
+    -- render (parse text) = text, over every card whose whole text is read: some
+    -- wording is the text, not always the first, since Oracle text has more than
+    -- one way to say what card data writes in one ("each creature you control
+    -- gets", "creatures you control get"). A card meeting only the case above has
+    -- an empty marker, data/oracle-reworded/SLUG.txt, which `parun oracle` syncs
+    -- with a count of each kind; one no longer needed may stay, as
+    -- data/oracle-unrendered's may.
+    Spec.it s "a text read in full is one of the wordings of what it says, but for those listed" $ do
+      let full = do
+            (card, each) <- whole
+            passages <- Maybe.maybeToList (Oracle.readInFull card each)
+            pure (slug card, Foldable.foldl' max Oracle.Preferred (fmap (\(face, passage, reading) -> Oracle.fidelity face passage reading) passages))
+      listed <- markers "oracle-reworded"
+      Spec.assertBool s (not (Foldable.null full)) "no card is read in full"
+      Spec.assertEqWith s "reworded, but unlisted (run `parun oracle`)" (filter (\name -> Set.notMember name listed) (fmap fst (filter ((== Oracle.Reworded) . snd) full))) []
+      Spec.assertEqWith s "listed, but no pool card (run `parun oracle`)" (Set.toList (Set.difference listed (Set.fromList (fmap slug cards)))) []
+
+    -- A card whose text is read in full renders, but where its data is written as
+    -- something else, for the reason data/oracle-misread gives.
+    Spec.it s "a card read in full renders, but for those that say otherwise" $ do
+      unrendered <- markers "oracle-unrendered"
+      otherwise_ <- markers "oracle-misread"
+      let silent = do
+            (card, each) <- filter ((\name -> Set.member name unrendered && Set.notMember name otherwise_) . slug . fst) whole
+            Monad.guard (Maybe.isJust (Oracle.readInFull card each) && Maybe.isNothing (Reading.rendering card))
+            pure (slug card)
+      Spec.assertEq s silent []
 
   -- A card built from its printed face alone (Parun.Ingest.Reading): one mode per
   -- kind of mana, a star, a static ability, tokens, an Aura, a land that may enter
@@ -220,6 +256,40 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           let read_ = Ability.parse Scope.empty (Text.toLower (Text.pack text))
           Spec.assertEqWith s text (Foldable.length read_) 1
           Spec.assertBool s (Foldable.all (Foldable.elem (Text.pack text) . Ability.render (Text.pack Reference.self) Scope.empty) read_) (text <> ": worded otherwise")
+      )
+
+  -- Of the ways Oracle text has to say it, the first written is the usual one.
+  Spec.it s "words an ability first as most Oracle text does" $
+    Foldable.for_
+      [ "Target creature gets +2/+2 and gains trample until end of turn.",
+        "Creatures you control get +1/+1 until end of turn.",
+        "All creatures get -1/-1 until end of turn.",
+        "Each opponent loses 1 life and you gain 1 life.",
+        "Draw two cards, then discard a card.",
+        "Tap target creature. You gain 2 life.",
+        "Whenever ~ attacks, it gets +1/+0 until end of turn.",
+        "{R}: ~ gets +1/+0 until end of turn.",
+        "{T}: Another target creature gets +1/+0 until end of turn.",
+        "Creatures you control have flying.",
+        "Enchant opponent"
+      ]
+      ( \text -> do
+          let scope = Scope.empty {Scope.permanent = True}
+          Spec.assertEqWith s text (Foldable.concatMap (take 1 . Ability.render (Text.pack Reference.self) scope) (Ability.parse scope (Text.toLower (Text.pack text)))) [Text.pack text]
+      )
+
+  -- What another wording says better is written only of the text that has it.
+  Spec.it s "words an ability as a text wanted does" $
+    Foldable.for_
+      [ "Target creature gets an additional +2/+2 until end of turn.",
+        "Look at the top two cards of your library. Put one of those cards into your hand and the other into your graveyard.",
+        "Destroy target nonwhite attacking creature."
+      ]
+      ( \text -> do
+          let read_ = Ability.parse Scope.empty (Text.toLower (Text.pack text))
+              worded wanted = Foldable.concatMap (Ability.render (Text.pack Reference.self) Scope.empty {Scope.wanted = wanted}) read_
+          Spec.assertBool s (Foldable.elem (Text.pack text) (worded (Just (Text.toLower (Text.pack text))))) (text <> ": not written when wanted")
+          Spec.assertBool s (Foldable.notElem (Text.pack text) (worded Nothing)) (text <> ": written unasked")
       )
 
   -- CR 701.41a: a permanent supports others, a spell any.

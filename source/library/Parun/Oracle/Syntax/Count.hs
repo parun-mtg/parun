@@ -80,7 +80,7 @@ data Place
 objects :: Oracle.Filter.Number -> Grammar Count
 objects number =
   let phrase = Noun.phrase Noun.Permanent number
-      described = Grammar.choice ([Grammar.before "other " (Reference.other phrase), phrase] <> (Monad.guard (number == Oracle.Filter.Singular) *> [Grammar.heard (Noun.together Noun.Permanent)]))
+      described = Grammar.choice ([Grammar.before "other " (Reference.other phrase), phrase] <> (Monad.guard (number == Oracle.Filter.Singular) *> [Scope.rarely (Noun.together Noun.Permanent)]))
       placed :: [Noun.Conjunct] -> Bool
       placed = Foldable.any (\g -> Noun.isHeld g || Foldable.elem g [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing])
       other = Filter.Not Filter.IsSource
@@ -113,7 +113,7 @@ objects number =
    in Grammar.choice
         [ permanents,
           -- "Creatures on the battlefield with flying".
-          Grammar.heard (Grammar.partial (Just . standing . uncurry (<>)) (const Nothing) (Grammar.both (Grammar.after phrase " on the battlefield") (Noun.qualifiers Noun.Permanent number))),
+          Scope.rarely (Grammar.embed (standing . uncurry (<>)) (Just . List.partition (not . Noun.isQualifier) . Noun.conjuncts . Count.filter) (Grammar.both (Grammar.after phrase " on the battlefield") (Noun.qualifiers Noun.Permanent number))),
           Grammar.embed (\(f, (zone, whose)) -> members zone whose f) (\c -> case Count.scope c of Scope.Type.InZone z -> Just (Count.filter c, (InZone.zone z, InZone.player z)); _ -> Nothing) (Grammar.both (Noun.filtered (Grammar.choice (Noun.phrase Noun.Card number : (Monad.guard (number == Oracle.Filter.Singular) *> [Noun.together Noun.Card])))) pile)
         ]
 

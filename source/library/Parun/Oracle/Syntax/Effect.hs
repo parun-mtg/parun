@@ -202,7 +202,7 @@ instruction mood =
   let commands = [Grammar.only (Grammar.choice [move, status, stack, special, counters, Pile.look]), mana, repeated]
       statements = [Grammar.only (damage mood), Grammar.only (acts mood), change mood, players mood]
    in -- A pile's words come first below, a card in a library not being returned.
-      Grammar.distinct . Reference.noting (\es s -> s {Scope.trailing = Foldable.all modifying es}) . Grammar.choice $ case mood of
+      Grammar.distinct . Reference.wanting . Reference.noting (\es s -> s {Scope.trailing = Foldable.all modifying es}) . Grammar.choice $ case mood of
         Stated -> Grammar.only (Grammar.choice [prohibited, unblockable, elided, Grammar.exactly "the Ring tempts you" Effect.TemptWithTheRing, vote, parley]) : impulse : fmap Pile.instruction [Pile.Told, Pile.Allowed] <> statements <> commands
         Offered -> Pile.instruction Pile.Offered : commands <> [performed Second Reference.you]
         Had -> statements
@@ -233,7 +233,7 @@ damage mood =
   let verb = if mood == Had then " deal " else " deals "
       -- "It" stays what it was: "~ deals 2 damage to it".
       named = Grammar.exactly Reference.self Target.selfSlot
-      dealers = Grammar.choice [named, Reference.granting, Reference.lastKnown (Reference.pronoun "it"), Reference.lastKnown Reference.that, Reference.targetPermanent Oracle.Filter.Singular]
+      dealers = Grammar.choice [Reference.again named (Reference.lastKnown (Reference.pronoun "it")), Reference.granting, Reference.lastKnown Reference.that, Reference.targetPermanent Oracle.Filter.Singular]
    in dealing (Grammar.after dealers verb)
 
 -- | Damage by whom the words before it name.
@@ -355,7 +355,7 @@ move =
           (Grammar.both (Grammar.after card " and ") card)
       between first g final = Grammar.before first (Grammar.after g final)
       unregenerated g = Grammar.choice . fmap (\word -> between "destroy " g (". " <> word <> " can't be regenerated"))
-      named = Reference.inSlot (Grammar.choice [Reference.source, Reference.pronoun "it"])
+      named = Reference.inSlot (Reference.again Reference.source (Reference.pronoun "it"))
       -- The card the source became is taken to be in your graveyard; what another
       -- creature became is in its owner's.
       buried = Grammar.admitting (\s r -> r == ObjectRef.InSlot Target.selfSlot || Foldable.elem Target.selfSlot (Scope.antecedent s)) named
@@ -363,7 +363,7 @@ move =
       owned e s = case e of
         Effect.MoveToZone m | ObjectRef.InSlot slot <- MoveToZone.ref m -> s {Scope.whom = Just (PlayerRef.HolderOfBound Holder.Owner Hop.Itself slot)}
         _ -> s
-      one = Reference.inSlot (Grammar.choice [Grammar.admitting (\s _ -> Scope.permanent s) Reference.source, Reference.pronoun "it", Reference.targetPermanent Oracle.Filter.Singular])
+      one = Reference.inSlot (Grammar.choice [Reference.again (Grammar.admitting (\s _ -> Scope.permanent s) Reference.source) (Reference.pronoun "it"), Reference.targetPermanent Oracle.Filter.Singular])
       many = Grammar.choice [Reference.inSlot (Reference.targetPermanent Oracle.Filter.Plural), Reference.every "all " Oracle.Filter.Plural]
    in Grammar.choice
         [ destroy Regenerability.Regenerable (Grammar.before "destroy " Reference.objects),
@@ -382,6 +382,8 @@ move =
           to Zone.Hand (Just Zone.Graveyard) LibraryPlacement.defaultValue (between "return " buried " from your graveyard to your hand"),
           -- The card becomes a new object (CR 400.7), which "it" would then be.
           put Zone.Battlefield (between "return " (Reference.forgetting yours) " to the battlefield"),
+          -- "Choose target artifact card in your graveyard. ... Return the chosen card".
+          Scope.rarely (put Zone.Battlefield (between "return " (Reference.forgetting (Reference.inSlot (Reference.pronoun "the chosen card"))) " to the battlefield")),
           at LibraryPosition.Top (between "put " one " on top of its owner's library"),
           at LibraryPosition.Top (between "put " yours " on top of your library"),
           at LibraryPosition.Bottom (between "put " one " on the bottom of its owner's library"),
@@ -399,8 +401,8 @@ status =
       Grammar.embed Effect.Detain (\e -> case e of Effect.Detain r -> Just r; _ -> Nothing) (Grammar.before "detain " Reference.objects),
       -- CR 701.15a.
       Grammar.embed Effect.Goad (\e -> case e of Effect.Goad r -> Just r; _ -> Nothing) (Grammar.before "goad " Reference.objects),
-      Grammar.embed Effect.Transform (\e -> case e of Effect.Transform r -> Just r; _ -> Nothing) (Grammar.before "transform " (Reference.inSlot (Grammar.choice [Reference.source, Reference.pronoun "it"]))),
-      Grammar.embed (regenerate . matching) regenerated (Grammar.before "regenerate " (Grammar.choice [Reference.source, Reference.pronoun "it", Reference.targetPermanent Oracle.Filter.Singular])),
+      Grammar.embed Effect.Transform (\e -> case e of Effect.Transform r -> Just r; _ -> Nothing) (Grammar.before "transform " (Reference.inSlot (Reference.again Reference.source (Reference.pronoun "it")))),
+      Grammar.embed (regenerate . matching) regenerated (Grammar.before "regenerate " (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.targetPermanent Oracle.Filter.Singular])),
       Grammar.embed regenerateHost (\e -> case e of Effect.ForEach f -> Just (ForEach.ref f); _ -> Nothing) (Grammar.before "regenerate " Reference.host)
     ]
 
@@ -504,7 +506,7 @@ prohibited =
     (\r -> Effect.Prohibit Prohibit.MkProhibit {Prohibit.what = Prohibition.Block, Prohibit.duration = Duration.UntilEndOfTurn, Prohibit.affected = RestrictedCreatures.Named r})
     (\e -> case e of Effect.Prohibit p | RestrictedCreatures.Named r <- Prohibit.affected p -> Just r; _ -> Nothing)
     ( Grammar.choice
-        [ Grammar.after (Reference.inSlot (Grammar.choice [Reference.source, Reference.pronoun "it", Reference.that, Reference.targetPermanent Oracle.Filter.Singular])) " can't block this turn",
+        [ Grammar.after (Reference.inSlot (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular])) " can't block this turn",
           Grammar.after (Reference.inSlot (Reference.targetPermanent Oracle.Filter.Plural)) " can't block this turn"
         ]
     )
@@ -512,7 +514,7 @@ prohibited =
 -- | "Target creature can't be blocked this turn except by Walls" (CR 509.1b).
 unblockable :: Grammar Effect
 unblockable =
-  let named = [Reference.source, Reference.pronoun "it", Reference.that, Reference.targetPermanent Oracle.Filter.Singular, Reference.targetPermanent Oracle.Filter.Plural, Reference.pronouns "they"]
+  let named = [Reference.again Reference.source (Reference.pronoun "it"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular, Reference.targetPermanent Oracle.Filter.Plural, Reference.pronouns "they"]
    in unblocked (Grammar.choice named) " can't be blocked"
 
 -- | That whoever the words before name can't be blocked, in the words given.
@@ -575,7 +577,7 @@ acts mood =
       connived = Grammar.choice [Grammar.exactly "" (Quantity.Literal 1), Grammar.admitting (const (/= Quantity.Literal 1)) (Grammar.before " " Number.amount)]
       fighter =
         Grammar.choice
-          [ Grammar.partial (\slot -> Just (slot, Hop.Itself)) (\(slot, hop) -> Monad.guard (hop == Hop.Itself) *> Just slot) (Grammar.choice [Reference.source, Reference.pronoun "it", Reference.that, Reference.targetPermanent Oracle.Filter.Singular]),
+          [ Grammar.partial (\slot -> Just (slot, Hop.Itself)) (\(slot, hop) -> Monad.guard (hop == Hop.Itself) *> Just slot) (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular]),
             Grammar.partial (const (Just (Target.selfSlot, Hop.Host))) (\f -> Monad.guard (f == (Target.selfSlot, Hop.Host)) *> Just (ObjectRef.EachMatching Filter.IsHostOfSource)) Reference.hosting
           ]
    in Grammar.choice
@@ -632,7 +634,7 @@ change mood =
         let (gets, gains) = case number of
               Oracle.Filter.Singular | mood /= Had -> ((" gets ", [" gets an additional ", " also gets "]), (" gains ", [" also gains "]))
               _ -> ((" get ", [" get an additional ", " also get "]), (" gain ", [" also gain "]))
-            opened (literal, others) g = Grammar.choice (Grammar.before literal g : fmap (\other -> Grammar.heard (Grammar.before other g)) others)
+            opened (literal, others) g = Grammar.choice (Grammar.before literal g : fmap (\other -> Scope.rarely (Grammar.before other g)) others)
             grown = opened gets resized
             keywords = opened gains (Static.granted quotation)
          in Grammar.choice
@@ -647,11 +649,10 @@ change mood =
         [] -> Nothing
       said number = Grammar.embed make match (Grammar.both (Reference.subject number) (verbs number))
       together :: Grammar [Effect]
-      -- Several subjects share one duration, or each has its own, which is how
-      -- they are written.
-      together = (Grammar.distinct (Grammar.chunked (Grammar.word " and ") one)) {Grammar.render = Grammar.render one}
+      -- Several subjects share one duration, or each has its own.
+      together = Grammar.distinct (Grammar.chunked (Grammar.word " and ") one)
       one :: Grammar [Effect]
-      one = Grammar.choice [said Oracle.Filter.Singular, said Oracle.Filter.Plural]
+      one = Reference.wanting (Grammar.choice [said Oracle.Filter.Plural, said Oracle.Filter.Singular])
       quoting e = case fmap snd (modified e) of
         Just (Modification.GainAbility _) -> True
         _ -> False
@@ -661,7 +662,7 @@ change mood =
       Grammar.choice
         ( (Monad.guard (mood == Stated) *> [saying True leading])
             <> [Grammar.after together " until end of turn"]
-            <> (Monad.guard (mood == Stated) *> [Grammar.heard (saying False leading)])
+            <> (Monad.guard (mood == Stated) *> [saying False leading])
         )
 
 -- | "Add {G}{G}", "add one mana of any color" (CR 106.4).
@@ -762,7 +763,7 @@ action person who =
       plain = Number.counted "card" "cards"
       cards = Grammar.choice [plain, Count.scaled plain, Grammar.before "cards equal to " Count.amount]
       -- A draw step's own draw is what another adds to (CR 504.1).
-      drawn = Grammar.choice [cards, Grammar.heard (Number.counted "additional card" "additional cards")]
+      drawn = Grammar.choice [cards, Scope.rarely (Number.counted "additional card" "additional cards")]
       life = Grammar.choice [Count.scaled (Grammar.after Number.amount " life"), Grammar.after Number.measured " life", Grammar.before "life equal to " Count.amount]
       pair = PlayerQuantity.MkPlayerQuantity who
       draws, discards, mills, scries, surveils, gains, loses, forfeits, randomly, searches, gets :: Grammar Effect
@@ -820,7 +821,7 @@ action person who =
         Grammar.embed
           (\(n, f) -> Effect.PlayerSacrifices PlayerSacrifices.MkPlayerSacrifices {PlayerSacrifices.players = case who of PlayerRef.InSlot slot -> PlayerRef.EachInSlot slot; _ -> who, PlayerSacrifices.who = Nothing, PlayerSacrifices.filter = f, PlayerSacrifices.also = [], PlayerSacrifices.quantity = n, PlayerSacrifices.permanents = Nothing, PlayerSacrifices.buried = Nothing, PlayerSacrifices.selection = CardSelection.ByChoice})
           (\e -> case e of Effect.PlayerSacrifices c -> Just (PlayerSacrifices.quantity c, PlayerSacrifices.filter c); _ -> Nothing)
-          (Grammar.admitting (const (Foldable.notElem (Filter.Not Filter.IsSource) . Noun.conjuncts . snd)) . Grammar.before "sacrifices " $ Grammar.choice [Grammar.after offerings " of their choice", Grammar.heard offerings])
+          (Grammar.admitting (const (Foldable.notElem (Filter.Not Filter.IsSource) . Noun.conjuncts . snd)) . Grammar.before "sacrifices " $ Grammar.choice [Grammar.after offerings " of their choice", Scope.rarely offerings])
       offerings :: Grammar (Quantity.Quantity, Noun.Conjunct)
       offerings =
         Grammar.choice
@@ -935,8 +936,8 @@ performed person who =
         [ Grammar.only g,
           Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (Grammar.only created)),
           Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (Grammar.only (duplicate who))),
-          Grammar.partial several several (Grammar.listed "and" g),
           Grammar.partial several several (Grammar.listed ", then" g),
+          Grammar.partial several several (Grammar.listed "and" g),
           Grammar.partial (Monad.mfilter ((> 2) . Foldable.length) . Just) (Monad.mfilter ((> 2) . Foldable.length) . Just) (Grammar.separated (Grammar.word ", then ") g)
         ]
 
@@ -1133,9 +1134,9 @@ units place =
       effects = Foldable.toList . Clause.effects
       defining :: Grammar [Effect] -> Grammar [Effect]
       defining = Count.defining (SharedAmount.bind SharedAmount.counted) SharedAmount.unbind
-      sentence = Grammar.distinct $ Grammar.choice [defining together, overall together]
-      together = Grammar.chunked (Grammar.choice [apart ", then ", Grammar.word " and ", Grammar.heard (apart ", ")]) (instruction Stated)
-      sentences = Grammar.distinct $ Grammar.sentenced (Grammar.choice (fmap apart [". ", ". then "])) sentence
+      sentence = Reference.wanting . Grammar.distinct $ Grammar.choice [defining together, overall together]
+      together = Grammar.chunked (Grammar.choice [Grammar.word " and ", apart ", then ", Scope.rarely (apart ", ")]) (instruction Stated)
+      sentences = Grammar.distinct $ inBreaths sentence (Grammar.sentenced (Grammar.choice (fmap apart [". ", ". then "])) sentence)
       -- "You may" governs what is joined to it, not the next sentence.
       offered = defining . Grammar.chunked (Grammar.choice (fmap Grammar.word [" and ", ", then "]))
       plain = Grammar.embed (clause Optionality.Mandatory Nothing) (Just . effects) sentences
@@ -1198,6 +1199,29 @@ units place =
         MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only refused},
         MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only monstrosity}
       ]
+
+-- | Sentences written first with what Oracle text says in one breath in one:
+-- changes to the same thing, a loss of life and then a gain, a draw and then a
+-- discard.
+inBreaths :: Grammar [Effect] -> Grammar [Effect] -> Grammar [Effect]
+inBreaths sentence g =
+  let joined a b = case (a, b) of
+        (Effect.ModifyTarget x, Effect.ModifyTarget y) -> ModifyTarget.ref x == ModifyTarget.ref y
+        (Effect.LoseLife _, Effect.GainLife _) -> True
+        (Effect.Draw d, Effect.Discard (Discard.Counted c)) -> Draw.player d == CountedDiscard.player c
+        _ -> False
+      breath e said = case said of
+        (next : more) : others | joined e next -> (e : next : more) : others
+        _ -> [e] : said
+      spoken s groups = case groups of
+        [] -> []
+        [es] -> Grammar.render sentence s es
+        es : rest -> do
+          (t1, s1) <- Grammar.render sentence s es
+          (t2, s2) <- Grammar.render (apart ". ") s1 ()
+          (t3, s3) <- spoken s2 rest
+          pure (t1 <> t2 <> t3, s3)
+   in g {Grammar.render = \s es -> spoken s (Foldable.foldr breath [] es) <> Grammar.render g s es}
 
 -- | "For each creature you control, create a 1/1 white Soldier creature token and
 -- you gain 1 life": each instruction as many times over as there are, where "it"
@@ -1312,17 +1336,17 @@ mode =
         }
 
 -- | "Choose target creature." and what is done with it, where nothing done with
--- it says "target creature" itself.
+-- it says "target creature" itself, unless the text wanted is so.
 choosing :: Grammar a -> Grammar a
 choosing g =
-  let target = Grammar.before "choose " (Grammar.after (Reference.targetPermanent Oracle.Filter.Singular) ". ")
+  let target = Grammar.before "choose " (Grammar.after (Grammar.choice [Reference.targetPermanent Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular]) ". ")
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens target,
           Grammar.parse = \s t -> do
             (_, after, rest) <- Grammar.parse target s t
             Grammar.parse g after rest,
           Grammar.render = \s a -> do
-            Monad.guard (not (Foldable.any (Map.null . Scope.slots . snd) (Grammar.render g s a)))
+            Monad.guard (Maybe.isJust (Scope.wanted s) || not (Foldable.any (Map.null . Scope.slots . snd) (Grammar.render g s a)))
             slot <- Map.keys (Scope.slots s)
             (t1, s1) <- Grammar.render target s slot
             (t2, s2) <- Grammar.render g s1 a

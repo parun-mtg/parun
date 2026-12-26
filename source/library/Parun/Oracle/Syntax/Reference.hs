@@ -139,6 +139,14 @@ sourceAlone g =
           Grammar.render = \s a -> fmap (fmap (left s)) (Grammar.render g (entered s) a)
         }
 
+-- | Words written only where the text wanted has them, if one is. Of what holds a
+-- quotation only the words before it are looked for, a quoted ability calling its
+-- holder otherwise.
+wanting :: Grammar a -> Grammar a
+wanting g =
+  let has s (t, _) = Foldable.all (Text.isInfixOf (Text.takeWhile (/= '"') (Text.toLower t))) (Scope.wanted s)
+   in g {Grammar.render = \s a -> filter (has s) (Grammar.render g s a)}
+
 -- | Words after which the scope is changed as given.
 noting :: (a -> Scope.Scope -> Scope.Scope) -> Grammar a -> Grammar a
 noting named g =
@@ -155,6 +163,14 @@ source = noting (\slot s -> bearing [Filter.IsSource] s {Scope.antecedent = [slo
 -- | "It", or another word for the object named last (CR 608.2c).
 pronoun :: String -> Grammar SlotName.SlotName
 pronoun = anaphor Oracle.Filter.Singular
+
+-- | The source by name or as "it", in the grammars given: an activated ability
+-- says its name again first, and any other "it".
+again :: Grammar a -> Grammar a -> Grammar a
+again name it =
+  (Grammar.choice [name, it])
+    { Grammar.render = \s a -> Foldable.concatMap (\g -> Grammar.render g s a) (if Scope.modes s then [name, it] else [it, name])
+    }
 
 -- | "That creature", or "that" and what the object was described as: the object
 -- named last, or the one the event befell where that is the source.
@@ -235,8 +251,8 @@ counted number plain others =
    in Grammar.embed slot match $ case number of
         Oracle.Filter.Singular ->
           Grammar.choice
-            [ Grammar.both (Grammar.exactly "target " TargetCount.one) plain,
-              Grammar.both (Grammar.exactly "another target " TargetCount.one) others,
+            [ Grammar.both (Grammar.exactly "another target " TargetCount.one) others,
+              Grammar.both (Grammar.exactly "target " TargetCount.one) plain,
               described (Grammar.exactly "up to one" (TargetCount.upTo 1))
             ]
         Oracle.Filter.Plural ->
@@ -360,7 +376,8 @@ enchantable =
         (\t -> Just (TargetSlot.pool t, TargetSlot.filter t))
         ( Grammar.choice
             [ targeting creature g,
-              Grammar.exactly "player" (Pool.Players, Nothing)
+              Grammar.exactly "player" (Pool.Players, Nothing),
+              Grammar.exactly "opponent" (Pool.Players, Just (Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent)))
             ]
         )
 
@@ -498,7 +515,7 @@ hosting = forgetting host
 object :: Grammar ObjectRef.ObjectRef
 object =
   Grammar.choice
-    [ inSlot (Grammar.choice [source, pronoun "it", that, pronouns "them", pronouns "those creatures", targetPermanent Oracle.Filter.Singular, targetPermanent Oracle.Filter.Plural]),
+    [ inSlot (Grammar.choice [again source (pronoun "it"), that, pronouns "them", pronouns "those creatures", targetPermanent Oracle.Filter.Singular, targetPermanent Oracle.Filter.Plural]),
       jointly,
       hosting
     ]
@@ -508,7 +525,7 @@ bearer :: Grammar ObjectRef.ObjectRef
 bearer =
   Grammar.choice
     [ jointly,
-      inSlot (Grammar.choice [source, pronoun "it", that, pronouns "each of them", targetPermanent Oracle.Filter.Singular, Grammar.before "each of " (targetPermanent Oracle.Filter.Plural)]),
+      inSlot (Grammar.choice [again source (pronoun "it"), that, pronouns "each of them", targetPermanent Oracle.Filter.Singular, Grammar.before "each of " (targetPermanent Oracle.Filter.Plural)]),
       hosting,
       every "each " Oracle.Filter.Singular
     ]
@@ -523,7 +540,7 @@ subject :: Oracle.Filter.Number -> Grammar ObjectRef.ObjectRef
 subject number = case number of
   Oracle.Filter.Singular ->
     Grammar.choice
-      [ inSlot (Grammar.choice [source, pronoun "it", that, targetPermanent number]),
+      [ inSlot (Grammar.choice [again source (pronoun "it"), that, targetPermanent number]),
         jointly,
         hosting,
         every "each " number,
@@ -535,8 +552,9 @@ subject number = case number of
         inSlot (Grammar.after (Grammar.choice [targetPermanent number, pronouns "they"]) " each"),
         inSlot (Grammar.choice [pronouns "they", pronouns "those creatures", targetPermanent number]),
         gathered ["they", "those creatures"],
-        every "" number,
-        every "all " number
+        Grammar.admitting (const (\r -> case r of ObjectRef.EachMatching f -> Foldable.any Noun.isHeld (Noun.conjuncts f); _ -> False)) (every "" number),
+        every "all " number,
+        every "" number
       ]
 
 -- | "~ and up to one other target creature each" (Razorgrass Invoker).
@@ -623,7 +641,7 @@ eachOf =
         (Grammar.both g (Grammar.before " and " g))
 
 -- | "That player", the one named last or whom the event befell. "That opponent"
--- is read and not written, since nothing here knows them for one.
+-- is written only of a text wanted, since nothing here knows them for one.
 thatPlayer :: Grammar SlotName.SlotName
 thatPlayer =
   Grammar.MkGrammar
@@ -632,7 +650,7 @@ thatPlayer =
         slot <- foldMap pure (Scope.person s)
         ((), after, rest) <- Grammar.parse (Grammar.choice (fmap Grammar.word ["that player", "that opponent"])) s t
         pure (slot, after, rest),
-      Grammar.render = \s slot -> Monad.guard (Scope.person s == Just slot) *> [(Text.pack "that player", s)]
+      Grammar.render = \s slot -> Monad.guard (Scope.person s == Just slot) *> ((Text.pack "that player", s) : (Monad.guard (Maybe.isJust (Scope.wanted s)) *> [(Text.pack "that opponent", s)]))
     }
 
 -- | "They" or "their", said of the player named last.
@@ -762,8 +780,8 @@ player =
       -- "They" after these are not whoever was named before.
       noting (\_ s -> s {Scope.person = Nothing}) $
         Grammar.choice
-          [ Grammar.heard (Grammar.exactly "each of your opponents" (PlayerRef.Relative PlayerRelation.Opponent)),
-            Grammar.exactly "each opponent" (PlayerRef.Relative PlayerRelation.Opponent),
+          [ Grammar.exactly "each opponent" (PlayerRef.Relative PlayerRelation.Opponent),
+            Scope.rarely (Grammar.exactly "each of your opponents" (PlayerRef.Relative PlayerRelation.Opponent)),
             Grammar.exactly "each player" (PlayerRef.Relative PlayerRelation.AnyPlayer),
             otherPlayers
           ]

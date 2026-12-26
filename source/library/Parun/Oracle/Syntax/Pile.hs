@@ -81,7 +81,7 @@ look =
         Grammar.choice
           [ Grammar.exactly "the top card of " (Quantity.Literal 1),
             Grammar.before "the top " (Grammar.after several " cards of "),
-            Grammar.after (Grammar.choice [Number.thatMuch "that many", Grammar.heard several]) " cards from the top of "
+            Grammar.after (Grammar.choice [Number.thatMuch "that many", Scope.rarely several]) " cards from the top of "
           ]
       seen ref s = case ref of
         ObjectRef.TopOfLibrary t ->
@@ -106,7 +106,7 @@ held :: Grammar (Oracle.Filter.Number, ObjectRef.ObjectRef)
 held =
   let card = Grammar.admitting (\s _ -> Maybe.isJust (Scope.pile s) && Foldable.elem (Text.pack "card") (Scope.called s))
       said number = fmap (Grammar.embed ((,) number . ObjectRef.InSlot) (\r -> case r of (n, ObjectRef.InSlot slot) | n == number -> Just slot; _ -> Nothing) . card)
-      others singular = fmap (Grammar.heard . singular)
+      others singular = fmap (Scope.rarely . singular)
    in Grammar.choice $
         said Oracle.Filter.Singular ([Reference.pronoun "it", Reference.pronoun "that card"] <> others Reference.pronoun ["the card", "the revealed card"])
           <> said Oracle.Filter.Plural (Reference.pronouns "them" : others Reference.pronouns ["those cards", "the revealed cards"])
@@ -168,11 +168,11 @@ chosen =
       many = Grammar.choice [exact Number.several, ceiling_ (Grammar.before "up to " Number.several), Grammar.exactly "any number of" (HowMany.UpTo Nothing)]
       anyCard :: Grammar HowMany.HowMany -> Grammar (HowMany.HowMany, Noun.Conjunct)
       anyCard = Grammar.partial (\n -> Just (n, Filter.And [])) (\(n, f) -> Monad.guard (f == Filter.And []) *> Just n)
-      among g = Grammar.choice [Grammar.after g " from among them", Grammar.heard (Grammar.after g " from among those cards")]
+      among g = Grammar.choice [Grammar.after g " from among them", Scope.rarely (Grammar.after g " from among those cards")]
       -- "Any number of them", "two of them", or "two" alone.
-      ofThem = Grammar.choice [Grammar.word " of them", Grammar.heard (Grammar.word " of those cards"), Grammar.heard (Grammar.word "")]
+      ofThem = Grammar.choice [Grammar.word " of them", Scope.rarely (Grammar.word " of those cards"), Scope.rarely (Grammar.word "")]
       unsaid g = Grammar.partial (Just . fst) (\n -> Just (n, ())) (Grammar.both g ofThem)
-      some = Grammar.choice [Grammar.exactly "any number of them" (HowMany.UpTo Nothing), Grammar.heard (Grammar.exactly "any number of those cards" (HowMany.UpTo Nothing))]
+      some = Grammar.choice [Grammar.exactly "any number of them" (HowMany.UpTo Nothing), Scope.rarely (Grammar.exactly "any number of those cards" (HowMany.UpTo Nothing))]
       phrase = Noun.filtered . Noun.phrase Noun.Card
       single = Grammar.partial (\f -> Just (HowMany.one, f)) (\(n, f) -> Monad.guard (n == HowMany.one) *> Just f) (Cost.articled Noun.Card)
    in Reference.forgetting . from make match taking $
@@ -197,10 +197,10 @@ rest_ =
    in Reference.forgetting . Grammar.choice $
         [ left "the other" lone,
           left "the rest" (not . lone),
-          Grammar.heard (left "the rest" lone),
-          Grammar.heard (left "the rest of those cards" (const True)),
-          Grammar.heard (left "one of them" lone),
-          Grammar.heard (left "one" lone)
+          Scope.rarely (left "the rest" lone),
+          Scope.rarely (left "the rest of those cards" (const True)),
+          Scope.rarely (left "one of them" lone),
+          Scope.rarely (left "one" lone)
         ]
 
 -- | Where cards are put: "into your hand", "on the bottom of your library in a
@@ -223,23 +223,23 @@ destination number =
           <> ( if single
                  then
                    [ Grammar.exactly " on top of your library" (stated LibraryPosition.Top),
-                     Grammar.heard (Grammar.exactly " back on top of your library" (stated LibraryPosition.Top)),
+                     Scope.rarely (Grammar.exactly " back on top of your library" (stated LibraryPosition.Top)),
                      Grammar.exactly " on the bottom of your library" (stated LibraryPosition.Bottom),
-                     Grammar.heard (Grammar.exactly " on the bottom of your library in any order" (stated LibraryPosition.Bottom))
+                     Scope.rarely (Grammar.exactly " on the bottom of your library in any order" (stated LibraryPosition.Bottom))
                    ]
                  else
                    [ Grammar.exactly " on the bottom of your library in any order" (stated LibraryPosition.Bottom),
-                     Grammar.heard (Grammar.exactly " on the bottom in any order" (stated LibraryPosition.Bottom)),
+                     Scope.rarely (Grammar.exactly " on the bottom in any order" (stated LibraryPosition.Bottom)),
                      Grammar.exactly " on top of your library in any order" (arranged LibraryPosition.Top),
                      Reference.laxly (Grammar.exactly " on the bottom of your library in any order" (arranged LibraryPosition.Bottom)),
                      Reference.laxly (Grammar.exactly " on the bottom in any order" (arranged LibraryPosition.Bottom))
                    ]
              )
           <> [ Grammar.exactly " on the bottom of your library in a random order" (library (LibraryPlacement.RandomOrder LibraryPosition.Bottom)),
-               Grammar.heard (Grammar.exactly " on the bottom in a random order" (library (LibraryPlacement.RandomOrder LibraryPosition.Bottom)))
+               Scope.rarely (Grammar.exactly " on the bottom in a random order" (library (LibraryPlacement.RandomOrder LibraryPosition.Bottom)))
              ]
       theirsTo = do
-        (whose, isHeard) <- [("their", id), ("that player's", Grammar.heard)]
+        (whose, isHeard) <- [("their", id), ("that player's", Scope.rarely)]
         fmap isHeard $
           [ Grammar.exactly (" into " <> whose <> " graveyard") (plainly Zone.Graveyard),
             Grammar.exactly (" on the bottom of " <> whose <> " library in a random order") (library (LibraryPlacement.RandomOrder LibraryPosition.Bottom))
@@ -385,8 +385,8 @@ arrange manner =
          in from (\pile () -> admits pile) (\pile r -> Monad.guard (Just r == admits pile)) (\_ pile -> pile {Scope.left = Just 0}) (Grammar.word literal)
       every parted subject =
         [ back parted (subject <> " back in any order") (const True),
-          Grammar.heard (back parted (subject <> " back on top of your library in any order") id),
-          Grammar.heard (back parted (subject <> " back on top of that player's library in any order") not)
+          Scope.rarely (back parted (subject <> " back on top of your library in any order") id),
+          Scope.rarely (back parted (subject <> " back on top of that player's library in any order") not)
         ]
    in Grammar.embed arranging (\e -> case e of Effect.Arrange a -> Just (Arrange.ref a); _ -> Nothing) . Reference.forgetting . Grammar.before "put " $
         Grammar.choice (every False "them" <> (if manner == Told then every True "the rest" else []))
@@ -407,7 +407,7 @@ condition =
       unmoved :: [Grammar [Noun.Conjunct]]
       unmoved = do
         place <- ["into your hand", "onto the battlefield"]
-        (name, isHeard) <- [("the card ", id), ("it ", Grammar.heard), ("that card ", Grammar.heard)]
+        (name, isHeard) <- [("the card ", id), ("it ", Scope.rarely), ("that card ", Scope.rarely)]
         [isHeard (Grammar.exactly ("you don't put " <> name <> place) [])]
    in of_ . Grammar.choice $
         [ Grammar.before "it's " described,

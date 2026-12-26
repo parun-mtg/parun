@@ -4,10 +4,13 @@
 -- to (CR 608.2c) and which its target slots are read off (CR 601.2c).
 module Parun.Oracle.Syntax.Scope where
 
+import qualified Control.Monad as Monad
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
+import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaProduction as ManaProduction
@@ -125,10 +128,17 @@ data Scope = MkScope
     bearer :: Set.Set (Filter.Filter Keyword.Keyword),
     -- | In a quoted ability, the object granting it, which it calls by name (CR
     -- 201.5a). None in one a token is created with.
-    granter :: Maybe SlotName.SlotName
+    granter :: Maybe SlotName.SlotName,
+    -- | Rendering, the text in lower case where only a wording in it is wanted.
+    wanted :: Maybe Text.Text
   }
   deriving (Eq, Ord, Show)
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing}
+empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, wanted = Nothing}
+
+-- | A grammar read, and written only of a text wanted: for words another says
+-- better. It stands last in a 'Grammar.choice'.
+rarely :: Grammar.Grammar Scope a -> Grammar.Grammar Scope a
+rarely g = g {Grammar.render = \s a -> Monad.guard (Maybe.isJust (wanted s)) *> Grammar.render g s a}

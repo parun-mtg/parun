@@ -135,7 +135,8 @@ choice gs =
 distinct :: (Ord a, Ord s) => Grammar s a -> Grammar s a
 distinct g = MkGrammar {opens = opens g, parse = \s t -> Attempt.among ListUtils.nubOrd (parse g s t), render = \s a -> ListUtils.nubOrd (render g s a)}
 
--- | A grammar read and never written, for words another says better.
+-- | A grammar read and never written, which 'Parun.Oracle.Syntax.Scope.rarely'
+-- is for words that can be.
 heard :: Grammar s a -> Grammar s a
 heard g = g {render = \_ _ -> []}
 

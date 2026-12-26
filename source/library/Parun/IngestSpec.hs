@@ -22,6 +22,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Codec.Keyword
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Ingest as Ingest
+import qualified Parun.Ingest.Reading as Reading
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonSchema.Define as Define
@@ -53,7 +54,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
 
   Foldable.for_ Spec.parts $ \(part, within) -> Spec.describe s part $ do
     let -- Two cases read these, so each card is rendered once.
-        (rendered, others) = List.partition (Maybe.isJust . snd) (fmap (\card -> (card, Oracle.rendering card)) (filter (within . slug) (Maybe.mapMaybe Registry.referenceCard corpus)))
+        (rendered, others) = List.partition (Maybe.isJust . snd) (fmap (\card -> (card, Reading.rendering card)) (filter (within . slug) (Maybe.mapMaybe Registry.referenceCard corpus)))
         slug = Text.unpack . Slug.unwrap . Registry.filedAs
 
     -- The invariant the renderer exists for: each face of a card it renders
@@ -66,7 +67,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
               (face, (name, each)) <- zip (NonEmpty.toList (Card.faces card)) (NonEmpty.toList worded)
               let text = Face.oracleText face
               Monad.guard (maybe True (\t -> not (Oracle.wordedAs name t each)) text)
-              pure (slug card, fmap (Normalise.normalise name) text, fmap (Normalise.normalise name) (Oracle.renderFace face))
+              pure (slug card, fmap (Normalise.normalise name) text, fmap (Normalise.normalise name) (Oracle.renderFace (Reading.asRead (Oracle.readings face) face)))
       Spec.assertBool s (not (Foldable.null rendered)) "no card renders"
       Spec.assertEq s disagreements []
 
