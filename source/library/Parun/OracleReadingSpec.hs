@@ -172,10 +172,12 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- onto the battlefield, one revealed, all put back, one exiled, one put into
   -- a graveyard, and one asked about; and planeswalkers, one making an emblem and
   -- one of two loyalty costs apart in size, levels, station symbols with the box
-  -- beside the first, the second or none, and chapters; and each layout of more
-  -- than one face, a meld card, and what only their faces say.
+  -- beside the first, the second or none, and
+  -- chapters; and an exile that lasts while the source does, by either way of
+  -- writing it; and each layout of more than one face, a meld card, and what only
+  -- their faces say.
   Spec.it s "reads a card in full from what is printed on it" $ do
-    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization", "Vraska, Golgari Queen", "Ob Nixilis Reignited", "Garruk, Cursed Huntsman", "Student of Warfare", "Zulaport Enforcer", "Lighthouse Chronologist", "Uthros Research Craft", "Dawnsire, Sunstar Dreadnought", "U.S.S. Prometheus, Prototype", "Kavaron, Memorial World", "History of Benalia", "Summon: Primal Garuda", "Reckless Waif // Merciless Predator", "Baithook Angler // Hook-Haunt Drifter", "Captive Weird // Compleated Conjurer", "Ulrich of the Krallenhorde // Ulrich, Uncontested Alpha", "Befriending the Moths // Imperial Moth", "Garland, Knight of Cornelia // Chaos, the Endless", "Jecht, Reluctant Guardian // Braska's Final Aeon", "Oteclan Landmark // Oteclan Levitator", "Arlinn Kord // Arlinn, Embraced by the Moon", "Pinnacle Monk // Mystic Peak", "Barkchannel Pathway // Tidechannel Pathway", "Assault // Battery", "Claim // Fame", "Bottomless Pool // Locker Room", "Glassworks // Shattered Yard", "Orochi Eggwatcher // Shidako, Broodmistress", "Aquatic Alchemist // Bubble Up", "Sagu Wildling // Roost Seek", "Midnight Scavengers", "Stingerquill Voxmancer // Vicious Verse"]
+    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization", "Vraska, Golgari Queen", "Ob Nixilis Reignited", "Garruk, Cursed Huntsman", "Student of Warfare", "Zulaport Enforcer", "Lighthouse Chronologist", "Uthros Research Craft", "Dawnsire, Sunstar Dreadnought", "U.S.S. Prometheus, Prototype", "Kavaron, Memorial World", "History of Benalia", "Summon: Primal Garuda", "Banisher Priest", "Journey to Nowhere", "Reckless Waif // Merciless Predator", "Baithook Angler // Hook-Haunt Drifter", "Captive Weird // Compleated Conjurer", "Ulrich of the Krallenhorde // Ulrich, Uncontested Alpha", "Befriending the Moths // Imperial Moth", "Garland, Knight of Cornelia // Chaos, the Endless", "Jecht, Reluctant Guardian // Braska's Final Aeon", "Oteclan Landmark // Oteclan Levitator", "Arlinn Kord // Arlinn, Embraced by the Moon", "Pinnacle Monk // Mystic Peak", "Barkchannel Pathway // Tidechannel Pathway", "Assault // Battery", "Claim // Fame", "Bottomless Pool // Locker Room", "Glassworks // Shattered Yard", "Orochi Eggwatcher // Shidako, Broodmistress", "Aquatic Alchemist // Bubble Up", "Sagu Wildling // Roost Seek", "Midnight Scavengers", "Stingerquill Voxmancer // Vicious Verse"]
         named name = filter ((== Text.pack name) . Ingest.cardKey) cards
     Foldable.for_ wanted $ \name -> do
       Spec.assertBool s (not (Foldable.null (named name))) (name <> ": no such card")
@@ -495,6 +497,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Whenever ~ enters or transforms into ~, draw a card.",
         "When you unlock this door, ~ deals 4 damage to target creature an opponent controls.",
         "When ~ dies, return it to the battlefield tapped and transformed under its owner's control.",
+        "When ~ dies, return it to the battlefield converted under its owner's control.",
         "Whenever ~ attacks, you may exile ~, then return it to the battlefield transformed under your control.",
         "Whenever ~ deals combat damage to a player, convert it.",
         "Whenever ~ attacks, it becomes prepared.",
@@ -574,6 +577,18 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       Right card -> do
         let made = Foldable.toList (Card.faces card)
         Spec.assertEqWith s "the names" (fmap (fmap (Text.unpack . AbilityName.unwrap) . Map.keys . Face.delayedAbilities) made) [["when you do", "when you do 2"]]
+        Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
+
+  -- CR 603.7: likewise those that trigger later, which are named apart from them.
+  Spec.it s "names each ability that triggers later apart" $ do
+    let text = Text.pack "When X enters, exile another target creature. Return that card to the battlefield under its owner's control at the beginning of the next end step.\nWhen X dies, draw a card at the beginning of the next turn's upkeep."
+        face = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just text) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) []) Nothing Nothing Map.empty
+        number = Just (Text.pack "1")
+    case Reading.card (Layout.Normal, [(face, number, number)]) of
+      Left why -> Spec.assertBool s False (show why)
+      Right card -> do
+        let made = Foldable.toList (Card.faces card)
+        Spec.assertEqWith s "the names" (fmap (fmap (Text.unpack . AbilityName.unwrap) . Map.keys . Face.delayedAbilities) made) [["later", "later 2"]]
         Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
 
   -- CR 701.20e: the cards looked at, those taken and those left.
@@ -884,6 +899,59 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Choose three. You may choose the same mode more than once. \8226 Draw a card. \8226 Proliferate."
       ]
       (inWording Scope.empty)
+
+  -- CR 611.2, CR 603.7, CR 610.3: each read one way and worded the same.
+  Spec.it s "reads how long an effect lasts and what is done later" $
+    Foldable.for_
+      [ "When ~ enters, exile target nonland permanent an opponent controls until ~ leaves the battlefield.",
+        "When ~ leaves the battlefield, return the exiled card to the battlefield under its owner's control.",
+        "Creatures your opponents control get -1/-0 until your next turn.",
+        "{2}, {T}: Target creature gets +2/-2 for as long as ~ remains tapped.",
+        "{2}{G}, {T}: Target Elf creature gets +2/+2 and has trample for as long as ~ remains tapped.",
+        "When ~ enters, another target permanent gains indestructible for as long as you control ~.",
+        "{T}: Tap target land. It doesn't untap during its controller's untap step for as long as ~ remains tapped.",
+        "When ~ enters, target creature can't block for as long as you control ~.",
+        "You gain 1 life. Draw a card at the beginning of the next turn's upkeep.",
+        "Whenever ~ blocks a creature, destroy that creature at end of combat.",
+        "When ~ dies, return it to its owner's hand at the beginning of the next end step.",
+        "When ~ dies, return it to the battlefield tapped under its owner's control with a +1/+1 counter on it.",
+        "When ~ enters, exile another target permanent. Return that card to the battlefield under its owner's control at the beginning of the next end step.",
+        "Exile target creature. At the beginning of the next end step, return that card to the battlefield under its owner's control with a +1/+1 counter on it.",
+        "Exile target creature you control, then return it to the battlefield under its owner's control.",
+        "Create a 7/1 red Elemental creature token with trample and haste. Exile it at the beginning of the next end step.",
+        "Create three 3/1 red Elemental creature tokens with haste. Exile them at the beginning of the next end step.",
+        "Whenever ~ attacks, create a 1/1 red Warrior creature token that's tapped and attacking. Sacrifice it at end of combat.",
+        "You may return target creature card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step.",
+        "At end of combat, if ~ attacked or blocked this combat, remove a +1/+0 counter from it."
+      ]
+      (inWording Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)})
+
+  -- A sentence that speaks of what an optional or paid instruction made is a
+  -- part of it, and one that does not is not.
+  Spec.it s "reads what is done with what a choice made as part of the choice" $ do
+    let sizes text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.toLower (Text.pack text))
+          x <- Foldable.toList (Modal.modes m)
+          [fmap (Foldable.length . Clause.effects) (Foldable.toList (Mode.clauses x))]
+    Spec.assertEqWith s "spoken of" (sizes "You may create a Treasure token. Sacrifice it at the beginning of the next end step.") [[2]]
+    Spec.assertEqWith s "not spoken of" (sizes "You may create a Treasure token. Draw a card at the beginning of the next turn's upkeep.") [[1, 1]]
+    Spec.assertEqWith s "spoken of, once paid for" (sizes "You may pay {R}. If you do, create a Treasure token. Sacrifice it at the beginning of the next end step.") [[2]]
+
+  Spec.it s "reads no delay or return that would be another" $
+    Foldable.for_
+      [ -- Both may be meant, or the second alone.
+        "You gain 1 life and draw a card at the beginning of the next end step.",
+        -- Chosen now, where the ability would choose it then.
+        "Destroy target creature at the beginning of the next end step.",
+        -- Nothing was exiled.
+        "Return that card to the battlefield under its owner's control.",
+        "{T}: Return the exiled card to the battlefield under its owner's control.",
+        -- What a target gains with no duration.
+        "Target creature gains haste.",
+        -- The card's as it was in the graveyard, by Sister Hospitaller's ruling.
+        "Return target creature card from your graveyard to the battlefield. You gain life equal to its toughness."
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
 
   Spec.it s "reads nothing where words would be taken for others" $ do
     Foldable.for_
