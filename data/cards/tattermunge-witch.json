@@ -49,8 +49,17 @@
                           "ref": {
                             "type": "EachMatching",
                             "value": {
-                              "type": "HasBlockStatus",
-                              "value": "Blocked"
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HasBlockStatus",
+                                  "value": "Blocked"
+                                }
+                              ]
                             }
                           }
                         }
@@ -70,8 +79,17 @@
                           "ref": {
                             "type": "EachMatching",
                             "value": {
-                              "type": "HasBlockStatus",
-                              "value": "Blocked"
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HasBlockStatus",
+                                  "value": "Blocked"
+                                }
+                              ]
                             }
                           }
                         }

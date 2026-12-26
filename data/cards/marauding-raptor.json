@@ -95,7 +95,7 @@
                       {
                         "type": "DealDamage",
                         "value": {
-                          "damaged": "hurt",
+                          "damaged": "damaged",
                           "parts": [
                             {
                               "quantity": {
@@ -124,12 +124,27 @@
                               "type": "Members"
                             },
                             "filter": {
-                              "type": "HasSubtype",
-                              "value": "Dinosaur"
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "IsBound",
+                                  "value": "damaged"
+                                },
+                                {
+                                  "type": "HasSubtype",
+                                  "value": "Dinosaur"
+                                }
+                              ]
                             },
                             "scope": {
-                              "type": "OverBound",
-                              "value": "hurt"
+                              "type": "InZone",
+                              "value": {
+                                "player": {
+                                  "type": "Relative",
+                                  "value": "AnyPlayer"
+                                },
+                                "zone": "Battlefield"
+                              }
                             }
                           }
                         },
