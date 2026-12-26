@@ -34,17 +34,26 @@
                           "ref": {
                             "type": "EachMatching",
                             "value": {
-                              "type": "And",
+                              "type": "Or",
                               "value": [
                                 {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                {
-                                  "type": "Or",
+                                  "type": "And",
                                   "value": [
                                     {
+                                      "type": "HasCardType",
+                                      "value": "Creature"
+                                    },
+                                    {
                                       "type": "IsBlocking"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "And",
+                                  "value": [
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Creature"
                                     },
                                     {
                                       "type": "HasBlockStatus",

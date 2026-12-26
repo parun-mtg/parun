@@ -37,6 +37,10 @@
                           "duration": {
                             "type": "UntilEndOfTurn"
                           },
+                          "from": {
+                            "type": "InSlot",
+                            "value": "self"
+                          },
                           "to": {
                             "type": "Fixed",
                             "value": {
@@ -44,10 +48,7 @@
                               "value": "target"
                             }
                           },
-                          "uses": "Once",
-                          "whatRecipient": {
-                            "type": "IsSource"
-                          }
+                          "uses": "Once"
                         }
                       }
                     ]

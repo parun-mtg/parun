@@ -24,6 +24,7 @@ import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Quotation as Quotation
 import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Syntax.Replacement as Replacement
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Section as Section
 import qualified Parun.Oracle.Syntax.Static as Static
@@ -82,6 +83,8 @@ data Ability
     Static Static.Statics
   | -- | How the source enters (CR 614.1d).
     Entering Static.Replacement
+  | -- | The replacement effects one sentence states (CR 614.1a, CR 615.1).
+    Replacing [Static.Replacement]
   | -- | The power and toughness it says the source has (CR 604.3).
     Defining (Maybe Quantity.Quantity) (Maybe Quantity.Quantity)
   | -- | A rule for players (CR 604.1).
@@ -102,6 +105,7 @@ data Ability
 -- symbol makes of the ones it qualifies, if it can qualify them all.
 spread :: Ability -> Maybe [Ability]
 spread a = case a of
+  Replacing rs -> Just (fmap Entering rs)
   Section symbol within ->
     let gated make = foldMap make (Section.gate symbol)
         -- What the source has while the symbol says so, or an ability apart.
@@ -119,6 +123,7 @@ spread a = case a of
                 gated (\c -> Monad.guard (not (Foldable.null (Static.changes y))) *> [Static mempty {Static.changes = fmap (\z -> z {StaticAbility.condition = Just (Section.also c (StaticAbility.condition z))}) (Static.changes y)}])
               )
           Entering y -> Just ([], gated (\c -> [Entering y {PrintedReplacement.condition = Just (Section.also c (PrintedReplacement.condition y))}]))
+          Replacing ys -> Just ([], gated (\c -> fmap (\y -> Entering y {PrintedReplacement.condition = Just (Section.also c (PrintedReplacement.condition y))}) ys))
           Rule y -> Just ([], gated (\c -> [Rule y {PlayerStaticAbility.condition = Just (Section.also c (PlayerStaticAbility.condition y))}]))
           _ -> Nothing
         having ms = case NonEmpty.nonEmpty ms of
@@ -195,8 +200,9 @@ unqualified =
       speeding,
       own (\a -> case a of Static x -> Just x; _ -> Nothing) Static Effect.statics,
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering Static.entering,
+      own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Replacement.replacing Effect.instructing),
       own (\a -> case a of Defining p t -> Just (p, t); _ -> Nothing) (uncurry Defining) Static.characteristic,
-      own (\a -> case a of Rule r -> Just r; _ -> Nothing) Rule Static.governing,
+      own (\a -> case a of Rule r -> Just r; _ -> Nothing) Rule (Grammar.choice [Static.governing, Replacement.unpreventable]),
       Grammar.exactly (Reference.self <> " can't be countered.") (Uncounterable Nothing),
       Grammar.exactly (Reference.self <> " can be your commander.") Commanding,
       Grammar.embed Additional (\a -> case a of Additional c -> Just c; _ -> Nothing) (Grammar.after Cost.additional "."),
