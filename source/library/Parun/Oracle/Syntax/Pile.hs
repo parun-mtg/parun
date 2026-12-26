@@ -133,7 +133,7 @@ topCards whose =
         Grammar.choice
           [ Grammar.exactly "the top card of " (Quantity.Literal 1),
             Grammar.before "the top " (Grammar.after several " cards of "),
-            Grammar.after (Grammar.choice [Number.thatMuch "that many", Grammar.heard several]) " cards from the top of "
+            Grammar.after (Grammar.choice [Number.thatMuch "that many", Scope.rarely several]) " cards from the top of "
           ]
    in Grammar.embed top (\r -> case r of ObjectRef.TopOfLibrary t -> Just (TopOfLibrary.count t, TopOfLibrary.player t); _ -> Nothing) (Grammar.both counted whose)
 
@@ -211,7 +211,7 @@ turned =
 turns :: PlayerRef.PlayerRef -> Grammar Effect
 turns who =
   let their = Grammar.exactly "their library" who
-      until_ verb = Grammar.choice [walked (" until they " <> verb <> " ") their, Grammar.heard (walked (" until that player " <> verb <> "s ") their)]
+      until_ verb = Grammar.choice [walked (" until they " <> verb <> " ") their, Scope.rarely (walked (" until that player " <> verb <> "s ") their)]
    in Grammar.choice
         [ turning Scope.Revealed (Grammar.before "reveals " (Grammar.choice [topCards their, until_ "reveal"])),
           turning Scope.Exiled (Grammar.before "exiles " (Grammar.choice [topCards their, until_ "exile"]))
@@ -246,11 +246,11 @@ held =
          in Grammar.admitting (\s _ -> Foldable.notElem (Text.pack "card") (Scope.called s) || Foldable.elem Target.selfSlot (Scope.antecedent s)) $
               from (\pile () -> one pile) (\pile r -> Monad.guard (Just r == one pile)) (const id) (Grammar.word literal)
       said number = fmap (Grammar.embed ((,) number . ObjectRef.InSlot) (\r -> case r of (n, ObjectRef.InSlot slot) | n == number -> Just slot; _ -> Nothing) . card)
-      others singular = fmap (Grammar.heard . singular)
+      others singular = fmap (Scope.rarely . singular)
    in Grammar.choice $
         said Oracle.Filter.Singular ([Reference.pronoun "it", Reference.pronoun "that card"] <> others Reference.pronoun ["the card", "the revealed card"])
           <> said Oracle.Filter.Plural ([Reference.pronouns "those cards", Reference.pronouns "them"] <> others Reference.pronouns ["the revealed cards"])
-          <> [lone "that card", Grammar.heard (lone "the revealed card"), found]
+          <> [lone "that card", Scope.rarely (lone "the revealed card"), found]
 
 -- | "That card", the one the cards went on until, or "those cards", several.
 found :: Grammar (Oracle.Filter.Number, ObjectRef.ObjectRef)
@@ -267,8 +267,8 @@ found =
           (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))
    in Reference.forgetting . Grammar.choice $
         [ said Oracle.Filter.Singular "that card",
-          Grammar.heard (said Oracle.Filter.Singular "it"),
-          Grammar.heard (said Oracle.Filter.Singular "the card"),
+          Scope.rarely (said Oracle.Filter.Singular "it"),
+          Scope.rarely (said Oracle.Filter.Singular "the card"),
           Grammar.before "those " described
         ]
 
@@ -287,10 +287,10 @@ eachOf =
         [ Grammar.after (way Scope.Revealed) " revealed this way",
           Grammar.after (way Scope.Exiled) " exiled this way",
           Grammar.after (described (const True)) " from among them",
-          Grammar.heard (Grammar.after (described (const True)) " from among those cards"),
-          Grammar.heard (Grammar.after (way Scope.Revealed) " from among the revealed cards")
+          Scope.rarely (Grammar.after (described (const True)) " from among those cards"),
+          Scope.rarely (Grammar.after (way Scope.Revealed) " from among the revealed cards")
         ]
-   in Reference.forgetting (Grammar.choice (fmap (Grammar.before "all ") worded <> fmap (Grammar.heard . Grammar.before "the ") worded))
+   in Reference.forgetting (Grammar.choice (fmap (Grammar.before "all ") worded <> fmap (Scope.rarely . Grammar.before "the ") worded))
 
 -- | All the cards revealed or exiled, whatever has become of some.
 entire :: Grammar (Oracle.Filter.Number, ObjectRef.ObjectRef)
@@ -301,12 +301,12 @@ entire =
          in from (\pile () -> admits pile) (\pile r -> Monad.guard (Just r == admits pile)) (\_ pile -> pile {Scope.parted = True, Scope.left = Just 0}) (Grammar.word literal)
    in Reference.forgetting . Grammar.choice $
         [ all_ Scope.Revealed "the revealed cards",
-          Grammar.heard (all_ Scope.Revealed "all cards revealed this way"),
-          Grammar.heard (all_ Scope.Revealed "the cards revealed this way"),
-          Grammar.heard (all_ Scope.Revealed "those cards"),
+          Scope.rarely (all_ Scope.Revealed "all cards revealed this way"),
+          Scope.rarely (all_ Scope.Revealed "the cards revealed this way"),
+          Scope.rarely (all_ Scope.Revealed "those cards"),
           all_ Scope.Exiled "the exiled cards",
-          Grammar.heard (all_ Scope.Exiled "all cards exiled this way"),
-          Grammar.heard (all_ Scope.Exiled "cards exiled this way")
+          Scope.rarely (all_ Scope.Exiled "all cards exiled this way"),
+          Scope.rarely (all_ Scope.Exiled "cards exiled this way")
         ]
 
 -- | A pile as it stands and what is taken of it, each way.
@@ -369,11 +369,11 @@ chosen =
       many = Grammar.choice [exact Number.several, ceiling_ (Grammar.before "up to " Number.several), Grammar.exactly "any number of" (HowMany.UpTo Nothing)]
       anyCard :: Grammar HowMany.HowMany -> Grammar (HowMany.HowMany, Noun.Conjunct)
       anyCard = Grammar.partial (\n -> Just (n, Filter.And [])) (\(n, f) -> Monad.guard (f == Filter.And []) *> Just n)
-      among g = Grammar.choice (Grammar.after g " from among them" : Grammar.heard (Grammar.after g " from among those cards") : fmap (Grammar.admitting (\s _ -> fmap Scope.act (Scope.pile s) == Just Scope.Milled) . Grammar.after g) [" from among the cards milled this way", " from among the milled cards"])
+      among g = Grammar.choice (Grammar.after g " from among them" : Scope.rarely (Grammar.after g " from among those cards") : fmap (Grammar.admitting (\s _ -> fmap Scope.act (Scope.pile s) == Just Scope.Milled) . Grammar.after g) [" from among the cards milled this way", " from among the milled cards"])
       -- "Any number of them", "two of them", or "two" alone.
-      ofThem = Grammar.choice [Grammar.word " of them", Grammar.heard (Grammar.word " of those cards"), Grammar.heard (Grammar.word "")]
+      ofThem = Grammar.choice [Grammar.word " of them", Scope.rarely (Grammar.word " of those cards"), Scope.rarely (Grammar.word "")]
       unsaid g = Grammar.partial (Just . fst) (\n -> Just (n, ())) (Grammar.both g ofThem)
-      some = Grammar.choice [Grammar.exactly "any number of them" (HowMany.UpTo Nothing), Grammar.heard (Grammar.exactly "any number of those cards" (HowMany.UpTo Nothing))]
+      some = Grammar.choice [Grammar.exactly "any number of them" (HowMany.UpTo Nothing), Scope.rarely (Grammar.exactly "any number of those cards" (HowMany.UpTo Nothing))]
       phrase = Noun.filtered . Noun.phrase Noun.Card
       single = Grammar.partial (\f -> Just (HowMany.one, f)) (\(n, f) -> Monad.guard (n == HowMany.one) *> Just f) (Cost.articled Noun.Card)
    in Reference.forgetting . from make match taking $
@@ -401,19 +401,19 @@ rest_ =
       left literal agrees =
         let being what = from (\pile () -> Monad.guard (remains pile && agrees pile) *> what pile) (\pile r -> Monad.guard (remains pile && agrees pile && Just r == what pile)) (\_ pile -> pile {Scope.left = Just 0}) (Grammar.word literal)
          in Grammar.choice [being remaining, Reference.laxly (being (Just . all_))]
-      revealed literal = Grammar.heard (left literal ((== Scope.Revealed) . Scope.act))
+      revealed literal = Scope.rarely (left literal ((== Scope.Revealed) . Scope.act))
       lone pile = Scope.left pile == Just 1
    in Reference.forgetting . Grammar.choice $
         [ left "the other" lone,
           left "the rest" (not . lone),
-          Grammar.heard (left "the rest" lone),
-          Grammar.heard (left "the rest of those cards" (const True)),
+          Scope.rarely (left "the rest" lone),
+          Scope.rarely (left "the rest of those cards" (const True)),
           revealed "all other cards revealed this way",
           revealed "the rest of the revealed cards",
           revealed "the rest of the cards revealed this way",
           revealed "the other cards revealed this way",
-          Grammar.heard (left "one of them" lone),
-          Grammar.heard (left "one" lone)
+          Scope.rarely (left "one of them" lone),
+          Scope.rarely (left "one" lone)
         ]
 
 -- | Where cards are put: "into your hand", "on the bottom of your library in a
@@ -436,23 +436,23 @@ destination number =
           <> ( if single
                  then
                    [ Grammar.exactly " on top of your library" (stated LibraryPosition.Top),
-                     Grammar.heard (Grammar.exactly " back on top of your library" (stated LibraryPosition.Top)),
+                     Scope.rarely (Grammar.exactly " back on top of your library" (stated LibraryPosition.Top)),
                      Grammar.exactly " on the bottom of your library" (stated LibraryPosition.Bottom),
-                     Grammar.heard (Grammar.exactly " on the bottom of your library in any order" (stated LibraryPosition.Bottom))
+                     Scope.rarely (Grammar.exactly " on the bottom of your library in any order" (stated LibraryPosition.Bottom))
                    ]
                  else
                    [ Grammar.exactly " on the bottom of your library in any order" (stated LibraryPosition.Bottom),
-                     Grammar.heard (Grammar.exactly " on the bottom in any order" (stated LibraryPosition.Bottom)),
+                     Scope.rarely (Grammar.exactly " on the bottom in any order" (stated LibraryPosition.Bottom)),
                      Grammar.exactly " on top of your library in any order" (arranged LibraryPosition.Top),
                      Reference.laxly (Grammar.exactly " on the bottom of your library in any order" (arranged LibraryPosition.Bottom)),
                      Reference.laxly (Grammar.exactly " on the bottom in any order" (arranged LibraryPosition.Bottom))
                    ]
              )
           <> [ Grammar.exactly " on the bottom of your library in a random order" (library (LibraryPlacement.RandomOrder LibraryPosition.Bottom)),
-               Grammar.heard (Grammar.exactly " on the bottom in a random order" (library (LibraryPlacement.RandomOrder LibraryPosition.Bottom)))
+               Scope.rarely (Grammar.exactly " on the bottom in a random order" (library (LibraryPlacement.RandomOrder LibraryPosition.Bottom)))
              ]
       theirsTo = do
-        (whose, isHeard) <- [("their", id), ("that player's", Grammar.heard)]
+        (whose, isHeard) <- [("their", id), ("that player's", Scope.rarely)]
         fmap isHeard $
           [ Grammar.exactly (" into " <> whose <> " graveyard") (plainly Zone.Graveyard),
             Grammar.exactly (" on the bottom of " <> whose <> " library in a random order") (library (LibraryPlacement.RandomOrder LibraryPosition.Bottom))
@@ -697,8 +697,8 @@ arrange manner =
          in from (\pile () -> admits pile) (\pile r -> Monad.guard (Just r == admits pile)) (\_ pile -> pile {Scope.left = Just 0}) (Grammar.word literal)
       every parted subject =
         [ back parted (subject <> " back in any order") (const True),
-          Grammar.heard (back parted (subject <> " back on top of your library in any order") id),
-          Grammar.heard (back parted (subject <> " back on top of that player's library in any order") not)
+          Scope.rarely (back parted (subject <> " back on top of your library in any order") id),
+          Scope.rarely (back parted (subject <> " back on top of that player's library in any order") not)
         ]
    in Grammar.embed arranging (\e -> case e of Effect.Arrange a -> Just (Arrange.ref a); _ -> Nothing) . Reference.forgetting . Grammar.before "put " $
         Grammar.choice (every False "them" <> (if manner == Told then every True "the rest" else []))
@@ -733,20 +733,20 @@ condition =
       unmoved :: [Grammar [Noun.Conjunct]]
       unmoved = do
         place <- ["into your hand", "onto the battlefield"]
-        (name, isHeard) <- [("the card ", id), ("it ", Grammar.heard), ("that card ", Grammar.heard)]
+        (name, isHeard) <- [("the card ", id), ("it ", Scope.rarely), ("that card ", Scope.rarely)]
         [isHeard (Grammar.exactly ("you don't put " <> name <> place) [])]
       -- Said of what a player might have revealed and put there.
       none =
         let empty pile = fmap (\slot -> Condition.Compares (Compares.MkCompares (Quantity.BoundCount slot) Comparison.Exactly (Quantity.Literal 0))) (Scope.taken pile)
-         in from (\pile () -> empty pile) (\pile c -> Monad.guard (Just c == empty pile)) (const id) (Grammar.choice (Grammar.word "you didn't put a card into your hand this way" : fmap (Grammar.heard . Grammar.word) ["you don't"]))
+         in from (\pile () -> empty pile) (\pile c -> Monad.guard (Just c == empty pile)) (const id) (Grammar.choice (Grammar.word "you didn't put a card into your hand this way" : fmap (Scope.rarely . Grammar.word) ["you don't"]))
    in Grammar.choice . (: [none]) . of_ . Grammar.choice $
         [ Grammar.before "it's " described,
-          Grammar.heard (Grammar.before "that card is " described),
-          Grammar.heard (Grammar.before "the revealed card is " described),
+          Scope.rarely (Grammar.before "that card is " described),
+          Scope.rarely (Grammar.before "the revealed card is " described),
           Grammar.before "it isn't " (lacking described),
-          Grammar.heard (Grammar.before "it's not " (lacking described)),
-          Grammar.heard (done Scope.Revealed (Grammar.after described " is revealed this way")),
-          Grammar.heard (done Scope.Revealed (Grammar.before "you reveal " (Grammar.after described " this way"))),
+          Scope.rarely (Grammar.before "it's not " (lacking described)),
+          Scope.rarely (done Scope.Revealed (Grammar.after described " is revealed this way")),
+          Scope.rarely (done Scope.Revealed (Grammar.before "you reveal " (Grammar.after described " this way"))),
           Grammar.exactly ("it shares a creature type with " <> Reference.self) kin
         ]
           <> unmoved
@@ -829,7 +829,7 @@ casting =
       limited =
         Grammar.choice
           [ Grammar.exactly "" Nothing,
-            Grammar.partial (Just . Just) id (Grammar.before " if " (Grammar.choice [Grammar.before "its " (Noun.measuredBy " is "), Grammar.heard (Grammar.before "that spell's " (Noun.measuredBy " is ")), Grammar.heard (Grammar.before "the spell's " (Noun.measuredBy " is "))]))
+            Grammar.partial (Just . Just) id (Grammar.before " if " (Grammar.choice [Grammar.before "its " (Noun.measuredBy " is "), Scope.rarely (Grammar.before "that spell's " (Noun.measuredBy " is ")), Scope.rarely (Grammar.before "the spell's " (Noun.measuredBy " is "))]))
           ]
       one = Grammar.both free limited
       -- "Any number of spells from among them", "an instant or sorcery spell from
@@ -849,9 +849,9 @@ casting =
             (\_ pile -> pile {Scope.parted = True, Scope.left = Nothing, Scope.sought = Nothing})
             ( Grammar.choice
                 [ Grammar.both (Grammar.exactly "" Oracle.Filter.Singular) (Grammar.after (Cost.articled Noun.Spell) " from among them without paying its mana cost"),
-                  Grammar.heard (Grammar.both (Grammar.exactly "" Oracle.Filter.Singular) (Grammar.after (Cost.articled Noun.Spell) " from among those cards without paying its mana cost")),
+                  Scope.rarely (Grammar.both (Grammar.exactly "" Oracle.Filter.Singular) (Grammar.after (Cost.articled Noun.Spell) " from among those cards without paying its mana cost")),
                   Grammar.both (Grammar.exactly "any number of " Oracle.Filter.Plural) (Grammar.after spells " from among them without paying their mana costs"),
-                  Grammar.heard (Grammar.both (Grammar.exactly "any number of " Oracle.Filter.Plural) (Grammar.after spells " from among those cards without paying their mana costs"))
+                  Scope.rarely (Grammar.both (Grammar.exactly "any number of " Oracle.Filter.Plural) (Grammar.after spells " from among those cards without paying their mana costs"))
                 ]
             )
       spells = Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Plural)
@@ -860,7 +860,7 @@ casting =
       hidden = Grammar.partial (const (Just hoard)) (\r -> Monad.guard (r == hoard)) (Grammar.admitting (\s _ -> Maybe.isNothing (Scope.pile s)) (Grammar.word "the exiled card without paying its mana cost"))
       hoard = (Oracle.Filter.Plural, (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing False False), Nothing))
       single = Grammar.partial (\(ref, f) -> Just (Oracle.Filter.Singular, (ref, f))) (\(number, x) -> Monad.guard (number == Oracle.Filter.Singular) *> Just x) one
-   in Grammar.embed offering match (Grammar.both verbs (Grammar.choice [single, several, hidden, Reference.laxly (Grammar.heard (Grammar.partial (Just . (,) Oracle.Filter.Singular . snd) (const Nothing) hidden))]))
+   in Grammar.embed offering match (Grammar.both verbs (Grammar.choice [single, several, hidden, Reference.laxly (Scope.rarely (Grammar.partial (Just . (,) Oracle.Filter.Singular . snd) (const Nothing) hidden))]))
 
 -- | What is of the number given, alone.
 ofNumber :: Oracle.Filter.Number -> Grammar (Oracle.Filter.Number, a) -> Grammar a
@@ -915,7 +915,7 @@ permitted =
               ( Grammar.exactly "" ManaSpending.AsProduced
                   : worded ManaSpending.AnyType ", and mana of any type can be spent to cast "
                     <> worded (ManaSpending.AnyColor ManaFilter.Any) ", and you may spend mana as though it were mana of any color to cast "
-                    <> fmap Grammar.heard (worded ManaSpending.AnyType ", and you may spend mana as though it were mana of any type to cast ")
+                    <> fmap Scope.rarely (worded ManaSpending.AnyType ", and you may spend mana as though it were mana of any type to cast ")
               )
       before_ = Grammar.both (Grammar.after (Grammar.choice (fmap (uncurry Grammar.exactly) leading)) ", you may ") deed
       after_ = Grammar.partial (\(a, b) -> Just (b, a)) (\(b, a) -> Just (a, b)) (Grammar.both (Grammar.before "you may " deed) (Grammar.before " " (Grammar.choice (fmap (uncurry Grammar.exactly) trailing))))

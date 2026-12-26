@@ -275,14 +275,14 @@ rewriting saying =
       scaled :: Grammar Scaling.Scaling -> Grammar (DamageRewrite.DamageRewrite Effect)
       scaled = Grammar.embed DamageRewrite.Scale (\r -> case r of DamageRewrite.Scale x -> Just x; _ -> Nothing)
       -- Whom it is dealt to, said again.
-      again = Grammar.choice (Grammar.word "" : fmap (Grammar.heard . Grammar.word) [" to that permanent or player", " to that player or permanent", " to that player", " to that creature", " to that permanent", " to you", " to it", " to " <> Reference.self, " to equipped creature"])
-      who = Grammar.choice [Grammar.word "it deals ", Grammar.heard (Grammar.word "that source deals ")]
+      again = Grammar.choice (Grammar.word "" : fmap (Scope.rarely . Grammar.word) [" to that permanent or player", " to that player or permanent", " to that player", " to that creature", " to that permanent", " to you", " to it", " to " <> Reference.self, " to equipped creature"])
+      who = Grammar.choice [Grammar.word "it deals ", Scope.rarely (Grammar.word "that source deals ")]
       silently = Grammar.partial (\(((), a), ()) -> Just a) (\a -> Just (((), a), ()))
-      deals g = Grammar.choice [Grammar.after (silently (Grammar.both (Grammar.both who g) again)) " instead", Grammar.heard (Grammar.before "instead " (silently (Grammar.both (Grammar.both who g) again)))]
+      deals g = Grammar.choice [Grammar.after (silently (Grammar.both (Grammar.both who g) again)) " instead", Scope.rarely (Grammar.before "instead " (silently (Grammar.both (Grammar.both who g) again)))]
       times =
         Grammar.choice
           ( fmap (\(n, word) -> Grammar.exactly (word <> " that damage") (Scaling.Multiply n)) [(2, "double"), (3, "triple")]
-              <> [Grammar.heard (Grammar.exactly "twice that much damage" (Scaling.Multiply 2)), Grammar.exactly "half that damage, rounded down," Scaling.Halve]
+              <> [Scope.rarely (Grammar.exactly "twice that much damage" (Scaling.Multiply 2)), Grammar.exactly "half that damage, rounded down," Scaling.Halve]
           )
       -- CR 615.1a.
       upTo = Grammar.partial (\n -> Just (DamageRewrite.PreventUpTo CeilingSpan.EachRecipient n, [])) (\(r, es) -> case r of DamageRewrite.PreventUpTo CeilingSpan.EachRecipient n | Foldable.null es -> Just n; _ -> Nothing) (Grammar.before "prevent " (Grammar.after Number.amount " of that damage"))
@@ -306,7 +306,7 @@ rewriting saying =
           bare (Grammar.exactly "prevent half that damage, rounded up" (DamageRewrite.PreventHalf Rounding.Up)),
           riding (Grammar.before "prevent that damage" (Grammar.choice [rider saying, obliged (Grammar.before " and " (amounting offered (instruction saying))), obliged (Grammar.before ". " (amounting offered (instruction saying)))])),
           instead (Grammar.after (amounting Target.thatMuchSlot (instruction saying)) " instead"),
-          Grammar.heard (instead (Grammar.before "instead " (amounting Target.thatMuchSlot (instruction saying))))
+          Scope.rarely (instead (Grammar.before "instead " (amounting Target.thatMuchSlot (instruction saying))))
         ]
 
 -- | What is done whether anyone likes it or not.
@@ -355,7 +355,7 @@ redirected moved timed =
       it literal = fmap literal ["it", "that card", "that creature"]
       goes =
         [Grammar.exactly "exile it instead" (place Zone.Exile), Grammar.exactly "return it to its owner's hand instead" (place Zone.Hand)]
-          <> fmap (\t -> Grammar.heard (Grammar.exactly t (place Zone.Exile))) (drop 1 (it (\noun -> "exile " <> noun <> " instead")) <> it ("instead exile " <>))
+          <> fmap (\t -> Scope.rarely (Grammar.exactly t (place Zone.Exile))) (drop 1 (it (\noun -> "exile " <> noun <> " instead")) <> it ("instead exile " <>))
           <> [ Grammar.exactly "put it on top of its owner's library instead" (Zone.Library, (False, False, LibraryPosition.Top)),
                Grammar.exactly "put it on the bottom of its owner's library instead" (Zone.Library, (False, False, LibraryPosition.Bottom)),
                Grammar.exactly "shuffle it into its owner's library instead" (Zone.Library, (False, True, LibraryPosition.defaultValue)),
@@ -410,7 +410,7 @@ losing timed =
       match r = case r of
         ReplacementEffect.LifeLossR l | ControllerRelation.Related who <- LifeLossPattern.whose (LifeLossR.matching l) -> Just (who, ())
         _ -> Nothing
-   in building (make . fst) match (occurring timed (Grammar.after somebody " would lose life") (Grammar.choice [Grammar.word "they lose twice that much life instead", Grammar.heard (Grammar.word "that player loses twice that much life instead")]))
+   in building (make . fst) match (occurring timed (Grammar.after somebody " would lose life") (Grammar.choice [Grammar.word "they lose twice that much life instead", Scope.rarely (Grammar.word "that player loses twice that much life instead")]))
 
 -- | "If you would draw a card, draw two cards instead" (CR 121.6).
 drawing :: Saying -> Timed -> Grammar (Maybe Condition.Type.Condition, Replacement)
@@ -441,7 +441,7 @@ undrawn saying =
    in Grammar.choice
         [ Grammar.exactly "you may skip that draw instead" (DrawRewrite.RunEffects True Seq.empty),
           Grammar.exactly "skip that draw instead" (DrawRewrite.RunEffects False Seq.empty),
-          Grammar.heard (Grammar.exactly "that player skips that draw instead" (DrawRewrite.RunEffects False Seq.empty)),
+          Scope.rarely (Grammar.exactly "that player skips that draw instead" (DrawRewrite.RunEffects False Seq.empty)),
           Grammar.exactly "instead that player skips that draw and you draw a card" DrawRewrite.YouDraw,
           Grammar.embed make match (Grammar.after run " instead"),
           Grammar.embed make match (Grammar.before "instead " run)
@@ -475,7 +475,7 @@ making timed =
       swapped, matched :: Grammar (Maybe Scaling.Scaling, Maybe (TokenPlus.TokenPlus Card.Card))
       swapped = thatMany (TokenPlus.Instead . TokenKinds.OneOf . NonEmpty.singleton) (\plus -> case plus of TokenPlus.Instead (TokenKinds.OneOf cs) -> Damage.alone (Foldable.toList cs); _ -> Nothing)
       matched = thatMany TokenPlus.ThatMany (\plus -> case plus of TokenPlus.ThatMany c -> Just c; _ -> Nothing)
-      article g = Grammar.choice (fmap (\literal -> Grammar.before literal g) ["a ", "an "] <> [Grammar.heard (Grammar.before "an additional " g)])
+      article g = Grammar.choice (fmap (\literal -> Grammar.before literal g) ["a ", "an "] <> [Scope.rarely (Grammar.before "an additional " g)])
       joined event rewrite = occurring timed event (Grammar.choice rewrite)
    in building make match $
         Grammar.choice
@@ -507,7 +507,7 @@ counting timed =
       -- The kind of counter, or none for any, and the same again.
       kinded :: (Maybe (CounterKind.CounterKind Keyword.Keyword) -> Grammar a) -> Grammar (Maybe (CounterKind.CounterKind Keyword.Keyword), a)
       kinded after = Grammar.choice (Grammar.partial (Just . (,) Nothing) (\(k, a) -> maybe (Just a) (const Nothing) k) (Grammar.before "counters" (after Nothing)) : fmap (\k -> Grammar.partial (Just . (,) (Just k)) (\(j, a) -> Monad.guard (j == Just k) *> Just a) (Grammar.before (Text.unpack (Cost.counterWord k) <> " counters") (after (Just k)))) Cost.counterKinds)
-      its = Grammar.choice (Grammar.word "it" : fmap (Grammar.heard . Grammar.word) ["that creature", "that permanent", "that artifact"])
+      its = Grammar.choice (Grammar.word "it" : fmap (Scope.rarely . Grammar.word) ["that creature", "that permanent", "that artifact"])
       many kind = case kind of
         Nothing -> [(Scaling.AddMore (Quantity.Literal 1), "that many plus one of each of those kinds of counters"), (Scaling.Multiply 2, "twice that many of each of those kinds of counters"), (Scaling.Multiply 2, "twice that many of those counters")]
         Just k -> let word = Text.unpack (Cost.counterWord k) <> " counters" in [(Scaling.AddMore (Quantity.Literal 1), "that many plus one " <> word), (Scaling.Multiply 2, "twice that many " <> word)]

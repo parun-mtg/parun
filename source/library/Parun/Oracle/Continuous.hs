@@ -453,7 +453,7 @@ evasive :: Target.Context -> Maybe Text.Text -> [TargetSlot.TargetSlot] -> [Stat
 evasive context attached enchants statics rs =
   let alternatives = static context attached enchants
       -- Free: "it" for the host once the Equipment's own bonus has named it.
-      itForm = Text.isPrefixOf (Text.pack "As long as it's")
+      itForm w = Text.isPrefixOf (Text.pack "As long as it's") w && not (Text.isInfixOf (Text.pack " your turn, ") w)
       hosting s = case StaticAbility.affected s of
         Affected.Matching (Filter.Type.And fs) -> Foldable.elem (Filter.Type.HasAttached Filter.Type.IsSource) fs
         _ -> False
@@ -697,11 +697,3 @@ attachedWord subtypes bestowed
   | Set.member Subtype.Aura subtypes || bestowed = Just (Text.pack "enchanted")
   | Set.member Subtype.Equipment subtypes = Just (Text.pack "equipped")
   | otherwise = Nothing
-
--- | An Aura's enchant ability (CR 702.5a): "Enchant creature". One enchanting
--- a card in a graveyard is not spelled out here.
-enchant :: Target.Context -> TargetSlot.TargetSlot -> [Text.Text]
-enchant context slot = do
-  Monad.guard (case TargetSlot.pool slot of Pool.CardsInGraveyard _ -> False; _ -> True)
-  (one, _) <- Target.described context slot
-  [Text.pack "Enchant " <> one]

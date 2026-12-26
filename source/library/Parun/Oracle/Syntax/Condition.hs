@@ -440,7 +440,7 @@ standing ofSource sourceStatus =
       itself literal = Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just ()) (const (Just Target.selfSlot)) (Reference.pronoun literal)
       about subject = Grammar.partial (Just . snd) (\c -> Just ((), c)) . Grammar.both subject
       -- The words saying what the source is, each with its verb.
-      being literal = Grammar.choice (fmap (\subject -> about subject status) [named (" is " <> literal), itself ("it's " <> literal), Grammar.heard (itself ("it is " <> literal))])
+      being literal = Grammar.choice (fmap (\subject -> about subject status) [named (" is " <> literal), itself ("it's " <> literal), Syntax.Scope.rarely (itself ("it is " <> literal))])
       named verb = Grammar.partial (const (Just ())) (const (Just Target.selfSlot)) (Grammar.closed Reference.source verb)
       status = Grammar.exactly "" ()
       sourced f = least 1 (Quantity.Count (ofSource f))

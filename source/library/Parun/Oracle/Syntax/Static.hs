@@ -404,7 +404,7 @@ statics quotation =
         Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes _ n)) -> besides n
         _ -> False
       joint = Grammar.choice (fmap Grammar.word [" and ", ", and ", ", "])
-      plain = Grammar.choice [qualifiedHost quotation, saying Oracle.Filter.Singular, saying Oracle.Filter.Plural, luring, outmatched, walking, bonded quotation]
+      plain = Grammar.choice [saying Oracle.Filter.Plural, saying Oracle.Filter.Singular, luring, outmatched, walking, bonded quotation, qualifiedHost quotation]
       gated :: Grammar (a, Gate) -> Grammar (a, Maybe Gate)
       gated = Grammar.partial (\(a, c) -> Just (a, Just c)) (\(a, c) -> fmap ((,) a) c)
       swapped = Grammar.partial (\(c, a) -> Just (a, c)) (\(a, c) -> Just (c, a))
@@ -518,9 +518,17 @@ qualifiedHost quotation =
          in Affected.Matching (Noun.conjunction (List.sortOn Noun.rank as <> List.sortOn Noun.nounRank ns <> [attached]))
       plainly g = Foldable.notElem (Filter.Not Filter.IsSource) (Noun.conjuncts g)
       said = Grammar.chunked (Grammar.choice [Grammar.word " and ", Grammar.word ", and "]) (part quotation number)
-      before_ = Grammar.partial (\((f, g), ms) -> Monad.guard (plainly g) *> Just (whole f g, ms)) (const Nothing) (Grammar.both (Reference.noting (\(f, g) -> Reference.bearing (Noun.conjuncts f <> Noun.conjuncts g)) (Grammar.before "As long as " (Grammar.both (Grammar.after host " is ") (Grammar.after quality ", it ")))) said)
-      after_ = Grammar.partial (\((f, ms), g) -> Monad.guard (plainly g) *> Just (whole f g, ms)) (const Nothing) (Grammar.both (Grammar.both (Grammar.after host " ") said) (Grammar.before " as long as it's " quality))
-   in Grammar.heard (Grammar.choice [before_, Grammar.mentioning " as long as it's " after_])
+      -- Either way round, each conjunct in turn the quality.
+      parted make back = fmap (\n -> (if n == 0 then make else const Nothing, \(who, ms) -> picked n who >>= \(f, g) -> Monad.mfilter ((== Just (who, ms)) . make) (Just (back f g ms)))) [0 .. 3 :: Int]
+      picked n who = case who of
+        Affected.Matching a
+          | (before, g : after) <- splitAt n (Noun.conjuncts a),
+            Foldable.elem (Filter.HasAttached Filter.IsSource) (before <> after) ->
+              Just (Noun.conjunction (before <> after), g)
+        _ -> Nothing
+      before_ = Grammar.partials (parted (\((f, g), ms) -> Monad.guard (plainly g) *> Just (whole f g, ms)) (\f g ms -> ((f, g), ms))) (Grammar.both (Reference.noting (\(f, g) -> Reference.bearing (Noun.conjuncts f <> Noun.conjuncts g)) (Grammar.before "As long as " (Grammar.both (Grammar.after host " is ") (Grammar.after quality ", it ")))) said)
+      after_ = Grammar.partials (parted (\((f, ms), g) -> Monad.guard (plainly g) *> Just (whole f g, ms)) (\f g ms -> ((f, ms), g))) (Grammar.both (Grammar.both (Grammar.after host " ") said) (Grammar.before " as long as it's " quality))
+   in Scope.rarely (Grammar.choice [before_, Grammar.mentioning " as long as it's " after_])
 
 -- | "All creatures able to block ~ do so", "all Walls able to block ~ do so" (CR
 -- 509.1c).
@@ -823,7 +831,7 @@ part quotation number =
    in Grammar.choice
         [ Grammar.only (change (Grammar.before gets scaled)),
           Grammar.only (change tapped),
-          Grammar.only (Grammar.choice (Grammar.before gets (change resized) : fmap (\literal -> Grammar.heard (Grammar.before literal (change resized))) more)),
+          Grammar.only (Grammar.choice (Grammar.before gets (change resized) : fmap (\literal -> Scope.rarely (Grammar.before literal (change resized))) more)),
           Grammar.before has (changed (Grammar.choice [granted quotation, spared])),
           Grammar.only (Grammar.before is (change (becoming number))),
           Grammar.exactly "can't attack or block" [Right CantAttack, Right CantBlock],
@@ -1036,7 +1044,7 @@ entering =
             always (Grammar.before ("As " <> Reference.self <> " enters, choose ") chosen),
             always (Grammar.before ("As " <> Reference.self <> " enters, you may ") charged),
             always (Grammar.exactly ("As " <> Reference.self <> " enters, secretly choose an opponent") (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent True)),
-            always (Grammar.heard (Grammar.before "as it enters, choose " chosen))
+            always (Scope.rarely (Grammar.before "As it enters, choose " chosen))
           ]
 
 -- | The counters something enters with (CR 614.1c): "two +1/+1 counters on it",
