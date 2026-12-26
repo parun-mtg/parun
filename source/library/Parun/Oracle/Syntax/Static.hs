@@ -83,7 +83,6 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LandAllowance as LandAllowance
-import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LimitUnless as LimitUnless
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.Measure as Measure
@@ -125,8 +124,6 @@ import qualified Parun.Types.UntapHold as UntapHold
 import qualified Parun.Types.UntapRestriction as UntapRestriction
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
-import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
-import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 
 type Grammar = Reference.Grammar
 
@@ -854,30 +851,6 @@ charged =
         (\r -> case r of EntryRewrite.OrTapped o -> Just (OrTapped.price o); _ -> Nothing)
         (Grammar.partial (Just . fst) (\p -> Just (p, ())) (Grammar.both (Grammar.choice [life, revealed]) (Grammar.choice [Grammar.word ". If you don't, it enters tapped", Grammar.word (". If you don't, " <> Reference.self <> " enters tapped")])))
 
--- | "If ~ would be put into a graveyard from anywhere, exile it instead", which
--- functions in every zone (CR 113.6b).
-banished :: Grammar Replacement
-banished =
-  Grammar.exactly
-    ("If " <> Reference.self <> " would be put into a graveyard from anywhere, exile it instead")
-    PrintedReplacement.MkPrintedReplacement
-      { PrintedReplacement.condition = Nothing,
-        PrintedReplacement.effect =
-          ReplacementEffect.ZoneChangeR
-            ZoneChangeR.MkZoneChangeR
-              { ZoneChangeR.matching = ZoneChangePattern.MkZoneChangePattern {ZoneChangePattern.whenDestination = Just Zone.Graveyard, ZoneChangePattern.whoseObject = ControllerRelation.Related PlayerRelation.AnyPlayer, ZoneChangePattern.whatObject = Filter.IsSource, ZoneChangePattern.whenDiscarded = Nothing, ZoneChangePattern.causedBy = Nothing, ZoneChangePattern.duringResolution = False},
-                ZoneChangeR.destination = Zone.Exile,
-                ZoneChangeR.revealing = False,
-                ZoneChangeR.shuffling = False,
-                ZoneChangeR.position = LibraryPosition.defaultValue,
-                ZoneChangeR.optional = False,
-                ZoneChangeR.counters = Nothing,
-                ZoneChangeR.riders = Seq.empty
-              },
-        PrintedReplacement.functionsFrom = Set.fromList [Zone.Library, Zone.Hand, Zone.Graveyard, Zone.Battlefield, Zone.Stack, Zone.Exile, Zone.Command],
-        PrintedReplacement.name = Nothing
-      }
-
 -- | The source's own entering, changed (CR 614.1d, CR 723.3a).
 entering :: Grammar Replacement
 entering =
@@ -914,7 +887,7 @@ entering =
       handCast = Filter.And [Filter.IsSource, Filter.WasCastFrom (Just Zone.Hand), Filter.HeldBy Holder.CastFromPile you, Filter.HeldBy Holder.Caster you]
       fromHand :: Grammar Replacement
       fromHand = Grammar.embed (\r -> making handCast (r, Nothing)) (fmap fst . match) (Grammar.before (Reference.self <> " enters ") (Grammar.after with " if you cast it from your hand"))
-   in Grammar.choice . (: [fromHand, banished]) . Grammar.embed make match $
+   in Grammar.choice . (: [fromHand]) . Grammar.embed make match $
         Grammar.choice
           [ always (Grammar.embed copying copied (Grammar.before ("you may have " <> Reference.self <> " enter as a copy of any ") (Grammar.after (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Singular)) " on the battlefield"))),
             named . Grammar.before (Reference.self <> " enters ") $
