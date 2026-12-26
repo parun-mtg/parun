@@ -1869,7 +1869,8 @@ units place =
             asked c x = x {Clause.condition = c}
             -- One you may decline is otherwise done too (Fecund Greenshell's
             -- ruling), which no opposite of the condition says.
-            free x = Maybe.isNothing (Clause.condition x) && Clause.optionality x == Optionality.Mandatory
+            told_ x = Clause.optionality x == Optionality.Mandatory
+            free x = Maybe.isNothing (Clause.condition x)
             -- Nothing after says "it" of a card that went one way or the other.
             alone slot x = case effects x of
               [e] -> x {Clause.effects = Seq.singleton (Pile.becoming slot e)}
@@ -1878,8 +1879,8 @@ units place =
             -- (docs/decisions/whether-enduring-renewal-draws-when-it-reveals-nothing.md).
             moving_ x = Foldable.all (\e -> case e of Effect.MoveToZone m | ObjectRef.InSlot slot <- MoveToZone.ref m -> Foldable.elem slot [Pile.lookedSlot, Pile.shownSlot, Pile.exiledSlot]; _ -> False) (effects x)
          in Grammar.partial
-              (\(c, (x, y)) -> Monad.guard (free x && free y && moving_ y) *> fmap (\d -> [asked (Just c) (alone Nothing x), asked (Just d) (alone Nothing y)]) (Pile.opposite c))
-              (\cs -> case cs of [x, y] | Just c <- Clause.condition x, Just d <- Clause.condition y, Pile.opposite c == Just d, moving_ y, Clause.optionality x == Optionality.Mandatory -> Just (c, (asked Nothing (alone (Just Pile.putSlot) x), asked Nothing (alone (Just Pile.putSlot) y))); _ -> Nothing)
+              (\(c, (x, y)) -> Monad.guard (free x && told_ x && free y && moving_ y) *> fmap (\d -> [asked (Just c) (alone Nothing x), asked (Just d) (alone Nothing y)]) (Pile.opposite c))
+              (\cs -> case cs of [x, y] | Just c <- Clause.condition x, Just d <- Clause.condition y, Pile.opposite c == Just d, moving_ y, told_ x -> Just (c, (asked Nothing (alone (Just Pile.putSlot) x), asked Nothing (alone (Just Pile.putSlot) y))); _ -> Nothing)
               (Grammar.both (Grammar.before "if " (Grammar.after Pile.condition ", ")) (Pile.either_ governed ". otherwise, " governed))
       -- "You may cast that card without paying its mana cost. If you don't, ..."
       spurned = Grammar.embed (clause Optionality.Mandatory Nothing . pure) (\c -> case effects c of [e] -> Just e; _ -> Nothing) (Grammar.before "you may " Pile.casting)
