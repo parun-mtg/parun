@@ -163,6 +163,7 @@ add f ability =
           | otherwise -> arming (TriggeredAbility.modal t) (\g x -> g {Face.triggeredAbilities = Face.triggeredAbilities g <> [t {TriggeredAbility.modal = x}]})
         Ability.Static s -> lasting (Face.withRuleAbilities (Face.ruleAbilities f <> Static.rules s) f {Face.staticAbilities = Face.staticAbilities f <> Static.changes s})
         Ability.Entering r -> lasting f {Face.replacementEffects = Face.replacementEffects f <> [r]}
+        Ability.Replacing rs -> lasting f {Face.replacementEffects = Face.replacementEffects f <> rs}
         Ability.Rule r -> lasting f {Face.playerAbilities = Face.playerAbilities f <> [r]}
         -- A spell on the stack has it (CR 113.6g).
         Ability.Uncounterable c -> Right f {Face.counterability = Counterability.CantBeCountered c}
