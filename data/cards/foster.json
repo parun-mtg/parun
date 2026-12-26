@@ -73,9 +73,7 @@
                         "type": "InSlot",
                         "value": "you"
                       }
-                    }
-                  },
-                  {
+                    },
                     "effects": [
                       {
                         "type": "Reveal",
@@ -99,17 +97,7 @@
                           },
                           "slot": "revealed"
                         }
-                      }
-                    ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
-                    }
-                  },
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "MoveToZone",
                         "value": {
@@ -125,17 +113,7 @@
                           },
                           "zone": "Hand"
                         }
-                      }
-                    ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
-                    }
-                  },
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "MoveToZone",
                         "value": {
@@ -146,13 +124,7 @@
                           "zone": "Graveyard"
                         }
                       }
-                    ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
-                    }
+                    ]
                   }
                 ]
               }
