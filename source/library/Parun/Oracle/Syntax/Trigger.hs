@@ -33,6 +33,7 @@ import qualified Parun.Types.BlockCount as BlockCount
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CoinFlipTrigger as CoinFlipTrigger
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
@@ -51,6 +52,7 @@ import qualified Parun.Types.DiscardWay as DiscardWay
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.FlipOutcome as FlipOutcome
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.InZone as InZone
@@ -79,6 +81,10 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.RollKind as RollKind
+import qualified Parun.Types.RollReading as RollReading
+import qualified Parun.Types.RollTrigger as RollTrigger
+import qualified Parun.Types.RolledNumber as RolledNumber
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
@@ -238,6 +244,15 @@ recurring =
               (Grammar.before (Reference.self <> " blocks or becomes blocked by ") (Cost.articled Noun.Permanent)),
           attacking (own "blocks or becomes blocked" (TriggerCondition.AnyOf [blocking BlockRole.Blocker, blocking BlockRole.Attacker])),
           Grammar.exactly "chaos ensues" TriggerCondition.ChaosEnsues,
+          -- CR 705.2.
+          Grammar.exactly "you win a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.You FlipOutcome.Won)),
+          Grammar.exactly "you lose a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.You FlipOutcome.Lost)),
+          Grammar.exactly "a player wins a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.AnyPlayer FlipOutcome.Won)),
+          -- CR 706.2.
+          Grammar.embed
+            (\((comparison, n), reading) -> TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = comparison, RollTrigger.result = RolledNumber.Stated (Integer.toNaturalSaturating n), RollTrigger.roll = RollKind.AnyRoll, RollTrigger.reading = reading})
+            (\c -> case c of TriggerCondition.PlayerRollsResult t | RolledNumber.Stated n <- RollTrigger.result t -> Just ((RollTrigger.comparison t, toInteger n), RollTrigger.reading t); _ -> Nothing)
+            rolling,
           Grammar.exactly "you roll the planar die" (TriggerCondition.PlayerRollsPlanarDie (PlanarDieTrigger.MkPlanarDieTrigger PlayerRelation.You Nothing)),
           Grammar.exactly "you roll a blank on the planar die" (TriggerCondition.PlayerRollsPlanarDie (PlanarDieTrigger.MkPlanarDieTrigger PlayerRelation.You (Just PlanarDieFace.Blank))),
           befalling . about [Trigger.combatDamager] $
@@ -415,6 +430,16 @@ aboutCreatures =
         Filter.And fs -> Foldable.any creature fs
         _ -> False
    in Foldable.any creature . Noun.conjuncts
+
+-- | "You roll a 6", "you roll a 4 or higher", "you roll a natural 20".
+rolling :: Grammar ((Comparison.Comparison, Integer), RollReading.RollReading)
+rolling =
+  let as reading g = Grammar.partial (\a -> Just (a, reading)) (\(a, r) -> Monad.guard (r == reading) *> Just a) g
+      to comparison g = Grammar.partial (\n -> Just (comparison, n)) (\(c, n) -> Monad.guard (c == comparison) *> Just n) g
+   in Grammar.choice
+        [ as RollReading.FinalResult (Grammar.before "you roll a " (Grammar.choice [to Comparison.Exactly Grammar.digits, to Comparison.AtLeast (Grammar.after Grammar.digits " or higher")])),
+          as RollReading.NaturalResult (Grammar.before "you roll a natural " (to Comparison.Exactly Grammar.digits))
+        ]
 
 -- | The cards of a mill by such a player, or by nobody named: "a nonland card"
 -- (Glowing One), "one or more nonland cards" (The Wise Mothman).

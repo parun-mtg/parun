@@ -121,6 +121,7 @@ quality =
           Noun.having (Set.member Scope.Player) (Grammar.exactly "the chosen player" Filter.OfChosenPlayer),
           Noun.having (Set.member Scope.CardType) (Grammar.exactly "the chosen card type" (Filter.HasChosenCardType ChoiceOrdinal.First)),
           Grammar.before "the " Noun.chosenQuality,
+          Grammar.before "that " Noun.settledQuality,
           Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
         ]
 

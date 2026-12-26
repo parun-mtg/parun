@@ -2857,11 +2857,14 @@ library
     Parun.Oracle.SharedAmount
     Parun.Oracle.Syntax.Ability
     Parun.Oracle.Syntax.Attempt
+    Parun.Oracle.Syntax.Chance
+    Parun.Oracle.Syntax.Choosing
     Parun.Oracle.Syntax.Condition
     Parun.Oracle.Syntax.Cost
     Parun.Oracle.Syntax.Count
     Parun.Oracle.Syntax.Effect
     Parun.Oracle.Syntax.Grammar
+    Parun.Oracle.Syntax.Hand
     Parun.Oracle.Syntax.Keyword
     Parun.Oracle.Syntax.Noun
     Parun.Oracle.Syntax.Number

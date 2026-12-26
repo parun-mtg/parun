@@ -1,0 +1,1 @@
+The color is chosen only with threshold, so what is said of the chosen color in the next sentence is of the same condition.

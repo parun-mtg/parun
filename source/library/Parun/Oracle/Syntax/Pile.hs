@@ -90,7 +90,7 @@ look =
                 _ -> Nothing
               piled = s {Scope.pile = Just Scope.MkPile {Scope.cards = lookedSlot, Scope.whose = TopOfLibrary.player t, Scope.left = n, Scope.parted = False}}
            in if n == Just 1 then holding Oracle.Filter.Singular lookedSlot piled else piled
-        _ -> s {Scope.pile = Nothing}
+        _ -> s {Scope.pile = Nothing, Scope.hand = Just Scope.MkHand {Scope.shownIn = lookedSlot, Scope.lookedAt = True}}
    in Grammar.embed looking looked . Grammar.before "look at " . Reference.noting seen . Count.defining (const id) (const Nothing) $
         Grammar.choice
           [ Grammar.embed top (\r -> case r of ObjectRef.TopOfLibrary t -> Just (TopOfLibrary.count t, TopOfLibrary.player t); _ -> Nothing) (Grammar.both counted library),

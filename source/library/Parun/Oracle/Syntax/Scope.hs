@@ -25,6 +25,8 @@ data Choice
   | CardType
   | CardName
   | Player
+  | -- | One of the words given, in order, each naming abilities (CR 614.12c).
+    Word [Text.Text]
   deriving (Eq, Ord, Show)
 
 -- | Cards of a library looked at (CR 701.20e), which "the rest" are, some being
@@ -37,6 +39,30 @@ data Pile = MkPile
     -- | Whether any has been taken, so that there is a rest.
     parted :: Bool
   }
+  deriving (Eq, Ord, Show)
+
+-- | A hand revealed or looked at (CR 701.20a), which "it" is after "you choose a
+-- card from".
+data Hand = MkHand
+  { -- | What holds its cards.
+    shownIn :: SlotName.SlotName,
+    -- | Whether it was looked at, after which "choose" needs no "you".
+    lookedAt :: Bool
+  }
+  deriving (Eq, Ord, Show)
+
+-- | What chance decided last, each in the slot holding what came of it.
+data Chance
+  = -- | A clash, won or not (CR 701.30d).
+    Clash SlotName.SlotName
+  | -- | A coin, the flip won or not (CR 705.2).
+    Coin SlotName.SlotName
+  | -- | Several coins, how many of the flips were won.
+    Coins SlotName.SlotName
+  | -- | A die, by its result (CR 706.2).
+    Die SlotName.SlotName
+  | -- | Two dice, one result chosen, and the other (CR 706.4).
+    Dice SlotName.SlotName SlotName.SlotName
   deriving (Eq, Ord, Show)
 
 data Scope = MkScope
@@ -111,6 +137,19 @@ data Scope = MkScope
     victim :: [Text.Text],
     -- | What the source chose as it entered, but for a choice of several.
     choices :: Set.Set Choice,
+    -- | What this ability has had chosen as it resolves (CR 608.2d), which "that
+    -- color" names. Of 'choices' too, for as long as the ability is read.
+    settled :: Set.Set Choice,
+    -- | The hand revealed or looked at last.
+    hand :: Maybe Hand,
+    -- | What a sentence says is of your choice before anything chooses it (CR
+    -- 608.2d): "creatures of the creature type of your choice".
+    demanded :: Maybe Choice,
+    -- | The one card revealed last, which "that card" is whatever else has been
+    -- named since.
+    exposed :: Maybe SlotName.SlotName,
+    -- | What chance decided last.
+    chance :: Maybe Chance,
     -- | What "that much" and "that many" are: the amount of the event that
     -- triggered.
     much :: Maybe Quantity.Quantity,
@@ -131,4 +170,4 @@ data Scope = MkScope
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing}
+empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty, settled = Set.empty, hand = Nothing, demanded = Nothing, exposed = Nothing, chance = Nothing, much = Nothing, pile = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing}

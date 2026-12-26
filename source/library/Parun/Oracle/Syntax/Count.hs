@@ -13,6 +13,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Syntax.Chance as Chance
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
@@ -82,7 +83,7 @@ objects number =
   let phrase = Noun.phrase Noun.Permanent number
       described = Grammar.choice ([Grammar.before "other " (Reference.other phrase), phrase] <> (Monad.guard (number == Oracle.Filter.Singular) *> [Grammar.heard (Noun.together Noun.Permanent)]))
       placed :: [Noun.Conjunct] -> Bool
-      placed = Foldable.any (\g -> Noun.isHeld g || Foldable.elem g [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing])
+      placed = Foldable.any (\g -> Noun.isHeld g || Noun.isChosen g || Foldable.elem g [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing])
       other = Filter.Not Filter.IsSource
       make (fs, at) = case at of
         Within -> Monad.guard (placed fs) *> Just (standing fs)
@@ -195,6 +196,7 @@ counting number =
           -- CR 102.2.
           Grammar.exactly (plural "opponent" "opponents" <> " you have") (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members}),
           voted (plural " vote" " votes"),
+          Grammar.admitting (const (const (number == Oracle.Filter.Singular))) Chance.wins,
           counters (plural " counter on " " counters on "),
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) manaFrom,
           counted (shown number),
@@ -272,7 +274,8 @@ amount =
           aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the greatest " (Grammar.after measure " among ")) many),
           aggregated Aggregation.Total (\a -> case a of Aggregation.Total q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the total " (Grammar.after measure " of ")) many),
           Grammar.exactly "the amount of life you gained this turn" (Quantity.LifeChanged (LifeTally.MkLifeTally Reference.you LifeDirection.Gained WhichTurn.ThisTurn)),
-          Grammar.before "your devotion to " devoted
+          Grammar.before "your devotion to " devoted,
+          Chance.result
         ]
 
 -- | A characteristic of an object named already.
@@ -286,7 +289,11 @@ characteristic =
             (Text.pack "total toxic value", Measure.TotalKeywordValue KeywordFamily.Toxic)
           ]
       named = Grammar.exactly (Reference.self <> "'s") Target.selfSlot
-      whose = Reference.lastKnown (Grammar.choice [named, Reference.possessed Reference.granting, Reference.pronoun "its", Reference.possessed Reference.that, Reference.possessed Reference.victim])
+      whose = Reference.lastKnown (Grammar.choice [named, Reference.possessed Reference.granting, Reference.pronoun "its", Reference.possessed Reference.that, Reference.possessed revealed, Reference.possessed Reference.victim])
+      -- A card just revealed (CR 701.20a).
+      revealed =
+        let card s = Grammar.choice (foldMap (\slot -> [Grammar.exactly "that card" slot, Grammar.exactly "the revealed card" slot]) (Scope.exposed s))
+         in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that card", "the revealed card"], Grammar.parse = \s t -> Grammar.parse (card s) s t, Grammar.render = \s slot -> Grammar.render (card s) s slot}
    in Grammar.partial
         (\(slot, m) -> Just (measured slot m))
         ( \q -> case q of

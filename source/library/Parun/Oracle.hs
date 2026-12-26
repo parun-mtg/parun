@@ -35,6 +35,7 @@ import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Replacement as Replacement
 import qualified Parun.Oracle.Syntax.Ability as Ability
+import qualified Parun.Oracle.Syntax.Chance as Chance
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
@@ -229,14 +230,17 @@ qualifies t = t == Text.pack "station" || Text.isPrefixOf (Text.pack "level ") t
 passagesBy :: (CardName.CardName -> Text.Text -> Text.Text) -> Face.Face Card.Card -> [Text.Text]
 passagesBy named face =
   let -- An Attraction's "Prize" is part of its visit ability (CR 702.159b).
-      labels = Set.fromList (fmap Text.pack ["boast", "exhaust", "forecast", "maxspeed", "powerup", "prize", "solved", "tosolve"])
+      labels = Set.fromList (fmap Text.pack ["boast", "exhaust", "forecast", "maxspeed", "powerup", "prize", "solved", "tosolve"] <> fmap Normalise.headingKey Static.anchors)
       clean = named (Face.name face) . Text.toLower . Normalise.withoutReminders . Normalise.withoutHeadingsBut labels
       paragraphs = bulleted (filter (not . Text.null) (fmap Text.strip (Text.lines (foldMap clean (Face.oracleText face)))))
       -- A mode is part of the ability it is a mode of (CR 700.2).
       bulleted ts = case ts of
-        t : next : rest | Text.isPrefixOf (Text.pack "\8226") next -> bulleted ((t <> Text.pack " " <> next) : rest)
+        -- So is a line of a table of results (CR 706.3a).
+        t : next : rest | (Text.isPrefixOf (Text.pack "\8226") next && not (anchored next)) || Chance.tabled t next -> bulleted ((t <> Text.pack " " <> next) : rest)
         t : rest -> t : bulleted rest
         [] -> []
+      -- An ability a word chosen as the source entered names (CR 614.12c).
+      anchored t = Foldable.any (\w -> Text.isPrefixOf (Text.pack "\8226 " <> Text.toLower w <> Text.pack " \8212 ") t) Static.anchors
       -- "~ enters tapped. As it enters, choose a color." is two abilities.
       -- So are "You may exert ~ as it attacks. When you do, ..." (CR 701.43d).
       separately t = Foldable.concatMap (uncurry (parted t)) [("you may exert ~ ", ". when you do, "), ("as ~ enters, choose ", ". ~ enters with "), ("~ enters ", ". as it enters, choose ")]
