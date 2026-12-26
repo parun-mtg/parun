@@ -180,32 +180,6 @@
                   {
                     "effects": [
                       {
-                        "type": "MoveToZone",
-                        "value": {
-                          "ref": {
-                            "type": "ChosenCardInHand",
-                            "value": {
-                              "filter": {
-                                "type": "And",
-                                "value": []
-                              },
-                              "player": {
-                                "type": "Relative",
-                                "value": "You"
-                              }
-                            }
-                          },
-                          "zone": "Exile"
-                        }
-                      }
-                    ],
-                    "optionality": {
-                      "type": "Optional"
-                    }
-                  },
-                  {
-                    "effects": [
-                      {
                         "type": "Draw",
                         "value": {
                           "player": {
@@ -219,11 +193,30 @@
                         }
                       }
                     ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
+                    "payGate": {
+                      "branch": "IfPaid",
+                      "cost": {
+                        "components": [
+                          {
+                            "type": "MoveCardsFromHand",
+                            "value": {
+                              "count": {
+                                "type": "Fixed",
+                                "value": 1
+                              },
+                              "whichCards": {
+                                "type": "And",
+                                "value": []
+                              }
+                            }
+                          }
+                        ],
+                        "mana": []
+                      },
+                      "payer": {
+                        "type": "InSlot",
+                        "value": "you"
+                      }
                     }
                   }
                 ]

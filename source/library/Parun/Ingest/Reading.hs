@@ -25,6 +25,7 @@ import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
+import qualified Parun.Oracle.Syntax.Section as Section
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Syntax.Trigger as Trigger
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -73,15 +74,22 @@ every xs = case Either.partitionEithers xs of
 face :: (Face, Maybe Text.Text, Maybe Text.Text) -> Either (NonEmpty Text.Text) Face
 face (printed, power, toughness) = do
   let types = TypeLine.types (Face.typeLine printed)
-  -- Neither number is in the record.
-  Monad.unless (Set.disjoint (Set.fromList [CardType.Planeswalker, CardType.Battle]) types) (refuse "type: loyalty or defense")
-  Monad.when (Oracle.qualified printed) (refuse "text: a level, a station symbol or a solution")
-  abilities <- every (fmap (Bifunctor.first NonEmpty.singleton . one) (Oracle.stopping printed))
+      numbered = [Set.member CardType.Planeswalker types == Maybe.isJust (Face.loyalty printed), Set.member CardType.Battle types == Maybe.isJust (Face.defense printed)]
+  Monad.unless (Foldable.and numbered) (refuse "type: loyalty or defense")
+  plain <- every (fmap (Bifunctor.first NonEmpty.singleton . one) (Oracle.stopping printed))
   -- The text overload changes (CR 702.96a) is a second set of instructions,
   -- which no passage prints.
-  Monad.when (Foldable.any (\x -> case x of Ability.Keywords ks -> Foldable.any overloads ks; _ -> False) abilities) (refuse "text: overload changes it")
-  p <- Bifunctor.first NonEmpty.singleton (traverse number power)
-  t <- Bifunctor.first NonEmpty.singleton (traverse number toughness)
+  Monad.when (Foldable.any (\x -> case x of Ability.Keywords ks -> Foldable.any overloads ks; _ -> False) plain) (refuse "text: overload changes it")
+  measured <- Bifunctor.first NonEmpty.singleton (traverse number power)
+  resisting <- Bifunctor.first NonEmpty.singleton (traverse number toughness)
+  -- A station card's box is beside a symbol, so is not its own (CR 722.2c).
+  let at = Section.creatureAt (Foldable.fold (Face.oracleText printed))
+      beside symbol = case symbol of
+        Section.Station n _ | at == Just n -> (,) <$> measured <*> resisting
+        _ -> Nothing
+      stationed = fmap (Ability.boxedBy beside) plain
+      apart = Set.notMember CardType.Creature types && stationed /= plain
+      (abilities, p, t) = if apart then (stationed, Nothing, Nothing) else (plain, measured, resisting)
   whole <- Bifunctor.first NonEmpty.singleton $ Foldable.foldlM add printed {Face.power = fmap Power.MkPower p, Face.toughness = fmap Toughness.MkToughness t} abilities
   -- "Each target beyond the first" counts the spell's only targets.
   let chosen = foldMap (Map.keys . Mode.targetSlots) (Modal.modes (Face.spell whole))
@@ -161,6 +169,8 @@ add f ability =
         Ability.Additional (Cost.Optional c) -> Right f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.optionalCosts = CastingCosts.optionalCosts (Face.castingCosts f) <> [c]}}
         -- It functions on the stack, whatever the spell is (CR 113.6d).
         Ability.Costing r -> Right f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.costReductions = CastingCosts.costReductions (Face.castingCosts f) <> [r]}}
+        Ability.Commanding -> Right f {Face.canBeYourCommander = True}
+        Ability.Section _ _ -> maybe misplaced (Foldable.foldlM add f) (Ability.spread ability)
         Ability.Defining p t -> do
           -- One ability defining one box is written into both, as
           -- Parun.Codec.Face writes it; the number printed in the other wins.
