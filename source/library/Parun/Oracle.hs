@@ -55,6 +55,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CharacteristicColors as CharacteristicColors
+import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostChoice as CostChoice
@@ -80,9 +81,12 @@ import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Pool as Pool
+import qualified Parun.Types.Power as Power
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -99,9 +103,13 @@ render = fmap (Text.intercalate (Text.pack "\n//\n") . fmap (Text.intercalate (T
 -- | The name of each face of a card this renders and its abilities, each with its
 -- wordings; or 'Nothing' for a card some part of which is not rendered yet.
 rendering :: Card.Card -> Maybe (NonEmpty.NonEmpty (CardName.CardName, [[Text.Text]]))
-rendering card = do
+rendering = renderingBy described
+
+-- | 'rendering', given how a face's abilities are worded.
+renderingBy :: (Face.Face Card.Card -> [Described]) -> Card.Card -> Maybe (NonEmpty.NonEmpty (CardName.CardName, [[Text.Text]]))
+renderingBy describing card = do
   faces <- renderable card
-  let each = fmap (\face -> (Face.name face, faceAbilities face)) faces
+  let each = fmap (\face -> (Face.name face, fmap wordings (describing face))) faces
   Monad.guard (not (Foldable.any (Foldable.any Foldable.null . snd) each))
   Just each
 
@@ -171,9 +179,8 @@ additionalCosts face =
 scopeOf :: Face.Face Card.Card -> Scope.Scope
 scopeOf face =
   let -- What becomes an Aura, as a Licid does, has a host its type line does not
-      -- tell of.
-      named = filter (\w -> Text.isInfixOf w (Text.toLower (Foldable.fold (Face.oracleText face)))) (fmap Text.pack ["enchanted creature", "fortified land"])
-      becoming = if Foldable.null (attachedTo face) then named else []
+      -- tell of, and "enchanted land" is one of a land type.
+      named = filter (\w -> Text.isInfixOf w (Text.toLower (Foldable.fold (Face.oracleText face)))) (fmap Text.pack ["enchanted creature", "enchanted land", "fortified land"])
       printedAbove = case List.break (Text.isPrefixOf (Text.pack "backup ")) (Text.lines (Normalise.withoutReminders (Text.toLower (Foldable.fold (Face.oracleText face))))) of
         (lines', _ : _) -> Set.fromList (Foldable.concatMap (Foldable.concat . take 1 . Ability.keywords . Text.strip) lines')
         _ -> Set.empty
@@ -201,7 +208,7 @@ scopeOf face =
           Scope.cited = naming,
           Scope.victim = Syntax.Cost.victims paid,
           Scope.announced = Syntax.Cost.announcing paid || Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face),
-          Scope.host = fmap Text.toLower (attachedTo face) <> becoming,
+          Scope.host = ListUtils.nubOrd (fmap Text.toLower (attachedTo face) <> named),
           Scope.kinds = Set.map Filter.HasCardType (TypeLine.types (Face.typeLine face)) <> Set.fromList (fmap Filter.HasSubtype (TypeLine.subtypes (Face.typeLine face)))
         }
 
@@ -233,6 +240,37 @@ stopping face =
       -- What the box beside a station symbol makes of it, which no text says.
       boxed = Ability.boxedBy (Section.boxOf (Foldable.fold (Face.oracleText face)) (Face.staticAbilities face))
    in fmap (Bifunctor.first (fmap (fmap boxed)) . settle) (zip own (List.transpose aligned <> repeat []))
+
+-- | How the wordings of what a text is read as stand to the text, the nearest
+-- first, modulo 'Normalise.normalise' and the headings 'passages' drops.
+data Fidelity
+  = -- | The first wording is the text.
+    Preferred
+  | -- | Another wording is.
+    Admitted
+  | -- | None is, though one may be read the same again.
+    Reworded
+  deriving (Bounded, Enum, Eq, Ord, Show)
+
+-- | How a passage's reading is worded in the face it is of.
+fidelity :: Face.Face Card.Card -> Text.Text -> Ability.Ability -> Fidelity
+fidelity face passage said =
+  let scope = scopeOf face
+      -- The box beside a station symbol is not in its text.
+      reading = Ability.boxedBy (const Nothing) said
+      pieces = Normalise.normalise (Face.name face)
+      saying s = fmap ((== pieces passage) . pieces) (Ability.wordings id s reading)
+   in if Foldable.or (take 1 (saying scope))
+        then Preferred
+        else if Foldable.or (saying scope {Scope.wanted = Just passage}) then Admitted else Reworded
+
+-- | The passages of a card read in full, each with its reading, or 'Nothing' for
+-- a card some part of whose text is not read, given the 'readings' of each face.
+readInFull :: Card.Card -> [(Face.Face Card.Card, [(Text.Text, [Ability.Ability])])] -> Maybe [(Face.Face Card.Card, Text.Text, Ability.Ability)]
+readInFull card faces = do
+  Monad.void (renderable card)
+  Monad.guard (Foldable.all (\(face, _) -> Maybe.isJust (Face.oracleText face)) faces)
+  traverse (\(face, passage, meanings) -> fmap ((,,) face passage) (Maybe.listToMaybe meanings)) (faces >>= \(face, found) -> fmap (uncurry ((,,) face)) found)
 
 -- | 'passages', given how a card's name becomes "~".
 passagesBy :: (CardName.CardName -> Text.Text -> Text.Text) -> Face.Face Card.Card -> [Text.Text]
@@ -352,16 +390,31 @@ data Kind
 -- fields rendered here cleared must be 'Face.Oracle.bare', so a field nothing
 -- here renders keeps the card unrendered rather than silently left out.
 described :: Face.Face Card.Card -> [Described]
-described named =
+described face = describedBy (readings face) face
+
+-- | 'described', given the face's 'readings'.
+describedBy :: [(Text.Text, [Ability.Ability])] -> Face.Face Card.Card -> [Described]
+describedBy heard named =
   let -- As the text has them, a delayed ability being part of what creates it.
       inlined = Reflexive.inlinedFace named
       -- The sections the grammar reads in the face's own text and the face holds,
       -- each worded as one ability, and the face without them.
       (face, sectioned) =
         Foldable.foldl'
-          (\(f, found) x -> maybe (f, found) (\left -> (left, MkDescribed Section (show x) (headed (wording x)) : found)) (Ability.spread x >>= Foldable.foldlM lacking f))
+          (\(f, found) (passage, x) -> maybe (f, found) (\left -> (left, MkDescribed Section (show x) (sectional passage x) : found)) (Ability.spread x >>= Foldable.foldlM lacking f))
           (inlined, [])
-          (do (_, meanings) <- heard; x@(Ability.Section _ _) <- take 1 meanings; pure x)
+          (do (passage, meanings) <- heard; x@(Ability.Section _ _) <- take 1 meanings; pure (passage, x))
+      -- The section's own passage comes second, as 'also' puts another's, and an
+      -- ability word may stand after its symbol (The Weatherseed Treaty).
+      sectional passage x =
+        let ws = headed (wording x)
+            dash = Text.pack " \8212 "
+            within w = do
+              let (symbol, after) = Text.breakOn dash w
+              Monad.guard (not (Text.null after))
+              heading <- foldMap (Normalise.abilityWords . Text.drop (Text.length dash) . snd . Text.breakOn dash) (Text.lines (Foldable.fold (Face.oracleText named)))
+              [symbol <> dash <> heading <> Text.drop (Text.length dash) after]
+         in ListUtils.nubOrd (foldMap (\(first, more) -> [first, bulleted passage] <> within first <> within (bulleted passage) <> more) (List.uncons ws))
       self = CardName.unwrap (Face.name face)
       host = attachedTo face
       context = (contextOf self host) {Target.types = Set.toList (TypeLine.types (Face.typeLine face))}
@@ -374,17 +427,25 @@ described named =
       -- What 'Parun.Oracle.Syntax' says, which adds to the wordings written
       -- here until it says them all, of a face it reads: how it words another's
       -- abilities is no claim about that face's text.
-      also old new x = ListUtils.nubOrd (old x <> headed (new x))
-      headed = (<*>) ((<>) <$> (Text.empty : headings))
-      heard = readings inlined
+      -- The face's own passage comes second, so that no one looks through them
+      -- all for it.
+      also old new x =
+        let written = headed (new x)
+            every = old x <> written
+            stamped w = Foldable.any (\(passage, _) -> Text.isSuffixOf (bulleted passage) w) heard
+         in ListUtils.nubOrd (take 1 every <> filter stamped (take 8 written) <> every)
+      headed ws = do
+        w <- ws
+        heading <- Text.empty : headings
+        [heading <> w]
       legible = not (Foldable.any (Foldable.null . snd) heard)
       known a = legible || Foldable.any (Foldable.elem a . snd) heard
-      worded a = Monad.guard (known a) *> wording a <> (Monad.guard (not (Foldable.null (wording a))) *> passed a)
-      -- The face's own passage read as just that: a wording the grammar hears,
-      -- but does not choose.
+      worded a = Monad.guard (known a) *> foldMap (\(first, more) -> first : passed a <> more) (List.uncons (wording a))
+      -- The face's own passage read as that first, any other reading meaning the
+      -- same (Parun.OracleReadingSpec).
       passed a = do
         (passage, meanings) <- heard
-        Monad.guard (meanings == [a]) *> [bulleted passage]
+        Monad.guard (take 1 meanings == [a]) *> [bulleted passage]
       bulleted = Text.replace (Text.pack " \8226 ") (Text.pack "\n\8226 ")
       -- The slot a cost counts goes by card data's own name, not the one read.
       costing r = Monad.guard (Maybe.isJust (Pricing.counted r) || known (Ability.Costing r)) *> Ability.render (Text.pack "this spell") (scopeOf face) (Ability.Costing r)
@@ -414,6 +475,16 @@ described named =
         heading <- Text.empty : Trigger.effectWord stated
         pure (heading <> stated)
       attached = attachedWord face
+      -- What the numbers printed as stars are, said at once or each by itself.
+      starred pt =
+        let star measure q = Monad.guard (measure == Just Quantity.Star) *> Just q
+            p = star (fmap Power.unwrap (Face.power face)) (CharacteristicPT.power pt)
+            t = star (fmap Toughness.unwrap (Face.toughness face)) (CharacteristicPT.toughness pt)
+            apart = do
+              Monad.guard (Maybe.isJust p && Maybe.isJust t)
+              one <- worded (Ability.Defining p Nothing)
+              fmap ((one <> Text.pack "\n") <>) (worded (Ability.Defining Nothing t))
+         in worded (Ability.Defining p t) <> apart
       -- The sentences laying down a rule that the grammar reads in the face's own
       -- text and the face holds, each one ability, and the face without them.
       (bared, sentences) =
@@ -479,38 +550,47 @@ described named =
         option <- worded (Ability.Keywords [exert])
         Monad.guard (Text.isPrefixOf (Text.pack "You may ") option)
         fmap ((option <> Text.pack " ") <>) (worded (Ability.Triggered t))
-   in grouped Keyword keywords (Keyword.abilities self keywords)
-        <> each Enchant (Continuous.enchant context) (Face.enchant face)
-        <> each DefiningPowerToughness (headed . Continuous.defining context (Face.power face) (Face.toughness face)) (Maybe.maybeToList (Face.characteristicPT face))
-        <> each DefiningColors (colorDefining self) (Maybe.maybeToList (Face.characteristicColors face))
-        <> fmap (\(x, words_) -> MkDescribed Static (show x) words_) (reverse sentences)
-        <> grouped Static (filter (\y -> Foldable.notElem y statics) (Face.staticAbilities bared), filter (\y -> Foldable.notElem y combat) (Face.combatRestrictions bared)) joint
-        <> each Static (also (Continuous.static context attached (Face.enchant face)) (\s -> said mempty {Static.changes = [s]})) (filter (\y -> Foldable.notElem y (domain <> coloring)) statics)
-        <> grouped Static domain (Monad.guard (not (Foldable.null domain)) *> [[domainSentence]])
-        <> grouped Static coloring (Monad.guard (not (Foldable.null coloring)) *> [[coloringSentence]])
-        <> each Static (headed . costing) (CastingCosts.costReductions (Face.castingCosts face))
-        <> entries
-        <> grouped CombatRestriction combat (Continuous.combatRestrictions context attached (Face.enchant face) combat)
-        <> rows CombatRestriction Face.attackRequirements (\r -> mempty {RuleAbilities.attackRequirements = [r]})
-        <> rows CombatRestriction Face.blockRequirements (\r -> mempty {RuleAbilities.blockRequirements = [r]})
-        <> rows CombatRestriction Face.blockPermissions (\r -> mempty {RuleAbilities.blockPermissions = [r]})
-        <> rows CombatRestriction Face.rulePermissions (\r -> mempty {RuleAbilities.rulePermissions = [r]})
-        <> rulings (Face.playerAbilities face)
-        <> rows Static Face.untapRestrictions (\u -> mempty {RuleAbilities.untapRestrictions = [u]})
-        <> rows Static Face.activationProhibitions (\p -> mempty {RuleAbilities.activationProhibitions = [p]})
-        <> each Static (worded . Ability.Uncounterable) (case Face.counterability face of Counterability.CantBeCountered c -> [c]; Counterability.Counterable -> [])
-        <> fmap (\c -> MkDescribed Static (show c) (worded (Ability.Additional c))) (additionalCosts face)
-        <> grouped Spell (Face.spell face) spell
-        <> each Activated (also (activated context context) (worded . Ability.Activated)) (Face.activatedAbilities face)
-        <> each CastingRestriction castingRestriction (Face.castingRestrictions face)
-        <> each Triggered (also (triggered context (Set.member CardType.Creature (TypeLine.types (Face.typeLine face)))) (worded . Ability.Triggered)) triggers
-        <> each Triggered exerting linked
-        <> each Keyword (filter (Text.isPrefixOf (Text.pack "You may ")) . worded . Ability.Keywords . pure) unlinked
-        <> reverse sectioned
-        <> each Static (const (wording Ability.Commanding)) (filter id [Face.canBeYourCommander face])
-        <> each DeckLimit (deckLimit self) (Maybe.maybeToList (Face.deckLimit face))
-        <> each Static countsAsNamed (Set.toList (Face.countsAsNamedFor face))
-        <> (Monad.guard unread *> [MkDescribed Unread (show rest) []])
+      -- Free: a name of two words or more before " the ", by those alone: "Tor
+      -- Wauki" for Tor Wauki the Younger (CR 201.5c).
+      briefly d = case Text.breakOn (Text.pack " the ") self of
+        (short, title)
+          | not (Text.null title),
+            Foldable.length (Text.words short) > 1 ->
+              d {wordings = ListUtils.nubOrd (wordings d >>= \w -> [w, Text.replace self short w])}
+        _ -> d
+   in fmap briefly $
+        grouped Keyword keywords (Keyword.abilities self keywords)
+          <> each Keyword (filter (Text.isPrefixOf (Text.pack "You may ")) . worded . Ability.Keywords . pure) unlinked
+          <> each Enchant (worded . Ability.Enchant) (Face.enchant face)
+          <> each DefiningPowerToughness (also (headed . Continuous.defining context (Face.power face) (Face.toughness face)) starred) (Maybe.maybeToList (Face.characteristicPT face))
+          <> each DefiningColors (colorDefining self) (Maybe.maybeToList (Face.characteristicColors face))
+          <> fmap (\(x, words_) -> MkDescribed Static (show x) words_) (reverse sentences)
+          <> grouped Static (filter (\y -> Foldable.notElem y statics) (Face.staticAbilities bared), filter (\y -> Foldable.notElem y combat) (Face.combatRestrictions bared)) joint
+          <> each Static (also (Continuous.static context attached (Face.enchant face)) (\s -> said mempty {Static.changes = [s]})) (filter (\y -> Foldable.notElem y (domain <> coloring)) statics)
+          <> grouped Static domain (Monad.guard (not (Foldable.null domain)) *> [[domainSentence]])
+          <> grouped Static coloring (Monad.guard (not (Foldable.null coloring)) *> [[coloringSentence]])
+          <> each Static (headed . costing) (CastingCosts.costReductions (Face.castingCosts face))
+          <> entries
+          <> grouped CombatRestriction combat (Continuous.combatRestrictions context attached (Face.enchant face) combat)
+          <> rows CombatRestriction Face.attackRequirements (\r -> mempty {RuleAbilities.attackRequirements = [r]})
+          <> rows CombatRestriction Face.blockRequirements (\r -> mempty {RuleAbilities.blockRequirements = [r]})
+          <> rows CombatRestriction Face.blockPermissions (\r -> mempty {RuleAbilities.blockPermissions = [r]})
+          <> rows CombatRestriction Face.rulePermissions (\r -> mempty {RuleAbilities.rulePermissions = [r]})
+          <> rulings (Face.playerAbilities face)
+          <> rows Static Face.untapRestrictions (\u -> mempty {RuleAbilities.untapRestrictions = [u]})
+          <> rows Static Face.activationProhibitions (\p -> mempty {RuleAbilities.activationProhibitions = [p]})
+          <> each Static (worded . Ability.Uncounterable) (case Face.counterability face of Counterability.CantBeCountered c -> [c]; Counterability.Counterable -> [])
+          <> fmap (\c -> MkDescribed Static (show c) (worded (Ability.Additional c))) (additionalCosts face)
+          <> grouped Spell (Face.spell face) spell
+          <> each Activated (also (activated context context) (worded . Ability.Activated)) (Face.activatedAbilities face)
+          <> each CastingRestriction castingRestriction (Face.castingRestrictions face)
+          <> each Triggered (also (triggered context (Set.member CardType.Creature (TypeLine.types (Face.typeLine face)))) (worded . Ability.Triggered)) triggers
+          <> each Triggered exerting linked
+          <> reverse sectioned
+          <> each Static (const (wording Ability.Commanding)) (filter id [Face.canBeYourCommander face])
+          <> each DeckLimit (deckLimit self) (Maybe.maybeToList (Face.deckLimit face))
+          <> each Static countsAsNamed (Set.toList (Face.countsAsNamedFor face))
+          <> (Monad.guard unread *> [MkDescribed Unread (show rest) []])
 
 -- | The face without an ability a section comes to, where it has it.
 lacking :: Face.Face Card.Card -> Ability.Ability -> Maybe (Face.Face Card.Card)
