@@ -148,6 +148,19 @@ data Scope = MkScope
     -- | The players a target slot is announced once for each of (CR 601.2c): "for
     -- each opponent".
     apiece :: Maybe PlayerSlot.PlayerSlot,
+    -- | The target card put onto the battlefield last, which "that card" and "its"
+    -- still name and "it" does not (CR 400.7).
+    risen :: Maybe SlotName.SlotName,
+    -- | What was exiled last, in the slot holding it since, and whether it is
+    -- several: "that card", where "it" is what it was before.
+    exiled :: Maybe (SlotName.SlotName, Bool),
+    -- | The slot of what was put onto the battlefield last.
+    arrived :: Maybe SlotName.SlotName,
+    -- | The slots the instructions so far put objects in.
+    filled :: Set.Set SlotName.SlotName,
+    -- | Those no words have read yet. An ability that leaves one unread is read
+    -- without it.
+    unread :: Set.Set SlotName.SlotName,
     -- | The source's name, which card data calls an emblem of its by, though it
     -- has none (CR 114.3).
     title :: Text.Text,
@@ -161,4 +174,4 @@ data Scope = MkScope
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, variable = Unknown, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False, limit = Nothing, apiece = Nothing}
+empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, variable = Unknown, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False, exiled = Nothing, arrived = Nothing, filled = Set.empty, unread = Set.empty, limit = Nothing, apiece = Nothing, risen = Nothing}

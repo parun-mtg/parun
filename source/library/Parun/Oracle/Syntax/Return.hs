@@ -14,7 +14,6 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
-import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
@@ -53,7 +52,6 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCardInGraveyard as RandomCardInGraveyard
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
-import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
@@ -73,11 +71,6 @@ data Taken = MkTaken
     ref :: ObjectRef.ObjectRef
   }
   deriving (Eq, Show)
-
--- | The slot holding what a card became on the battlefield, for the words after to
--- name, which no words name.
-returnedSlot :: SlotName.SlotName
-returnedSlot = SlotName.MkSlotName (Text.pack "returned")
 
 -- | The graveyards of players so related to you.
 related :: PlayerRelation.PlayerRelation -> ZoneScope.ZoneScope
@@ -162,13 +155,6 @@ fromGraveyards =
       itself = taking Oracle.Filter.Singular True (Just Zone.Graveyard) (Reference.inSlot (Grammar.after named " from your graveyard"))
    in Grammar.choice (targets <> theirs <> others <> every <> [itself])
 
--- | What a permanent that left the battlefield became (CR 400.7), whosever it is.
-departed :: Grammar Taken
-departed =
-  let left = Grammar.admitting (\s slot -> slot == Target.becameSlot && Maybe.isJust (Scope.departed s))
-      card = left (Reference.thatCalled (const [Text.pack "card"]))
-   in taking Oracle.Filter.Singular False Nothing (Reference.inSlot (Grammar.choice [left (Reference.pronoun "it"), card]))
-
 -- | Cards you pick from your hand.
 fromHand :: Grammar Taken
 fromHand =
@@ -178,15 +164,15 @@ fromHand =
 
 -- | How a card enters the battlefield, after the word: "tapped under its owner's
 -- control with a +1/+1 counter on it" (CR 110.2a, CR 122.6a, CR 508.4).
-riding :: Taken -> Grammar Riders
-riding taken =
+riding :: Bool -> Oracle.Filter.Number -> Grammar Riders
+riding mine_ number_ =
   let make (((((tapped, attacking), transformed), under), counters), host) =
         EntryRiders.defaultValue
           { EntryRiders.tapped = tapped,
             EntryRiders.attacking = attacking,
             EntryRiders.transformed = transformed,
             EntryRiders.under = under,
-            EntryRiders.counters = maybe Map.empty (\(n, kind) -> Map.singleton (EntryCounter.unconditional kind) n) counters,
+            EntryRiders.counters = Map.fromList (fmap (\(n, kind) -> (EntryCounter.unconditional kind, n)) counters),
             EntryRiders.attachedTo = fmap EntryHost.Specified host
           }
       match r = do
@@ -194,36 +180,37 @@ riding taken =
           Nothing -> Just Nothing
           Just (EntryHost.Specified slot) -> Just (Just slot)
           Just (EntryHost.Chosen {}) -> Nothing
-        counters <- case Map.toList (EntryRiders.counters r) of
-          [] -> Just Nothing
-          [(kind, n)] -> Just (Just (n, EntryCounter.kind kind))
-          _ -> Nothing
+        let counters = fmap (\(kind, n) -> (n, EntryCounter.kind kind)) (Map.toList (EntryRiders.counters r))
         Just ((parts r, counters), host)
       parts r = (((EntryRiders.tapped r, EntryRiders.attacking r), EntryRiders.transformed r), EntryRiders.under r)
       status =
-        Grammar.choice
-          [ Grammar.exactly " tapped and attacking" (TapState.Tapped, Just EntryAttack.Chosen),
-            Grammar.exactly " attacking" (TapState.Untapped, Just EntryAttack.Chosen),
-            Grammar.exactly " tapped" (TapState.Tapped, Nothing),
-            Grammar.exactly "" (TapState.Untapped, Nothing)
-          ]
-      turned = Grammar.choice [Grammar.exactly " transformed" True, Grammar.exactly "" False]
+        Grammar.choice $
+          fmap
+            (\(words_, tapped, attacking, transformed) -> Grammar.exactly words_ ((tapped, attacking), transformed))
+            [ (" tapped and attacking", TapState.Tapped, Just EntryAttack.Chosen, False),
+              (" attacking", TapState.Untapped, Just EntryAttack.Chosen, False),
+              (" tapped and transformed", TapState.Tapped, Nothing, True),
+              (" transformed", TapState.Untapped, Nothing, True),
+              (" tapped", TapState.Tapped, Nothing, False),
+              ("", TapState.Untapped, Nothing, False)
+            ]
       mine = EntryController.Instructed Reference.you
-      owners = case number taken of
+      owners = case number_ of
         Oracle.Filter.Singular -> [" under its owner's control"]
         Oracle.Filter.Plural -> [" under their owners' control", " under their owner's control"]
       controlled =
         Grammar.choice
-          ( (if yours taken then [Grammar.exactly "" mine, Grammar.heard (Grammar.exactly " under your control" mine)] else [Grammar.exactly " under your control" mine, Grammar.heard (Grammar.exactly "" mine)])
+          ( (if mine_ then [Grammar.exactly "" mine, Grammar.heard (Grammar.exactly " under your control" mine)] else [Grammar.exactly " under your control" mine, Grammar.exactly "" mine])
               <> fmap (\words_ -> Grammar.exactly words_ (EntryController.Stated Nothing)) owners
           )
-      on = case number taken of
+      on = case number_ of
         Oracle.Filter.Singular -> [" on it"]
         Oracle.Filter.Plural -> [" on each of them", " on them"]
-      countered = Grammar.choice (Grammar.exactly "" Nothing : fmap (Grammar.partial (Just . Just) id . Grammar.before " with " . Grammar.after (Grammar.choice [Cost.tallied, additional])) on)
+      tallies = Grammar.listed "and" (Grammar.choice [Cost.tallied, additional])
+      countered = Grammar.choice (Grammar.exactly "" [] : fmap (Grammar.before " with " . Grammar.after tallies) on)
       -- CR 303.4i, CR 301.5: what an Aura or an Equipment enters attached to.
       attached = Grammar.choice [Grammar.exactly "" Nothing, Grammar.partial (Just . Just) id (Grammar.before " attached to " (Grammar.choice [Reference.that, Reference.targetPermanent Oracle.Filter.Singular]))]
-   in Grammar.embed make match (Grammar.both (Grammar.both (Grammar.both (Grammar.both status turned) controlled) countered) attached)
+   in Grammar.embed make match (Grammar.both (Grammar.both (Grammar.both status controlled) countered) attached)
 
 -- | "An additional +1/+1 counter", besides those it enters with anyway.
 additional :: Grammar (Quantity.Quantity, CounterKind.CounterKind Keyword.Keyword)
@@ -233,50 +220,41 @@ additional =
       Grammar.both (Grammar.after Number.manifold " additional ") (Grammar.after Cost.counterKind " counters")
     ]
 
-moving :: Taken -> Zone.Zone -> LibraryPlacement.LibraryPlacement -> Riders -> Maybe SlotName.SlotName -> Effect
-moving taken zone placement riders slot =
+moving :: Taken -> Zone.Zone -> LibraryPlacement.LibraryPlacement -> Riders -> Effect
+moving taken zone placement riders =
   Effect.MoveToZone
     MoveToZone.MkMoveToZone
       { MoveToZone.ref = ref taken,
         MoveToZone.zone = zone,
         MoveToZone.riders = riders,
-        MoveToZone.slot = slot,
+        MoveToZone.slot = Nothing,
         MoveToZone.origin = origin taken,
         MoveToZone.placement = placement,
         MoveToZone.duration = Nothing,
         MoveToZone.piling = Piling.Unpiled
       }
 
--- | A card moved, which is a new object (CR 400.7) that the words after may name
--- in a public zone; in a hidden one they name the card it was (CR 400.7j).
-naming :: Taken -> Zone.Zone -> LibraryPlacement.LibraryPlacement -> Grammar Riders -> Grammar Effect
-naming taken zone placement plain =
-  let make = moving taken zone placement
-      hidden = Foldable.elem zone [Zone.Hand, Zone.Library]
-      before_ = case ref taken of
-        ObjectRef.InSlot slot -> [slot]
-        _ -> []
-      said rest = Foldable.any (\w -> Text.isInfixOf (Text.pack w) rest) ["it ", "it.", "its ", "itself", "them ", "them.", "they ", "their ", "that ", "those "]
-      named slots s = s {Scope.antecedent = if Scope.lax s then slots else take 1 slots, Scope.befallen = [], Scope.called = fmap Text.pack ("card" : (if zone == Zone.Battlefield then ["creature", "permanent", "artifact", "land"] else [])), Scope.gathered = Nothing, Scope.plural = number taken == Oracle.Filter.Plural, Scope.trailing = False}
-      after slot = named (if hidden then before_ <> foldMap pure slot else foldMap pure slot <> before_)
-   in Grammar.MkGrammar
-        { Grammar.opens = Grammar.opens plain,
-          Grammar.parse = \s t -> do
-            (riders, inner, rest) <- Grammar.parse plain s t
-            let slot = Monad.guard (said rest && (Scope.lax s || not hidden)) *> Just returnedSlot
-            pure (make riders slot, after slot inner, rest),
-          Grammar.render = \s e -> case e of
-            Effect.MoveToZone m
-              | make (MoveToZone.riders m) (MoveToZone.slot m) == e -> fmap (fmap (after (MoveToZone.slot m))) (Grammar.render plain s (MoveToZone.riders m))
-            _ -> []
-        }
-
+-- | A card put onto the battlefield, which is a new object (CR 400.7) that "it" is
+-- by now.
 entering :: String -> Taken -> Grammar Effect
-entering word taken = naming taken Zone.Battlefield LibraryPlacement.defaultValue (Grammar.before word (riding taken))
+entering word taken =
+  let rise s = case ref taken of
+        ObjectRef.InSlot slot -> s {Scope.risen = Just slot}
+        _ -> s
+   in Reference.noting (const rise) (moved taken Zone.Battlefield LibraryPlacement.defaultValue (Grammar.before word (riding (yours taken) (number taken))))
+
+moved :: Taken -> Zone.Zone -> LibraryPlacement.LibraryPlacement -> Grammar Riders -> Grammar Effect
+moved taken zone placement =
+  Grammar.embed
+    (moving taken zone placement)
+    (\e -> case e of Effect.MoveToZone m -> Just (MoveToZone.riders m); _ -> Nothing)
 
 -- | Where else a card is put.
 elsewhere :: Taken -> String -> (Zone.Zone, LibraryPlacement.LibraryPlacement) -> Grammar Effect
-elsewhere taken literal (zone, placement) = naming taken zone placement (Grammar.exactly literal EntryRiders.defaultValue)
+elsewhere taken literal (zone, placement) =
+  let -- "That card" is one in exile, which another slot holds.
+      called s = if zone == Zone.Exile then s {Scope.called = []} else s
+   in Reference.noting (const called) (moved taken zone placement (Grammar.exactly literal EntryRiders.defaultValue))
 
 -- | What an effect takes, in each way the words before may have named it.
 told :: Effect -> [Taken]
@@ -310,7 +288,7 @@ move manner =
       laid = entering " onto the battlefield"
       moves =
         Grammar.choice
-          [ Grammar.before "return " (from (Grammar.choice [fromGraveyards, departed]) returned),
+          [ Grammar.before "return " (from fromGraveyards returned),
             Grammar.before "put " (from fromGraveyards put),
             Grammar.before "put " (from fromHand laid),
             Grammar.before "exile " (from (Grammar.choice [fromGraveyards, whole]) exiled),
@@ -418,9 +396,9 @@ returns who =
       subjects = do
         graveyards <- scoped
         fmap (all_ graveyards " from their graveyard") numbers <> chosen graveyards
-      laying status r = moving (MkTaken Oracle.Filter.Plural True Nothing r) Zone.Battlefield LibraryPlacement.defaultValue EntryRiders.defaultValue {EntryRiders.under = EntryController.EachOwner, EntryRiders.tapped = status} Nothing
+      laying status r = moving (MkTaken Oracle.Filter.Plural True Nothing r) Zone.Battlefield LibraryPlacement.defaultValue EntryRiders.defaultValue {EntryRiders.under = EntryController.EachOwner, EntryRiders.tapped = status}
       laid = laying TapState.Untapped
-      held r = moving (MkTaken Oracle.Filter.Plural True Nothing r) Zone.Hand LibraryPlacement.defaultValue EntryRiders.defaultValue Nothing
+      held r = moving (MkTaken Oracle.Filter.Plural True Nothing r) Zone.Hand LibraryPlacement.defaultValue EntryRiders.defaultValue
       to make verb words_ = Grammar.embed make (\e -> case e of Effect.MoveToZone m -> Just (MoveToZone.ref m); _ -> Nothing) (Grammar.before verb (Grammar.after (Grammar.choice subjects) words_))
       -- "Target player exiles a card from their graveyard" (CR 608.2d).
       removed = foldMap picks $ case who of
@@ -438,7 +416,7 @@ returns who =
           (\(count, f) -> ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = who, ChosenCardInHand.filter = f, ChosenCardInHand.count = count, ChosenCardInHand.onePer = Nothing})
           (\r -> case r of ObjectRef.ChosenCardInHand c -> Just (ChosenCardInHand.count c, ChosenCardInHand.filter c); _ -> Nothing)
           (Grammar.after (picked n) " from their hand")
-      gone r = moving (MkTaken Oracle.Filter.Plural True Nothing r) Zone.Exile LibraryPlacement.defaultValue EntryRiders.defaultValue Nothing
+      gone r = moving (MkTaken Oracle.Filter.Plural True Nothing r) Zone.Exile LibraryPlacement.defaultValue EntryRiders.defaultValue
       exiles = Grammar.embed gone (\e -> case e of Effect.MoveToZone m -> Just (MoveToZone.ref m); _ -> Nothing) (Grammar.before "exiles " (Grammar.choice removed))
       tapped = Grammar.embed (laying TapState.Tapped) (\e -> case e of Effect.MoveToZone m -> Just (MoveToZone.ref m); _ -> Nothing) (Grammar.before "returns " (Grammar.after (Grammar.choice subjects) " to the battlefield tapped"))
    in Reference.forgetting (Grammar.choice [exiles, tapped, to laid "returns " " to the battlefield", to laid "puts " " onto the battlefield", to held "returns " " to their hand"])

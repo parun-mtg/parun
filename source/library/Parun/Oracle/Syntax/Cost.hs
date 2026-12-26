@@ -450,6 +450,7 @@ component =
       removing kind n = case n of
         CostAmount.Announced _ -> CostComponent.RemoveCounters CountersFromPermanents.MkCountersFromPermanents {CountersFromPermanents.count = ObjectCount.Exactly n, CountersFromPermanents.kind = WhichCounters.OfKind kind, CountersFromPermanents.whichPermanent = Filter.IsSource, CountersFromPermanents.spread = CounterSpread.FromAmong, CountersFromPermanents.partner = Nothing}
         _ -> CostComponent.RemoveCountersFromThis CountersOnThis.MkCountersOnThis {CountersOnThis.kind = kind, CountersOnThis.count = n, CountersOnThis.holder = Nothing}
+      counted_ named = quantified (Number.counted (named <> " counter") (named <> " counters"))
       removal kind =
         let named = Text.unpack (counterWord kind)
          in Grammar.embed
@@ -459,7 +460,7 @@ component =
                   CostComponent.RemoveCounters r | ObjectCount.Exactly n@(CostAmount.Announced _) <- CountersFromPermanents.count r, removing kind n == c -> Just n
                   _ -> Nothing
               )
-              (Grammar.before "Remove " (Grammar.after (quantified (Number.counted (named <> " counter") (named <> " counters"))) (" from " <> Reference.self)))
+              (Grammar.before "Remove " (Grammar.choice [Grammar.after (counted_ named) (" from " <> Reference.self), Grammar.admitting (\s _ -> Scope.antecedent s == [Target.selfSlot]) (Grammar.after (counted_ named) " from it")]))
       granted slot = CostComponent.Sacrifice Sacrifice.MkSacrifice {Sacrifice.count = ObjectCount.Exactly (CostAmount.Fixed 1), Sacrifice.whichPermanents = Filter.IsBound slot, Sacrifice.differentIn = Set.empty}
       -- Braid of Fire's cumulative upkeep.
       types = ManaType.Colorless : fmap ManaType.Colored [minBound .. maxBound :: Color.Color]

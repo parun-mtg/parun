@@ -21,11 +21,15 @@
                         "type": "PutCounters",
                         "value": {
                           "kind": {
-                            "type": "PlusOnePlusOne"
+                            "type": "PowerToughness",
+                            "value": [
+                              2,
+                              2
+                            ]
                           },
                           "quantity": {
                             "type": "Literal",
-                            "value": 2
+                            "value": 1
                           },
                           "ref": {
                             "type": "InSlot",
