@@ -67,7 +67,6 @@
                         "value": {
                           "type": "Counted",
                           "value": {
-                            "discarded": "discarded",
                             "player": {
                               "type": "Relative",
                               "value": "Opponent"

@@ -82,6 +82,12 @@
                                     "type": "And",
                                     "value": [
                                       {
+                                        "type": "Not",
+                                        "value": {
+                                          "type": "IsSource"
+                                        }
+                                      },
+                                      {
                                         "type": "HasCardType",
                                         "value": "Creature"
                                       },
@@ -128,12 +134,6 @@
                                         "value": {
                                           "holder": "Controller",
                                           "relation": "You"
-                                        }
-                                      },
-                                      {
-                                        "type": "Not",
-                                        "value": {
-                                          "type": "IsSource"
                                         }
                                       }
                                     ]

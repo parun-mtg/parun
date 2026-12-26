@@ -81,6 +81,12 @@
             "type": "CountersChange",
             "value": {
               "frequency": "FirstTimeEachTurn",
+              "holder": {
+                "type": "Permanent",
+                "value": {
+                  "type": "IsSource"
+                }
+              },
               "kind": {
                 "type": "OfKind",
                 "value": {

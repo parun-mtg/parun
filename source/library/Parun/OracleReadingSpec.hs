@@ -179,9 +179,14 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- one of two loyalty costs apart in size, levels, station symbols with the box
   -- beside the first, the second or none, and
   -- chapters; and an exile that lasts while the source does, by either way of
-  -- writing it.
+  -- writing it;
+  -- and prices for each card in a hand and of a defined X, a life total no less
+  -- than zero, a size of one and a star, cards of its own name, life lost and
+  -- counters removed "this way" and as many cards as discarded, a tax on
+  -- attackers, counters and power doubled, half a life total, mana in the amount
+  -- of a power, and a life total set.
   Spec.it s "reads a card in full from what is printed on it" $ do
-    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization", "Vraska, Golgari Queen", "Ob Nixilis Reignited", "Garruk, Cursed Huntsman", "Student of Warfare", "Zulaport Enforcer", "Lighthouse Chronologist", "Uthros Research Craft", "Dawnsire, Sunstar Dreadnought", "U.S.S. Prometheus, Prototype", "Kavaron, Memorial World", "History of Benalia", "Summon: Primal Garuda", "Banisher Priest", "Journey to Nowhere"]
+    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization", "Vraska, Golgari Queen", "Ob Nixilis Reignited", "Garruk, Cursed Huntsman", "Student of Warfare", "Zulaport Enforcer", "Lighthouse Chronologist", "Uthros Research Craft", "Dawnsire, Sunstar Dreadnought", "U.S.S. Prometheus, Prototype", "Kavaron, Memorial World", "History of Benalia", "Summon: Primal Garuda", "Banisher Priest", "Journey to Nowhere", "Extravagant Spirit", "In the Eye of Chaos", "Death's Shadow", "Gaea's Avenger", "Accumulated Knowledge", "Exsanguinate", "Mage-Ring Network", "Cavalier of Flame", "Propaganda", "Big Mother Mouser", "Bulk Up", "Quietus Spike", "Rainveil Rejuvenator", "Blessed Wind"]
         named name = filter ((== Text.pack name) . Ingest.cardKey) cards
     Foldable.for_ wanted $ \name -> do
       Spec.assertBool s (not (Foldable.null (named name))) (name <> ": no such card")
@@ -251,6 +256,30 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   Spec.it s "reads a predefined token as the one a gift creates"
     . Foldable.for_ [("Food", Engine.Keyword.foodToken), ("Treasure", Engine.Keyword.treasureToken)]
     $ \(name, token) -> Spec.assertEqWith s name (lookup (Text.pack name) Predefined.tokens) (Just token)
+
+  -- Events (CR 603.1), in wordings the pool's own cards do not all hold.
+  Spec.it s "reads the event a triggered ability waits for" $
+    Foldable.for_
+      [ "Whenever ~ and at least one other creature attack, you gain 1 life.",
+        "Whenever another creature you control attacks alone, it gets +1/+1 until end of turn.",
+        "Whenever a Goblin you control attacks one of your opponents, that player loses 1 life.",
+        "Whenever a Goblin dealt damage by ~ this turn dies, you gain 1 life.",
+        "When ~ enters and whenever you expend 4, draw a card.",
+        "Whenever you cast a black spell or a Swamp you control enters, you gain 1 life.",
+        "Whenever ~ becomes the target of a spell an opponent controls, draw a card.",
+        "Whenever a Goblin you control explores, put a +1/+1 counter on it.",
+        "Whenever you commit a crime during your turn, draw a card.",
+        "Whenever a creature you control enters during combat, draw a card.",
+        "Whenever one or more creature cards are put into your graveyard from your library, you gain 1 life.",
+        "Whenever you attack with two or more Goblins, draw that many cards.",
+        "Whenever one or more +1/+1 counters are put on another creature you control, you gain that much life.",
+        "Whenever you tap a Forest for mana, add an additional {G}.",
+        "Whenever a player taps a land for mana, that player adds one mana of any type that land produced.",
+        "Whenever you cast or copy a red spell, you gain 1 life.",
+        "Whenever an opponent casts a creature spell from exile, you gain 1 life.",
+        "Whenever you activate an ability of an artifact that isn't a mana ability, you gain 1 life."
+      ]
+      (inWording Scope.empty)
 
   -- What is chosen, in wordings the cards above do not hold.
   Spec.it s "reads what a permanent chooses as it enters" $
@@ -744,8 +773,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       [ "You gain that much life.",
         "Whenever ~ attacks, draw that many cards.",
         "When ~ enters, ~ deals that much damage to any target.",
-        -- A filter says nothing of whether what dealt it was a permanent.
-        "Whenever a creature deals damage to a player, you gain that much life."
+        "Whenever a creature becomes tapped, you gain that much life."
       ]
       (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
 
@@ -876,6 +904,62 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       (inWording Scope.empty)
 
   -- CR 615.1, CR 614.9, CR 614.3: as an instruction, for the turn.
+  Spec.it s "reads amounts" $
+    Foldable.for_
+      [ "Target creature gets +1/+1 until end of turn for each creature you control.",
+        "Target creature gets -1/-1 until end of turn for each Swamp you control.",
+        "Whenever ~ becomes blocked, it gets +2/+2 until end of turn for each creature blocking it.",
+        "Whenever ~ becomes blocked, it gets -1/-1 until end of turn for each creature blocking it beyond the first.",
+        "~ gets +X/+X, where X is the number of artifacts you control.",
+        "Counter target spell unless its controller pays {1} for each card in your hand.",
+        "Counter target spell unless its controller pays {X}, where X is ~'s power.",
+        "Counter target spell unless its controller pays {2} plus an additional {2} for each creature you control.",
+        "{T}: Add {G} for each creature you control.",
+        "{T}: Add an amount of {G} equal to ~'s power.",
+        "~ deals X damage to any target, where X is 2 plus the number of artifacts you control.",
+        "~ deals damage to target creature equal to twice the number of creatures you control.",
+        "You gain X life, where X is the number of cards in your hand minus 4.",
+        "Target player loses X life, where X is 3 minus the number of cards in their hand.",
+        "Create X 1/1 red Goblin creature tokens, where X is half the number of Mountains you control, rounded down.",
+        "Target player loses half their life, rounded up.",
+        "You gain X plus 3 life.",
+        "Each opponent loses 3 life. You gain life equal to the life lost this way.",
+        "Discard any number of cards, then draw that many cards.",
+        "Sacrifice any number of creatures. You gain 2 life for each creature sacrificed this way.",
+        "{T}, Remove any number of charge counters from ~: Add {G} for each charge counter removed this way.",
+        "Double the number of +1/+1 counters on ~.",
+        "Double the number of +1/+1 counters on each creature you control.",
+        "Double the number of each kind of counter on target creature.",
+        "Double target creature's power until end of turn.",
+        "Double the power and toughness of each creature you control until end of turn.",
+        "Your life total becomes 10.",
+        "Exchange life totals with target opponent.",
+        "Put a number of +1/+1 counters on ~ equal to the number of lands you control.",
+        "Each creature you control assigns combat damage equal to its toughness rather than its power.",
+        "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you."
+      ]
+      (inWording Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature), Scope.antecedent = []})
+
+  Spec.it s "reads no amount that would be another" $
+    Foldable.for_
+      [ -- Each attacker's own defending player (CR 508.5a).
+        "Each attacking creature gets +1/+0 until end of turn for each land defending player controls.",
+        -- The X is the keyword's cost's, which the words do not define.
+        "~ has ward {X}, where X is your life total.",
+        "You gain life equal to the life lost this way.",
+        "Draw a card for each card discarded this way.",
+        "{T}: Add {G} for each charge counter removed this way.",
+        "Counter target spell unless its controller pays {2} plus an additional {1} for each creature you control."
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty {Scope.permanent = True} (Text.toLower (Text.pack text))) [])
+
+  Spec.it s "reads a price as of the instruction it follows alone" $ do
+    -- CR 118.12a: the counter is put whatever is paid.
+    let gated a = case a of
+          Ability.Spell m -> fmap (fmap (Maybe.isJust . Clause.payGate) . Foldable.toList . Mode.clauses) (Foldable.toList (Modal.modes m))
+          _ -> []
+    Spec.assertEq s (fmap gated (Ability.parse Scope.empty {Scope.permanent = True} (Text.pack "put a +1/+1 counter on ~, then sacrifice ~ unless you pay {1}."))) [[[False, True]]]
+
   Spec.it s "reads what prevents, redirects or replaces for a turn" $
     Foldable.for_
       [ "Prevent the next 3 damage that would be dealt to any target this turn.",
@@ -1105,6 +1189,7 @@ printed :: Face.Face Card.Card -> (Face.Face Card.Card, Maybe Text.Text, Maybe T
 printed face =
   let measured q = case q of
         Quantity.Literal n -> Text.pack (show n)
+        Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Literal n) Quantity.Star)) -> Text.pack (show n <> "+*")
         _ -> Text.pack "*"
       -- A station card's is what its last symbol makes it (CR 722.2b).
       beside = Maybe.listToMaybe $ do

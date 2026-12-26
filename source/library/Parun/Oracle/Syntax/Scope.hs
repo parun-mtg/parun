@@ -123,8 +123,14 @@ data Scope = MkScope
     -- | What an instruction or a cost before is asked the number of: "card
     -- discarded", in both numbers, which "this way" follows.
     tallies :: [((Text.Text, Text.Text), Quantity.Quantity)],
+    -- | What X is where the event that triggered says so and nothing later does:
+    -- the X of the spell it cast (CR 107.3e).
+    variable :: Maybe Quantity.Quantity,
     -- | The cards looked at last.
     pile :: Maybe Pile,
+    -- | Whether the sentence before looked at them only if a cost was paid, so
+    -- that the next instruction, being of them, is of that sentence.
+    lent :: Bool,
     -- | The words voted for, each a slot holding its votes (CR 701.38a).
     ballot :: [SlotName.SlotName],
     -- | The cards "revealed this way".
@@ -171,4 +177,4 @@ tallying said (one, many) q s = s {tallies = ((Text.pack one, Text.pack many), q
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty, much = Nothing, tallies = [], pile = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False, exiled = Nothing, arrived = Nothing, filled = Set.empty, unread = Set.empty}
+empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty, much = Nothing, tallies = [], pile = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False, exiled = Nothing, arrived = Nothing, filled = Set.empty, unread = Set.empty, variable = Nothing, lent = False}

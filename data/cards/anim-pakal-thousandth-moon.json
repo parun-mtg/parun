@@ -40,11 +40,20 @@
               "value": {
                 "attackers": {
                   "filter": {
-                    "type": "Not",
-                    "value": {
-                      "type": "HasSubtype",
-                      "value": "Gnome"
-                    }
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "Not",
+                        "value": {
+                          "type": "HasSubtype",
+                          "value": "Gnome"
+                        }
+                      },
+                      {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      }
+                    ]
                   },
                   "floor": 1
                 },

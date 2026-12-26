@@ -40,17 +40,7 @@
         {
           "condition": {
             "type": "BecomesTargeted",
-            "value": {
-              "subject": {
-                "type": "Permanent",
-                "value": {
-                  "type": "Matching",
-                  "value": {
-                    "type": "IsSource"
-                  }
-                }
-              }
-            }
+            "value": {}
           },
           "modal": {
             "modes": [

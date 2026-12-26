@@ -62,6 +62,10 @@ type Count = Count.Count Quantity.Quantity
 members :: Zone.Zone -> PlayerRef.PlayerRef -> Noun.Conjunct -> Count
 members zone whose f = Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone zone whose), Count.filter = f, Count.aggregation = Aggregation.Members}
 
+-- | How many opponents you have.
+opponents :: Quantity.Quantity
+opponents = Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members}
+
 anyone :: PlayerRef.PlayerRef
 anyone = PlayerRef.Relative PlayerRelation.AnyPlayer
 
@@ -199,7 +203,7 @@ counting number =
           counted (Grammar.embed dying (Just . Count.filter) (Grammar.after (dead number) " that died this turn")),
           -- CR 700.8a.
           -- CR 102.2.
-          Grammar.exactly (plural "opponent" "opponents" <> " you have") (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members}),
+          Grammar.exactly (plural "opponent" "opponents" <> " you have") opponents,
           voted (plural " vote" " votes"),
           thisWay (\(one, many) -> Monad.guard (one /= many) *> [plural one many]),
           blocking number,
