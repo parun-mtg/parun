@@ -1084,6 +1084,7 @@ governing :: Grammar PlayerStaticAbility.PlayerStaticAbility
 governing =
   let own literal = Grammar.exactly literal . binding PlayerRelation.You
       lands = PlayerEffect.PlayAdditionalLands . LandAllowance.Additional . Quantity.Literal
+      hands = PlayerEffect.Shows Shows.MkShows {Shows.cards = ShownCards.Hand, Shows.to = Audience.Everyone, Shows.matching = Nothing}
       top audience = PlayerEffect.Shows Shows.MkShows {Shows.cards = ShownCards.TopOfLibrary, Shows.to = audience, Shows.matching = Nothing}
    in Grammar.choice
         [ own "you have no maximum hand size" PlayerEffect.NoMaximumHandSize,
@@ -1091,6 +1092,8 @@ governing =
           own "you may play two additional lands on each of your turns" (lands 2),
           own "you may look at the top card of your library any time" (top Audience.ThatPlayer),
           own "play with the top card of your library revealed" (top Audience.Everyone),
+          Grammar.exactly "your opponents play with their hands revealed" (binding PlayerRelation.Opponent hands),
+          Grammar.exactly "players play with their hands revealed" (binding PlayerRelation.AnyPlayer hands),
           Pricing.governing,
           uncastable
         ]

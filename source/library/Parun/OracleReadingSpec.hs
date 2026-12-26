@@ -929,7 +929,12 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Exile target creature or planeswalker. Search its controller's graveyard, hand, and library for any number of cards with the same name as that permanent and exile them. That player shuffles, then draws a card for each card exiled from their hand this way."
       ]
       (inWording Scope.empty)
-    inWording Scope.empty {Scope.permanent = True} "When ~ enters, target opponent reveals their hand. You choose a nonland card from it and exile that card until ~ leaves the battlefield."
+    Foldable.for_
+      [ "When ~ enters, target opponent reveals their hand. You choose a nonland card from it and exile that card until ~ leaves the battlefield.",
+        "Your opponents play with their hands revealed.",
+        "Players play with their hands revealed."
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
     Foldable.for_
       [ -- No hand is known.
         "You choose a nonland card from it. That player discards that card.",
