@@ -47,8 +47,7 @@
                           "ref": {
                             "type": "InSlot",
                             "value": "looked"
-                          },
-                          "slot": "revealed"
+                          }
                         }
                       },
                       {
@@ -56,12 +55,18 @@
                         "value": {
                           "ref": {
                             "type": "InSlot",
-                            "value": "revealed"
+                            "value": "looked"
                           },
-                          "slot": "put",
                           "zone": "Hand"
                         }
-                      },
+                      }
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
+                  },
+                  {
+                    "effects": [
                       {
                         "type": "LoseLife",
                         "value": {
@@ -70,30 +75,23 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "Count",
+                            "type": "AgainstSlot",
                             "value": {
-                              "aggregation": {
-                                "type": "Total",
-                                "value": {
-                                  "type": "Measure",
-                                  "value": "ManaValue"
-                                }
+                              "quantity": {
+                                "type": "Measure",
+                                "value": "ManaValue"
                               },
-                              "filter": {
-                                "type": "IsBound",
-                                "value": "put"
-                              },
-                              "scope": {
-                                "type": "OverBound",
-                                "value": "put"
-                              }
+                              "slot": "looked"
                             }
                           }
                         }
                       }
                     ],
-                    "optionality": {
-                      "type": "Optional"
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        1
+                      ]
                     }
                   }
                 ]

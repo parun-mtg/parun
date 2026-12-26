@@ -80,14 +80,15 @@ nounReferences :: Text.Text -> Text.Text
 nounReferences = referring []
 
 -- | Lowercase text with the names given and "this creature" written "~". In a
--- quoted ability "this creature" and "this token" are the object holding it, and
--- the name is the object granting it (CR 201.5a), which is written "^".
+-- quoted ability "this creature", "this token" and "this emblem" are the object
+-- holding it, and the name is the object granting it (CR 201.5a), which is
+-- written "^".
 referring :: [Text.Text] -> Text.Text -> Text.Text
 referring names text =
   let nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme", "class", "case", "saga", "siege", "spacecraft"]
       written symbol needles t = Foldable.foldl' (\u needle -> replaceWord needle (Text.pack symbol) u) t needles
       unquoted = written "~" (nouns <> names)
-      quoted = written "^" names . written "~" (Text.pack "this token" : nouns)
+      quoted = written "^" names . written "~" (Text.pack "this token" : Text.pack "this emblem" : nouns)
       -- A quotation never runs over a line break.
       marked = Text.intercalate (Text.pack "\"") . List.zipWith id (cycle [unquoted, quoted]) . Text.Extra.splitOn (pure '"')
       named = Text.intercalate (Text.pack "\n") (fmap marked (Text.Extra.splitOn (pure '\n') text))
@@ -137,12 +138,15 @@ reminders =
 -- Vision), when that is a phrase (it opens with a letter or digit and holds no
 -- sentence or reminder punctuation, a thousands separator aside: Jumbo
 -- Cactuar's "10,000 Needles"; a mode's heading may hold a comma too: Test of
--- Loyalty's "Plain, Simple Garak") that is neither an ability word (CR 207.2c), which
--- the renderer prints, nor a chapter symbol's numeral (CR 715.2). Only the stamped side goes through this, so a heading the
--- renderer prints that is not an ability word fails the check until it is
+-- Loyalty's "Plain, Simple Garak") that is neither an ability word (CR 207.2c)
+-- nor a Case's or an Attraction's keyword (CR 720.3, CR 702.159a), which the
+-- renderer prints. A chapter symbol (CR 715.2) or a station symbol (CR 722.2) stays and what heads the text after
+-- it goes, for a chapter only a heading in capitalised words (Summon: Bahamut's
+-- "IV \8212 Mega Flare"). Only the stamped side goes through this, so a heading
+-- the renderer prints that is not an ability word fails the check until it is
 -- exempted here.
 withoutFlavorWords :: Text.Text -> Text.Text
-withoutFlavorWords = withoutHeadingsBut (abilityWordKeys <> Set.fromList (fmap headingKey anchors))
+withoutFlavorWords = withoutHeadingsBut (abilityWordKeys <> Set.fromList (fmap headingKey anchors <> fmap Text.pack ["solved", "tosolve", "visit"]))
 
 -- | The words a permanent chooses between as it enters, each naming abilities it
 -- then has (CR 614.12c), as they are printed.
@@ -170,12 +174,19 @@ withoutHeadingsBut :: Set.Set Text.Text -> Text.Text -> Text.Text
 withoutHeadingsBut kept =
   let unheaded line = case Text.stripPrefix bullet line of
         Just mode -> bullet <> unbulleted ".:;(\"{" mode
-        Nothing -> unbulleted ".,:;(\"{" line
+        Nothing
+          | (n, rest) <- Text.span Char.isDigit line, not (Text.null n), Just said <- Text.stripPrefix station rest -> n <> station <> unbulleted ".,:;(\"{" said
+          | otherwise -> unbulleted ".,:;(\"{" line
       unbulleted punctuation line = case Text.Extra.breakOn dash line of
-        (heading, rest) | not (Text.null rest), flavorWord punctuation heading -> Text.drop (Text.length dash) rest
+        (heading, rest)
+          | not (Text.null rest), flavorWord punctuation heading -> Text.drop (Text.length dash) rest
+          | not (Text.null rest), chapters heading, let said = Text.drop (Text.length dash) rest, titled (fst (Text.Extra.breakOn dash said)) -> heading <> dash <> unbulleted punctuation said
         _ -> line
       bullet = Text.pack "\8226 "
       dash = Text.pack " \8212 "
+      station = Text.pack "+ | "
+      chapters = Foldable.all (\n -> not (Text.null n) && Text.all (\x -> Foldable.elem x ("IVX" :: String)) n) . Text.Extra.splitOn (',' :| " ")
+      titled = Foldable.all (maybe False (not . Char.isLower . fst) . Text.uncons) . Text.words
       flavorWord punctuation heading =
         maybe False (Char.isAlphaNum . fst) (Text.uncons heading)
           && not (Text.any (\x -> Foldable.elem x punctuation) (withoutThousandsSeparators heading))

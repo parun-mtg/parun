@@ -203,6 +203,7 @@ announced g =
   let -- "That player" after "target creature an opponent controls".
       opponents = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)
       held slot = bearing ((Monad.guard (TargetSlot.pool slot == Pool.Creatures) *> [Filter.HasCardType CardType.Creature]) <> foldMap Noun.conjuncts (TargetSlot.filter slot))
+      struck name slot s = if TargetSlot.pool slot == Pool.PlayersAndPlaneswalkers || TargetSlot.filter slot == Just opponentOrPlaneswalker then Just name else Scope.struck s
       holding name slot = Monad.guard (Foldable.elem opponents (foldMap Noun.conjuncts (TargetSlot.filter slot))) *> Just (PlayerRef.HolderOfBound Holder.Controller Hop.Itself name)
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
@@ -212,10 +213,10 @@ announced g =
             -- resolves (CR 601.2c).
             Monad.guard (Scope.demanded after == Scope.demanded s)
             (name, names) <- foldMap pure (List.uncons (Scope.supply after))
-            pure (name, held slot after {Scope.slots = Map.insert name slot (Scope.slots after), Scope.supply = names, Scope.targeted = Scope.targeted after <> [name], Scope.whom = holding name slot}, rest),
+            pure (name, held slot after {Scope.slots = Map.insert name slot (Scope.slots after), Scope.supply = names, Scope.targeted = Scope.targeted after <> [name], Scope.whom = holding name slot, Scope.struck = struck name slot after}, rest),
           Grammar.render = \s name -> do
             slot <- foldMap pure (Map.lookup name (Scope.slots s))
-            fmap (fmap (\after -> held slot after {Scope.targeted = Scope.targeted after <> [name], Scope.whom = holding name slot})) (Grammar.render g s {Scope.slots = Map.delete name (Scope.slots s)} slot)
+            fmap (fmap (\after -> held slot after {Scope.targeted = Scope.targeted after <> [name], Scope.whom = holding name slot, Scope.struck = struck name slot after})) (Grammar.render g s {Scope.slots = Map.delete name (Scope.slots s)} slot)
         }
 
 -- | A target slot of the pool and filter given, with how many it takes before the
@@ -412,12 +413,16 @@ targetDamaged =
   naming Oracle.Filter.Singular $
     announced
       ( Grammar.choice
-          [ Grammar.exactly "target opponent or planeswalker" (TargetSlot.required Pool.AnyTarget (Just (Filter.Or [Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent), Filter.HasCardType CardType.Planeswalker]))),
+          [ Grammar.exactly "target opponent or planeswalker" (TargetSlot.required Pool.AnyTarget (Just opponentOrPlaneswalker)),
             Grammar.exactly "any target chosen at random" (TargetSlot.required Pool.AnyTarget Nothing) {TargetSlot.selection = CardSelection.AtRandom},
             Grammar.exactly "any target" (TargetSlot.required Pool.AnyTarget Nothing),
             Grammar.exactly "target player or planeswalker" (TargetSlot.required Pool.PlayersAndPlaneswalkers Nothing)
           ]
       )
+
+-- | An opponent or a planeswalker.
+opponentOrPlaneswalker :: Noun.Conjunct
+opponentOrPlaneswalker = Filter.Or [Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent), Filter.HasCardType CardType.Planeswalker]
 
 -- | The targets an amount is divided among (CR 601.2d): "one or two targets",
 -- "any number of target creatures".
