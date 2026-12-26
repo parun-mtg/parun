@@ -89,6 +89,8 @@ data Ability
     Defining (Maybe Quantity.Quantity) (Maybe Quantity.Quantity)
   | -- | A rule for players (CR 604.1).
     Rule PlayerStaticAbility.PlayerStaticAbility
+  | -- | Two rules for players, of one sentence.
+    Rules PlayerStaticAbility.PlayerStaticAbility PlayerStaticAbility.PlayerStaticAbility
   | -- | It can't be countered, while the condition holds (CR 113.6g).
     Uncounterable (Maybe Condition.Type.Condition)
   | -- | What casting it costs besides its mana cost (CR 118.8).
@@ -101,8 +103,9 @@ data Ability
     Section Section.Symbol [Ability]
   deriving (Eq, Ord, Show)
 
--- | What an ability comes to in card data: itself, or for a section those its
--- symbol makes of the ones it qualifies, if it can qualify them all.
+-- | What an ability comes to in card data: itself, two rules apart, or for a
+-- section those its symbol makes of the ones it qualifies, if it can qualify
+-- them all.
 spread :: Ability -> Maybe [Ability]
 spread a = case a of
   Replacing rs -> Just (fmap Entering rs)
@@ -151,6 +154,7 @@ spread a = case a of
             (Nothing, _) -> alone
             (Just on, [Spell m]) -> Just (fmap (\e -> Triggered (Quotation.triggering e m)) on)
             _ -> Nothing
+  Rules r s -> Just [Rule r, Rule s]
   _ -> Just [a]
 
 -- | An ability with the box given beside each station symbol it opens with.
@@ -203,6 +207,7 @@ unqualified =
       own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Replacement.replacing Effect.instructing),
       own (\a -> case a of Defining p t -> Just (p, t); _ -> Nothing) (uncurry Defining) Static.characteristic,
       own (\a -> case a of Rule r -> Just r; _ -> Nothing) Rule (Grammar.choice [Static.governing, Replacement.unpreventable]),
+      own (\a -> case a of Rules r s -> Just (r, s); _ -> Nothing) (uncurry Rules) Static.playingAndCasting,
       Grammar.exactly (Reference.self <> " can't be countered.") (Uncounterable Nothing),
       Grammar.exactly (Reference.self <> " can be your commander.") Commanding,
       Grammar.embed Additional (\a -> case a of Additional c -> Just c; _ -> Nothing) (Grammar.after Cost.additional "."),

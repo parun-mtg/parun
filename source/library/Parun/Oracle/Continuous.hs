@@ -143,20 +143,14 @@ modifications origin number each context ms =
                     Monad.guard (each && number == Filter.Plural && Text.isPrefixOf (Text.pack "gain ") change)
                     [(Text.pack "each " <> change, following <> ends)]
                 )
-          _ ->
-            [ ( Prose.listing
-                  "and"
-                  ( do
-                      (change, MkTrailing following _) <- parts
-                      pure (change <> following)
-                  ),
-                Text.concat
-                  ( do
-                      (_, MkTrailing _ ends) <- parts
-                      pure ends
-                  )
-              )
-            ]
+          _ -> do
+            let changes = fmap (\(change, MkTrailing following _) -> change <> following) parts
+                -- Free: "it" for the object after a list (Katilda's Rising Dawn).
+                again = case changes of
+                  [first, second] | origin == Static && number == Filter.Singular && Text.isInfixOf (Text.pack ", and ") first -> [first <> Text.pack ", and it " <> second]
+                  _ -> []
+            joined <- Prose.listing "and" changes : again
+            [(joined, foldMap (\(_, MkTrailing _ ends) -> ends) parts)]
 
 -- | Protections granted together on one phrase, last, as Oracle text prints
 -- them: "and protection from black and from red" (Akroma's Memorial).
@@ -703,11 +697,3 @@ attachedWord subtypes bestowed
   | Set.member Subtype.Aura subtypes || bestowed = Just (Text.pack "enchanted")
   | Set.member Subtype.Equipment subtypes = Just (Text.pack "equipped")
   | otherwise = Nothing
-
--- | An Aura's enchant ability (CR 702.5a): "Enchant creature". One enchanting
--- a card in a graveyard is not spelled out here.
-enchant :: Target.Context -> TargetSlot.TargetSlot -> [Text.Text]
-enchant context slot = do
-  Monad.guard (case TargetSlot.pool slot of Pool.CardsInGraveyard _ -> False; _ -> True)
-  (one, _) <- Target.described context slot
-  [Text.pack "Enchant " <> one]

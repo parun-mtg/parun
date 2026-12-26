@@ -43,6 +43,7 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostPortion as CostPortion
 import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.CrownHeld as CrownHeld
 import qualified Parun.Types.CrownMoment as CrownMoment
@@ -85,6 +86,7 @@ import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SoleDesignation as SoleDesignation
+import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TimesHappened as TimesHappened
@@ -106,9 +108,12 @@ yourTurn = compares (Quantity.IsActivePlayer Reference.you) Comparison.Exactly 1
 -- on the battlefield.
 condition :: Grammar Condition.Condition
 condition =
-  conditionOver
-    (\f -> Count.members Zone.Battlefield Count.anyone (Filter.And [Filter.IsSource, f]))
-    (\n -> case Count.Type.filter n of Filter.And [Filter.IsSource, f] -> Just f; _ -> Nothing)
+  Grammar.choice
+    [ conditionOver
+        (\f -> Count.members Zone.Battlefield Count.anyone (Filter.And [Filter.IsSource, f]))
+        (\n -> case Count.Type.filter n of Filter.And [Filter.IsSource, f] -> Just f; _ -> Nothing),
+      laden Quantity.ObjectCounters (\q -> case q of Quantity.ObjectCounters kind -> Just kind; _ -> Nothing)
+    ]
 
 -- | A condition a triggered ability asks as it resolves, by which time its
 -- source may have left (CR 603.4, CR 608.2h).
@@ -119,9 +124,22 @@ resolving =
         [ conditionOver
             (\f -> Count.Type.MkCount scope f Aggregation.Members)
             (\n -> Monad.guard (Count.Type.scope n == scope) *> Just (Count.Type.filter n)),
+          laden
+            (Quantity.Count . Count.Type.MkCount scope (Filter.And []) . Aggregation.Total . Quantity.ObjectCounters)
+            (\q -> case q of Quantity.Count n | Aggregation.Total (Quantity.ObjectCounters kind) <- Count.Type.aggregation n -> Just kind; _ -> Nothing),
+          Reference.laxly (laden Quantity.ObjectCounters (\q -> case q of Quantity.ObjectCounters kind -> Just kind; _ -> Nothing)),
           paid,
           Reference.laxly bare
         ]
+
+-- | "There are two or more ki counters on ~", the number of them written and
+-- read as the two functions say.
+laden :: (CounterKind.CounterKind Keyword.Keyword -> Quantity.Quantity) -> (Quantity.Quantity -> Maybe (CounterKind.CounterKind Keyword.Keyword)) -> Grammar Condition.Condition
+laden held kindOf =
+  Grammar.embed
+    (\(((comparison, k), kind), _) -> compares (held kind) comparison k)
+    (\c -> case c of Condition.Compares (Compares.MkCompares q comparison (Quantity.Literal k)) -> fmap (\kind -> (((comparison, k), kind), Target.selfSlot)) (kindOf q); _ -> Nothing)
+    (Grammar.before "there are " (Grammar.both (Grammar.after (Grammar.both (Grammar.after quantifier " ") Cost.counterKind) " counters on ") Reference.source))
 
 -- | "Its power is 4 or greater" as the source's own number.
 bare :: Grammar Condition.Condition
@@ -244,6 +262,9 @@ stated ofSource sourceStatus =
       -- CR 601.2a: from where, or from anywhere.
       castFrom from = compares (Quantity.WasCastFrom CastFrom.MkCastFrom {CastFrom.caster = Reference.you, CastFrom.from = fmap (\zone -> InZone.MkInZone zone Reference.you) from, CastFrom.ordinal = Nothing}) Comparison.AtLeast 1
       wasCast literal from = Grammar.partial (const (Just (castFrom from))) (\c -> Monad.guard (c == castFrom from) *> Just ()) (Grammar.before "you cast " (Grammar.after (itself "it") literal))
+      unprepared = compares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Target.selfSlot (Quantity.HasDesignation Designation.Prepared))) Comparison.AtMost 0
+      -- The most any one player cast.
+      lastCast = Quantity.Count (Count.Type.MkCount (Scope.OverPlayers Count.anyone) (Filter.And []) (Aggregation.Greatest (Quantity.SpellsCast SpellTally.MkSpellTally {SpellTally.player = PlayerRef.Candidate, SpellTally.turn = WhichTurn.LastTurn})))
       fought = compares (Quantity.Count (ofSource (Filter.Or [Filter.DeclaredAttackerThisCombat, Filter.DeclaredThisTurn AttackWindow.ThisCombat (DeclaredRole.Blocked Nothing)]))) Comparison.AtLeast 1
       monstrous = compares (Quantity.HasDesignation Designation.Monstrous) Comparison.AtLeast 1
       powers = Quantity.Count ((permanents (Filter.And [Filter.HasCardType CardType.Creature, held PlayerRelation.You])) {Count.Type.aggregation = Aggregation.Distinct DistinctOf.Powers})
@@ -258,6 +279,8 @@ stated ofSource sourceStatus =
           Grammar.exactly "you control your commander" commanding,
           -- CR 701.37b.
           Grammar.partial (const (Just monstrous)) (\c -> Monad.guard (c == monstrous) *> Just Target.selfSlot) (Grammar.after Reference.source " is monstrous"),
+          -- CR 723.3a.
+          Grammar.partial (const (Just unprepared)) (\c -> Monad.guard (c == unprepared) *> Just Target.selfSlot) (Grammar.after Reference.source " isn't prepared"),
           reaching total (Grammar.before "creatures you control have total power " (Grammar.after Grammar.digits " or greater")),
           coven (Grammar.before "you control " (Grammar.after quantifier " creatures with different powers")),
           -- CR 102.4.
@@ -288,6 +311,8 @@ stated ofSource sourceStatus =
           reaching gained (Grammar.before "you've gained " (Grammar.after Grammar.digits " or more life this turn")),
           some "you attacked this turn" (Quantity.AttackersDeclaredThisTurn Reference.you),
           some "you've committed a crime this turn" (Quantity.Tallied TurnTally.CrimesCommitted Reference.you),
+          Grammar.exactly "no spells were cast last turn" (compares lastCast Comparison.Exactly 0),
+          reaching lastCast (Grammar.before "a player cast " (Grammar.after Number.several " or more spells last turn")),
           some "it's night" (Quantity.HasDaytime Daytime.Night),
           some "it's day" (Quantity.HasDaytime Daytime.Day),
           life (Grammar.before "your life total is " (Grammar.after Grammar.digits " or less")),
@@ -415,7 +440,7 @@ standing ofSource sourceStatus =
       itself literal = Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just ()) (const (Just Target.selfSlot)) (Reference.pronoun literal)
       about subject = Grammar.partial (Just . snd) (\c -> Just ((), c)) . Grammar.both subject
       -- The words saying what the source is, each with its verb.
-      being literal = Grammar.choice (fmap (\subject -> about subject status) [named (" is " <> literal), itself ("it's " <> literal), Grammar.heard (itself ("it is " <> literal))])
+      being literal = Grammar.choice (fmap (\subject -> about subject status) [named (" is " <> literal), itself ("it's " <> literal), Syntax.Scope.rarely (itself ("it is " <> literal))])
       named verb = Grammar.partial (const (Just ())) (const (Just Target.selfSlot)) (Grammar.closed Reference.source verb)
       status = Grammar.exactly "" ()
       sourced f = least 1 (Quantity.Count (ofSource f))
