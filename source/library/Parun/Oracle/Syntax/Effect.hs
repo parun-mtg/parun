@@ -2156,10 +2156,18 @@ units place =
         let -- Announcing no target.
             targetless g = g {Grammar.parse = \s t -> Attempt.among (filter (\(_, after, _) -> Map.size (Scope.slots after) == Map.size (Scope.slots s))) (Grammar.parse g s t)}
             other a = Grammar.unbroken (Grammar.choice [sentence, revised a])
-         in Grammar.choice
-              [ against (sealing sentence) (\a -> Grammar.before ". if " (against (Grammar.after asked ", ") (\c -> (if Condition.declared c then id else targetless) (Grammar.choice [Grammar.after (other a) " instead", Grammar.before "instead " (other a)])))),
-                against (sealing sentence) (\a -> Grammar.before ". " (Grammar.partial (\(b, c) -> Just (c, b)) (\(c, b) -> Just (b, c)) (Grammar.both (targetless (Grammar.after (other a) " instead if ")) asked)))
-              ]
+            -- A new power and toughness alone leaves the rest of the first as it is
+            -- said: "becomes an artifact creature with base power and toughness
+            -- 4/3. If c, it has base power and toughness 1/1 instead".
+            partly (a, (_, b)) = Foldable.all based b && not (Foldable.all based a)
+            based e = case e of
+              Effect.ModifyTarget m | Modification.SetBasePowerToughness _ <- ModifyTarget.modification m -> True
+              _ -> False
+         in Grammar.admitting (const (not . partly)) $
+              Grammar.choice
+                [ against (sealing sentence) (\a -> Grammar.before ". if " (against (Grammar.after asked ", ") (\c -> (if Condition.declared c then id else targetless) (Grammar.choice [Grammar.after (other a) " instead", Grammar.before "instead " (other a)])))),
+                  against (sealing sentence) (\a -> Grammar.before ". " (Grammar.partial (\(b, c) -> Just (c, b)) (\(c, b) -> Just (b, c)) (Grammar.both (targetless (Grammar.after (other a) " instead if ")) asked)))
+                ]
       -- "If c, B. Otherwise, A", whose second part knows nothing of the first
       -- having been done. A card put one way or the other is 'parting'.
       otherwise_ :: Grammar ([Effect], (Condition.Type.Condition, [Effect]))
@@ -2238,7 +2246,10 @@ units place =
               _ -> x
             -- Declining to put a card somewhere leaves it for the other way too, by
             -- a ruling (Fecund Greenshell).
-            apart_ x = if Clause.optionality x == may && moving_ (effects x) then Pile.unplaced else Pile.opposite
+            apart_ x = if Clause.optionality x == may && Foldable.any (moving_ . pure) (effects x) && moving_ (filter (not . reveals) (effects x)) then Pile.unplaced else Pile.opposite
+            reveals e = case e of
+              Effect.Reveal _ -> True
+              _ -> False
          in Grammar.partial
               (\(c, (x, y)) -> Monad.guard (free x && free y && moving_ (effects y)) *> fmap (\d -> [under (Just c) (alone Nothing x), under (Just d) (alone Nothing y)]) (apart_ x c))
               (\cs -> case cs of [x, y] | Just c <- Clause.condition x, Just d <- Clause.condition y, apart_ x c == Just d, moving_ (effects y) -> Just (c, (under Nothing (alone (Just Pile.putSlot) x), under Nothing (alone (Just Pile.putSlot) y))); _ -> Nothing)

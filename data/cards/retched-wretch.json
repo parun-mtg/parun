@@ -66,16 +66,27 @@
                             "value": "became"
                           },
                           "riders": {
-                            "characteristics": [
-                              {
-                                "type": "LoseAllAbilities"
-                              }
-                            ],
                             "under": {
                               "type": "Owner"
                             }
                           },
+                          "slot": "returned",
                           "zone": "Battlefield"
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Indefinite"
+                          },
+                          "modification": {
+                            "type": "LoseAllAbilities"
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "returned"
+                          }
                         }
                       }
                     ]
