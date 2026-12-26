@@ -148,20 +148,6 @@
                     }
                   },
                   {
-                    "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "AtLeast",
-                        "measured": {
-                          "type": "WasBound",
-                          "value": "kin"
-                        },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 1
-                        }
-                      }
-                    },
                     "effects": [
                       {
                         "type": "ArmDelayedTrigger",
@@ -169,7 +155,13 @@
                           "name": "return it"
                         }
                       }
-                    ]
+                    ],
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        0
+                      ]
+                    }
                   }
                 ]
               }
