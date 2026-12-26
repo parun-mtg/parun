@@ -1053,7 +1053,9 @@ mana =
       amounts =
         Grammar.choice
           [ Grammar.separated (Grammar.word "") typed,
-            picking (Grammar.choice [Grammar.separated (Grammar.word "") (Grammar.embed ManaProduction.OfType (\p -> case p of ManaProduction.OfType t -> Just t; _ -> Nothing) symbol), Grammar.partial (Just . pure) (\ps -> case ps of [p] -> Just p; _ -> Nothing) ofChosen]) (add (Quantity.Literal 1)),
+            picking (Grammar.choice [Grammar.separated (Grammar.word "") (Grammar.embed ManaProduction.OfType (\p -> case p of ManaProduction.OfType t -> Just t; _ -> Nothing) symbol), Grammar.partial (Just . pure) (\ps -> case ps of [p] -> Just p; _ -> Nothing) ofChosen]) (fmap (add (Quantity.Literal 1))) (const Just),
+            -- "Add X {G} or X {W}".
+            picking (Grammar.both (Grammar.after Number.x " ") symbol) (\(n, t) -> [add n (ManaProduction.OfType t)]) (\es ps -> case (es, ps) of ([Effect.AddMana a], [ManaProduction.OfType t]) -> Just (ManaAddition.count a, t); _ -> Nothing),
             Grammar.only (Grammar.embed (add (Quantity.Literal 1)) (\e -> case e of Effect.AddMana a -> Just (ManaAddition.production a); _ -> Nothing) ofChosen),
             Grammar.only (Noun.having (Set.member Scope.Color) (counted ManaProduction.Chosen " mana of the chosen color")),
             Grammar.only eitherKind,
@@ -1079,9 +1081,10 @@ mana =
         ]
 
 -- | The mana one mode adds of an "or" of several (CR 106.4): the scope says
--- which when parsing, and what the other modes add when rendering.
-picking :: Grammar [ManaProduction.ManaProduction] -> (ManaProduction.ManaProduction -> Effect) -> Grammar [Effect]
-picking g make =
+-- which when parsing, and what the other modes add when rendering, which is
+-- asked for with what this one does.
+picking :: Grammar a -> (a -> [Effect]) -> ([Effect] -> [ManaProduction.ManaProduction] -> Maybe a) -> Grammar [Effect]
+picking g make match =
   let options = Grammar.listed "or" g
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens options,
@@ -1090,10 +1093,11 @@ picking g make =
             (choices, after, rest) <- Grammar.parse options s t
             Monad.guard (List.genericLength choices == n)
             kind <- Attempt.each (take 1 (List.genericDrop i choices))
-            pure (fmap make kind, after, rest),
+            pure (make kind, after, rest),
           Grammar.render = \s es -> do
-            Monad.guard (Foldable.elem es (fmap (fmap make) (Scope.offered s)))
-            Grammar.render options s (Scope.offered s)
+            choices <- foldMap pure (traverse (match es) (Scope.offered s))
+            Monad.guard (Foldable.elem es (fmap make choices))
+            Grammar.render options s choices
         }
 
 -- | A verb form: an instruction to you, or a statement about someone.
@@ -2067,7 +2071,7 @@ ofMana :: Grammar (Modal.Modal Card.Card Ability)
 ofMana =
   let whole = payload (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory
       parsing s t = do
-        Monad.guard (Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) ["} or {", "}, or {", "} or one mana of the chosen color"])
+        Monad.guard (Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) ["} or {", "}, or {", "} or x {", "} or one mana of the chosen color"])
         n <- Attempt.each [2 .. 5]
         let reading i = Grammar.parse mode s {Scope.picked = Just (i, n)} t
         (first, after, rest) <- reading 0
