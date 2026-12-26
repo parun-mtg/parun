@@ -269,7 +269,7 @@ joined may g =
       written s cs = case cs of
         [] -> [([], s)]
         c : rest -> do
-          (t, after) <- take 3 (Grammar.render g s c)
+          (t, after) <- take 3 (Grammar.render (Reference.wanting g) s c)
           (ts, end) <- written after rest
           pure (t : ts, end)
    in (Grammar.chunked joint g)
@@ -303,11 +303,12 @@ described quotation amount number =
       articled = case number of
         Oracle.Filter.Singular -> article whole
         Oracle.Filter.Plural -> whole
-   in Grammar.MkGrammar
-        { Grammar.opens = Grammar.opens articled,
-          Grammar.parse = Grammar.parse (Grammar.partial changes (const Nothing) articled),
-          Grammar.render = \s ms -> Foldable.concatMap (Grammar.render articled s) (descriptions ms)
-        }
+   in Reference.wanting
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.opens articled,
+            Grammar.parse = Grammar.parse (Grammar.partial changes (const Nothing) articled),
+            Grammar.render = \s ms -> Foldable.concatMap (Grammar.render articled s) (descriptions ms)
+          }
 
 -- | No words, for nothing.
 absent :: Grammar (Maybe a)
@@ -365,12 +366,12 @@ stillA number =
   let one t = case number of
         Oracle.Filter.Singular -> let word = Oracle.Filter.cardType number t in Prose.article word <> Text.pack " " <> word
         Oracle.Filter.Plural -> Oracle.Filter.cardType number t
-      -- Only what it is known to be is written, but of a text wanted.
+      -- Only what it is known to be is written, unless a text wanted says it.
       known s k = case k of
         Still t -> Set.member (Filter.HasCardType t) (Scope.bearer s)
         _ -> False
       every = Grammar.embed Still (\k -> case k of Still t -> Just t; _ -> Nothing) (Grammar.spelled (fmap (\t -> (one t, t)) [CardType.Land, CardType.Planeswalker, CardType.Artifact, CardType.Enchantment, CardType.Creature]))
-   in every {Grammar.render = \s k -> Monad.guard (known s k || Maybe.isJust (Scope.wanted s)) *> Grammar.render every s k}
+   in every {Grammar.render = \s k -> filter (\(t, _) -> known s k || maybe False (Text.isInfixOf (Text.pack " still " <> t)) (Scope.wanted s)) (Grammar.render every s k)}
 
 -- | "It's still a land." after what a sentence says it becomes, as part of that
 -- (CR 205.1b): nothing where there is no such sentence.
