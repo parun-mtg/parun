@@ -445,7 +445,7 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
           )
       )
       "and a player whose turn it isn't may not"
-    Spec.assertBool s (Foldable.elem (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice S.alice)) (S.eventsOf rolledOnce)) "CR 901.9d the roll is a die roll"
+    Spec.assertBool s (Foldable.elem (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice S.alice Nothing)) (S.eventsOf rolledOnce)) "CR 901.9d the roll is a die roll"
     Spec.assertBool s (Foldable.notElem Action.Type.RollPlanarDie (Action.legalActions S.alice rolledOnce)) "CR 901.9 with no mana the second roll is not offered"
     Spec.assertBool s (Foldable.elem Action.Type.RollPlanarDie (Action.legalActions S.alice withForest)) "and with a Forest to pay {1} it is"
 

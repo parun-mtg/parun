@@ -5586,10 +5586,10 @@ countedActions = Set.fromList [PlayerAction.Clash, PlayerAction.Discover, Player
 -- | CR 603.2: the Parun.Types.PlayerAction an event records, and who did it --
 -- GameEvent.PlayerActed's own, and a GameEvent.CountedAct's, which carries a
 -- count beside the act.
-actOf :: GameEvent.GameEvent -> Maybe (PlayerActed.PlayerActed PlayerId.PlayerId)
+actOf :: GameEvent.GameEvent -> Maybe (PlayerActed.PlayerActed () PlayerId.PlayerId)
 actOf event = case event of
-  GameEvent.PlayerActed acted -> Just acted
-  GameEvent.CountedAct counted -> Just PlayerActed.MkPlayerActed {PlayerActed.action = CountedAct.action counted, PlayerActed.player = CountedAct.player counted}
+  GameEvent.PlayerActed acted -> Just acted {PlayerActed.causedBy = ()}
+  GameEvent.CountedAct counted -> Just PlayerActed.MkPlayerActed {PlayerActed.action = CountedAct.action counted, PlayerActed.player = CountedAct.player counted, PlayerActed.causedBy = ()}
   _ -> Nothing
 
 -- | CR 603.2: the Parun.Types.PermanentAction an event records, and which
@@ -5952,6 +5952,15 @@ pickWithin pickOne admitted =
 -- where the empty set is the only answer (CR 101.3, CR 609.3), and asked at
 -- one, where declining is a second answer, through chooseUpTo.
 --
+-- Exactly under `admits`: each ask offers only the candidates the earlier picks
+-- admit, the rest are taken unasked once they all fit together (CR 608.2d; no
+-- card has as many candidates as its count and two that clash), and the picks
+-- stop short of the count where none is left (CR 609.3). A bound under which
+-- an early pick could strand the count is kept out of card data by
+-- Parun.EffectLintSpec's "no chosen card states a total its pick cannot read".
+-- Proved by the scenarios "Celestial Judgment offers no second creature of a
+-- power already spared" and "Celestial Judgment spares one creature of each
+-- power".
 --
 -- UpTo under `admits` (the picks so far, and whether a candidate may join
 -- them: Parun.Types.ChosenCardFromAmong's total, onePer and differentIn,
@@ -5959,8 +5968,7 @@ pickWithin pickOne admitted =
 -- each offering only the candidates the earlier picks admit and each
 -- declinable, so no answer can break the bound and every set within it is
 -- reachable -- in any order, but that a pick weighing less than nothing (CR
--- 107.1b) comes before the one it makes room for. A count other than UpTo
--- reads none.
+-- 107.1b) comes before the one it makes room for.
 -- Proved by the scenarios "Michelangelo's Technique offers a second card only
 -- within the mana value left", "Sanar, Innovative First-Year offers no
 -- second card of a color already answered for" and "Rip, Spawn Hunter offers
@@ -5982,21 +5990,28 @@ pickCounted named chooser one_ several amount count admits candidates =
       upTo who ceiling_ available = do
         gs <- State.get
         chooseUpTo (flip Set.member) ceiling_ available (several (Decide.deciderFor who gs) who available ceiling_)
-      pick who n available
-        | n <= (0 :: Natural.Type.Natural) = pure []
-        | otherwise = do
-            picked <- one_ who available
-            case picked of
-              Nothing -> pure []
-              Just taken -> (taken :) <$> pick who (n - 1) (List.delete taken available)
+      fits = Maybe.fromMaybe (\_ _ -> True) admits
+      settled taken left offer = Natural.length offer <= left && Foldable.and (zipWith (\earlier -> fits (earlier <> taken)) (List.inits offer) offer)
+      pick who taken left available =
+        let offer = filter (fits taken) available
+         in if settled taken left offer
+              then pure offer
+              else
+                if left == (0 :: Natural.Type.Natural)
+                  then pure []
+                  else do
+                    picked <- one_ who offer
+                    case picked of
+                      Nothing -> pure []
+                      Just next -> (next :) <$> pick who (next : taken) (left - 1) (List.delete next offer)
    in case count of
         HowMany.Exactly q
           | not named -> pure (Nothing, [])
-          | Natural.length candidates <= amount q -> pure (Nothing, candidates)
-          | otherwise -> asking (\who -> pick who (amount q) candidates)
+          | settled [] (amount q) candidates -> pure (Nothing, candidates)
+          | otherwise -> asking (\who -> pick who [] (amount q) candidates)
         HowMany.UpTo q ->
           let ceiling_ = fmap amount q
-              offer = maybe candidates (\admitted -> filter (admitted []) candidates) admits
+              offer = filter (fits []) candidates
            in if Foldable.null offer || ceiling_ == Just 0
                 then pure (Nothing, [])
                 else asking $ \who -> case admits of

@@ -42,7 +42,6 @@ import qualified Parun.Types.LimitedAct as LimitedAct
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Player as Player
-import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
@@ -295,8 +294,9 @@ remove oid gs = case Game.lookupObject oid gs of
               Player.completedDungeonNames = maybe id Set.insert name (Player.completedDungeonNames p)
             }
         stripped = Game.deleteObject oid gs
-     in Event.recordEvent
-          (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.CompleteDungeon owner))
+     in Event.recordAct
+          PlayerAction.CompleteDungeon
+          owner
           stripped {GameState.players = Map.adjust completed owner (GameState.players stripped)}
 
 -- CR 701.49b: move the marker along one arrow out of the room it is on.

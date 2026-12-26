@@ -407,6 +407,8 @@ exist and on an entry the index misses.
 - [Mana paid through assist is the helper's expend](mana-paid-through-assist-is-the-helpers-expend.md)
 - [Whether players choose how many to draw before any draws](whether-players-choose-how-many-to-draw-before-any-draws.md)
 - [Whether "you draw two cards and each opponent draws a card" is one instruction](whether-you-draw-two-cards-and-each-opponent-draws-a-card-is-one-instruction.md)
+- [Whether two opponents having you draw is one instruction](whether-two-opponents-having-you-draw-is-one-instruction.md)
+- [Whether one opponent's draw for you uses up another opponent's](whether-one-opponents-draw-for-you-uses-up-another-opponents.md)
 - [Whether a milled card put into a library was milled](whether-a-milled-card-put-into-a-library-was-milled.md)
 - [Whether a milled card hidden in a library answers](whether-a-milled-card-hidden-in-a-library-answers.md)
 - [Whether Old Rutstein makes a token for each land Bruvac milled](whether-old-rutstein-makes-a-token-for-each-land-bruvac-milled.md)
@@ -418,3 +420,4 @@ exist and on an entry the index misses.
 - [A creature you had already goaded is still goaded this way](a-creature-you-had-already-goaded-is-still-goaded-this-way.md)
 - [Whether one source's damage to one recipient adds up over the turn](whether-one-sources-damage-to-one-recipient-adds-up-over-the-turn.md)
 - [Whether excess damage adds up over the turn](whether-excess-damage-adds-up-over-the-turn.md)
+- [Whether damage and the life it costs trigger one ability twice](whether-damage-and-the-life-it-costs-trigger-one-ability-twice.md)

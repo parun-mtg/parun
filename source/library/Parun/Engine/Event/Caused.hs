@@ -47,7 +47,6 @@ import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
-import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -183,7 +182,7 @@ selectedAtRandom :: GameState.GameState -> Set.Set PlayerId.PlayerId -> Game.Typ
 selectedAtRandom announced players =
   Foldable.for_ players $ \pid ->
     State.modify' $
-      Record.recordEventOver (Trigger.battlefieldCandidates announced) (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.SelectTargetAtRandom pid))
+      Record.recordEventOver (Trigger.battlefieldCandidates announced) (Record.actEvent announced PlayerAction.SelectTargetAtRandom pid)
         . Record.fileBoardAfter announced
 
 -- CR 701.9b: these cards, one instruction's or cost's of `pid`, were discarded
@@ -192,7 +191,7 @@ selectedAtRandom announced players =
 discardedBy :: (Foldable f) => CardSelection.CardSelection -> PlayerId.PlayerId -> f ObjectId.ObjectId -> Game.Type.Game ()
 discardedBy selection pid discarded =
   Monad.unless (selection == CardSelection.ByChoice || Foldable.null discarded) $
-    State.modify' (Record.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.DiscardAtRandom pid)))
+    State.modify' (Record.recordAct PlayerAction.DiscardAtRandom pid)
 
 -- CR 702.72c / 702.165a: the family of a keyword the source of stack object
 -- `oid` has whose expansion mints the triggered ability `oid` is -- a champion

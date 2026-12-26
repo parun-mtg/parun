@@ -57,6 +57,7 @@ import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.PlayerCostAction as PlayerCostAction
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayersActCost as PlayersActCost
@@ -270,9 +271,11 @@ component self named c =
               face = Face.bare name Nothing Nothing (Set.fromList colors) typeLine (Just (Power.MkPower (stat (VanillaCreatureToken.power token)))) (Just (Toughness.MkToughness (stat (VanillaCreatureToken.toughness token)))) Map.empty
           (one, _) <- Face.token (const []) Card.MkCard {Card.layout = Layout.Normal, Card.synthetic = False, Card.faces = pure face}
           [Text.pack "Have an opponent create " <> Prose.article one <> Text.pack " " <> one]
-        -- The codec admits only a player a slot names, and the one printing's
-        -- (Tresserhorn's Lord, Returned) is a target.
-        CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.DrawCards n) _ _) ->
+        -- The codec admits only a player a slot names: a target (Tresserhorn's
+        -- Lord, Returned), or the resolving controller, whom only an "unless"
+        -- names (Decoy Gambit).
+        CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.DrawCards n) players _) -> do
+          Monad.guard (players /= PlayerRef.InSlot Target.youSlot)
           fmap (Text.pack "Have target opponent draw " <>) (some (toInteger n) card (Filter.MkPhrase [] [card] []))
         CostComponent.AddMana t -> [Text.pack "Add " <> braced (manaType t)]
         CostComponent.GainControl f -> fmap (Text.pack "Gain control of " <>) (some 1 permanent =<< Filter.phrase f named)

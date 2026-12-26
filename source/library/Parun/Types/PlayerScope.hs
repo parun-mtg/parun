@@ -64,10 +64,8 @@ data PlayerScope
     -- the active players a "the active player" ability chooses one of (Siren's
     -- Call), the defending players, or a designation's holder.
     InRole PlayerRole.PlayerRole
-  | -- | CR 303.4b / 508.5 / 607.2d: the player the source names, nobody without a source.
+  | -- | CR 108.3 / 303.4b / 508.5 / 607.2d: the player the source names, nobody without a source.
     NamedBySource SourcePlayer.SourcePlayer
-  | -- | CR 108.3: the source's owner, nobody where the carrier has no source.
-    SourceOwner
   | -- | CR 508.1b / 508.5: the players who, in the window, attacked the perspective or a
     -- permanent of one of these kinds the perspective then defended.
     AttackedYou AttackedDuring.AttackedDuring (Set.Set AttackTargetKind.AttackTargetKind)

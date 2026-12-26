@@ -17,6 +17,7 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Coin as Coin
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Dice as Dice
+import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Throwing as Throwing
@@ -25,9 +26,9 @@ import qualified Parun.Types.CoinFace as CoinFace
 import qualified Parun.Types.CoinFlipped as CoinFlipped
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.OptionalDecision as OptionalDecision
-import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
@@ -141,10 +142,10 @@ flipSettled reflip flipper stated flips = do
 
 -- | CR 705.1: the one PlayerAction.FlipCoin of the coins these events record,
 -- all flipped at once by one player; Nothing where no coin was flipped.
-flipAct :: [GameEvent.GameEvent] -> Maybe GameEvent.GameEvent
-flipAct events = Maybe.listToMaybe $ do
+flipAct :: GameState.GameState -> [GameEvent.GameEvent] -> Maybe GameEvent.GameEvent
+flipAct gs events = Maybe.listToMaybe $ do
   GameEvent.CoinFlipped flipped <- events
-  pure (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.FlipCoin (CoinFlipped.flipper flipped)))
+  pure (Record.actEvent gs PlayerAction.FlipCoin (CoinFlipped.flipper flipped))
 
 -- | CR 705.2's call. The decider is read as the call is made, so CR 724.1's
 -- control is read then.

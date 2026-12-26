@@ -553,12 +553,12 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
   -- a codec that kept only the first branch, or that dropped the list entirely,
   -- would round-trip a one-element list unchanged and pass.
   -- CR 609.1's narrowing, which holds the condition it narrows.
-  Spec.it s "CausedBy round-trips its relation, its keyword, its kind, its filter and its condition" $
+  Spec.it s "CausedBy round-trips its relation, its toController, its keyword, its kind, its filter and its condition" $
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.CausedBy CausedBy.MkCausedBy {CausedBy.controller = PlayerRelation.Opponent, CausedBy.sourceKeyword = Just KeywordFamily.Champion, CausedBy.sourceKind = Just StackObjectKind.Spell, CausedBy.sourceFilter = Just (Filter.HasCardType CardType.Instant), CausedBy.condition = TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger (DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.And []))) DiscardWay.AnyDiscard Batching.EachOccurrence TriggerFrequency.EveryTime)})
-      " {\"type\":\"CausedBy\",\"value\":{\"controller\":\"Opponent\",\"sourceKeyword\":\"Champion\",\"sourceKind\":\"Spell\",\"sourceFilter\":{\"type\":\"HasCardType\",\"value\":\"Instant\"},\"condition\":{\"type\":\"Discards\",\"value\":{\"subject\":{\"type\":\"Discarder\",\"value\":{\"player\":\"You\",\"filter\":{\"type\":\"And\",\"value\":[]}}}}}}} "
+      (TriggerCondition.CausedBy CausedBy.MkCausedBy {CausedBy.controller = PlayerRelation.Opponent, CausedBy.toController = True, CausedBy.sourceKeyword = Just KeywordFamily.Champion, CausedBy.sourceKind = Just StackObjectKind.Spell, CausedBy.sourceFilter = Just (Filter.HasCardType CardType.Instant), CausedBy.condition = TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger (DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.And []))) DiscardWay.AnyDiscard Batching.EachOccurrence TriggerFrequency.EveryTime)})
+      " {\"type\":\"CausedBy\",\"value\":{\"controller\":\"Opponent\",\"toController\":true,\"sourceKeyword\":\"Champion\",\"sourceKind\":\"Spell\",\"sourceFilter\":{\"type\":\"HasCardType\",\"value\":\"Instant\"},\"condition\":{\"type\":\"Discards\",\"value\":{\"subject\":{\"type\":\"Discarder\",\"value\":{\"player\":\"You\",\"filter\":{\"type\":\"And\",\"value\":[]}}}}}}} "
   Spec.it s "AnyOf round-trips both of its branches" $
     CommonSpec.assertCodec
       s
@@ -718,12 +718,12 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Scry PlayerRelation.You) TriggerFrequency.EveryTime))
+      (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Scry PlayerRelation.You ()) TriggerFrequency.EveryTime))
       " {\"type\":\"PlayerActs\",\"value\":{\"action\":\"Scry\",\"player\":\"You\"}} "
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Firebend PlayerRelation.AnyPlayer) TriggerFrequency.EveryTime))
+      (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Firebend PlayerRelation.AnyPlayer ()) TriggerFrequency.EveryTime))
       " {\"type\":\"PlayerActs\",\"value\":{\"action\":\"Firebend\",\"player\":\"AnyPlayer\"}} "
   -- CR 305.1: Urianger Augurelt's "whenever you play a land from exile".
   Spec.it s "PlayerPlaysLand" $

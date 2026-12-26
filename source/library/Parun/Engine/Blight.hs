@@ -31,11 +31,9 @@ import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Game as Game.Type
-import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
-import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
@@ -157,5 +155,5 @@ blight plainKind pool cause resolving n = do
       -- provenances meet (the module haddock above): a blight paid as a cost and
       -- one an effect instructs are both a player blighting.
       Monad.when (Maybe.isNothing plainKind) $
-        State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Blight pid)))
+        State.modify' (Event.recordAct PlayerAction.Blight pid)
       pure (Just blighted)

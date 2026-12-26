@@ -474,7 +474,7 @@ codec resolve =
       <*> Fields.defaulted "thrownBeside" Seq.empty (Common.seq ThrownBeside.codec) (Scratch.thrownBeside . GameState.scratch)
       <*> Fields.defaulted "thrownFor" Nothing (Common.maybe Recipient.codec) (Scratch.thrownFor . GameState.scratch)
       <*> Fields.defaulted "rerolling" Set.empty (Common.set ObjectId.codec) (Scratch.rerolling . GameState.scratch)
-      <*> Fields.defaulted "pendingShuffles" Seq.empty (Common.seq PlayerId.codec) (Scratch.pendingShuffles . GameState.scratch)
+      <*> Fields.defaulted "pendingShuffles" Seq.empty (Common.seq (Common.tuple (Common.maybe Cause.codec) PlayerId.codec)) (Scratch.pendingShuffles . GameState.scratch)
       <*> Fields.defaulted "openSearches" Seq.empty (Common.seq OpenSearch.codec) (Scratch.openSearches . GameState.scratch)
       <*> Fields.defaulted "removing" Nothing (Common.maybe (Common.tuple ObjectId.codec Removal.codec)) (Scratch.removing . GameState.scratch)
       <*> Fields.defaulted "activating" [] (Common.list AbilityWasActivated.codec) (Scratch.activating . GameState.scratch)

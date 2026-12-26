@@ -578,7 +578,7 @@ sacrificedPermanent = SlotName.MkSlotName (Text.pack "thatSacrificedPermanent")
 -- CR 601.2h: the reserved slot naming what a cost sacrificed that isn't its
 -- text's "the sacrificed creature", sacrificedPermanent: what "sacrifice this"
 -- took, the Food a forage did (CR 701.61a), and what a part another effect's
--- cost lent did (Parun.Engine.Cost.payInOrder). Read only by
+-- cost lent did (Parun.Engine.Cost.payKeeping). Read only by
 -- Game.activationPaidFor. Not a target (CR 115.10a), and in the sweeps
 -- sacrificedPermanent is in. Nor a CR 609.7a referent:
 -- Parun.Engine.Resolve.Common.referentsOfBindings drops it.

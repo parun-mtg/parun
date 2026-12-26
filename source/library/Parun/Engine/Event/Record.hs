@@ -55,6 +55,8 @@ import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Player as Player
+import qualified Parun.Types.PlayerActed as PlayerActed
+import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
@@ -191,6 +193,16 @@ sampleControl = do
   Monad.unless (Foldable.null changes) . simultaneously $
     State.modify' (\g -> Foldable.foldl' (flip recordEvent) (maybe g (\x -> fileBoardBefore x g) (Snapshots.boardAtControlSample (GameState.snapshots gs))) changes)
   pure (not (Foldable.null changes))
+
+-- CR 603.2 / 609.1: that `pid` performed `action`, caused by the spell or ability
+-- whose effect `gs` is performing (Scratch.causing), if any. The one maker of a
+-- GameEvent.PlayerActed.
+actEvent :: GameState.GameState -> PlayerAction.PlayerAction -> PlayerId.PlayerId -> GameEvent.GameEvent
+actEvent gs action pid = GameEvent.PlayerActed PlayerActed.MkPlayerActed {PlayerActed.action = action, PlayerActed.player = pid, PlayerActed.causedBy = Scratch.causing (GameState.scratch gs)}
+
+-- `actEvent`, recorded as it happens.
+recordAct :: PlayerAction.PlayerAction -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
+recordAct action pid gs = recordEvent (actEvent gs action pid) gs
 
 -- `recordEvent`, filing `sample` as CR 603.10's board rather than sampling the
 -- state the entry is appended to: for an event the caller records after the

@@ -3,7 +3,6 @@
 -- Melding two cards onto the battlefield (CR 701.42).
 module Parun.Engine.Event.Meld where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
@@ -11,6 +10,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Engine.Event.Carry as Carry
+import qualified Parun.Engine.Event.Caused as Caused
 import qualified Parun.Engine.Event.Core as Core
 import qualified Parun.Engine.Event.Leave as Leave
 import qualified Parun.Engine.Event.Library as Library
@@ -188,7 +188,7 @@ meld settle controller victims resultCard tapState = do
           asOf <- State.get
           Record.simultaneously . Foldable.for_ melding $ \(oid, _) ->
             Core.changeZoneAttaching settle (Just asOf) Set.empty oid zone end Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
-          Monad.when shuffles (Library.shuffleForEntry owner)
+          Foldable.for_ shuffles (\cause -> Caused.causedBy cause (Library.shuffleForEntry owner))
           pure Nothing
         -- CR 101.2 / 614.17d: a "can't enter" effect (Bad Wolf Bay's chaos)
         -- names the permanent as it would exist, so nothing has happened and

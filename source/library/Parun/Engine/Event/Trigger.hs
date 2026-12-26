@@ -106,7 +106,6 @@ import qualified Parun.Types.Crewing as Crewing
 import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamagePrevented as DamagePrevented
-import qualified Parun.Types.DamageTrigger as DamageTrigger
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.DiscardSubject as DiscardSubject
@@ -195,7 +194,6 @@ import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.Transformed as Transformed
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerEntry as TriggerEntry
-import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
@@ -1426,7 +1424,7 @@ batchScoped matches condition = case condition of
   -- damager however many players it reached (Stensia's "one or more players"),
   -- and so is OneOrMore every time (Briarbridge Patrol's "one or more
   -- creatures").
-  TriggerCondition.DealsDamage watched -> Set.null (DamageTrigger.recipients watched) || DamageTrigger.frequency watched == TriggerFrequency.FirstTimeEachTurn || DamageTrigger.batching watched == Batching.OneOrMore
+  TriggerCondition.DealsDamage watched -> Match.damageBatched watched
   -- "Is dealt damage" is one occurrence per damaged permanent however many
   -- sources dealt it at once (Ripjaw Raptor's and Fungusaur's rulings), split
   -- by batchPartition, or one for the whole batch where wholeBatch says so
@@ -4467,7 +4465,7 @@ delayedPending grouped gs =
 interveningHolds :: GameState.GameState -> PendingTrigger.PendingTrigger -> Bool
 interveningHolds live pending =
   let (gs, oid, context) = triggerFrame live pending
-   in dealtAmount pending && case TriggeredAbility.intervening (PendingTrigger.ability pending) of
+   in case TriggeredAbility.intervening (PendingTrigger.ability pending) of
         Nothing -> True
         Just cond -> Condition.holds (Projection.viewWithLastKnownAnywhere gs) context gs oid cond
 
@@ -4527,51 +4525,6 @@ triggerFrame live pending =
         -- what a player its trigger event finds already gone controls or holds.
         (Slots.framedByRetargets gs bindings (Projection.framedByBindings gs bindings (Projection.sourceContextFor (TriggeredAbility.name (PendingTrigger.ability pending)) gs (Just (PendingTrigger.controller pending)) oid))) {Filter.boundAmounts = Condition.interveningAmounts bindings (TriggeredAbility.condition (PendingTrigger.ability pending)) oid gs, Filter.recallsDeparted = True}
       )
-
--- CR 603.2 / 120.1: a damage trigger's amount ("deals 4 or more damage",
--- "deals exactly 1 damage") is part of its trigger event, read off the event's
--- `thatMuch`, which batchBindings has summed over a CR 603.2c batch. Decided
--- beside the CR 603.4 check because the amount can only be read once the batch
--- is joined, and `interveningHolds` is the one gate every gatherer runs after
--- that; it is no intervening "if", so Stack's CR 608.2a re-check does not
--- repeat it.
--- data/scenarios/spinneret-and-spiderling-exiles-for-4-damage-not-3-and-grows-attacking-with-two-spiders.json
--- proves it, and
--- data/scenarios/innocent-bystander-investigates-for-3-damage-not-2-and-sums-two-blockers.json
--- the recipient's floor. An exact amount is each recipient's own (CR 603.2c):
--- data/scenarios/ghyrson-starn-answers-each-recipient-goblin-chainwhirler-deals-1.json.
--- Matoc, Lavamancer's is asked once of all of them (`perRecipient`). It prints
--- an "if", but one about damage already dealt, which CR 608.2a's re-check
--- would answer alike:
--- data/scenarios/matoc-lavamancer-exiles-once-for-each-source-dealing-exactly-2.json.
-dealtAmount :: PendingTrigger.PendingTrigger -> Bool
-dealtAmount pending =
-  admitsAmount
-    (Maybe.fromMaybe 0 (Binding.amountOf Binding.eventAmount (PendingTrigger.bindings pending)))
-    (dealtToEach (foldMap (fmap LoggedEvent.event . NonEmpty.toList) (PendingTrigger.firedBy pending)))
-    (TriggeredAbility.condition (PendingTrigger.ability pending))
-
--- The damage one source's simultaneous events dealt each recipient, one event
--- each: Replacement.oneEventPerRecipient has joined what landed on one, as
--- data/scenarios/matoc-lavamancer-counts-the-1-damage-redirected-to-a-creature-dealt-1.json
--- shows.
-dealtToEach :: [GameEvent.GameEvent] -> [Natural.Type.Natural]
-dealtToEach events = do
-  GameEvent.DamageDealt ev <- events
-  pure (DamageEvent.amount ev)
-
--- Whether a condition's trigger event may deal this much damage, given also
--- what it dealt each recipient: an AnyOf's where any disjunct's may, since an
--- amount binds only the disjunct printing it.
-admitsAmount :: Natural.Type.Natural -> [Natural.Type.Natural] -> TriggerCondition.TriggerCondition -> Bool
-admitsAmount dealt each cond = case cond of
-  TriggerCondition.DealsDamage watched ->
-    let admits n = Filter.compares (DamageTrigger.comparison watched) (toInteger n) (toInteger (DamageTrigger.amount watched))
-     in if DamageTrigger.perRecipient watched then Foldable.any admits each else admits dealt
-  TriggerCondition.IsDealtDamage watched -> dealt >= PermanentIsDealtDamage.atLeast watched
-  TriggerCondition.CausedBy narrowed -> admitsAmount dealt each (CausedBy.condition narrowed)
-  TriggerCondition.AnyOf conditions -> Foldable.any (admitsAmount dealt each) conditions
-  _ -> True
 
 -- CR 603.4's "when the trigger event occurs": the board `fileBoards` filed
 -- under the event's group (`gameAfter`). An ability no event fired (a reflexive
