@@ -405,8 +405,8 @@ pairFighters controller firsts seconds =
         then fmap (fmap (\(two, one) -> (one, two))) (pairEach seconds firsts)
         else pairEach firsts seconds
 
-modifyTarget :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-modifyTarget resolving source controller legal chosen modify@(ModifyTarget.MkModifyTarget _ _ ref _) = do
+modifyTarget :: Maybe GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
+modifyTarget began resolving source controller legal chosen modify@(ModifyTarget.MkModifyTarget _ _ ref _) = do
   -- The affected objects are enumerated once, by the same sweep every
   -- ObjectRef-taking opcode uses. Nothing to affect (an illegal slot per CR
   -- 608.2b, a set that matched nothing) arrives as the empty list.
@@ -415,13 +415,20 @@ modifyTarget resolving source controller legal chosen modify@(ModifyTarget.MkMod
   -- reason: CR 608.2d's choice is an ask, which the pure sweep cannot make.
   -- Mirkwood Trapper's "that player chooses an attacking creature. It gets
   -- +2/+0" is the reader.
-  affected <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
-  State.modify' (modified resolving source controller legal modify affected)
+  --
+  -- `began` is the board an earlier part of the same instruction began on
+  -- (Common.applyClauseStep), which the objects and the values are read off
+  -- (CR 611.2c, 608.2h); the objects' half is a regression fence, since no card
+  -- changes with one part what the other's reference asks.
+  board <- State.gets (\live -> maybe live (\was -> Common.boardAsOf resolving source was live) began)
+  affected <- Common.askingObjects (maybe Common.Present (const (Common.Possible (pure board) (\_ _ -> True))) began) Nothing resolving source controller legal chosen ref
+  State.modify' (modified board resolving source controller legal modify affected)
 
 -- modifyTarget over the objects its reference named, as a state function:
 -- Parun.Engine.Resolve.wouldDestroyOf asks it of a board nothing resolved on.
-modified :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card) -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
-modified resolving source controller legal (ModifyTarget.MkModifyTarget duration modification ref each) affected gs =
+-- `board` is the one its values are read off (CR 608.2h).
+modified :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card) -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
+modified board resolving source controller legal (ModifyTarget.MkModifyTarget duration modification ref each) affected gs =
   -- CR 611.2c's third sentence: an effect modifying no characteristic and no
   -- controller (CR 613.11's layer, a classification) keeps a described group
   -- live, so a creature matching only later is in it, and the effect is stored
@@ -463,14 +470,14 @@ modified resolving source controller legal (ModifyTarget.MkModifyTarget duration
             -- object stays as written. A REGRESSION FENCE: the Licid's attach
             -- re-timestamps the grant past the removal (CR 613.7e), so no
             -- board observes the qualified name.
-            let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+            let context = Slots.effectContext board resolving controller source legal (Slots.slotBindings resolving board)
                 asRead = case modification of
                   Modification.LoseNamedAbility name | targets == [source] -> Modification.LoseNamedAbility (Binding.nameAsRead (Slots.resolvingAbilityName resolving gs) name)
                   _ -> modification
-                freezeFor objs ctx = (objs, Projection.freezeQuantities (Slots.effectViewOf resolving source legal gs) gs resolving source ctx asRead)
+                freezeFor objs ctx = (objs, Projection.freezeQuantities (Slots.effectViewOf resolving source legal board) board resolving source ctx asRead)
                 frozenSets = case each of
                   Nothing -> [freezeFor targets context]
-                  Just slot -> fmap (\t -> freezeFor [t] (Slots.effectContextNaming slot t gs resolving controller source legal (Slots.slotBindings resolving gs))) targets
+                  Just slot -> fmap (\t -> freezeFor [t] (Slots.effectContextNaming slot t board resolving controller source legal (Slots.slotBindings resolving board))) targets
                 -- CR 113.11: a part adding a keyword is not created for an
                 -- object that can't have it now, and never comes back. The
                 -- scenario archetype-of-courage/cr-113-11-a-resolved-grant-is-not-created-and-stays-gone-after-the-archetype-leaves
@@ -495,7 +502,7 @@ modified resolving source controller legal (ModifyTarget.MkModifyTarget duration
                 -- exiled among them; their scenarios prove it.
                 storeSet g (objs, frozen) = case frozen of
                   Nothing -> g
-                  Just m -> Foldable.foldl' (store objs) g (fmap (Common.bakeAtGrant (Common.oneSeat legal resolving source controller gs) (Slots.objectRefObjects legal resolving controller source gs) . bakeActivator) (Common.expandGrant legal resolving controller source gs m))
+                  Just m -> Foldable.foldl' (store objs) g (fmap (Common.bakeAtGrant (Common.oneSeat legal resolving source controller board) (Slots.objectRefObjects legal resolving controller source board) . bakeActivator) (Common.expandGrant legal resolving controller source board m))
                 -- CR 109.5 / 602.1b: a reference to who may activate a granted
                 -- ability, written outside its quotes, is the grant's own text,
                 -- so its "you" is this resolution's controller (Martyrdom's

@@ -115,8 +115,9 @@ data Ability
     Section Section.Symbol [Ability]
   deriving (Eq, Ord, Show)
 
--- | What an ability comes to in card data: itself, or for a section those its
--- symbol makes of the ones it qualifies, if it can qualify them all.
+-- | What an ability comes to in card data: itself, two rules apart, or for a
+-- section those its symbol makes of the ones it qualifies, if it can qualify
+-- them all.
 spread :: Ability -> Maybe [Ability]
 spread a = case a of
   Replacing rs -> Just (fmap Entering rs)

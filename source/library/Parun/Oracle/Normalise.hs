@@ -85,7 +85,7 @@ nounReferences = referring []
 -- written "^".
 referring :: [Text.Text] -> Text.Text -> Text.Text
 referring names text =
-  let nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme", "class", "case", "saga", "siege", "spacecraft"]
+  let nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme", "class", "case", "saga", "siege", "spacecraft", "room"]
       written symbol needles t = Foldable.foldl' (\u needle -> replaceWord needle (Text.pack symbol) u) t needles
       unquoted = written "~" (nouns <> names)
       quoted = written "^" names . written "~" (Text.pack "this token" : Text.pack "this emblem" : nouns)

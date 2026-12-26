@@ -199,11 +199,11 @@
                   "value": [
                     {
                       "type": "HasSubtype",
-                      "value": "Wolf"
+                      "value": "Werewolf"
                     },
                     {
                       "type": "HasSubtype",
-                      "value": "Werewolf"
+                      "value": "Wolf"
                     }
                   ]
                 }

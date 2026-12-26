@@ -32,18 +32,18 @@
                   "type": "And",
                   "value": [
                     {
-                      "type": "HasCardType",
-                      "value": "Creature"
+                      "type": "Not",
+                      "value": {
+                        "type": "IsToken"
+                      }
                     },
                     {
                       "type": "HasColor",
                       "value": "Green"
                     },
                     {
-                      "type": "Not",
-                      "value": {
-                        "type": "IsToken"
-                      }
+                      "type": "HasCardType",
+                      "value": "Creature"
                     }
                   ]
                 }

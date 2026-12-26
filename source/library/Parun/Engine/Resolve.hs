@@ -383,13 +383,14 @@ resolveSpellWith runSubgame oid = do
                       -- CR 608.2c's printed order, and the lookup CR 608.2d's
                       -- either-or reads its SIBLING back out of.
                       indexedClauses = zip (fmap ClauseIndex.MkClauseIndex [0 ..]) (Foldable.toList (Mode.clauses mode))
-                      applyOne eff = do
+                      applyOne began eff = do
                         -- Re-read the live bindings for THIS effect: a prior
                         -- PlaySubgame may have bound its winner slot.
                         bindingsNow <- State.gets (liveBindings obj oid)
                         let chosenNow = Binding.targetsOf bindingsNow
                             legalNow = Map.mapWithKey legalSlot chosenNow
-                        Resolve.Effect.applyEffectWith
+                        Resolve.Effect.applyEffectAsOf
+                          began
                           runSubgame
                           oid
                           oid
@@ -915,7 +916,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                   -- CR 608.2c's printed order, and the lookup CR 608.2d's
                   -- either-or reads its SIBLING back out of.
                   indexedClauses = zip (fmap ClauseIndex.MkClauseIndex [0 ..]) (Foldable.toList (Mode.clauses mode))
-                  applyOne eff = do
+                  applyOne began eff = do
                     -- Re-read the LIVE bindings for THIS effect (CR 608.2c). Both
                     -- maps come from the SAME bindings: `legalNow` is `chosenNow`
                     -- with CR 608.2b's illegal recipients dropped, so re-reading one
@@ -923,7 +924,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                     bindingsNow <- State.gets (liveBindings obj stackId)
                     let chosenNow = Binding.targetsOf bindingsNow
                         legalNow = Map.mapWithKey legalSlot chosenNow
-                    Resolve.Effect.applyEffectWith runSubgame stackId srcId effectController (instanceView legalNow) (instanceView chosenNow) eff
+                    Resolve.Effect.applyEffectAsOf began runSubgame stackId srcId effectController (instanceView legalNow) (instanceView chosenNow) eff
                   -- CR 701.55d's per-player limb, the spell loop's twin: the
                   -- callback villainousPass drives, re-reading the live bindings
                   -- so a later chooser's limb runs against the board an earlier
@@ -1243,16 +1244,25 @@ wouldDestroyOf gs oid = case (Game.lookupObject oid gs, Projection.spellFaceOf o
               let legalHere = Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode) (named board)
                   gated = Foldable.all (Condition.holds (Projection.viewWithLastKnownAnywhere board) (Slots.effectContext board oid controller oid legalHere (Slots.slotBindings oid board)) board oid) (Clause.condition clause)
                in if unconditional clause && gated
-                    then Foldable.foldl' (instruction mi mode) (board, doomed) (Clause.effects clause)
+                    then fst (Foldable.foldl' (instruction mi mode) ((board, doomed), Nothing) (Clause.effects clause))
                     else (board, doomed)
-            instruction mi mode (board, doomed) effect =
+            -- `previous` is the change before this one, by the board it began
+            -- on, for a joined one's values (Common.applyClauseStep). A
+            -- regression fence: no card pumps by what the pump itself changes
+            -- and then destroys what that names.
+            instruction mi mode ((board, doomed), previous) effect =
               let legalHere = Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode) (named board)
                   objects ref = if Slots.namesWithoutChoice ref then Slots.objectRefObjects legalHere oid controller oid board ref else []
-               in case Slots.foreseen effect of
+                  change = Common.changeOf effect
+                  began = case previous of
+                    Just (before, was) | Maybe.isJust change && change == before -> was
+                    _ -> board
+                  next = case Slots.foreseen effect of
                     Nothing -> (board, doomed)
                     Just (Foreseen.Destroys ref) -> (board, doomed <> Event.doomedAmong board board (filter (\x -> Set.member x (GameState.battlefield board)) (objects ref)))
-                    Just (Foreseen.Modifies modify) -> (Arms.Damage.modified oid oid controller legalHere modify (objects (ModifyTarget.ref modify)) board, doomed)
+                    Just (Foreseen.Modifies modify) -> (Arms.Damage.modified began oid oid controller legalHere modify (objects (ModifyTarget.ref modify)) board, doomed)
                     Just (Foreseen.Names bind) -> (Common.objectsBound oid (Just (BindObjects.slot bind)) (objects (BindObjects.objects bind)) board, doomed)
+               in (next, Just (change, began))
          in ListUtils.nubOrd . snd $ Foldable.foldl' carriedOut (gs, []) (Foldable.concatMap (\m -> fmap ((,) m) (Foldable.toList (Mode.clauses (snd m)))) (Slots.modesOf oid gs))
   _ -> []
 

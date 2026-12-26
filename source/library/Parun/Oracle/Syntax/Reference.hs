@@ -295,7 +295,8 @@ pooled pool implied =
 other :: Grammar [Noun.Conjunct] -> Grammar [Noun.Conjunct]
 other g =
   let others s =
-        let bound = filter (\slot -> Foldable.notElem slot [Target.selfSlot, Trigger.castSpell]) (Scope.antecedent s)
+        let -- No permanent is one of a library's cards.
+            bound = filter (\slot -> Foldable.notElem slot [Target.selfSlot, Trigger.castSpell] && Just slot /= fmap Scope.cards (Scope.pile s)) (Scope.antecedent s)
             -- What the source has become is another object (CR 400.7).
             unmoved = Foldable.notElem Target.selfSlot (Scope.antecedent s) || Foldable.null bound
             -- An Aura's "other creatures" are other than the one it enchants.
@@ -411,21 +412,28 @@ targetCard relation number =
 
 -- | A target card in such graveyards, with the words saying where.
 targetCardFrom :: PlayerRelation.PlayerRelation -> Maybe Together.Together -> String -> Oracle.Filter.Number -> Grammar SlotName.SlotName
-targetCardFrom relation together place number =
+targetCardFrom relation = targetCardIn (Pool.CardsInGraveyard (ZoneScope.Scoped (PlayerScope.Related relation)))
+
+-- | A target card of the pool given, likewise.
+targetCardIn :: Pool.Pool -> Maybe Together.Together -> String -> Oracle.Filter.Number -> Grammar SlotName.SlotName
+targetCardIn pool together place number =
   let phrase = Noun.phrase Noun.Card number
       grouped t = if TargetSlot.together t == together then Just t {TargetSlot.together = Nothing} else Nothing
-      described g = Grammar.after (Grammar.partials [pooled (Pool.CardsInGraveyard (ZoneScope.Scoped (PlayerScope.Related relation))) []] g) place
+      described g = Grammar.after (Grammar.partials [pooled pool []] g) place
    in naming number . announced . Grammar.embed (\t -> t {TargetSlot.together = together}) grouped $ counted number (described phrase) (described (other phrase))
 
 -- | A target player (CR 115.1).
 targetPlayer :: Grammar SlotName.SlotName
 targetPlayer =
   let opponent = Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent)
+      perhaps slot = slot {TargetSlot.count = SlotCount.Printed TargetCount.MkTargetCount {TargetCount.least = 0, TargetCount.most = Just 1}}
    in noting (\slot s -> s {Scope.person = Just slot}) $
         announced
           ( Grammar.choice
               [ Grammar.exactly "target player" (TargetSlot.required Pool.Players Nothing),
-                Grammar.exactly "target opponent" (TargetSlot.required Pool.Players (Just opponent))
+                Grammar.exactly "target opponent" (TargetSlot.required Pool.Players (Just opponent)),
+                Grammar.exactly "up to one target player" (perhaps (TargetSlot.required Pool.Players Nothing)),
+                Grammar.exactly "up to one target opponent" (perhaps (TargetSlot.required Pool.Players (Just opponent)))
               ]
           )
 
@@ -720,6 +728,10 @@ holder =
         (\p -> case p of PlayerRef.HolderOfBound role Hop.Itself slot -> Just (slot, role); _ -> Nothing)
         (Grammar.both (Grammar.after whose " ") roles)
 
+-- | "Its controller's".
+possessor :: Grammar PlayerRef.PlayerRef
+possessor = possessed holder
+
 -- | "That player", known only as who held an object.
 whomever :: Grammar PlayerRef.PlayerRef
 whomever =
@@ -770,19 +782,21 @@ defender =
       Grammar.render = \s slot -> Monad.guard (Scope.defending s == Just slot) *> [(Text.pack "defending player", s {Scope.person = Just slot})]
     }
 
--- | "That creature", whichever of two events befell.
+-- | "That creature", whichever of two events befell, or "the blocking creature",
+-- the one that blocked.
 jointly :: Grammar ObjectRef.ObjectRef
 jointly =
   let ref s = case fmap ObjectRef.InSlot (Scope.joint s) of
         a : b : rest -> [ObjectRef.AllOf (a :| (b : rest))]
         one -> one
+      called s = Text.pack "that creature" : (Monad.guard (Scope.joint s == [Trigger.thatBlocker]) *> [Text.pack "the blocking creature"])
    in Grammar.MkGrammar
-        { Grammar.opens = Grammar.starting ["that creature"],
+        { Grammar.opens = Grammar.starting ["that creature", "the blocking creature"],
           Grammar.parse = \s t -> do
             r <- Attempt.each (ref s)
-            ((), after, rest) <- Grammar.parse (Grammar.word "that creature") s t
-            pure (r, after, rest),
-          Grammar.render = \s r -> Monad.guard (Foldable.elem r (ref s)) *> [(Text.pack "that creature", s)]
+            rest <- foldMap (\literal -> Attempt.strip literal t) (called s)
+            pure (r, s, rest),
+          Grammar.render = \s r -> Monad.guard (Foldable.elem r (ref s)) *> fmap (\literal -> (literal, s)) (called s)
         }
 
 -- | "Target player's".

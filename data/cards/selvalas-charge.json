@@ -38,7 +38,7 @@
                           }
                         }
                       },
-                      "slot": "revealed"
+                      "slot": "shown"
                     }
                   },
                   {
@@ -85,7 +85,7 @@
                           },
                           "scope": {
                             "type": "OverBound",
-                            "value": "revealed"
+                            "value": "shown"
                           }
                         }
                       }
