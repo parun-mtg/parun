@@ -1,0 +1,92 @@
+{-# LANGUAGE Safe #-}
+
+-- What triggers once something is done as an ability resolves (CR 603.12).
+module Parun.Oracle.Syntax.Prompting where
+
+import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
+import qualified Data.List as List
+import qualified Data.Maybe as Maybe
+import qualified Parun.Oracle.Reflexive as Reflexive
+import qualified Parun.Oracle.Syntax.Condition as Condition
+import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Move as Move
+import qualified Parun.Oracle.Syntax.Payment as Payment
+import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Sentence as Sentence
+import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.Aggregation as Aggregation
+import qualified Parun.Types.BoundReading as BoundReading
+import qualified Parun.Types.Card as Card
+import qualified Parun.Types.Clause as Clause
+import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Modal as Modal
+import qualified Parun.Types.MoveToZone as MoveToZone
+import qualified Parun.Types.Optionality as Optionality
+import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Scope as Scope.Type
+
+type Ability = GrantedAbility.GrantedAbility Card.Card
+
+type Effect = Effect.Effect Card.Card Ability
+
+type Grammar = Grammar.Grammar Scope.Scope
+
+-- | ". When you do, ...", whose words are a reflexive ability's (CR 603.12), of
+-- the payload given.
+whenDone :: Grammar (Modal.Modal Card.Card Ability) -> Grammar Effect
+whenDone modal = Grammar.embed Reflexive.arm Reflexive.payload (Grammar.before ". when you do, " (separately modal))
+
+-- | A payment that creates the ability.
+reflexive :: Grammar (Modal.Modal Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+reflexive = Payment.whenPaid . Grammar.only . whenDone
+
+-- | What must be done rather than may, which the ability asks of itself whether
+-- it was. Tokens created instead of others would each be one it was done for,
+-- and so would counters (Craig Boone, Novac Guard's ruling).
+prompted :: Grammar [Effect] -> Grammar (Modal.Modal Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+prompted sentence modal =
+  let counted e = case e of
+        Effect.PutCounters _ -> True
+        _ -> False
+      creates e = case e of
+        Effect.Create _ -> True
+        Effect.CreateCopy _ -> True
+        _ -> False
+   in Grammar.mentioning ". when you do, " $
+        Grammar.partial
+          (\(es, a) -> Monad.guard (not (Foldable.any (\e -> creates e || counted e || Sentence.isLater e || Sentence.enters e) es)) *> Just (Sentence.clause Optionality.Mandatory Nothing (es <> [a])))
+          ( \c -> do
+              Monad.guard (c == Sentence.clause Optionality.Mandatory Nothing (Sentence.effects c))
+              (es, a) <- List.unsnoc (Sentence.effects c)
+              Monad.guard (not (Foldable.null es) && not (Foldable.any creates es)) *> Just (es, a)
+          )
+          (Grammar.both sentence (whenDone modal))
+
+-- | "You may exile ~. When you do, ...", asked of whether it was exiled.
+vanished :: Grammar (Modal.Modal Card.Card Ability) -> Grammar [Clause.Clause Card.Card Ability]
+vanished modal =
+  let -- The card the source became, which its name is once it has left.
+      became = Grammar.admitting (\st _ -> Scope.departed st == Just Target.selfSlot) (Grammar.exactly Reference.self Target.becameSlot)
+      did = Condition.least 1 (Quantity.Count (Count.Type.MkCount (Scope.Type.OverBound BoundReading.AsBound Move.goneSlot) (Filter.And []) Aggregation.Members))
+   in Grammar.mentioning ". when you do, " $
+        Grammar.embed
+          (\(r, a) -> [Sentence.clause Sentence.may Nothing (Move.departing r), (Sentence.clause Optionality.Mandatory Nothing [a]) {Clause.condition = Just did}])
+          (\cs -> case fmap Sentence.effects cs of [[Effect.MoveToZone m], [a]] -> Just (MoveToZone.ref m, a); _ -> Nothing)
+          (Grammar.both (Grammar.before "you may exile " (Reference.inSlot (Grammar.choice [became, Reference.pronoun "it", Grammar.admitting (\st _ -> Maybe.isNothing (Scope.departed st)) Reference.source]))) (whenDone modal))
+
+-- | Another ability's words, whose target slots are its own.
+separately :: Grammar a -> Grammar a
+separately whole =
+  let kept s after = after {Scope.slots = Scope.slots s}
+      -- What was paid is known by the time it triggers.
+      g = Reference.supposing (\s -> s {Scope.known = if Scope.known s == Scope.Paid then Scope.Announced else Scope.known s}) whole
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, kept s after, rest)) (Grammar.parse g s t),
+          Grammar.render = \s a -> fmap (fmap (kept s)) (Grammar.render g s a)
+        }
