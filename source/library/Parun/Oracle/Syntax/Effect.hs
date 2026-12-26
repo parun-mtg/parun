@@ -1810,7 +1810,7 @@ units place =
         [(c, b), (d, a)] | Condition.opposes c d -> Just (a, (c, b))
         _ -> Nothing
       -- "Discard a card. If you do, draw a card" (CR 118.12).
-      done = (two (Grammar.admitting (const (not . Foldable.any later . effects)) told) following) {Grammar.render = \s cs -> Monad.guard (Foldable.any (Maybe.isJust . Clause.ifTaken) (drop 1 cs)) *> Grammar.render (two told following) s cs}
+      done = (two (Grammar.admitting (const (not . Foldable.any (\e -> later e || enters e) . effects)) told) following) {Grammar.render = \s cs -> Monad.guard (Foldable.any (Maybe.isJust . Clause.ifTaken) (drop 1 cs)) *> Grammar.render (two told following) s cs}
       -- What is only to be done later has not been done.
       later e = case e of
         Effect.ArmDelayedTrigger _ -> True

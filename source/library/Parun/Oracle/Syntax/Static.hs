@@ -607,6 +607,14 @@ capped =
 chained :: Grammar [Modification] -> Grammar Statics
 chained quotation =
   let one = Grammar.both (part quotation Oracle.Filter.Singular) (Grammar.before " as long as " Condition.condition)
+      -- "Has lifelink if you control a Cleric, deathtouch if you control a Rogue".
+      had = Scope.rarely (Grammar.both (unsaid (Text.pack "has ") (part quotation Oracle.Filter.Singular)) (Grammar.before " if " Condition.condition))
+      unsaid verb g =
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.anything,
+            Grammar.parse = \s t -> Grammar.parse g s (verb <> t),
+            Grammar.render = \s a -> Foldable.concatMap (\(w, after) -> foldMap (\rest -> [(rest, after)]) (Text.stripPrefix verb w)) (Grammar.render g s a)
+          }
       make (who, tiers) = do
         Monad.guard (Foldable.length tiers > 1)
         as <- traverse (\(said, gate) -> traverse (either Just (const Nothing)) said >>= NonEmpty.nonEmpty >>= Just . while who (Just gate)) tiers
@@ -616,7 +624,7 @@ chained quotation =
         who <- fmap StaticAbility.affected (Maybe.listToMaybe (changes s))
         tiers <- traverse (\a -> fmap ((,) (fmap Left (Foldable.toList (StaticAbility.modifications a)))) (StaticAbility.condition a)) (changes s)
         Just (who, tiers)
-   in Grammar.partial make (\s -> Monad.mfilter ((== Just s) . make) (match s)) (Grammar.both (Grammar.after (subject Oracle.Filter.Singular) " ") (Grammar.listed "and" one))
+   in Grammar.partial make (\s -> Monad.mfilter ((== Just s) . make) (match s)) (Grammar.both (Grammar.after (subject Oracle.Filter.Singular) " ") (Grammar.choice [Grammar.listed "and" one, Grammar.mentioning " if " (Grammar.before "has " (Grammar.listed "and" had))]))
 
 -- | "Each land gets +2/+2 as long as it's a creature."
 animated :: Grammar [Modification] -> Grammar Statics
