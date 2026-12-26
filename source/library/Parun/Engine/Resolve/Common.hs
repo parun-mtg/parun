@@ -1433,8 +1433,11 @@ hostsNamed resolving source controller legal entry live board hosts =
         Just (EntryHost.Chosen _ _ filter_) -> among (fmap Recipient.ToObject (Slots.matchingFromAmong legal resolving controller source board filter_ (Maybe.mapMaybe Recipient.objectOf hosts)))
         Just (EntryHost.Specified slot) ->
           let objects = filter (not . Count.lostToHiddenZone live) (Maybe.fromMaybe [] (boundMembers legal resolving slot live))
-              players = filter (Maybe.isJust . Recipient.playerOf) (Slots.legalMany slot legal)
-           in among (fmap Recipient.ToObject objects <> players)
+           in among (fmap Recipient.ToObject objects <> playersIn slot legal)
+
+-- | CR 303.4i / 608.2b: the players a slot names, those still legal, as hosts.
+playersIn :: SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Recipient.Recipient]
+playersIn slot legal = filter (Maybe.isJust . Recipient.playerOf) (Slots.legalMany slot legal)
 
 -- The objects an ObjectRef names, for every opcode whose ref may be a CR 608.2d
 -- question: the asking arms are answered here in the Game monad, and every other

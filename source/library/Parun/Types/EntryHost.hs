@@ -11,7 +11,7 @@ import qualified Parun.Types.SlotName as SlotName
 -- | What the effect putting an Aura onto the battlefield says it enters
 -- attached to (CR 303.4f, 303.4i).
 data EntryHost
-  = -- | CR 303.4i: the object the slot names (Preston Garvey, Minuteman).
+  = -- | CR 303.4i: the object or player the slot names (Preston Garvey, Minuteman).
     Specified SlotName.SlotName
   | -- | CR 303.4f: a host among those this matches as well as the Aura's
     -- enchant ability, picked at random (Infectious Rage) or by the player

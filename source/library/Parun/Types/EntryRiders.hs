@@ -210,7 +210,7 @@ import qualified Parun.Types.TapState as TapState
 --
 --
 -- `attachedTo` is CR 303.4i's and CR 301.5e's "an effect attempts to put an Aura
--- onto the battlefield attached to" -- the object the EFFECT names as the
+-- onto the battlefield attached to" -- the object or player the EFFECT names as the
 -- entering permanent's host, where CR 303.4f would otherwise have the controller
 -- choose one. Preston Garvey, Minuteman's "create a green Aura enchantment token
 -- named Settlement attached to up to one target land you control" is one

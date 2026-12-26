@@ -4070,7 +4070,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 303.4i's rider names what the entering permanent arrives attached to, and
   -- Parun.Engine.Resolve reads each arm on ONE opcode: the Create arm hands the
   -- host EntryHost.Specified names to Event.createTokens, and the MoveToZone arm
-  -- narrows CR 303.4f's choice by EntryHost.Chosen's filter or to the objects
+  -- narrows CR 303.4f's choice by EntryHost.Chosen's filter or to the hosts
   -- EntryHost.Specified names (moveOne), and the CreateCopy arm reads
   -- EntryHost.Specified as Create's does and draws a reference original's host
   -- at random by EntryHost.Chosen's filter. So a Chosen on a Create, either on a
