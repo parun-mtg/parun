@@ -113,6 +113,9 @@ data Scope = MkScope
     -- | The keywords the source has whose cost its other words ask about by their
     -- name alone (CR 607.2i): multikicker and teamwork.
     offers :: Set.Set Keyword.Keyword,
+    -- | What an optional additional cost, once paid, leaves bound for "~'s
+    -- additional cost was paid" to ask of (CR 607.2i).
+    extra :: Maybe SlotName.SlotName,
     -- | What the one permanent sacrificed to pay the cost may be called: "the
     -- sacrificed creature". None where the cost sacrifices none, or several.
     victim :: [Text.Text],
@@ -138,4 +141,4 @@ data Scope = MkScope
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, trailing = False, spoken = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, offers = Set.empty, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing}
+empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, trailing = False, spoken = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, offers = Set.empty, extra = Nothing, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing}

@@ -331,7 +331,7 @@ natural q = case tagOf q of
   Just "AgainstSlot" -> maybe False natural (fields q >>= lookup "value" >>= fields >>= lookup "quantity")
   -- The least of several is the greatest of their negations.
   Just "Count" -> not (List.isInfixOf "Negate" (written q))
-  Just t -> Foldable.elem t ["TimesPaid", "InSlot", "HasPlayerDesignation", "IsMonarch", "LifeChanged", "AttackersDeclaredThisTurn", "CardsDrawn", "CrimesCommittedThisTurn", "HasDesignation", "HasDaytime", "PartySize", "DungeonsCompleted", "ObjectCounters", "ManaSpent", "WasBound", "TributeWasPaid", "Speed", "SpellsCastUsingThisTurn"]
+  Just t -> Foldable.elem t ["TimesPaid", "InSlot", "HasPlayerDesignation", "IsMonarch", "LifeChanged", "AttackersDeclaredThisTurn", "CardsDrawn", "CrimesCommittedThisTurn", "HasDesignation", "HasDaytime", "PartySize", "DungeonsCompleted", "ObjectCounters", "ManaSpent", "WasBound", "TributeWasPaid", "Speed", "SpellsCastUsingThisTurn", "WasAttacking", "WasToken"]
   Nothing -> False
 
 -- | A rule or change on the source, or on what it is attached to, while that is

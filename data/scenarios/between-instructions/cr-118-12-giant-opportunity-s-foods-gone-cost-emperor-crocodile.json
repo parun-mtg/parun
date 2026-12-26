@@ -103,9 +103,8 @@
     },
     {
       "do": {
-        "Answer": {
-          "prompt": "ChooseClause",
-          "with": 0
+        "ChooseToPay": {
+          "decision": "Pays"
         }
       },
       "player": "alice",

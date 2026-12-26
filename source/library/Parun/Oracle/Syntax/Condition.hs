@@ -8,6 +8,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Extra.Integer as Integer
@@ -482,6 +483,40 @@ buried = least 1 (Quantity.Count (Count.members Zone.Graveyard Reference.you Fil
 maxSpeed :: Condition.Condition
 maxSpeed = least 4 (Quantity.Speed Reference.you)
 
+-- | What the object named last is on the battlefield, or was as it last existed
+-- (CR 608.2h): "it's a Spider", "it was an artifact", "you
+-- controlled that permanent".
+ofNamed :: Grammar Condition.Condition
+ofNamed =
+  let -- What only a record of the object has.
+      records = [(Filter.IsToken, Quantity.WasToken), (Filter.IsAttacking Nothing, Quantity.WasAttacking Nothing)]
+      then_ slot f = least 1 (maybe (Quantity.Count (Count.Type.MkCount (Scope.OverBound BoundReading.AsBound slot) f Aggregation.Members)) (Quantity.AgainstSlot . AgainstSlot.MkAgainstSlot slot) (lookup f records))
+      past c = case c of
+        Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Scope.OverBound _ slot <- Count.Type.scope n -> Just (slot, Count.Type.filter n)
+        Condition.Compares (Compares.MkCompares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot q)) _ _) -> fmap (\(f, _) -> (slot, f)) (Foldable.find ((== q) . snd) records)
+        _ -> Nothing
+      now slot f = least 1 (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Filter.And (Filter.IsBound slot : Noun.conjuncts f))))
+      present c = case c of
+        Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Filter.And (Filter.IsBound slot : fs@(_ : _)) <- Count.Type.filter n -> Just (slot, Noun.conjunction fs)
+        _ -> Nothing
+      standing_ = Grammar.choice [described "" (Reference.pronoun "it's "), described " is " Reference.that]
+      -- No spell is on the battlefield, so one is asked of as it is or was.
+      aSpell s = Foldable.elem (Text.pack "spell") (Syntax.Scope.called s)
+      another = Grammar.admitting (\s slot -> slot /= Target.selfSlot && Maybe.isNothing (Syntax.Scope.pile s))
+      kind = Grammar.choice (fmap single [Noun.Permanent, Noun.Spell])
+      single k = Grammar.admitting (const (\f -> f /= Filter.And [] && not (Foldable.any (\g -> case g of Filter.Not Filter.IsSource -> True; Filter.Not (Filter.IsBound _) -> True; _ -> False) (Noun.conjuncts f)))) (Cost.single k)
+      quality = Grammar.choice [Noun.adjective, kind]
+      yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+      controlled :: Grammar SlotName.SlotName -> Grammar (SlotName.SlotName, Noun.Conjunct)
+      controlled = Grammar.partial (\slot -> Just (slot, yours)) (\(slot, f) -> Monad.guard (f == yours) *> Just slot)
+      those = Reference.lastKnown $ Grammar.choice [Reference.pronoun "it", Reference.thatCalled (const (fmap Text.pack ["permanent", "creature", "artifact", "land", "enchantment"]))]
+      described verb subject = Grammar.both (another (Grammar.after subject verb)) quality
+   in Grammar.choice
+        [ Grammar.embed (uncurry now) present (Grammar.admitting (\s _ -> not (aSpell s)) standing_),
+          Grammar.embed (uncurry then_) past (Grammar.choice [described " was " (Reference.lastKnown (Reference.pronoun "it")), controlled (Grammar.before "you controlled " (another those))]),
+          (Grammar.embed (uncurry then_) past standing_) {Grammar.parse = \s t -> Monad.guard (aSpell s || Syntax.Scope.lax s) *> Grammar.parse (Grammar.embed (uncurry then_) past standing_) s t}
+        ]
+
 -- | The counters on the source or the object named last (CR 122.1): "it has a
 -- +1/+1 counter on it", "there are no depletion counters on ~", "it had counters
 -- on it".
@@ -543,9 +578,9 @@ paid =
       -- CR 207.2c's adamant, and "if {R} was spent to cast it".
       colored = Grammar.spelled ((Text.pack "colorless", ManaType.Colorless) : fmap (\c -> (Oracle.Filter.color c, ManaType.Colored c)) [minBound .. maxBound])
       symbol = Grammar.spelled ((Text.pack "{C}", ManaType.Colorless) : fmap (Bifunctor.bimap Text.pack ManaType.Colored) [("{W}", Color.White), ("{U}", Color.Blue), ("{B}", Color.Black), ("{R}", Color.Red), ("{G}", Color.Green)])
-      -- "{W}{W}" is two of it.
+      -- "{W}{W}" is two of it. Three are said to be "at least three white mana".
       symbols :: Grammar (ManaType.ManaType, Integer)
-      symbols = Grammar.partial (\ks -> case ks of k : _ | Foldable.all (== k) ks -> Just (k, List.genericLength ks); _ -> Nothing) (\(k, n) -> Just (List.genericReplicate n k)) (Grammar.separated (Grammar.word "") symbol)
+      symbols = Grammar.partial (\ks -> case ks of k : _ | Foldable.all (== k) ks, Foldable.length ks < 3 -> Just (k, List.genericLength ks); _ -> Nothing) (\(k, n) -> Monad.guard (n < 3) *> Just (List.genericReplicate n k)) (Grammar.separated (Grammar.word "") symbol)
       written kind = if kind == ManaType.Colorless then ColorWording.Unwritten else ColorWording.Written
       adamant =
         Grammar.embed
@@ -578,6 +613,9 @@ paid =
       announced =
         Grammar.admitting (\s _ -> Syntax.Scope.announced s) $
           reached (Quantity.InSlot Target.xSlot) (Grammar.before "X is " (Grammar.after Grammar.digits " or more"))
+      extra =
+        let asking s = Grammar.choice (foldMap (\slot -> [asked (least 1 (Quantity.WasBound slot)) (Grammar.choice [Grammar.word (Reference.self <> "'s additional cost was paid"), Grammar.partial (\who -> Monad.guard (who == Target.selfSlot) *> Just ()) (const (Just Target.selfSlot)) (Grammar.after (Reference.pronoun "its") " additional cost was paid")])]) (Syntax.Scope.extra s))
+         in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (asking s) s t, Grammar.render = \s c -> Grammar.render (asking s) s c}
       kicked = times (KeywordDesignator.Printed KeywordFamily.Kicker)
       gifted = times (KeywordDesignator.Printed KeywordFamily.Gift)
    in Grammar.choice
@@ -589,6 +627,7 @@ paid =
           was " was bargained" (least 1 (times (KeywordDesignator.OfKeyword Keyword.Bargain))),
           teamwork,
           Grammar.exactly "evidence was collected" (least 1 evidence),
+          extra,
           Grammar.exactly "tribute wasn't paid" (compares Quantity.TributeWasPaid Comparison.AtMost 0),
           adamant,
           spentSymbol,
@@ -696,6 +735,8 @@ neverNegative q = case q of
   Quantity.PartySize _ -> True
   Quantity.Recorded _ _ -> True
   Quantity.WasBound _ -> True
+  Quantity.WasAttacking _ -> True
+  Quantity.WasToken -> True
   Quantity.ObjectCounters _ -> True
   Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot _ n) -> neverNegative n
   _ -> False
@@ -725,6 +766,8 @@ fixed q = case q of
   Quantity.PhasesBegunThisTurn _ -> True
   Quantity.TimesHappened _ -> True
   Quantity.EnteredThisTurn -> True
+  Quantity.WasAttacking _ -> True
+  Quantity.WasToken -> True
   Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot _ n) -> fixed n
   Quantity.Count n -> case Count.Type.scope n of
     Scope.InHistory (EventShape.SpellCast _) -> True
@@ -739,6 +782,7 @@ ofSpell c = case c of
   Condition.Compares (Compares.MkCompares q _ _) -> case q of
     Quantity.TimesPaid designator -> designator /= KeywordDesignator.Printed KeywordFamily.Gift
     Quantity.ManaSpent _ -> True
+    Quantity.WasBound _ -> True
     Quantity.Count n | Scope.InZone z <- Count.Type.scope n -> InZone.zone z == Zone.Stack
     _ -> False
   _ -> False

@@ -233,7 +233,7 @@ triggered payload =
       -- An X in the source's mana cost is no triggered ability's.
       unannounced = Reference.noting (\_ s -> s {Scope.announced = False}) Trigger.condition
       -- "If [condition]" after the event (CR 603.4).
-      intervening = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "if " (Grammar.after (Grammar.choice [Condition.resolving, Grammar.exactly (Reference.self <> " is in your graveyard") Condition.buried]) ", "))]
+      intervening = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "if " (Grammar.after (Grammar.choice [Condition.resolving, Condition.ofNamed, Grammar.exactly (Reference.self <> " is in your graveyard") Condition.buried]) ", "))]
       whole = Grammar.embed make match (Grammar.both (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking unannounced) ", ") intervening) payload) limited)
       -- "Whenever you cast a spell during your turn": the event's own turn where
       -- it has one, and else asked beside it.

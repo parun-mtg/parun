@@ -457,12 +457,12 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertBool s (not (Oracle.says gated spark (Text.pack "Destroy target creature. It can't be regenerated if you have 14 or more life."))) "if last"
 
   -- CR 702.16a: protection from one quality per condition reads as one
-  -- sentence, and only so (Dominaria's Judgment).
+  -- sentence before any wording of several (Dominaria's Judgment).
   Spec.it s "render lists gated protections in one sentence" $ do
     let life n = Just (Condition.Compares (Compares.MkCompares (Quantity.LifeTotal (PlayerRef.Relative PlayerRelation.You)) Comparison.AtLeast (Quantity.Literal n)))
         mine = ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])
         from n color = (clause [modify mine Duration.UntilEndOfTurn (Modification.GainKeyword (Keyword.Protection (Protection.MkProtection (Filter.HasColor color) Nothing)))]) {Clause.condition = life n}
-    Spec.assertEq s [[Text.pack "Until end of turn, creatures you control gain protection from white if you have 10 or more life and from blue if you have 20 or more life.", Text.pack "Until end of turn, all creatures you control gain protection from white if you have 10 or more life and from blue if you have 20 or more life.", Text.pack "Until end of turn, each creature you control gains protection from white if you have 10 or more life and from blue if you have 20 or more life."]] (Oracle.abilities (spell [from 10 Color.White, from 20 Color.Blue] []))
+    Spec.assertEq s [[Text.pack "Until end of turn, creatures you control gain protection from white if you have 10 or more life and from blue if you have 20 or more life.", Text.pack "Until end of turn, all creatures you control gain protection from white if you have 10 or more life and from blue if you have 20 or more life.", Text.pack "Until end of turn, each creature you control gains protection from white if you have 10 or more life and from blue if you have 20 or more life."]] (fmap (take 3) (Oracle.abilities (spell [from 10 Color.White, from 20 Color.Blue] [])))
     Spec.assertEq s (Just (Text.pack "Until end of turn, creatures you control gain protection from white if you have 1 or more life, from blue if you have 2 or more life, and from black if you have 3 or more life.")) (Oracle.render (spell [from 1 Color.White, from 2 Color.Blue, from 3 Color.Black] []))
 
   -- CR 115.4: "any target" named again reads "that permanent or player"
@@ -634,8 +634,8 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "At the beginning of your end step, if it's not the first turn of the game, you gain 1 life.")) (Oracle.render (gated endStep (compares (Quantity.TurnIs TurnTrait.FirstOfGame) Comparison.Exactly 0) [gainLife 1]))
     -- CR 601.2h: mana of one type spent to cast the source (Gruul Scrapper,
     -- Catharsis), or at least as much of some color (Clockwork Servant's
-    -- adamant, CR 207.2c), not of four colors alone, nor before an event has
-    -- named the source.
+    -- adamant, CR 207.2c), not of four colors alone. An event that has not
+    -- named the source leaves its name to say.
     let spent k color = compares (Quantity.ManaSpent (ManaSpent.OfType (ManaType.Colored color) CostPortion.TotalCost ColorWording.Unwritten)) Comparison.AtLeast k
         entering condition = withFace (\f -> (typed [CardType.Creature] [] f) {Face.triggeredAbilities = [(triggered (TriggerCondition.Enters EntersTrigger.defaultValue) [clause [gainLife 1]] []) {TriggeredAbility.intervening = Just condition}]})
     Spec.assertBool s (Oracle.says (entering (spent 1 Color.Red)) spark (Text.pack "When Spark enters, if {R} was spent to cast it, you gain 1 life.")) "{R}"
@@ -643,7 +643,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertBool s (Oracle.says (entering (Condition.Any (fmap (spent 3) [minBound .. maxBound]))) spark (Text.pack "Adamant \8212 When Spark enters, if at least three mana of the same color was spent to cast it, you gain 1 life.")) "adamant"
     Spec.assertEq s Nothing (Oracle.render (entering (Condition.Any (fmap (spent 3) [Color.White, Color.Blue, Color.Black, Color.Red]))))
     Spec.assertEq s Nothing (Oracle.render (entering (spent 3 Color.Red)))
-    Spec.assertEq s Nothing (Oracle.render (gated endStep (spent 1 Color.Red) [gainLife 1]))
+    Spec.assertEq s (Just (Text.pack "At the beginning of your end step, if {R} was spent to cast Spark, you gain 1 life.")) (Oracle.render (gated endStep (spent 1 Color.Red) [gainLife 1]))
 
   -- A creature type names creatures alone ("target attacking Goblin you
   -- control", Boggart Prankster); a change to each of several objects reads

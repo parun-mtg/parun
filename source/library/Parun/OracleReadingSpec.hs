@@ -56,6 +56,7 @@ import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.DealDamage as DealDamage
@@ -66,6 +67,7 @@ import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -81,6 +83,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RuleAbilities as RuleAbilities
+import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -735,6 +738,8 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "{T}: Draw a card. Activate only if you control an artifact.",
         "{T}: Draw a card. Activate only if creatures you control have total power 8 or greater.",
         "Whenever ~ attacks while saddled, draw a card.",
+        "Whenever a permanent you control is turned face up, if it's a creature, draw a card.",
+        "When ~ enters, untap another target creature you control. If that creature is a Bear, draw a card.",
         "When ~ enters and whenever it attacks while saddled, draw a card.",
         "Whenever you cast a spell during your turn, draw a card.",
         "Whenever ~ becomes tapped during your turn, untap it.",
@@ -762,6 +767,10 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Create two 1/1 white Soldier creature tokens. If ~ was kicked, create four of those tokens instead.",
         "Target creature gets +3/+1 until end of turn. If it's your turn, that creature gains trample until end of turn. Otherwise, it gains first strike until end of turn.",
         "Draw a card. If the gift was promised, draw a card.",
+        "Destroy target artifact or creature. If it was a Vehicle, draw a card.",
+        "Counter target spell if it's red.",
+        "Return target nonland permanent to its owner's hand. If you controlled that permanent, draw a card.",
+        "Exile target card from a graveyard. If it was a creature card, draw a card.",
         "Draw a card if ~ was cast from a graveyard.",
         "Draw a card. If you cast ~ during your main phase, you gain 2 life.",
         "Discard a card. If you do, draw a card.",
@@ -795,6 +804,16 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           Effect.DealDamage d <- Foldable.toList (Clause.effects c)
           [DealDamage.dealer d]
     Spec.assertEqWith s "the dealer" dealers [Nothing]
+
+  -- A spell is on no battlefield, so what it is is asked of the spell itself, and
+  -- of a permanent on the battlefield.
+  Spec.it s "reads what a spell is as of the spell" $ do
+    let zones text = do
+          cs <- gates text
+          Just (Condition.Compares (Compares.MkCompares (Quantity.Count c) _ _)) <- cs
+          [case Count.Type.scope c of Scope.Type.InZone z -> Just (InZone.zone z); _ -> Nothing]
+    Spec.assertEqWith s "a spell" (zones "Counter target spell if it's red.") [Nothing]
+    Spec.assertEqWith s "a permanent" (zones "Destroy target permanent if it's red.") [Just Zone.Battlefield]
 
   Spec.it s "reads no condition where it has no place" $
     Foldable.for_

@@ -175,6 +175,15 @@ mentioning literal g =
 closed :: Grammar s a -> String -> Grammar s a
 closed g literal = mentioning literal (after g literal)
 
+-- | A grammar for what one sentence says.
+unbroken :: Grammar s a -> Grammar s a
+unbroken g =
+  let whole = not . Text.isInfixOf (Text.pack ". ")
+   in g
+        { parse = \s t -> Monad.mfilter (\(_, _, rest) -> whole (Text.dropEnd (Text.length rest) t)) (parse g s t),
+          render = \s a -> filter (whole . fst) (render g s a)
+        }
+
 -- | A grammar for the values the state admits.
 admitting :: (s -> a -> Bool) -> Grammar s a -> Grammar s a
 admitting admits g =

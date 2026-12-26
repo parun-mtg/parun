@@ -76,6 +76,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
+import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -179,6 +180,11 @@ scopeOf face =
         passage <- filter (Text.isPrefixOf opening) (passages face)
         Ability.Additional (Syntax.Cost.Paid cs) <- take 1 (Ability.parse Scope.empty passage)
         cs
+      optional = do
+        Monad.guard (Text.isInfixOf (opening <> Text.pack " to cast ") (Text.toLower (Foldable.fold (Face.oracleText face))))
+        passage <- filter (Text.isPrefixOf opening) (passages face)
+        Ability.Additional (Syntax.Cost.Optional c) <- take 1 (Ability.parse Scope.empty passage)
+        Foldable.concatMap Syntax.Cost.binding (Cost.Type.components (OptionalCost.cost c))
       -- What the text says is chosen as it enters.
       chosen = do
         passage <- filter (\t -> Text.isPrefixOf (Text.pack "as ") t && Text.isInfixOf (Text.pack "enters, choose ") t) (passages face)
@@ -188,6 +194,7 @@ scopeOf face =
         { Scope.choices = Set.unions chosen,
           Scope.above = printedAbove,
           Scope.offers = offered,
+          Scope.extra = Maybe.listToMaybe optional,
           Scope.victim = Syntax.Cost.victims paid,
           Scope.announced = Syntax.Cost.announcing paid || Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face),
           Scope.host = fmap Text.toLower (attachedTo face) <> becoming,

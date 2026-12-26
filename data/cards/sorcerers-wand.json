@@ -93,7 +93,7 @@
                             "condition": {
                               "type": "Compares",
                               "value": {
-                                "comparison": "AtMost",
+                                "comparison": "Exactly",
                                 "measured": {
                                   "type": "InSlot",
                                   "value": "asked"

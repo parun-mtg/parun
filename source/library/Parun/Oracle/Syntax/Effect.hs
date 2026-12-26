@@ -1162,15 +1162,16 @@ units place =
       -- "If it's a land card, you may ...", which governs its own sentence alone.
       asking :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
       asking g = Grammar.partial (\(c, x) -> Monad.guard (Maybe.isNothing (Clause.condition x)) *> Just x {Clause.condition = Just c}) (\x -> fmap (\c -> (c, x {Clause.condition = Nothing})) (Clause.condition x)) (Grammar.both (Grammar.before "if " (Grammar.after (naming (Grammar.choice [Pile.condition, prevailing, general])) ", ")) g)
-      -- Of a triggered ability's first words it would be its own (CR 603.4).
-      general = Grammar.admitting (\s _ -> place > 0 || not (Scope.permanent s)) (Reference.sourceAlone Condition.resolving)
+      -- Of a triggered ability's first words it would be its own (CR 603.4), but
+      -- not after "choose target creature".
+      general = Grammar.admitting (\s _ -> place > 0 || not (Scope.permanent s) || not (Foldable.null (Scope.targeted s))) (Grammar.choice [Condition.ofNamed, Reference.sourceAlone Condition.resolving])
       told = Grammar.embed (clause Optionality.Mandatory Nothing) (Just . effects) sentence
       -- What an "if" may ask.
-      asked = naming (Grammar.choice [Pile.condition, prevailing, Reference.sourceAlone Condition.resolving])
+      asked = naming (Grammar.choice [Pile.condition, prevailing, Condition.ofNamed, Reference.sourceAlone Condition.resolving])
       naming = Reference.noting (\c s -> s {Scope.spoken = Scope.spoken s || not (Scope.permanent s) && Condition.ofSpell c})
       -- "Draw a card if you control an artifact", asked as this resolves.
       trailing :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
-      trailing g = Grammar.partial (\(x, c) -> Monad.guard (Maybe.isNothing (Clause.condition x)) *> Just x {Clause.condition = Just c}) (\x -> fmap ((,) x {Clause.condition = Nothing}) (Clause.condition x)) (Grammar.both g (Grammar.choice [Grammar.before " if " asked, Grammar.before " unless " (Grammar.partial Condition.opposite Condition.opposite asked)]))
+      trailing g = Grammar.partial (\(x, c) -> Monad.guard (Maybe.isNothing (Clause.condition x)) *> Just x {Clause.condition = Just c}) (\x -> fmap ((,) x {Clause.condition = Nothing}) (Clause.condition x)) (Grammar.both (Grammar.unbroken g) (Grammar.choice [Grammar.before " if " asked, Grammar.before " unless " (Grammar.partial Condition.opposite Condition.opposite asked)]))
       -- "A. If c, B instead": what is done where the condition fails, the
       -- condition, and what is done where it holds. Targets of its own the second
       -- has only where the condition is known as they are chosen (CR 601.2c).
@@ -1178,7 +1179,7 @@ units place =
       replaced =
         let -- Announcing no target.
             targetless g = g {Grammar.parse = \s t -> Attempt.among (filter (\(_, after, _) -> Map.size (Scope.slots after) == Map.size (Scope.slots s))) (Grammar.parse g s t)}
-            other a = Grammar.choice [sentence, revised a]
+            other a = Grammar.unbroken (Grammar.choice [sentence, revised a])
          in Grammar.choice
               [ against sentence (\a -> Grammar.before ". if " (against (Grammar.after asked ", ") (\c -> (if Condition.declared c then id else targetless) (Grammar.choice [Grammar.after (other a) " instead", Grammar.before "instead " (other a)])))),
                 against sentence (\a -> Grammar.before ". " (Grammar.partial (\(b, c) -> Just (c, b)) (\(c, b) -> Just (b, c)) (Grammar.both (targetless (Grammar.after (other a) " instead if ")) asked)))
@@ -1304,6 +1305,22 @@ units place =
               (\(r, a) -> [clause may Nothing (gone r), (clause Optionality.Mandatory Nothing [a]) {Clause.condition = Just did}])
               (\cs -> case fmap effects cs of [[Effect.MoveToZone m], [a]] -> Just (MoveToZone.ref m, a); _ -> Nothing)
               (Grammar.both (Grammar.before "you may exile " (Reference.inSlot (Grammar.choice [became, Reference.pronoun "it", Grammar.admitting (\st _ -> Maybe.isNothing (Scope.departed st)) Reference.source]))) (Grammar.embed Reflexive.arm Reflexive.payload (Grammar.before ". when you do, " (separately modal))))
+      -- "Exile target card from a graveyard. If it was a creature card, ...", asked
+      -- of the card in exile, which is a new object (CR 400.7).
+      exhumed =
+        let exiledSlot = SlotName.MkSlotName (Text.pack "exiled")
+            from relation = Reference.inSlot (Reference.targetCard relation Oracle.Filter.Singular)
+            gone r = case moving Zone.Exile Nothing LibraryPlacement.defaultValue r of
+              Effect.MoveToZone m -> [Effect.MoveToZone m {MoveToZone.slot = Just exiledSlot}]
+              e -> [e]
+            was f = Condition.least 1 (Quantity.Count (Count.Type.MkCount (Scope.Type.OverBound BoundReading.AsBound exiledSlot) f Aggregation.Members))
+         in Grammar.embed
+              (\((r, f), es) -> [clause Optionality.Mandatory Nothing (gone r), (clause Optionality.Mandatory Nothing es) {Clause.condition = Just (was f)}])
+              ( \cs -> case cs of
+                  [a, b] | [Effect.MoveToZone m] <- effects a, Just (Condition.Type.Compares (Compares.MkCompares (Quantity.Count n) _ _)) <- Clause.condition b -> Just ((MoveToZone.ref m, Count.Type.filter n), effects b)
+                  _ -> Nothing
+              )
+              (Grammar.both (Grammar.both (Grammar.before "exile " (Grammar.choice (fmap from [PlayerRelation.You, PlayerRelation.Opponent, PlayerRelation.AnyPlayer]))) (Grammar.before ". if it was " (Grammar.after (Syntax.Cost.single Noun.Card) ", "))) sentence)
       two g h = Grammar.partial (\(a, b) -> Just [a, b]) (\cs -> case cs of [a, b] -> Just (a, b); _ -> Nothing) (Grammar.both g h)
    in [ MkUnit {size = 1, bare = True, closing = False, grammar = Grammar.only plain},
         MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only optional},
@@ -1319,6 +1336,7 @@ units place =
         MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only gated},
         MkUnit {size = 1, bare = False, closing = True, grammar = Grammar.only (Grammar.choice [reflexive, Grammar.mentioning ". when you do, " prompted])},
         MkUnit {size = 2, bare = False, closing = True, grammar = Grammar.mentioning ". when you do, " vanished},
+        MkUnit {size = 2, bare = False, closing = False, grammar = Grammar.mentioning ". if it was " exhumed},
         MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only unless},
         MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only refused},
         MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only monstrosity}
