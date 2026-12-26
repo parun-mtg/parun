@@ -212,7 +212,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "gift an extra turn",
         "teamwork 3",
         "partner\8212father & son",
-        "prototype {2}{b}{b} \8212 3/3",
+        "prototype {2}{r} \8212 3/2",
         "equip planeswalker {1}",
         "equip shaman, warlock, or wizard {1}",
         "equip commander {3}",
