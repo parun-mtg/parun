@@ -32,7 +32,52 @@
                       "slot": "returned",
                       "zone": "Battlefield"
                     }
-                  },
+                  }
+                ]
+              },
+              {
+                "condition": {
+                  "type": "Compares",
+                  "value": {
+                    "comparison": "AtLeast",
+                    "measured": {
+                      "type": "Count",
+                      "value": {
+                        "aggregation": {
+                          "type": "Members"
+                        },
+                        "filter": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "IsBound",
+                              "value": "returned"
+                            },
+                            {
+                              "type": "HasSubtype",
+                              "value": "Vehicle"
+                            }
+                          ]
+                        },
+                        "scope": {
+                          "type": "InZone",
+                          "value": {
+                            "player": {
+                              "type": "Relative",
+                              "value": "AnyPlayer"
+                            },
+                            "zone": "Battlefield"
+                          }
+                        }
+                      }
+                    },
+                    "threshold": {
+                      "type": "Literal",
+                      "value": 1
+                    }
+                  }
+                },
+                "effects": [
                   {
                     "type": "ModifyTarget",
                     "value": {
@@ -47,20 +92,8 @@
                         }
                       },
                       "ref": {
-                        "type": "EachMatching",
-                        "value": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "IsBound",
-                              "value": "returned"
-                            },
-                            {
-                              "type": "HasSubtype",
-                              "value": "Vehicle"
-                            }
-                          ]
-                        }
+                        "type": "InSlot",
+                        "value": "returned"
                       }
                     }
                   },
@@ -78,20 +111,8 @@
                         }
                       },
                       "ref": {
-                        "type": "EachMatching",
-                        "value": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "IsBound",
-                              "value": "returned"
-                            },
-                            {
-                              "type": "HasSubtype",
-                              "value": "Vehicle"
-                            }
-                          ]
-                        }
+                        "type": "InSlot",
+                        "value": "returned"
                       }
                     }
                   }
