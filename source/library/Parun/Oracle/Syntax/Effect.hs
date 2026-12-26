@@ -83,6 +83,7 @@ import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Earthbend as Earthbend
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.ExtraTurnPlacement as ExtraTurnPlacement
@@ -200,7 +201,7 @@ data Mood
 -- | One instruction or more said in one breath.
 instruction :: Mood -> Grammar [Effect]
 instruction mood =
-  let commands = [Grammar.only (Grammar.choice [move, status, stack, special, counters, Pile.look]), mana, repeated]
+  let commands = [Grammar.only (Grammar.choice [move, status, stack, special, counters, Pile.look]), mana, repeated, turnedOver]
       statements = [Grammar.only (damage mood), Grammar.only (acts mood), change mood, players mood]
    in -- A pile's words come first below, a card in a library not being returned.
       Grammar.distinct . Reference.noting (\es s -> s {Scope.trailing = Foldable.all modifying es}) . Grammar.choice $ case mood of
@@ -223,7 +224,7 @@ apart = Reference.noting (\_ s -> s {Scope.trailing = False}) . Grammar.word
 elided :: Grammar Effect
 elided =
   let -- Not the source, where creatures have been named since.
-      slot = Grammar.admitting (\s _ -> Scope.trailing s && Foldable.null (Scope.gathered s)) (Reference.pronoun "")
+      slot = Grammar.admitting (\s _ -> Scope.trailing s && Foldable.null (Scope.gathered s)) (Grammar.choice [Reference.pronoun "", Reference.pronouns ""])
    in Grammar.choice [unblocked slot "can't be blocked", dealing (Grammar.after slot "deals ")]
 
 -- | "~ deals 2 damage to any target", "it deals 1 damage to each creature and
@@ -303,6 +304,7 @@ dealt dealer =
           }
    in Grammar.choice
         [ shared (Grammar.both (Grammar.after Number.measured " damage to ") (Grammar.choice [recipients, Reference.theirs])),
+          shared (Grammar.both (Grammar.after Number.measured " damage to each of ") (Grammar.admitting (const ((> 2) . Foldable.length)) (Grammar.listed "and/or" damaged))),
           shared (computed (Grammar.both (Grammar.before "damage " (Grammar.after equal " to ")) (Grammar.admitting (const ((> 1) . Foldable.length)) recipients))),
           twofold,
           one (computed (flipped (Grammar.both (Grammar.before "damage to " (Grammar.after damaged " ")) equal))),
@@ -387,8 +389,41 @@ move =
           at LibraryPosition.Top (between "put " yours " on top of your library"),
           at LibraryPosition.Bottom (between "put " one " on the bottom of its owner's library"),
           at LibraryPosition.Bottom (between "put " yours " on the bottom of your library"),
-          sacrifice (Grammar.before "sacrifice " named)
+          sacrifice (Grammar.before "sacrifice " named),
+          transformed Nothing (Grammar.before "return " (Grammar.admitting (const (/= ObjectRef.InSlot Target.selfSlot)) (Reference.inSlot (Reference.pronoun "it")))),
+          transformed (Just Zone.Graveyard) (Grammar.before "return " (Grammar.after buried " from your graveyard"))
         ]
+
+-- | "Return it to the battlefield transformed under its owner's control" (CR
+-- 712.11a), from the origin given.
+transformed :: Maybe Zone.Zone -> Grammar ObjectRef.ObjectRef -> Grammar Effect
+transformed origin moved =
+  let yours = EntryRiders.under EntryRiders.defaultValue :: EntryController.EntryController
+      make (ref, ((tapped, _), under)) = case moving Zone.Battlefield origin LibraryPlacement.defaultValue ref of
+        Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.riders = EntryRiders.defaultValue {EntryRiders.transformed = True, EntryRiders.tapped = tapped, EntryRiders.under = under}}
+        e -> e
+      match e = case e of
+        Effect.MoveToZone m -> let riders = MoveToZone.riders m in Just (MoveToZone.ref m, ((EntryRiders.tapped riders, True), EntryRiders.under riders))
+        _ -> Nothing
+      ways = [("transformed", TapState.Untapped), ("converted", TapState.Untapped), ("tapped and transformed", TapState.Tapped)]
+      -- Unsaid, it is whoever is instructed (CR 110.2a).
+      whose = Grammar.choice [Grammar.exactly " under your control" yours, Grammar.exactly " under its owner's control" (EntryController.Stated Nothing), Grammar.exactly "" yours]
+   in Grammar.embed make match (Grammar.both (Grammar.after moved " to the battlefield ") (Grammar.both (Grammar.choice (fmap (\(literal, tapped) -> Grammar.exactly literal (tapped, True)) ways)) whose))
+
+-- | "Exile ~, then return it to the battlefield transformed under its owner's
+-- control": the card it became, a new object (CR 400.7).
+turnedOver :: Grammar [Effect]
+turnedOver =
+  let slot = SlotName.MkSlotName (Text.pack "exiled")
+      exiled = case moving Zone.Exile Nothing LibraryPlacement.defaultValue (ObjectRef.InSlot Target.selfSlot) of
+        Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = Just slot}
+        e -> e
+      it = Grammar.partial (const (Just (ObjectRef.InSlot slot))) (\ref -> Monad.guard (ref == ObjectRef.InSlot slot) *> Just ()) (Grammar.choice (fmap Grammar.word ["it", "her"]))
+   in Reference.forgetting $
+        Grammar.embed
+          (\e -> [exiled, e])
+          (\es -> case es of [_, e] -> Just e; _ -> Nothing)
+          (Grammar.before "exile " (Grammar.partial (Just . snd) (\e -> Just (Target.selfSlot, e)) (Grammar.both (Grammar.choice [Reference.source, Grammar.admitting (const (== Target.selfSlot)) (Reference.pronoun "it")]) (Grammar.before ", then " (transformed Nothing (Grammar.before "return " it))))))
 
 -- | What changes a permanent's status or face (CR 110.5, CR 701.27).
 status :: Grammar Effect
@@ -401,6 +436,14 @@ status =
       -- CR 701.15a.
       Grammar.embed Effect.Goad (\e -> case e of Effect.Goad r -> Just r; _ -> Nothing) (Grammar.before "goad " Reference.objects),
       Grammar.embed Effect.Transform (\e -> case e of Effect.Transform r -> Just r; _ -> Nothing) (Grammar.before "transform " (Reference.inSlot (Grammar.choice [Reference.source, Reference.pronoun "it"]))),
+      -- CR 701.28a, CR 710.4.
+      Grammar.embed Effect.Convert (\e -> case e of Effect.Convert r -> Just r; _ -> Nothing) (Grammar.before "convert " (Reference.inSlot (Grammar.choice [Reference.source, Reference.pronoun "it"]))),
+      Grammar.embed Effect.Flip (\e -> case e of Effect.Flip r -> Just r; _ -> Nothing) (Grammar.before "flip " (Reference.inSlot (Grammar.choice [Reference.source, Reference.pronoun "it"]))),
+      -- CR 723.3a.
+      Grammar.embed
+        (\slot -> Effect.Designate Designate.MkDesignate {Designate.designation = Designation.Prepared, Designate.slot = slot, Designate.value = Nothing})
+        (\e -> case e of Effect.Designate d -> Just (Designate.slot d); _ -> Nothing)
+        (Grammar.after (Grammar.choice [Reference.source, Reference.pronoun "it"]) " becomes prepared"),
       Grammar.embed (regenerate . matching) regenerated (Grammar.before "regenerate " (Grammar.choice [Reference.source, Reference.pronoun "it", Reference.targetPermanent Oracle.Filter.Singular])),
       Grammar.embed regenerateHost (\e -> case e of Effect.ForEach f -> Just (ForEach.ref f); _ -> Nothing) (Grammar.before "regenerate " Reference.host)
     ]
@@ -1184,7 +1227,11 @@ units place =
           Grammar.embed
             (uncurry (paying PayBranch.IfNotPaid))
             paid
-            (Grammar.both (Grammar.both (Grammar.after Reference.player " may ") (Syntax.Cost.options Syntax.Cost.Base)) (Grammar.choice [Grammar.before ". if that player doesn't, " sentences, Grammar.before ". if they don't, " sentences]))
+            ( Grammar.choice
+                [ Grammar.both (Grammar.both (Grammar.after Reference.player " may ") (Syntax.Cost.options Syntax.Cost.Base)) (Grammar.choice [Grammar.before ". if that player doesn't, " sentences, Grammar.before ". if they don't, " sentences]),
+                  Grammar.both (yours (Grammar.before "you may " (Syntax.Cost.options Syntax.Cost.Base))) (Grammar.before ". if you don't, " sentences)
+                ]
+            )
       -- "Monstrosity N" (CR 701.37a), whose X other abilities may read (CR 701.37c).
       monstrous n =
         (clause Optionality.Mandatory Nothing [growing n Target.selfSlot, Effect.Designate Designate.MkDesignate {Designate.designation = Designation.Monstrous, Designate.slot = Target.selfSlot, Designate.value = case n of Quantity.Literal _ -> Nothing; _ -> Just n}])

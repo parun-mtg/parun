@@ -396,11 +396,14 @@ targetCardFrom relation together place number =
 targetPlayer :: Grammar SlotName.SlotName
 targetPlayer =
   let opponent = Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent)
+      perhaps slot = slot {TargetSlot.count = SlotCount.Printed TargetCount.MkTargetCount {TargetCount.least = 0, TargetCount.most = Just 1}}
    in noting (\slot s -> s {Scope.person = Just slot}) $
         announced
           ( Grammar.choice
               [ Grammar.exactly "target player" (TargetSlot.required Pool.Players Nothing),
-                Grammar.exactly "target opponent" (TargetSlot.required Pool.Players (Just opponent))
+                Grammar.exactly "target opponent" (TargetSlot.required Pool.Players (Just opponent)),
+                Grammar.exactly "up to one target player" (perhaps (TargetSlot.required Pool.Players Nothing)),
+                Grammar.exactly "up to one target opponent" (perhaps (TargetSlot.required Pool.Players (Just opponent)))
               ]
           )
 
@@ -733,19 +736,21 @@ defender =
       Grammar.render = \s slot -> Monad.guard (Scope.defending s == Just slot) *> [(Text.pack "defending player", s {Scope.person = Just slot})]
     }
 
--- | "That creature", whichever of two events befell.
+-- | "That creature", whichever of two events befell, or "the blocking creature",
+-- the one that blocked.
 jointly :: Grammar ObjectRef.ObjectRef
 jointly =
   let ref s = case fmap ObjectRef.InSlot (Scope.joint s) of
         a : b : rest -> [ObjectRef.AllOf (a :| (b : rest))]
         one -> one
+      called s = Text.pack "that creature" : (Monad.guard (Scope.joint s == [Trigger.thatBlocker]) *> [Text.pack "the blocking creature"])
    in Grammar.MkGrammar
-        { Grammar.opens = Grammar.starting ["that creature"],
+        { Grammar.opens = Grammar.starting ["that creature", "the blocking creature"],
           Grammar.parse = \s t -> do
             r <- Attempt.each (ref s)
-            ((), after, rest) <- Grammar.parse (Grammar.word "that creature") s t
-            pure (r, after, rest),
-          Grammar.render = \s r -> Monad.guard (Foldable.elem r (ref s)) *> [(Text.pack "that creature", s)]
+            rest <- foldMap (\literal -> Attempt.strip literal t) (called s)
+            pure (r, s, rest),
+          Grammar.render = \s r -> Monad.guard (Foldable.elem r (ref s)) *> fmap (\literal -> (literal, s)) (called s)
         }
 
 -- | "Target player's".

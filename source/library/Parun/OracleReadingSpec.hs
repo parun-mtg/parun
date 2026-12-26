@@ -69,6 +69,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
@@ -171,13 +172,14 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- onto the battlefield, one revealed, all put back, one exiled, one put into
   -- a graveyard, and one asked about; and planeswalkers, one making an emblem and
   -- one of two loyalty costs apart in size, levels, station symbols with the box
-  -- beside the first, the second or none, and chapters.
+  -- beside the first, the second or none, and chapters; and each layout of more
+  -- than one face, a meld card, and what only their faces say.
   Spec.it s "reads a card in full from what is printed on it" $ do
-    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization", "Vraska, Golgari Queen", "Ob Nixilis Reignited", "Garruk, Cursed Huntsman", "Student of Warfare", "Zulaport Enforcer", "Lighthouse Chronologist", "Uthros Research Craft", "Dawnsire, Sunstar Dreadnought", "U.S.S. Prometheus, Prototype", "Kavaron, Memorial World", "History of Benalia", "Summon: Primal Garuda"]
+    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization", "Vraska, Golgari Queen", "Ob Nixilis Reignited", "Garruk, Cursed Huntsman", "Student of Warfare", "Zulaport Enforcer", "Lighthouse Chronologist", "Uthros Research Craft", "Dawnsire, Sunstar Dreadnought", "U.S.S. Prometheus, Prototype", "Kavaron, Memorial World", "History of Benalia", "Summon: Primal Garuda", "Reckless Waif // Merciless Predator", "Baithook Angler // Hook-Haunt Drifter", "Captive Weird // Compleated Conjurer", "Ulrich of the Krallenhorde // Ulrich, Uncontested Alpha", "Befriending the Moths // Imperial Moth", "Garland, Knight of Cornelia // Chaos, the Endless", "Jecht, Reluctant Guardian // Braska's Final Aeon", "Oteclan Landmark // Oteclan Levitator", "Arlinn Kord // Arlinn, Embraced by the Moon", "Pinnacle Monk // Mystic Peak", "Barkchannel Pathway // Tidechannel Pathway", "Assault // Battery", "Claim // Fame", "Bottomless Pool // Locker Room", "Glassworks // Shattered Yard", "Orochi Eggwatcher // Shidako, Broodmistress", "Aquatic Alchemist // Bubble Up", "Sagu Wildling // Roost Seek", "Midnight Scavengers", "Stingerquill Voxmancer // Vicious Verse"]
         named name = filter ((== Text.pack name) . Ingest.cardKey) cards
     Foldable.for_ wanted $ \name -> do
       Spec.assertBool s (not (Foldable.null (named name))) (name <> ": no such card")
-      Spec.assertEqWith s name (fmap (Reading.card . fmap printed . Foldable.toList . Card.faces) (named name)) (fmap Right (named name))
+      Spec.assertEqWith s name (fmap (Reading.card . (\card -> (Card.layout card, fmap printed (Foldable.toList (Card.faces card))))) (named name)) (fmap Right (named name))
 
   -- Wordings the cards above do not hold, each read one way and worded the same.
   Spec.it s "reads a keyword with its payload" $
@@ -192,6 +194,10 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "basic landcycling {1}{g}",
         "emerge from artifact {5}{b}{b}",
         "champion a treefolk or warrior",
+        "craft with artifact {1}{u}",
+        "craft with two creatures {5}{b}",
+        "craft with one or more creatures {5}",
+        "craft with one or more {5}",
         "gift a tapped fish",
         "gift an octopus",
         "gift an extra turn",
@@ -481,6 +487,30 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       ]
       (inWording Scope.empty {Scope.permanent = True})
 
+  -- CR 701.27f, CR 709.5h, CR 712.11a, CR 723.3a: what faces of the layouts of
+  -- more than one say, in wordings the cards above do not hold.
+  Spec.it s "reads what only a card of more than one face says" $
+    Foldable.for_
+      [ "When ~ transforms into ~, draw a card.",
+        "Whenever ~ enters or transforms into ~, draw a card.",
+        "When you unlock this door, ~ deals 4 damage to target creature an opponent controls.",
+        "When ~ dies, return it to the battlefield tapped and transformed under its owner's control.",
+        "Whenever ~ attacks, you may exile ~, then return it to the battlefield transformed under your control.",
+        "Whenever ~ deals combat damage to a player, convert it.",
+        "Whenever ~ attacks, it becomes prepared.",
+        "If ~ would be put into a graveyard from anywhere, exile it instead.",
+        "At the beginning of each upkeep, if no spells were cast last turn, transform ~.",
+        "At the beginning of each upkeep, if a player cast two or more spells last turn, transform ~.",
+        "At the beginning of the end step, if there are two or more ki counters on ~, you may flip it.",
+        "~ gets +1/+1 as long as there are three or more charge counters on ~.",
+        "Whenever ~ becomes blocked by a creature, the blocking creature gets -1/-1 until end of turn.",
+        "As ~ enters, you may pay 3 life. If you don't, it enters tapped.",
+        "As ~ enters, you may reveal an Island or Swamp card from your hand. If you don't, ~ enters tapped.",
+        "At the beginning of your upkeep, you may sacrifice an artifact. If you don't, tap ~.",
+        "Whenever ~ attacks, it deals 1 damage to each of up to one target creature, up to one target player, and/or up to one target planeswalker."
+      ]
+      (inWording Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)})
+
   Spec.it s "reads no cost change that says too little" $
     Foldable.for_
       [ -- The mana cost would say it.
@@ -499,7 +529,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- choose, by whatever name card data gives them (CR 601.2c).
   Spec.it s "reads a cost for targets as of those the spell chooses" $ do
     let sorcery text = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just (Text.pack text)) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Sorcery) []) Nothing Nothing Map.empty
-        costs text = fmap (Foldable.concatMap (\f -> fmap Pricing.counted (CastingCosts.costReductions (Face.castingCosts f)) <> fmap Just (Foldable.concatMap (Map.keys . Mode.targetSlots) (Modal.modes (Face.spell f)))) . Card.faces) (Reading.card [(sorcery text, Nothing, Nothing)])
+        costs text = fmap (Foldable.concatMap (\f -> fmap Pricing.counted (CastingCosts.costReductions (Face.castingCosts f)) <> fmap Just (Foldable.concatMap (Map.keys . Mode.targetSlots) (Modal.modes (Face.spell f)))) . Card.faces) (Reading.card (Layout.Normal, [(sorcery text, Nothing, Nothing)]))
         refused = Left (NonEmpty.singleton (Text.pack "text: a cost for targets the spell does not choose"))
         slot = Just (SlotName.MkSlotName (Text.pack "target"))
     Spec.assertEqWith s "one slot" (costs "This spell costs {1} more to cast for each target beyond the first.\nDestroy any number of target creatures.") (Right [slot, slot])
@@ -539,7 +569,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     let text = Text.pack "When X enters, you may pay {2}. When you do, draw a card.\nWhen X dies, you may pay {2}. When you do, you gain 2 life."
         face = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just text) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) []) Nothing Nothing Map.empty
         number = Just (Text.pack "1")
-    case Reading.card [(face, number, number)] of
+    case Reading.card (Layout.Normal, [(face, number, number)]) of
       Left why -> Spec.assertBool s False (show why)
       Right card -> do
         let made = Foldable.toList (Card.faces card)
@@ -600,7 +630,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     let text = Text.pack "You may exert X as it attacks. When you do, draw a card.\nYou may exert X as it attacks. When you do, you gain 2 life."
         face = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just text) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) []) Nothing Nothing Map.empty
         number = Just (Text.pack "1")
-    case Reading.card [(face, number, number)] of
+    case Reading.card (Layout.Normal, [(face, number, number)]) of
       Left why -> Spec.assertBool s False (show why)
       Right card -> do
         let made = Foldable.toList (Card.faces card)
@@ -918,7 +948,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
 
   Spec.it s "reads no card with something left unread" $ do
     let alone types text = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just (Text.pack text)) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.fromList types) []) Nothing Nothing Map.empty
-        refused types power text = either Foldable.toList (const []) (Reading.card [(alone types text, fmap Text.pack power, Nothing)])
+        refused types power text = either Foldable.toList (const []) (Reading.card (Layout.Normal, [(alone types text, fmap Text.pack power, Nothing)]))
     Spec.assertEqWith s "a passage not read" (refused [CardType.Instant] Nothing "Draw a card.\nWin a coin toss.") [Text.pack "not read: draw a card. >>>win a coin toss."]
     Spec.assertEqWith s "a loyalty the record lacks" (refused [CardType.Planeswalker] Nothing "") [Text.pack "type: loyalty or defense"]
     Spec.assertEqWith s "a passage a level qualifies" (refused [CardType.Creature] Nothing "LEVEL 1-4\n2/2\nWin a coin toss.") [Text.pack "not read: level 1-4\n2/2\n>>>win a coin toss."]
@@ -929,7 +959,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "every passage not read" (refused [CardType.Creature] Nothing "Win a coin toss.\nFlying\nWhen X dies, win a coin toss.") [Text.pack "not read: >>>win a coin toss.", Text.pack "not read: when ~ dies, >>>win a coin toss."]
     let own = (alone [CardType.Creature] "Win a coin toss.", Nothing, Nothing)
         spell = (alone [CardType.Sorcery] "Lose a coin toss.", Nothing, Nothing)
-    Spec.assertEqWith s "on every face" (either Foldable.toList (const []) (Reading.card [own, spell])) [Text.pack "not read: >>>win a coin toss.", Text.pack "not read: >>>lose a coin toss."]
+    Spec.assertEqWith s "on every face" (either Foldable.toList (const []) (Reading.card (Layout.Adventure, [own, spell]))) [Text.pack "not read: >>>win a coin toss.", Text.pack "not read: >>>lose a coin toss."]
     let flying = Ability.Keywords [Keyword.Flying]
         haste = Ability.Keywords [Keyword.Haste]
     Spec.assertEqWith s "a passage read two ways" (Reading.one ((Text.pack "x", [flying, haste]), Text.empty)) (Left (Text.pack "read two ways: x"))

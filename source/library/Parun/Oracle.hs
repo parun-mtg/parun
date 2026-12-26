@@ -122,14 +122,25 @@ abilities card = case renderable card of
   Just faces -> Foldable.concatMap faceAbilities faces
   Nothing -> Foldable.concatMap (fmap (const []) . faceAbilities) (Card.faces card)
 
--- | The card's faces, when it is a card this renders: one normal face, or a
--- preparation card's (CR 723), each face's text its own. A card of any other
--- layout is not rendered yet, even one whose faces hold nothing.
+-- | The card's faces, each one's text its own, when they are as many as its
+-- layout has: one for a normal card and a meld card (CR 713.1b), and more for
+-- any other.
 renderable :: Card.Card -> Maybe (NonEmpty.NonEmpty (Face.Face Card.Card))
-renderable card = case (Card.layout card, Card.faces card) of
-  (Layout.Normal, faces@(_ :| [])) -> Just faces
-  (Layout.Preparation, faces) -> Just faces
-  _ -> Nothing
+renderable card = do
+  let single = Foldable.length (Card.faces card) == 1
+      alone = case Card.layout card of
+        Layout.Normal -> True
+        Layout.Meld _ -> True
+        Layout.Split -> False
+        Layout.Room -> False
+        Layout.Flip -> False
+        Layout.Adventure -> False
+        Layout.Omen -> False
+        Layout.Preparation -> False
+        Layout.Transforming -> False
+        Layout.ModalDoubleFaced -> False
+  Monad.guard (single == alone)
+  Just (Card.faces card)
 
 -- | What a face that attaches is to its host: "enchanted", "equipped".
 attachedWord :: Face.Face Card.Card -> Maybe Text.Text
