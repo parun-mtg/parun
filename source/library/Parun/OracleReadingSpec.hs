@@ -920,7 +920,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         among f = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong shown f)
     Spec.assertEqWith s "the rest" (moved "Reveal cards from the top of your library until you reveal a land card. Put that card onto the battlefield and the rest into your graveyard.") [among land, among (Filter.Not land)]
     Spec.assertEqWith s "the rest of those picked from" (drop 1 (moved "Reveal cards from the top of your library until you reveal two land cards. Put one of them into your hand and the rest into your graveyard.")) [ObjectRef.InSlot shown]
-    Spec.assertEqWith s "that card" (moved "Reveal the top card of your library. ~ deals 1 damage to you. Put that card into your hand.") [ObjectRef.InSlot shown]
+    Spec.assertEqWith s "that card" (moved "Reveal the top card of your library. ~ gets +1/+1 until end of turn. Put that card into your hand.") [ObjectRef.InSlot shown]
 
   -- CR 201.2: a name is cased as the card's own text has it, and ends where the
   -- sentence goes on.
@@ -942,7 +942,8 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       [ "Reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, draw a card.",
         "Put the rest into your graveyard.",
         "You may play those cards this turn.",
-        "Exile target creature face down.",
+        -- Only what you have looked at may you go on looking at (CR 406.3).
+        "Reveal the top card of your library. Exile it face down.",
         "Search your library for up to two basic land cards, put it onto the battlefield tapped, then shuffle."
       ]
       (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
