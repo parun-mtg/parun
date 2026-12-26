@@ -126,7 +126,9 @@
     },
     {
       "do": {
-        "ChooseOptional": "Declines"
+        "ChooseToPay": {
+          "decision": "Declines"
+        }
       },
       "player": "alice",
       "step": "PrecombatMain",
