@@ -44,20 +44,22 @@ spec s =
                     Link.MkMatchup [] [],
                     Link.MkReady True,
                     Link.MkReady False,
-                    Link.MkStart (PlayerId.MkPlayerId 2) Ending.unseen,
-                    Link.MkStart (PlayerId.MkPlayerId 1) (Ending.MkSeen (Map.fromList [((Just (PlayerId.MkPlayerId 1), 0), (3, 2)), ((Nothing, 0), (1, 1))]) (Map.singleton (Just (PlayerId.MkPlayerId 1)) (Seq.fromList [Log.MkPregame, Log.MkTurn 3 (PlayerId.MkPlayerId 0), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")])) (Seq.fromList [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (3, [(PlayerId.MkPlayerId 0, 18), (PlayerId.MkPlayerId 1, 20)])])),
+                    Link.MkStart Nothing Ending.unseen,
+                    Link.MkEnd (Ending.MkEnding (Ending.MkWonBy (PlayerId.MkPlayerId 1)) [] Text.empty Seq.empty Nothing False []),
+                    Link.MkStart (Just (PlayerId.MkPlayerId 2)) Ending.unseen,
+                    Link.MkStart (Just (PlayerId.MkPlayerId 1)) (Ending.MkSeen (Map.fromList [((Just (PlayerId.MkPlayerId 1), 0), (3, 2)), ((Nothing, 0), (1, 1))]) (Map.singleton (Just (PlayerId.MkPlayerId 1)) (Seq.fromList [Log.MkPregame, Log.MkTurn 3 (PlayerId.MkPlayerId 0), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")])) (Seq.fromList [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (3, [(PlayerId.MkPlayerId 0, 18), (PlayerId.MkPlayerId 1, 20)])])),
                     Link.MkAsk request Map.empty,
                     Link.MkAsk request (Map.fromList [(PlayerId.MkPlayerId 0, 59.25), (PlayerId.MkPlayerId 1, 300)]),
                     Link.MkDeciding (PlayerId.MkPlayerId 2) PlayerViewSpec.testView 1 (Map.singleton (PlayerId.MkPlayerId 2) 0.5),
                     Link.MkAnswer (R.Object [(Text.pack "action", R.Text (Text.pack "Pass"))]),
                     Link.MkConcede,
                     Link.MkChanged (Change.MkBotSeated (PlayerId.MkPlayerId 2)),
-                    Link.MkStart (PlayerId.MkPlayerId 1) (Ending.note (Change.MkBotSeated (PlayerId.MkPlayerId 2)) (PlayerId.MkPlayerId 1) Ending.unseen),
-                    Link.MkEnd (Ending.MkEnding Ending.MkLost [Text.pack "Player 1 wins."] (Text.pack "{}\n") (Seq.fromList [Log.MkTurn 1 (PlayerId.MkPlayerId 0), Log.MkMana (PlayerId.MkPlayerId 0) [Text.pack "Forest", Text.pack "Forest"], Log.MkEvent Log.MkMajor (Text.pack "Player 1 casts Grizzly Bears."), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")]) (PlayerId.MkPlayerId 1) False [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (4, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, -2)])]),
-                    Link.MkEnd (Ending.MkEnding Ending.MkWon [] Text.empty Seq.empty (PlayerId.MkPlayerId 2) False []),
-                    Link.MkEnd (Ending.MkEnding (Ending.MkWonBy (PlayerId.MkPlayerId 1)) [] Text.empty Seq.empty (PlayerId.MkPlayerId 0) True []),
-                    Link.MkEnd (Ending.MkEnding Ending.MkDrawn [] Text.empty Seq.empty (PlayerId.MkPlayerId 1) False []),
-                    Link.MkEnd (Ending.MkEnding Ending.MkStopped [Text.pack "The game stopped: a player's connection closed."] Text.empty Seq.empty (PlayerId.MkPlayerId 1) False [])
+                    Link.MkStart (Just (PlayerId.MkPlayerId 1)) (Ending.note (Change.MkBotSeated (PlayerId.MkPlayerId 2)) (Just (PlayerId.MkPlayerId 1)) Ending.unseen),
+                    Link.MkEnd (Ending.MkEnding Ending.MkLost [Text.pack "Player 1 wins."] (Text.pack "{}\n") (Seq.fromList [Log.MkTurn 1 (PlayerId.MkPlayerId 0), Log.MkMana (PlayerId.MkPlayerId 0) [Text.pack "Forest", Text.pack "Forest"], Log.MkEvent Log.MkMajor (Text.pack "Player 1 casts Grizzly Bears."), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")]) (Just (PlayerId.MkPlayerId 1)) False [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (4, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, -2)])]),
+                    Link.MkEnd (Ending.MkEnding Ending.MkWon [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 2)) False []),
+                    Link.MkEnd (Ending.MkEnding (Ending.MkWonBy (PlayerId.MkPlayerId 1)) [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 0)) True []),
+                    Link.MkEnd (Ending.MkEnding Ending.MkDrawn [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 1)) False []),
+                    Link.MkEnd (Ending.MkEnding Ending.MkStopped [Text.pack "The game stopped: a player's connection closed."] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 1)) False [])
                   ]
                 build = Text.pack "parun-0123456789abcdef.wasm"
             Spec.assertEq s (fmap (Link.decode build . Link.encode build) messages) (fmap Right messages)

@@ -122,6 +122,11 @@ naming seats =
 wired :: Name -> Maybe Name
 wired = listed Monad.<=< onWire
 
+-- | What another browser may be told a game calls each of these seats
+-- ('wired'): no name typed here crosses the wire.
+wiredNaming :: [Maybe Name] -> Naming.Naming
+wiredNaming = naming . fmap (>>= wired)
+
 -- | The listed names no seat of these holds.
 free :: [Maybe Name] -> [Text.Text]
 free held =

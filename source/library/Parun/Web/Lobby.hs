@@ -95,7 +95,10 @@ data Lobby = MkLobby
     -- place in 'theirs', or in a game played on by its place at the table
     -- (Parun.Web.Link).
     invites :: Map.Map Int Invite,
-    -- | The link number the next invite takes, never one an invite took
+    -- | Each spectator invited, in no seat, by its link's number: they bring
+    -- no deck, are never waited on, and are shown public information only.
+    spectators :: Map.Map Int Invite,
+    -- | The link number the next invite, a player's or a spectator's, takes, never one an invite took
     -- before, so a closed link's late word reaches no other.
     nextLink :: Int,
     -- | Each seat played on this screen, by its place in 'theirs', which
@@ -505,7 +508,7 @@ settings lobby =
             | otherwise -> maybe (Left "Emperor is teams of equal size, each sitting together with its emperor in the middle, no emperor within another's reach.") (Right . MatchScope.settings . GameState.match) (Emperor.setUp teams' (seatEmperors lobby) (Setup.gameWith plain {GameSettings.sharedTeamTurns = sharesTurns lobby} seats))
           MkGrandMelee -> Right (MatchScope.settings (GameState.match (GrandMelee.setUp (Setup.gameWith plain seats))))
 
--- | A slot a player from another browser takes.
+-- | A player from another browser, who takes a slot, or a spectator.
 data Invite = MkInvite
   { -- | The page's number for its link (Parun.Browser.linkHost), its own
     -- rather than its seat's, so unseating a seat before it keeps it.
@@ -517,31 +520,63 @@ data Invite = MkInvite
     -- | Whether their page is connected.
     connected :: Bool,
     -- | Their deck's list, once they chose one, its name not sent
-    -- (Link.MkHello).
+    -- (Link.MkHello); none for a spectator.
     guestDeck :: Maybe Text.Text,
     -- | Their name, if it is on the list (Link.MkHello).
     guestName :: Maybe Name.Name,
-    -- | Whether they are ready to start.
+    -- | Whether they are ready to start; never said of a spectator.
     guestReady :: Bool,
     -- | Why the connection failed or ended.
     inviteProblem :: Maybe Text.Text
   }
   deriving (Eq, Show)
 
--- | The stage an invite's link names: in a game played on, its decks
--- fixed, so the guest brings none; else still gathering.
-inviteStage :: Lobby -> Route.Stage
-inviteStage lobby = if Maybe.isJust (playingOn lobby) then Route.MkSeated else Route.MkGathering
+-- | Whose invite one is.
+data Invitee
+  = -- | The player's invited to this seat, as 'invites' keys it.
+    MkPlayer Int
+  | -- | The spectator's of this link number.
+    MkSpectator Int
+  deriving (Eq, Show)
+
+-- | The stage an invite's link names: a spectator's its own; in a game
+-- played on, its decks fixed, so the guest brings none; else still gathering.
+inviteStage :: Lobby -> Invitee -> Route.Stage
+inviteStage lobby invitee = case invitee of
+  MkSpectator _ -> Route.MkSpectating
+  MkPlayer _
+    | Maybe.isJust (playingOn lobby) -> Route.MkSeated
+    | otherwise -> Route.MkGathering
 
 -- | An invite just made over link number `n`: no link yet, nothing typed.
 newInvite :: Int -> Invite
 newInvite n = MkInvite n Nothing Text.empty False Nothing Nothing False Nothing
 
--- | The seat whose invite has link number `n`.
-seatOfLink :: Int -> Lobby -> Maybe Int
-seatOfLink n lobby =
-  Maybe.listToMaybe
-    (fmap fst (filter (\(_, invite) -> linkNumber invite == n) (Map.toList (invites lobby))))
+-- | Every invite, by its link's number, and whose it is.
+invitees :: Lobby -> Map.Map Int (Invitee, Invite)
+invitees lobby =
+  Map.fromList
+    (fmap (\(i, invite) -> (linkNumber invite, (MkPlayer i, invite))) (Map.toList (invites lobby)))
+    <> Map.mapWithKey (\n invite -> (MkSpectator n, invite)) (spectators lobby)
+
+-- | This invitee's invite, if there is one.
+inviteOf :: Invitee -> Lobby -> Maybe Invite
+inviteOf invitee lobby = case invitee of
+  MkPlayer i -> Map.lookup i (invites lobby)
+  MkSpectator n -> Map.lookup n (spectators lobby)
+
+-- | The slot this invitee takes, as 'placesFor' reads it: none for a
+-- spectator.
+slotOf :: Invitee -> Maybe Int
+slotOf invitee = case invitee of
+  MkPlayer i -> Just i
+  MkSpectator _ -> Nothing
+
+-- | The lobby with this invitee's invite changed.
+reinvited :: Invitee -> (Invite -> Invite) -> Lobby -> Lobby
+reinvited invitee f lobby = case invitee of
+  MkPlayer i -> lobby {invites = Map.adjust f i (invites lobby)}
+  MkSpectator n -> lobby {spectators = Map.adjust f n (spectators lobby)}
 
 -- | A side of the match-up.
 data Slot
@@ -578,6 +613,12 @@ data Event
   | -- | Unseats the seat at this place in 'theirs', those after it moving
     -- up; the shell closes an invite's link.
     MkDrop Int
+  | -- | Invites a spectator; the shell makes their link, numbered
+    -- 'nextLink'.
+    MkAddSpectator
+  | -- | Uninvites the spectator of this link number; the shell closes the
+    -- link.
+    MkDropSpectator Int
   | -- | Starts the game.
     MkStart
   | -- | Opens the deck builder; the shell does it.
@@ -585,11 +626,10 @@ data Event
   | -- | Opens this deck in the builder, a saved one to save over, any other
     -- as a copy; the shell does it.
     MkEdit Text.Text
-  | -- | The reply code typed for this invited slot.
-    MkReplyCode Int
-  | -- | Connects this invited slot with the reply code typed; the shell
-    -- does it.
-    MkConnect Int
+  | -- | The reply code typed for this invitee.
+    MkReplyCode Invitee
+  | -- | Connects this invitee with the reply code typed; the shell does it.
+    MkConnect Invitee
   | -- | Toggles whether you are ready to start with the players invited.
     MkReady
   | -- | Sets the difficulty of the bot at this place in 'theirs', or in a
@@ -666,6 +706,7 @@ new =
       theirs = [],
       choosing = MkMine,
       invites = Map.empty,
+      spectators = Map.empty,
       nextLink = 0,
       locals = Map.empty,
       ready = False,
@@ -981,8 +1022,8 @@ update event typed lobby
   | otherwise = settled lobby (updated event typed lobby)
 
 -- | Whether this event, the value typed being `typed`, done, abandons a game
--- in progress: starting a game, or inviting a player, whose link needs the
--- data channels the game set aside holds (Parun.Browser.aside).
+-- in progress: starting a game, or inviting a player or a spectator, whose
+-- link needs the data channels the game set aside holds (Parun.Browser.aside).
 abandons :: Event -> Text.Text -> Lobby -> Bool
 abandons event typed lobby = case event of
   MkStart -> Maybe.isJust (playingOn lobby) || Either.isRight (startable lobby)
@@ -996,7 +1037,7 @@ abandoned lobby = (,) lobby {paused = False, abandoning = Nothing} <$> abandonin
 
 -- | 'update' before any ready flag is cleared; a game played on changes
 -- only as 'seatedOn' has it, each invite following it ('invitedFor'), by
--- its clock, and by an invite's reply code and you being ready.
+-- its clock, its spectators, an invite's reply code and you being ready.
 updated :: Event -> Text.Text -> Lobby -> Lobby
 updated event typed lobby =
   let fresh = newGameUpdated event typed lobby
@@ -1005,6 +1046,8 @@ updated event typed lobby =
           MkClock -> fresh
           MkCancel -> fresh
           MkReplyCode _ -> fresh
+          MkAddSpectator -> fresh
+          MkDropSpectator _ -> fresh
           MkReady -> fresh
           MkName _ -> fresh
           _ ->
@@ -1074,7 +1117,9 @@ newGameUpdated event typed lobby =
         MkStart -> lobby
         MkOpenBuilder -> lobby
         MkEdit _ -> lobby
-        MkReplyCode i -> lobby {invites = Map.adjust (\invite -> invite {replyCode = typed}) i (invites lobby)}
+        MkAddSpectator -> lobby {spectators = Map.insert (nextLink lobby) (newInvite (nextLink lobby)) (spectators lobby), nextLink = nextLink lobby + 1}
+        MkDropSpectator n -> lobby {spectators = Map.delete n (spectators lobby)}
+        MkReplyCode invitee -> reinvited invitee (\invite -> invite {replyCode = typed}) lobby
         MkConnect _ -> lobby
         MkReady -> lobby {ready = not (ready lobby)}
         MkName place
@@ -1181,26 +1226,30 @@ slotLabel lobby slot =
 removable :: Lobby -> Int -> Bool
 removable lobby i = i >= 0 && i < Foldable.length (theirs lobby)
 
--- | The lobby once the page of the player invited to this slot said this
--- (Parun.Web.Link): their name, their deck, but in a game played on, whose
--- decks are fixed, and whether they are ready.
-heard :: Int -> Link.Message -> Lobby -> Lobby
-heard i message lobby =
-  let adjust f = lobby {invites = Map.adjust f i (invites lobby)}
+-- | The lobby once this invitee's page said this (Parun.Web.Link): their
+-- name, and a player's deck, but in a game played on, whose decks are fixed,
+-- and whether they are ready. A spectator says nothing but their name.
+heard :: Invitee -> Link.Message -> Lobby -> Lobby
+heard invitee message lobby =
+  let adjust f = reinvited invitee f lobby
+      playing = case invitee of
+        MkPlayer _ -> True
+        MkSpectator _ -> False
    in settled lobby $ case message of
-        Link.MkHello name contents -> adjust (\invite -> invite {guestName = name >>= Name.listed, guestDeck = if Maybe.isNothing (playingOn lobby) then Foldable.asum [contents, guestDeck invite] else guestDeck invite})
-        Link.MkReady on -> adjust (\invite -> invite {guestReady = on})
+        Link.MkHello name contents -> adjust (\invite -> invite {guestName = name >>= Name.listed, guestDeck = if playing && Maybe.isNothing (playingOn lobby) then Foldable.asum [contents, guestDeck invite] else guestDeck invite})
+        Link.MkReady on | playing -> adjust (\invite -> invite {guestReady = on})
         _ -> lobby
 
--- | An invited slot's link made, connected, or ended, saying why.
-linked :: Int -> (Invite -> Invite) -> Lobby -> Lobby
-linked i f lobby = settled lobby lobby {invites = Map.adjust f i (invites lobby)}
+-- | An invitee's link made, connected, or ended, saying why.
+linked :: Invitee -> (Invite -> Invite) -> Lobby -> Lobby
+linked invitee f lobby = settled lobby (reinvited invitee f lobby)
 
 -- | The lobby after a change, every ready flag and Start's refusal cleared
--- where the match-up changed: a deck, a seat, an invite or an option.
+-- where the match-up changed: a deck, a seat, an invite, an option, or a
+-- spectator invited or uninvited, but not one connecting or dropping.
 settled :: Lobby -> Lobby -> Lobby
 settled before after =
-  let matchupOf l = (mine l, theirs l, locals l, options l, teams l, emperors l, playingOn l, fmap (\invite -> (connected invite, guestDeck invite)) (invites l))
+  let matchupOf l = (mine l, theirs l, locals l, options l, teams l, emperors l, playingOn l, fmap (\invite -> (connected invite, guestDeck invite)) (invites l), Map.keysSet (spectators l))
    in if matchupOf before == matchupOf after
         then after
         else (unready after) {refusal = Nothing}
@@ -1212,11 +1261,12 @@ unready lobby = lobby {ready = False, invites = fmap (\invite -> invite {guestRe
 -- | The lobby a Rematch of a game with players invited returns to: the
 -- decks played, your own first, each bot's slot in `invited` held by its
 -- player, still connected over the link the game used (its number there),
--- each in `here` played on this screen as it was, and nobody ready; each of
--- them in `handed`, whose seat a bot took over, a bot's with a random deck,
--- since this browser holds no deck of its player's.
-rematch :: NonEmpty.NonEmpty (Text.Text, Text.Text) -> Map.Map Int Int -> Set.Set Int -> Map.Map Int Link.Sitting -> Lobby
-rematch (yours :| rest) invited handed here =
+-- each in `here` played on this screen as it was, `watching` its
+-- spectators, and nobody ready; each of them in `handed`, whose seat a bot
+-- took over, a bot's with a random deck, since this browser holds no deck of
+-- its player's.
+rematch :: NonEmpty.NonEmpty (Text.Text, Text.Text) -> Map.Map Int Int -> Set.Set Int -> Map.Map Int Link.Sitting -> Map.Map Int Invite -> Lobby
+rematch (yours :| rest) invited handed here watching =
   new
     { mine = Just (fst yours),
       theirs = do
@@ -1229,7 +1279,8 @@ rematch (yours :| rest) invited handed here =
               Just n <- [Map.lookup i (Map.withoutKeys invited handed)]
               pure (i, (newInvite n) {connected = True, guestDeck = Just (snd seat)})
           ),
-      nextLink = Foldable.foldr (max . (+ 1)) 0 invited,
+      spectators = watching,
+      nextLink = Foldable.foldr (max . (+ 1)) 0 (Foldable.toList invited <> Map.keys watching),
       locals = Map.withoutKeys here (Map.keysSet invited),
       -- Your deck's and each bot's name, as their lists give them, until
       -- the decks are read again.
@@ -1264,21 +1315,22 @@ guestsReady lobby = Foldable.all (\invite -> connected invite && guestDecked lob
 guestDecked :: Lobby -> Invite -> Bool
 guestDecked lobby invite = Maybe.isJust (playingOn lobby) || Maybe.isJust (guestDeck invite)
 
--- | The match-up as the player invited to this slot is shown it, each seat
+-- | The match-up as the player invited to this slot is shown it, or a
+-- spectator where there is none, none of the seats theirs: each seat
 -- with its name where it is on the list, theirs marked, and its team where
 -- the game has teams (CR 808.1), each deck coloured by its name (`named`)
 -- or, a guest's, by its list (`listed`); in a game played on,
 -- 'playOnPlaces'.
-placesFor :: (Text.Text -> Set.Set Color.Color) -> (Text.Text -> Set.Set Color.Color) -> Int -> Lobby -> [Link.Place]
+placesFor :: (Text.Text -> Set.Set Color.Color) -> (Text.Text -> Set.Set Color.Color) -> Maybe Int -> Lobby -> [Link.Place]
 placesFor named listed i lobby
   | Just table <- playingOn lobby = playOnPlaces i lobby table
   | otherwise = newGamePlaces named listed i lobby
 
 -- | A game played on as the player invited to the seat at place `i` at the
--- table is shown it: each seat with its name where it is on the list, its
+-- table, or a spectator, is shown it: each seat with its name where it is on the list, its
 -- deck chosen, uncoloured; whether the host and each player invited is
 -- ready; and each seat a bot or the goldfish plays marked a bot's.
-playOnPlaces :: Int -> Lobby -> PlayOn -> [Link.Place]
+playOnPlaces :: Maybe Int -> Lobby -> PlayOn -> [Link.Place]
 playOnPlaces i lobby table =
   do
     place <- [0 .. Foldable.length (places table) - 1]
@@ -1291,10 +1343,10 @@ playOnPlaces i lobby table =
             Link.MkFilledByGoldfish -> True
             Link.MkFilledHere _ -> False
             Link.MkFilledByInvite -> False
-    pure (Link.MkPlace (wiredName lobby place) (place == i) Nothing Link.MkChosen readiness botted Set.empty)
+    pure (Link.MkPlace (wiredName lobby place) (Just place == i) Nothing Link.MkChosen readiness botted Set.empty)
 
 -- | 'placesFor' a new game.
-newGamePlaces :: (Text.Text -> Set.Set Color.Color) -> (Text.Text -> Set.Set Color.Color) -> Int -> Lobby -> [Link.Place]
+newGamePlaces :: (Text.Text -> Set.Set Color.Color) -> (Text.Text -> Set.Set Color.Color) -> Maybe Int -> Lobby -> [Link.Place]
 newGamePlaces named listed i lobby =
   let onTeam place
         | teamed lobby = Just (teamAt lobby place, crowned place)
@@ -1305,7 +1357,7 @@ newGamePlaces named listed i lobby =
           (j, held) <- zip [0 ..] (theirs lobby)
           pure
             ( case Map.lookup j (invites lobby) of
-                Just invite -> Link.MkPlace (wiredName lobby (j + 1)) (j == i) (onTeam (j + 1)) (maybe Link.MkChoosing (const Link.MkChosen) (guestDeck invite)) (Just (guestReady invite)) False (foldMap listed (guestDeck invite))
+                Just invite -> Link.MkPlace (wiredName lobby (j + 1)) (Just j == i) (onTeam (j + 1)) (maybe Link.MkChoosing (const Link.MkChosen) (guestDeck invite)) (Just (guestReady invite)) False (foldMap listed (guestDeck invite))
                 Nothing -> Link.MkPlace (wiredName lobby (j + 1)) False (onTeam (j + 1)) (maybe Link.MkRandom (const Link.MkChosen) held) Nothing (Map.notMember j (locals lobby)) (foldMap named held)
             )
 
@@ -1314,9 +1366,10 @@ newGamePlaces named listed i lobby =
 wiredName :: Lobby -> Int -> Maybe Text.Text
 wiredName lobby place = Monad.join (Maybe.listToMaybe (drop place (seatNames lobby))) >>= Name.onWire
 
--- | The game's options as an invited player is told them, each a label and
--- its value as 'optionsView' shows them: in a game played on, the clock, its
--- only option.
+-- | The game's options as an invited player or a spectator is told them,
+-- each a label and its value as 'optionsView' shows them, in a game played on
+-- the clock, its only option; then, where there are any, how many spectators
+-- there are.
 told :: Lobby -> [(Text.Text, Text.Text)]
 told lobby =
   let timed = (Text.pack "Clock", labelIn Clock.choices (clock chosen'))
@@ -1324,31 +1377,34 @@ told lobby =
       yesNo on = Text.pack (if on then "Yes" else "No")
       labelIn :: (Eq a) => [(a, (String, String))] -> a -> Text.Text
       labelIn choices option = Text.pack (maybe "" snd (List.lookup option choices))
-   in if Maybe.isJust (playingOn lobby)
-        then [timed]
-        else
-          (Monad.guard (multiplayer (seatCount lobby) && not (archenemyGame lobby)) *> [(Text.pack "Variant", labelIn variants (variantOf lobby))])
-            <> [(Text.pack "Play for ante", yesNo (ante chosen')), (Text.pack "Planechase", yesNo (planechase chosen'))]
-            <> ( do
-                   Monad.guard (planechase chosen')
-                   [(Text.pack "Single planar deck", yesNo (singlePlanarDeck chosen'))]
-               )
-            <> [(Text.pack "Archenemy", maybe (Text.pack "No") (\place -> Text.pack ("Player " <> show (place + 1))) (archenemy chosen'))]
-            <> [timed]
-            <> ( do
-                   Monad.guard (deployOffered lobby)
-                   [(Text.pack "Deploy creatures", yesNo (deployCreatures chosen'))]
-               )
-            <> ( do
-                   Monad.guard (sharedTurnsOffered lobby)
-                   [(Text.pack "Shared team turns", yesNo (sharedTeamTurns chosen'))]
-               )
-            <> ( do
-                   Monad.guard (chosesAttacks lobby)
-                   Monad.guard (not (sharesTurns lobby))
-                   [(Text.pack "Attacks", labelIn attackOptions (attackOption chosen'))]
-               )
-            <> (Monad.guard (chosesAttacks lobby) *> [(Text.pack "Range of influence", labelIn ranges (rangeOfInfluence chosen'))])
+      watched = Monad.guard (not (Map.null (spectators lobby))) *> [(Text.pack "Spectators", Text.pack (show (Map.size (spectators lobby))))]
+   in ( if Maybe.isJust (playingOn lobby)
+          then [timed]
+          else
+            (Monad.guard (multiplayer (seatCount lobby) && not (archenemyGame lobby)) *> [(Text.pack "Variant", labelIn variants (variantOf lobby))])
+              <> [(Text.pack "Play for ante", yesNo (ante chosen')), (Text.pack "Planechase", yesNo (planechase chosen'))]
+              <> ( do
+                     Monad.guard (planechase chosen')
+                     [(Text.pack "Single planar deck", yesNo (singlePlanarDeck chosen'))]
+                 )
+              <> [(Text.pack "Archenemy", maybe (Text.pack "No") (\place -> Text.pack ("Player " <> show (place + 1))) (archenemy chosen'))]
+              <> [timed]
+              <> ( do
+                     Monad.guard (deployOffered lobby)
+                     [(Text.pack "Deploy creatures", yesNo (deployCreatures chosen'))]
+                 )
+              <> ( do
+                     Monad.guard (sharedTurnsOffered lobby)
+                     [(Text.pack "Shared team turns", yesNo (sharedTeamTurns chosen'))]
+                 )
+              <> ( do
+                     Monad.guard (chosesAttacks lobby)
+                     Monad.guard (not (sharesTurns lobby))
+                     [(Text.pack "Attacks", labelIn attackOptions (attackOption chosen'))]
+                 )
+              <> (Monad.guard (chosesAttacks lobby) *> [(Text.pack "Range of influence", labelIn ranges (rangeOfInfluence chosen'))])
+      )
+        <> watched
 
 -- | Your deck, to start a game with; or why it may not: the problems a
 -- check found with it, or none while there is no deck.
@@ -1514,7 +1570,7 @@ playOnView lobby table =
                                Link.MkFilledByBot level style <- [filling]
                                pure (BotSettings.botView ("play-on-" <> show place) (MkDifficulty place) (MkPersona place) (level, style))
                            )
-                        <> foldMap (inviteSteps place) invited
+                        <> foldMap (inviteSteps (MkPlayer place)) invited
                         <> (Monad.guard (Maybe.isNothing invited) *> [Element.el "div" ["seat-actions"] [] [Element.el "button" ["quiet", "take-seat"] [Element.attr "type" (Text.pack "button"), Element.on "click" (MkTakeSeat place), Element.attr "aria-label" (Text.pack "Take " <> placeLabel lobby place)] [Element.string "Take this seat"]]])
    in Element.el "main" ["lobby", "new-game", "play-on"] [] . pure . Element.el "section" ["seats"] [Element.attr "aria-label" (Text.pack "Seats")] $
         [ Element.el "h1" [] [] [Element.string "Play on"],
@@ -1522,7 +1578,8 @@ playOnView lobby table =
           Element.el "span" ["eyebrow"] [] [Element.string "At the table"]
         ]
           <> List.intersperse (Element.el "span" ["eyebrow", "versus"] [] [Element.string "versus"]) (zipWith seat [0 ..] (places table))
-          <> [ Element.el "fieldset" ["game-options"] [] [Element.el "legend" ["eyebrow"] [] [Element.string "Game options"], clockMenu lobby],
+          <> [ spectatorsView lobby,
+               Element.el "fieldset" ["game-options"] [] [Element.el "legend" ["eyebrow"] [] [Element.string "Game options"], clockMenu lobby],
                startView lobby
              ]
 
@@ -1649,7 +1706,39 @@ seatsView lobby =
                        ]
                    )
              )
-          <> [optionsView lobby, startView lobby]
+          <> [spectatorsView lobby, optionsView lobby, startView lobby]
+
+-- | The spectators invited, each by their name or their number among them,
+-- how to connect them and the way to uninvite them; and the way to invite
+-- another. None is waited on.
+spectatorsView :: Lobby -> Html.Html Event
+spectatorsView lobby =
+  let named = Name.labels (zipWith (\n invite -> (Text.pack ("Spectator " <> show n), guestName invite)) [1 :: Int ..] (Map.elems (spectators lobby)))
+      spectator (label, (n, invite)) =
+        ( Text.pack (show n),
+          Element.el
+            "div"
+            ["lobby-seat", "invite"]
+            [Element.attr "aria-label" label]
+            $ [ Element.el
+                  "div"
+                  ["seat-pick", "invited"]
+                  []
+                  [ Element.el "span" ["seat-head"] [] [Element.el "span" ["avatar"] [] [maybe (Icon.icon [] Icon.MkSeen) (Element.text . Name.initial) (guestName invite)], Element.el "strong" ["seat-name"] [] [Element.text label]],
+                    Element.el "span" ["seat-note", "muted"] [] [Element.string (if connected invite then "Connected" else "Not connected")]
+                  ]
+              ]
+              <> inviteSteps (MkSpectator n) invite
+              <> [Element.el "div" ["seat-actions"] [] [Element.el "button" ["quiet", "drop-seat"] [Element.attr "type" (Text.pack "button"), Element.on "click" (MkDropSpectator n), Element.attr "aria-label" (Text.pack "Remove " <> label)] [Element.string "Remove"]]]
+        )
+   in Element.el
+        "div"
+        ["lobby-spectators"]
+        [Element.attr "role" (Text.pack "group"), Element.attr "aria-labelledby" (Text.pack "spectators")]
+        [ Element.el "span" ["eyebrow"] [Element.attr "id" (Text.pack "spectators")] [Element.string "Spectators"],
+          Element.keyed "div" ["spectator-list"] [] (fmap spectator (zip named (Map.toList (spectators lobby)))),
+          Element.el "div" ["seat-choices"] [] [Element.button ["add-spectator"] MkAddSpectator [Element.string "Invite a spectator"]]
+        ]
 
 -- | The game's options: at three seats or more the variant, but in an
 -- Archenemy game, and in Emperor each team's emperor; ante, Planechase
@@ -1866,7 +1955,7 @@ inviteView called i label avatar invite extra =
             Element.el "span" ["seat-note", "muted"] [] [Element.string (if connected invite then "Chooses their own deck" else "Invited from another browser")]
           ]
       ]
-      <> inviteSteps i invite
+      <> inviteSteps (MkPlayer i) invite
       <> (Monad.guard (not (Foldable.null extra)) *> [Element.el "div" ["seat-actions"] [] extra])
 
 -- | A seat's name field: a menu of the names it may pick
@@ -1908,30 +1997,35 @@ seatNameField field event current =
             []
         ]
 
--- | How invite `i` connects, until it does: the link to send, the box the
+-- | How this invitee connects, until they do: the link to send, the box the
 -- reply code goes in, and Connect; why the connection failed or ended; and
--- the warning that the host sees every card.
-inviteSteps :: Int -> Invite -> [Html.Html Event]
-inviteSteps i invite =
-  let field name = Text.pack (name <> "-" <> show i)
+-- the warning that the host sees every card of a player's, or what a
+-- spectator is shown.
+inviteSteps :: Invitee -> Invite -> [Html.Html Event]
+inviteSteps invitee invite =
+  let field :: String -> Text.Text
+      field name = Text.pack (name <> "-" <> token)
+      (token, warning) = case invitee of
+        MkPlayer i -> (show i, "Your browser runs the game, so you could see their hidden cards: invite only friends.")
+        MkSpectator n -> ("spectator-" <> show n, "They see public information only: no player's hand, library or face-down cards.")
    in ( if connected invite
           then []
           else case link invite of
             Nothing -> [Element.el "p" ["invite-step"] [] [Element.string "Making the link\x2026"]]
             Just url ->
               [ Element.el "label" [] [Element.attr "for" (field "invite-link")] [Element.string "1. Send them this link"],
-                Element.copyable ("invite-link-" <> show i) url,
+                Element.copyable ("invite-link-" <> token) url,
                 Element.el "label" [] [Element.attr "for" (field "invite-reply")] [Element.string "2. Paste the code they send back"],
-                Element.el "input" ["invite-reply"] [Element.attr "id" (field "invite-reply"), Element.attr "type" (Text.pack "text"), Element.attr "autocomplete" (Text.pack "off"), Element.attr "spellcheck" (Text.pack "false"), Element.on "input" (MkReplyCode i)] [],
+                Element.el "input" ["invite-reply"] [Element.attr "id" (field "invite-reply"), Element.attr "type" (Text.pack "text"), Element.attr "autocomplete" (Text.pack "off"), Element.attr "spellcheck" (Text.pack "false"), Element.on "input" (MkReplyCode invitee)] [],
                 Element.el
                   "button"
                   ["connect"]
-                  ([Element.attr "type" (Text.pack "button"), Element.on "click" (MkConnect i)] <> (Monad.guard (Text.null (Text.strip (replyCode invite))) *> [Element.attr "disabled" Text.empty]))
+                  ([Element.attr "type" (Text.pack "button"), Element.on "click" (MkConnect invitee)] <> (Monad.guard (Text.null (Text.strip (replyCode invite))) *> [Element.attr "disabled" Text.empty]))
                   [Element.string "Connect"]
               ]
       )
         <> fmap (\p -> Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p]) (Maybe.maybeToList (inviteProblem invite))
-        <> [Element.el "p" ["invite-warning"] [] [Element.string "Your browser runs the game, so you could see their hidden cards: invite only friends."]]
+        <> [Element.el "p" ["invite-warning"] [] [Element.string warning]]
 
 -- | The seat the player invited to this bot's slot plays.
 seatOf :: Int -> PlayerId.PlayerId

@@ -28,7 +28,6 @@ import qualified Parun.Types.Label as Label
 import qualified Parun.Types.Move as Move
 import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.ObjectId as ObjectId
-import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Question as Question
@@ -231,13 +230,14 @@ view :: Naming.Naming -> Frame -> Html.Html Event
 view naming frame =
   let asked = question frame >>= \r -> if Question.seat (Request.question r) == viewer frame then Just r {Request.view = board frame} else Nothing
       logged = snd (readOn naming (earlier frame) (Maybe.maybeToList (board frame)))
+      marks = Web.Question.readOnly MkTable
    in Element.el
         "main"
         (["game", "replay"] <> (Monad.guard (playing frame && position frame < positions frame) *> ["autoplaying"]))
         []
         $ foldMap (\b -> [Board.turnBar naming [] (Web.Question.subgameChip (depth frame) <> [Bar.settingsButton Icon.MkMenu "Menu" Nothing Nothing]) b]) (board frame)
-          <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view naming readOnly (written frame) b]) (board frame))]
-          <> foldMap (Board.hand naming readOnly) (board frame)
+          <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view naming marks (written frame) b]) (board frame))]
+          <> foldMap (Board.hand naming marks) (board frame)
           <> Web.Question.side (Text.pack "Replay") (controls naming frame <> stop naming frame asked) (reading frame) (sheet naming frame) (fmap (fmap MkTable) (Web.Question.logView naming (board frame) (Just (viewer frame)) Web.Question.blank {Web.Question.logged = logged}))
 
 -- | The log through the last of these views, oldest first, as the live
@@ -258,10 +258,6 @@ unread = (Map.empty, Seq.empty)
 -- replay keeps each turn's, so a later position reads only its own view.
 readOn :: Naming.Naming -> Logged -> [PlayerView.PlayerView] -> Logged
 readOn naming = Foldable.foldl' (\(seen, logged) v -> let (moved, later) = Log.unseen naming seen v in (moved, Log.appended logged later))
-
--- | Every tile opens its sheet, and no seat may be tapped.
-readOnly :: Board.Marks Event
-readOnly = Board.MkMarks (\o -> Card.MkCue [] (MkTable (Web.Question.MkRead (ObjectView.object o))) Nothing []) (const Nothing)
 
 -- | A scenario's title, and what of its description is left beneath it:
 -- a leading rules citation ("CR 702.9b: flying blocks" as ("Flying
@@ -378,20 +374,14 @@ controls naming frame =
               <> [Element.button ["back"] MkBack [Element.string "All replays"]]
           ),
         Element.el "p" ["subhead"] [] [Element.string "View as"],
-        Element.el
-          "div"
-          ["segmented", "seats"]
-          [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "View as")]
+        Board.seatPicker
+          "View as"
+          MkSeat
+          (Just (viewer frame))
           ( do
               (pid, label) <- seats frame
               let table = tableName naming frame pid
-              pure
-                ( Element.el
-                    "button"
-                    (Monad.guard (pid == viewer frame) *> ["on"])
-                    [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if pid == viewer frame then "true" else "false")), Element.on "click" (MkSeat pid)]
-                    [Element.text (if label == table then label else label <> Text.pack " (" <> table <> Text.pack ")")]
-                )
+              pure (pid, if label == table then label else label <> Text.pack " (" <> table <> Text.pack ")")
           )
       ]
 

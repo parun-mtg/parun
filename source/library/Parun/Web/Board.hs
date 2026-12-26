@@ -183,6 +183,13 @@ phaseIndex p = case p of
 foot :: PlayerView.PlayerView -> Maybe PlayerId.PlayerId
 foot board = PlayerView.viewer board Applicative.<|> fmap SeatView.player (Maybe.listToMaybe (PlayerView.seats board))
 
+-- | The board with this seat first in turn order, so at the foot where it
+-- has no viewer ('foot'); as it is where the seat is not at the table.
+turned :: PlayerId.PlayerId -> PlayerView.PlayerView -> PlayerView.PlayerView
+turned pid board =
+  let (before, from) = break ((== pid) . SeatView.player) (PlayerView.seats board)
+   in board {PlayerView.seats = from <> before}
+
 -- | The table: the opponents, the stack, the teammates (CR 808.1) of the seat
 -- at the foot, and that seat's own. The others go in turn order from the
 -- seat's, those still in the game only (CR 800.4a), side by side where the
@@ -586,7 +593,7 @@ phasedOut board pid =
    in Foldable.concatMap (\o -> o : Map.findWithDefault [] (ObjectView.object o) riders) standing
 
 -- | The hand of the seat at the foot, apart from the table so it is always in
--- reach.
+-- reach: how many cards it holds, and those the viewer sees.
 hand :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> [Html.Html msg]
 hand naming marks board = fmap (handArea naming marks board) (filter ((== foot board) . Just . SeatView.player) (PlayerView.seats board))
 
@@ -596,7 +603,7 @@ handArea naming marks board s =
     "section"
     ["hand"]
     [Element.attr "aria-label" (if Just (SeatView.player s) == PlayerView.viewer board then Text.pack "Your hand" else possessive naming (SeatView.player s) <> Text.pack "hand")]
-    [ Element.el "h3" ["zone-title"] [] [Element.string ("Hand \x00b7 " <> show (Foldable.length (SeatView.hand s)))],
+    [ Element.el "h3" ["zone-title"] [] [Element.string ("Hand \x00b7 " <> show (SeatView.handSize s))],
       -- The tiles narrow, then overlap, by as much as fits them all in one
       -- row (style.css reads the count).
       Element.keyed "div" ["hand-cards"] [Element.attr "style" (Text.pack ("--n: " <> show (Foldable.length (SeatView.hand s))))] (fmap (\o -> (key o, Card.tile naming board (object marks o) o)) (Wording.handOrder board (SeatView.hand s)))
@@ -613,3 +620,17 @@ attachedObject r = case r of
   Recipient.ToObject oid -> Just oid
   Recipient.ToPlayer _ -> Nothing
   Recipient.ToPile _ -> Nothing
+
+-- | The seats to choose between, a button each by its label, the one chosen
+-- pressed, under this name for assistive technology.
+seatPicker :: String -> (PlayerId.PlayerId -> msg) -> Maybe PlayerId.PlayerId -> [(PlayerId.PlayerId, Text.Text)] -> Html.Html msg
+seatPicker label choose current among =
+  Element.el
+    "div"
+    ["segmented", "seats"]
+    [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack label)]
+    ( do
+        (pid, called) <- among
+        let on = Just pid == current
+        pure (Element.el "button" (Monad.guard on *> ["on"]) [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if on then "true" else "false")), Element.on "click" (choose pid)] [Element.text called])
+    )

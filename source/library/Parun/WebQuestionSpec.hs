@@ -2696,7 +2696,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     views <- traverse (fmap (PlayerView.viewFor (Viewpoint.Seat S.alice) . Stop.state) . replayed dataRoot s registry named) [1, 3]
     let told = [Text.pack "You get mana from Forest and Mountain."]
     Spec.assertEqWith s "the replay's log" (Log.events Wording.unnamed (Just S.alice) (Replay.logOf Wording.unnamed views)) told
-    Spec.assertEqWith s "the ending's log" (Log.events Wording.unnamed (Just S.alice) (Ending.loggedFor S.alice (Foldable.foldl' (flip (Ending.see Wording.unnamed)) Ending.unseen views))) told
+    Spec.assertEqWith s "the ending's log" (Log.events Wording.unnamed (Just S.alice) (Ending.loggedFor (Just S.alice) (Foldable.foldl' (flip (Ending.see Wording.unnamed)) Ending.unseen views))) told
 
   Spec.it s "CR 603.3 the log tells a trigger, what it says and its targets" $ do
     let named = "cavalry-drillmaster-gives-plus-two-and-first-strike-as-it-enters"

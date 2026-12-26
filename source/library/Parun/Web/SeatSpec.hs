@@ -67,7 +67,7 @@ spec s = Spec.describe s "Parun.Web.Seat" $ do
   Spec.describe s "witness" $ do
     Spec.it s "logs the view's unread entries for its seat, fresh since it last answered" $ do
       let seen = Seat.witness shown fresh
-      Spec.assertEqWith s "logged" (Seat.loggedFor you seen) (Ending.loggedFor you (Ending.see Wording.unnamed shown Ending.unseen))
+      Spec.assertEqWith s "logged" (Seat.loggedFor you seen) (Ending.loggedFor (Just you) (Ending.see Wording.unnamed shown Ending.unseen))
       Spec.assertEqWith s "fresh" (Seat.freshOf you seen) 1
       Spec.assertEqWith s "others" (Seat.freshOf them seen) 0
 

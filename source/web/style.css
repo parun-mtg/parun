@@ -1430,8 +1430,11 @@ main.lobby.new-game {
   font-size: 13px;
 }
 
-/* A seat to add, by who fills it: its label above the choices. */
-.seat-tools {
+/* A seat to add, by who fills it, and the spectators: a label above the
+   choices, each spectator's card between. */
+.seat-tools,
+.lobby-spectators,
+.spectator-list {
   display: grid;
   gap: 6px;
 }

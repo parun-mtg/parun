@@ -47,6 +47,8 @@ data Stage
     MkSeated
   | -- | Under way, so it picks up where it stopped, its decks already set.
     MkUnderWay
+  | -- | Still in the host's lobby, the page joining to watch, in no seat.
+    MkSpectating
   deriving (Eq, Show)
 
 -- | What a replay's route does at its position.
@@ -68,6 +70,7 @@ fields route =
         MkJoin MkGathering -> [(Text.pack "join", Text.empty)]
         MkJoin MkSeated -> [(Text.pack "seated", Text.empty)]
         MkJoin MkUnderWay -> [(Text.pack "rejoin", Text.empty)]
+        MkJoin MkSpectating -> [(Text.pack "spectate", Text.empty)]
         MkDecks deck -> named "decks" deck
         MkCards card -> named "cards" card
         MkBuild deck -> named "build" deck
@@ -113,6 +116,7 @@ parse query =
             MkJoin MkGathering <$ field "join",
             MkJoin MkSeated <$ field "seated",
             MkJoin MkUnderWay <$ field "rejoin",
+            MkJoin MkSpectating <$ field "spectate",
             MkDecks <$> named "decks",
             MkCards <$> named "cards",
             MkBuild <$> named "build"

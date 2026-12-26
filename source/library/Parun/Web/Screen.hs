@@ -15,6 +15,7 @@ import qualified Parun.Web.Lobby as Lobby
 import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Rejoin as Rejoin
 import qualified Parun.Web.Replay as Web.Replay
+import qualified Parun.Web.Spectator as Spectator
 
 data Event
   = MkHome Home.Event
@@ -27,6 +28,7 @@ data Event
   | MkCards Cards.Event
   | MkJoin Join.Event
   | MkRejoin Rejoin.Event
+  | MkSpectator Spectator.Event
   | -- | A section tapped on the top bar (Parun.Web.Bar).
     MkNav Bar.Section
   deriving (Eq, Show)

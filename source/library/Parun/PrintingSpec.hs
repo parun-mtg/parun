@@ -79,7 +79,7 @@ import qualified Parun.Web.Board as Board
 import qualified Parun.Web.Card as Web.Card
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Printed as Printed
-import qualified Parun.Web.Replay as Web.Replay
+import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Side as Side
 
 at :: String -> String -> PrintingIdentity.PrintingIdentity
@@ -174,7 +174,7 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
     new <- printingAt "Mountain" (at "A25" "247")
     let tiled printings =
           let gs = Foldable.foldl' (\g p -> snd (S.addPermanent p S.alice g)) empty printings
-           in Text.isInfixOf (Text.pack "\x00d7\&2") (Html.toText (Board.view Wording.unnamed Web.Replay.readOnly Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs)))
+           in Text.isInfixOf (Text.pack "\x00d7\&2") (Html.toText (Board.view Wording.unnamed (Web.Question.readOnly id) Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs)))
     Spec.assertEqWith s "two of one, one of each" (tiled [old, old], tiled [old, new]) (True, False)
 
   Spec.it s "CR 100.2a four of a card counts it across its printings" $ do

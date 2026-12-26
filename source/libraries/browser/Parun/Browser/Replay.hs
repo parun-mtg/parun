@@ -37,6 +37,7 @@ import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Replay as Web.Replay
 import qualified Parun.Web.Scenario as Web.Scenario
 import qualified Parun.Web.Screen as Screen
+import qualified Parun.Web.Seat as Seat
 import qualified Parun.Web.Side as Side
 
 -- | The scenarios' names, the manifest's themes (or why it does not
@@ -148,9 +149,7 @@ viewer page moved registry name played scenario given = do
       go playing at stop viewing before = do
         earlier <- earlierOf viewing at
         held <- Browser.printed page
-        let readingOf board object pinned = do
-              o <- Wording.recalled board object
-              pure (Web.Card.MkReading object (either (Web.Card.unprinted . pure . Text.pack . Exception.displayException) id (Web.Card.sidesOf held lookUp o)) pinned Nothing)
+        let readingOf = Seat.readingIn held lookUp
             drawn = Web.Scenario.frameOf lookUp (lineNames viewing) name scenario seats count playing at stop viewing Nothing
             -- The printed texts may have come since it was read.
             reading = do

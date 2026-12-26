@@ -131,17 +131,16 @@ data Start
 -- trail built from what its seat was sent (Link.seeing), which its page
 -- loses to a reload: how it came out, or why it could not start, taking
 -- no seat's side where another person plays at this screen
--- (Link.MkHandedOver).
-game :: (Stack.HasCallStack) => Browser.Page Screen.Event -> Registry.Registry Identity.Identity -> [Either Text.Text Card.Card] -> IO (Either Text.Text LegalityTable.LegalityTable) -> IORef.IORef Web.Question.Level -> Map.Map Int (Difficulty.Difficulty, Persona.Persona) -> Start -> [Maybe Name.Name] -> Maybe Natural.Type.Natural -> PlayerId.PlayerId -> Set.Set PlayerId.PlayerId -> Map.Map PlayerId.PlayerId (IO Ending.Seen -> IO Link.Banks -> IO (Maybe (Either Text.Text R.Reply)) -> IO () -> Protocol.Exchange IO) -> Map.Map PlayerId.PlayerId (Int, IO Bool) -> (PlayerId.PlayerId -> IO ()) -> Map.Map PlayerId.PlayerId Link.Sitting -> Key.Type.Key -> [(Link.Step, Link.Banks)] -> Maybe Web.Clock.Kept -> (Link.Step -> Link.Banks -> IO ()) -> IO () -> (Web.Clock.Kept -> IO ()) -> (PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Link.Banks -> IO ()) -> ((PlayerId.PlayerId -> Ending.Ending) -> IO ()) -> (Maybe PlayerView.PlayerView -> IO Leave) -> IO (Either [Text.Text] Ending.Played)
+-- (Link.MkHandedOver); and a spectator's, from what it was shown from its
+-- viewpoint, taking no side (Link.withheld).
+game :: (Stack.HasCallStack) => Browser.Page Screen.Event -> Registry.Registry Identity.Identity -> [Either Text.Text Card.Card] -> IO (Either Text.Text LegalityTable.LegalityTable) -> IORef.IORef Web.Question.Level -> Map.Map Int (Difficulty.Difficulty, Persona.Persona) -> Start -> [Maybe Name.Name] -> Maybe Natural.Type.Natural -> PlayerId.PlayerId -> Set.Set PlayerId.PlayerId -> Map.Map PlayerId.PlayerId (IO Ending.Seen -> IO Link.Banks -> IO (Maybe (Either Text.Text R.Reply)) -> IO () -> Protocol.Exchange IO) -> Map.Map PlayerId.PlayerId (Int, IO Bool) -> (PlayerId.PlayerId -> IO ()) -> Map.Map PlayerId.PlayerId Link.Sitting -> Key.Type.Key -> [(Link.Step, Link.Banks)] -> Maybe Web.Clock.Kept -> (Link.Step -> Link.Banks -> IO ()) -> IO () -> (Web.Clock.Kept -> IO ()) -> (PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Link.Banks -> IO ()) -> ((PlayerId.PlayerId -> Ending.Ending) -> (Viewpoint.Viewpoint -> Ending.Seen -> Ending.Ending) -> IO ()) -> (Maybe PlayerView.PlayerView -> IO Leave) -> IO (Either [Text.Text] Ending.Played)
 game page registry cards table levelRef bots start names clock host goldfish remotes heeds release locals seed stored running kept retract keepRunning decides tell leave = do
   let handedBefore = do
         (Link.MkHanded seat _, _) <- stored
         pure seat
       people = Set.insert host (Map.keysSet remotes <> Map.keysSet locals)
       called = Name.naming names
-      -- What the page tells another browser of a seat's name: no name
-      -- typed here crosses the wire.
-      calledFor seat = if Map.member seat remotes then Name.naming (fmap (>>= Name.wired) names) else called
+      calledFor seat = if Map.member seat remotes then Name.wiredNaming names else called
       count = case start of
         MkDealt _ seats -> Natural.length seats
         MkBranched scenario _ -> Natural.length (Scenario.seatsOf scenario)
@@ -214,7 +213,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
               IORef.modifyIORef' takenRef (Map.insert (PlayerId.unwrap seat + 1) (BotSettings.botPlay how))
               IORef.modifyIORef' leftRef (Map.delete seat)
               IORef.modifyIORef' seatRef $ \s -> (Foldable.foldr (Seat.note change) s (host : Map.keys locals)) {Seat.clocks = Web.Clock.setAside seat (Seat.clocks s)}
-              IORef.modifyIORef' guestsRef (Map.mapWithKey (Ending.note change))
+              IORef.modifyIORef' guestsRef (Map.mapWithKey (Ending.note change . Just))
               release seat
             -- A remote seat handed over as its question is pending, charged
             -- until then.
@@ -329,13 +328,15 @@ game page registry cards table levelRef bots start names clock host goldfish rem
             said naming reader = maybe (either (\reason -> [Text.pack "The game stopped: " <> stopped reason <> Text.pack "."]) (\(result, gs) -> Wording.result naming reader result : Wording.departures naming reader gs) outcome) snd (leaving naming reader)
             -- A remote seat's exchange ends only when its channel closes.
             stopped reason = if not (Map.null remotes) && reason == Text.pack "end of input" then Text.pack "a player's connection closed" else reason
-            -- Told to `reader`, or to no seat in particular, on `seat`'s page.
-            endingAs reader seat = Link.ending (calledFor seat) (maybe (Ending.verdictOf reader outcome) fst (leaving (calledFor seat) reader)) (said (calledFor seat) reader) scenario seat (Maybe.isNothing reader) outcome (Map.findWithDefault (Seat.sighted finished) seat sent)
+            -- Told to `reader`, or to no seat in particular, from what
+            -- `viewpoint` was shown.
+            endingOf naming reader = Link.ending naming (maybe (Ending.verdictOf reader outcome) fst (leaving naming reader)) (said naming reader) scenario
+            endingAs reader seat = endingOf (calledFor seat) reader (Viewpoint.Seat seat) (Maybe.isNothing reader) outcome (Map.findWithDefault (Seat.sighted finished) seat sent)
             endingFor seat = endingAs (Just seat) seat
             -- Another person plays at this screen, so its ending takes
             -- no seat's side.
             shared = Foldable.elem Link.MkHandedOver locals
-        tell endingFor
+        tell endingFor (\viewpoint -> Link.withheld . endingOf (Name.wiredNaming names) Nothing viewpoint False outcome)
         pure . Right . Ending.MkFinished $ endingAs (if shared then Nothing else Just host) host
 
 -- | The game come to `seat`'s decision, as it then is at this depth
@@ -400,7 +401,7 @@ exchange lookUp page seatRef leave concede request =
             | maybe False (not . Web.Card.pinned) reading -> asking pending picked Nothing focus typed
             | otherwise -> asking pending picked reading focus typed
           Screen.MkQuestion Web.Question.MkPrintedTexts -> asking pending picked reading focus typed
-          Screen.MkQuestion (Web.Question.MkSwitch v) -> askingPrinted page [Web.Question.MkSwitch v] >> asking pending picked (fmap (\r -> r {Web.Card.choice = Just v}) reading) focus typed
+          Screen.MkQuestion (Web.Question.MkSwitch v) -> askingPrinted page Screen.MkQuestion [Web.Question.MkSwitch v] >> asking pending picked (fmap (\r -> r {Web.Card.choice = Just v}) reading) focus typed
           -- The home screen runs here, the question waiting; giving the game
           -- up unwinds it (game).
           Screen.MkQuestion Web.Question.MkHome -> do
@@ -495,9 +496,9 @@ exchange lookUp page seatRef leave concede request =
               pure reply
 
 -- | Asks for the printed texts where one of these switches a sheet to them
--- (Browser.askPrinted).
-askingPrinted :: Browser.Page Screen.Event -> [Web.Question.Event] -> IO ()
-askingPrinted page events = Monad.when (Foldable.elem (Web.Question.MkSwitch Side.MkPrinted) events) (Browser.askPrinted page (Screen.MkQuestion Web.Question.MkPrintedTexts))
+-- (Browser.askPrinted), their coming told by the screen's own event.
+askingPrinted :: Browser.Page Screen.Event -> (Web.Question.Event -> Screen.Event) -> [Web.Question.Event] -> IO ()
+askingPrinted page wrapped events = Monad.when (Foldable.elem (Web.Question.MkSwitch Side.MkPrinted) events) (Browser.askPrinted page (wrapped Web.Question.MkPrintedTexts))
 
 -- | Seat `seat` conceding at once where it can (Web.Question.MkConceded),
 -- kept among those that conceded, then given to `concede`.
@@ -556,7 +557,7 @@ heedTaps lookUp page seatRef leave concede events = do
   let asked' = do
         Screen.MkQuestion e <- events
         pure e
-  askingPrinted page asked'
+  askingPrinted page Screen.MkQuestion asked'
   held <- Browser.printed page
   (after, asks) <-
     Seat.heed held lookUp asked'
