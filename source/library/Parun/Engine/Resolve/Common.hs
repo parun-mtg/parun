@@ -6839,8 +6839,17 @@ observeAction settle resolving = do
         Monad.void Ring.endOnControlChange
         -- CR 610.3 / 610.4: "immediately after the specified event", so after the
         -- samples above of the board that event left.
-        returned <- MoveDuration.returnDue settle
-        phasedIn <- State.state Phasing.phaseInDue
+        --
+        -- Not while a permanent is entering: what its entry does is part of
+        -- that event (CR 603.6d), so the return follows the entry, and what
+        -- comes back can't replace it (CR 614.4). The scenarios
+        -- cr-610-3-an-orb-of-dreams-freed-by-overlaid-terrain-s-sacrifice-does-not-tap-the-terrain
+        -- and
+        -- cr-610-4-an-imposing-sovereign-freed-by-overlaid-terrain-s-sacrifice-does-not-tap-the-terrain
+        -- prove it.
+        entering <- State.gets (not . Map.null . Scratch.enteringSubjects . GameState.scratch)
+        returned <- if entering then pure False else MoveDuration.returnDue settle
+        phasedIn <- if entering then pure False else State.state Phasing.phaseInDue
         Monad.when (swept || dayNight || designated || orphaned || unpaired || returned || phasedIn) observe
   Monad.unless open (Event.causedBy Nothing observe)
 

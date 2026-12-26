@@ -3536,8 +3536,18 @@ battlefieldMatching legal resolving controller source gs filter_ =
             (\oid -> Foldable.all (\you -> Projection.objectInRangeGiven grants you oid gs) reach)
             -- CR 614.12: less a batch an entry loop or its as-enters effects hold
             -- off the battlefield (Scratch.enteringBeside) -- Ixidron's sweep
-            -- misses a creature entering beside it.
-            (Set.toList (Set.difference (GameState.battlefield gs) (Scratch.enteringBeside (GameState.scratch gs))))
+            -- misses a creature entering beside it -- and, for an entering
+            -- permanent's own as-enters effect, less that permanent
+            -- (Scratch.enteringSubjects), which is not there yet to be
+            -- sacrificed (CR 614.12, 701.21a), unless the filter names it:
+            -- Neverwinter Hydra's counters go on it. The scenario
+            -- cr-614-12-overlaid-terrain-entering-as-a-land-does-not-sacrifice-itself
+            -- proves the second.
+            (Set.toList (Set.difference (GameState.battlefield gs) (Set.union (Scratch.enteringBeside scratch) subjects)))
+      scratch = GameState.scratch gs
+      subjects
+        | Map.member resolving (Scratch.enteringSubjects scratch) && not (Filter.confinedToSource filter_) = Map.keysSet (Scratch.enteringSubjects scratch)
+        | otherwise = Set.empty
       order = Game.apnapOrder gs
       last_ = Foldable.length order
       seat oid = case Projection.controllerOfGiven grants oid gs of

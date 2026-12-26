@@ -324,14 +324,19 @@ spentWith candidate = Set.insert (ReplacementCandidate.identity candidate)
 -- object. Another object's row is spent as it applies, so it needs no such
 -- bound.
 --
+-- A copy brings no abilities to an object whose text box an exchange replaced:
+-- layer 3 applies over the copy (CR 612.5, 613.1c), so its rows are the ones it
+-- had, and none gets a second opportunity.
+--
 -- The scenarios copy/cr-607-5-the-mimeoplasm-entering-as-another-copies-again-from-new-exiles
--- and copy/cr-614-5-a-* prove it.
+-- and copy/cr-614-5-a-* prove it, and entry-replacement/cr-614-5-deadpool-* the
+-- exchange.
 spentUnlessCopied :: GameState.GameState -> GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Set.Set CandidateId.CandidateId -> Set.Set CandidateId.CandidateId
 spentUnlessCopied before after candidate event applied =
   let -- The stored copies included, a copy with a duration being one.
       copyOn gs oid = Game.lookupLayerOne oid gs >>= Game.copyStampOf
       copied oid
-        | not (Replacement.copiesSubject (ReplacementCandidate.effect candidate)) = False
+        | not (Replacement.copiesSubject (ReplacementCandidate.effect candidate)) || Maybe.isJust (Game.textBoxOn oid after) = False
         | ReplacementCandidate.source candidate == oid = copyOn before oid /= copyOn after oid || GameState.exile before /= GameState.exile after
         | otherwise = Maybe.isJust (copyOn after oid)
       ownRow oid identity = case identity of
