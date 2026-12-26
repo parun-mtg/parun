@@ -74,7 +74,10 @@ import qualified Parun.Types.PermanentsDealDamageToPlayer as PermanentsDealDamag
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlanarDieFace as PlanarDieFace
 import qualified Parun.Types.PlanarDieTrigger as PlanarDieTrigger
+import qualified Parun.Types.PlayerActed as PlayerActed
+import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
+import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.Types.PlayerDrawsNthCard as PlayerDrawsNthCard
 import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -248,6 +251,8 @@ recurring =
           Grammar.exactly "you win a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.You FlipOutcome.Won)),
           Grammar.exactly "you lose a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.You FlipOutcome.Lost)),
           Grammar.exactly "a player wins a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.AnyPlayer FlipOutcome.Won)),
+          -- CR 706.1, "the result" being the total of them.
+          noting (\s -> s {Scope.chance = Just (Scope.Die rollTotal)}) (Grammar.exactly "you roll one or more dice" (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.RollDice PlayerRelation.You ()) TriggerFrequency.EveryTime))),
           -- CR 706.2.
           Grammar.embed
             (\((comparison, n), reading) -> TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = comparison, RollTrigger.result = RolledNumber.Stated (Integer.toNaturalSaturating n), RollTrigger.roll = RollKind.AnyRoll, RollTrigger.reading = reading})
@@ -430,6 +435,11 @@ aboutCreatures =
         Filter.And fs -> Foldable.any creature fs
         _ -> False
    in Foldable.any creature . Noun.conjuncts
+
+-- | The slot the engine binds what was rolled to, which this layer cannot
+-- import.
+rollTotal :: SlotName.SlotName
+rollTotal = SlotName.MkSlotName (Text.pack "thatResult")
 
 -- | "You roll a 6", "you roll a 4 or higher", "you roll a natural 20".
 rolling :: Grammar ((Comparison.Comparison, Integer), RollReading.RollReading)

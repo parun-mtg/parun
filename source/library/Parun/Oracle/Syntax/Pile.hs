@@ -42,6 +42,7 @@ import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Piling as Piling
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.SlotName as SlotName
@@ -90,7 +91,10 @@ look =
                 _ -> Nothing
               piled = s {Scope.pile = Just Scope.MkPile {Scope.cards = lookedSlot, Scope.whose = TopOfLibrary.player t, Scope.left = n, Scope.parted = False}}
            in if n == Just 1 then holding Oracle.Filter.Singular lookedSlot piled else piled
-        _ -> s {Scope.pile = Nothing, Scope.hand = Just Scope.MkHand {Scope.shownIn = lookedSlot, Scope.lookedAt = True}}
+        ObjectRef.EachCardInHiddenZone c
+          | ZoneScope.InSlot slot <- EachCardInHiddenZone.scope c ->
+              s {Scope.pile = Nothing, Scope.hand = Just Scope.MkHand {Scope.shownIn = lookedSlot, Scope.holder = PlayerRef.InSlot slot, Scope.entire = True, Scope.lookedAt = True}}
+        _ -> s {Scope.pile = Nothing}
    in Grammar.embed looking looked . Grammar.before "look at " . Reference.noting seen . Count.defining (const id) (const Nothing) $
         Grammar.choice
           [ Grammar.embed top (\r -> case r of ObjectRef.TopOfLibrary t -> Just (TopOfLibrary.count t, TopOfLibrary.player t); _ -> Nothing) (Grammar.both counted library),

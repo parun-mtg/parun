@@ -180,8 +180,10 @@ scopeOf face =
         passage <- filter (\t -> Text.isPrefixOf (Text.pack "as ") t && Text.isInfixOf (Text.pack "enters, choose ") t) (passages face)
         Ability.Entering r <- take 1 (Ability.parse Scope.empty passage)
         [Static.choices r]
+      -- A conspiracy's name was chosen before the game (CR 702.106a).
+      agenda = Monad.guard (Foldable.elem (Text.pack "hidden agenda") (passages face)) *> [Set.singleton Scope.CardName]
    in Scope.empty
-        { Scope.choices = Set.unions chosen,
+        { Scope.choices = Set.unions (chosen <> agenda),
           Scope.above = printedAbove,
           Scope.victim = Syntax.Cost.victims paid,
           Scope.announced = Syntax.Cost.announcing paid || Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face),

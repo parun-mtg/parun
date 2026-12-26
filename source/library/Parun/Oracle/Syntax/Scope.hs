@@ -46,6 +46,10 @@ data Pile = MkPile
 data Hand = MkHand
   { -- | What holds its cards.
     shownIn :: SlotName.SlotName,
+    -- | Whose it is.
+    holder :: PlayerRef.PlayerRef,
+    -- | Whether it was all of them, "it", or some, "them".
+    entire :: Bool,
     -- | Whether it was looked at, after which "choose" needs no "you".
     lookedAt :: Bool
   }
@@ -145,9 +149,9 @@ data Scope = MkScope
     -- | What a sentence says is of your choice before anything chooses it (CR
     -- 608.2d): "creatures of the creature type of your choice".
     demanded :: Maybe Choice,
-    -- | The one card revealed last, which "that card" is whatever else has been
-    -- named since.
-    exposed :: Maybe SlotName.SlotName,
+    -- | The one card revealed or chosen from a hand last, which "that card" is
+    -- whatever else has been named since, and whose hand it is in.
+    exposed :: Maybe (SlotName.SlotName, PlayerRef.PlayerRef),
     -- | What chance decided last.
     chance :: Maybe Chance,
     -- | What "that much" and "that many" are: the amount of the event that

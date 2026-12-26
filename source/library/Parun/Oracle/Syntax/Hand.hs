@@ -15,6 +15,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Cost as Cost
+import qualified Parun.Oracle.Syntax.Count as Amount
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
@@ -23,6 +24,7 @@ import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Anchor as Anchor
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
@@ -150,18 +152,32 @@ actions verb who = do
       whole = cards scope Nothing
       hand = their <> " hand"
       revealing slot ref = Effect.Reveal Reveal.MkReveal {Reveal.ref = ref, Reveal.slot = slot, Reveal.revealer = Nothing}
-      reveals, randomly, described, exiles :: Grammar Effect
+      reveals, randomly, described, exiles, partly, disposes, banishes :: Grammar Effect
       -- Card data leaves the slot out where nothing reads it.
       reveals =
-        Reference.noting (\e s -> case e of Effect.Reveal r -> s {Scope.hand = fmap (\slot -> Scope.MkHand {Scope.shownIn = slot, Scope.lookedAt = False}) (Reveal.slot r), Scope.shown = Reveal.slot r}; _ -> s) $
+        exposing True $
           Grammar.partial
             (const (Just (revealing (Just Pile.revealedSlot) whole)))
             (\e -> case e of Effect.Reveal r | e == revealing (Reveal.slot r) whole -> Just (); _ -> Nothing)
             (Grammar.word (verb "reveal" "reveals" <> hand))
+      exposing whole_ = Reference.noting (\e s -> case e of Effect.Reveal r -> s {Scope.hand = fmap (\slot -> Scope.MkHand {Scope.shownIn = slot, Scope.holder = who, Scope.entire = whole_, Scope.lookedAt = False}) (Reveal.slot r), Scope.shown = Reveal.slot r}; _ -> s)
+      -- "Reveals X cards from their hand", which that player chooses.
+      partly =
+        exposing False $
+          Grammar.embed
+            (revealing (Just Pile.revealedSlot) . picked (Filter.And []))
+            (\e -> case e of Effect.Reveal r | ObjectRef.ChosenCardInHand c <- Reveal.ref r -> Just (ChosenCardInHand.count c); _ -> Nothing)
+            (Grammar.before (verb "reveal" "reveals") (Grammar.choice [exactly (Grammar.after numbered (" cards from " <> hand)), exactly (Grammar.before ("a number of cards from " <> hand <> " equal to ") Amount.amount)]))
+      numbered = Grammar.choice [Number.literal Number.several, Number.x]
+      exactly = Grammar.partial (Just . HowMany.Exactly) (\n -> case n of HowMany.Exactly q -> Just q; _ -> Nothing)
+      -- The card chosen or revealed last.
+      last_ = Grammar.admitting (\s slot -> Scope.exposed s == Just (slot, who)) (Grammar.choice [Reference.pronoun "that card", Reference.pronoun "it"])
+      disposes = Grammar.embed (discarding Nothing . ObjectRef.InSlot) (\e -> case discarded e of Just (ObjectRef.InSlot slot) -> Just slot; _ -> Nothing) (Grammar.before (verb "discard" "discards") last_)
+      banishes = Grammar.embed (moving Zone.Exile Nothing . ObjectRef.InSlot) (\e -> case moved e of Just (ObjectRef.InSlot slot) -> Just slot; _ -> Nothing) (Grammar.before (verb "exile" "exiles") last_)
       random n = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Hand, RandomCard.player = who, RandomCard.filter = Filter.And [], RandomCard.count = Quantity.Literal n}
       -- "That card" is the one revealed.
       randomly =
-        Reference.noting (\e s -> case e of Effect.Reveal r -> maybe s (\slot -> Pile.holding Oracle.Filter.Singular slot s {Scope.hand = Nothing, Scope.shown = Just slot, Scope.exposed = Just slot}) (Reveal.slot r); _ -> s) $
+        Reference.noting (\e s -> case e of Effect.Reveal r -> maybe s (\slot -> Pile.holding Oracle.Filter.Singular slot s {Scope.hand = Nothing, Scope.shown = Just slot, Scope.exposed = Just (slot, who)}) (Reveal.slot r); _ -> s) $
           Grammar.partial
             (const (Just (revealing (Just Pile.revealedSlot) (random 1))))
             (\e -> case e of Effect.Reveal r | e == revealing (Reveal.slot r) (random 1) -> Just (); _ -> Nothing)
@@ -171,69 +187,94 @@ actions verb who = do
           (discarding Nothing . cards scope . Just)
           (\e -> case discarded e of Just (ObjectRef.EachCardInHiddenZone c) -> EachCardInHiddenZone.filter c; _ -> Nothing)
           (Grammar.before (verb "discard" "discards" <> "all ") (Grammar.admitting (const (/= Filter.And [])) (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))))
-      picked f = ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = who, ChosenCardInHand.filter = f, ChosenCardInHand.count = HowMany.one, ChosenCardInHand.onePer = Nothing}
+      picked f n = ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = who, ChosenCardInHand.filter = f, ChosenCardInHand.count = n, ChosenCardInHand.onePer = Nothing}
       exiles =
         Grammar.embed
-          (moving Zone.Exile Nothing . picked)
-          (\e -> case moved e of Just (ObjectRef.ChosenCardInHand c) -> Just (ChosenCardInHand.filter c); _ -> Nothing)
-          (Grammar.before (verb "exile" "exiles") (Grammar.after (Cost.articled Noun.Card) (" from " <> hand)))
+          (\(n, f) -> moving Zone.Exile Nothing (picked f n))
+          (\e -> case moved e of Just (ObjectRef.ChosenCardInHand c) -> Just (ChosenCardInHand.count c, ChosenCardInHand.filter c); _ -> Nothing)
+          (Grammar.before (verb "exile" "exiles") (Grammar.after (Grammar.choice [single, Grammar.both (Grammar.after (exactly numbered) " ") (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))]) (" from " <> hand)))
+      single = Grammar.partial (\f -> Just (HowMany.one, f)) (\(n, f) -> Monad.guard (n == HowMany.one) *> Just f) (Cost.articled Noun.Card)
   [ reveals,
     randomly,
     Grammar.exactly (verb "discard" "discards" <> hand) (discarding Nothing whole),
     described,
-    Reference.forgetting exiles
+    Reference.forgetting exiles,
+    partly,
+    Reference.forgetting disposes
     ]
+    <> (if who == Reference.you then [] else [Reference.forgetting banishes])
 
--- | "Discards all the cards in their hand, then draws that many cards" (CR
+-- | "Discard all the cards in their hand, then draws that many cards" (CR
 -- 608.2h).
 wheels :: PlayerRef.PlayerRef -> Grammar [Effect]
 wheels who =
   let scoped = whose who
       count = case who of
         PlayerRef.InSlot _ -> Quantity.BoundCount discardedSlot
+        _ | who == Reference.you -> Quantity.BoundCount discardedSlot
         -- Each player's own.
         _ -> Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound discardedSlot, Count.filter = Filter.HeldByRecipient Holder.Owner, Count.aggregation = Aggregation.Members}
       drawn = Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = count, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing}
-   in Grammar.choice (foldMap (\scope -> [Grammar.exactly "discards all the cards in their hand, then draws that many cards" [discarding (Just discardedSlot) (cards scope Nothing), drawn]]) scoped)
+      -- Yours is one hand too.
+      literal = if who == Reference.you then "discard all the cards in your hand, then draw that many cards" else "discards all the cards in their hand, then draws that many cards"
+   in Grammar.choice (foldMap (\scope -> [Grammar.exactly literal [discarding (Just discardedSlot) (cards scope Nothing), drawn]]) scoped)
 
--- | "You choose a nonland card from it. That player discards that card": the
--- choice and what is done with what is chosen are one instruction.
-choose :: Grammar Effect
-choose =
-  let asked :: (Scope.Hand -> Grammar a) -> Grammar a
-      asked g = Grammar.MkGrammar {Grammar.opens = Grammar.starting ["choose ", "you choose "], Grammar.parse = \s t -> foldMap (\h -> Grammar.parse (g h) s t) (Scope.hand s), Grammar.render = \s a -> foldMap (\h -> Grammar.render (g h) s a) (Scope.hand s)}
-      among slot (n, f) =
-        ObjectRef.ChosenCardFromAmong
-          ChosenCardFromAmong.MkChosenCardFromAmong
-            { ChosenCardFromAmong.slot = slot,
-              ChosenCardFromAmong.filter = f,
-              ChosenCardFromAmong.count = n,
-              ChosenCardFromAmong.total = Nothing,
-              ChosenCardFromAmong.onePer = Nothing,
-              ChosenCardFromAmong.differentIn = Set.empty,
-              ChosenCardFromAmong.chooser = Reference.you,
-              ChosenCardFromAmong.pileChooser = Nothing,
-              ChosenCardFromAmong.faceUpPile = False,
-              ChosenCardFromAmong.selection = CardSelection.ByChoice,
-              ChosenCardFromAmong.rest = False
-            }
-      found slot r = case r of
-        ObjectRef.ChosenCardFromAmong c | r == among slot (ChosenCardFromAmong.count c, ChosenCardFromAmong.filter c) -> Just (ChosenCardFromAmong.count c, ChosenCardFromAmong.filter c)
-        _ -> Nothing
-      measures f = case f of
+-- | A grammar for a hand revealed or looked at.
+over :: [String] -> (Scope.Hand -> Grammar a) -> Grammar a
+over openings g =
+  Grammar.MkGrammar
+    { Grammar.opens = Grammar.starting openings,
+      Grammar.parse = \s t -> foldMap (\h -> Grammar.parse (g h) s t) (Scope.hand s),
+      Grammar.render = \s a -> foldMap (\h -> Grammar.render (g h) s a) (Scope.hand s)
+    }
+
+-- | Cards chosen by you among those a slot holds, and what of each.
+among :: SlotName.SlotName -> (HowMany.HowMany, Noun.Conjunct) -> ObjectRef.ObjectRef
+among slot (n, f) =
+  ObjectRef.ChosenCardFromAmong
+    ChosenCardFromAmong.MkChosenCardFromAmong
+      { ChosenCardFromAmong.slot = slot,
+        ChosenCardFromAmong.filter = f,
+        ChosenCardFromAmong.count = n,
+        ChosenCardFromAmong.total = Nothing,
+        ChosenCardFromAmong.onePer = Nothing,
+        ChosenCardFromAmong.differentIn = Set.empty,
+        ChosenCardFromAmong.chooser = Reference.you,
+        ChosenCardFromAmong.pileChooser = Nothing,
+        ChosenCardFromAmong.faceUpPile = False,
+        ChosenCardFromAmong.selection = CardSelection.ByChoice,
+        ChosenCardFromAmong.rest = False
+      }
+
+found :: SlotName.SlotName -> ObjectRef.ObjectRef -> Maybe (HowMany.HowMany, Noun.Conjunct)
+found slot r = case r of
+  ObjectRef.ChosenCardFromAmong c | r == among slot (ChosenCardFromAmong.count c, ChosenCardFromAmong.filter c) -> Just (ChosenCardFromAmong.count c, ChosenCardFromAmong.filter c)
+  _ -> Nothing
+
+-- | "A nonland card from it with mana value 3 or less", or "one of them" where
+-- only so many cards were revealed.
+oneOf :: Scope.Hand -> Grammar (HowMany.HowMany, Noun.Conjunct)
+oneOf h =
+  let measures f = case f of
         Filter.Measures _ -> True
         _ -> False
-      -- "A nonland card from it with mana value 3 or less".
       parted g =
         Grammar.partial
           (\(f, qs) -> Just (Noun.conjunction (Noun.conjuncts f <> qs)))
           (\f -> let (qs, fs) = List.partition measures (Noun.conjuncts f) in Just (Noun.conjunction fs, qs))
           (Grammar.both (Grammar.after g " from it") (Noun.qualifiers Noun.Card Oracle.Filter.Singular))
-      one, many :: Grammar (HowMany.HowMany, Noun.Conjunct)
-      one = Grammar.partial (\f -> Just (HowMany.one, f)) (\(n, f) -> Monad.guard (n == HowMany.one) *> Just f) (Grammar.choice [parted (Cost.articled Noun.Card), Grammar.heard (Grammar.after (Cost.articled Noun.Card) " from it")])
-      exact = Grammar.partial (Just . HowMany.Exactly) (\n -> case n of HowMany.Exactly q -> Just q; _ -> Nothing)
+      lone = Grammar.partial (\f -> Just (HowMany.one, f)) (\(n, f) -> Monad.guard (n == HowMany.one) *> Just f)
+      described = Grammar.choice [parted (Cost.articled Noun.Card), Grammar.heard (Grammar.after (Cost.articled Noun.Card) " from it")]
+   in lone (if Scope.entire h then described else Grammar.choice [Grammar.exactly "one of them" (Filter.And []), Grammar.exactly "one of those cards" (Filter.And [])])
+
+-- | "You choose a nonland card from it. That player discards that card": the
+-- choice and what is done with what is chosen are one instruction.
+choose :: Grammar Effect
+choose =
+  let exact = Grammar.partial (Just . HowMany.Exactly) (\n -> case n of HowMany.Exactly q -> Just q; _ -> Nothing)
       limit = Grammar.partial (Just . HowMany.UpTo . Just) (\n -> case n of HowMany.UpTo q -> q; _ -> Nothing)
       numbered = Grammar.choice [Number.literal Number.several, Number.x]
+      many :: Grammar (HowMany.HowMany, Noun.Conjunct)
       many = Grammar.both (Grammar.after (Grammar.choice [exact numbered, limit (Grammar.before "up to " numbered)]) " ") (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " from it")
       they = ["that player", "they", "the player"]
       ending :: String -> Grammar ()
@@ -246,6 +287,7 @@ choose =
       done make match g joints = Grammar.embed make match (Grammar.partial (Just . fst) (\a -> Just (a, ())) (Grammar.both g joints))
       taking h =
         let slot = Scope.shownIn h
+            one = oneOf h
             opened = if Scope.lookedAt h then Grammar.choice [Grammar.word "choose ", Grammar.heard (Grammar.word "you choose ")] else Grammar.choice [Grammar.word "you choose ", Grammar.heard (Grammar.word "choose ")]
          in Grammar.partial (Just . snd) (\e -> Just ((), e)) . Grammar.both opened $
               Grammar.choice
@@ -254,20 +296,33 @@ choose =
                   done (moving Zone.Exile Nothing . among slot) (moved Monad.>=> found slot) one (Grammar.choice (fmap Grammar.word exiling)),
                   done (moving Zone.Exile (Just (MoveDuration.UntilLeavesTheBattlefield Nothing)) . among slot) (moved Monad.>=> found slot) one (Grammar.choice (fmap (\w -> Grammar.word (w <> " until " <> Reference.self <> " leaves the battlefield")) (take 2 exiling)))
                 ]
-   in Reference.noting (\_ s -> s {Scope.hand = Nothing}) (Reference.forgetting (asked taking))
+   in Reference.noting (\_ s -> s {Scope.hand = Nothing}) (Reference.forgetting (Grammar.admitting (\s _ -> fmap Scope.holder (Scope.hand s) /= Just Reference.you) (over ["choose ", "you choose "] taking)))
+
+-- | "Choose a nonland card from it", after "you may" and before "if you do": the
+-- choice is what is taken or not, and what is done comes after it.
+option :: Grammar Effect
+option =
+  let slot = SlotName.MkSlotName (Text.pack "chosen")
+      make h c = Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = among (Scope.shownIn h) c, BindObjects.slot = slot, BindObjects.act = Nothing}
+      match h e = case e of
+        Effect.BindObjects b -> found (Scope.shownIn h) (BindObjects.objects b)
+        _ -> Nothing
+      -- Known by the slot the choice goes in, and whose hand that was.
+      shown h = Reference.noting (\e s -> case e of Effect.BindObjects b -> Pile.holding Oracle.Filter.Singular (BindObjects.slot b) s {Scope.hand = Nothing, Scope.exposed = Just (BindObjects.slot b, Scope.holder h)}; _ -> s)
+   in over ["choose "] (\h -> shown h (Grammar.partial (Just . make h) (match h) (Grammar.before "choose " (oneOf h))))
 
 -- | "That card has the chosen name", "it's a land card": what is asked of a card
 -- just revealed.
 condition :: Grammar Condition.Condition
 condition =
   let asked slot f = Condition.Compares (Compares.MkCompares (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound slot, Count.filter = f, Count.aggregation = Aggregation.Members}) Comparison.AtLeast (Quantity.Literal 1))
-      over slot =
+      described slot =
         Grammar.embed
           (asked slot)
           (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) -> Just (Count.filter n); _ -> Nothing)
           (Grammar.choice [Grammar.before "that card has the " Noun.chosenName, Grammar.before "it's " (Cost.articled Noun.Card)])
-      among s = Grammar.choice (foldMap (pure . over) (Scope.exposed s))
-   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that card has ", "it's "], Grammar.parse = \s t -> Grammar.parse (among s) s t, Grammar.render = \s c -> Grammar.render (among s) s c}
+      named s = Grammar.choice (foldMap (pure . described . fst) (Scope.exposed s))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that card has ", "it's "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s c -> Grammar.render (named s) s c}
 
 -- | "Each player may discard their hand and draw seven cards", those who do
 -- (CR 608.2d).
@@ -326,10 +381,10 @@ purge =
         Effect.Search x -> Just (Search.owner x, ((Search.quantity x, Search.upTo x), Search.filter x))
         _ -> Nothing
       drawn who = Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = Quantity.BoundCount fromHandSlot, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing}
-      make (found, draws) = if draws then [sought found (Just fromHandSlot), drawn (fst found)] else [sought found Nothing]
+      make (search, draws) = if draws then [sought search (Just fromHandSlot), drawn (fst search)] else [sought search Nothing]
       match es = case es of
-        [e] -> fmap (\found -> (found, False)) (asked e)
-        [e, _] -> fmap (\found -> (found, True)) (asked e)
+        [e] -> fmap (\search -> (search, False)) (asked e)
+        [e, _] -> fmap (\search -> (search, True)) (asked e)
         _ -> Nothing
       amount :: Grammar (Maybe Quantity.Quantity, Bool)
       amount =

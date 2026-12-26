@@ -292,7 +292,7 @@ characteristic =
       whose = Reference.lastKnown (Grammar.choice [named, Reference.possessed Reference.granting, Reference.pronoun "its", Reference.possessed Reference.that, Reference.possessed revealed, Reference.possessed Reference.victim])
       -- A card just revealed (CR 701.20a).
       revealed =
-        let card s = Grammar.choice (foldMap (\slot -> [Grammar.exactly "that card" slot, Grammar.exactly "the revealed card" slot]) (Scope.exposed s))
+        let card s = Grammar.choice (foldMap (\(slot, _) -> [Grammar.exactly "that card" slot, Grammar.exactly "the revealed card" slot]) (Scope.exposed s))
          in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that card", "the revealed card"], Grammar.parse = \s t -> Grammar.parse (card s) s t, Grammar.render = \s slot -> Grammar.render (card s) s slot}
    in Grammar.partial
         (\(slot, m) -> Just (measured slot m))

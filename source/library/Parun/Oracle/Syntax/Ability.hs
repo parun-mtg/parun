@@ -120,7 +120,7 @@ sentences =
         '"' : rest -> '"' : go (not quoting) (not quoting) rest
         c : rest
           | start && Char.isAlpha c -> Char.toUpper c : go False quoting rest
-          | Foldable.elem c (".:\8226" :: String) -> c : opened quoting rest
+          | Foldable.elem c (".:|\8226" :: String) -> c : opened quoting rest
           | Char.isSpace c -> c : go start quoting rest
           | otherwise -> c : go False quoting rest
       opened quoting s = case s of

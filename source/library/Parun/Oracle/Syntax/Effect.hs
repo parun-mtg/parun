@@ -917,8 +917,13 @@ players :: Mood -> Grammar [Effect]
 players mood =
   let person = if mood == Had then Bare else Third
       -- The player is read first and says who the rest is about.
-      about = Grammar.depending (Grammar.after Reference.player " ") (foldMap actor . take 1) (performed person)
-      aboutThem = Grammar.depending Reference.severally (foldMap actor . take 1) (performed Bare)
+      about = informed (\s -> Grammar.depending (Grammar.after Reference.player " ") (whoever s) (performed person))
+      aboutThem = informed (\s -> Grammar.depending Reference.severally (whoever s) (performed Bare))
+      -- An effect on a card that names nobody is by whose hand it is in.
+      whoever s es = case foldMap actor (take 1 es) of
+        [] -> foldMap (pure . snd) (Scope.exposed s)
+        whom -> whom
+      informed g = Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (g s) s t, Grammar.render = \s es -> Grammar.render (g s) s es}
    in Grammar.choice
         ( (if mood == Stated then [performed Imperative Reference.you, Grammar.before "you " (performed Second Reference.you)] else [])
             <> [about, aboutThem]
@@ -944,7 +949,7 @@ performed person who =
           (Grammar.partial alike (\(tapped, ks) -> Just (fmap (fmap ((,) tapped)) (NonEmpty.toList ks))) (Grammar.listed "and" (Token.tokens quotation)))
    in Grammar.choice
         [ Grammar.only g,
-          Grammar.choice (Monad.guard (person == Third) *> [Hand.wheels who]),
+          Grammar.choice (Monad.guard (person == Third || person == Imperative) *> [Hand.wheels who]),
           Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (Grammar.only created)),
           Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (Grammar.only (duplicate who))),
           Grammar.partial several several (Grammar.listed "and" g),
@@ -1156,6 +1161,9 @@ units place =
       plain = Grammar.embed (clause Optionality.Mandatory Nothing) (Just . effects) sentences
       optional = Grammar.embed (clause may Nothing) (Just . effects) (Grammar.choice [Grammar.before "you may " (offered (instruction Offered)), Grammar.before "you may have " (offered (instruction Had))])
       following = Grammar.embed (clause Optionality.Mandatory (Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex place :| [])))) (Just . effects) (Grammar.before ". if you do, " sentences)
+      -- "You may choose a card from it. If you do, ... If you don't, ..."
+      picking_ = Grammar.embed (clause may Nothing) (Just . effects) (Grammar.before "you may " (Grammar.only Hand.option))
+      refusing = Grammar.embed (clause Optionality.Mandatory (Just (IfTaken.NoneTaken (ClauseIndex.MkClauseIndex place :| [])))) (Just . effects) (Grammar.before ". if you don't, " sentences)
       paying branch (payer, cs) es = (clause Optionality.Mandatory Nothing es) {Clause.payGate = Just (gate payer branch cs)}
       paid c = fmap (\g -> ((PayGate.payer g, CostChoice.unwrap (PayGate.cost g)), effects c)) (Clause.payGate c)
       youSlot = PlayerRef.InSlot Target.youSlot
@@ -1208,6 +1216,9 @@ units place =
       monstrosity = Grammar.embed monstrous (\c -> case effects c of Effect.PutCounters p : _ -> Just (PutCounters.quantity p); _ -> Nothing) (Grammar.before "monstrosity " Number.amount)
       -- CR 603.12: a payment creates the ability, whose words are the rest.
       reflexive = whenPaid (Grammar.only (Grammar.embed Reflexive.arm Reflexive.payload (Grammar.before ". when you do, " (separately modal))))
+      uncons cs = case cs of
+        c : rest -> Just (c, rest)
+        [] -> Nothing
       two g h = Grammar.partial (\(a, b) -> Just [a, b]) (\cs -> case cs of [a, b] -> Just (a, b); _ -> Nothing) (Grammar.both g h)
    in [ MkUnit {size = 1, bare = True, closing = False, lined = False, grammar = Grammar.only plain},
         MkUnit {size = 1, bare = False, closing = False, lined = False, grammar = Grammar.only optional},
@@ -1217,6 +1228,8 @@ units place =
         MkUnit {size = 2, bare = False, closing = False, lined = False, grammar = two (asking optional) following},
         MkUnit {size = 1, bare = False, closing = False, lined = True, grammar = Grammar.only (lining (Grammar.choice [plain, optional]))},
         MkUnit {size = 2, bare = False, closing = False, lined = True, grammar = lining2 (two optional (Grammar.choice [following, Grammar.before ". " plain]))},
+        MkUnit {size = 2, bare = False, closing = False, lined = False, grammar = two picking_ following},
+        MkUnit {size = 3, bare = False, closing = False, lined = False, grammar = Grammar.embed (uncurry (:)) uncons (Grammar.both picking_ (two following refusing))},
         MkUnit {size = 1, bare = False, closing = False, lined = False, grammar = Grammar.only gated},
         MkUnit {size = 1, bare = False, closing = True, lined = False, grammar = Grammar.only reflexive},
         MkUnit {size = 1, bare = False, closing = False, lined = False, grammar = Grammar.only unless},
