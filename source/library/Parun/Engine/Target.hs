@@ -3123,8 +3123,8 @@ differingValues axis gs recipient = Recipient.objectOf recipient >>= objectDiffe
 -- One object's values on a group's DifferentIn axes (Filter.differingOf), read
 -- off the CR 613 projection, so a split card's two names count (CR 201.2a) and
 -- a star's power is its characteristic-defining ability's number (CR 208.2a,
--- 604.3): Search.differentIn, ChosenCardFromAmong.differentIn and
--- Sacrifice.differentIn.
+-- 604.3): Search.differentIn, ChosenCardFromAmong.differentIn,
+-- Sacrifice.differentIn and DiscardCards.differentIn.
 objectDiffering :: Set.Set DifferentIn.DifferentIn -> GameState.GameState -> ObjectId.ObjectId -> Maybe (Set.Set (DifferentIn.DifferentIn, DifferingValue.DifferingValue))
 objectDiffering axes gs oid = Filter.differingOf axes (Projection.viewOfObject oid gs)
 

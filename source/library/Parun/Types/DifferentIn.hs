@@ -8,8 +8,9 @@ module Parun.Types.DifferentIn where
 -- among a group (Parun.Types.ChosenCardFromAmong), a shared zone
 -- (Parun.Types.ChosenPermanents) or a graveyard
 -- (Parun.Types.ChosenCardInGraveyard), no two targets of a slot
--- (Parun.Types.Together), or no two permanents a cost sacrifices
--- (Parun.Types.Sacrifice).
+-- (Parun.Types.Together), no two permanents a cost sacrifices
+-- (Parun.Types.Sacrifice), or no two cards a cost discards
+-- (Parun.Types.DiscardCards).
 data DifferentIn
   = -- | Gifts Ungiven's "with different names" (CR 201.2b).
     Names

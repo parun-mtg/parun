@@ -2574,7 +2574,7 @@ costComponentChildren c component = case component of
   CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents n criterion) -> fmap CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents <$> costAmountChildren c n <*> costFilter c criterion)
   CostComponent.ExilePermanents (ExilePermanents.MkExilePermanents n criterion zone) -> fmap CostComponent.ExilePermanents ((\criterion' -> ExilePermanents.MkExilePermanents n criterion' zone) <$> costFilter c criterion)
   CostComponent.Unattach criterion -> CostComponent.Unattach <$> costFilter c criterion
-  CostComponent.DiscardCards (DiscardCards.MkDiscardCards n criterion selection sharing) -> fmap CostComponent.DiscardCards (DiscardCards.MkDiscardCards <$> objectCountChildren c n <*> costFilter c criterion <*> pure selection <*> pure sharing)
+  CostComponent.DiscardCards (DiscardCards.MkDiscardCards n criterion selection sharing apart) -> fmap CostComponent.DiscardCards (DiscardCards.MkDiscardCards <$> objectCountChildren c n <*> costFilter c criterion <*> pure selection <*> pure sharing <*> pure apart)
   CostComponent.DiscardThis _ -> pure component
   CostComponent.RevealThis -> pure component
   CostComponent.PutCardFromHandOntoBattlefield criterion -> CostComponent.PutCardFromHandOntoBattlefield <$> costFilter c criterion
