@@ -177,6 +177,19 @@ again name it =
 that :: Grammar SlotName.SlotName
 that = thatCalled (\s -> if Foldable.any (\noun -> Foldable.elem (Text.pack noun) (Scope.called s)) ["spell", "card"] then Scope.called s else Text.pack "creature" : Scope.called s)
 
+-- | "That creature or planeswalker", or "that permanent", as the target was
+-- described.
+thatTitled :: Grammar SlotName.SlotName
+thatTitled = thatCalled (\s -> foldMap (\slot -> foldMap (\title -> [title, Text.pack "permanent"]) (Map.lookup slot (Scope.titles s))) (Scope.antecedent s))
+
+-- | The words a target of either of two card types is called by.
+titled :: TargetSlot.TargetSlot -> Maybe Text.Text
+titled slot = do
+  Filter.Or fs <- Foldable.find (\f -> case f of Filter.Or _ -> True; _ -> False) (foldMap Noun.conjuncts (TargetSlot.filter slot))
+  types <- traverse (\f -> case f of Filter.HasCardType t -> Just (Oracle.Filter.cardType Oracle.Filter.Singular t); _ -> Nothing) fs
+  Monad.guard (Foldable.length types == 2)
+  Just (Text.intercalate (Text.pack " or ") types)
+
 -- | "That spell".
 thatSpell :: Grammar SlotName.SlotName
 thatSpell = thatCalled (const [Text.pack "spell"])
@@ -230,7 +243,7 @@ announced :: Grammar TargetSlot.TargetSlot -> Grammar SlotName.SlotName
 announced g =
   let -- "That player" after "target creature an opponent controls".
       opponents = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)
-      held slot = bearing ((Monad.guard (TargetSlot.pool slot == Pool.Creatures) *> [Filter.HasCardType CardType.Creature]) <> foldMap Noun.conjuncts (TargetSlot.filter slot))
+      held name slot = (\s -> s {Scope.titles = maybe (Scope.titles s) (\t -> Map.insert name t (Scope.titles s)) (titled slot)}) . bearing ((Monad.guard (TargetSlot.pool slot == Pool.Creatures) *> [Filter.HasCardType CardType.Creature]) <> foldMap Noun.conjuncts (TargetSlot.filter slot))
       struck name slot s = if TargetSlot.pool slot == Pool.PlayersAndPlaneswalkers || TargetSlot.filter slot == Just opponentOrPlaneswalker then Just name else Scope.struck s
       holding name slot = Monad.guard (Foldable.elem opponents (foldMap Noun.conjuncts (TargetSlot.filter slot))) *> Just (PlayerRef.HolderOfBound Holder.Controller Hop.Itself name)
    in Grammar.MkGrammar
@@ -238,10 +251,10 @@ announced g =
           Grammar.parse = \s t -> do
             (slot, after, rest) <- Grammar.parse g s t
             (name, names) <- foldMap pure (List.uncons (Scope.supply after))
-            pure (name, held slot after {Scope.slots = Map.insert name slot (Scope.slots after), Scope.supply = names, Scope.targeted = Scope.targeted after <> [name], Scope.whom = holding name slot, Scope.struck = struck name slot after}, rest),
+            pure (name, held name slot after {Scope.slots = Map.insert name slot (Scope.slots after), Scope.supply = names, Scope.targeted = Scope.targeted after <> [name], Scope.whom = holding name slot, Scope.struck = struck name slot after}, rest),
           Grammar.render = \s name -> do
             slot <- foldMap pure (Map.lookup name (Scope.slots s))
-            fmap (fmap (\after -> held slot after {Scope.targeted = Scope.targeted after <> [name], Scope.whom = holding name slot, Scope.struck = struck name slot after})) (Grammar.render g s {Scope.slots = Map.delete name (Scope.slots s)} slot)
+            fmap (fmap (\after -> held name slot after {Scope.targeted = Scope.targeted after <> [name], Scope.whom = holding name slot, Scope.struck = struck name slot after})) (Grammar.render g s {Scope.slots = Map.delete name (Scope.slots s)} slot)
         }
 
 -- | A target slot of the pool and filter given, with how many it takes before the

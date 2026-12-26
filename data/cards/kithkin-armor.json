@@ -18,33 +18,21 @@
                   {
                     "effects": [
                       {
-                        "type": "ForEach",
+                        "type": "NextDamageInstance",
                         "value": {
-                          "body": [
-                            {
-                              "type": "NextDamageInstance",
-                              "value": {
-                                "chosenSource": {
-                                  "type": "And",
-                                  "value": []
-                                },
-                                "duration": {
-                                  "type": "UntilEndOfTurn"
-                                },
-                                "ref": {
-                                  "type": "InSlot",
-                                  "value": "protected"
-                                }
-                              }
-                            }
-                          ],
+                          "chosenSource": {
+                            "type": "And",
+                            "value": []
+                          },
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
                           "ref": {
                             "type": "EachMatching",
                             "value": {
                               "type": "IsHostOfSource"
                             }
-                          },
-                          "slot": "protected"
+                          }
                         }
                       }
                     ]

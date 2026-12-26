@@ -20,6 +20,7 @@ import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Types.AbilityTrait as AbilityTrait
+import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChoiceReading as ChoiceReading
@@ -50,6 +51,8 @@ data Kind
   = Permanent
   | Spell
   | Card
+  | -- | What deals damage (CR 120.1), in any zone.
+    Source
   deriving (Bounded, Enum, Eq, Show)
 
 -- | A filter's conjuncts, and the filter of some conjuncts.
@@ -207,6 +210,9 @@ adjectiveWords =
    in [ (Text.pack "attacking or blocking", Filter.Or [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing]),
         (Text.pack "attacking", Filter.IsAttacking Nothing),
         (Text.pack "blocking", Filter.IsBlocking Nothing),
+        -- CR 509.1h.
+        (Text.pack "unblocked", Filter.HasBlockStatus BlockStatus.Unblocked),
+        (Text.pack "blocked", Filter.HasBlockStatus BlockStatus.Blocked),
         (Text.pack "untapped", Filter.Not Filter.IsTapped),
         (Text.pack "tapped", Filter.IsTapped),
         -- CR 700.6.
@@ -359,7 +365,7 @@ nouns kind number =
             )
         _ ->
           Grammar.choice
-            [ Grammar.exactly (Text.unpack (Text.pack "permanent " <> counted)) (if kind == Spell then permanentSpell else permanentCard),
+            [ Grammar.admitting (const (const (kind /= Source))) (Grammar.exactly (Text.unpack (Text.pack "permanent " <> counted)) (if kind == Spell then permanentSpell else permanentCard)),
               -- Spells a rule is about are "artifact and enchantment spells"
               -- (Aura of Silence).
               Grammar.after (disjunction (Grammar.listedBy (case (kind, number) of (Spell, Oracle.Filter.Plural) -> ["and", "or"]; (_, Oracle.Filter.Singular) -> ["or", "and/or"]; _ -> ["or", "and", "and/or"]) singular)) (" " <> plain),
@@ -374,6 +380,8 @@ kindWord kind number = Text.pack $ case (kind, number) of
   (Spell, Oracle.Filter.Plural) -> "spells"
   (Card, Oracle.Filter.Singular) -> "card"
   (Card, Oracle.Filter.Plural) -> "cards"
+  (Source, Oracle.Filter.Singular) -> "source"
+  (Source, Oracle.Filter.Plural) -> "sources"
 
 isHeld :: Conjunct -> Bool
 isHeld f = case f of
@@ -406,7 +414,9 @@ qualifiers kind number =
         Oracle.Filter.Plural -> [" your opponents control", " an opponent controls"]
       held :: [Grammar.Grammar Scope.Scope Conjunct]
       held = case kind of
-        Permanent ->
+        Spell -> []
+        Card -> []
+        _ ->
           Grammar.exactly " you control" (holder PlayerRelation.You)
             : Grammar.exactly " you don't control" (Filter.Not (holder PlayerRelation.You))
             : thatPlayers
@@ -416,7 +426,6 @@ qualifiers kind number =
             : Grammar.exactly " the monarch controls" (Filter.ControlledByRole (PlayerRole.Holding (SoleDesignation.Crown Crown.Monarch)))
             : fmap (\o -> Grammar.exactly o (holder PlayerRelation.Opponent)) opponents
               <> [Scope.rarely (Grammar.exactly " each opponent controls" (holder PlayerRelation.Opponent))]
-        _ -> []
       countered = case number of
         Oracle.Filter.Singular -> (" with a +1/+1 counter on it", " with a counter on it")
         Oracle.Filter.Plural -> (" with +1/+1 counters on them", " with counters on them")

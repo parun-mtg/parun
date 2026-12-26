@@ -476,11 +476,11 @@ describedBy heard named =
           (face, [])
           (do (_, meanings) <- heard; Ability.Static x <- take 1 meanings; Monad.guard (Static.rules x /= mempty); pure x)
       (statics, combat, joint) = Continuous.evasive context attached (Face.enchant face) (Face.staticAbilities bared) (Face.combatRestrictions bared)
-      entering = also (Replacement.replacement context) (worded . Ability.Entering)
+      entering = also (Replacement.replacement context) (\r -> worded (Ability.Entering r) <> worded (Ability.Replacing [r]))
       -- Two printed in one paragraph: "This land enters tapped. As it enters,
       -- choose a color."
       entries = case Face.replacementEffects face of
-        rs@[a, b] | joints@(_ : _) <- ListUtils.nubOrd (together a b <> together b a) -> grouped Replacement rs [joints]
+        rs@[a, b] | joints@(_ : _) <- ListUtils.nubOrd (together a b <> together b a <> worded (Ability.Replacing [a, b]) <> worded (Ability.Replacing [b, a])) -> grouped Replacement rs [joints]
         rs -> each Replacement entering rs
       together a b = do
         first <- entering a
@@ -525,37 +525,46 @@ describedBy heard named =
         option <- worded (Ability.Keywords [exert])
         Monad.guard (Text.isPrefixOf (Text.pack "You may ") option)
         fmap ((option <> Text.pack " ") <>) (worded (Ability.Triggered t))
-   in grouped Keyword keywords (Keyword.abilities self keywords)
-        <> each Enchant (worded . Ability.Enchant) (Face.enchant face)
-        <> each DefiningPowerToughness (also (headed . Continuous.defining context (Face.power face) (Face.toughness face)) starred) (Maybe.maybeToList (Face.characteristicPT face))
-        <> each DefiningColors (colorDefining self) (Maybe.maybeToList (Face.characteristicColors face))
-        <> fmap (\(x, words_) -> MkDescribed Static (show x) words_) (reverse sentences)
-        <> grouped Static (filter (\y -> Foldable.notElem y statics) (Face.staticAbilities bared), filter (\y -> Foldable.notElem y combat) (Face.combatRestrictions bared)) joint
-        <> each Static (also (Continuous.static context attached (Face.enchant face)) (\s -> said mempty {Static.changes = [s]})) (filter (\y -> Foldable.notElem y (domain <> coloring)) statics)
-        <> grouped Static domain (Monad.guard (not (Foldable.null domain)) *> [[domainSentence]])
-        <> grouped Static coloring (Monad.guard (not (Foldable.null coloring)) *> [[coloringSentence]])
-        <> each Static (headed . costing) (CastingCosts.costReductions (Face.castingCosts face))
-        <> entries
-        <> grouped CombatRestriction combat (Continuous.combatRestrictions context attached (Face.enchant face) combat)
-        <> rows CombatRestriction Face.attackRequirements (\r -> mempty {RuleAbilities.attackRequirements = [r]})
-        <> rows CombatRestriction Face.blockRequirements (\r -> mempty {RuleAbilities.blockRequirements = [r]})
-        <> rows CombatRestriction Face.blockPermissions (\r -> mempty {RuleAbilities.blockPermissions = [r]})
-        <> rows CombatRestriction Face.rulePermissions (\r -> mempty {RuleAbilities.rulePermissions = [r]})
-        <> each PlayerRule (also (Continuous.playerRule context) (worded . Ability.Rule)) (Face.playerAbilities face)
-        <> rows Static Face.untapRestrictions (\u -> mempty {RuleAbilities.untapRestrictions = [u]})
-        <> rows Static Face.activationProhibitions (\p -> mempty {RuleAbilities.activationProhibitions = [p]})
-        <> each Static (worded . Ability.Uncounterable) (case Face.counterability face of Counterability.CantBeCountered c -> [c]; Counterability.Counterable -> [])
-        <> fmap (\c -> MkDescribed Static (show c) (worded (Ability.Additional c))) (additionalCosts face)
-        <> grouped Spell (Face.spell face) spell
-        <> each Activated (also (activated context context) (worded . Ability.Activated)) (Face.activatedAbilities face)
-        <> each CastingRestriction castingRestriction (Face.castingRestrictions face)
-        <> each Triggered (also (triggered context (Set.member CardType.Creature (TypeLine.types (Face.typeLine face)))) (worded . Ability.Triggered)) triggers
-        <> each Triggered exerting linked
-        <> reverse sectioned
-        <> each Static (const (wording Ability.Commanding)) (filter id [Face.canBeYourCommander face])
-        <> each DeckLimit (deckLimit self) (Maybe.maybeToList (Face.deckLimit face))
-        <> each Static countsAsNamed (Set.toList (Face.countsAsNamedFor face))
-        <> (Monad.guard unread *> [MkDescribed Unread (show rest) []])
+      -- Free: a name of two words or more before " the ", by those alone: "Tor
+      -- Wauki" for Tor Wauki the Younger (CR 201.5c).
+      briefly d = case Text.breakOn (Text.pack " the ") self of
+        (short, title)
+          | not (Text.null title),
+            Foldable.length (Text.words short) > 1 ->
+              d {wordings = ListUtils.nubOrd (wordings d >>= \w -> [w, Text.replace self short w])}
+        _ -> d
+   in fmap briefly $
+        grouped Keyword keywords (Keyword.abilities self keywords)
+          <> each Enchant (worded . Ability.Enchant) (Face.enchant face)
+          <> each DefiningPowerToughness (also (headed . Continuous.defining context (Face.power face) (Face.toughness face)) starred) (Maybe.maybeToList (Face.characteristicPT face))
+          <> each DefiningColors (colorDefining self) (Maybe.maybeToList (Face.characteristicColors face))
+          <> fmap (\(x, words_) -> MkDescribed Static (show x) words_) (reverse sentences)
+          <> grouped Static (filter (\y -> Foldable.notElem y statics) (Face.staticAbilities bared), filter (\y -> Foldable.notElem y combat) (Face.combatRestrictions bared)) joint
+          <> each Static (also (Continuous.static context attached (Face.enchant face)) (\s -> said mempty {Static.changes = [s]})) (filter (\y -> Foldable.notElem y (domain <> coloring)) statics)
+          <> grouped Static domain (Monad.guard (not (Foldable.null domain)) *> [[domainSentence]])
+          <> grouped Static coloring (Monad.guard (not (Foldable.null coloring)) *> [[coloringSentence]])
+          <> each Static (headed . costing) (CastingCosts.costReductions (Face.castingCosts face))
+          <> entries
+          <> grouped CombatRestriction combat (Continuous.combatRestrictions context attached (Face.enchant face) combat)
+          <> rows CombatRestriction Face.attackRequirements (\r -> mempty {RuleAbilities.attackRequirements = [r]})
+          <> rows CombatRestriction Face.blockRequirements (\r -> mempty {RuleAbilities.blockRequirements = [r]})
+          <> rows CombatRestriction Face.blockPermissions (\r -> mempty {RuleAbilities.blockPermissions = [r]})
+          <> rows CombatRestriction Face.rulePermissions (\r -> mempty {RuleAbilities.rulePermissions = [r]})
+          <> each PlayerRule (also (Continuous.playerRule context) (worded . Ability.Rule)) (Face.playerAbilities face)
+          <> rows Static Face.untapRestrictions (\u -> mempty {RuleAbilities.untapRestrictions = [u]})
+          <> rows Static Face.activationProhibitions (\p -> mempty {RuleAbilities.activationProhibitions = [p]})
+          <> each Static (worded . Ability.Uncounterable) (case Face.counterability face of Counterability.CantBeCountered c -> [c]; Counterability.Counterable -> [])
+          <> fmap (\c -> MkDescribed Static (show c) (worded (Ability.Additional c))) (additionalCosts face)
+          <> grouped Spell (Face.spell face) spell
+          <> each Activated (also (activated context context) (worded . Ability.Activated)) (Face.activatedAbilities face)
+          <> each CastingRestriction castingRestriction (Face.castingRestrictions face)
+          <> each Triggered (also (triggered context (Set.member CardType.Creature (TypeLine.types (Face.typeLine face)))) (worded . Ability.Triggered)) triggers
+          <> each Triggered exerting linked
+          <> reverse sectioned
+          <> each Static (const (wording Ability.Commanding)) (filter id [Face.canBeYourCommander face])
+          <> each DeckLimit (deckLimit self) (Maybe.maybeToList (Face.deckLimit face))
+          <> each Static countsAsNamed (Set.toList (Face.countsAsNamedFor face))
+          <> (Monad.guard unread *> [MkDescribed Unread (show rest) []])
 
 -- | The face without an ability a section comes to, where it has it.
 lacking :: Face.Face Card.Card -> Ability.Ability -> Maybe (Face.Face Card.Card)

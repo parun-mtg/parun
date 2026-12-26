@@ -211,28 +211,25 @@
           }
         },
         {
-          "condition": {
-            "type": "Compares",
-            "value": {
-              "comparison": "AtLeast",
-              "measured": {
-                "type": "ObjectCounters",
-                "value": {
-                  "type": "PlusOnePlusOne"
-                }
-              },
-              "threshold": {
-                "type": "Literal",
-                "value": 1
-              }
-            }
-          },
           "effect": {
             "type": "DamageR",
             "value": {
               "matching": {
                 "whatRecipient": {
-                  "type": "IsSource"
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "IsSource"
+                    },
+                    {
+                      "type": "HasCounters",
+                      "value": {
+                        "kind": {
+                          "type": "PlusOnePlusOne"
+                        }
+                      }
+                    }
+                  ]
                 }
               },
               "rewrite": {

@@ -3519,7 +3519,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Tamiyo, Collector of Tales", 1), -- its +1's move from among the revealed cards
         ("The Stone Brain", 1), -- its own search, Ancient Vendetta's shape
         ("Curse of Silence", 2), -- Anointed Peacekeeper's tax and its trigger condition
-        ("Gideon's Intervention", 3) -- its printed player ability and its two damage rows' sources
+        ("Gideon's Intervention", 2) -- its printed player ability and its damage row's source
       ]
   -- CR 702.16k's chosen player: answerable only where Keyword.withChosenPlayer
   -- bakes it, a bare quality granted by a static ability or a resolution, or

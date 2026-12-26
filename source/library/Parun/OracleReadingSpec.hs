@@ -58,6 +58,7 @@ import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Counterability as Counterability
+import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Designation as Designation
@@ -72,6 +73,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.PermanentActed as PermanentActed
@@ -80,7 +82,9 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Power as Power
+import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StaticAbility as StaticAbility
@@ -938,6 +942,98 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Choose three. You may choose the same mode more than once. \8226 Draw a card. \8226 Proliferate."
       ]
       (inWording Scope.empty)
+
+  -- CR 615.1, CR 614.9, CR 614.3: as an instruction, for the turn.
+  Spec.it s "reads what prevents, redirects or replaces for a turn" $
+    Foldable.for_
+      [ "Prevent the next 3 damage that would be dealt to any target this turn.",
+        "Prevent the next 1 combat damage that would be dealt to you this turn.",
+        "Prevent the next 1 damage that would be dealt to each creature and each player this turn.",
+        "Prevent the next 4 damage that would be dealt this turn to any number of targets, divided as you choose.",
+        "Prevent the next X damage that would be dealt to target creature this turn. For each 1 damage prevented this way, put a +1/+1 counter on that creature.",
+        "Prevent the next 3 damage that would be dealt to you and permanents you control this turn. If damage is prevented this way, ~ deals that much damage to any target.",
+        "Prevent the next 3 damage that would be dealt to any target this turn. You gain life equal to the damage prevented this way.",
+        "Prevent all combat damage that would be dealt this turn.",
+        "Prevent all combat damage that would be dealt by target attacking creature this turn.",
+        "Prevent all combat damage that would be dealt to and dealt by target creature this turn.",
+        "Prevent all damage that would be dealt to you this turn by a source of your choice.",
+        "Prevent all damage that would be dealt to creatures you control this turn.",
+        "The next time a red source of your choice would deal damage to you this turn, prevent that damage.",
+        "The next time a source of your choice would deal damage to you this turn, that damage is dealt to ~ instead.",
+        "The next 1 damage that would be dealt to ~ this turn is dealt to target creature you control instead.",
+        "The next time you would draw a card this turn, each opponent discards a card instead.",
+        "Damage can't be prevented this turn. ~ deals 3 damage to any target.",
+        "~ deals 4 damage to target creature. The damage can't be prevented.",
+        "~ deals 3 damage to target creature. If that creature would die this turn, exile it instead.",
+        "~ deals 3 damage to target creature or planeswalker. If that creature or planeswalker would die this turn, exile it instead.",
+        "~ deals 3 damage to any target. If a creature dealt damage this way would die this turn, exile it instead.",
+        "~ deals 3 damage to any target. A creature dealt damage this way can't be regenerated this turn.",
+        "~ deals 2 damage to any target. If a player is dealt damage this way, scry 1.",
+        "~ deals 1 damage to each creature. If a Dragon is dealt damage this way, destroy it."
+      ]
+      (inWording Scope.empty)
+
+  -- CR 614.1a, CR 615.1: as an ability of a permanent.
+  Spec.it s "reads what a permanent prevents or replaces" $
+    Foldable.for_
+      [ "Prevent all damage that would be dealt to ~ by creatures.",
+        "Prevent all combat damage that would be dealt to and dealt by enchanted creature.",
+        "Prevent all noncombat damage that would be dealt to other creatures you control.",
+        "All damage that would be dealt to you is dealt to ~ instead.",
+        "As long as ~ is untapped, if a creature would deal combat damage to you, prevent 1 of that damage.",
+        "If a source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead.",
+        "If a source would deal damage to enchanted creature, prevent X of that damage, where X is the number of creatures you control.",
+        "If damage would be dealt to ~, prevent that damage and put that many +1/+1 counters on it.",
+        "Damage that would reduce your life total to less than 1 reduces it to 1 instead.",
+        "Combat damage that would be dealt by creatures you control can't be prevented.",
+        "If a nontoken creature an opponent controls would die, exile it instead.",
+        "If a card or token would be put into a graveyard from anywhere, exile it instead.",
+        "If you would gain life, you gain that much life plus 1 instead.",
+        "If an opponent would gain life, that player loses that much life instead.",
+        "If you would draw a card except the first one you draw in each of your draw steps, draw two cards instead.",
+        "If you would draw a card while you have no cards in hand, instead you draw two cards and you lose 1 life.",
+        "If one or more tokens would be created under your control, twice that many of those tokens are created instead.",
+        "If one or more tokens would be created under your control, those tokens plus a Food token are created instead.",
+        "If one or more +1/+1 counters would be put on a creature you control, that many plus one +1/+1 counters are put on it instead.",
+        "If ~ would enter, sacrifice two untapped lands instead. If you do, put ~ onto the battlefield. If you don't, put it into its owner's graveyard."
+      ]
+      (inWording Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature), Scope.host = [Text.pack "enchanted creature"]})
+
+  Spec.it s "reads nothing prevented or dealt this way where nothing was" $
+    Foldable.for_
+      [ "If a creature dealt damage this way would die this turn, exile it instead.",
+        "Draw a card. If a player is dealt damage this way, scry 1.",
+        "If a Dragon is dealt damage this way, destroy it. ~ deals 1 damage to each creature.",
+        "Draw a card. You gain life equal to the damage prevented this way."
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
+
+  -- What the engine tells apart and the words say in passing.
+  Spec.it s "reads what a prevention or replacement effect covers" $ do
+    let permanently text = do
+          Ability.Replacing rs <- Ability.parse Scope.empty {Scope.permanent = True} (Text.toLower (Text.pack text))
+          rs
+        zones = fmap PrintedReplacement.functionsFrom . permanently
+        each text = do
+          ReplacementEffect.DamageR r <- fmap PrintedReplacement.effect (permanently text)
+          [DamageR.eachSource r]
+        instructed text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.toLower (Text.pack text))
+          x <- Foldable.toList (Modal.modes m)
+          foldMap (Foldable.toList . Clause.effects) (Mode.clauses x)
+        named text = do
+          Effect.DealDamage d <- instructed text
+          [DealDamage.damaged d]
+    Spec.assertEqWith s "CR 700.4: it dies from the battlefield alone" (zones "If ~ would die, exile it instead.") [Set.empty]
+    Spec.assertEqWith s "CR 113.6: from anywhere is from every zone" (zones "If ~ would be put into a graveyard from anywhere, exile it instead.") [Set.fromList [Zone.Library, Zone.Hand, Zone.Graveyard, Zone.Battlefield, Zone.Stack, Zone.Exile, Zone.Command]]
+    Spec.assertEqWith s "damage dealt at once is one event" (each "If damage would be dealt to you, prevent that damage.") [False]
+    Spec.assertEqWith s "or one for each source" (each "If a source would deal damage to you, prevent that damage.") [True]
+    let shields = do
+          Effect.NextDamageInstance i <- instructed "The next time a red source of your choice would deal damage this turn, prevent that damage."
+          [(NextDamageInstance.whoRecipient i, NextDamageInstance.whatRecipient i)]
+    Spec.assertEqWith s "a shield naming no recipient covers them all" shields [(Just PlayerRelation.AnyPlayer, Just (Filter.And []))]
+    Spec.assertEqWith s "what was dealt damage is named where asked for" (named "~ deals 3 damage to each creature. If a creature dealt damage this way would die this turn, exile it instead.") [Just (SlotName.MkSlotName (Text.pack "damaged"))]
+    Spec.assertEqWith s "and not otherwise" (named "~ deals 3 damage to each creature.") [Nothing]
 
   -- CR 611.2, CR 603.7, CR 610.3: each read one way and worded the same.
   Spec.it s "reads how long an effect lasts and what is done later" $
