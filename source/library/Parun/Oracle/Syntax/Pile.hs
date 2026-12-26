@@ -87,10 +87,11 @@ type Effect = Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 -- | The slots the cards looked at, the one card taken from among them, several
 -- so taken, and the cards revealed or exiled from the top are held in, which no
 -- words name.
-lookedSlot, takenSlot, revealedSlot, shownSlot, exiledSlot, putSlot :: SlotName.SlotName
+lookedSlot, takenSlot, revealedSlot, shownSlot, exiledSlot, milledSlot, putSlot :: SlotName.SlotName
 lookedSlot = SlotName.MkSlotName (Text.pack "looked")
 shownSlot = SlotName.MkSlotName (Text.pack "shown")
 exiledSlot = SlotName.MkSlotName (Text.pack "exiled")
+milledSlot = SlotName.MkSlotName (Text.pack "milled")
 putSlot = SlotName.MkSlotName (Text.pack "put")
 takenSlot = SlotName.MkSlotName (Text.pack "taken")
 revealedSlot = SlotName.MkSlotName (Text.pack "revealed")
@@ -158,11 +159,15 @@ walked until_ whose =
       many = Grammar.both (Grammar.after (Grammar.choice [Number.literal Number.several, Number.x]) " ") (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))
    in Grammar.embed make match (Grammar.before "cards from the top of " (Grammar.both (Grammar.after whose until_) (Grammar.choice [one, many])))
 
+-- | A pile nothing has been said of yet.
+heap :: Scope.Act -> PlayerRef.PlayerRef -> Scope.Pile
+heap act who = Scope.MkPile {Scope.cards = slotFor act, Scope.act = act, Scope.whose = who, Scope.left = Nothing, Scope.parted = False, Scope.sought = Nothing, Scope.several = False, Scope.taken = Nothing, Scope.contingent = False}
+
 -- | Cards of one library or several, which the words after are about.
 piling :: Scope.Act -> ObjectRef.ObjectRef -> Scope.Scope -> Scope.Scope
 piling act ref s =
   let slot = slotFor act
-      pile who = Scope.MkPile {Scope.cards = slot, Scope.act = act, Scope.whose = who, Scope.left = Nothing, Scope.parted = False, Scope.sought = Nothing, Scope.several = False, Scope.taken = Nothing, Scope.contingent = False}
+      pile = heap act
       -- What is counted as "revealed this way".
       seen = if act == Scope.Revealed then s {Scope.shown = Just slot} else s
       forgotten = seen {Scope.antecedent = [], Scope.called = [], Scope.gathered = Nothing}
@@ -189,6 +194,7 @@ slotFor act = case act of
   Scope.Looked -> lookedSlot
   Scope.Revealed -> shownSlot
   Scope.Exiled -> exiledSlot
+  Scope.Milled -> milledSlot
 
 -- | "Reveal the top card of your library", "exile cards from the top of your
 -- library until you exile a nonland card" (CR 701.20a, CR 701.13a).
@@ -363,7 +369,7 @@ chosen =
       many = Grammar.choice [exact Number.several, ceiling_ (Grammar.before "up to " Number.several), Grammar.exactly "any number of" (HowMany.UpTo Nothing)]
       anyCard :: Grammar HowMany.HowMany -> Grammar (HowMany.HowMany, Noun.Conjunct)
       anyCard = Grammar.partial (\n -> Just (n, Filter.And [])) (\(n, f) -> Monad.guard (f == Filter.And []) *> Just n)
-      among g = Grammar.choice [Grammar.after g " from among them", Grammar.heard (Grammar.after g " from among those cards")]
+      among g = Grammar.choice (Grammar.after g " from among them" : fmap (Grammar.heard . Grammar.after g) [" from among those cards", " from among the cards milled this way", " from among the milled cards"])
       -- "Any number of them", "two of them", or "two" alone.
       ofThem = Grammar.choice [Grammar.word " of them", Grammar.heard (Grammar.word " of those cards"), Grammar.heard (Grammar.word "")]
       unsaid g = Grammar.partial (Just . fst) (\n -> Just (n, ())) (Grammar.both g ofThem)
@@ -597,8 +603,21 @@ putAs verb manner =
       unsettle e = case e of
         Effect.Arrange a | e == arranging (Arrange.ref a) -> Just (left (Arrange.ref a))
         _ -> Monad.guard (settle e == e) *> Just e
+      -- What is put into a hand, where words after ask whether any was.
+      taking =
+        let slotted slot e = case e of
+              Effect.MoveToZone m | MoveToZone.zone m == Zone.Hand -> Just (Effect.MoveToZone m {MoveToZone.slot = slot})
+              _ -> Nothing
+            unslotted e = case e of
+              Effect.MoveToZone m | MoveToZone.slot m == Just takenSlot -> slotted Nothing e
+              _ -> Nothing
+         in Reference.noting (\_ s -> s {Scope.pile = fmap (\pile -> pile {Scope.taken = Just takenSlot}) (Scope.pile s)}) . Grammar.partial (slotted (Just takenSlot)) unslotted
+      first_ = placed (picked manner : (if manner == Allowed then [] else [held]) <> (Monad.guard (manner == Told) *> [eachOf, rest_, entire]))
       placed subjects = Grammar.embed settle unsettle (Grammar.depending (Grammar.choice subjects) told place)
-      first = placed (picked manner : (if manner == Allowed then [] else [held]) <> (Monad.guard (manner == Told) *> [eachOf, rest_, entire]))
+      first = Grammar.foreseeing [". if you don't, ", ". if you can't, ", "if you didn't put a card into your hand this way"] (Grammar.choice [taking (placed [picked manner]), Grammar.admitting (const (not . handed)) first_]) first_
+      handed e = case e of
+        Effect.MoveToZone m | ObjectRef.ChosenCardFromAmong _ <- MoveToZone.ref m -> MoveToZone.zone m == Zone.Hand
+        _ -> False
       more = Grammar.before " and " (placed [picked Told, rest_])
       one = Grammar.partial (Just . pure) (\es -> case es of [e] -> Just e; _ -> Nothing) first
       two = Grammar.partial (\(a, b) -> Just [a, b]) (\es -> case es of [a, b] -> Just (a, b); _ -> Nothing) (Grammar.both first more)
@@ -667,6 +686,7 @@ condition =
       counting pile fs = Condition.Compares (Compares.MkCompares (Quantity.Count (members pile (Filter.And (bound pile : fs)))) Comparison.AtLeast (Quantity.Literal 1))
       members pile = case Scope.act pile of
         Scope.Exiled -> Count.members Zone.Exile Count.anyone
+        Scope.Milled -> Count.members Zone.Graveyard (Scope.whose pile)
         _ -> Count.members Zone.Library (Scope.whose pile)
       asked pile c = case c of
         Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Filter.And (_ : fs) <- Count.Type.filter n, counting pile fs == c -> Just fs
@@ -692,7 +712,7 @@ condition =
       -- Said of what a player might have revealed and put there.
       none =
         let empty pile = fmap (\slot -> Condition.Compares (Compares.MkCompares (Quantity.BoundCount slot) Comparison.Exactly (Quantity.Literal 0))) (Scope.taken pile)
-         in from (\pile () -> empty pile) (\pile c -> Monad.guard (Just c == empty pile)) (const id) (Grammar.word "you didn't put a card into your hand this way")
+         in from (\pile () -> empty pile) (\pile c -> Monad.guard (Just c == empty pile)) (const id) (Grammar.choice (Grammar.word "you didn't put a card into your hand this way" : fmap (Grammar.heard . Grammar.word) ["you don't", "you can't"]))
    in Grammar.choice . (: [none]) . of_ . Grammar.choice $
         [ Grammar.before "it's " described,
           Grammar.heard (Grammar.before "that card is " described),
@@ -740,6 +760,10 @@ either_ first literal second =
             (t2, s2) <- Grammar.render (Grammar.before literal second) (again s s1) b
             pure (t1 <> t2, s2)
         }
+
+-- | Words that go on to say more of a pile, whether or not they are of a branch.
+continued :: Grammar a -> Grammar a
+continued = Reference.noting (\_ s -> s {Scope.pile = fmap (\pile -> pile {Scope.contingent = False}) (Scope.pile s)})
 
 -- | Words that say nothing more of a pile there may not be.
 settled :: Grammar a -> Grammar a

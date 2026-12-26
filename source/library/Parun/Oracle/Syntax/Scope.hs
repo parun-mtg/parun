@@ -33,6 +33,7 @@ data Act
   = Looked
   | Revealed
   | Exiled
+  | Milled
   deriving (Bounded, Enum, Eq, Ord, Show)
 
 -- | Cards of a library looked at (CR 701.20e), revealed or exiled, which "the
