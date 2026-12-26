@@ -140,57 +140,52 @@
                   {
                     "effects": [
                       {
-                        "type": "ForEach",
+                        "type": "PutCounters",
                         "value": {
-                          "body": [
-                            {
-                              "type": "PutCounters",
-                              "value": {
-                                "kind": {
-                                  "type": "PlusOnePlusOne"
-                                },
-                                "quantity": {
-                                  "type": "Literal",
-                                  "value": 1
-                                },
-                                "ref": {
-                                  "type": "EachMatching",
-                                  "value": {
-                                    "type": "And",
-                                    "value": [
-                                      {
-                                        "type": "HasCardType",
-                                        "value": "Creature"
-                                      },
-                                      {
-                                        "type": "HeldBy",
-                                        "value": {
-                                          "holder": "Controller",
-                                          "relation": "You"
-                                        }
-                                      }
-                                    ]
-                                  }
-                                }
-                              }
-                            }
-                          ],
-                          "ref": {
-                            "type": "EachCardInGraveyard",
+                          "kind": {
+                            "type": "PlusOnePlusOne"
+                          },
+                          "quantity": {
+                            "type": "Count",
                             "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
                               "filter": {
                                 "type": "HasCardType",
                                 "value": "Creature"
                               },
-                              "graveyards": {
-                                "type": "Scoped",
+                              "scope": {
+                                "type": "InZone",
                                 "value": {
-                                  "type": "You"
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "You"
+                                  },
+                                  "zone": "Graveyard"
                                 }
                               }
                             }
                           },
-                          "slot": "card"
+                          "ref": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Controller",
+                                    "relation": "You"
+                                  }
+                                }
+                              ]
+                            }
+                          }
                         }
                       }
                     ]

@@ -56,7 +56,7 @@
                           "value": "Creature"
                         }
                       },
-                      "slot": "taken"
+                      "slot": "those"
                     }
                   },
                   {
@@ -67,7 +67,7 @@
                       },
                       "ref": {
                         "type": "InSlot",
-                        "value": "taken"
+                        "value": "those"
                       }
                     }
                   },
@@ -85,7 +85,7 @@
                       },
                       "ref": {
                         "type": "InSlot",
-                        "value": "taken"
+                        "value": "those"
                       }
                     }
                   }

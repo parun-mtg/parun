@@ -2,7 +2,7 @@
   "faces": [
     {
       "delayedAbilities": {
-        "exile Warriors": {
+        "when you do": {
           "condition": {
             "type": "Reflexive"
           },
@@ -332,23 +332,32 @@
                   {
                     "effects": [
                       {
-                        "type": "MoveToZone",
+                        "type": "ArmDelayedTrigger",
                         "value": {
-                          "ref": {
-                            "type": "ChosenPermanents",
+                          "name": "when you do"
+                        }
+                      }
+                    ],
+                    "payGate": {
+                      "branch": "IfPaid",
+                      "cost": {
+                        "components": [
+                          {
+                            "type": "ExilePermanents",
                             "value": {
-                              "filter": {
+                              "count": 1,
+                              "whichPermanents": {
                                 "type": "And",
                                 "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
                                   {
                                     "type": "Not",
                                     "value": {
                                       "type": "IsToken"
                                     }
+                                  },
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
                                   },
                                   {
                                     "type": "HeldBy",
@@ -360,30 +369,14 @@
                                 ]
                               }
                             }
-                          },
-                          "slot": "exiled",
-                          "zone": "Exile"
-                        }
+                          }
+                        ],
+                        "mana": []
+                      },
+                      "payer": {
+                        "type": "InSlot",
+                        "value": "you"
                       }
-                    ],
-                    "optionality": {
-                      "type": "Optional"
-                    }
-                  },
-                  {
-                    "effects": [
-                      {
-                        "type": "ArmDelayedTrigger",
-                        "value": {
-                          "name": "exile Warriors"
-                        }
-                      }
-                    ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
                     }
                   }
                 ]

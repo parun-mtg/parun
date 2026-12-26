@@ -74,6 +74,7 @@ import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
+import qualified Parun.Types.CreateEmblem as CreateEmblem
 import qualified Parun.Types.CreatePart as CreatePart
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Crowned as Crowned
@@ -693,24 +694,29 @@ altered mood =
         (q, ms) <- Becoming.taken ss
         Monad.guard (Foldable.any Becoming.isMaking ms && (duration /= Duration.Indefinite || lasting r ms))
         kept <- maybe (Just ms) (const (Becoming.retained ms)) final
-        ordered <- case r of
-          ObjectRef.EachMatching f -> Becoming.undisturbed f kept
-          _ -> Just kept
-        -- A choice is made when the change that reads it is reached (CR 608.2c).
-        let (before, after) = List.break Becoming.reads_ ordered
-        Just (fmap (modify duration r) before <> foldMap (pure . quality) q <> fmap (modify duration r) after)
+        let (bound, whom) = case r of
+              ObjectRef.EachMatching f | Becoming.disturbed f kept -> ([binding r], ObjectRef.InSlot boundSlot)
+              _ -> ([], r)
+            -- A choice is made when the change that reads it is reached (CR 608.2c).
+            -- A choice is made when the change that reads it is reached (CR 608.2c).
+            (before, after) = List.break Becoming.reads_ kept
+        Just (bound <> fmap (modify duration whom) before <> foldMap (pure . quality) q <> fmap (modify duration whom) after)
       -- "Enchanted creature loses all abilities" is a static ability, and "target
       -- creature loses all abilities" an instruction.
       lasting r ms =
         Foldable.any (\m -> case m of Modification.CardType {} -> True; Modification.CreatureSubtype {} -> True; Modification.LandSubtype {} -> True; Modification.Subtype {} -> True; Modification.Colors {} -> True; Modification.ChosenColor _ -> True; Modification.ChosenSubtype {} -> True; _ -> False) ms || case r of
           ObjectRef.InSlot slot -> slot /= Target.selfSlot
           _ -> False
-      matches es = do
+      matches es_ = do
+        let (group, es) = case es_ of
+              Effect.BindObjects b : rest -> (Just (BindObjects.objects b), rest)
+              _ -> (Nothing, es_)
         (q, changes) <- case List.partition (\e -> case e of Effect.ChooseQuality _ -> True; _ -> False) es of
           ([], _) -> [(Nothing, es)]
           ([Effect.ChooseQuality c], rest) -> [(Just (ChooseQuality.quality c), rest)]
           _ -> []
-        (r, duration, ms) <- foldMap pure (changedAlike changes)
+        (ref, duration, ms) <- foldMap pure (changedAlike changes)
+        let r = Maybe.fromMaybe ref group
         Monad.guard (Foldable.any Becoming.isMaking ms && Foldable.all Becoming.isSayable ms)
         let said final ms' = ((duration, (r, Becoming.steps q ms')), final)
         -- "In addition to its other types" is said sooner than "it's still a land".
@@ -754,16 +760,22 @@ altered mood =
                   <> (Monad.guard (mood == Stated) *> [Grammar.both forTheTurn (Grammar.before "until end of turn, " (ending (told (verbs number))))])
               )
       whole = Grammar.choice (fmap (\number -> Grammar.both (timed number) (Becoming.stillAfter number)) [Oracle.Filter.Singular, Oracle.Filter.Plural])
-   in Grammar.MkGrammar
-        { Grammar.opens = Grammar.opens whole,
-          Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) whole),
-          Grammar.render = \s es -> take 24 $ do
-            said@(_, final) <- filter ((== Just es) . make) (matches es)
-            (t, after) <- Grammar.render whole s said
-            -- What X is ends its own sentence, after which 'retaining' says this.
-            Monad.guard (Maybe.isNothing final || Scope.defined after == Scope.defined s)
-            pure (t, after)
-        }
+      -- "They" after a group asked once are those it was.
+      naming es s = case es of
+        Effect.BindObjects _ : _ -> boundTogether s
+        _ -> s
+   in Reference.noting
+        naming
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.opens whole,
+            Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) whole),
+            Grammar.render = \s es -> take 24 $ do
+              said@(_, final) <- filter ((== Just es) . make) (matches es)
+              (t, after) <- Grammar.render whole s said
+              -- What X is ends its own sentence, after which 'retaining' says this.
+              Monad.guard (Maybe.isNothing final || Scope.defined after == Scope.defined s)
+              pure (t, after)
+          }
 
 -- | Whether two instructions in a row may be written apart. What an object is made
 -- in one breath is not, which would be to word it in every way there is.
@@ -774,6 +786,7 @@ separable a b =
         _ -> False
    in case (a, b) of
         (Effect.ChooseQuality _, Effect.ModifyTarget _) -> False
+        (Effect.BindObjects _, _) -> False
         _ -> not (Maybe.isJust (changedAlike [a, b]) && (making a || making b))
 
 -- | What some changes to the same objects for as long change, how long, and how.
@@ -887,18 +900,27 @@ isGroup r = case r of
   ObjectRef.EachMatching f -> f /= Filter.IsSource && f /= Filter.IsHostOfSource
   _ -> False
 
+-- | The slot of a group named once, for the instructions about it.
+boundSlot :: SlotName.SlotName
+boundSlot = SlotName.MkSlotName (Text.pack "those")
+
+binding :: ObjectRef.ObjectRef -> Effect
+binding r = Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = r, BindObjects.slot = boundSlot, BindObjects.act = Nothing}
+
+-- | The scope in which "them" is what 'binding' bound.
+boundTogether :: Scope.Scope -> Scope.Scope
+boundTogether s = s {Scope.antecedent = [boundSlot], Scope.called = [], Scope.gathered = Nothing, Scope.plural = True}
+
 -- | "All creatures until end of turn", which "them" after it means whoever came to
 -- control them
 -- (docs/decisions/whether-them-includes-a-permanent-whose-control-could-not-be-gained.md).
 seized :: PlayerRef.PlayerRef -> Grammar [Effect]
 seized who =
-  let slot = SlotName.MkSlotName (Text.pack "those")
-      make (r, duration) = [Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = r, BindObjects.slot = slot, BindObjects.act = Nothing}, gaining who duration (ObjectRef.InSlot slot)]
+  let make (r, duration) = [binding r, gaining who duration (ObjectRef.InSlot boundSlot)]
       match es = case es of
         [Effect.BindObjects o, Effect.GainControl g] -> Just (BindObjects.objects o, GainControl.duration g)
         _ -> Nothing
-      named s = s {Scope.antecedent = [slot], Scope.called = [], Scope.gathered = Nothing, Scope.plural = True}
-   in Reference.noting (const named) (Grammar.embed make match (Grammar.both (Grammar.admitting (const isGroup) Reference.objects) gainingFor))
+   in Reference.noting (const boundTogether) (Grammar.embed make match (Grammar.both (Grammar.admitting (const isGroup) Reference.objects) gainingFor))
 
 -- | "Add {G}{G}", "add one mana of any color" (CR 106.4).
 mana :: Grammar [Effect]
@@ -1168,9 +1190,14 @@ performed person who =
           make
           (\e -> case e of Effect.Create c -> Just (EntryRiders.tapped (Create.riders c), fmap (\part -> (CreatePart.quantity part, CreatePart.card part)) (Create.parts c)); _ -> Nothing)
           (Grammar.partial alike (\(tapped, ks) -> Just (fmap (fmap ((,) tapped)) (NonEmpty.toList ks))) (Grammar.listed "and" (Token.tokens quotation)))
+      -- Card data names no player where it is you.
+      whose = if who == Reference.you then PlayerRef.Relative PlayerRelation.You else who
+      emblem :: Grammar Effect
+      emblem = Grammar.embed (\c -> Effect.CreateEmblem CreateEmblem.MkCreateEmblem {CreateEmblem.card = c, CreateEmblem.player = whose}) (\e -> case e of Effect.CreateEmblem c -> Just (CreateEmblem.card c); _ -> Nothing) (Token.emblem quotation)
    in Grammar.choice
         [ Grammar.only g,
           Grammar.before (if person == Third then "gains control of " else "gain control of ") (seized who),
+          Grammar.before (if person == Third then "gets " else "get ") (Reference.forgetting (Grammar.only emblem)),
           Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (Grammar.only created)),
           Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (Grammar.only (duplicate who))),
           Grammar.partial several several (Grammar.listed "and" g),
@@ -1295,6 +1322,7 @@ actor e = case e of
   Effect.Search x -> [Search.searcher x]
   Effect.Create c -> [Create.creator c]
   Effect.CreateCopy c -> [CreateCopy.creator c]
+  Effect.CreateEmblem c -> [if CreateEmblem.player c == PlayerRef.Relative PlayerRelation.You then Reference.you else CreateEmblem.player c]
   Effect.PlayerSacrifices c -> [case PlayerSacrifices.players c of PlayerRef.EachInSlot slot -> PlayerRef.InSlot slot; p -> p]
   Effect.GainPlayerCounters c -> [PlayerCounters.player c]
   Effect.BecomeMonarch c -> case Crowned.player c of

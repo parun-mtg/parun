@@ -169,6 +169,28 @@
                 2
               ],
               "amount": 1,
+              "entries": [
+                {
+                  "result": 5,
+                  "adjustment": "Increase",
+                  "amount": 1
+                },
+                {
+                  "result": 5,
+                  "adjustment": "Decrease",
+                  "amount": 1
+                },
+                {
+                  "result": 2,
+                  "adjustment": "Increase",
+                  "amount": 1
+                },
+                {
+                  "result": 2,
+                  "adjustment": "Decrease",
+                  "amount": 1
+                }
+              ],
               "cost": {
                 "mana": [],
                 "components": [
@@ -437,6 +459,28 @@
                 3
               ],
               "amount": 1,
+              "entries": [
+                {
+                  "result": 5,
+                  "adjustment": "Increase",
+                  "amount": 1
+                },
+                {
+                  "result": 5,
+                  "adjustment": "Decrease",
+                  "amount": 1
+                },
+                {
+                  "result": 3,
+                  "adjustment": "Increase",
+                  "amount": 1
+                },
+                {
+                  "result": 3,
+                  "adjustment": "Decrease",
+                  "amount": 1
+                }
+              ],
               "cost": {
                 "mana": [],
                 "components": [

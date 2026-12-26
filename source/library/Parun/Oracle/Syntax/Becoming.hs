@@ -196,14 +196,11 @@ rank m = case m of
   Modification.SwitchPowerToughness -> 8
   _ -> 9
 
--- | The changes to everything of a description, in an order in which none keeps
--- the next from taking in the same objects, since each instruction asks again
--- (CR 611.2c): "each noncreature artifact becomes a 4/4 artifact creature" makes
--- it a creature last. None where two changes would.
-undisturbed :: Noun.Conjunct -> [Modification] -> Maybe [Modification]
-undisturbed f ms =
-  let (after, before) = List.partition (disturbs f) ms
-   in Monad.guard (Foldable.length after < 2) *> Just (before <> after)
+-- | Whether a change before the last may keep the next from taking in the same
+-- objects, since each instruction asks again which they are (CR 611.2c): "each
+-- noncreature artifact becomes a 4/4 artifact creature".
+disturbed :: Noun.Conjunct -> [Modification] -> Bool
+disturbed f ms = Foldable.any (disturbs f) (take (Foldable.length ms - 1) ms)
 
 -- | Whether what matched the filter may no longer do so once changed. An unsure
 -- answer is that it may.

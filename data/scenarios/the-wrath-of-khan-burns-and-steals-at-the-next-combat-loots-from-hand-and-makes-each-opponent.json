@@ -257,7 +257,9 @@
     },
     {
       "do": {
-        "ChooseOptional": "Exercises"
+        "ChooseToPay": {
+          "decision": "Pays"
+        }
       },
       "player": "alice",
       "step": "PrecombatMain",

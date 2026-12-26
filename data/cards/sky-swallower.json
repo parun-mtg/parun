@@ -72,7 +72,7 @@
                               ]
                             }
                           },
-                          "slot": "taken"
+                          "slot": "those"
                         }
                       },
                       {
@@ -83,7 +83,7 @@
                           },
                           "ref": {
                             "type": "InSlot",
-                            "value": "taken"
+                            "value": "those"
                           },
                           "to": {
                             "type": "InSlot",

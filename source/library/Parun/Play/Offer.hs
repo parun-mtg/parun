@@ -29,6 +29,7 @@ import qualified Parun.Codec.Keyword as Codec.Keyword
 import qualified Parun.Codec.ManaCost as Codec.ManaCost
 import qualified Parun.Codec.ManaSymbol as Codec.ManaSymbol
 import qualified Parun.Codec.ManaType as Codec.ManaType
+import qualified Parun.Codec.PlanarDieFace as Codec.PlanarDieFace
 import qualified Parun.Codec.Reply as Codec.Reply
 import qualified Parun.Codec.StoredResult as Codec.StoredResult
 import qualified Parun.Codec.Subtype as Codec.Subtype
@@ -623,12 +624,16 @@ orderNote kind offer = case Text.unpack kind of
 -- (Parun.Scenario.Promptindexing): a cast as actionName names it, an entering
 -- shape (Parun.Types.EntryOption) by its power and toughness, keywords and
 -- subtypes, an event as the log tells it, an object stating something as
--- sourcedName names it, a roll modifier as modifierName does, an unwitnessed
--- event (null) as unseen, and anything else as an option is named.
+-- sourcedName names it, a roll modifier as modifierName does, a die
+-- adjustment by its way, die and amount, an unwitnessed event (null) as unseen,
+-- and anything else as an option is named.
 entryName :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
 entryName naming view entry
   | Maybe.isJust (Protocol.field "action" entry) = actionName (Just naming) view entry
   | Just place <- Protocol.field "place" entry = modifierName naming view entry place
+  | Just way <- Protocol.field "adjustment" entry >>= textOf,
+    Just result <- Protocol.field "result" entry =
+      way <> Text.pack " the die showing " <> landedName result <> foldMap (\amount -> Text.pack (" by " <> show amount)) (Protocol.field "amount" entry >>= Protocol.naturalOf)
   | Just shape <- decoded Codec.EntryOption.codec entry =
       Text.intercalate (Text.pack ", ") (Text.pack (show (EntryOption.power shape) <> "/" <> show (EntryOption.toughness shape)) : Foldable.concatMap (take 1 . Oracle.Keyword.keywordWord Text.empty) (Set.toList (EntryOption.keywords shape)) <> fmap Subtype.subtypeWord (Set.toList (EntryOption.subtypes shape)))
   | Just event <- decoded Codec.GameEvent.codec entry =
@@ -637,15 +642,22 @@ entryName naming view entry
   | entry == R.Null = Text.pack "Something you did not see"
   | otherwise = optionName naming view entry
 
+-- | One throw as an offer spells it: a die's number, the planar die's face (CR
+-- 901.3a) as the log tells it, or a coin's face.
+landedName :: R.Reply -> Text.Text
+landedName result = case decoded Codec.PlanarDieFace.codec result of
+  Just face -> Wording.planarFace face
+  Nothing -> Text.toLower (plainName result)
+
 -- | CR 706.2b: a roll modifier (Prompt.ChooseRollModifier's entry) by the
 -- object stating it, told apart from others of its name, and the die it
--- reaches by its place in the roll, counted from 1, and its natural result;
+-- reaches by its place in the roll, counted from 1, and what it shows;
 -- the whole roll where it names no die.
 modifierName :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> R.Reply -> Text.Text
 modifierName naming view entry place =
   let source = maybe (Text.pack "A rule") (listedName naming view) (Monad.mfilter (/= R.Null) (Protocol.field "source" entry))
-      reach = case (Protocol.naturalOf place, Protocol.field "result" entry >>= Protocol.naturalOf) of
-        (Just at, Just result) -> Text.pack ("die " <> show (at + 1) <> ", showing " <> show result)
+      reach = case (Protocol.naturalOf place, Monad.mfilter (/= R.Null) (Protocol.field "result" entry)) of
+        (Just at, Just result) -> Text.pack ("die " <> show (at + 1) <> ", showing ") <> landedName result
         _ -> Text.pack "the whole roll"
    in source <> Text.pack ": " <> reach
 
@@ -656,14 +668,13 @@ modifierName naming view entry place =
 -- every coin its flipper flipped at once.
 rerollQuestion :: Naming.Naming -> PlayerView.PlayerView -> Text.Text -> R.Reply -> Maybe Text.Text
 rerollQuestion naming view self offer = do
-  let face = fmap Text.toLower (Protocol.field "face" offer >>= textOf)
+  let face = Protocol.field "face" offer
       (verb, thing, whole) = if Maybe.isJust face then ("Reflip", "coin", "The coins") else ("Reroll", "die", "The roll")
-  shown <- Monad.mplus (fmap (Text.pack . show) (Protocol.field "result" offer >>= Protocol.naturalOf)) face
+  shown <- fmap landedName (Monad.mplus (Protocol.field "result" offer) face)
   results <- Protocol.field "results" offer >>= Protocol.arrayOf
   place <- Protocol.field "place" offer >>= Protocol.naturalOf
-  let named result = maybe (Text.toLower (plainName result)) (Text.pack . show) (Protocol.naturalOf result)
-      which
-        | Foldable.length results > 1 = Text.pack (verb <> " " <> thing <> " " <> show (place + 1) <> " of " <> show (Foldable.length results) <> ", showing ") <> shown <> Text.pack ("? " <> whole <> ": ") <> Text.intercalate (Text.pack ", ") (withMembers naming view offer (fmap named results)) <> Text.pack "."
+  let which
+        | Foldable.length results > 1 = Text.pack (verb <> " " <> thing <> " " <> show (place + 1) <> " of " <> show (Foldable.length results) <> ", showing ") <> shown <> Text.pack ("? " <> whole <> ": ") <> Text.intercalate (Text.pack ", ") (withMembers naming view offer (fmap landedName results)) <> Text.pack "."
         | otherwise = Text.pack (verb <> " the " <> thing <> " showing ") <> shown <> Text.pack "?"
   pure (which <> foldMap (\cost -> Text.pack " Cost: " <> candidateName self cost <> Text.pack ".") (Protocol.field "cost" offer))
 
@@ -702,8 +713,7 @@ besideNotes naming view offer = do
   throw <- throws
   Just seat <- [Protocol.field "thrower" throw >>= textOf >>= Read.readMaybe . Text.unpack]
   Just results <- [Protocol.field "results" throw >>= Protocol.arrayOf]
-  let shown result = maybe (Text.toLower (plainName result)) (Text.pack . show) (Protocol.naturalOf result)
-  pure (Text.pack "Thrown at the same time by " <> Wording.player naming (PlayerId.MkPlayerId seat) <> Text.pack ": " <> Text.intercalate (Text.pack ", ") (withMembers naming view throw (fmap shown results)) <> Text.pack ".")
+  pure (Text.pack "Thrown at the same time by " <> Wording.player naming (PlayerId.MkPlayerId seat) <> Text.pack ": " <> Text.intercalate (Text.pack ", ") (withMembers naming view throw (fmap landedName results)) <> Text.pack ".")
 
 -- | CR 706.4: a result Prompt.ChooseDieResult offers, beside what its
 -- `carries` entry tells: who threw it, where another player did, each

@@ -25,6 +25,22 @@
                             "type": "UntilEndOfTurn"
                           },
                           "modification": {
+                            "type": "AddSupertype",
+                            "value": "Legendary"
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
+                          "modification": {
                             "type": "CardType",
                             "value": {
                               "cardType": "Creature",

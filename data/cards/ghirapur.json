@@ -28,6 +28,64 @@
                   {
                     "effects": [
                       {
+                        "type": "BindObjects",
+                        "value": {
+                          "objects": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "Not",
+                                  "value": {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  }
+                                },
+                                {
+                                  "type": "Not",
+                                  "value": {
+                                    "type": "HasSubtype",
+                                    "value": "Vehicle"
+                                  }
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Artifact"
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Controller",
+                                    "relation": "You"
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          "slot": "those"
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
+                          "modification": {
+                            "type": "Subtype",
+                            "value": {
+                              "mode": "InAddition",
+                              "subtype": "Vehicle"
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "those"
+                          }
+                        }
+                      },
+                      {
                         "type": "ModifyTarget",
                         "value": {
                           "duration": {
@@ -47,37 +105,8 @@
                             }
                           },
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  }
-                                },
-                                {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "HasSubtype",
-                                    "value": "Vehicle"
-                                  }
-                                },
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Artifact"
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "relation": "You"
-                                  }
-                                }
-                              ]
-                            }
+                            "type": "InSlot",
+                            "value": "those"
                           }
                         }
                       },
@@ -94,37 +123,8 @@
                             }
                           },
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  }
-                                },
-                                {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "HasSubtype",
-                                    "value": "Vehicle"
-                                  }
-                                },
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Artifact"
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "relation": "You"
-                                  }
-                                }
-                              ]
-                            }
+                            "type": "InSlot",
+                            "value": "those"
                           }
                         }
                       },
@@ -141,37 +141,8 @@
                             }
                           },
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  }
-                                },
-                                {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "HasSubtype",
-                                    "value": "Vehicle"
-                                  }
-                                },
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Artifact"
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "relation": "You"
-                                  }
-                                }
-                              ]
-                            }
+                            "type": "InSlot",
+                            "value": "those"
                           }
                         }
                       },
@@ -191,85 +162,8 @@
                             }
                           },
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  }
-                                },
-                                {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "HasSubtype",
-                                    "value": "Vehicle"
-                                  }
-                                },
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Artifact"
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "relation": "You"
-                                  }
-                                }
-                              ]
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "type": "ModifyTarget",
-                        "value": {
-                          "duration": {
-                            "type": "UntilEndOfTurn"
-                          },
-                          "modification": {
-                            "type": "Subtype",
-                            "value": {
-                              "mode": "InAddition",
-                              "subtype": "Vehicle"
-                            }
-                          },
-                          "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  }
-                                },
-                                {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "HasSubtype",
-                                    "value": "Vehicle"
-                                  }
-                                },
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Artifact"
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "relation": "You"
-                                  }
-                                }
-                              ]
-                            }
+                            "type": "InSlot",
+                            "value": "those"
                           }
                         }
                       }

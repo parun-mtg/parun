@@ -186,7 +186,7 @@
                               "value": "Creature"
                             }
                           },
-                          "slot": "taken"
+                          "slot": "those"
                         }
                       },
                       {
@@ -197,7 +197,7 @@
                           },
                           "ref": {
                             "type": "InSlot",
-                            "value": "taken"
+                            "value": "those"
                           }
                         }
                       },
@@ -205,7 +205,7 @@
                         "type": "Untap",
                         "value": {
                           "type": "InSlot",
-                          "value": "taken"
+                          "value": "those"
                         }
                       },
                       {
@@ -222,7 +222,7 @@
                           },
                           "ref": {
                             "type": "InSlot",
-                            "value": "taken"
+                            "value": "those"
                           }
                         }
                       }
