@@ -25,6 +25,7 @@ import qualified Parun.Codec.PlayerId as Codec.PlayerId
 import qualified Parun.Codec.PlayerView as Codec.PlayerView
 import qualified Parun.Codec.Reply as Codec.Reply
 import qualified Parun.Codec.Request as Codec.Request
+import qualified Parun.Codec.Viewpoint as Codec.Viewpoint
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.PlayerView as PlayerView.Engine
 import qualified Parun.Extra.Integer as Integer
@@ -77,12 +78,14 @@ data Message
     -- its value as the host's lobby shows them (Lobby.told), sent to the
     -- guest at every change.
     MkMatchup [Place] [(Text.Text, Text.Text)]
-  | -- | The guest is ready to start, or no longer.
-    MkReady Bool
-  | -- | The game starts, or goes on after a rejoin, the guest playing this
-    -- seat, which has seen this so far (seeing): a page that reloaded starts
-    -- its log from it; or a spectator watching, in no seat.
-    MkStart (Maybe PlayerId.PlayerId) Ending.Seen
+  | -- | The guest is ready to start, or no longer, under these options, as
+    -- last told: the host heeds no one ready under others (Lobby.heard).
+    MkReady Bool [(Text.Text, Text.Text)]
+  | -- | The game starts, or goes on after a rejoin, the guest playing the
+    -- seat whose view it is shown, which has seen this so far (seeing): a page
+    -- that reloaded starts its log from it; or a spectator watching, in no
+    -- seat, shown one of the 'levels'.
+    MkStart Viewpoint.Viewpoint Ending.Seen
   | -- | A request the guest's seat answers, and each timed seat's time left
     -- (Clock.banks).
     MkAsk Request.Request Banks
@@ -107,6 +110,10 @@ data Message
 
 -- | Each timed seat's time left, in seconds (Clock.banks).
 type Banks = Map.Map PlayerId.PlayerId Double
+
+-- | A match-up's options on the wire.
+optionsCodec :: Codec.Codec [(Text.Text, Text.Text)]
+optionsCodec = Common.list (Common.tuple Common.text Common.text)
 
 -- | Time banks on the wire, in whole milliseconds.
 banksCodec :: Codec.Codec Banks
@@ -185,9 +192,9 @@ encode :: Text.Text -> Message -> Text.Text
 encode build message =
   let (tag, fields) = case message of
         MkHello name contents -> ("hello", fmap (Value.pair "name" . Value.text) (Maybe.maybeToList (name >>= Name.onList)) <> fmap (Value.pair "list" . Value.text . DeckList.unnamed) (Maybe.maybeToList contents))
-        MkMatchup places options -> ("matchup", [Value.pair "seats" (Value.array (fmap place places)), Value.pair "options" (Codec.encode (Common.list (Common.tuple Common.text Common.text)) options)])
-        MkReady on -> ("ready", [Value.pair "ready" (Value.boolean on)])
-        MkStart seat seen' -> ("start", [Value.pair "seat" (Codec.encode (Common.maybe Codec.PlayerId.codec) seat), Value.pair "seen" (seenValue seen')])
+        MkMatchup places options -> ("matchup", [Value.pair "seats" (Value.array (fmap place places)), optionsPair options])
+        MkReady on options -> ("ready", [Value.pair "ready" (Value.boolean on), optionsPair options])
+        MkStart viewpoint seen' -> ("start", [Value.pair "viewpoint" (Codec.encode Codec.Viewpoint.codec viewpoint), Value.pair "seen" (seenValue seen')])
         MkAsk request clocks -> ("ask", [Value.pair "request" (Codec.encode Codec.Request.codec request), Value.pair "clocks" (Codec.encode banksCodec clocks)])
         MkDeciding seat shown depth clocks -> ("deciding", [Value.pair "seat" (Value.integer (toInteger (PlayerId.unwrap seat))), Value.pair "view" (Codec.encode Codec.PlayerView.codec shown), Value.pair "depth" (Codec.encode Common.natural depth), Value.pair "clocks" (Codec.encode banksCodec clocks)])
         MkAnswer reply -> ("answer", [Value.pair "reply" (Codec.Reply.toValue reply)])
@@ -204,6 +211,7 @@ encode build message =
               Value.pair "trail" (Codec.encode trail (Ending.trail ending'))
             ]
           )
+      optionsPair = Value.pair "options" . Codec.encode optionsCodec
       place p = Value.object [Value.pair "who" (maybe Value.null Value.text (who p >>= Name.onList)), Value.pair "yours" (Value.boolean (yours p)), Value.pair "team" (maybe Value.null (\(n, crowned) -> Value.array [Codec.encode Common.natural n, Value.boolean crowned]) (team p)), Value.pair "deck" (Codec.encode Arm.enum (deck p)), Value.pair "ready" (maybe Value.null Value.boolean (ready p)), Value.pair "bot" (Value.boolean (bot p)), Value.pair "colours" (Codec.encode (Common.set Codec.Color.codec) (colours p))]
    in Common.render (Value.object (Value.pair "type" (Value.string tag) : Value.pair "build" (Value.text build) : fields))
 
@@ -238,12 +246,13 @@ decode build line =
         Monad.unless (theirs == build) . Left $ Text.pack "the other page runs another build of Parun (" <> theirs <> Text.pack ", this one " <> build <> Text.pack "): reload both pages"
         tag <- Common.field "type" pairs >>= Common.asText
         let text key = Common.field key pairs >>= Common.asText
+            options = Common.field "options" pairs >>= Codec.decode optionsCodec
             clocks = Common.field "clocks" pairs >>= Codec.decode banksCodec
         case Text.unpack tag of
           "hello" -> MkHello (named (Common.optionalField "name" pairs)) <$> traverse (fmap DeckList.unnamed . Common.asText) (Common.optionalField "list" pairs)
-          "matchup" -> MkMatchup <$> (Common.field "seats" pairs >>= Common.asArray >>= traverse place) <*> (Common.field "options" pairs >>= Codec.decode (Common.list (Common.tuple Common.text Common.text)))
-          "ready" -> MkReady <$> (Common.field "ready" pairs >>= Common.asBoolean)
-          "start" -> MkStart <$> (Common.field "seat" pairs >>= Codec.decode (Common.maybe Codec.PlayerId.codec)) <*> (Common.field "seen" pairs >>= seenOf)
+          "matchup" -> MkMatchup <$> (Common.field "seats" pairs >>= Common.asArray >>= traverse place) <*> options
+          "ready" -> MkReady <$> (Common.field "ready" pairs >>= Common.asBoolean) <*> options
+          "start" -> MkStart <$> (Common.field "viewpoint" pairs >>= Codec.decode Codec.Viewpoint.codec) <*> (Common.field "seen" pairs >>= seenOf)
           "ask" -> MkAsk <$> (Common.field "request" pairs >>= Codec.decode Codec.Request.codec) <*> clocks
           "deciding" -> MkDeciding <$> (Common.field "seat" pairs >>= Common.asInteger >>= natural) <*> (Common.field "view" pairs >>= Codec.decode Codec.PlayerView.codec) <*> (Common.field "depth" pairs >>= Codec.decode Common.natural) <*> clocks
           "answer" -> MkAnswer <$> (Common.field "reply" pairs >>= Codec.Reply.fromValue)
@@ -345,7 +354,7 @@ remote rejoin places seen clocks conceded handOver channel request =
           Nothing -> do
             outcome <- rejoin
             case outcome of
-              Rejoin.MkBack -> seen >>= \seen' -> send channel (MkMatchup places []) >> send channel (MkStart (Just (Question.seat (Request.question request))) seen') >> asked
+              Rejoin.MkBack -> seen >>= \seen' -> send channel (MkMatchup places []) >> send channel (MkStart (Viewpoint.Seat (Question.seat (Request.question request))) seen') >> asked
               Rejoin.MkGivenUp -> pure Nothing
               Rejoin.MkHandedOver -> Nothing <$ handOver
    in asked
@@ -387,10 +396,32 @@ withheld ending'
 -- (MkDeciding).
 type Told = (PlayerId.PlayerId, PlayerView.PlayerView, Natural.Type.Natural)
 
--- | What every spectator is shown: public information (CR 400.2), whoever
--- they are.
-spectated :: Viewpoint.Viewpoint
-spectated = Viewpoint.Public
+-- | What the host may show a spectator (CR 400.2), least first, each with
+-- its value in the lobby's menu and its label.
+levels :: [(Viewpoint.Viewpoint, (String, String))]
+levels =
+  [ (Viewpoint.Public, ("public", "Public information")),
+    (Viewpoint.EverySeat, ("hands", "Every player's hand")),
+    (Viewpoint.Everything, ("everything", "Everything"))
+  ]
+
+-- | A level's label ('levels'); none for a seat's view.
+levelName :: Viewpoint.Viewpoint -> Text.Text
+levelName level = Text.pack (foldMap snd (List.lookup level levels))
+
+-- | What a level holds and leaves out.
+levelNote :: Viewpoint.Viewpoint -> Text.Text
+levelNote level = Text.pack $ case level of
+  Viewpoint.Seat _ -> ""
+  Viewpoint.Public -> "No player's hand, library or face-down cards."
+  Viewpoint.EverySeat -> "Each player's hand, and any other card that player may look at. No library in order."
+  Viewpoint.Everything -> "Includes libraries in order and face-down cards."
+
+-- | What each listener has seen, by its key, once also shown what it was
+-- `told` (telling): a log each, so that none holds what only another was
+-- shown.
+witnessing :: (Ord k) => Naming.Naming -> Map.Map k Told -> Map.Map k Ending.Seen -> Map.Map k Ending.Seen
+witnessing naming told seen' = Map.foldrWithKey (\k (_, shown, _) -> Map.alter (Just . Ending.see naming shown . Maybe.fromMaybe Ending.unseen) k) seen' told
 
 -- | Tells each guest and spectator, over its channel in `listeners`, of the
 -- seat `seat` deciding, another's than a guest's own, with the game `gs` at

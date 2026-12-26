@@ -724,7 +724,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
               lookUp n = Right (if Foldable.any ((== n) . Face.name) (Card.Type.faces card) then Just card else Nothing) :: Either () (Maybe Card.Type.Card)
           o <- maybe (Spec.assertFailure s (name <> ": not in view")) pure (Wording.recalled view oid)
           sides <- either (Spec.assertFailure s . show) pure (Card.sidesOf Printed.MkComing lookUp o)
-          pure (sides, Html.toText (Card.sheet Wording.unnamed Map.empty view o (Card.MkReading oid sides True Nothing) [] (const ()) ()))
+          pure (sides, Html.toText (Card.sheet Wording.unnamed Map.empty view (Just o) (Card.MkReading oid sides True Nothing) [] (const ()) ()))
         count needle haystack = Foldable.length (Text.Extra.breakOnAll needle haystack)
         drawn name zone adjust faces currents typeLines = do
           (sides, sheet) <- sheetOf name zone adjust
@@ -755,7 +755,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
               lookUp n = Right (if Foldable.any ((== n) . Face.name) (Card.Type.faces card) then Just card else Nothing) :: Either () (Maybe Card.Type.Card)
           o <- maybe (Spec.assertFailure s (name <> ": not in view")) pure (Wording.recalled view oid)
           sides <- either (Spec.assertFailure s . show) pure (Card.sidesOf Printed.MkComing lookUp o)
-          pure (\stale -> Html.toText (Card.sheet Wording.unnamed Map.empty view o (Card.MkReading oid (fmap (\side -> side {Side.outOfDate = stale}) sides) True Nothing) [] (const ()) ()))
+          pure (\stale -> Html.toText (Card.sheet Wording.unnamed Map.empty view (Just o) (Card.MkReading oid (fmap (\side -> side {Side.outOfDate = stale}) sides) True Nothing) [] (const ()) ()))
         says name sheet wanted = Spec.assertBool s (Text.isInfixOf (Text.pack wanted) sheet) (name <> ": " <> wanted <> " in " <> Text.unpack sheet)
         unmarked name sheet = do
           says name sheet "<p>(<span class=\"ms\""
@@ -1056,7 +1056,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     let (_, gs1) = S.addObjectIn Zone.Graveyard bears S.alice (inMain (Setup.emptyGame S.bothPlayers))
         (_, gs) = S.addObjectIn Zone.Ante bears S.alice gs1
-        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
+        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing) (const Nothing)
         page = Board.view Wording.unnamed marks Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs)
         chips = fmap (\summary -> (Html.spoken summary, glyphs summary)) (Html.elements (Text.pack "summary") page)
     Spec.assertEqWith s "the graveyard's chip" (filter (Text.isPrefixOf (Text.pack "Graveyard") . fst) chips) [(Text.pack "Graveyard1", [Text.pack "#ui-graveyard"])]
@@ -1074,7 +1074,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
             { GameState.battlefield = Foldable.foldr Set.delete (GameState.battlefield g4) [host, aura, other],
               GameState.phasedOut = Map.fromList [(other, PhasedOut.Directly S.alice), (host, PhasedOut.Directly S.alice), (aura, PhasedOut.Indirectly S.alice)]
             }
-        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
+        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing) (const Nothing)
         page = Board.view Wording.unnamed marks Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs)
         chips = fmap (\summary -> (Html.spoken summary, glyphs summary)) (Html.elements (Text.pack "summary") page)
         token = Text.pack . show . ObjectId.unwrap
@@ -1087,7 +1087,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "row phased") (Html.toText page))) "no row of tiles"
 
   Spec.describe s "CR 402.3 another seat's hand is a chip opening to the cards seen and a back for each of the rest" $ do
-    let marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
+    let marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing) (const Nothing)
         pageOf gs = Board.view Wording.unnamed marks Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs)
         token = Text.pack . show . ObjectId.unwrap
         -- Bob's hand of a creature, a land and a spell, by id.
@@ -1137,7 +1137,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
             _ -> ([], [])
           view = PlayerView.viewFor (Viewpoint.Seat S.alice) (Foldable.foldl' (flip seen) (Foldable.foldl' (flip told) g bears) forest)
           -- Every tile offered to a pick (Left), and read by a long press.
-          offering = Board.MkMarks (\o -> let oid = ObjectView.object o in Card.MkCue ["choosable"] (Left oid) (Just (Left oid, Left oid, Right oid)) []) (const Nothing)
+          offering = Board.MkMarks (\o -> let oid = ObjectView.object o in Card.MkCue ["choosable"] (Left oid) (Just (Left oid, Left oid, Right oid)) []) (const Nothing) (const Nothing)
           hands = handsOf (Board.view Wording.unnamed offering Map.empty view)
           tiles = foldMap (Html.elements (Text.pack "button")) hands
           classes tile = foldMap Text.words (property "class" tile)
@@ -1189,7 +1189,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
                     TurnRegisters.combat = (TurnRegisters.combat (GameState.turn b3)) {Combat.attackers = Map.fromList [(first, AttackTarget.OfPlayer S.bob), (second, AttackTarget.OfPlayer S.bob)], Combat.blockers = blocks}
                   }
             }
-        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
+        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing) (const Nothing)
         page gs = Html.toText (Board.view Wording.unnamed marks Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs))
         has gs fragment = Text.isInfixOf (Text.pack fragment) (page gs)
         token = show . ObjectId.unwrap
@@ -1208,7 +1208,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         (other, g4) = S.addPermanent haven S.alice g3
         enchanted = S.attach other second (S.attach one first g4)
         -- Both Havens choosable, so their tiles still look alike.
-        marks picked = Board.MkMarks (\o -> Card.MkCue (Monad.guard (Foldable.elem (ObjectView.object o) picked) *> ["choosable"]) (ObjectView.object o) Nothing []) (const Nothing)
+        marks picked = Board.MkMarks (\o -> Card.MkCue (Monad.guard (Foldable.elem (ObjectView.object o) picked) *> ["choosable"]) (ObjectView.object o) Nothing []) (const Nothing) (const Nothing)
         page picked gs = Html.toText (Board.view Wording.unnamed (marks picked) Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs))
         has picked gs fragment = Text.isInfixOf (Text.pack fragment) (page picked gs)
         token = show . ObjectId.unwrap
@@ -2745,7 +2745,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         lookUp n = Right (Foldable.find (Foldable.any ((== n) . Face.name) . Card.Type.faces) cards) :: Either () (Maybe Card.Type.Card)
         texts = Card.written lookUp board
         printedOf = foldMap Text.lines . Face.oracleText . NonEmpty.head . Card.Type.faces . Printing.card
-        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
+        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing) (const Nothing)
         table = Board.view Wording.unnamed marks texts board
         lane = maybe Text.empty Html.toText (Html.search (Text.isPrefixOf (Text.pack "<div class=\"stack-lane\"") . Html.toText) table >>= (\x -> Html.at x table))
         detail = fmap (\o -> (Wording.nameOf board o, Card.stackDetail Wording.unnamed texts board o)) (PlayerView.Type.stack board)
@@ -2853,7 +2853,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         view = PlayerView.viewFor (Viewpoint.Seat S.alice) board
         every = Set.size Engine.Subtype.everyCreatureType
         withSubtypes f o = o {ObjectView.characteristics = fmap (\c -> c {ProjectedCharacteristics.subtypes = f (ProjectedCharacteristics.subtypes c)}) (ObjectView.characteristics o)}
-        sheetOf o = Html.toText (Card.sheet Wording.unnamed Map.empty view o (Card.MkReading oid [] True Nothing) [] (const ()) ())
+        sheetOf o = Html.toText (Card.sheet Wording.unnamed Map.empty view (Just o) (Card.MkReading oid [] True Nothing) [] (const ()) ())
         held n = Text.pack ("<details class=\"held-types\"><summary>+" <> show n <> " more</summary>")
     case filter ((== oid) . ObjectView.object) (PlayerView.Type.battlefield view) of
       [o] -> do
@@ -2891,12 +2891,12 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
           o <- SeatView.exile seat
           Monad.guard (Wording.nameOf b o == Text.pack name)
           pure (o, b)
-        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
+        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing) (const Nothing)
         said = Text.isInfixOf (Text.pack "On an adventure")
     case (exiled "Cruel Somnophage" after, exiled "Flaxen Intruder" placed) of
       ([(o, b)], [(other, b')]) -> do
         Spec.assertBool s (said (Html.toText (Board.view Wording.unnamed marks Map.empty b))) "its tile"
-        Spec.assertBool s (said (Html.toText (Card.sheet Wording.unnamed Map.empty b o (Card.MkReading (ObjectView.object o) [] True Nothing) [] (const (ObjectView.object o)) (ObjectView.object o)))) "its sheet"
+        Spec.assertBool s (said (Html.toText (Card.sheet Wording.unnamed Map.empty b (Just o) (Card.MkReading (ObjectView.object o) [] True Nothing) [] (const (ObjectView.object o)) (ObjectView.object o)))) "its sheet"
         Spec.assertBool s (not (said (Html.toText (Board.view Wording.unnamed marks Map.empty b')) || ObjectView.onAdventure other)) "not a card merely exiled"
       (one, two) -> Spec.assertFailure s ("expected one exiled card in each: " <> show (Foldable.length one, Foldable.length two))
 
@@ -2993,7 +2993,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         case picked of
           [o] -> do
             let tile = Html.toText (Card.tile Wording.unnamed board cue o)
-                sheet = Html.toText (Card.sheet Wording.unnamed Map.empty board o (Card.MkReading (ObjectView.object o) [] True Nothing) [] (const ()) ())
+                sheet = Html.toText (Card.sheet Wording.unnamed Map.empty board (Just o) (Card.MkReading (ObjectView.object o) [] True Nothing) [] (const ()) ())
             Spec.assertBool s (Text.isInfixOf (badge <> Text.pack (" title=\"" <> tip <> "\">" <> label <> "</span>")) tile) (name <> "'s tile: " <> Text.unpack tile)
             Spec.assertBool s (Text.isInfixOf (Text.pack (tip <> "</p>")) sheet) (name <> "'s sheet: " <> Text.unpack sheet)
             Spec.assertBool s (not (Foldable.any (Text.isInfixOf badge . Html.toText . Card.tile Wording.unnamed board cue) others)) "no badge on a permanent with no choice"
@@ -3025,7 +3025,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     stop <- replayed dataRoot s registry "commander/cr-903-10a-fourteen-does-not" 2
     let dealt seat = fmap SeatView.commanderDamage (Foldable.find ((== S.bob) . SeatView.player) (PlayerView.Type.seats (PlayerView.viewFor (Viewpoint.Seat seat) (Stop.state stop))))
         tally = Map.singleton S.alice (Map.singleton (CardName.MkCardName (Text.pack "Kalakscion, Hunger Tyrant")) (14 :: Natural.Type.Natural))
-        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
+        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing) (const Nothing)
         page = Html.toText (Board.view Wording.unnamed marks Map.empty (boardOf stop))
     Spec.assertEqWith s "bob's seat, as each seat sees it" (dealt S.alice, dealt S.bob) (Just tally, Just tally)
     Spec.assertBool s (Text.isInfixOf (Text.pack "aria-label=\"14 commander damage\"") page) ("drawn: " <> Text.unpack page)
@@ -3036,7 +3036,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     -- the second's.
     stops <- traverse (replayed dataRoot s registry "commander/cr-903-8-the-second-cast-from-the-command-zone-costs-2-more") [0, 4, 11]
     let taxes seat stop = fmap ObjectView.commanderTax (PlayerView.Type.command (PlayerView.viewFor (Viewpoint.Seat seat) (Stop.state stop)))
-        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
+        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing) (const Nothing)
         drawn stop = Text.isInfixOf (Text.pack ">Tax +4<") (Html.toText (Board.view Wording.unnamed marks Map.empty (boardOf stop)))
         generic n = [Just (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])]
     Spec.assertEqWith s "alice's" (fmap (taxes S.alice) stops) [[Nothing], generic 2, generic 4]
@@ -3046,12 +3046,12 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
   Spec.it s "CR 903.8 Liesa, Shroud of Dusk's tax is drawn as life" $ do
     -- Entry 5 follows her first return to the command zone.
     stop <- replayed dataRoot s registry "commander/cr-903-8-liesa-shroud-of-dusk-is-taxed-2-life-for-each-earlier-cast" 5
-    let marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
+    let marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing) (const Nothing)
         page = Html.toText (Board.view Wording.unnamed marks Map.empty (boardOf stop))
     Spec.assertBool s (Text.isInfixOf (Text.pack ">Tax +2 life<") page) ("drawn: " <> Text.unpack page)
 
   Spec.it s "CR 800.4a the other seats sit in turn order from the viewer's, a departed one dropped, each showing its turn, priority and monarchy" $ do
-    let marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
+    let marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing) (const Nothing)
         start = S.withMonarch S.bob (inMain S.fourPlayerGame)
         held = start {GameState.turn = (GameState.turn start) {TurnRegisters.priority = Just S.dave}}
         -- Each seat's section of carol's table, by its label, in page order.
@@ -3075,7 +3075,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     Spec.assertBool s (said S.dave "title=\"Holds priority (CR 117.1)\" role=\"img\" aria-label=\"Has priority\"><span class=\"k\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#ui-priority\">") "their priority, by its icon, named aloud"
 
   Spec.it s "a view of no seat's lays the first seat in turn order at the foot, and calls nobody you" $ do
-    let marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
+    let marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing) (const Nothing)
         start = S.withMonarch S.bob (inMain S.fourPlayerGame)
         drew = S.withEvents [GameEvent.Drew (Drew.MkDrew S.alice 1 False)] start {GameState.turn = (GameState.turn start) {TurnRegisters.priority = Just S.alice}}
         shown = PlayerView.viewFor Viewpoint.Everything
@@ -3092,7 +3092,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     Spec.assertBool s (Foldable.elem (Log.MkEvent Log.MkMajor (Text.pack "Player 1 draws a card.")) logged) ("the log names alice: " <> show logged)
 
   Spec.it s "CR 808.1 the viewer's teammates sit in a row of their own beside the viewer's side, each seat naming its team" $ do
-    let marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
+    let marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing) (const Nothing)
         start = inMain S.fourPlayerGame
         teams = Teams.MkTeams (Map.fromList [(S.alice, TeamId.MkTeamId 0), (S.bob, TeamId.MkTeamId 0), (S.carol, TeamId.MkTeamId 1), (S.dave, TeamId.MkTeamId 1)])
         teamed = start {GameState.match = (GameState.match start) {MatchScope.settings = (MatchScope.settings (GameState.match start)) {GameSettings.teams = teams}}}
@@ -3119,7 +3119,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     look <- S.printingOf s registry "Look Skyward and Despair"
     let plain = Deck.fromCards (Map.singleton forest 20)
         schemer = plain {Deck.sideDecks = Map.singleton SideDeck.Scheme (Map.singleton look 2)}
-        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
+        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing) (const Nothing)
         started setup decks = S.runPure S.identityAnswer setup (Setup.newGame (Resolve.Effect.performHandAction Resolve.Common.noSubgame) decks)
         three alices bobs carols = started (Setup.emptyGame S.threePlayers) ((S.alice, alices) :| [(S.bob, bobs), (S.carol, carols)])
         teams = Teams.MkTeams (Map.fromList [(S.alice, TeamId.MkTeamId 0), (S.bob, TeamId.MkTeamId 1)])

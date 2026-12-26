@@ -19,6 +19,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Entrant as Entrant
 import qualified Parun.Types.Label as Label
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Scenario as Scenario.Type
@@ -66,7 +67,7 @@ seatsOf = zip (fmap PlayerId.MkPlayerId [0 ..]) . fmap Label.unwrap . Scenario.s
 
 -- | What the page shows of a stop, each seat named in its entry's line as
 -- `names` names it by its label, stepping on by itself where `playing`.
-frameOf :: (CardName.CardName -> Either e (Maybe Card.Card)) -> Map.Map Text.Text Text.Text -> Text.Text -> Scenario.Type.Scenario -> [(PlayerId.PlayerId, Text.Text)] -> Natural.Natural -> Bool -> Natural.Natural -> Either ScenarioFailure.ScenarioFailure Stop.Stop -> PlayerId.PlayerId -> Maybe Web.Card.Reading -> Web.Replay.Frame
+frameOf :: (CardName.CardName -> Either e (Maybe Card.Card)) -> Map.Map Text.Text Text.Text -> Text.Text -> Scenario.Type.Scenario -> [(PlayerId.PlayerId, Text.Text)] -> Natural.Natural -> Bool -> Natural.Natural -> Either ScenarioFailure.ScenarioFailure Stop.Stop -> PlayerId.PlayerId -> Maybe (Web.Card.Reading ObjectId.ObjectId) -> Web.Replay.Frame
 frameOf lookUp names name scenario seats count playing at stop seen reading =
   let base = Web.Replay.MkFrame name (Scenario.Type.description scenario) seats seen at count (Web.Replay.turnStarts (Foldable.toList (Scenario.Type.timeline scenario))) playing Nothing Web.Replay.unread Text.empty 0 Nothing Nothing Nothing reading Map.empty Nothing
       shown board = base {Web.Replay.board = Just board, Web.Replay.written = Web.Card.written lookUp board}

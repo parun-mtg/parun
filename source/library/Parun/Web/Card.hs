@@ -847,6 +847,15 @@ printedSides texts lookUp physical = do
           }
   pure (zipWith side faces (Printed.linesOf texts identity (Foldable.length faces)))
 
+-- | The faces of a card known by its name alone, a side each, as its card
+-- data has them; its name where the card data has no such card.
+namedSides :: (CardName.CardName -> Either e (Maybe Card.Card)) -> CardName.CardName -> Either e [Side.Side]
+namedSides lookUp name = do
+  card <- lookUp name
+  pure $ case foldMap (Foldable.toList . Card.faces) card of
+    [] -> [printedSide (CardName.unwrap name) Side.MkOnCard []]
+    faces -> fmap (\f -> printedSide (CardName.unwrap (Face.name f)) Side.MkOnCard [f]) faces
+
 -- | A side reading these faces, each as its own card data has it: its Oracle
 -- text, or that data rendered.
 printedSide :: Text.Text -> Side.Standing -> [Face.Face Card.Card] -> Side.Side
@@ -1032,9 +1041,10 @@ abilityLines c =
       r = rendering False [] (current c bare)
    in if complete r then phrases r else said r
 
--- | What the sheet shows of the object it reads.
-data Reading = MkReading
-  { object :: ObjectId.ObjectId,
+-- | What the sheet shows of the object it reads, or of whatever else names a
+-- card.
+data Reading object = MkReading
+  { object :: object,
     -- | Its faces, a side each (sidesOf), or why the card data can't say.
     sides :: [Side.Side],
     -- | Opened by a tap, rather than previewed under a resting pointer.
@@ -1048,7 +1058,7 @@ data Reading = MkReading
 -- | The view the sheet shows: the one picked, while a side has it; else
 -- rendered, where a side's abilities have changed and the renderer words them
 -- or no side has Oracle text; else the Oracle text.
-viewOf :: Reading -> Side.View
+viewOf :: Reading object -> Side.View
 viewOf reading = Maybe.fromMaybe (if Foldable.elem Side.MkRendered (fmap Side.opening (sides reading)) then Side.MkRendered else Side.MkOracle) (Monad.mfilter (\v -> Foldable.elem v (views (sides reading))) (choice reading))
 
 -- | The views the sheet can show: those any side has a text in.
@@ -1088,13 +1098,14 @@ data Source
   | MkPrinted (Face.Face Card.Card)
   deriving (Eq, Show)
 
--- | The sheet a tapped tile opens: each of the object's faces as a card of
+-- | The sheet a tapped tile opens, or, with no object, a card known by its
+-- name alone ('namedSides'), as printed: each of the object's faces as a card of
 -- its own (sidesOf), side by side where they fit, then these buttons, the
 -- seat's options for it. The one face it has now is the object large, its
 -- full type line, status and Oracle text; an ability's text as `texts` words
 -- it (quoted). Every other face is as printed. A tapped sheet's text has a
 -- control over it (switcher), each of its buttons sending what `switch` makes.
-sheet :: Naming.Naming -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> ObjectView.ObjectView -> Reading -> [Html.Html msg] -> (Side.View -> msg) -> msg -> Html.Html msg
+sheet :: Naming.Naming -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> Maybe ObjectView.ObjectView -> Reading object -> [Html.Html msg] -> (Side.View -> msg) -> msg -> Html.Html msg
 sheet naming texts view o reading actions switch close =
   let shown = viewOf reading
       given = case filter (Maybe.isJust . Side.textIn shown) (sides reading) of
@@ -1106,7 +1117,7 @@ sheet naming texts view o reading actions switch close =
       live = maybe 0 fst (Foldable.find ((== Side.MkCurrent) . Side.standing . snd) (zip [0 :: Integer ..] given))
       -- The one face it has now is read off the projection, as the tile is.
       sourceOf x
-        | Side.standing x == Side.MkCurrent && Foldable.length currents == 1 = Just (MkLive o)
+        | Just object' <- o, Side.standing x == Side.MkCurrent, Foldable.length currents == 1 = Just (MkLive object')
         | otherwise = fmap MkPrinted (Side.face x)
       ending =
         ( do
@@ -1123,11 +1134,11 @@ sheet naming texts view o reading actions switch close =
         xs -> [Element.el "div" ["views"] [] xs]
       card over i x =
         let source = sourceOf x
-            lively = i == live
+            lively = Monad.guard (i == live) *> o
          in sideHeader view source x
               <> ( do
-                     Monad.guard lively
-                     fmap (Element.el "p" ["status"] [] . Mana.rich) (status naming texts view o)
+                     object' <- Maybe.maybeToList lively
+                     fmap (Element.el "p" ["status"] [] . Mana.rich) (status naming texts view object')
                  )
               <> over
               <> ( do
@@ -1140,7 +1151,7 @@ sheet naming texts view o reading actions switch close =
                      Monad.guard (not (Foldable.null text))
                      [Element.el "div" ["oracle"] [] (Mana.oracle [] text)]
                  )
-              <> ( let corner = (if lively then badges o else []) <> (if lively && shown /= Side.MkPrinted then stats o else foldMap printedStats (Side.face x))
+              <> ( let corner = foldMap badges lively <> maybe (foldMap printedStats (Side.face x)) stats (Monad.guard (shown /= Side.MkPrinted) *> lively)
                     in Monad.guard (not (Foldable.null corner)) *> [Element.el "div" ["stats-row"] [] corner]
                  )
       colourOf x = maybe "c-none" colour (sourceOf x)
@@ -1286,7 +1297,7 @@ status naming texts view o =
     <> moded texts view o
     <> fmap (\x -> Text.pack ("X is " <> show x)) (Maybe.maybeToList (ObjectView.announcedX o))
     <> targeting naming view o
-    <> faceDown o
+    <> faceDown view o
 
 -- | A stack entry's detail, alike for a spell and an ability: what it says
 -- (a spell's text as `texts` holds it, else what its abilities say; an
@@ -1303,7 +1314,7 @@ stackDetail naming texts view o =
     <> moded texts view o
     <> fmap (\x -> Text.pack ("X is " <> show x)) (Maybe.maybeToList (ObjectView.announcedX o))
     <> targeting naming view o
-    <> faceDown o
+    <> faceDown view o
 
 -- | The Oracle text (oracle) of each object the seat sees, by its object,
 -- for a spell's stack entry (stackDetail) and for wording an ability as its
@@ -1349,5 +1360,7 @@ moded texts view o =
 targeting :: Naming.Naming -> PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]
 targeting naming view o = Monad.guard (not (Foldable.null (ObjectView.targets o))) *> [Text.pack "Targeting " <> Wording.listing (Wording.targetNames naming view o)]
 
-faceDown :: ObjectView.ObjectView -> [Text.Text]
-faceDown o = fmap (\f -> Text.pack "Face down; you may look at it: " <> PromptOffer.namesText (ProjectedCharacteristics.names f)) (Maybe.maybeToList (ObjectView.face o))
+-- | CR 708.5: the card a face-down object the view shows is, which a seat
+-- may look at.
+faceDown :: PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]
+faceDown view o = fmap (\f -> Text.pack (if Maybe.isJust (PlayerView.viewer view) then "Face down; you may look at it: " else "Face down: ") <> PromptOffer.namesText (ProjectedCharacteristics.names f)) (Maybe.maybeToList (ObjectView.face o))

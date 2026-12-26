@@ -141,7 +141,7 @@ view screen =
       prompt stage' = case stage' of
         Route.MkGathering -> "Choose your deck and make the code to send back to the host."
         Route.MkSeated -> "This game plays on from a replay's position, each seat's deck set: make the code to send back to the host."
-        Route.MkSpectating -> "You'll watch this game, seeing what every player may see: make the code to send back to the host."
+        Route.MkSpectating -> "You'll watch this game, seeing as much of it as the host chooses, which this page says once you connect: make the code to send back to the host."
         Route.MkUnderWay -> "This game is under way: make the code to send back to the host, and it picks up where it stopped."
       picker
         | decksSet screen = []

@@ -22,25 +22,25 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.PlayerView as PlayerView
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.Card as Web.Card
 import qualified Parun.Web.Clock as Web.Clock
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Screen as Screen
-import qualified Parun.Web.Seat as Seat
 import qualified Parun.Web.Spectator as Spectator
 
 -- | The game watched over `channel` to the host, each seat called as
--- `called` names it, a card tapped showing its text through `lookUp`, the
+-- `called` names it, shown at this level, a card tapped showing its text through `lookUp`, the
 -- home screen through `leave`, the log starting from what the host says has
 -- been `seen`, each change of who plays a seat logged and kept in
 -- `placesRef`, the match-up; how it came out. Once the channel closes the
 -- game is over for this page: only a new link from the host watches again.
-play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Link.Channel IO -> Naming.Naming -> Ending.Seen -> IORef.IORef [Link.Place] -> (Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
-play page lookUp channel called seen placesRef leave = Exception.handle (\Abandoned.MkAbandonedGame -> pure Ending.MkAbandoned) $ do
-  stateRef <- IORef.newIORef (Spectator.new called seen)
-  let readingOf = (\held -> Seat.readingIn held lookUp) <$> Browser.printed page
+play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Link.Channel IO -> Naming.Naming -> Viewpoint.Viewpoint -> Ending.Seen -> IORef.IORef [Link.Place] -> (Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
+play page lookUp channel called level seen placesRef leave = Exception.handle (\Abandoned.MkAbandonedGame -> pure Ending.MkAbandoned) $ do
+  stateRef <- IORef.newIORef (Spectator.new called level seen)
+  let readingOf = (\held -> Spectator.readingOf held lookUp) <$> Browser.printed page
       draw = do
         -- The printed texts may have come since the card was read.
         reading <- readingOf
@@ -65,6 +65,7 @@ play page lookUp channel called seen placesRef leave = Exception.handle (\Abando
       tables e = case e of
         Spectator.MkTable t -> [t]
         Spectator.MkFoot _ -> []
+        Spectator.MkNamed _ -> []
       noted changes = Foldable.for_ changes $ \change -> do
         IORef.modifyIORef' placesRef (Link.changedBy change)
         IORef.modifyIORef' stateRef (Spectator.noted change)

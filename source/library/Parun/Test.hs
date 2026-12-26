@@ -567,7 +567,7 @@ spec s dataRoot reference corpus = do
   Parun.WebManabrewSpec.spec s registry
   Parun.WebManabrewSpec.corpusSpec dataRoot s registry
   Parun.WebQuestionSpec.spec s registry
-  Parun.WebSpectatorSpec.spec s
+  Parun.WebSpectatorSpec.spec s registry
   Parun.WebQuestionSpec.corpusSpec dataRoot s registry
   Parun.WebQuestionSpec.subgameSpec dataRoot s registry
   Parun.WebQuestionSpec.replaySpec dataRoot s registry
