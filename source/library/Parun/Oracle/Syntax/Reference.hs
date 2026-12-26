@@ -295,7 +295,8 @@ pooled pool implied =
 other :: Grammar [Noun.Conjunct] -> Grammar [Noun.Conjunct]
 other g =
   let others s =
-        let bound = filter (\slot -> Foldable.notElem slot [Target.selfSlot, Trigger.castSpell]) (Scope.antecedent s)
+        let -- No permanent is one of a library's cards.
+            bound = filter (\slot -> Foldable.notElem slot [Target.selfSlot, Trigger.castSpell] && Just slot /= fmap Scope.cards (Scope.pile s)) (Scope.antecedent s)
             -- What the source has become is another object (CR 400.7).
             unmoved = Foldable.notElem Target.selfSlot (Scope.antecedent s) || Foldable.null bound
             -- An Aura's "other creatures" are other than the one it enchants.
@@ -411,10 +412,14 @@ targetCard relation number =
 
 -- | A target card in such graveyards, with the words saying where.
 targetCardFrom :: PlayerRelation.PlayerRelation -> Maybe Together.Together -> String -> Oracle.Filter.Number -> Grammar SlotName.SlotName
-targetCardFrom relation together place number =
+targetCardFrom relation = targetCardIn (Pool.CardsInGraveyard (ZoneScope.Scoped (PlayerScope.Related relation)))
+
+-- | A target card of the pool given, likewise.
+targetCardIn :: Pool.Pool -> Maybe Together.Together -> String -> Oracle.Filter.Number -> Grammar SlotName.SlotName
+targetCardIn pool together place number =
   let phrase = Noun.phrase Noun.Card number
       grouped t = if TargetSlot.together t == together then Just t {TargetSlot.together = Nothing} else Nothing
-      described g = Grammar.after (Grammar.partials [pooled (Pool.CardsInGraveyard (ZoneScope.Scoped (PlayerScope.Related relation))) []] g) place
+      described g = Grammar.after (Grammar.partials [pooled pool []] g) place
    in naming number . announced . Grammar.embed (\t -> t {TargetSlot.together = together}) grouped $ counted number (described phrase) (described (other phrase))
 
 -- | A target player (CR 115.1).
@@ -719,6 +724,10 @@ holder =
         (\(slot, role) -> Monad.guard (slot /= Target.selfSlot) *> Just (PlayerRef.HolderOfBound role Hop.Itself slot))
         (\p -> case p of PlayerRef.HolderOfBound role Hop.Itself slot -> Just (slot, role); _ -> Nothing)
         (Grammar.both (Grammar.after whose " ") roles)
+
+-- | "Its controller's".
+possessor :: Grammar PlayerRef.PlayerRef
+possessor = possessed holder
 
 -- | "That player", known only as who held an object.
 whomever :: Grammar PlayerRef.PlayerRef

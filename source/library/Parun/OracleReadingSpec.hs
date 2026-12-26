@@ -64,6 +64,7 @@ import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.Draw as Draw
+import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
@@ -73,6 +74,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OptionalCost as OptionalCost
@@ -86,6 +88,7 @@ import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RuleAbilities as RuleAbilities
+import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -895,6 +898,96 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Choose three. You may choose the same mode more than once. \8226 Draw a card. \8226 Proliferate."
       ]
       (inWording Scope.empty)
+
+  -- CR 701.20a, CR 701.13a: cards turned over from the top of a library, and what
+  -- becomes of them.
+  Spec.it s "reads cards revealed and exiled from the top of a library" $
+    Foldable.for_
+      [ "Reveal the top four cards of your library. Put all land cards revealed this way into your hand and the rest into your graveyard.",
+        "Reveal the top five cards of your library. You may put a creature card and/or a land card from among them into your hand. Put the rest into your graveyard.",
+        "Reveal cards from the top of your library until you reveal a creature card. Put that card onto the battlefield and the rest on the bottom of your library in a random order.",
+        "Reveal cards from the top of your library until you reveal two land cards. Put those land cards into your hand and the rest into your graveyard.",
+        "Reveal the top card of your library. If it's a creature card, put it onto the battlefield. Otherwise, put it into your graveyard.",
+        "Reveal the top card of your library. You lose life equal to its mana value.",
+        "Reveal the top five cards of your library. An opponent separates those cards into two piles. Put one pile into your hand and the other into your graveyard.",
+        "Target player reveals cards from the top of their library until they reveal a land card, then puts the revealed cards into their graveyard.",
+        "Target opponent exiles the top three cards of their library.",
+        "Exile the top card of target opponent's library. You may play that card for as long as it remains exiled, and mana of any type can be spent to cast that spell.",
+        "Exile the top two cards of your library. Choose one of them. Until the end of your next turn, you may play that card.",
+        "Exile cards from the top of your library until you exile a nonland card. You may cast that card without paying its mana cost.",
+        "Exile the top three cards of your library. You may cast any number of spells from among them without paying their mana costs.",
+        "You may play the exiled card without paying its mana cost if you attacked this turn.",
+        "Look at the top card of target opponent's library, then exile it face down.",
+        "Mill four cards. You may put a land card from among them into your hand. If you didn't put a card into your hand this way, draw a card.",
+        "Target player mills half their library, rounded down."
+      ]
+      (inWording Scope.empty)
+
+  -- CR 701.23a, CR 701.24a, CR 401.7.
+  Spec.it s "reads searches, shuffles and cards put onto a library" $
+    Foldable.for_
+      [ "Search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.",
+        "Search your library for any number of Elf cards, reveal them, put them into your hand, then shuffle.",
+        "Search your library for a card, put it into your graveyard, then shuffle.",
+        "Search your library and/or graveyard for an artifact card, reveal it, and put it into your hand. If you search your library this way, shuffle.",
+        "Search target opponent's library for a creature card and put it onto the battlefield under your control. Then that player shuffles.",
+        "Exile target land. Search its controller's graveyard, hand, and library for all cards with the same name as that land and exile them. Then that player shuffles.",
+        "Destroy target creature. Its controller may search their library for a basic land card, put it onto the battlefield, then shuffle.",
+        "Each opponent may search their library for a basic land card, put it onto the battlefield tapped, then shuffle.",
+        "Shuffle your hand and graveyard into your library.",
+        "Each player shuffles the cards from their hand into their library, then draws that many cards.",
+        "Target player shuffles up to four target cards from their graveyard into their library.",
+        "Draw three cards, then put two cards from your hand on top of your library in any order.",
+        "Target opponent puts a card from their hand on top of their library.",
+        "Shuffle target creature into its owner's library.",
+        "Put target creature into its owner's library second from the top.",
+        "Target creature's owner puts it on their choice of the top or bottom of their library.",
+        "Manifest the top card of your library, then put two +1/+1 counters on it.",
+        "Exile target creature. Its controller cloaks the top card of their library.",
+        "You may play lands and cast creature spells from the top of your library."
+      ]
+      (inWording Scope.empty)
+
+  -- What was put elsewhere by its description is none of "the rest" though it
+  -- could not go there, and "that card" is the card revealed, not the source
+  -- named since.
+  Spec.it s "reads the rest, and that card, as of the cards turned over" $ do
+    let moved text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.toLower (Text.pack text))
+          Effect.MoveToZone e <- foldMap (foldMap (Foldable.toList . Clause.effects) . Mode.clauses) (Modal.modes m)
+          [MoveToZone.ref e]
+        land = Filter.HasCardType CardType.Land
+        shown = SlotName.MkSlotName (Text.pack "shown")
+        among f = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong shown f)
+    Spec.assertEqWith s "the rest" (moved "Reveal cards from the top of your library until you reveal a land card. Put that card onto the battlefield and the rest into your graveyard.") [among land, among (Filter.Not land)]
+    Spec.assertEqWith s "the rest of those picked from" (drop 1 (moved "Reveal cards from the top of your library until you reveal two land cards. Put one of them into your hand and the rest into your graveyard.")) [ObjectRef.InSlot shown]
+    Spec.assertEqWith s "that card" (moved "Reveal the top card of your library. ~ gets +1/+1 until end of turn. Put that card into your hand.") [ObjectRef.InSlot shown]
+
+  -- CR 201.2: a name is cased as the card's own text has it, and ends where the
+  -- sentence goes on.
+  Spec.it s "reads the name of a card searched for" $ do
+    let names text = do
+          (_, reading : _) <- Oracle.readings (Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just (Text.pack text)) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Sorcery) []) Nothing Nothing Map.empty)
+          Ability.Spell m <- [reading]
+          Effect.Search x <- foldMap (foldMap (Foldable.toList . Clause.effects) . Mode.clauses) (Modal.modes m)
+          [Search.filter x]
+        name = Filter.HasName . CardName.MkCardName . Text.pack
+    Spec.assertEqWith s "one" (names "Search your library for a card named Jace, the Mind Sculptor, reveal it, put it into your hand, then shuffle.") [name "Jace, the Mind Sculptor"]
+    Spec.assertEqWith s "either" (names "Search your library for a card named Festering Newt or Bubbling Cauldron, put it onto the battlefield tapped, then shuffle.") [Filter.Or [name "Festering Newt", name "Bubbling Cauldron"]]
+
+  -- An empty library reveals no card, so that "otherwise" draws one
+  -- (docs/decisions/whether-enduring-renewal-draws-when-it-reveals-nothing.md),
+  -- which the opposite of the condition does not say.
+  Spec.it s "reads no pile where the words are of none" $
+    Foldable.for_
+      [ "Reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, draw a card.",
+        "Put the rest into your graveyard.",
+        "You may play those cards this turn.",
+        -- Only what you have looked at may you go on looking at (CR 406.3).
+        "Reveal the top card of your library. Exile it face down.",
+        "Search your library for up to two basic land cards, put it onto the battlefield tapped, then shuffle."
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
 
   -- CR 615.1, CR 614.9, CR 614.3: as an instruction, for the turn.
   Spec.it s "reads what prevents, redirects or replaces for a turn" $

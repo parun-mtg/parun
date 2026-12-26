@@ -162,6 +162,7 @@ add f ability =
         Ability.Entering r -> lasting f {Face.replacementEffects = Face.replacementEffects f <> [r]}
         Ability.Replacing rs -> lasting f {Face.replacementEffects = Face.replacementEffects f <> rs}
         Ability.Rule r -> lasting f {Face.playerAbilities = Face.playerAbilities f <> [r]}
+        Ability.Rules _ _ -> maybe misplaced (Foldable.foldlM add f) (Ability.spread ability)
         -- A spell on the stack has it (CR 113.6g).
         Ability.Uncounterable c -> Right f {Face.counterability = Counterability.CantBeCountered c}
         Ability.Additional (Cost.Paid cs) -> Right f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.additionalCosts = CastingCosts.additionalCosts (Face.castingCosts f) <> cs}}

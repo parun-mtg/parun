@@ -166,6 +166,11 @@ scopeOf face =
       printedAbove = case List.break (Text.isPrefixOf (Text.pack "backup ")) (Text.lines (Normalise.withoutReminders (Text.toLower (Foldable.fold (Face.oracleText face))))) of
         (lines', _ : _) -> Set.fromList (Foldable.concatMap (Foldable.concat . take 1 . Ability.keywords . Text.strip) lines')
         _ -> Set.empty
+      -- What is after each "named ", and after the "or" of two names.
+      naming = do
+        after <- drop 1 (Text.splitOn (Text.pack "named ") printed)
+        ListUtils.nubOrd (after : drop 1 (Text.splitOn (Text.pack " or ") after))
+      printed = Normalise.withoutReminders (Foldable.fold (Face.oracleText face))
       opening = Text.pack "as an additional cost"
       -- What the text says is paid besides the mana cost.
       paid = do
@@ -182,6 +187,7 @@ scopeOf face =
         { Scope.title = CardName.unwrap (Face.name face),
           Scope.choices = Set.unions chosen,
           Scope.above = printedAbove,
+          Scope.cited = naming,
           Scope.victim = Syntax.Cost.victims paid,
           Scope.announced = Syntax.Cost.announcing paid || Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face),
           Scope.host = fmap Text.toLower (attachedTo face) <> becoming,
@@ -421,6 +427,12 @@ described named =
         pure whole
       each k word = fmap (\x -> MkDescribed k (show x) (word x))
       grouped k xs = fmap (MkDescribed k (show xs))
+      -- Two rules one sentence lays down: "you may play lands and cast spells from
+      -- the top of your library".
+      rulings rules = case rules of
+        r : next : more | both@(_ : _) <- worded (Ability.Rules r next) -> MkDescribed PlayerRule (show [r, next]) both : rulings more
+        r : more -> each PlayerRule (also (Continuous.playerRule context) (worded . Ability.Rule)) [r] <> rulings more
+        [] -> []
       -- Free: five conditional landwalks, one per basic land type, printed as
       -- the domain word's one sentence (CR 702.14a, Magnigoth Treefolk).
       domainWalk basic s = do
@@ -472,7 +484,7 @@ described named =
         <> rows CombatRestriction Face.blockRequirements (\r -> mempty {RuleAbilities.blockRequirements = [r]})
         <> rows CombatRestriction Face.blockPermissions (\r -> mempty {RuleAbilities.blockPermissions = [r]})
         <> rows CombatRestriction Face.rulePermissions (\r -> mempty {RuleAbilities.rulePermissions = [r]})
-        <> each PlayerRule (also (Continuous.playerRule context) (worded . Ability.Rule)) (Face.playerAbilities face)
+        <> rulings (Face.playerAbilities face)
         <> rows Static Face.untapRestrictions (\u -> mempty {RuleAbilities.untapRestrictions = [u]})
         <> rows Static Face.activationProhibitions (\p -> mempty {RuleAbilities.activationProhibitions = [p]})
         <> each Static (worded . Ability.Uncounterable) (case Face.counterability face of Counterability.CantBeCountered c -> [c]; Counterability.Counterable -> [])

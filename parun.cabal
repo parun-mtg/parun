@@ -2864,6 +2864,7 @@ library
     Parun.Oracle.Syntax.Effect
     Parun.Oracle.Syntax.Grammar
     Parun.Oracle.Syntax.Keyword
+    Parun.Oracle.Syntax.Library
     Parun.Oracle.Syntax.Noun
     Parun.Oracle.Syntax.Number
     Parun.Oracle.Syntax.Pile

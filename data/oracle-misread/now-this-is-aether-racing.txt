@@ -1,0 +1,1 @@
+Each paragraph is for one team, named before its dash, which the data asks about before each instruction.
