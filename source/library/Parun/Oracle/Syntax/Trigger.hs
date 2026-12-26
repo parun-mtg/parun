@@ -54,6 +54,7 @@ import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CausedBy as CausedBy
+import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.CoinFlipTrigger as CoinFlipTrigger
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Compares as Compares
@@ -448,6 +449,8 @@ once =
           said False (left "is put into a graveyard from the battlefield" dying),
           left "leaves the battlefield" LeavesTrigger.defaultValue,
           own "becomes monstrous" (TriggerCondition.PermanentBecomesDesignated (PermanentBecomesDesignated.MkPermanentBecomesDesignated Designation.Monstrous Filter.IsSource)),
+          -- CR 717.2b.
+          about [Target.selfSlot] $ Grammar.embed (TriggerCondition.SelfBecomesClassLevel . ClassLevel.MkClassLevel . Integer.toNaturalSaturating) (\c -> case c of TriggerCondition.SelfBecomesClassLevel n -> Just (toInteger (ClassLevel.unwrap n)); _ -> Nothing) (Grammar.before (Reference.self <> " becomes level ") Grammar.digits),
           own "is turned face up" (TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue),
           own "enters untapped" (TriggerCondition.Enters (EntersTrigger.matching (Filter.And [Filter.IsSource, Filter.Not Filter.IsTapped]))),
           own "becomes plotted" TriggerCondition.SelfBecomesPlotted,

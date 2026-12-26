@@ -129,6 +129,7 @@ import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TallyShare as TallyShare
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TextWord as TextWord
+import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.TimeTravelChoice as TimeTravelChoice
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.TriggerEntry as TriggerEntry
@@ -1388,18 +1389,18 @@ combatReplaySpec s =
           Spec.assertEqWith s "so does leaving it on top" (Replay.decode p (Replay.encode p OptionalDecision.Declines)) (Just OptionalDecision.Declines)
         -- CR 706.2b: which die a shift took, and which way, is a decision.
         Spec.it s "AdjustDieRoll round-trips through the transcript" $ do
-          let p = Prompt.AdjustDieRoll decider S.alice (5 :| [2]) 1 Nothing
+          let p = Prompt.AdjustDieRoll decider S.alice (Right 5 :| [Right 2]) 1 Nothing
           Spec.assertEqWith s "shifting the second die down round trips" (Replay.decode p (Replay.encode p (Just (1, RollAdjustment.Decrease)))) (Just (Just (1, RollAdjustment.Decrease)))
           Spec.assertEqWith s "so does declining" (Replay.decode p (Replay.encode p Nothing)) (Just Nothing)
           Spec.assertEqWith s "a short transcript declines" (Replay.defaultAnswer p) Nothing
         -- CR 706.2b: which dice one payment rerolled is a decision.
         Spec.it s "RerollDice round-trips through the transcript" $ do
-          let p = Prompt.RerollDice decider S.alice (3 :| [2]) Nothing
+          let p = Prompt.RerollDice decider S.alice (ThrowResult.DieCameUp 3 :| [ThrowResult.DieCameUp 2]) Nothing
           Spec.assertEqWith s "rerolling both round trips" (Replay.decode p (Replay.encode p (Set.fromList [0, 1]))) (Just (Set.fromList [0, 1]))
           Spec.assertEqWith s "a short transcript declines" (Replay.defaultAnswer p) Set.empty
         -- CR 706.2b: which modifier the roller applied next is a decision.
         Spec.it s "ChooseRollModifier round-trips through the transcript" $ do
-          let p = Prompt.ChooseRollModifier decider S.alice ((Just (ObjectId.MkObjectId 7), Just (0, 2)) :| [(Just (ObjectId.MkObjectId 9), Nothing)])
+          let p = Prompt.ChooseRollModifier decider S.alice ((Just (ObjectId.MkObjectId 7), Just (0, ThrowResult.DieCameUp 2)) :| [(Just (ObjectId.MkObjectId 9), Nothing)])
           Spec.assertEqWith s "picking the second round trips" (Replay.decode p (Replay.encode p 1)) (Just 1)
           Spec.assertEqWith s "a replacement choice does not decode as one" (Replay.decode p (Response.ChoseReplacement 1)) Nothing
         Spec.it s "an explore choice does not decode as a riot choice" $ do

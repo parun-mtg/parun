@@ -783,11 +783,11 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "assist amounts" (drawn (Prompt.ChooseAssistAmount decider S.alice oid 3)) (Set.fromList [0 .. 3])
     Spec.assertEqWith s "paid energy" (drawn (Prompt.ChoosePaidEnergy decider S.alice oid 3)) (Set.fromList [0 .. 3])
     Spec.assertEqWith s "chapters" (drawn (Prompt.ChooseReadAheadChapter decider S.alice oid 3)) (Set.fromList [1 .. 3])
-    Spec.assertEqWith s "dice rerolled" (drawn (Prompt.RerollDice decider S.alice (3 :| [2]) Nothing)) (Set.fromList (fmap Set.fromList [[], [0], [1], [0, 1]]))
+    Spec.assertEqWith s "dice rerolled" (drawn (Prompt.RerollDice decider S.alice (ThrowResult.DieCameUp 3 :| [ThrowResult.DieCameUp 2]) Nothing)) (Set.fromList (fmap Set.fromList [[], [0], [1], [0, 1]]))
     Spec.assertEqWith
       s
       "die adjustments"
-      (drawn (Prompt.AdjustDieRoll decider S.alice (4 :| [-1]) 1 Nothing))
+      (drawn (Prompt.AdjustDieRoll decider S.alice (Right 4 :| [Right (-1)]) 1 Nothing))
       ( Set.fromList
           ( Nothing : do
               index <- [0, 1]
