@@ -254,6 +254,8 @@ settled ps =
         (Just "EachPlayerExcept", Just v) | v == Value.string "you" -> tagged "Relative" (Value.string "AnotherPlayer")
         -- Text that names one player there names every one the slot holds.
         (Just "PlayerSacrifices", Just v) | Just fs <- fields v, Just who <- lookup "players" fs, tagOf who == Just "InSlot", who /= tagged "InSlot" (Value.string "you") -> tagged "PlayerSacrifices" (object (fmap (\(k, x) -> if k == "players" then (k, object (("type", Value.string "EachInSlot") : filter ((/= "type") . fst) (Foldable.concat (fields x)))) else (k, x)) fs))
+        -- The one player "you" names, likewise.
+        (Just "EachInSlot", Just v) | v == Value.string "you" -> tagged "InSlot" v
         (Just "EachMatching", Just v) | v == source -> tagged "InSlot" (Value.string "self")
         (Just "Matching", Just v) | v == source -> tag "Self"
         -- The total over the one object a slot holds is that object's.

@@ -83,38 +83,33 @@ performs who = [shuffles who, stows who, facesDown who]
 -- | "Shuffle your hand and graveyard into your library" (CR 701.24d).
 shuffles :: PlayerRef.PlayerRef -> Grammar Effect
 shuffles who =
-  let make slot ref = Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Just who, ShuffleIntoLibrary.ref = ref, ShuffleIntoLibrary.slot = slot}
-      into slot = Grammar.embed (make slot) (\e -> case e of Effect.ShuffleIntoLibrary s -> Just (ShuffleIntoLibrary.ref s); _ -> Nothing)
-      graveyard f = foldMap (\scope -> [ObjectRef.EachCardInGraveyard EachCardInGraveyard.MkEachCardInGraveyard {EachCardInGraveyard.graveyards = scope, EachCardInGraveyard.filter = f}]) (scopeOf who)
-      hand = foldMap (\scope -> [handOf scope]) (scopeOf who)
-      bare = Filter.And []
-      whole =
-        fmap (Grammar.exactly (their who "graveyard")) (graveyard bare)
-          <> (Grammar.exactly (their who "hand and graveyard") . ObjectRef.AllOf <$> ((\h g -> h :| [g]) <$> hand <*> graveyard bare))
-      -- What is counted after: "then draw that many cards".
-      counted =
-        [Grammar.exactly ("the cards from " <> their who "hand") h | h <- hand]
-          <> [ Grammar.after (Grammar.before "all " described) (" from " <> their who "graveyard"),
-               Grammar.heard (foldMap' (Grammar.exactly ("all cards from " <> their who "graveyard")) (graveyard bare))
-             ]
-      described =
-        Grammar.partial
-          (\f -> case graveyard f of g : _ -> Just g; [] -> Nothing)
-          (\r -> case r of ObjectRef.EachCardInGraveyard e | graveyard (EachCardInGraveyard.filter e) == [r] -> Just (EachCardInGraveyard.filter e); _ -> Nothing)
-          (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))
-      foldMap' g = Grammar.choice . fmap g
+  let into slot =
+        Grammar.embed
+          (\ref -> Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Just who, ShuffleIntoLibrary.ref = ref, ShuffleIntoLibrary.slot = slot})
+          (\e -> case e of Effect.ShuffleIntoLibrary s -> Just (ShuffleIntoLibrary.ref s); _ -> Nothing)
+      own scope =
+        let graveyard f = ObjectRef.EachCardInGraveyard EachCardInGraveyard.MkEachCardInGraveyard {EachCardInGraveyard.graveyards = scope, EachCardInGraveyard.filter = f}
+            everything = graveyard (Filter.And [])
+            described = Grammar.embed graveyard (\r -> case r of ObjectRef.EachCardInGraveyard e -> Just (EachCardInGraveyard.filter e); _ -> Nothing) (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))
+         in [ into Nothing $
+                Grammar.choice
+                  [ Grammar.exactly (their who "graveyard") everything,
+                    Grammar.exactly (their who "hand and graveyard") (ObjectRef.AllOf (handOf scope :| [everything]))
+                  ],
+              -- What is counted after: "then draw that many cards".
+              counting who movedSlot . into (Just movedSlot) $
+                Grammar.choice
+                  [ Grammar.exactly ("the cards from " <> their who "hand") (handOf scope),
+                    Grammar.before "all " (Grammar.after described (" from " <> their who "graveyard"))
+                  ]
+            ]
       targeted = case who of
         PlayerRef.Relative PlayerRelation.You -> fmap (Reference.targetCard PlayerRelation.You) numbers
         PlayerRef.InSlot slot -> fmap (Reference.targetCardIn (Pool.CardsInGraveyard (ZoneScope.InSlot slot)) Nothing " from their graveyard") numbers
         _ -> []
       numbers = [Oracle.Filter.Singular, Oracle.Filter.Plural]
-      ends = " into " <> their who "library"
-   in Reference.forgetting . Grammar.before (verb who "shuffle") $
-        Grammar.choice
-          [ Grammar.after (into Nothing (Grammar.choice whole)) ends,
-            Grammar.after (counting who movedSlot (into (Just movedSlot) (Grammar.choice counted))) ends,
-            Grammar.after (into Nothing (Reference.inSlot (Grammar.choice targeted))) ends
-          ]
+   in Reference.forgetting . Grammar.before (verb who "shuffle") . flip Grammar.after (" into " <> their who "library") . Grammar.choice $
+        into Nothing (Reference.inSlot (Grammar.choice targeted)) : foldMap own (scopeOf who)
 
 handOf :: ZoneScope.ZoneScope -> ObjectRef.ObjectRef
 handOf scope = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = scope, EachCardInHiddenZone.filter = Nothing}

@@ -249,7 +249,7 @@ held =
       others singular = fmap (Grammar.heard . singular)
    in Grammar.choice $
         said Oracle.Filter.Singular ([Reference.pronoun "it", Reference.pronoun "that card"] <> others Reference.pronoun ["the card", "the revealed card"])
-          <> said Oracle.Filter.Plural (Reference.pronouns "them" : others Reference.pronouns ["those cards", "the revealed cards"])
+          <> said Oracle.Filter.Plural ([Reference.pronouns "those cards", Reference.pronouns "them"] <> others Reference.pronouns ["the revealed cards"])
           <> [lone "that card", Grammar.heard (lone "the revealed card"), found]
 
 -- | "That card", the one the cards went on until, or "those cards", several.
@@ -371,7 +371,7 @@ chosen =
       many = Grammar.choice [exact Number.several, ceiling_ (Grammar.before "up to " Number.several), Grammar.exactly "any number of" (HowMany.UpTo Nothing)]
       anyCard :: Grammar HowMany.HowMany -> Grammar (HowMany.HowMany, Noun.Conjunct)
       anyCard = Grammar.partial (\n -> Just (n, Filter.And [])) (\(n, f) -> Monad.guard (f == Filter.And []) *> Just n)
-      among g = Grammar.choice (Grammar.after g " from among them" : fmap (Grammar.heard . Grammar.after g) [" from among those cards", " from among the cards milled this way", " from among the milled cards"])
+      among g = Grammar.choice (Grammar.after g " from among them" : Grammar.heard (Grammar.after g " from among those cards") : fmap (Grammar.admitting (\s _ -> fmap Scope.act (Scope.pile s) == Just Scope.Milled) . Grammar.after g) [" from among the cards milled this way", " from among the milled cards"])
       -- "Any number of them", "two of them", or "two" alone.
       ofThem = Grammar.choice [Grammar.word " of them", Grammar.heard (Grammar.word " of those cards"), Grammar.heard (Grammar.word "")]
       unsaid g = Grammar.partial (Just . fst) (\n -> Just (n, ())) (Grammar.both g ofThem)
@@ -617,10 +617,11 @@ putAs verb manner =
         Effect.MoveToZone m | MoveToZone.slot m == Just putSlot -> (holding Oracle.Filter.Singular putSlot s) {Scope.pile = fmap (\pile -> pile {Scope.parted = True, Scope.left = Just 0}) (Scope.pile s)}
         _ -> s
       place (number, ref) =
-        Reference.noting named $ Grammar.embed
-          (became ref)
-          (\e -> case e of Effect.MoveToZone m -> Just (MoveToZone.zone m, (EntryRiders.tapped (MoveToZone.riders m), MoveToZone.placement m)); _ -> Nothing)
-          (destination number)
+        Reference.noting named $
+          Grammar.embed
+            (became ref)
+            (\e -> case e of Effect.MoveToZone m -> Just (MoveToZone.zone m, (EntryRiders.tapped (MoveToZone.riders m), MoveToZone.placement m)); _ -> Nothing)
+            (destination number)
       -- What is left on top is there already, and is arranged where it is.
       topmost = LibraryPlacement.ArrangedBy ArrangedArrival.MkArrangedArrival {ArrangedArrival.position = LibraryPosition.Top, ArrangedArrival.chooser = Reference.you}
       left ref = putting ref (Zone.Library, (TapState.Untapped, topmost))
@@ -727,8 +728,8 @@ condition =
             -- A card is in no other library.
             Reference.laxly (from (\pile fs -> alone pile *> Just (counting pile {Scope.whose = Count.anyone} fs)) (\_ _ -> Nothing) (const id) g)
           ]
-      done act g = Grammar.admitting (\s _ -> fmap Scope.act (Scope.pile s) == Just act) g
-      lacking g = Grammar.partial (\fs -> Just [Filter.Not (Noun.conjunction fs)]) (\fs -> case fs of [Filter.Not f] -> Just (Noun.conjuncts f); _ -> Nothing) g
+      done act = Grammar.admitting (\s _ -> fmap Scope.act (Scope.pile s) == Just act)
+      lacking = Grammar.partial (\fs -> Just [Filter.Not (Noun.conjunction fs)]) (\fs -> case fs of [Filter.Not f] -> Just (Noun.conjuncts f); _ -> Nothing)
       described = Grammar.partial (Just . Noun.conjuncts) (\fs -> Monad.guard (not (Foldable.null fs)) *> Just (Noun.conjunction fs)) (Cost.articled Noun.Card)
       kin = [Filter.Shares Trait.CreatureType (Anchor.Bound Nothing Target.selfSlot)]
       unmoved :: [Grammar [Noun.Conjunct]]
@@ -756,11 +757,12 @@ condition =
 opposite :: Condition.Condition -> Maybe Condition.Condition
 opposite c = case c of
   Condition.Compares (Compares.MkCompares (Quantity.Count n) Comparison.AtLeast (Quantity.Literal 1)) -> case Count.Type.scope n of
-    Scope.Type.InZone _ | Filter.And (bound : fs@(_ : _)) <- Count.Type.filter n ->
-      let contrary = case fs of
-            [Filter.Not f] -> Noun.conjuncts f
-            _ -> [Filter.Not (Noun.conjunction fs)]
-       in Just (Condition.Compares (Compares.MkCompares (Quantity.Count n {Count.Type.filter = Filter.And (bound : contrary)}) Comparison.AtLeast (Quantity.Literal 1)))
+    Scope.Type.InZone _
+      | Filter.And (bound : fs@(_ : _)) <- Count.Type.filter n ->
+          let contrary = case fs of
+                [Filter.Not f] -> Noun.conjuncts f
+                _ -> [Filter.Not (Noun.conjunction fs)]
+           in Just (Condition.Compares (Compares.MkCompares (Quantity.Count n {Count.Type.filter = Filter.And (bound : contrary)}) Comparison.AtLeast (Quantity.Literal 1)))
     Scope.Type.OverBound _ _ -> Just (Condition.Compares (Compares.MkCompares (Quantity.Count n) Comparison.Exactly (Quantity.Literal 0)))
     _ -> Nothing
   _ -> Nothing
@@ -860,7 +862,7 @@ casting =
       hidden = Grammar.partial (const (Just hoard)) (\r -> Monad.guard (r == hoard)) (Grammar.admitting (\s _ -> Maybe.isNothing (Scope.pile s)) (Grammar.word "the exiled card without paying its mana cost"))
       hoard = (Oracle.Filter.Plural, (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing False False), Nothing))
       single = Grammar.partial (\(ref, f) -> Just (Oracle.Filter.Singular, (ref, f))) (\(number, x) -> Monad.guard (number == Oracle.Filter.Singular) *> Just x) one
-   in Grammar.embed offering match (Grammar.both verbs (Grammar.choice [single, several, hidden]))
+   in Grammar.embed offering match (Grammar.both verbs (Grammar.choice [single, several, hidden, Reference.laxly (Grammar.heard (Grammar.partial (Just . (,) Oracle.Filter.Singular . snd) (const Nothing) hidden))]))
 
 -- | What is of the number given, alone.
 ofNumber :: Oracle.Filter.Number -> Grammar (Oracle.Filter.Number, a) -> Grammar a
