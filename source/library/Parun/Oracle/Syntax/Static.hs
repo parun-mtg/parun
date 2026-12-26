@@ -95,7 +95,6 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LandAllowance as LandAllowance
 import qualified Parun.Types.LimitUnless as LimitUnless
 import qualified Parun.Types.ManaCost as ManaCost
-import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Measure as Measure
@@ -107,9 +106,6 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PerCreature as PerCreature
-import qualified Parun.Types.PermissionLimit as PermissionLimit
-import qualified Parun.Types.PermissionPool as PermissionPool
-import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -422,7 +418,7 @@ statics quotation =
         Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes _ n)) -> besides n
         _ -> False
       -- "As long as it's your turn, it's a 3/3 Bear creature and has trample".
-      contracted = Grammar.both (Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just (Affected.Matching Filter.IsSource)) (\who -> Monad.guard (who == Affected.Matching Filter.IsSource) *> Just Target.selfSlot) (Reference.pronoun "it's ")) (headed joint (being quotation Oracle.Filter.Singular) (part quotation Oracle.Filter.Singular))
+      contracted = Grammar.both (Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just (Affected.Matching Filter.IsSource)) (\who -> Monad.guard (who == Affected.Matching Filter.IsSource) *> Just Target.selfSlot) (Reference.pronoun "it's ")) (trailed joint (being quotation Oracle.Filter.Singular) (part quotation Oracle.Filter.Singular))
       joint = Grammar.choice (fmap Grammar.word [" and ", ", and ", ", "])
       plain = Grammar.choice [qualifiedHost quotation, saying Oracle.Filter.Plural, saying Oracle.Filter.Singular, contracted, luring, outmatched, walking, bonded quotation]
       gated :: Grammar (a, Gate) -> Grammar (a, Maybe Gate)
@@ -512,8 +508,8 @@ haunting quotation =
         (Grammar.both (Grammar.before ("As long as " <> Reference.self <> " is in your graveyard") (Grammar.after gated ", ")) (ungated quotation))
 
 -- | The first grammar, then any number of the second, with a separator between.
-headed :: Grammar () -> Grammar [a] -> Grammar [a] -> Grammar [a]
-headed separator first others =
+trailed :: Grammar () -> Grammar [a] -> Grammar [a] -> Grammar [a]
+trailed separator first others =
   let more = Grammar.both first (Grammar.both separator (Grammar.chunked separator others))
    in Grammar.choice
         [ first,
