@@ -146,7 +146,7 @@ reminders =
 -- the renderer prints that is not an ability word fails the check until it is
 -- exempted here.
 withoutFlavorWords :: Text.Text -> Text.Text
-withoutFlavorWords = withoutHeadingsBut (abilityWordKeys <> Set.fromList (fmap Text.pack ["solved", "tosolve", "visit"]))
+withoutFlavorWords = withoutHeadingsBut (abilityWordKeys <> Set.fromList (fmap Text.pack ["boast", "exhaust", "forecast", "maxspeed", "powerup", "solved", "tosolve", "visit"]))
 
 abilityWordKeys :: Set.Set Text.Text
 abilityWordKeys = Set.fromList (fmap (headingKey . Text.pack . show) [minBound .. maxBound :: AbilityWord.AbilityWord])

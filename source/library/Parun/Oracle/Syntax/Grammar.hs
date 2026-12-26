@@ -237,38 +237,31 @@ separated separator g =
 -- | One or more chunks run together, with a separator between. Every way of
 -- cutting the list into chunks is a wording, longer chunks first.
 chunked :: Grammar s () -> Grammar s [a] -> Grammar s [a]
-chunked separator g =
-  let chunks = separated separator g
-   in MkGrammar
-        { opens = opens chunks,
-          parse = \s t -> fmap (\(as, s1, t1) -> (Foldable.concat as, s1, t1)) (parse chunks s t),
-          render = \s as -> do
-            n <- reverse [1 .. Foldable.length as]
-            let (chunk, rest) = splitAt n as
-            (t1, s1) <- render g s chunk
-            if Foldable.null rest
-              then [(t1, s1)]
-              else do
-                (t2, s2) <- render separator s1 ()
-                (t3, s3) <- render (chunked separator g) s2 rest
-                pure (t1 <> t2 <> t3, s3)
-        }
+chunked = chunkedAt (\as -> reverse [1 .. Foldable.length as])
 
 -- | 'chunked', written in as many chunks as may be before as few.
 sentenced :: Grammar s () -> Grammar s [a] -> Grammar s [a]
-sentenced separator g =
-  let chunks = chunked separator g
-   in chunks
-        { render = \s as -> do
-            n <- [1 .. Foldable.length as]
-            let (chunk, rest) = splitAt n as
-            (t1, s1) <- render g s chunk
-            if Foldable.null rest
-              then [(t1, s1)]
-              else do
-                (t2, s2) <- render separator s1 ()
-                (t3, s3) <- render (sentenced separator g) s2 rest
-                pure (t1 <> t2 <> t3, s3)
+sentenced = chunkedAt (\as -> [1 .. Foldable.length as])
+
+-- | 'chunked', given how long the first chunk of a list may be, in order of
+-- preference.
+chunkedAt :: ([a] -> [Int]) -> Grammar s () -> Grammar s [a] -> Grammar s [a]
+chunkedAt lengths separator g =
+  let chunks = separated separator g
+      rendering s as = do
+        n <- lengths as
+        let (chunk, rest) = splitAt n as
+        (t1, s1) <- render g s chunk
+        if Foldable.null rest
+          then [(t1, s1)]
+          else do
+            (t2, s2) <- render separator s1 ()
+            (t3, s3) <- rendering s2 rest
+            pure (t1 <> t2 <> t3, s3)
+   in MkGrammar
+        { opens = opens chunks,
+          parse = \s t -> fmap (\(as, s1, t1) -> (Foldable.concat as, s1, t1)) (parse chunks s t),
+          render = rendering
         }
 
 -- | A list in prose: "a", "a or b", "a, b, or c". A conjunction with its own

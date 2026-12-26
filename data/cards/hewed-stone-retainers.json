@@ -9,11 +9,24 @@
             "value": {
               "comparison": "AtLeast",
               "measured": {
-                "type": "SpellsCast",
+                "type": "Count",
                 "value": {
-                  "player": {
-                    "type": "Relative",
-                    "value": "You"
+                  "aggregation": {
+                    "type": "Members"
+                  },
+                  "filter": {
+                    "type": "HeldBy",
+                    "value": {
+                      "holder": "Controller",
+                      "relation": "You"
+                    }
+                  },
+                  "scope": {
+                    "type": "InHistory",
+                    "value": {
+                      "type": "SpellCast",
+                      "value": "ThisTurn"
+                    }
                   }
                 }
               },

@@ -7,6 +7,7 @@ module Parun.Oracle.Syntax.Effect where
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Char as Char
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.List as List
@@ -27,6 +28,7 @@ import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.SharedAmount as SharedAmount
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
+import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
@@ -37,25 +39,33 @@ import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Quotation as Quotation
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Spending as Spending
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Syntax.Token as Token
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.AffectPlayers as AffectPlayers
+import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.Amass as Amass
 import qualified Parun.Types.AmassKind as AmassKind
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.CastObligation as CastObligation
+import qualified Parun.Types.CastOffer as CastOffer
+import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorSpread as ColorSpread
+import qualified Parun.Types.CombatDamageAmount as CombatDamageAmount
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.Connive as Connive
+import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.CopyStackObject as CopyStackObject
 import qualified Parun.Types.CopyTargets as CopyTargets
@@ -83,6 +93,7 @@ import qualified Parun.Types.Discover as Discover
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
+import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Earthbend as Earthbend
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryAttack as EntryAttack
@@ -133,6 +144,7 @@ import qualified Parun.Types.MonarchTarget as MonarchTarget
 import qualified Parun.Types.MoveDuration as MoveDuration
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
@@ -147,6 +159,7 @@ import qualified Parun.Types.PlayerRecord as PlayerRecord
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
+import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.Prohibition as Prohibition
@@ -161,6 +174,7 @@ import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Reveal as Reveal
+import qualified Parun.Types.RuleWaiver as RuleWaiver
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.Search as Search
@@ -179,7 +193,11 @@ import qualified Parun.Types.UntapScope as UntapScope
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Vote as Vote
 import qualified Parun.Types.VoteChoices as VoteChoices
+import qualified Parun.Types.WaiveRule as WaiveRule
 import qualified Parun.Types.Zone as Zone
+import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
+import qualified Parun.Types.ZoneChangeR as ZoneChangeR
+import qualified Parun.Types.ZoneScope as ZoneScope
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
 
@@ -212,7 +230,7 @@ instruction mood =
       statements = [Grammar.only (damage mood), Grammar.only (acts mood), change mood, players mood]
    in -- A pile's words come first below, a card in a library not being returned.
       Grammar.distinct . Reference.noting (\es s -> s {Scope.trailing = Foldable.all modifying es}) . Grammar.choice $ case mood of
-        Stated -> Grammar.only (Grammar.choice [prohibited, unblockable, elided, Grammar.exactly "the Ring tempts you" Effect.TemptWithTheRing, vote, parley]) : impulse : fmap Pile.instruction [Pile.Told, Pile.Allowed] <> statements <> commands
+        Stated -> Grammar.only (Grammar.choice [prohibited, unblockable, undefending, harmless, castFree, elided, Grammar.exactly "the Ring tempts you" Effect.TemptWithTheRing, vote, parley]) : impulse : allowed : regranting : fmap Pile.instruction [Pile.Told, Pile.Allowed] <> statements <> commands
         Offered -> Pile.instruction Pile.Offered : commands <> [performed Second Reference.you]
         Had -> statements
 
@@ -232,7 +250,7 @@ elided :: Grammar Effect
 elided =
   let -- Not the source, where creatures have been named since.
       slot = Grammar.admitting (\s _ -> Scope.trailing s && Foldable.null (Scope.gathered s)) (Reference.pronoun "")
-   in Grammar.choice [unblocked slot "can't be blocked", dealing (Grammar.after slot "deals ")]
+   in Grammar.choice [unblocked slot "can't be blocked", undefended slot "can attack this turn as though it didn't have defender", dealing (Grammar.after slot "deals ")]
 
 -- | "~ deals 2 damage to any target", "it deals 1 damage to each creature and
 -- each player", "target creature you control deals damage equal to its power to
@@ -629,7 +647,7 @@ stack =
   Grammar.embed
     (\r -> Effect.Counter Counter.MkCounter {Counter.ref = r, Counter.slot = Nothing, Counter.sources = Nothing, Counter.instead = Nothing})
     (\e -> case e of Effect.Counter c -> Just (Counter.ref c); _ -> Nothing)
-    (Grammar.before "counter " (Reference.inSlot (Grammar.choice [Reference.targetSpell, Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it"), Reference.thatSpell])))
+    (Grammar.before "counter " (Reference.inSlot (Grammar.choice [Reference.targetSpell, Reference.source, Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it"), Reference.thatSpell])))
 
 -- | "Target creature can't block this turn", "it doesn't untap during its
 -- controller's untap step for as long as ~ remains tapped".
@@ -656,6 +674,144 @@ unblockable :: Grammar Effect
 unblockable =
   let named = [Reference.source, Reference.pronoun "it", Reference.that, Reference.targetPermanent Oracle.Filter.Singular, Reference.targetPermanent Oracle.Filter.Plural, Reference.pronouns "they"]
    in unblocked (Grammar.choice named) " can't be blocked"
+
+-- | "~ assigns no combat damage this turn" (CR 510.1a).
+harmless :: Grammar Effect
+harmless =
+  let make slot = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.UntilEndOfTurn, ModifyTarget.modification = Modification.AssignCombatDamage CombatDamageAmount.NoCombatDamage, ModifyTarget.ref = ObjectRef.InSlot slot, ModifyTarget.each = Nothing}
+      match e = case e of
+        Effect.ModifyTarget m | ObjectRef.InSlot slot <- ModifyTarget.ref m -> Just slot
+        _ -> Nothing
+   in Grammar.embed make match (Grammar.after (Grammar.choice [Reference.source, Reference.pronoun "it", Reference.that]) " assigns no combat damage this turn")
+
+-- | "~ can attack this turn as though it didn't have defender" (CR 702.3b).
+undefending :: Grammar Effect
+undefending = undefended (Grammar.choice [Reference.source, Reference.pronoun "it", Reference.that, Reference.targetPermanent Oracle.Filter.Singular]) " can attack this turn as though it didn't have defender"
+
+-- | That whoever the words before name can attack so, in the words given.
+undefended :: Grammar SlotName.SlotName -> String -> Grammar Effect
+undefended who literal =
+  let affecting slot = if slot == Target.selfSlot then Filter.IsSource else Filter.IsBound slot
+      make slot = Effect.WaiveRule WaiveRule.MkWaiveRule {WaiveRule.duration = Duration.UntilEndOfTurn, WaiveRule.affected = affecting slot, WaiveRule.waives = RuleWaiver.Defender, WaiveRule.while = Nothing}
+      match e = case e of
+        Effect.WaiveRule w -> case WaiveRule.affected w of
+          Filter.IsSource -> Just Target.selfSlot
+          Filter.IsBound slot -> Just slot
+          _ -> Nothing
+        _ -> Nothing
+   in Grammar.embed make match (Grammar.after who literal)
+
+-- | "You may cast a spell with mana value 3 or less from your hand without paying
+-- its mana cost" (CR 608.2g).
+castFree :: Grammar Effect
+castFree =
+  let make (f, whence) = Effect.OfferCast (offerOf whence (free f))
+      match e = case e of
+        Effect.OfferCast o -> fmap ((,) (Maybe.fromMaybe (Filter.And []) (CastOffer.restriction (OfferCast.offer o)))) (OfferCast.ref o)
+        _ -> Nothing
+      hand = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You), EachCardInHiddenZone.filter = Nothing}
+      -- What the source's own abilities exiled (CR 607.2a).
+      pile = ObjectRef.EachCardInExiledPile EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Nothing, EachCardInExiledPile.top = False, EachCardInExiledPile.departed = False}
+      free f = (priced True) {CastOffer.restriction = Monad.guard (f /= Filter.And []) *> Just f}
+      places = Grammar.choice [Grammar.exactly " from your hand" hand, Grammar.exactly (" from among cards exiled with " <> Reference.self) pile]
+      -- What a card exiled several, each may be played.
+      played = Effect.OfferCast (offerOf pile (priced True)) {OfferCast.verb = PermissionVerb.Play, OfferCast.repetition = CastRepetition.AnyNumber}
+   in Grammar.choice
+        [ Grammar.embed make match (Grammar.before "you may cast " (Grammar.after (Grammar.both (Syntax.Cost.articled Noun.Spell) places) " without paying its mana cost")),
+          Grammar.exactly "you may cast the exiled card without paying its mana cost" (make (Filter.And [], pile)),
+          Grammar.exactly "you may play the exiled card without paying its mana cost" played
+        ]
+
+-- | An offer to cast one of those cards as this resolves (CR 608.2g).
+offerOf :: ObjectRef.ObjectRef -> CastOffer.CastOffer -> OfferCast.OfferCast
+offerOf whence offer = OfferCast.MkOfferCast {OfferCast.ref = Just whence, OfferCast.outsideTheGame = False, OfferCast.caster = Reference.you, OfferCast.optionality = CastObligation.Optional, OfferCast.verb = PermissionVerb.Cast, OfferCast.offer = offer, OfferCast.repetition = CastRepetition.Once, OfferCast.copied = False, OfferCast.controlWhileResolving = False, OfferCast.slot = Nothing}
+
+-- | Cast for its cost, or without paying its mana cost.
+priced :: Bool -> CastOffer.CastOffer
+priced free = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = free, CastOffer.payingInstead = Nothing, CastOffer.payingManaValue = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing}
+
+-- | "You may cast target instant or sorcery card from your graveyard without
+-- paying its mana cost. If that spell would be put into your graveyard, exile it
+-- instead" (CR 608.2g, CR 614.1a).
+regranting :: Grammar [Effect]
+regranting =
+  let slot = SlotName.MkSlotName (Text.pack "spell")
+      offer (chosen_, free) = offerOf (ObjectRef.InSlot chosen_) (priced free)
+      exiled =
+        Effect.Replace
+          Replace.MkReplace
+            { Replace.duration = Duration.Indefinite,
+              Replace.uses = Uses.Unlimited,
+              Replace.origin = ReplacementOrigin.Other,
+              Replace.condition = Nothing,
+              Replace.effect =
+                ReplacementEffect.ZoneChangeR
+                  ZoneChangeR.MkZoneChangeR
+                    { ZoneChangeR.matching = ZoneChangePattern.MkZoneChangePattern {ZoneChangePattern.whenDestination = Just Zone.Graveyard, ZoneChangePattern.whoseObject = ControllerRelation.Related PlayerRelation.AnyPlayer, ZoneChangePattern.whatObject = Filter.IsBound slot, ZoneChangePattern.whenDiscarded = Nothing, ZoneChangePattern.causedBy = Nothing, ZoneChangePattern.duringResolution = False},
+                      ZoneChangeR.destination = Zone.Exile,
+                      ZoneChangeR.revealing = False,
+                      ZoneChangeR.shuffling = False,
+                      ZoneChangeR.position = LibraryPosition.defaultValue,
+                      ZoneChangeR.optional = False,
+                      ZoneChangeR.counters = Nothing,
+                      ZoneChangeR.riders = Seq.empty
+                    }
+            }
+      make (o, away) = if away then [Effect.OfferCast (offer o) {OfferCast.slot = Just slot}, exiled] else [Effect.OfferCast (offer o)]
+      match es = case es of
+        Effect.OfferCast o : rest | Just (ObjectRef.InSlot chosen_) <- OfferCast.ref o -> Just ((chosen_, CastOffer.withoutPayingManaCost (OfferCast.offer o)), not (Foldable.null rest))
+        _ -> Nothing
+      card = Grammar.choice (fmap (\relation -> Reference.targetCard relation Oracle.Filter.Singular) [PlayerRelation.You, PlayerRelation.Opponent, PlayerRelation.AnyPlayer])
+      cost = Grammar.choice [Grammar.exactly " without paying its mana cost" True, Grammar.exactly "" False]
+      instead = Grammar.choice (fmap (\whose -> Grammar.exactly (". If that spell would be put into " <> whose <> " graveyard, exile it instead") True) ["your", "a", "their"] <> [Grammar.exactly "" False])
+   in Reference.forgetting (Grammar.embed make match (Grammar.before "you may cast " (Grammar.both (Grammar.both card cost) instead)))
+
+-- | "You may cast spells this turn as though they had flash" (CR 611.2a).
+allowed :: Grammar [Effect]
+allowed =
+  let make e = Effect.AffectPlayers AffectPlayers.MkAffectPlayers {AffectPlayers.duration = Duration.UntilEndOfTurn, AffectPlayers.players = AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You), AffectPlayers.effect = e}
+      match e = case e of
+        Effect.AffectPlayers a -> Just (AffectPlayers.effect a)
+        _ -> Nothing
+   in Grammar.embed (fmap make) (traverse match) Casting.allowed
+
+-- | How long the first of the pieces instructions are said in may be: "add
+-- {G}{G}" is never two, which would double the wordings with each mana.
+cuts :: [Effect] -> [Int]
+cuts es =
+  let symbol e = case e of
+        Effect.AddMana a | ManaProduction.OfType _ <- ManaAddition.production a -> Just (ManaAddition.restriction a, ManaAddition.count a)
+        _ -> Nothing
+      joined a b = Maybe.isJust (symbol a) && symbol a == symbol b
+   in Maybe.mapMaybe (\(n, a, b) -> Monad.guard (not (joined a b)) *> Just n) (zip3 [1 ..] es (drop 1 es)) <> [Foldable.length es]
+
+-- | Instructions, and what the mana they add may be spent on: "Add {R}. Spend
+-- this mana only to cast creature spells" (CR 106.6).
+earmarking :: Grammar [Effect] -> Grammar [Effect]
+earmarking g =
+  let marks e = case e of
+        Effect.AddMana a -> [ManaAddition.restriction a]
+        _ -> []
+      marked r e = case e of
+        Effect.AddMana a -> Effect.AddMana a {ManaAddition.restriction = r}
+        _ -> e
+      earmark = Grammar.before ". " Spending.restriction
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
+            now@(es, after, rest) <- Grammar.parse g s t
+            let held = Foldable.concatMap marks es
+            pure now <> do
+              Monad.guard (not (Foldable.null held) && Foldable.all Maybe.isNothing held)
+              (r, final, end) <- Grammar.parse earmark after rest
+              pure (fmap (marked (Just r)) es, final, end),
+          Grammar.render = \s es -> case ListUtils.nubOrd (Foldable.concatMap marks es) of
+            [Just r] -> do
+              (t1, s1) <- Grammar.render g s (fmap (marked Nothing) es)
+              (t2, s2) <- Grammar.render earmark s1 r
+              pure (t1 <> t2, s2)
+            _ -> Grammar.render g s es
+        }
 
 -- | That whoever the words before name can't be blocked, in the words given.
 unblocked :: Grammar SlotName.SlotName -> String -> Grammar Effect
@@ -1336,9 +1492,9 @@ units place =
       effects = Foldable.toList . Clause.effects
       defining :: Grammar [Effect] -> Grammar [Effect]
       defining = Count.defining (SharedAmount.bind SharedAmount.counted) SharedAmount.unbind
-      sentence = Grammar.distinct $ Grammar.choice [postponing (Grammar.choice [defining together, overall together]), Grammar.only (awaiting (Grammar.choice [told, optional]))]
-      together = Grammar.chunked (Grammar.choice [apart ", then ", Grammar.word " and ", Grammar.heard (apart ", ")]) (instruction Stated)
-      sentences = Grammar.distinct $ Grammar.sentenced (Grammar.choice (fmap apart [". ", ". then "])) sentence
+      sentence = Grammar.distinct . earmarking $ Grammar.choice [postponing (Grammar.choice [defining together, overall together]), Grammar.only (awaiting (Grammar.choice [told, optional]))]
+      together = Grammar.chunkedAt (reverse . cuts) (Grammar.choice [apart ", then ", Grammar.word " and ", Grammar.heard (apart ", ")]) (instruction Stated)
+      sentences = Grammar.distinct $ Grammar.chunkedAt cuts (Grammar.choice (fmap apart [". ", ". then "])) sentence
       -- "You may" governs what is joined to it, not the next sentence.
       offered = defining . Grammar.chunked (Grammar.choice (fmap Grammar.word [" and ", ", then "]))
       plain = Grammar.embed (clause Optionality.Mandatory Nothing) (Just . effects) sentences
@@ -1382,6 +1538,14 @@ units place =
             (uncurry (paying PayBranch.IfNotPaid))
             paid
             (Grammar.both (Grammar.both (Grammar.after Reference.player " may ") (Syntax.Cost.options Syntax.Cost.Base)) (Grammar.choice [Grammar.before ". if that player doesn't, " sentences, Grammar.before ". if they don't, " sentences]))
+      -- "Any player may sacrifice a creature. If a player does, counter ~."
+      anyone = PlayerRef.Relative PlayerRelation.AnyPlayer
+      invited =
+        announcing $
+          Grammar.embed
+            (\(cs, es) -> paying (PayBranch.IfPaid Nothing) (anyone, cs) es)
+            (paid Monad.>=> \((payer, cs), es) -> Monad.guard (payer == anyone) *> Just (cs, es))
+            (Grammar.both (Grammar.before "any player may " (Syntax.Cost.options Syntax.Cost.Plural)) (Grammar.before ". if a player does, " sentences))
       -- "Monstrosity N" (CR 701.37a), whose X other abilities may read (CR 701.37c).
       monstrous n =
         (clause Optionality.Mandatory Nothing [growing n Target.selfSlot, Effect.Designate Designate.MkDesignate {Designate.designation = Designation.Monstrous, Designate.slot = Target.selfSlot, Designate.value = case n of Quantity.Literal _ -> Nothing; _ -> Just n}])
@@ -1400,6 +1564,7 @@ units place =
         MkUnit {size = 1, bare = False, closing = True, grammar = Grammar.only reflexive},
         MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only unless},
         MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only refused},
+        MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only invited},
         MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only monstrosity}
       ]
 
@@ -1610,7 +1775,17 @@ payload selection memory modes = Modal.MkModal {Modal.modes = Seq.fromList modes
 -- | A mode, whose target slots are the ones its words announce, from first word
 -- to the period ending it.
 mode :: Grammar (Mode.Mode Card.Card Ability)
-mode = moded (Grammar.choice [clauses, choosing clauses])
+mode =
+  let -- "The exiled card" of 'castFree' is what another ability exiled (CR
+      -- 607.2a), so not where this one exiles something.
+      linked e = case e of
+        Effect.OfferCast o | Just (ObjectRef.EachCardInExiledPile _) <- OfferCast.ref o -> True
+        _ -> False
+      exiles e = case e of
+        Effect.MoveToZone m -> MoveToZone.zone m == Zone.Exile
+        _ -> False
+      sound m = not (Foldable.any linked (Mode.allEffects m) && Foldable.any exiles (Mode.allEffects m))
+   in Grammar.admitting (const sound) (moded (Grammar.choice [clauses, choosing clauses]))
 
 -- | Clauses with the target slots their words announce.
 moded :: Grammar [Clause.Clause Card.Card Ability] -> Grammar (Mode.Mode Card.Card Ability)
@@ -1657,7 +1832,7 @@ ofMana :: Grammar (Modal.Modal Card.Card Ability)
 ofMana =
   let whole = payload (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory
       parsing s t = do
-        Monad.guard (Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) ["} or {", "}, or {", "} or one mana of the chosen color"])
+        Monad.guard (Scope.modes s && Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) ["} or {", "}, or {", "} or one mana of the chosen color"])
         n <- Attempt.each [2 .. 5]
         let reading i = Grammar.parse mode s {Scope.picked = Just (i, n)} t
         (first, after, rest) <- reading 0

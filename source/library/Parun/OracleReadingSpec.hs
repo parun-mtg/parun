@@ -10,6 +10,7 @@ module Parun.OracleReadingSpec where
 
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -30,6 +31,7 @@ import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Oracle.Predefined as Predefined
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Ability as Ability
+import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
@@ -173,9 +175,12 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- one of two loyalty costs apart in size, levels, station symbols with the box
   -- beside the first, the second or none, and
   -- chapters; and an exile that lasts while the source does, by either way of
-  -- writing it.
+  -- writing it; and other costs to cast for, when and from where a spell may be
+  -- cast, one with the delayed ability its permission names; keywords and max
+  -- speed heading an ability; mana for some spells alone, a loyalty ability's
+  -- among it; and what players may cast or play, or activate.
   Spec.it s "reads a card in full from what is printed on it" $ do
-    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization", "Vraska, Golgari Queen", "Ob Nixilis Reignited", "Garruk, Cursed Huntsman", "Student of Warfare", "Zulaport Enforcer", "Lighthouse Chronologist", "Uthros Research Craft", "Dawnsire, Sunstar Dreadnought", "U.S.S. Prometheus, Prototype", "Kavaron, Memorial World", "History of Benalia", "Summon: Primal Garuda", "Banisher Priest", "Journey to Nowhere"]
+    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization", "Vraska, Golgari Queen", "Ob Nixilis Reignited", "Garruk, Cursed Huntsman", "Student of Warfare", "Zulaport Enforcer", "Lighthouse Chronologist", "Uthros Research Craft", "Dawnsire, Sunstar Dreadnought", "U.S.S. Prometheus, Prototype", "Kavaron, Memorial World", "History of Benalia", "Summon: Primal Garuda", "Banisher Priest", "Journey to Nowhere", "Cave-In", "Massacre", "Blazing Shoal", "Assassin's Blade", "Skyshroud Condor", "Armor of Thorns", "Rout", "Gravecrawler", "Skaab Ruinator", "Scourge of Nel Toth", "Boommobile", "Brave Brawler", "Piercing Rays", "Aether Syphon", "Avishkar Raceway", "Mishra's Workshop", "Future Sight", "Scandalmonger", "Explore", "Lone Wolf", "Doran, the Siege Tower", "Hightide Hermit", "Fist of Suns", "Crucible of Worlds", "Emergence Zone", "Vedalken Orrery"]
         named name = filter ((== Text.pack name) . Ingest.cardKey) cards
     Foldable.for_ wanted $ \name -> do
       Spec.assertBool s (not (Foldable.null (named name))) (name <> ": no such card")
@@ -407,6 +412,120 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           Spec.assertEqWith s text (Foldable.length read_) 1
           Spec.assertEqWith s text (fmap (fmap Text.toLower . take 1 . Ability.render (Text.pack Reference.self) Scope.empty) read_) [[line]]
       )
+
+  -- CR 118.9, CR 601.3: each read one way and worded the same.
+  Spec.it s "reads when, whence and for what a spell may be cast" $
+    Foldable.for_
+      [ "You may pay {1} and return a basic land you control to its owner's hand rather than pay ~'s mana cost.",
+        "You may pay {B} rather than pay ~'s mana cost if there are thirteen or more creatures on the battlefield.",
+        "If it's not your turn, you may exile a red card from your hand rather than pay ~'s mana cost.",
+        "If an opponent controls an Island and you control a Forest, you may cast ~ without paying its mana cost.",
+        "If three or more creatures are attacking, you may pay {U} rather than pay ~'s mana cost.",
+        "You may exile a red card with mana value X from your hand rather than pay ~'s mana cost.",
+        "Cast ~ only during the declare attackers step and only if you've been attacked this step.",
+        "Cast ~ only during combat on your turn before blockers are declared.",
+        "Cast ~ only during an opponent's turn, before attackers are declared.",
+        "Cast ~ only if you control two or more Vampires.",
+        "Cast ~ only if a creature is attacking you.",
+        "You may cast ~ from your graveyard by paying 3 life and discarding a card in addition to paying its other costs.",
+        "You may cast ~ from your graveyard by paying {3}{R} and exiling four other cards from your graveyard rather than paying its mana cost.",
+        "You may cast ~ from your graveyard using its blitz ability.",
+        "You may cast ~ from your graveyard as long as you control a Zombie.",
+        "You may cast ~ from your graveyard. If you do, it enters with a finality counter on it.",
+        "You may cast ~ from exile.",
+        "You may cast ~ as though it had flash if you pay {2} more to cast it.",
+        "You may cast ~ as though it had flash if you control a Faerie.",
+        "If you control a creature with power 4 or greater, you may cast ~ as though it had flash.",
+        "You may cast ~ as though it had flash by tapping three untapped creatures you control with flying in addition to paying its other costs.",
+        "You may cast ~ as though it had flash if you behold a Dragon as an additional cost to cast it."
+      ]
+      (inWording Scope.empty {Scope.permanent = True, Scope.announced = True})
+
+  -- CR 604.1, CR 611.2a, CR 608.2g.
+  Spec.it s "reads what players may cast, play and activate" $
+    Foldable.for_
+      [ "You may cast Spider spells and noncreature spells from the top of your library.",
+        "You may play lands and cast creature spells from the top of your library.",
+        "As long as you control a creature, you may play lands from the top of your library.",
+        "You may look at the top card of your library any time, and you may play lands and cast spells from the top of your library.",
+        "Once during each of your turns, you may cast an artifact spell from your graveyard.",
+        "Once each turn, you may play a land from your graveyard.",
+        "During your turn, you may play cards exiled with ~.",
+        "You may cast spells from among cards exiled with ~.",
+        "Any player may cast creature and enchantment spells as though they had flash.",
+        "Each player may play an additional land on each of their turns.",
+        "You may cast spells from your hand without paying their mana costs.",
+        "You may play two additional lands this turn.",
+        "You may cast creature spells this turn as though they had flash.",
+        "Until end of turn, you may play lands and cast spells from your graveyard.",
+        "You may cast a noncreature spell with mana value 4 or less from your hand without paying its mana cost.",
+        "You may cast target instant or sorcery card from your graveyard without paying its mana cost. If that spell would be put into your graveyard, exile it instead.",
+        "You may cast target instant card from an opponent's graveyard.",
+        "{R}, {T}: You may play the exiled card without paying its mana cost.",
+        "Whenever ~ attacks, you may cast the exiled card without paying its mana cost.",
+        "{2}: ~ gets +1/+1 until end of turn. Any player may activate this ability but only during any upkeep step.",
+        "{2}: ~ gets +1/+1 until end of turn. Only your opponents may activate this ability and only as a sorcery.",
+        "{5}, {T}: Draw a card. This ability costs {1} less to activate for each artifact you control. Activate only once each turn.",
+        "{1}, {T}: Tap target creature. This ability costs {1} less to activate during your turn.",
+        "{2}, {T}: Tap target creature. This ability costs {1} less to activate if it targets a creature with power 3 or less.",
+        "Equip {4}. This ability costs {3} less to activate if you're the monarch.",
+        "When you cast ~, any player may sacrifice a creature of their choice. If a player does, counter ~.",
+        "Whenever a land you control enters, ~ can attack this turn as though it didn't have defender.",
+        "Whenever ~ attacks, it assigns no combat damage this turn.",
+        "Boast \8212 {1}, Sacrifice a creature: Draw a card.",
+        "Max speed \8212 ~ gets +1/+1 and has menace.",
+        "Max speed \8212 You may play lands and cast spells from the top of your library."
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
+
+  -- CR 106.6.
+  Spec.it s "reads what mana may be spent on" $
+    Foldable.for_
+      [ "Spend this mana only to cast a Dragon creature spell.",
+        "Spend this mana only to cast artifact spells or activate abilities of artifacts.",
+        "Spend this mana only to cast an artifact spell or activate an ability of an artifact source.",
+        "Spend this mana only to cast spells from exile.",
+        "Spend this mana only to cast kicked spells.",
+        "Spend this mana only to activate abilities.",
+        "Spend this mana only on costs that contain {X}.",
+        "This mana can't be spent to cast nonartifact spells.",
+        "This mana can't be spent to cast spells from your hand."
+      ]
+      (inWording Scope.empty {Scope.permanent = True} . ("{T}: Add {C}{C}. " <>))
+
+  Spec.it s "reads no permission, price or restriction out of place" $
+    Foldable.for_
+      [ -- {0} beside another cost says nothing.
+        "You may pay {0} and sacrifice a creature rather than pay ~'s mana cost.",
+        "{T}: Draw a card. Spend this mana only to cast creature spells.",
+        "Add {C}. Spend this mana only to cast creature spells. Spend this mana only to cast artifact spells.",
+        -- The cost would be the lower one.
+        "{2}: Draw a card. This ability costs {1} less to activate.",
+        "Trample. This ability costs {1} less to activate during your turn.",
+        "Boast \8212 Flying",
+        "Boast \8212 When ~ enters, draw a card.",
+        "You may cast ~ from your hand.",
+        -- The card would be the one this ability exiles.
+        "Exile target creature card from your graveyard. You may cast the exiled card without paying its mana cost."
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty {Scope.permanent = True} (Text.toLower (Text.pack text))) [])
+
+  -- A land's "or" is a mode for each kind of mana. A loyalty ability is no mana
+  -- ability (CR 605.1a), so its kind is chosen as it resolves.
+  Spec.it s "reads the mana of a loyalty ability as chosen when it resolves" $ do
+    let modes text = do
+          Ability.Activated a <- Ability.parse Scope.empty (Text.pack text)
+          pure (Foldable.length (Modal.modes (ActivatedAbility.modal a)))
+    Spec.assertEqWith s "a land" (modes "{t}: add {r} or {g}.") [2]
+    Spec.assertEqWith s "a planeswalker" (modes "[+1]: add {r} or {g}.") [1]
+
+  -- Two prices would be of one name.
+  Spec.it s "reads no card with two abilities that change their own cost" $ do
+    let priced :: Integer -> String
+        priced n = "{" <> show n <> "}: Draw a card. This ability costs {1} less to activate for each artifact you control."
+        reading ls = Reading.card [(Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just (Text.pack (unlines ls))) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.fromList [CardType.Artifact]) []) Nothing Nothing Map.empty, Nothing, Nothing)]
+    Spec.assertBool s (Either.isRight (reading [priced 4])) "one is read"
+    Spec.assertEqWith s "two" (either Foldable.toList (const []) (reading [priced 4, priced 5])) [Text.pack "text: an ability a card of its types does not have"]
 
   -- CR 118.8b: "you may" is once at most, however card data writes it, and "any
   -- number of times" is no such cost.
@@ -1035,7 +1154,7 @@ unsaid face passages =
       keywords = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Keywords ks -> fmap Meaning.keyword ks; _ -> []) first)
       parts = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Static x -> Meaning.partsOf x; _ -> []) first)
       -- Whatever no passage could say.
-      rest = Face.withRuleAbilities mempty face {Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.canBeYourCommander = False, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = [], CastingCosts.costReductions = []}, Face.characteristicPT = Nothing}
+      rest = Face.withRuleAbilities mempty face {Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.canBeYourCommander = False, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = [], CastingCosts.costReductions = [], CastingCosts.alternativeCosts = []}, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.characteristicPT = Nothing}
    in Monad.guard whole
         *> ( fmap (Text.pack . show) (filter silent (held face))
                <> fmap Text.pack (Set.toList (Set.difference (Set.map Meaning.keyword (Map.keysSet (Face.keywords face))) keywords))
@@ -1081,6 +1200,9 @@ held face =
     <> (case Face.counterability face of Counterability.CantBeCountered c -> [Ability.Uncounterable c]; Counterability.Counterable -> [])
     <> fmap Ability.Additional (Oracle.additionalCosts face)
     <> fmap Ability.Costing (CastingCosts.costReductions (Face.castingCosts face))
+    <> fmap Ability.Alternative (CastingCosts.alternativeCosts (Face.castingCosts face))
+    <> (Monad.guard (not (Foldable.null (Face.castingRestrictions face))) *> [Ability.Restricted (Face.castingRestrictions face)])
+    <> fmap Ability.Permitted (Face.castingPermissions face)
     <> (Monad.guard (Face.canBeYourCommander face) *> [Ability.Commanding])
     <> foldMap (defined face) (Face.characteristicPT face)
 

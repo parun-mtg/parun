@@ -2857,6 +2857,7 @@ library
     Parun.Oracle.SharedAmount
     Parun.Oracle.Syntax.Ability
     Parun.Oracle.Syntax.Attempt
+    Parun.Oracle.Syntax.Casting
     Parun.Oracle.Syntax.Condition
     Parun.Oracle.Syntax.Cost
     Parun.Oracle.Syntax.Count
@@ -2871,6 +2872,7 @@ library
     Parun.Oracle.Syntax.Reference
     Parun.Oracle.Syntax.Scope
     Parun.Oracle.Syntax.Section
+    Parun.Oracle.Syntax.Spending
     Parun.Oracle.Syntax.Static
     Parun.Oracle.Syntax.Time
     Parun.Oracle.Syntax.Token

@@ -35,6 +35,7 @@ import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.DuringPhase as DuringPhase
+import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InterveningCheck as InterveningCheck
@@ -162,9 +163,41 @@ quotable costed payload =
 -- what it does is read.
 activated :: Grammar Payload -> Grammar (ActivatedAbility.ActivatedAbility Card.Card Ability)
 activated payload =
-  let make ((c, m), rs) = (costing c m) {ActivatedAbility.restrictions = rs}
-      match a = Just ((ActivatedAbility.cost a, ActivatedAbility.modal a), ActivatedAbility.restrictions a)
-   in Grammar.embed make match (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (paidFor (Trigger.about [Target.selfSlot] Cost.cost))) ": ") payload) restrictions)
+  Grammar.partial (Just . fst) (\a -> Just (a, ())) (activatedBeside (Grammar.exactly "" ()) payload)
+
+-- | 'activated', with a sentence between what it does and who may activate it
+-- when.
+activatedBeside :: Grammar a -> Grammar Payload -> Grammar (ActivatedAbility.ActivatedAbility Card.Card Ability, a)
+activatedBeside beside payload =
+  let make ((c, m), (x, (who, rs))) = ((costing c m) {ActivatedAbility.activator = who, ActivatedAbility.restrictions = rs}, x)
+      match (a, x) = ((ActivatedAbility.cost a, ActivatedAbility.modal a), (x, (ActivatedAbility.activator a, ActivatedAbility.restrictions a)))
+      checked (a, x) = Monad.guard (fst (make (match (a, x))) == a) *> Just (match (a, x))
+   in Grammar.partial (Just . make) checked (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (paidFor (Trigger.about [Target.selfSlot] Cost.cost))) ": ") payload) (Grammar.both beside activating))
+
+-- | Who may activate it (CR 602.2) and when.
+activating :: Grammar (Activator.Activator, [ActivationRestriction.ActivationRestriction])
+activating =
+  let related = Activator.Related
+      by relation = Grammar.partial (\rs -> Just (related relation, rs)) (\(who, rs) -> Monad.guard (who == related relation) *> Just rs)
+      turn = TurnScope.PlayersTurn . PlayerRef.Relative
+      step phase relation = ActivationRestriction.DuringPhase (DuringPhase.MkDuringPhase (PhaseSelector.Step (Phase.Beginning phase)) (turn relation))
+      during = ActivationRestriction.DuringTurn (turn PlayerRelation.You)
+      -- "Their" is of whoever activates it.
+      times =
+        Grammar.spelled
+          [ (Text.pack "as a sorcery", [ActivationRestriction.SorcerySpeed]),
+            (Text.pack "during their turn", [during]),
+            (Text.pack "during their turn before the end step", [during, ActivationRestriction.BeforeStep (Phase.Ending EndingStep.EndStep)]),
+            (Text.pack "during their draw step", [step BeginningStep.DrawStep PlayerRelation.You]),
+            (Text.pack "during their upkeep", [step BeginningStep.Upkeep PlayerRelation.You]),
+            (Text.pack "during any upkeep step", [step BeginningStep.Upkeep PlayerRelation.AnyPlayer])
+          ]
+      said opener only_ = Grammar.before opener (Grammar.choice [Grammar.exactly "." [], Grammar.before only_ (Grammar.after times ".")])
+   in Grammar.choice
+        [ by PlayerRelation.You restrictions,
+          by PlayerRelation.AnyPlayer (said " Any player may activate this ability" " but only "),
+          by PlayerRelation.Opponent (said " Only your opponents may activate this ability" " and only ")
+        ]
 
 -- | An activated ability of that cost and no more words.
 costing :: Cost.Type.Cost Keyword.Keyword -> Payload -> ActivatedAbility.ActivatedAbility Card.Card Ability
@@ -193,7 +226,9 @@ paidFor =
          in s
               { Scope.announced = Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Cost.Type.mana c) || Cost.announcing (Cost.Type.components c),
                 Scope.victim = Cost.victims (Cost.Type.components c),
-                Scope.modes = True,
+                -- A loyalty ability is no mana ability (CR 605.1a): its "or" is
+                -- chosen as it resolves.
+                Scope.modes = not (Foldable.any Cost.isLoyalty (Cost.Type.components c)),
                 Scope.granter = Monad.mplus granter (Scope.granter s),
                 Scope.antecedent = maybe (Scope.antecedent s) pure granter
               }
