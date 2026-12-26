@@ -259,6 +259,10 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s kept (Normalise.withoutFlavorWords kept)
     Spec.assertEq s (Text.pack "Whenever ~ attacks, draw a card.\n{1}: Draw a card.") (Normalise.withoutFlavorWords (Text.pack "Do You Like Squirrels? \8212 Whenever ~ attacks, draw a card.\nI LOVE Squirrels! \8212 {1}: Draw a card."))
     Spec.assertEq s (Text.pack "\8226 Draw a card.\n\8226 {1} \8212 Draw a card.") (Normalise.withoutFlavorWords (Text.pack "\8226 Technopathy \8212 Draw a card.\n\8226 {1} \8212 Draw a card."))
+    let choice = Text.pack "IV \8212 Target opponent faces a villainous choice \8212 Draw a card."
+    Spec.assertEq s (Text.pack "II, III \8212 Draw a card.") (Normalise.withoutFlavorWords (Text.pack "II, III \8212 Gestalt Mode \8212 Draw a card."))
+    Spec.assertEq s (Text.pack "8+ | Draw a card.") (Normalise.withoutFlavorWords (Text.pack "8+ | Multivector Assault Mode \8212 Draw a card."))
+    Spec.assertEq s choice (Normalise.withoutFlavorWords choice)
 
   -- CR 201.5 / 201.5c / 700.7: a card names itself by its name, a legendary one by
   -- the part before the comma, the word before " of " or its first and last

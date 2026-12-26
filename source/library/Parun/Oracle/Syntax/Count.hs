@@ -392,7 +392,7 @@ defining share unshare g =
                      Monad.guard (again == rest)
                      -- What X is may announce a target of its own: "cards in
                      -- target player's graveyard" (CR 115.1).
-                     pure (share q a, (undefine after) {Scope.slots = Map.union (Scope.slots after) (Scope.slots closed), Scope.supply = Scope.supply closed, Scope.targeted = Scope.targeted closed}, end)
+                     pure (share q a, (undefine after) {Scope.spent = True, Scope.slots = Map.union (Scope.slots after) (Scope.slots closed), Scope.supply = Scope.supply closed, Scope.targeted = Scope.targeted closed}, end)
                  ),
           Grammar.render = \s a -> do
             let shared = unshare a

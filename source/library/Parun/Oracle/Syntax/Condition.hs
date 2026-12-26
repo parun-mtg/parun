@@ -182,6 +182,7 @@ stated ofSource sourceStatus =
       -- CR 701.21a: only what you controlled.
       sacrificed f = Count.Type.MkCount (Scope.InHistory EventShape.Sacrificed) f Aggregation.Members
       hand = Count.members Zone.Hand Reference.you (Filter.And [])
+      inanimate = compares (Quantity.Count (ofSource (Filter.Not (Filter.HasCardType CardType.Creature)))) Comparison.AtLeast 1
       graveyard = Count.members Zone.Graveyard Reference.you
       -- A comparison of a count with a number, from a filter.
       holding :: (Noun.Conjunct -> Count.Count) -> Grammar ((Comparison.Comparison, Integer), Noun.Conjunct) -> Grammar Condition.Condition
@@ -258,6 +259,8 @@ stated ofSource sourceStatus =
           coven (Grammar.before "you control " (Grammar.after quantifier " creatures with different powers")),
           -- CR 102.4.
           holding permanents (controlling PlayerRelation.YourTeam (Grammar.before "your team controls " (one Noun.Permanent))),
+          -- "It" is the source after this.
+          Grammar.partial (const (Just inanimate)) (\c -> Monad.guard (c == inanimate) *> Just Target.selfSlot) (Grammar.after Reference.source " isn't a creature"),
           Grammar.exactly "it's not your turn" (compares (Quantity.IsActivePlayer Reference.you) Comparison.Exactly 0),
           Grammar.exactly "you're the monarch" (monarch Reference.you Comparison.AtLeast 1),
           Grammar.exactly "you have the initiative" (compares (Quantity.IsMonarch (CrownHeld.MkCrownHeld SoleDesignation.Initiative Reference.you CrownMoment.Now)) Comparison.AtLeast 1),

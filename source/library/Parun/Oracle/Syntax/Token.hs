@@ -137,6 +137,24 @@ bearing card s =
   let line = Face.Type.typeLine (NonEmpty.head (Card.faces card))
    in s {Scope.bearer = Set.insert Filter.IsToken (Set.map Filter.HasCardType (TypeLine.types line) <> Set.fromList (fmap Filter.HasSubtype (TypeLine.subtypes line)))}
 
+-- | "An emblem with \"Creatures you control get +1/+1.\"" (CR 114.2).
+emblem :: Grammar [Modification] -> Grammar Card.Card
+emblem quotation =
+  let given = Grammar.before "an emblem with " (Grammar.admitting (const (Foldable.all isAbility)) (Static.granted quotation))
+      bare s = Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = Face.bare (CardName.MkCardName (Scope.title s <> Text.pack " Emblem")) Nothing Nothing Set.empty (TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.empty, TypeLine.subtypes = []}) Nothing Nothing Map.empty :| []}
+      within s = s {Scope.bearer = Set.singleton Filter.IsEmblem}
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens given,
+          Grammar.parse = \s t -> do
+            (ms, after, rest) <- Grammar.parse given (within s) t
+            c <- foldMap pure (Foldable.foldlM (flip endow) (bare s) ms)
+            pure (c, after, rest),
+          Grammar.render = \s c -> do
+            let (left, ms) = endowments c
+            Monad.guard (left == bare s)
+            Grammar.render given (within s) ms
+        }
+
 -- | A bundle of rules on permanents as one bundle for each.
 apart :: Modification -> [Modification]
 apart m = case m of

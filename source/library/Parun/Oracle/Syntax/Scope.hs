@@ -92,6 +92,9 @@ data Scope = MkScope
     -- the spell it is, so that "it" dealing damage is it whatever else was named:
     -- "if ~ was kicked, it deals 2 damage".
     spoken :: Bool,
+    -- | Whether a sentence before this one said what its X is, which another X is
+    -- then too, so that it is none announced.
+    spent :: Bool,
     -- | Whether "add {G} or {W}" is a mode for each kind, not a choice made as
     -- the mana is added.
     modes :: Bool,
@@ -135,10 +138,18 @@ data Scope = MkScope
     bearer :: Set.Set (Filter.Filter Keyword.Keyword),
     -- | In a quoted ability, the object granting it, which it calls by name (CR
     -- 201.5a). None in one a token is created with.
-    granter :: Maybe SlotName.SlotName
+    granter :: Maybe SlotName.SlotName,
+    -- | The source's name, which card data calls an emblem of its by, though it
+    -- has none (CR 114.3).
+    title :: Text.Text,
+    -- | The slot of the player or planeswalker targeted last.
+    struck :: Maybe SlotName.SlotName,
+    -- | Whether the words are quoted, so that a quotation in them is in other
+    -- marks.
+    quoted :: Bool
   }
   deriving (Eq, Ord, Show)
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, trailing = False, spoken = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, offers = Set.empty, extra = Nothing, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing}
+empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, spoken = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, offers = Set.empty, extra = Nothing, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False}

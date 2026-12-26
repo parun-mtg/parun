@@ -75,7 +75,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 901.9d Night Shift of the Living Dead cannot alter the planar die",
-  "note": "Night Shift of the Living Dead's ruling: bob may pay 1 life after rolling the planar die, but the result can't be altered. He rolls the Planeswalker symbol and pays to decrease it; the symbol stands and he planeswalks to his Academy. The symbol is no 6, so no Zombie Employee comes (CR 901.9d).",
+  "note": "Night Shift of the Living Dead's ruling: bob may pay 1 life after rolling the planar die, but the result can't be altered. He rolls the Planeswalker symbol and pays to decrease it; the symbol stands and he planeswalks to his Academy. The symbol is no 6, so no Zombie Employee comes (CR 901.9d). The offer shows the die by its face (CR 901.3a).",
   "timeline": [
     {
       "do": {
@@ -92,6 +92,60 @@
         "Answer": {
           "prompt": "RollDie",
           "with": 6
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "AdjustDieRoll",
+            "offer": {
+              "results": [
+                "Planeswalker"
+              ],
+              "amount": 1,
+              "entries": [
+                {
+                  "result": "Planeswalker",
+                  "adjustment": "Increase",
+                  "amount": 1
+                },
+                {
+                  "result": "Planeswalker",
+                  "adjustment": "Decrease",
+                  "amount": 1
+                }
+              ],
+              "cost": {
+                "mana": [],
+                "components": [
+                  {
+                    "type": "PayLife",
+                    "value": {
+                      "type": "Fixed",
+                      "value": 1
+                    }
+                  }
+                ]
+              },
+              "options": [
+                [
+                  0,
+                  "Increase"
+                ],
+                [
+                  0,
+                  "Decrease"
+                ],
+                null
+              ]
+            }
+          },
+          "of": "Prompt"
         }
       },
       "player": "bob",

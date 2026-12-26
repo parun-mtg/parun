@@ -20,6 +20,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.Legality as Legality.Codec
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Extra.Text as Text.Extra
@@ -34,10 +35,12 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.Defense as Defense
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.Legality as Legality
+import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -65,7 +68,8 @@ candidate value = do
 
 -- | The face a candidate record prints, no rules text read: its name, Oracle
 -- text verbatim (empty where MTGJSON has none), mana cost, colour indicator,
--- type line and a vanguard's two modifiers (CR 313.6, CR 313.7); with its
+-- type line, loyalty (CR 306.5a), defense (CR 310.4a) and a vanguard's two
+-- modifiers (CR 313.6, CR 313.7); with its
 -- power and toughness as printed, which it leaves off the face.
 printed :: Value.Value -> Either Text.Text (Face.Face Card.Card, Maybe Text.Text, Maybe Text.Text)
 printed value = do
@@ -86,6 +90,8 @@ printed value = do
   subtypes <- words' "subtypes" >>= traverse (enumWord subtypeWords "subtype")
   power <- nullable "power"
   toughness <- nullable "toughness"
+  loyal <- nullable "loyalty" >>= traverse loyalty
+  defended <- nullable "defense" >>= traverse (fmap Defense.MkDefense . natural "defense")
   text <- fmap (Maybe.fromMaybe Text.empty) (nullable "text")
   hand <- nullable "hand" >>= traverse modifier
   life <- nullable "life" >>= traverse modifier
@@ -99,7 +105,7 @@ printed value = do
             TypeLine.types = Set.fromList (types :: [CardType.CardType]),
             TypeLine.subtypes = ListUtils.nubOrd (subtypes :: [Subtype.Subtype])
           }
-  pure ((Oracle.Face.bare (CardName.MkCardName name) (Just text) cost (Set.fromList indicator) typeLine Nothing Nothing Map.empty) {Face.vanguard = vanguard}, power, toughness)
+  pure ((Oracle.Face.bare (CardName.MkCardName name) (Just text) cost (Set.fromList indicator) typeLine Nothing Nothing Map.empty) {Face.loyalty = loyal, Face.defense = defended, Face.vanguard = vanguard}, power, toughness)
 
 -- | Each face a record prints ('printed'): those of its @faces@, a card of
 -- more than one face (CR 723's preparation card), or the record's own.
@@ -260,6 +266,16 @@ literal t =
   if not (Text.null t) && Text.all Char.isDigit t
     then maybe (Left (Text.pack "power/toughness: " <> t)) (Right . Quantity.Literal) (Read.readMaybe (Text.unpack t))
     else Left (Text.pack "power/toughness: " <> t)
+
+-- | A printed loyalty: a number, or an X (Nissa, Steward of Elements).
+loyalty :: Text.Text -> Either Text.Text Loyalty.Loyalty
+loyalty t = if t == Text.pack "X" then Right Loyalty.Variable else fmap Loyalty.Literal (natural "loyalty" t)
+
+-- | A printed whole number.
+natural :: String -> Text.Text -> Either Text.Text Natural.Natural
+natural kind t =
+  let bad = Left (Text.pack (kind <> ": ") <> t)
+   in if not (Text.null t) && Text.all Char.isDigit t then maybe bad Right (Read.readMaybe (Text.unpack t)) else bad
 
 -- | A vanguard modifier as MTGJSON prints it, signed (CR 313.6, CR 313.7):
 -- @+3@, @-8@ or @0@.
