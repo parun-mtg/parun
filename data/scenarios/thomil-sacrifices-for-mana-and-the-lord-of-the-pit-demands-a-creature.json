@@ -1,14 +1,11 @@
 {
-  "description": "CR 605.1a / 603.2: Thomil's 0 sacrifices a creature for BBB, and the Lord of the Pit token it makes deals 7 damage when it cannot be fed",
   "board": {
     "active": "alice",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Thomil, the Destroyer",
-            "label": "thomil",
             "counters": [
               {
                 "key": {
@@ -16,7 +13,8 @@
                 },
                 "value": 9
               }
-            ]
+            ],
+            "label": "thomil"
           },
           {
             "card": "Grizzly Bears",
@@ -54,10 +52,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -83,41 +81,42 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
   },
+  "description": "CR 605.1a / 603.2: Thomil's 0 sacrifices a creature for BBB, and the Lord of the Pit token it makes deals 7 damage when it cannot be fed",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Activate": {
           "ability": 1,
           "object": "$thomil"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
-        "ChooseOptional": "Exercises"
-      }
+        "ChooseToPay": {
+          "decision": "Pays"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Grizzly Bears",
@@ -125,28 +124,28 @@
           "player": "alice",
           "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$necro"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Necropotence",
@@ -154,29 +153,29 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 3,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Activate": {
           "ability": 2,
           "object": "$thomil"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Lord of the Pit",
@@ -184,24 +183,27 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      }
-    },
-    {
-      "turn": 5,
-      "step": "Upkeep",
+      },
       "player": "alice",
-      "do": "Pass"
-    },
-    {
-      "turn": 5,
       "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "do": "Pass",
       "player": "alice",
+      "step": "Upkeep",
+      "turn": 5
+    },
+    {
       "check": {
         "Life": {
           "life": 13,
           "player": "alice"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 5
     }
   ]
 }

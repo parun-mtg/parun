@@ -804,7 +804,7 @@ sourceStatus context f comparison k = do
   p <- Filter.phrase f (Target.keyword context)
   Monad.guard (Foldable.null (Filter.nouns p) && Foldable.null (Filter.qualifiers p) && not (Foldable.null (Filter.adjectives p)))
   status <- Filter.describe Filter.Singular (Filter.MkNoun Text.empty Nothing) p
-  [Target.self context <> Text.pack " is " <> status]
+  [Target.self context <> (if f == Filter.Type.Not (Filter.Type.HasCardType CardType.Creature) then Text.pack " isn't a creature" else Text.pack " is " <> status)]
 
 -- | A count of members of a zone compared with a number: cards in a hand or
 -- in your graveyard, permanents a player controls or on the battlefield, or

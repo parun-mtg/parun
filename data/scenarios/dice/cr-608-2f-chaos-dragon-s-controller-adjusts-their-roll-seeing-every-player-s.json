@@ -84,6 +84,18 @@
                 10
               ],
               "amount": 1,
+              "entries": [
+                {
+                  "result": 10,
+                  "adjustment": "Increase",
+                  "amount": 1
+                },
+                {
+                  "result": 10,
+                  "adjustment": "Decrease",
+                  "amount": 1
+                }
+              ],
               "beside": [
                 {
                   "thrower": "bob",

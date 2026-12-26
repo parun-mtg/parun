@@ -1,0 +1,1 @@
+Has each opponent choose in a loop and then exiles every card chosen at once (CR 101.4), where the text is read as one instruction to them all.

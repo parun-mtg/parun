@@ -276,26 +276,28 @@ offerOf namer gs prompt = case prompt of
   -- CR 715.3b: from one to the final chapter.
   Prompt.ChooseReadAheadChapter _ _ source final -> fields [("source", object namer source), ("least", natural 1), ("greatest", natural final)]
   -- CR 706.2b: the results in roll order and the amount, each die moved
-  -- either way, then none.
+  -- either way, then none; each option but none as its result, way and amount.
   Prompt.AdjustDieRoll _ _ results amount cost ->
-    choosing
-      namer
-      prompt
-      "options"
-      Nothing
-      ( [("results", R.Array (fmap R.Number (NonEmpty.toList results))), ("amount", natural amount)] <> thrownBeside namer gs <> do
-          Just c <- [cost]
-          pure ("cost", payment namer c)
-      )
-      ( fmap
-          Just
-          ( do
-              index <- zipWith const [0 ..] (NonEmpty.toList results)
-              adjustment <- [RollAdjustment.Increase, RollAdjustment.Decrease]
-              pure (index, adjustment)
+    let shown = either (snd . thrown . ThrowResult.PlanarDieCameUp) R.Number
+        adjustments = [RollAdjustment.Increase, RollAdjustment.Decrease]
+     in choosing
+          namer
+          prompt
+          "options"
+          Nothing
+          ( [("results", R.Array (fmap shown (NonEmpty.toList results))), ("amount", natural amount), ("entries", R.Array (do result <- NonEmpty.toList results; adjustment <- adjustments; pure (fields [("result", shown result), ("adjustment", R.Text (Text.pack (show adjustment))), ("amount", natural amount)])))] <> thrownBeside namer gs <> do
+              Just c <- [cost]
+              pure ("cost", payment namer c)
           )
-          <> [Nothing]
-      )
+          ( fmap
+              Just
+              ( do
+                  index <- zipWith const [0 ..] (NonEmpty.toList results)
+                  adjustment <- adjustments
+                  pure (index, adjustment)
+              )
+              <> [Nothing]
+          )
   -- CR 101.4b: what earlier seats answered to the same "may".
   Prompt.ChooseOptional _ _ source _ _ earlier -> fields [("source", object namer source), ("earlier", Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.viaCodec Codec.OptionalDecision.codec))) namer earlier)]
   Prompt.ChooseGuess _ _ source proposition -> fields [("source", object namer source), ("proposition", Reply.encode (Reply.viaCodec (Codec.Filter.codec Codec.Keyword.codec)) namer proposition)]
@@ -536,7 +538,7 @@ offerOf namer gs prompt = case prompt of
     subset
       namer
       Nothing
-      ( [("results", R.Array (fmap natural (NonEmpty.toList results)))] <> thrownBeside namer gs <> do
+      ( [("results", R.Array (fmap (snd . thrown) (NonEmpty.toList results)))] <> thrownBeside namer gs <> do
           Just c <- [cost]
           pure ("cost", payment namer c)
       )
@@ -566,7 +568,7 @@ offerOf namer gs prompt = case prompt of
   -- CR 706.2b: each modifier by the object stating it and the die it
   -- reaches, its natural result and its place in the roll as Rethrow's
   -- `result` and `place`, null for none and for the whole roll.
-  Prompt.ChooseRollModifier _ _ modifiers -> indexing namer prompt Nothing (thrownBeside namer gs) (fmap (\(stated, die) -> fields [("source", maybe R.Null (object namer) stated), ("result", maybe R.Null (natural . snd) die), ("place", maybe R.Null (natural . fst) die)]) (NonEmpty.toList modifiers))
+  Prompt.ChooseRollModifier _ _ modifiers -> indexing namer prompt Nothing (thrownBeside namer gs) (fmap (\(stated, die) -> fields [("source", maybe R.Null (object namer) stated), ("result", maybe R.Null (snd . thrown . snd) die), ("place", maybe R.Null (natural . fst) die)]) (NonEmpty.toList modifiers))
   -- CR 123.5c: each object by its card's name.
   Prompt.KeepHand _ _ hands -> indexing namer prompt Nothing [] (fmap (objects namer) (NonEmpty.toList hands))
   Prompt.ChooseStickerKeeper _ _ printings -> indexing namer prompt Nothing [] (fmap (R.Text . printingName gs) (NonEmpty.toList printings))
@@ -859,11 +861,12 @@ damageEvent namer event = fields [("source", object namer (DamageEvent.source ev
 -- what else the seat is told, and under @key@ each option spelled as the
 -- answer that picks it, @"players"@ for seats (which the line spells as bare
 -- ids) and @"options"@ for anything else.
--- CR 706.2b's natural result as the die's "result", CR 705.1's face as the
--- coin's "face".
+-- CR 706.2b's natural result, or CR 901.3a's face of the planar die, as the
+-- die's "result", CR 705.1's face as the coin's "face".
 thrown :: ThrowResult.ThrowResult -> (String, R.Reply)
 thrown landed = case landed of
   ThrowResult.DieCameUp result -> ("result", natural result)
+  ThrowResult.PlanarDieCameUp face -> ("result", R.Text (Text.pack (show face)))
   ThrowResult.CoinCameUp face -> ("face", R.Text (Text.pack (show face)))
 
 -- | CR 608.2f: what was thrown at the same time as the throw a question is

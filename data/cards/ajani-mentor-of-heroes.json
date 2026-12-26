@@ -115,17 +115,8 @@
                                 "type": "Or",
                                 "value": [
                                   {
-                                    "type": "And",
-                                    "value": [
-                                      {
-                                        "type": "HasCardType",
-                                        "value": "Enchantment"
-                                      },
-                                      {
-                                        "type": "HasSubtype",
-                                        "value": "Aura"
-                                      }
-                                    ]
+                                    "type": "HasSubtype",
+                                    "value": "Aura"
                                   },
                                   {
                                     "type": "HasCardType",

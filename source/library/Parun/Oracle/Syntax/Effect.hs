@@ -68,6 +68,7 @@ import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
+import qualified Parun.Types.CreateEmblem as CreateEmblem
 import qualified Parun.Types.CreatePart as CreatePart
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Crowned as Crowned
@@ -696,12 +697,20 @@ change mood =
         Just (Modification.GainAbility _) -> True
         _ -> False
       saying wanted = Grammar.admitting (const ((== wanted) . Foldable.any quoting))
+      -- By an amount said at the sentence's end, the duration being said first or
+      -- last. Other changes are written with it last alone, for the wordings of
+      -- several together would be too many.
+      computed e = case fmap snd (modified e) of
+        Just (Modification.ModifyPowerToughness c) -> case ModifyPowerToughness.power c of
+          Quantity.Literal _ -> False
+          _ -> True
+        _ -> False
       leading = Grammar.before "until end of turn, " together
    in -- A quoted ability comes last, so the duration is said before it.
       Grammar.choice
         ( (Monad.guard (mood == Stated) *> [saying True leading])
             <> [Grammar.after together " until end of turn"]
-            <> (Monad.guard (mood == Stated) *> [Grammar.heard (saying False leading)])
+            <> (Monad.guard (mood == Stated) *> [(saying False leading) {Grammar.render = \s es -> Monad.guard (Foldable.any computed es) *> Grammar.render (saying False leading) s es}])
         )
 
 -- | "Add {G}{G}", "add one mana of any color" (CR 106.4).
@@ -973,8 +982,13 @@ performed person who =
           make
           (\e -> case e of Effect.Create c -> Just (EntryRiders.tapped (Create.riders c), fmap (\part -> (CreatePart.quantity part, CreatePart.card part)) (Create.parts c)); _ -> Nothing)
           (Grammar.partial alike (\(tapped, ks) -> Just (fmap (fmap ((,) tapped)) (NonEmpty.toList ks))) (Grammar.listed "and" (Token.tokens quotation)))
+      -- Card data names no player where it is you.
+      whose = if who == Reference.you then PlayerRef.Relative PlayerRelation.You else who
+      emblem :: Grammar Effect
+      emblem = Grammar.embed (\c -> Effect.CreateEmblem CreateEmblem.MkCreateEmblem {CreateEmblem.card = c, CreateEmblem.player = whose}) (\e -> case e of Effect.CreateEmblem c -> Just (CreateEmblem.card c); _ -> Nothing) (Token.emblem quotation)
    in Grammar.choice
         [ Grammar.only g,
+          Grammar.before (if person == Third then "gets " else "get ") (Reference.forgetting (Grammar.only emblem)),
           Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (Grammar.only created)),
           Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (Grammar.only (duplicate who))),
           Grammar.partial several several (Grammar.listed "and" g),
@@ -1099,6 +1113,7 @@ actor e = case e of
   Effect.Search x -> [Search.searcher x]
   Effect.Create c -> [Create.creator c]
   Effect.CreateCopy c -> [CreateCopy.creator c]
+  Effect.CreateEmblem c -> [if CreateEmblem.player c == PlayerRef.Relative PlayerRelation.You then Reference.you else CreateEmblem.player c]
   Effect.PlayerSacrifices c -> [case PlayerSacrifices.players c of PlayerRef.EachInSlot slot -> PlayerRef.InSlot slot; p -> p]
   Effect.GainPlayerCounters c -> [PlayerCounters.player c]
   Effect.BecomeMonarch c -> case Crowned.player c of
