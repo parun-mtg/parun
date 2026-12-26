@@ -420,4 +420,5 @@ exist and on an entry the index misses.
 - [Whether a copy of a spell has the cards exiled to pay for it](whether-a-copy-of-a-spell-has-the-cards-exiled-to-pay-for-it.md)
 - [A creature you had already goaded is still goaded this way](a-creature-you-had-already-goaded-is-still-goaded-this-way.md)
 - [Whether one source's damage to one recipient adds up over the turn](whether-one-sources-damage-to-one-recipient-adds-up-over-the-turn.md)
+- [Whether excess damage adds up over the turn](whether-excess-damage-adds-up-over-the-turn.md)
 - [Whether damage and the life it costs trigger one ability twice](whether-damage-and-the-life-it-costs-trigger-one-ability-twice.md)

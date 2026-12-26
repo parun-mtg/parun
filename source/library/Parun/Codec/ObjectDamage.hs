@@ -23,3 +23,4 @@ codec =
       <*> Fields.defaulted "kind" Nothing (Common.maybe DamageKind.codec) ObjectDamage.kind
       <*> Fields.defaulted "to" Nothing (Common.maybe PlayerRef.codec) ObjectDamage.to
       <*> Fields.defaulted "extent" DamageExtent.Type.Overall DamageExtent.codec ObjectDamage.extent
+      <*> Fields.defaulted "excess" False Common.boolean ObjectDamage.excess

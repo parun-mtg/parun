@@ -667,12 +667,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     CommonSpec.assertCodec
       s
       Quantity.codec
-      (Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage DamageDirection.DealtTo Nothing Nothing Nothing DamageExtent.Overall))
+      (Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage DamageDirection.DealtTo Nothing Nothing Nothing DamageExtent.Overall False))
       " {\"type\":\"DamageDealtThisTurn\",\"value\":{\"direction\":\"DealtTo\"}} "
     CommonSpec.assertCodec
       s
       Quantity.codec
-      (Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage DamageDirection.DealtBy Nothing Nothing Nothing DamageExtent.Overall))
+      (Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage DamageDirection.DealtBy Nothing Nothing Nothing DamageExtent.Overall False))
       " {\"type\":\"DamageDealtThisTurn\",\"value\":{\"direction\":\"DealtBy\"}} "
   -- CR 509.1h's status as a look-back, on the wire the same way again.
   Spec.it s "WasBlockedThisTurn" $

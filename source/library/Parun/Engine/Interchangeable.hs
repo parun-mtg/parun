@@ -284,8 +284,8 @@ lone pcs grants parents targeted gs oid =
           -- What Quantity.DamageDealtThisTurn reads, which no View field carries: two
           -- objects that dealt damage to the same recipients but in different amounts.
           -- Per recipient, since GreatestPair and a named recipient read less than
-          -- the total.
-          loneDealtAmounts = fmap (\direction -> Game.damageDealtThisTurn direction (const True) gs oid) [minBound .. maxBound :: DamageDirection.DamageDirection],
+          -- the total, and each one's CR 120.10 excess beside its amount.
+          loneDealtAmounts = Game.damageDealtThisTurn <$> [minBound .. maxBound :: DamageDirection.DamageDirection] <*> [DamageEvent.amount, DamageEvent.excess] <*> [const True] <*> [gs] <*> [oid],
           loneActedOnBy = actedOnBy oid gs,
           loneBeforeRecord = before >>= \gone -> Map.lookup gone (Snapshots.lastKnown (GameState.snapshots gs)),
           loneBeforeNamed = Foldable.any (\gone -> namedByAnother gone gs || namedByStored gone gs) earlier,

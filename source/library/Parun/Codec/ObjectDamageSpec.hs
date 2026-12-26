@@ -22,30 +22,36 @@ spec s = Spec.describe s "Parun.Codec.ObjectDamage" $ do
     CommonSpec.assertCodec
       s
       ObjectDamage.codec
-      (ObjectDamage.Type.MkObjectDamage {ObjectDamage.Type.direction = DamageDirection.DealtTo, ObjectDamage.Type.by = Nothing, ObjectDamage.Type.kind = Nothing, ObjectDamage.Type.to = Nothing, ObjectDamage.Type.extent = DamageExtent.Overall})
+      (ObjectDamage.Type.MkObjectDamage {ObjectDamage.Type.direction = DamageDirection.DealtTo, ObjectDamage.Type.by = Nothing, ObjectDamage.Type.kind = Nothing, ObjectDamage.Type.to = Nothing, ObjectDamage.Type.extent = DamageExtent.Overall, ObjectDamage.Type.excess = False})
       " {\"direction\":\"DealtTo\"} "
   Spec.it s "sources matching a filter" $
     CommonSpec.assertCodec
       s
       ObjectDamage.codec
-      (ObjectDamage.Type.MkObjectDamage {ObjectDamage.Type.direction = DamageDirection.DealtTo, ObjectDamage.Type.by = Just (Filter.HeldByRecipient Holder.Controller), ObjectDamage.Type.kind = Nothing, ObjectDamage.Type.to = Nothing, ObjectDamage.Type.extent = DamageExtent.Overall})
+      (ObjectDamage.Type.MkObjectDamage {ObjectDamage.Type.direction = DamageDirection.DealtTo, ObjectDamage.Type.by = Just (Filter.HeldByRecipient Holder.Controller), ObjectDamage.Type.kind = Nothing, ObjectDamage.Type.to = Nothing, ObjectDamage.Type.extent = DamageExtent.Overall, ObjectDamage.Type.excess = False})
       " {\"direction\":\"DealtTo\",\"by\":{\"type\":\"HeldByRecipient\",\"value\":\"Controller\"}} "
   Spec.it s "noncombat damage alone" $
     CommonSpec.assertCodec
       s
       ObjectDamage.codec
-      (ObjectDamage.Type.MkObjectDamage {ObjectDamage.Type.direction = DamageDirection.DealtBy, ObjectDamage.Type.by = Nothing, ObjectDamage.Type.kind = Just DamageKind.Noncombat, ObjectDamage.Type.to = Nothing, ObjectDamage.Type.extent = DamageExtent.Overall})
+      (ObjectDamage.Type.MkObjectDamage {ObjectDamage.Type.direction = DamageDirection.DealtBy, ObjectDamage.Type.by = Nothing, ObjectDamage.Type.kind = Just DamageKind.Noncombat, ObjectDamage.Type.to = Nothing, ObjectDamage.Type.extent = DamageExtent.Overall, ObjectDamage.Type.excess = False})
       " {\"direction\":\"DealtBy\",\"kind\":\"Noncombat\"} "
   Spec.it s "damage dealt to the players named" $
     CommonSpec.assertCodec
       s
       ObjectDamage.codec
-      (ObjectDamage.Type.MkObjectDamage {ObjectDamage.Type.direction = DamageDirection.DealtBy, ObjectDamage.Type.by = Nothing, ObjectDamage.Type.kind = Nothing, ObjectDamage.Type.to = Just (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))), ObjectDamage.Type.extent = DamageExtent.Overall})
+      (ObjectDamage.Type.MkObjectDamage {ObjectDamage.Type.direction = DamageDirection.DealtBy, ObjectDamage.Type.by = Nothing, ObjectDamage.Type.kind = Nothing, ObjectDamage.Type.to = Just (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))), ObjectDamage.Type.extent = DamageExtent.Overall, ObjectDamage.Type.excess = False})
       " {\"direction\":\"DealtBy\",\"to\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"}} "
   Spec.it s "the most dealt to any one recipient" $
     CommonSpec.assertCodec
       s
       ObjectDamage.codec
-      (ObjectDamage.Type.MkObjectDamage {ObjectDamage.Type.direction = DamageDirection.DealtBy, ObjectDamage.Type.by = Nothing, ObjectDamage.Type.kind = Nothing, ObjectDamage.Type.to = Nothing, ObjectDamage.Type.extent = DamageExtent.GreatestPair})
+      (ObjectDamage.Type.MkObjectDamage {ObjectDamage.Type.direction = DamageDirection.DealtBy, ObjectDamage.Type.by = Nothing, ObjectDamage.Type.kind = Nothing, ObjectDamage.Type.to = Nothing, ObjectDamage.Type.extent = DamageExtent.GreatestPair, ObjectDamage.Type.excess = False})
       " {\"direction\":\"DealtBy\",\"extent\":\"GreatestPair\"} "
+  Spec.it s "excess damage alone" $
+    CommonSpec.assertCodec
+      s
+      ObjectDamage.codec
+      (ObjectDamage.Type.MkObjectDamage {ObjectDamage.Type.direction = DamageDirection.DealtTo, ObjectDamage.Type.by = Nothing, ObjectDamage.Type.kind = Nothing, ObjectDamage.Type.to = Nothing, ObjectDamage.Type.extent = DamageExtent.Overall, ObjectDamage.Type.excess = True})
+      " {\"direction\":\"DealtTo\",\"excess\":true} "
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ObjectDamage.codec
