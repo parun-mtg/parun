@@ -550,6 +550,20 @@ describedBy heard named =
       hues = Monad.guard (Foldable.null domain) *> Maybe.mapMaybe (\c -> Maybe.listToMaybe (statics >>= \s -> fmap ((,) s) (hued c s))) [minBound .. maxBound]
       coloring = if Foldable.length hues == 5 then fmap fst hues else []
       coloringSentence = Prose.sentence (Text.pack "each creature you control has " <> Prose.listing "and" (fmap snd hues))
+      -- Free: one thing given for each of several conditions, printed as one
+      -- sentence (Multiclass Baldric).
+      gated s = Maybe.listToMaybe $ do
+        t <- Continuous.static context attached (Face.enchant face) s
+        (holder, given) <- Text.Extra.breakOnAll (' ' :| "has ") t
+        (keyword, condition) <- Text.Extra.breakOnAll (' ' :| "as long as ") (Text.drop 5 given)
+        pure (holder, keyword <> Text.pack " if " <> Text.dropEnd 1 (Text.drop 12 condition))
+      (gating, gatingSentence) = Maybe.fromMaybe ([], Text.empty) $ do
+        pairs <- Just (Maybe.mapMaybe (\s -> fmap ((,) s) (gated s)) statics)
+        [holder] <- Just (ListUtils.nubOrd (fmap (fst . snd) pairs))
+        let sentence = holder <> Text.pack " has " <> Prose.listing "and" (fmap (snd . snd) pairs) <> Text.pack "."
+            plainly = Normalise.selfReferences (Face.name face) . Text.toLower
+        Monad.guard (Foldable.length pairs > 2 && Text.isInfixOf (plainly sentence) (plainly (Foldable.fold (Face.oracleText face))))
+        Just (fmap fst pairs, sentence)
       domainSentence = Text.pack "Domain \8212 For each basic land type among lands you control, " <> Target.self context <> Text.pack " has landwalk of that type."
       -- An option to exert the source and what doing so triggers, one paragraph
       -- (CR 701.43d), its name dropped by 'Reflexive.inlinedFace'.
@@ -580,9 +594,10 @@ describedBy heard named =
           <> each DefiningColors (colorDefining self) (Maybe.maybeToList (Face.characteristicColors face))
           <> fmap (\(x, words_) -> MkDescribed Static (show x) words_) (reverse sentences)
           <> grouped Static (filter (\y -> Foldable.notElem y statics) (Face.staticAbilities bared), filter (\y -> Foldable.notElem y combat) (Face.combatRestrictions bared)) joint
-          <> each Static (also (Continuous.static context attached (Face.enchant face)) (\s -> said mempty {Static.changes = [s]})) (filter (\y -> Foldable.notElem y (domain <> coloring)) statics)
+          <> each Static (also (Continuous.static context attached (Face.enchant face)) (\s -> said mempty {Static.changes = [s]})) (filter (\y -> Foldable.notElem y (domain <> coloring <> gating)) statics)
           <> grouped Static domain (Monad.guard (not (Foldable.null domain)) *> [[domainSentence]])
           <> grouped Static coloring (Monad.guard (not (Foldable.null coloring)) *> [[coloringSentence]])
+          <> grouped Static gating (Monad.guard (not (Foldable.null gating)) *> [[gatingSentence]])
           <> each Static (headed . costing) (CastingCosts.costReductions (Face.castingCosts face))
           <> entries
           <> grouped CombatRestriction combat (Continuous.combatRestrictions context attached (Face.enchant face) combat)
