@@ -27,16 +27,19 @@ import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Syntax.Trigger as Trigger
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.DuringPhase as DuringPhase
+import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InterveningCheck as InterveningCheck
@@ -44,7 +47,9 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal
+import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -181,11 +186,21 @@ costing c m =
       ActivatedAbility.restrictions = [],
       ActivatedAbility.activator = Activator.Related PlayerRelation.You,
       ActivatedAbility.condition = Nothing,
-      ActivatedAbility.name = Nothing,
+      ActivatedAbility.name = Monad.guard (Foldable.any (Foldable.any (Foldable.any losesItself . Clause.effects) . Mode.clauses) (Modal.modes m)) *> Just losingItself,
       ActivatedAbility.keyword = Nothing,
       ActivatedAbility.copyability = Copyability.Copyable,
       ActivatedAbility.chosenPlayer = Nothing
     }
+
+-- | The name of an ability whose words say its source loses it ("loses this
+-- ability"), which the data needs to say so and the text has none for.
+losingItself :: AbilityName.AbilityName
+losingItself = AbilityName.MkAbilityName (Text.pack "animate")
+
+losesItself :: Effect.Effect Card.Card Ability -> Bool
+losesItself e = case e of
+  Effect.ModifyTarget m -> ModifyTarget.modification m == Modification.LoseNamedAbility losingItself
+  _ -> False
 
 -- | An activation cost, any X in which is announced (CR 602.2b).
 paidFor :: Grammar (Cost.Type.Cost Keyword.Keyword) -> Grammar (Cost.Type.Cost Keyword.Keyword)

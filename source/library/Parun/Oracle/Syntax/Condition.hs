@@ -158,7 +158,20 @@ conditionOver ofSource sourceStatus =
               ]
           )
       itself literal = Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just ()) (const (Just Target.selfSlot)) (Reference.pronoun literal)
-      about subject = Grammar.partial (Just . snd) (\c -> Just ((), c)) (Grammar.both subject status)
+      -- "~ is an enchantment", "it isn't a creature".
+      kindred =
+        Grammar.embed
+          (\f -> compares (Quantity.Count (ofSource f)) Comparison.AtLeast 1)
+          (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) -> sourceStatus n; _ -> Nothing)
+      described = Grammar.admitting (const (\f -> not (Foldable.any Noun.isHeld (Noun.conjuncts f)) && f /= Filter.And [] && not (isNot f))) (Cost.articled Noun.Permanent)
+      isNot f = case f of
+        Filter.Not _ -> True
+        _ -> False
+      denied :: Grammar Noun.Conjunct -> Grammar Noun.Conjunct
+      denied = Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing)
+      about subject = Grammar.partial (Just . snd) (\c -> Just ((), c)) (Grammar.both subject (Grammar.choice [status, kindred described]))
+      lacking subject = Grammar.partial (Just . snd) (\c -> Just ((), c)) (Grammar.both subject (kindred (denied described)))
+      unnamed = Grammar.partial (const (Just ())) (const (Just Target.selfSlot)) (Grammar.after Reference.source " isn't ")
       named = Grammar.partial (const (Just ())) (const (Just Target.selfSlot)) (Grammar.after Reference.source " is ")
       cardsInHand :: Grammar (Comparison.Comparison, Integer) -> Grammar ((Comparison.Comparison, Integer), Noun.Conjunct)
       cardsInHand = Grammar.partial (\n -> Just (n, Filter.And [])) (\(n, f) -> Monad.guard (f == Filter.And []) *> Just n)
@@ -233,7 +246,9 @@ conditionOver ofSource sourceStatus =
           Grammar.partial (Just . snd) (\c -> Just ((), c)) (Grammar.both (itself "its ") statistic),
           about (itself "it's "),
           about (itself "it is "),
-          about named
+          about named,
+          lacking (itself "it isn't "),
+          lacking unnamed
         ]
 
 -- | A condition a spell's own cost asks as it is cast, when it has not become

@@ -66,16 +66,12 @@
                             "type": "UntilEndOfTurn"
                           },
                           "modification": {
-                            "type": "SetBasePowerToughness",
+                            "type": "Colors",
                             "value": {
-                              "power": {
-                                "type": "Literal",
-                                "value": 4
-                              },
-                              "toughness": {
-                                "type": "Literal",
-                                "value": 4
-                              }
+                              "colors": [
+                                "Green"
+                              ],
+                              "mode": "Replace"
                             }
                           },
                           "ref": {
@@ -93,12 +89,16 @@
                             "type": "UntilEndOfTurn"
                           },
                           "modification": {
-                            "type": "Colors",
+                            "type": "SetBasePowerToughness",
                             "value": {
-                              "colors": [
-                                "Green"
-                              ],
-                              "mode": "Replace"
+                              "power": {
+                                "type": "Literal",
+                                "value": 4
+                              },
+                              "toughness": {
+                                "type": "Literal",
+                                "value": 4
+                              }
                             }
                           },
                           "ref": {

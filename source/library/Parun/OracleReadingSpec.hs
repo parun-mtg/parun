@@ -46,10 +46,12 @@ import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AffectedUnless as AffectedUnless
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingCosts as CastingCosts
+import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.CombatRestriction as CombatRestriction
@@ -70,9 +72,11 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OptionalCost as OptionalCost
@@ -88,6 +92,7 @@ import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StaticAbility as StaticAbility
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Toughness as Toughness
@@ -175,11 +180,13 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- onto the battlefield, one revealed, all put back, one exiled, one put into
   -- a graveyard, and one asked about; and planeswalkers, one making an emblem and
   -- one of two loyalty costs apart in size, levels, station symbols with the box
-  -- beside the first, the second or none, and
-  -- chapters; and an exile that lasts while the source does, by either way of
-  -- writing it.
+  -- beside the first, the second or none, and chapters; and an exile that lasts
+  -- while the source does, by either way of writing it; and what an effect makes
+  -- of an object: an artifact creature, one that's still a land, one that loses
+  -- its abilities, one of a chosen color or land type or protected from one, its
+  -- power and toughness set, switched or counted, and who controls it.
   Spec.it s "reads a card in full from what is printed on it" $ do
-    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization", "Vraska, Golgari Queen", "Ob Nixilis Reignited", "Garruk, Cursed Huntsman", "Student of Warfare", "Zulaport Enforcer", "Lighthouse Chronologist", "Uthros Research Craft", "Dawnsire, Sunstar Dreadnought", "U.S.S. Prometheus, Prototype", "Kavaron, Memorial World", "History of Benalia", "Summon: Primal Garuda", "Banisher Priest", "Journey to Nowhere"]
+    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization", "Vraska, Golgari Queen", "Ob Nixilis Reignited", "Garruk, Cursed Huntsman", "Student of Warfare", "Zulaport Enforcer", "Lighthouse Chronologist", "Uthros Research Craft", "Dawnsire, Sunstar Dreadnought", "U.S.S. Prometheus, Prototype", "Kavaron, Memorial World", "History of Benalia", "Summon: Primal Garuda", "Banisher Priest", "Journey to Nowhere", "Azorius Keyrune", "Stalking Stones", "Ovinize", "Distorting Lens", "Dream Thrush", "Stave Off", "Act of Treason", "Threads of Disloyalty", "Humility", "Inside Out", "Calming Licid", "Vastwood Animist"]
         named name = filter ((== Text.pack name) . Ingest.cardKey) cards
     Foldable.for_ wanted $ \name -> do
       Spec.assertBool s (not (Foldable.null (named name))) (name <> ": no such card")
@@ -795,6 +802,105 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Whenever ~ attacks, draw a card. This ability triggers only once each turn."
       ]
       (inWording Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature), Scope.host = [Text.pack "equipped creature"]})
+
+  -- What an instruction makes of an object (CR 613.1), for the turn or for good,
+  -- and what a player gains control of.
+  Spec.it s "reads what an instruction makes of an object" $
+    Foldable.for_
+      [ "~ becomes a 3/3 green Elf creature until end of turn. It's still a land.",
+        "Until end of turn, ~ becomes a 2/2 red Goblin creature with haste. It's still a land.",
+        "Target land you control becomes a 0/0 Elemental creature with haste that's still a land.",
+        "Target land you control becomes an X/X Elemental creature until end of turn, where X is the number of creatures you control. It's still a land.",
+        "Put a +1/+1 counter on target land you control. That land becomes a 0/0 Elemental creature that's still a land.",
+        "Target creature becomes a black Zombie in addition to its other colors and types.",
+        "Target artifact becomes an artifact creature with base power and toughness 5/5.",
+        "Until end of turn, target creature becomes a Dragon with base power and toughness 4/4, flying, and trample.",
+        "Until end of turn, target creature loses all abilities and becomes a blue Frog with base power and toughness 1/1.",
+        "Target creature loses flying until end of turn.",
+        "Permanents your opponents control lose hexproof and indestructible until end of turn.",
+        "Target creature becomes black, gets +1/+0, and gains haste until end of turn.",
+        "Creatures you control have base power and toughness 1/1 until end of turn.",
+        "Creatures target player controls get -2/-0 and lose all creature types until end of turn.",
+        "One or more target creatures become red until end of turn.",
+        "Target spell or permanent becomes colorless.",
+        "Target creature becomes all colors until end of turn.",
+        "Target creature becomes the color of your choice until end of turn.",
+        "Target land becomes the basic land type of your choice until end of turn.",
+        "Target creature gains protection from the color of your choice until end of turn.",
+        "Target land becomes a Swamp.",
+        "Switch target creature's power and toughness until end of turn.",
+        "Gain control of target creature until end of turn. Untap that creature. It gains haste until end of turn.",
+        "Untap target creature and gain control of it until end of turn.",
+        "Gain control of all creatures until end of turn. Untap those creatures.",
+        "Target opponent gains control of target permanent you control.",
+        "An opponent gains control of ~.",
+        "Exchange control of target creature you control and target creature an opponent controls.",
+        "Exchange control of two target creatures.",
+        "{W}: ~ loses this ability and becomes an Aura enchantment with enchant creature. Attach it to target creature. You may pay {W} to end this effect."
+      ]
+      (inWording Scope.empty {Scope.kinds = Set.singleton (Filter.HasCardType CardType.Land)})
+
+  Spec.it s "reads what a static ability makes of an object" $
+    Foldable.for_
+      [ -- No instruction, which would say how long.
+        "Enchanted creature loses all abilities.",
+        "Enchanted creature loses all abilities and is a blue Frog creature with base power and toughness 1/1.",
+        "Enchanted land is a 4/2 red Dragon creature with flying. It's still a land.",
+        "All lands are 2/2 creatures that are still lands.",
+        "All Goblins are black and are Zombies in addition to their other types.",
+        "Enchanted creature gets +1/+1 and is a black Zombie in addition to its other colors and types.",
+        "Creatures you control are black.",
+        "All creatures lose all abilities and have base power and toughness 1/1.",
+        "Enchanted land is every basic land type in addition to its other types.",
+        "As long as it's your turn, ~ is a 3/3 Bear creature.",
+        "As long as ~ isn't a creature, it has hexproof.",
+        "You control enchanted creature."
+      ]
+      (inWording Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Enchantment), Scope.host = fmap Text.pack ["enchanted creature", "enchanted land"]})
+
+  Spec.it s "reads no change of an object that says too little" $
+    Foldable.for_
+      [ -- How long the first lasts is said with the second.
+        "all creatures become black and all lands become swamps until end of turn.",
+        "until end of turn, all creatures become black and all lands become swamps.",
+        -- CR 604.3: what defines the source is no change to it.
+        "~ is all colors.",
+        -- The land is no creature, and nothing else was named.
+        "target land deals 3 damage to that creature.",
+        -- Two card types that replace others, which CR 205.1b says nothing of.
+        "target creature becomes an enchantment artifact.",
+        -- It is no longer what it is said to still be.
+        "target land becomes a 3/3 creature that's still a creature.",
+        "~ becomes the color of your choice and gains protection from the creature type of your choice until end of turn."
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.pack text)) [])
+
+  -- CR 205.1a, CR 205.1b.
+  Spec.it s "reads what an object keeps of what it was" $ do
+    let changes text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.pack text)
+          mode <- Foldable.toList (Modal.modes m)
+          Effect.ModifyTarget x <- foldMap (Foldable.toList . Clause.effects) (Mode.clauses mode)
+          [ModifyTarget.modification x]
+        typed = Modification.CardType
+        creature how = Modification.CreatureSubtype how Subtype.Golem
+    Spec.assertEqWith s "nothing" (changes "target land becomes a golem creature.") [typed ChangeMode.Replace CardType.Creature, creature ChangeMode.Replace]
+    Spec.assertEqWith s "all but creature types" (changes "target land becomes a golem artifact creature.") [typed ChangeMode.InAddition CardType.Artifact, typed ChangeMode.InAddition CardType.Creature, creature ChangeMode.Replace]
+    Spec.assertEqWith s "all, said after it" (changes "target land becomes a golem creature. it's still a land.") [typed ChangeMode.InAddition CardType.Creature, creature ChangeMode.InAddition]
+    Spec.assertEqWith s "all, said with it" (changes "target land becomes a golem creature in addition to its other types.") [typed ChangeMode.InAddition CardType.Creature, creature ChangeMode.InAddition]
+    -- CR 611.2c: each instruction would take in noncreature artifacts anew.
+    let bound text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.pack text)
+          mode <- Foldable.toList (Modal.modes m)
+          Effect.BindObjects x <- foldMap (Foldable.toList . Clause.effects) (Mode.clauses mode)
+          [BindObjects.slot x]
+    Spec.assertEqWith s "a description it stops meeting, asked once" (Foldable.length (bound "all noncreature artifacts become 4/4 artifact creatures until end of turn.")) 1
+    Spec.assertEqWith s "a description it goes on meeting" (bound "all lands become 4/4 creatures until end of turn. they're still lands.") []
+    -- docs/decisions/whether-them-includes-a-permanent-whose-control-could-not-be-gained.md
+    Spec.assertEqWith s "those a player gains control of, named before" (Foldable.length (bound "gain control of all creatures until end of turn. untap those creatures.")) 1
+    Spec.assertEqWith s "what is lost before what is given with it" (take 1 (changes "until end of turn, target creature becomes a golem with base power and toughness 4/4, loses all abilities, and gains flying.")) [Modification.LoseAllAbilities Nothing]
+    -- CR 702.11d.
+    Spec.assertEqWith s "hexproof, with its variants" (changes "target creature loses hexproof until end of turn.") [Modification.LoseKeywordFamily KeywordFamily.Hexproof]
 
   -- CR 603.4, CR 608.2c: a condition of the ability, or of an instruction.
   Spec.it s "reads what an ability or an instruction asks first" $

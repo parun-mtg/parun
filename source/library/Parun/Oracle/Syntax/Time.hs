@@ -15,6 +15,7 @@ import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Duration as Duration
+import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
@@ -46,7 +47,7 @@ durations =
       ]
 
 -- | The durations a state of the source ends (CR 611.2b), which it must be in
--- for the effect to start.
+-- for the effect to start, and the one its leaving does (CR 611.2a).
 whiles :: [(String, Duration.Duration)]
 whiles =
   let yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
@@ -56,7 +57,8 @@ whiles =
         ("for as long as you control " <> name, while [yours]),
         ("for as long as you control " <> name <> " and " <> name <> " remains tapped", while [yours, Filter.IsTapped]),
         ("for as long as " <> name <> " remains on the battlefield", while []),
-        ("until " <> name <> " leaves the battlefield", while [])
+        -- An event, which phasing out is not (CR 702.26d).
+        ("until " <> name <> " leaves the battlefield", Duration.UntilEvent DurationEvent.SourceLeftBattlefield)
       ]
 
 -- | A duration after what it is the duration of.

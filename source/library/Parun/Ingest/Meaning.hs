@@ -53,7 +53,7 @@ partsOf :: Static.Statics -> [String]
 partsOf statics =
   let granted = Codec.GrantedAbility.codec Codec.Card.codec
    in fmap
-        (written . canonical . slotted . targeted)
+        (written . canonical . slotted . seized . targeted)
         ( do
             a <- Static.changes statics
             m <- Foldable.toList (StaticAbility.modifications a)
@@ -79,7 +79,7 @@ said a =
   let granted = Codec.GrantedAbility.codec Codec.Card.codec
       -- The name another ability calls it by is no part of what it says.
       replacement r = Codec.encode (Codec.PrintedReplacement.codec Codec.Card.codec granted (Codec.Effect.codec Codec.Card.codec granted)) r {PrintedReplacement.name = Nothing}
-   in canonical . slotted . targeted $ case a of
+   in canonical . slotted . seized . targeted $ case a of
         Ability.Keywords ks -> Value.array (List.sortOn written (fmap (Codec.encode Codec.Keyword.codec) ks))
         Ability.Enchant slot -> Codec.encode Codec.TargetSlot.codec slot
         Ability.Spell m -> Codec.encode (Codec.Modal.codec Codec.Card.codec granted) m
@@ -150,6 +150,31 @@ renamed names v = case v of
       )
   _ -> Maybe.maybe v Value.string (textOf v >>= \t -> lookup t names)
 
+-- | An ability with permanents bound only for a player to gain control of them, no
+-- other words reading the slot, as those gained.
+seized :: Value.Value -> Value.Value
+seized whole =
+  let named = strings whole
+      once slot = Foldable.length (filter (== slot) named) == 2
+      within v = case v of
+        Value.Array (Array.MkArray vs) -> Value.array (taking (fmap within vs))
+        Value.Object (Object.MkObject ps) -> Value.Object (Object.MkObject (fmap (\(Pair.MkPair k x) -> Pair.MkPair k (within x)) ps))
+        _ -> v
+      taking vs = case vs of
+        bound : gained : rest
+          | tagOf bound == Just "BindObjects",
+            tagOf gained == Just "GainControl",
+            Just binding <- fields bound >>= lookup "value" >>= fields,
+            Just fs <- fields gained >>= lookup "value" >>= fields,
+            Just objects <- lookup "objects" binding,
+            Just slot <- lookup "slot" binding >>= textOf,
+            lookup "ref" fs == Just (tagged "InSlot" (Value.string slot)),
+            once slot ->
+              tagged "GainControl" (object (("ref", objects) : filter ((/= "ref") . fst) fs)) : taking rest
+        v : rest -> v : taking rest
+        [] -> []
+   in within whole
+
 -- | An ability with the slots its own instructions put cards in named by their
 -- order, the names meaning nothing, and one no other words read left out.
 slotted :: Value.Value -> Value.Value
@@ -161,7 +186,7 @@ slotted value =
       every = within value
       slotOf v = do
         t <- tagOf v
-        Monad.guard (Foldable.elem t ["LookAt", "Reveal", "MoveToZone", "Create", "CreateCopy"])
+        Monad.guard (Foldable.elem t ["LookAt", "Reveal", "MoveToZone", "Create", "CreateCopy", "BindObjects"])
         slot <- fields v >>= lookup "value" >>= fields >>= lookup "slot"
         Monad.guard (Foldable.notElem slot (fmap (Value.string . Text.unpack . SlotName.unwrap) [Target.selfSlot, Target.becameSlot, Target.youSlot, Target.xSlot]))
         Just (t, slot)
@@ -180,11 +205,53 @@ slotted value =
 -- unchecked, so each is two ways to write one thing, never two things.
 canonical :: Value.Value -> Value.Value
 canonical value = case value of
-  Value.Array (Array.MkArray vs) -> Value.array (Foldable.concatMap (copies . canonical) vs)
+  Value.Array (Array.MkArray vs) -> Value.array (layered (Foldable.concatMap (copies . canonical) vs))
   Value.Object (Object.MkObject ps) -> settled (fmap (\(Pair.MkPair k v) -> (Text.unpack (String.unwrap k), ordered (String.unwrap k) (canonical v))) ps)
   -- A slot's name for the value of X, which cards write in either case.
   Value.String t | Text.toLower (String.unwrap t) == Text.pack "x" -> Value.string "X"
   _ -> value
+
+-- | Changes made to one object at once, for as long, in the order their layers
+-- apply (CR 613.1), whatever order they are said in; those of one layer stay as
+-- they are, and a choice they read comes first.
+layered :: [Value.Value] -> [Value.Value]
+layered vs =
+  let change v = do
+        fs <- Monad.guard (tagOf v == Just "ModifyTarget") *> fields v >>= lookup "value" >>= fields
+        layer <- lookup "modification" fs >>= tagOf
+        Just (filter ((/= "modification") . fst) fs, layerOf layer)
+      choosing v = tagOf v == Just "ChooseQuality"
+      turning with run =
+        (lookup "ref" with >>= tagOf) == Just "EachMatching"
+          && ( Foldable.any (\t -> Foldable.elem t (strings (object with))) ["Not", "HasColor", "Measures", "HasKeyword"]
+                 || (Foldable.any (\t -> Foldable.elem t (strings (object with))) ["HasCardType", "HasSubtype"] && Foldable.elem "Replace" (Foldable.concatMap strings run))
+             )
+      together with v = choosing v || fmap fst (change v) == Just with
+   in case vs of
+        [] -> []
+        v : rest -> case Maybe.mapMaybe change (take 1 (dropWhile choosing vs)) of
+          (with, _) : _
+            | (run, others) <- List.span (together with) vs,
+              Foldable.length (filter choosing run) < 2 ->
+                let (choices, changes) = List.partition choosing run
+                    sorted = List.sortOn (maybe 0 snd . change)
+                    -- A change that what a description takes in turns on (CR
+                    -- 611.2c) is made last, and has to be.
+                    settledOrder = case List.unsnoc changes of
+                      Just (front, final) | turning with run -> sorted front <> [final]
+                      _ -> sorted changes
+                 in choices <> settledOrder <> layered others
+          _ -> v : layered rest
+
+-- | Where in CR 613.1's order the kind of change of that name applies.
+layerOf :: String -> Int
+layerOf name
+  | Foldable.elem name ["CardType", "LoseCardType", "CreatureSubtype", "LandSubtype", "Subtype", "RemoveSubtype", "ChosenSubtype", "AddEverySubtype", "LoseEverySubtype", "AddSupertype", "RemoveSupertype"] = 4
+  | Foldable.elem name ["Colors", "ChosenColor"] = 5
+  | name == "SetBasePowerToughness" = 7
+  | name == "ModifyPowerToughness" = 8
+  | name == "SwitchPowerToughness" = 9
+  | otherwise = 6
 
 -- | Subtypes in one order, which means nothing (CR 205.3).
 ordered :: Text.Text -> Value.Value -> Value.Value

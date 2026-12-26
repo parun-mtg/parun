@@ -59,7 +59,7 @@
                           "modification": {
                             "type": "CardType",
                             "value": {
-                              "cardType": "Creature",
+                              "cardType": "Artifact",
                               "mode": "InAddition"
                             }
                           },
@@ -78,7 +78,7 @@
                           "modification": {
                             "type": "CardType",
                             "value": {
-                              "cardType": "Artifact",
+                              "cardType": "Creature",
                               "mode": "InAddition"
                             }
                           },

@@ -705,9 +705,11 @@ attachedWord subtypes bestowed
   | otherwise = Nothing
 
 -- | An Aura's enchant ability (CR 702.5a): "Enchant creature". One enchanting
--- a card in a graveyard is not spelled out here.
+-- a card in a graveyard, or asking more of its target as it is cast (Dream
+-- Leash), is not spelled out here.
 enchant :: Target.Context -> TargetSlot.TargetSlot -> [Text.Text]
 enchant context slot = do
   Monad.guard (case TargetSlot.pool slot of Pool.CardsInGraveyard _ -> False; _ -> True)
+  Monad.guard (Maybe.isNothing (TargetSlot.asCast slot))
   (one, _) <- Target.described context slot
   [Text.pack "Enchant " <> one]

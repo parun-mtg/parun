@@ -401,7 +401,7 @@ described named =
       -- text and the face holds, each one ability, and the face without them.
       (bared, sentences) =
         Foldable.foldl'
-          (\(f, found) x -> maybe (f, found) (\left -> (left, (x, headed (stating x)) : found)) (Static.without x f))
+          (\(f, found) x -> maybe (f, found) (\left -> (left, (x, headed (stating x <> passed (Ability.Static x))) : found)) (Static.without x f))
           (face, [])
           (do (_, meanings) <- heard; Ability.Static x <- take 1 meanings; Monad.guard (Static.rules x /= mempty); pure x)
       (statics, combat, joint) = Continuous.evasive context attached (Face.enchant face) (Face.staticAbilities bared) (Face.combatRestrictions bared)
@@ -441,6 +441,15 @@ described named =
         pure (Text.strip (Text.dropEnd 1 granted) <> Text.pack " if it's " <> Filter.Oracle.color c)
       hues = Monad.guard (Foldable.null domain) *> Maybe.mapMaybe (\c -> Maybe.listToMaybe (statics >>= \s -> fmap ((,) s) (hued c s))) [minBound .. maxBound]
       coloring = if Foldable.length hues == 5 then fmap fst hues else []
+      -- Free: five hexproofs, one from each color a creature may be, printed as one
+      -- sentence (Tam, Mindful First-Year).
+      shieldedFrom c s = do
+        t <- Continuous.static context attached (Face.enchant face) s
+        let hue = Filter.Oracle.color c
+        Monad.guard (Text.toLower t == Text.pack "other " <> hue <> Text.pack " creatures you control have hexproof from " <> hue <> Text.pack ".")
+      shields = Maybe.mapMaybe (\c -> Foldable.find (not . Foldable.null . shieldedFrom c) statics) [minBound .. maxBound]
+      shielding = if Foldable.length shields == 5 then shields else []
+      shieldingSentence = Text.pack "Each other creature you control has hexproof from each of its colors."
       coloringSentence = Prose.sentence (Text.pack "each creature you control has " <> Prose.listing "and" (fmap snd hues))
       domainSentence = Text.pack "Domain \8212 For each basic land type among lands you control, " <> Target.self context <> Text.pack " has landwalk of that type."
       -- An option to exert the source and what doing so triggers, one paragraph
@@ -462,8 +471,9 @@ described named =
         <> each DefiningColors (colorDefining self) (Maybe.maybeToList (Face.characteristicColors face))
         <> fmap (\(x, words_) -> MkDescribed Static (show x) words_) (reverse sentences)
         <> grouped Static (filter (\y -> Foldable.notElem y statics) (Face.staticAbilities bared), filter (\y -> Foldable.notElem y combat) (Face.combatRestrictions bared)) joint
-        <> each Static (also (Continuous.static context attached (Face.enchant face)) (\s -> said mempty {Static.changes = [s]})) (filter (\y -> Foldable.notElem y (domain <> coloring)) statics)
+        <> each Static (also (Continuous.static context attached (Face.enchant face)) (\s -> said mempty {Static.changes = [s]})) (filter (\y -> Foldable.notElem y (domain <> coloring <> shielding)) statics)
         <> grouped Static domain (Monad.guard (not (Foldable.null domain)) *> [[domainSentence]])
+        <> grouped Static shielding (Monad.guard (not (Foldable.null shielding)) *> [[shieldingSentence]])
         <> grouped Static coloring (Monad.guard (not (Foldable.null coloring)) *> [[coloringSentence]])
         <> each Static (headed . costing) (CastingCosts.costReductions (Face.castingCosts face))
         <> entries

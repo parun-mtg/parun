@@ -75,31 +75,17 @@
                             }
                           },
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "IsSource"
-                                  }
-                                },
-                                {
-                                  "type": "Or",
-                                  "value": [
-                                    {
-                                      "type": "IsBound",
-                                      "value": "thatAttacker"
-                                    },
-                                    {
-                                      "type": "IsBound",
-                                      "value": "thatBlocker"
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
+                            "type": "AllOf",
+                            "value": [
+                              {
+                                "type": "InSlot",
+                                "value": "thatAttacker"
+                              },
+                              {
+                                "type": "InSlot",
+                                "value": "thatBlocker"
+                              }
+                            ]
                           }
                         }
                       }
