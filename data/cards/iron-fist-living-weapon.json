@@ -110,11 +110,18 @@
                                             {
                                               "type": "DealDamage",
                                               "value": {
+                                                "dealer": "thatGrantingPermanent",
                                                 "parts": [
                                                   {
                                                     "quantity": {
-                                                      "type": "Measure",
-                                                      "value": "Power"
+                                                      "type": "AgainstSlot",
+                                                      "value": {
+                                                        "quantity": {
+                                                          "type": "Measure",
+                                                          "value": "Power"
+                                                        },
+                                                        "slot": "thatGrantingPermanent"
+                                                      }
                                                     },
                                                     "ref": {
                                                       "type": "InSlot",

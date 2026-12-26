@@ -266,7 +266,7 @@ data Mood
 -- | One instruction or more said in one breath.
 instruction :: Mood -> Grammar [Effect]
 instruction mood =
-  let commands = [Grammar.only (Grammar.choice [exiling (Grammar.choice [move, Return.move (if mood == Offered then Pile.Offered else Pile.Told)]), status, stack, special, counters, distributed, uncounting, exchanged, switched, Pile.look, Library.returned, Hand.choose (mood == Offered), Choosing.choose, Chance.taken]), Hand.purge, Grammar.only Choosing.mana, untapping, mana, repeated, Prevention.prevention rider]
+  let commands = [Grammar.only (Grammar.choice [exiling (Grammar.choice [move, Return.move (if mood == Offered then Pile.Offered else Pile.Told)]), status, stack, special, counters, distributed, uncounting, exchanged, switched, Pile.look, Library.returned, Hand.choose (mood == Offered), Choosing.choose, Chance.taken]), Hand.purge, Grammar.only Choosing.mana, mana, repeated, Prevention.prevention rider]
       statements = [Grammar.only (damage mood), Grammar.only (acts mood), Grammar.only (if mood == Had then Grammar.choice [] else Library.owners), change mood, altered mood, players mood]
    in -- A pile's words come first below, a card in a library not being returned.
       Grammar.distinct . Reference.wanting . Reference.noting (\es s -> s {Scope.trailing = Foldable.all modifying es}) . Grammar.choice $ case mood of
@@ -681,14 +681,6 @@ uncounting =
     (\e -> case e of Effect.RemoveCounters r | ObjectRef.InSlot slot <- RemoveCounters.ref r -> Just ((RemoveCounters.quantity r, RemoveCounters.kind r), slot); _ -> Nothing)
     (Grammar.before "remove " (Grammar.both (Grammar.after Syntax.Cost.tallied " from ") (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular])))
 
--- | "Untap up to two target creatures and up to two target lands", an
--- instruction for each.
-untapping :: Grammar [Effect]
-untapping =
-  let each :: Grammar Effect
-      each = Grammar.embed Effect.Untap (\e -> case e of Effect.Untap r -> Just r; _ -> Nothing) (Reference.inSlot (Grammar.choice (fmap Reference.targetPermanent [Oracle.Filter.Singular, Oracle.Filter.Plural])))
-   in Grammar.partial (\(a, b) -> Just [a, b]) (\es -> case es of [a, b] -> Just (a, b); _ -> Nothing) (Grammar.before "untap " (Grammar.both (Grammar.after each " and ") each))
-
 -- | What changes a permanent's status or face (CR 110.5, CR 701.27).
 status :: Grammar Effect
 status =
@@ -919,7 +911,7 @@ castFree =
       pile = ObjectRef.EachCardInExiledPile EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Nothing, EachCardInExiledPile.top = False, EachCardInExiledPile.departed = False}
       free f = (priced True) {CastOffer.restriction = Monad.guard (f /= Filter.And []) *> Just f}
       origins = Grammar.choice [Grammar.exactly " from your hand" hand, Grammar.exactly (" from among cards exiled with " <> Reference.self) pile]
-   in Grammar.embed make match (Grammar.before "you may cast " (Grammar.after (Grammar.both (Syntax.Cost.articled Noun.Spell) origins) " without paying its mana cost"))
+   in Grammar.embed make match (Grammar.before "you may cast " (Grammar.after (Grammar.both (Noun.workedOut (Syntax.Cost.articled Noun.Spell)) origins) " without paying its mana cost"))
 
 -- | An offer to cast one of those cards as this resolves (CR 608.2g).
 offerOf :: ObjectRef.ObjectRef -> CastOffer.CastOffer -> OfferCast.OfferCast
@@ -1192,6 +1184,7 @@ altered mood =
       make ((duration, (r, ss)), final) = do
         (q, ms) <- Becoming.taken ss
         Monad.guard (Foldable.any Becoming.isMaking ms && (duration /= Duration.Indefinite || lasting r ms))
+        Monad.guard (duration /= Duration.Indefinite || not (stated r ms))
         kept <- maybe (Just ms) (const (Becoming.retained ms)) final
         let (bound, whom) = case r of
               ObjectRef.EachMatching f | Becoming.disturbed f kept -> ([binding r], ObjectRef.InSlot boundSlot)
@@ -1205,6 +1198,11 @@ altered mood =
         Foldable.any (\m -> case m of Modification.CardType {} -> True; Modification.CreatureSubtype {} -> True; Modification.LandSubtype {} -> True; Modification.Subtype {} -> True; Modification.Colors {} -> True; Modification.ChosenColor _ -> True; Modification.ChosenSubtype {} -> True; _ -> False) ms || case r of
           ObjectRef.InSlot slot -> slot /= Target.selfSlot
           _ -> False
+      -- What a permanent just returned "has" it enters with (CR 611.2e), which
+      -- this would give it only afterward.
+      stated r ms = case r of
+        ObjectRef.InSlot slot -> not (Text.isPrefixOf (Text.pack "target") (SlotName.unwrap slot)) && Foldable.all (\m -> case m of Modification.SetBasePowerToughness _ -> True; _ -> False) ms
+        _ -> False
       matches es_ = do
         let (group, es) = case es_ of
               Effect.BindObjects b : rest -> (Just (BindObjects.objects b), rest)
@@ -2335,16 +2333,19 @@ units place =
       reflexive = whenPaid (Grammar.only (Grammar.embed Reflexive.arm Reflexive.payload (Grammar.before ". when you do, " (separately modal))))
       -- What must be done rather than may, which the ability asks of itself
       -- whether it was (CR 603.12). Tokens created instead of others would each be
-      -- one it was done for.
+      -- one it was done for, and so would counters (Craig Boone, Novac Guard's ruling).
       prompted =
         Grammar.partial
-          (\(es, a) -> Monad.guard (not (Foldable.any (\e -> creates e || later e || enters e) es)) *> Just (clause Optionality.Mandatory Nothing (es <> [a])))
+          (\(es, a) -> Monad.guard (not (Foldable.any (\e -> creates e || counted e || later e || enters e) es)) *> Just (clause Optionality.Mandatory Nothing (es <> [a])))
           ( \c -> do
               Monad.guard (c == clause Optionality.Mandatory Nothing (effects c))
               (es, a) <- List.unsnoc (effects c)
               Monad.guard (not (Foldable.null es) && not (Foldable.any creates es)) *> Just (es, a)
           )
           (Grammar.both sentence (Grammar.embed Reflexive.arm Reflexive.payload (Grammar.before ". when you do, " (separately modal))))
+      counted e = case e of
+        Effect.PutCounters _ -> True
+        _ -> False
       -- Exiled instead, a card was not returned (CR 614.6), which the ability
       -- cannot tell: "cr-603-12-back-for-more-s-creature-exiled-instead-fights-nothing".
       enters e = case e of
