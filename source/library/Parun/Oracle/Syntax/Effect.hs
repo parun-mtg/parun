@@ -2199,7 +2199,7 @@ units place =
       -- The two parts as clauses, the condition worked out ahead of both where the
       -- first to be done could change it (CR 608.2c).
       twice :: Bool -> (([Effect], (Condition.Type.Condition, [Effect])) -> [(Condition.Type.Condition, [Effect])]) -> ([(Condition.Type.Condition, [Effect])] -> Maybe ([Effect], (Condition.Type.Condition, [Effect]))) -> Grammar ([Effect], (Condition.Type.Condition, [Effect])) -> Grammar [Clause.Clause Card.Card Ability]
-      twice binding arrange unarrange g =
+      twice bound arrange unarrange g =
         let under (c, es) = (clause Optionality.Mandatory Nothing es) {Clause.condition = Just c}
             over x = Monad.mfilter ((== x) . under) (fmap (\c -> (c, effects x)) (Clause.condition x))
             known = Grammar.partial (Just . fmap under . arrange) (traverse over Monad.>=> unarrange) g
@@ -2214,7 +2214,7 @@ units place =
                   Condition.Type.Compares (Compares.MkCompares (Quantity.InSlot s) comparison k) | s == slot, slot == askedSlot -> Just (a, (Condition.Type.Compares (Compares.MkCompares q comparison k), b))
                   _ -> Nothing
               _ -> Nothing
-         in if binding
+         in if bound
               then Grammar.partial bind unbind (Grammar.admitting (const (not . Condition.settled . fst . snd)) g)
               else known {Grammar.parse = Grammar.parse (Grammar.partial (Just . fmap under . arrange) (const Nothing) (Grammar.admitting (\scope (_, (c, _)) -> Scope.lax scope || Condition.settled c) (Grammar.admitting (const (Maybe.isJust . Condition.opposite . fst . snd)) g)))}
       -- The failing part first, as "instead" has them, or last, as "otherwise".
