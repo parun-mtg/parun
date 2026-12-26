@@ -151,6 +151,27 @@
                   {
                     "effects": [
                       {
+                        "type": "PlayerSacrifices",
+                        "value": {
+                          "filter": {
+                            "type": "HasSubtype",
+                            "value": "Mountain"
+                          },
+                          "players": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
+                      {
                         "type": "DealDamage",
                         "value": {
                           "parts": [
@@ -171,30 +192,11 @@
                         }
                       }
                     ],
-                    "payGate": {
-                      "branch": "IfPaid",
-                      "cost": {
-                        "components": [
-                          {
-                            "type": "Sacrifice",
-                            "value": {
-                              "count": {
-                                "type": "Fixed",
-                                "value": 1
-                              },
-                              "whichPermanents": {
-                                "type": "HasSubtype",
-                                "value": "Mountain"
-                              }
-                            }
-                          }
-                        ],
-                        "mana": []
-                      },
-                      "payer": {
-                        "type": "InSlot",
-                        "value": "you"
-                      }
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        0
+                      ]
                     }
                   }
                 ]

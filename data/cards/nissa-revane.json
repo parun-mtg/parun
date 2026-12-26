@@ -21,12 +21,6 @@
                       {
                         "type": "Search",
                         "value": {
-                          "descriptions": [
-                            {
-                              "type": "HasName",
-                              "value": "Nissa's Chosen"
-                            }
-                          ],
                           "destination": "Battlefield",
                           "filter": {
                             "type": "HasName",

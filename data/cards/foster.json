@@ -59,23 +59,6 @@
               {
                 "clauses": [
                   {
-                    "payGate": {
-                      "branch": "IfPaid",
-                      "cost": {
-                        "mana": [
-                          {
-                            "type": "Generic",
-                            "value": 1
-                          }
-                        ]
-                      },
-                      "payer": {
-                        "type": "InSlot",
-                        "value": "you"
-                      }
-                    }
-                  },
-                  {
                     "effects": [
                       {
                         "type": "Reveal",
@@ -99,17 +82,7 @@
                           },
                           "slot": "revealed"
                         }
-                      }
-                    ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
-                    }
-                  },
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "MoveToZone",
                         "value": {
@@ -125,17 +98,7 @@
                           },
                           "zone": "Hand"
                         }
-                      }
-                    ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
-                    }
-                  },
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "MoveToZone",
                         "value": {
@@ -147,11 +110,20 @@
                         }
                       }
                     ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
+                    "payGate": {
+                      "branch": "IfPaid",
+                      "cost": {
+                        "mana": [
+                          {
+                            "type": "Generic",
+                            "value": 1
+                          }
+                        ]
+                      },
+                      "payer": {
+                        "type": "InSlot",
+                        "value": "you"
+                      }
                     }
                   }
                 ]

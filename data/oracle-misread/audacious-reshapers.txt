@@ -1,0 +1,1 @@
+Counts the cards as soon as they are revealed, before any is moved; the text counts them after, which is the same number.

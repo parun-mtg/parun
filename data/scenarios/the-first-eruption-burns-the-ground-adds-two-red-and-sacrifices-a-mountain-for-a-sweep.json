@@ -271,16 +271,6 @@
     },
     {
       "do": {
-        "ChooseToPay": {
-          "decision": "Pays"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 5
-    },
-    {
-      "do": {
         "Answer": {
           "prompt": "ChooseSacrifices",
           "with": [
@@ -344,5 +334,6 @@
       "step": "PrecombatMain",
       "turn": 5
     }
-  ]
+  ],
+  "note": "Ruling, 2018-04-27: a Mountain must be sacrificed if able, so nothing asks whether to."
 }

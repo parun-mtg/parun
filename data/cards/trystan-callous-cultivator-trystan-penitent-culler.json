@@ -241,37 +241,6 @@
                   {
                     "effects": [
                       {
-                        "type": "MoveToZone",
-                        "value": {
-                          "ref": {
-                            "type": "ChosenCardInGraveyard",
-                            "value": {
-                              "chooser": {
-                                "type": "TheController"
-                              },
-                              "filter": {
-                                "type": "HasSubtype",
-                                "value": "Elf"
-                              },
-                              "players": {
-                                "type": "Scoped",
-                                "value": {
-                                  "type": "You"
-                                }
-                              }
-                            }
-                          },
-                          "zone": "Exile"
-                        }
-                      }
-                    ],
-                    "optionality": {
-                      "type": "Optional"
-                    }
-                  },
-                  {
-                    "effects": [
-                      {
                         "type": "LoseLife",
                         "value": {
                           "player": {
@@ -285,11 +254,30 @@
                         }
                       }
                     ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        1
-                      ]
+                    "payGate": {
+                      "branch": "IfPaid",
+                      "cost": {
+                        "components": [
+                          {
+                            "type": "MoveCardsFromGraveyard",
+                            "value": {
+                              "count": {
+                                "type": "Fixed",
+                                "value": 1
+                              },
+                              "whichCards": {
+                                "type": "HasSubtype",
+                                "value": "Elf"
+                              }
+                            }
+                          }
+                        ],
+                        "mana": []
+                      },
+                      "payer": {
+                        "type": "InSlot",
+                        "value": "you"
+                      }
                     }
                   }
                 ]

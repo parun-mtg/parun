@@ -27,6 +27,7 @@ import qualified Parun.Types.ChoiceReading as ChoiceReading
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.Craft as Craft
 import qualified Parun.Types.Crew as Crew
 import qualified Parun.Types.Cycling as Cycling
 import qualified Parun.Types.Devour as Devour
@@ -36,6 +37,7 @@ import qualified Parun.Types.Emerge as Emerge
 import qualified Parun.Types.Equip as Equip
 import qualified Parun.Types.EquipTarget as EquipTarget
 import qualified Parun.Types.Exert as Exert
+import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.Impending as Impending
@@ -384,7 +386,10 @@ printed self keyword = case keyword of
   Keyword.Toxic n -> [numbered "Toxic" n]
   Keyword.Backup b -> [numbered "Backup" (Backup.count b)]
   Keyword.Bargain -> [Text.pack "Bargain"]
-  Keyword.Craft {} -> []
+  -- CR 702.167a.
+  Keyword.Craft c -> do
+    materials <- crafted self (Craft.materials c)
+    Cost.keyworded self (keywordWord self) (Text.pack "Craft with " <> materials) (Craft.cost c)
   Keyword.Disguise c -> Cost.keyworded self (keywordWord self) (Text.pack "Disguise") c
   Keyword.Plot c -> Cost.keyworded self (keywordWord self) (Text.pack "Plot") c
   Keyword.Saddle n -> [numbered "Saddle" n]
@@ -532,6 +537,21 @@ quality self f =
         -- spells".
         Filter.Type.And [Filter.Type.IsInZone Zone.Stack, Filter.Type.HasCardType t] | Foldable.elem t [CardType.Instant, CardType.Sorcery] -> [Text.toLower (Filter.cardTypeWord t) <> Text.pack " spells"]
         _ -> general
+
+-- | What a craft ability exiles (CR 702.167a): "artifact", "two creatures", "one
+-- or more". One of each of several, or cards sharing something, is not spelled
+-- out here.
+crafted :: Text.Text -> ExileMaterials.ExileMaterials Keyword.Keyword -> [Text.Text]
+crafted self m =
+  let n = toInteger (ExileMaterials.count m)
+      f = ExileMaterials.whichObjects m
+      number = Prose.cardinal n <> (if ExileMaterials.orMore m then Text.pack " or more" else Text.empty)
+      plain = Foldable.null (ExileMaterials.oneEach m) && Maybe.isNothing (ExileMaterials.sharing m)
+   in Monad.guard plain
+        *> case (n, ExileMaterials.orMore m, f) of
+          (1, False, _) -> singular self f
+          (_, _, Filter.Type.And []) -> [number]
+          _ -> fmap (\t -> Text.unwords [number, t]) (quality self f)
 
 -- | A keyword as a filter names it: "with flying".
 keywordWord :: Text.Text -> Keyword.Keyword -> [Text.Text]

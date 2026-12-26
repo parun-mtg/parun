@@ -58,6 +58,7 @@ import qualified Parun.Types.CantBlockCreatures as CantBlockCreatures
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardTypeOffer as CardTypeOffer
+import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -76,15 +77,18 @@ import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntersWith as EntersWith
+import qualified Parun.Types.EntryPrice as EntryPrice
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LandAllowance as LandAllowance
 import qualified Parun.Types.LimitUnless as LimitUnless
+import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
@@ -92,7 +96,11 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
+import qualified Parun.Types.PermissionLimit as PermissionLimit
+import qualified Parun.Types.PermissionPool as PermissionPool
+import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -946,6 +954,16 @@ host =
             fmap (Bifunctor.first (named <>)) (Grammar.render described s f)
         }
 
+-- | "Pay 3 life. If you don't, it enters tapped" (CR 614.1c).
+charged :: Grammar (EntryRewrite.EntryRewrite Ability Effect)
+charged =
+  let life = Grammar.partial (\n -> Monad.guard (n > 0) *> Just (EntryPrice.PayLife (Integer.toNaturalSaturating n))) (\p -> case p of EntryPrice.PayLife n -> Just (toInteger n); _ -> Nothing) (Grammar.before "pay " (Grammar.after Grammar.digits " life"))
+      revealed = Grammar.embed EntryPrice.Reveal (\p -> case p of EntryPrice.Reveal f -> Just f; _ -> Nothing) (Grammar.before "reveal " (Grammar.after (Syntax.Cost.articled Noun.Card) " from your hand"))
+   in Grammar.embed
+        (\p -> EntryRewrite.OrTapped OrTapped.MkOrTapped {OrTapped.price = p, OrTapped.unless = Nothing, OrTapped.counters = Nothing})
+        (\r -> case r of EntryRewrite.OrTapped o -> Just (OrTapped.price o); _ -> Nothing)
+        (Grammar.partial (Just . fst) (\p -> Just (p, ())) (Grammar.both (Grammar.choice [life, revealed]) (Grammar.choice [Grammar.word ". If you don't, it enters tapped", Grammar.word (". If you don't, " <> Reference.self <> " enters tapped")])))
+
 -- | The source's own entering, changed (CR 614.1d, CR 723.3a).
 entering :: Grammar Replacement
 entering =
@@ -1016,6 +1034,7 @@ entering =
                 ],
             foremost (Grammar.choice [with, withKeywords, Grammar.exactly "tapped" tapped]),
             always (Grammar.before ("As " <> Reference.self <> " enters, choose ") chosen),
+            always (Grammar.before ("As " <> Reference.self <> " enters, you may ") charged),
             always (Grammar.exactly ("As " <> Reference.self <> " enters, secretly choose an opponent") (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent True)),
             always (Grammar.heard (Grammar.before "as it enters, choose " chosen))
           ]
@@ -1142,6 +1161,52 @@ binding relation effect =
       PlayerStaticAbility.effect = effect
     }
 
+-- | "You may play lands and cast spells from the top of your library".
+playingAndCasting :: Grammar (PlayerStaticAbility.PlayerStaticAbility, PlayerStaticAbility.PlayerStaticAbility)
+playingAndCasting =
+  Grammar.partial
+    (\f -> Just (playingAtop, castingAtop f))
+    (\(r, c) -> Monad.guard (r == playingAtop) *> castFrom c)
+    (Grammar.before "you may play lands and cast " (Grammar.after castable " from the top of your library"))
+
+-- | The permission to play lands from the top of your library.
+playingAtop :: PlayerStaticAbility.PlayerStaticAbility
+playingAtop = binding PlayerRelation.You (PlayerEffect.PlayLandsFrom atop)
+
+atop :: InZone.InZone
+atop = InZone.MkInZone Zone.Library Reference.you
+
+-- | The permission to cast such spells from there.
+castingAtop :: Noun.Conjunct -> PlayerStaticAbility.PlayerStaticAbility
+castingAtop f =
+  binding PlayerRelation.You . PlayerEffect.CastFrom $
+    CastFromZone.MkCastFromZone
+      { CastFromZone.from = Just atop,
+        CastFromZone.matching = f,
+        CastFromZone.limit = PermissionLimit.Unlimited,
+        CastFromZone.verb = PermissionVerb.Cast,
+        CastFromZone.pool = PermissionPool.EveryCard,
+        CastFromZone.additionalCosts = [],
+        CastFromZone.reduction = 0,
+        CastFromZone.spending = ManaSpending.AsProduced,
+        CastFromZone.alternativeCost = Nothing,
+        CastFromZone.entersWith = Nothing,
+        CastFromZone.spellEnters = TapState.Untapped,
+        CastFromZone.exiledInstead = Nothing,
+        CastFromZone.amount = Nothing,
+        CastFromZone.creatureTypes = Set.empty,
+        CastFromZone.outsideTheGame = False,
+        CastFromZone.asThoughYours = False
+      }
+
+castFrom :: PlayerStaticAbility.PlayerStaticAbility -> Maybe Noun.Conjunct
+castFrom a = case PlayerStaticAbility.effect a of
+  PlayerEffect.CastFrom c | castingAtop (CastFromZone.matching c) == a -> Just (CastFromZone.matching c)
+  _ -> Nothing
+
+castable :: Grammar Noun.Conjunct
+castable = Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Plural)
+
 -- | A rule for players (CR 604.1).
 governing :: Grammar PlayerStaticAbility.PlayerStaticAbility
 governing =
@@ -1154,6 +1219,9 @@ governing =
           own "you may play two additional lands on each of your turns" (lands 2),
           own "you may look at the top card of your library any time" (top Audience.ThatPlayer),
           own "play with the top card of your library revealed" (top Audience.Everyone),
+          Grammar.exactly "players play with the top card of their libraries revealed" (binding PlayerRelation.AnyPlayer (top Audience.Everyone)),
+          Grammar.exactly "you may play lands from the top of your library" playingAtop,
+          Grammar.partial (Just . castingAtop) castFrom (Grammar.before "you may cast " (Grammar.after castable " from the top of your library")),
           Pricing.governing,
           uncastable
         ]

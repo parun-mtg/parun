@@ -75,6 +75,7 @@ import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Entry as Entry
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameSettings as GameSettings
+import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LegalityTable as LegalityTable
 import qualified Parun.Types.Scenario as Scenario.Type
 import qualified Parun.Types.StickerSheet as StickerSheet.Type
@@ -427,7 +428,7 @@ sharing byWording card =
    in Text.unlines (name : fmap line (abilitiesOf card))
 
 -- One card read in full, with its file's bytes, or every reason it is not.
-readOne :: (Map.Map (Text.Text, Text.Text) (Set.Set Text.Text), Map.Map Text.Text Text.Text) -> Map.Map Text.Text (Either Text.Text [(Face.Face Card.Type.Card, Maybe Text.Text, Maybe Text.Text)]) -> Text.Text -> IO (Either (NonEmpty.NonEmpty Text.Text) (Card.Type.Card, ByteString.ByteString))
+readOne :: (Map.Map (Text.Text, Text.Text) (Set.Set Text.Text), Map.Map Text.Text Text.Text) -> Map.Map Text.Text (Either Text.Text (Layout.Layout, [(Face.Face Card.Type.Card, Maybe Text.Text, Maybe Text.Text)])) -> Text.Text -> IO (Either (NonEmpty.NonEmpty Text.Text) (Card.Type.Card, ByteString.ByteString))
 readOne known records name =
   let alone :: Either Text.Text a -> Either (NonEmpty.NonEmpty Text.Text) a
       alone = Bifunctor.first NonEmpty.singleton

@@ -147,37 +147,12 @@
                               }
                             }
                           },
-                          "slot": "revealed"
+                          "slot": "shown"
                         }
                       }
                     ]
                   },
                   {
-                    "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "Exactly",
-                        "measured": {
-                          "type": "AgainstSlot",
-                          "value": {
-                            "quantity": {
-                              "type": "TimesHappened",
-                              "value": {
-                                "happening": {
-                                  "type": "ToAbility",
-                                  "value": "Resolved"
-                                }
-                              }
-                            },
-                            "slot": "thisAbility"
-                          }
-                        },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 1
-                        }
-                      }
-                    },
                     "effects": [
                       {
                         "type": "MoveToZone",
@@ -189,46 +164,12 @@
                                 "type": "HasCardType",
                                 "value": "Creature"
                               },
-                              "slot": "revealed"
-                            }
-                          },
-                          "riders": {
-                            "under": {
-                              "type": "Owner"
+                              "slot": "shown"
                             }
                           },
                           "zone": "Battlefield"
                         }
-                      }
-                    ]
-                  },
-                  {
-                    "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "Exactly",
-                        "measured": {
-                          "type": "AgainstSlot",
-                          "value": {
-                            "quantity": {
-                              "type": "TimesHappened",
-                              "value": {
-                                "happening": {
-                                  "type": "ToAbility",
-                                  "value": "Resolved"
-                                }
-                              }
-                            },
-                            "slot": "thisAbility"
-                          }
-                        },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 1
-                        }
-                      }
-                    },
-                    "effects": [
+                      },
                       {
                         "type": "MoveToZone",
                         "value": {
@@ -246,7 +187,7 @@
                                   "value": "Creature"
                                 }
                               },
-                              "slot": "revealed"
+                              "slot": "shown"
                             }
                           },
                           "zone": "Library"
