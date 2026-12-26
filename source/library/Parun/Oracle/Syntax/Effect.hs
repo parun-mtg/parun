@@ -640,18 +640,12 @@ change mood =
         case ms of
           (r, _) : _ -> Just (r, fmap snd ms)
           [] -> Nothing
-      resized :: Grammar (Modification.Modification Ability)
-      resized =
-        Grammar.embed
-          (\(p, t) -> Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Count.floored p) (Count.floored t)))
-          (\m -> case m of Modification.ModifyPowerToughness c -> Just (Count.unfloored (ModifyPowerToughness.power c), Count.unfloored (ModifyPowerToughness.toughness c)); _ -> Nothing)
-          Number.change
       verbs number =
         let (gets, gains) = case number of
               Oracle.Filter.Singular | mood /= Had -> ((" gets ", [" gets an additional ", " also gets "]), (" gains ", [" also gains "]))
               _ -> ((" get ", [" get an additional ", " also get "]), (" gain ", [" also gain "]))
             opened (literal, others) g = Grammar.choice (Grammar.before literal g : fmap (\other -> Grammar.heard (Grammar.before other g)) others)
-            grown = opened gets resized
+            grown = opened gets resizing
             keywords = opened gains (Static.granted quotation)
          in Grammar.choice
               [ Grammar.only grown,
@@ -697,7 +691,6 @@ altered mood =
         let (bound, whom) = case r of
               ObjectRef.EachMatching f | Becoming.disturbed f kept -> ([binding r], ObjectRef.InSlot boundSlot)
               _ -> ([], r)
-            -- A choice is made when the change that reads it is reached (CR 608.2c).
             -- A choice is made when the change that reads it is reached (CR 608.2c).
             (before, after) = List.break Becoming.reads_ kept
         Just (bound <> fmap (modify duration whom) before <> foldMap (pure . quality) q <> fmap (modify duration whom) after)
@@ -747,14 +740,14 @@ altered mood =
       -- says how long of both.
       ending g = g {Grammar.parse = \s t -> Monad.mfilter (\(_, _, rest) -> not (Text.isPrefixOf (Text.pack " and ") rest)) (Grammar.parse g s t)}
       -- The duration said once, or of each part.
-      whole_ g = (Grammar.chunked (Grammar.word " and ") g) {Grammar.render = Grammar.render g}
+      throughout g = (Grammar.chunked (Grammar.word " and ") g) {Grammar.render = Grammar.render g}
       timed :: Oracle.Filter.Number -> Grammar (Duration.Duration, (ObjectRef.ObjectRef, [Becoming.Step]))
       timed number =
         let told = Grammar.both (Grammar.after (Grammar.choice (Reference.subject number : (Monad.guard (number == Oracle.Filter.Singular) *> [spelt]))) " ")
          in Grammar.choice
               ( [ -- "Has base power and toughness 4/4 until end of turn and gains
                   -- trample until end of turn".
-                  Grammar.both forTheTurn (told (whole_ (Grammar.after (verbs number) " until end of turn"))),
+                  Grammar.both forTheTurn (told (throughout (Grammar.after (verbs number) " until end of turn"))),
                   Grammar.both forGood (ending (told (verbs number)))
                 ]
                   <> (Monad.guard (mood == Stated) *> [Grammar.both forTheTurn (Grammar.before "until end of turn, " (ending (told (verbs number))))])

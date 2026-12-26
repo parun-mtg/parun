@@ -854,6 +854,9 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           [BindObjects.slot x]
     Spec.assertEqWith s "a description it stops meeting, asked once" (Foldable.length (bound "all noncreature artifacts become 4/4 artifact creatures until end of turn.")) 1
     Spec.assertEqWith s "a description it goes on meeting" (bound "all lands become 4/4 creatures until end of turn. they're still lands.") []
+    -- docs/decisions/whether-them-includes-a-permanent-whose-control-could-not-be-gained.md
+    Spec.assertEqWith s "those a player gains control of, named before" (Foldable.length (bound "gain control of all creatures until end of turn. untap those creatures.")) 1
+    Spec.assertEqWith s "what is lost before what is given with it" (take 1 (changes "until end of turn, target creature becomes a golem with base power and toughness 4/4, loses all abilities, and gains flying.")) [Modification.LoseAllAbilities Nothing]
     -- CR 702.11d.
     Spec.assertEqWith s "hexproof, with its variants" (changes "target creature loses hexproof until end of turn.") [Modification.LoseKeywordFamily KeywordFamily.Hexproof]
 
