@@ -204,6 +204,11 @@ restricted context r
             one <- Filter.describe Filter.Singular Target.permanent (Filter.merge p spell)
             many <- Filter.describe Filter.Plural Target.permanent (Filter.merge p spell)
             pure (many, Prose.article one <> Text.pack " " <> one)
+          -- "Activate an ability of an Elemental" (Primal Beyond).
+          alone f = do
+            p <- Filter.phrase (Filter.Type.And (filter (/= battlefield) (conjuncts f))) (Target.keyword context)
+            one <- Filter.describe Filter.Singular Target.permanent p
+            pure (Text.pack "activate an ability of " <> Prose.article one <> Text.pack " " <> one)
           activates f = do
             Monad.guard (plain f)
             case filter (/= battlefield) (conjuncts f) of
@@ -237,6 +242,7 @@ restricted context r
               -- Primal Beyond.
               Text.pack "cast " <> single <> Text.pack " or " <> activateOne
             ]
+              <> fmap ((Text.pack "cast " <> single <> Text.pack " or ") <>) (alone a)
         (Nothing, Nothing) -> []
 
 -- | "That player sacrifices a creature of their choice" (CR 701.21a): a

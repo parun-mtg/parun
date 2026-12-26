@@ -28,6 +28,8 @@ data Choice
   | CardType
   | CardName
   | Player
+  | -- | One of the words given, in order, each naming abilities (CR 614.12c).
+    Word [Text.Text]
   deriving (Eq, Ord, Show)
 
 -- | What was done with the cards of a pile, which the words after say was done
@@ -60,6 +62,34 @@ data Pile = MkPile
     -- so that what more is said of it is said of having done so.
     contingent :: Bool
   }
+  deriving (Eq, Ord, Show)
+
+-- | A hand revealed or looked at (CR 701.20a), which "it" is after "you choose a
+-- card from".
+data Hand = MkHand
+  { -- | What holds its cards.
+    shownIn :: SlotName.SlotName,
+    -- | Whose it is.
+    holder :: PlayerRef.PlayerRef,
+    -- | Whether it was all of them, "it", or some, "them".
+    entire :: Bool,
+    -- | Whether it was looked at, after which "choose" needs no "you".
+    lookedAt :: Bool
+  }
+  deriving (Eq, Ord, Show)
+
+-- | What chance decided last, each in the slot holding what came of it.
+data Chance
+  = -- | A clash, won or not (CR 701.30d).
+    Clash SlotName.SlotName
+  | -- | A coin, the flip won or not (CR 705.2).
+    Coin SlotName.SlotName
+  | -- | Several coins, how many of the flips were won.
+    Coins SlotName.SlotName
+  | -- | A die, by its result (CR 706.2).
+    Die SlotName.SlotName
+  | -- | Two dice, one result chosen, and the other (CR 706.4).
+    Dice SlotName.SlotName SlotName.SlotName
   deriving (Eq, Ord, Show)
 
 data Scope = MkScope
@@ -153,6 +183,19 @@ data Scope = MkScope
     victim :: [Text.Text],
     -- | What the source chose as it entered, but for a choice of several.
     choices :: Set.Set Choice,
+    -- | What this ability has had chosen as it resolves (CR 608.2d), which "that
+    -- color" names. Of 'choices' too, for as long as the ability is read.
+    settled :: Set.Set Choice,
+    -- | The hand revealed or looked at last.
+    hand :: Maybe Hand,
+    -- | What a sentence says is of your choice before anything chooses it (CR
+    -- 608.2d): "creatures of the creature type of your choice".
+    demanded :: Maybe Choice,
+    -- | The one card revealed or chosen from a hand last, which "that card" is
+    -- whatever else has been named since, and whose hand it is in.
+    exposed :: Maybe (SlotName.SlotName, PlayerRef.PlayerRef),
+    -- | What chance decided last.
+    chance :: Maybe Chance,
     -- | What "that much" and "that many" are: the amount of the event that
     -- triggered.
     much :: Maybe Quantity.Quantity,
@@ -201,7 +244,7 @@ data Scope = MkScope
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, spoken = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, cited = [], above = Set.empty, offers = Set.empty, extra = Nothing, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, hidden = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False, exiled = Nothing, arrived = Nothing, filled = Set.empty, unread = Set.empty, variable = Nothing, lent = False, wanted = Nothing}
+empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, spoken = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, cited = [], above = Set.empty, offers = Set.empty, extra = Nothing, victim = [], choices = Set.empty, settled = Set.empty, hand = Nothing, demanded = Nothing, exposed = Nothing, chance = Nothing, much = Nothing, pile = Nothing, hidden = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False, exiled = Nothing, arrived = Nothing, filled = Set.empty, unread = Set.empty, variable = Nothing, lent = False, wanted = Nothing}
 
 -- | A grammar read, and written only of a text wanted: for words another says
 -- better. It stands last in a 'Grammar.choice'.

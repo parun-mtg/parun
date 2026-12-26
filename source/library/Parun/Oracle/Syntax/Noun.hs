@@ -45,6 +45,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 
 type Conjunct = Filter.Filter Keyword.Keyword
 
@@ -415,6 +416,7 @@ isQualifier f = case f of
   Filter.HasCountersOfAnyKind -> True
   Filter.Not (Filter.HasAbility Nothing) -> True
   Filter.HasAbility (Just AbilityTrait.IsManaAbility) -> True
+  Filter.Not g | isChosen g -> True
   _ -> isChosen f
 
 -- | What follows the nouns: "you control", "with flying", "with power 2 or
@@ -458,7 +460,7 @@ qualifiers kind number =
           -- A spell's place among the turn's casts.
           Grammar.before " that's the " (Grammar.after (Grammar.embed (Filter.Measures . Measures.MkMeasures Measure.CastOrdinal Comparison.Exactly . Operand.Literal) (\f -> case f of Filter.Measures (Measures.MkMeasures _ _ (Operand.Literal n)) -> Just n; _ -> Nothing) (Grammar.spelled (Foldable.concatMap (\n -> fmap (\w -> (w, n)) (Prose.ordinal n)) [1 .. 10]))) " spell cast this turn")
         ]
-      more = Grammar.choice (held <> described <> [chosen])
+      more = Grammar.choice (held <> described <> [chosen, unchosen number])
       cons = Grammar.partial (Just . uncurry (:)) List.uncons
    in Grammar.choice
         [ cons (Grammar.both more (qualifiers kind number)),
@@ -532,9 +534,53 @@ isChosen f = case f of
   _ -> False
 
 -- | "Of the chosen color", said of a source that chose one as it entered (CR
--- 607.2d).
+-- 607.2d), or "of that color", of an ability that has had one chosen (CR
+-- 608.2d).
 chosen :: Grammar.Grammar Scope.Scope Conjunct
-chosen = Grammar.choice [Grammar.before " of the " chosenQuality, Grammar.before " with the " chosenName]
+chosen = Grammar.choice [Grammar.before " of the " chosenQuality, Grammar.before " with the " chosenName, Grammar.before " of that " settledQuality, Grammar.before " with that " settledName, demanding]
+
+-- | "Of the creature type of your choice", which the sentence is then to have
+-- chosen (CR 608.2d).
+demanding :: Grammar.Grammar Scope.Scope Conjunct
+demanding =
+  let demand choice literal f =
+        let g = Grammar.exactly literal f
+         in g
+              { Grammar.parse = \s t -> Monad.guard (Maybe.isNothing (Scope.demanded s) && not (Foldable.any (alike choice) (Scope.choices s))) *> Grammar.parse g s {Scope.demanded = Just choice} t,
+                Grammar.render = \s a -> Monad.guard (Scope.demanded s == Just choice) *> Grammar.render g s {Scope.demanded = Nothing} a
+              }
+   in Grammar.choice
+        [ demand Scope.Color " of the color of your choice" (Filter.HasChosenColor Nothing),
+          demand (Scope.Subtype SubtypeFamily.CreatureType) " of the creature type of your choice" (Filter.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First))
+        ]
+
+-- | Whether two choices go by the same words.
+alike :: Scope.Choice -> Scope.Choice -> Bool
+alike a b = a == b || (isSubtype a && isSubtype b)
+
+-- | "That aren't of the chosen type".
+unchosen :: Oracle.Filter.Number -> Grammar.Grammar Scope.Scope Conjunct
+unchosen number =
+  let verb = case number of
+        Oracle.Filter.Singular -> " that isn't"
+        Oracle.Filter.Plural -> " that aren't"
+   in Grammar.before verb (Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing) (Grammar.admitting (const isChosen) (Grammar.choice [Grammar.before " of the " chosenQuality, Grammar.before " of that " settledQuality])))
+
+-- | "Color" after "that": the quality of an object this ability has had chosen.
+settledQuality :: Grammar.Grammar Scope.Scope Conjunct
+settledQuality =
+  Grammar.choice
+    [ settling (Set.member Scope.Color) (Grammar.exactly "color" (Filter.HasChosenColor Nothing)),
+      settling (Foldable.any isSubtype) (Grammar.exactly "type" (Filter.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First))),
+      settling (Set.member Scope.CardType) (Grammar.exactly "type" (Filter.HasChosenCardType ChoiceOrdinal.First))
+    ]
+
+settledName :: Grammar.Grammar Scope.Scope Conjunct
+settledName = settling (Set.member Scope.CardName) (Grammar.exactly "name" (Filter.HasChosenName NameChooser.AnyChooser))
+
+-- | A grammar for an ability that has had these chosen.
+settling :: (Set.Set Scope.Choice -> Bool) -> Grammar.Grammar Scope.Scope a -> Grammar.Grammar Scope.Scope a
+settling held = Grammar.admitting (\s _ -> held (Scope.settled s))
 
 -- | "Chosen type": the quality of an object the source chose.
 chosenQuality :: Grammar.Grammar Scope.Scope Conjunct

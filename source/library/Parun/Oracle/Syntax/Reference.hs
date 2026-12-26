@@ -261,6 +261,9 @@ announced g =
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> do
             (slot, after, rest) <- Grammar.parse g s t
+            -- Targets "of the color of your choice" are chosen before anything
+            -- resolves (CR 601.2c).
+            Monad.guard (Scope.demanded after == Scope.demanded s)
             (name, names) <- foldMap pure (List.uncons (Scope.supply after))
             pure (name, held name slot after {Scope.slots = Map.insert name slot (Scope.slots after), Scope.supply = names, Scope.targeted = Scope.targeted after <> [name], Scope.whom = holding name slot, Scope.struck = struck name slot after}, rest),
           Grammar.render = \s name -> do

@@ -135,6 +135,10 @@ import qualified Parun.Types.PlaysLand as PlaysLand
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.RollKind as RollKind
+import qualified Parun.Types.RollReading as RollReading
+import qualified Parun.Types.RollTrigger as RollTrigger
+import qualified Parun.Types.RolledNumber as RolledNumber
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
@@ -555,6 +559,17 @@ recurring =
               (Grammar.before (Reference.self <> " blocks or becomes blocked by ") (Cost.articled Noun.Permanent)),
           attacking (own "blocks or becomes blocked" (TriggerCondition.AnyOf [blocking BlockRole.Blocker, blocking BlockRole.Attacker])),
           Grammar.exactly "chaos ensues" TriggerCondition.ChaosEnsues,
+          -- CR 705.2.
+          Grammar.exactly "you win a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.You FlipOutcome.Won)),
+          Grammar.exactly "you lose a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.You FlipOutcome.Lost)),
+          Grammar.exactly "a player wins a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.AnyPlayer FlipOutcome.Won)),
+          -- CR 706.1, "the result" being the total of them.
+          noting (\s -> s {Scope.chance = Just (Scope.Die rollTotal)}) (Grammar.exactly "you roll one or more dice" (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.RollDice PlayerRelation.You ()) TriggerFrequency.EveryTime))),
+          -- CR 706.2.
+          Grammar.embed
+            (\((comparison, n), reading) -> TriggerCondition.PlayerRollsResult RollTrigger.MkRollTrigger {RollTrigger.roller = PlayerRelation.You, RollTrigger.comparison = comparison, RollTrigger.result = RolledNumber.Stated (Integer.toNaturalSaturating n), RollTrigger.roll = RollKind.AnyRoll, RollTrigger.reading = reading})
+            (\c -> case c of TriggerCondition.PlayerRollsResult t | RolledNumber.Stated n <- RollTrigger.result t -> Just ((RollTrigger.comparison t, toInteger n), RollTrigger.reading t); _ -> Nothing)
+            rolling,
           Grammar.exactly "you roll the planar die" (TriggerCondition.PlayerRollsPlanarDie (PlanarDieTrigger.MkPlanarDieTrigger PlayerRelation.You Nothing)),
           Grammar.exactly "you roll a blank on the planar die" (TriggerCondition.PlayerRollsPlanarDie (PlanarDieTrigger.MkPlanarDieTrigger PlayerRelation.You (Just PlanarDieFace.Blank))),
           befalling . about [Trigger.combatDamager] $
@@ -767,6 +782,21 @@ aboutCreatures =
         Filter.And fs -> Foldable.any creature fs
         _ -> False
    in Foldable.any creature . Noun.conjuncts
+
+-- | The slot the engine binds what was rolled to, which this layer cannot
+-- import.
+rollTotal :: SlotName.SlotName
+rollTotal = SlotName.MkSlotName (Text.pack "thatResult")
+
+-- | "You roll a 6", "you roll a 4 or higher", "you roll a natural 20".
+rolling :: Grammar ((Comparison.Comparison, Integer), RollReading.RollReading)
+rolling =
+  let as reading = Grammar.partial (\a -> Just (a, reading)) (\(a, r) -> Monad.guard (r == reading) *> Just a)
+      to comparison = Grammar.partial (\n -> Just (comparison, n)) (\(c, n) -> Monad.guard (c == comparison) *> Just n)
+   in Grammar.choice
+        [ as RollReading.FinalResult (Grammar.before "you roll a " (Grammar.choice [to Comparison.Exactly Grammar.digits, to Comparison.AtLeast (Grammar.after Grammar.digits " or higher")])),
+          as RollReading.NaturalResult (Grammar.before "you roll a natural " (to Comparison.Exactly Grammar.digits))
+        ]
 
 -- | The cards of a mill by such a player, or by nobody named: "a nonland card"
 -- (Glowing One), "one or more nonland cards" (The Wise Mothman).

@@ -112,6 +112,7 @@ look =
   let hand slot = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = ZoneScope.InSlot slot, EachCardInHiddenZone.filter = Nothing}
       seen ref s = case ref of
         ObjectRef.TopOfLibrary _ -> piling Scope.Looked ref s
+        ObjectRef.EachCardInHiddenZone _ -> piling Scope.Looked ref s
         _ -> s {Scope.pile = Nothing}
    in Grammar.embed looking looked . Grammar.before "look at " . Reference.noting seen . Count.defining (const id) (const Nothing) $
         Grammar.choice
@@ -189,6 +190,9 @@ piling act ref s =
                 _ -> holding Oracle.Filter.Plural slot piled
         ObjectRef.TopOfLibraryUntil t ->
           forgotten {Scope.pile = Just (pile (TopOfLibraryUntil.player t)) {Scope.sought = Just (TopOfLibraryUntil.filter t), Scope.several = TopOfLibraryUntil.count t /= Quantity.Literal 1}}
+        ObjectRef.EachCardInHiddenZone c
+          | ZoneScope.InSlot holder <- EachCardInHiddenZone.scope c ->
+              s {Scope.pile = Nothing, Scope.hand = Just Scope.MkHand {Scope.shownIn = lookedSlot, Scope.holder = PlayerRef.InSlot holder, Scope.entire = True, Scope.lookedAt = True}}
         _ -> s
 
 slotFor :: Scope.Act -> SlotName.SlotName

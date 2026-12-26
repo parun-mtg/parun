@@ -20,6 +20,7 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
@@ -129,6 +130,7 @@ import qualified Parun.Types.TapCount as TapCount
 import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Times as Times
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.UntapHold as UntapHold
 import qualified Parun.Types.UntapRestriction as UntapRestriction
 import qualified Parun.Types.WithCounters as WithCounters
@@ -1028,6 +1030,18 @@ entering =
       named g =
         let known s = if Set.member Scope.Player (Scope.choices s) then s {Scope.whom = Just Reference.chosenPlayer} else s
          in g {Grammar.parse = Grammar.parse g . known, Grammar.render = Grammar.render g . known}
+      -- CR 614.1c.
+      avoiding p = EntryRewrite.OrTapped OrTapped.MkOrTapped {OrTapped.price = p, OrTapped.unless = Nothing, OrTapped.counters = Nothing}
+      avoided r = case r of
+        EntryRewrite.OrTapped o -> Just (OrTapped.price o)
+        _ -> Nothing
+      price =
+        Grammar.choice
+          [ Grammar.embed (EntryPrice.PayLife . Integer.toNaturalSaturating) (\p -> case p of EntryPrice.PayLife n -> Just (toInteger n); _ -> Nothing) (Grammar.before "pay " (Grammar.after Grammar.digits " life")),
+            Grammar.embed EntryPrice.Reveal (\p -> case p of EntryPrice.Reveal f -> Just f; _ -> Nothing) (Grammar.before "reveal " (Grammar.after (Syntax.Cost.articled Noun.Card) " from your hand")),
+            -- CR 701.4a.
+            Grammar.embed EntryPrice.Behold (\p -> case p of EntryPrice.Behold f -> Just f; _ -> Nothing) (Grammar.before "behold " (Syntax.Cost.articled Noun.Permanent))
+          ]
       -- CR 707.5.
       copying f = EntryRewrite.AsCopy AsCopy.MkAsCopy {AsCopy.eligible = f, AsCopy.amount = Nothing, AsCopy.clauses = [], AsCopy.tapped = False, AsCopy.whenYouDo = Seq.empty, AsCopy.among = CopyDomain.InZone Zone.Battlefield, AsCopy.duration = Nothing, AsCopy.recipient = CopyRecipient.ThisObject, AsCopy.optional = True}
       copied r = case r of
@@ -1054,7 +1068,9 @@ entering =
             always (Grammar.before ("As " <> Reference.self <> " enters, choose ") chosen),
             always (Grammar.before ("As " <> Reference.self <> " enters, you may ") charged),
             always (Grammar.exactly ("As " <> Reference.self <> " enters, secretly choose an opponent") (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent True)),
-            always (Scope.rarely (Grammar.before "As it enters, choose " chosen))
+            always (Scope.rarely (Grammar.before "As it enters, choose " chosen)),
+            always (Grammar.embed avoiding avoided (Grammar.before ("As " <> Reference.self <> " enters, you may ") (Grammar.after price (". if you don't, " <> Reference.self <> " enters tapped")))),
+            always (Grammar.embed avoiding avoided (Grammar.before ("As " <> Reference.self <> " enters, you may ") (Grammar.after price ". if you don't, it enters tapped")))
           ]
 
 -- | The counters something enters with (CR 614.1c): "two +1/+1 counters on it",
@@ -1092,6 +1108,7 @@ choices r =
           ChosenQuality.Subtype subtype | SubtypeChoice.ordinal subtype == ChoiceOrdinal.First -> Set.singleton (Scope.Subtype (SubtypeChoice.family subtype))
           ChosenQuality.CardType ChoiceOrdinal.First _ _ _ -> Set.singleton Scope.CardType
           ChosenQuality.CardName _ -> Set.singleton Scope.CardName
+          ChosenQuality.Word ws -> Set.singleton (Scope.Word (NonEmpty.toList ws))
           _ -> Set.empty
         EntryRewrite.ChoosePlayer {} -> Set.singleton Scope.Player
         EntryRewrite.InOrder _ rs -> foldMap made rs
@@ -1154,9 +1171,55 @@ choosable =
           asked (named (Grammar.after (Syntax.Cost.articled Noun.Card) " name")),
           quality "a card name other than a basic land card name" (ChosenQuality.CardName (Filter.Not (Filter.And [Filter.HasSupertype Supertype.Basic, Filter.HasCardType CardType.Land]))),
           quality "odd or even" ChosenQuality.Parity,
+          asked (Grammar.embed ChosenQuality.Word (\q -> case q of ChosenQuality.Word ws -> Just ws; _ -> Nothing) (oneOf (fmap (\w -> (w, w)) Normalise.anchors))),
           Grammar.exactly "an opponent" (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent False),
           Grammar.exactly "a player" (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.AnyPlayer False)
         ]
+
+-- | What one of those words names, after it and a dash: "\8226 Khans \8212 ".
+anchored :: (Condition.Type.Condition -> a -> Maybe b) -> (b -> Maybe (Condition.Type.Condition, a)) -> Grammar a -> Grammar b
+anchored make match g =
+  let among s = foldMap (\c -> case c of Scope.Word ws -> zip ws [1 ..]; _ -> []) (Scope.choices s)
+      chosenAt = Condition.compares (Quantity.ChosenNumber Nothing) Comparison.Exactly
+      opened w = Text.pack "\8226 " <> w <> Text.pack " \8212 "
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.starting ["\8226 "],
+          Grammar.parse = \s t -> do
+            (w, n) <- Attempt.each (among s)
+            rest <- Attempt.strip (Text.toLower (opened w)) t
+            (a, after, end) <- Grammar.parse g s rest
+            b <- foldMap pure (make (chosenAt n) a)
+            pure (b, after, end),
+          Grammar.render = \s b -> do
+            (c, a) <- foldMap pure (match b)
+            (w, n) <- among s
+            Monad.guard (c == chosenAt n)
+            (t, after) <- Grammar.render g s a
+            pure (opened w <> Text.toUpper (Text.take 1 t) <> Text.drop 1 t, after)
+        }
+
+-- | A triggered ability the source has while a word is the one chosen.
+headed :: Grammar (TriggeredAbility.TriggeredAbility Card.Card Ability) -> Grammar Statics
+headed =
+  let make c t = Just mempty {changes = [StaticAbility.MkStaticAbility {StaticAbility.affected = Affected.Matching Filter.IsSource, StaticAbility.modifications = NonEmpty.singleton (Modification.GainAbility (GrantedAbility.Triggered t)), StaticAbility.condition = Just c, StaticAbility.functionsFrom = Set.empty, StaticAbility.lingers = Nothing, StaticAbility.name = Nothing, StaticAbility.characteristicDefining = False}]}
+      match x = case changes x of
+        [a] | Modification.GainAbility (GrantedAbility.Triggered t) NonEmpty.:| [] <- StaticAbility.modifications a, Just c <- StaticAbility.condition a, make c t == Just x -> Just (c, t)
+        _ -> Nothing
+   in anchored make match
+
+-- | Static abilities the source has while a word is the one chosen.
+heading :: Grammar Statics -> Grammar Statics
+heading =
+  let -- What the source itself is given is the ability, which 'headed' reads.
+      own a = StaticAbility.affected a == Affected.Matching Filter.IsSource && Foldable.any (\m -> case m of Modification.GainAbility _ -> True; _ -> False) (StaticAbility.modifications a)
+      make c x = do
+        Monad.guard (rules x == mempty && not (Foldable.null (changes x)) && not (Foldable.any own (changes x)) && Foldable.all (Maybe.isNothing . StaticAbility.condition) (changes x))
+        Just x {changes = fmap (\a -> a {StaticAbility.condition = Just c}) (changes x)}
+      match x = do
+        c <- Maybe.listToMaybe (changes x) >>= StaticAbility.condition
+        Monad.guard (rules x == mempty && not (Foldable.any own (changes x)) && Foldable.all ((== Just c) . StaticAbility.condition) (changes x))
+        Just (c, x {changes = fmap (\a -> a {StaticAbility.condition = Nothing}) (changes x)})
+   in anchored make match
 
 -- | A power, a toughness or both said to be a number (CR 604.3).
 characteristic :: Grammar (Maybe Quantity.Quantity, Maybe Quantity.Quantity)
@@ -1230,6 +1293,7 @@ governing :: Grammar PlayerStaticAbility.PlayerStaticAbility
 governing =
   let own literal = Grammar.exactly literal . binding PlayerRelation.You
       lands = PlayerEffect.PlayAdditionalLands . LandAllowance.Additional . Quantity.Literal
+      hands = PlayerEffect.Shows Shows.MkShows {Shows.cards = ShownCards.Hand, Shows.to = Audience.Everyone, Shows.matching = Nothing}
       top audience = PlayerEffect.Shows Shows.MkShows {Shows.cards = ShownCards.TopOfLibrary, Shows.to = audience, Shows.matching = Nothing}
    in Grammar.choice
         [ own "you have no maximum hand size" PlayerEffect.NoMaximumHandSize,
@@ -1237,6 +1301,8 @@ governing =
           own "you may play two additional lands on each of your turns" (lands 2),
           own "you may look at the top card of your library any time" (top Audience.ThatPlayer),
           own "play with the top card of your library revealed" (top Audience.Everyone),
+          Grammar.exactly "your opponents play with their hands revealed" (binding PlayerRelation.Opponent hands),
+          Grammar.exactly "players play with their hands revealed" (binding PlayerRelation.AnyPlayer hands),
           Grammar.exactly "players play with the top card of their libraries revealed" (binding PlayerRelation.AnyPlayer (top Audience.Everyone)),
           Grammar.exactly "you may play lands from the top of your library" playingAtop,
           Grammar.partial (Just . castingAtop) castFrom (Grammar.before "you may cast " (Grammar.after castable " from the top of your library")),

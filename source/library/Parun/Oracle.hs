@@ -36,6 +36,7 @@ import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Replacement as Replacement
 import qualified Parun.Oracle.Syntax.Ability as Ability
+import qualified Parun.Oracle.Syntax.Chance as Chance
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
@@ -212,9 +213,11 @@ scopeOf face =
         passage <- filter (\t -> Text.isPrefixOf (Text.pack "as ") t && Text.isInfixOf (Text.pack "enters, choose ") t) (passages face)
         Ability.Entering r <- take 1 (Ability.parse Scope.empty passage)
         [Static.choices r]
+      -- A conspiracy's name was chosen before the game (CR 702.106a).
+      agenda = Monad.guard (Foldable.elem (Text.pack "hidden agenda") (passages face)) *> [Set.singleton Scope.CardName]
    in Scope.empty
         { Scope.title = CardName.unwrap (Face.name face),
-          Scope.choices = Set.unions chosen,
+          Scope.choices = Set.unions (chosen <> agenda),
           Scope.above = printedAbove,
           Scope.offers = offered,
           Scope.extra = Maybe.listToMaybe optional,
@@ -289,14 +292,17 @@ readInFull card faces = do
 passagesBy :: (CardName.CardName -> Text.Text -> Text.Text) -> Face.Face Card.Card -> [Text.Text]
 passagesBy named face =
   let -- An Attraction's "Prize" is part of its visit ability (CR 702.159b).
-      labels = Set.fromList (fmap Text.pack ["boast", "exhaust", "forecast", "maxspeed", "powerup", "prize", "solved", "tosolve", "visit"])
+      labels = Set.fromList (fmap Text.pack ["boast", "exhaust", "forecast", "maxspeed", "powerup", "prize", "solved", "tosolve", "visit"] <> fmap Normalise.headingKey Normalise.anchors)
       clean = named (Face.name face) . Text.toLower . Normalise.withoutReminders . Normalise.withoutHeadingsBut labels
       paragraphs = bulleted (filter (not . Text.null) (fmap Text.strip (Text.lines (foldMap clean (Face.oracleText face)))))
       -- A mode is part of the ability it is a mode of (CR 700.2).
       bulleted ts = case ts of
-        t : next : rest | Text.isPrefixOf (Text.pack "\8226") next -> bulleted ((t <> Text.pack " " <> next) : rest)
+        -- So is a line of a table of results (CR 706.3a).
+        t : next : rest | (Text.isPrefixOf (Text.pack "\8226") next && not (anchored next)) || Chance.tabled t next -> bulleted ((t <> Text.pack " " <> next) : rest)
         t : rest -> t : bulleted rest
         [] -> []
+      -- An ability a word chosen as the source entered names (CR 614.12c).
+      anchored t = Foldable.any (\w -> Text.isPrefixOf (Text.pack "\8226 " <> Text.toLower w <> Text.pack " \8212 ") t) Normalise.anchors
       -- "~ enters tapped. As it enters, choose a color." is two abilities.
       -- So are "You may exert ~ as it attacks. When you do, ..." (CR 701.43d).
       separately t = Foldable.concatMap (uncurry (parted t)) [("you may exert ~ ", ". when you do, "), ("as ~ enters, choose ", ". ~ enters with "), ("~ enters ", ". as it enters, choose ")]
@@ -414,7 +420,7 @@ describedBy heard named =
       -- each worded as one ability, and the face without them.
       (face, sectioned) =
         Foldable.foldl'
-          (\(f, found) (passage, x) -> maybe (f, found) (\left -> (left, MkDescribed Section (show x) (sectional passage x) : found)) (Ability.spread x >>= Foldable.foldlM lacking f))
+          (\(f, found) (passage, x) -> maybe (f, found) (\left -> (left, MkDescribed Section (show x) (sectional passage x <> passed x) : found)) (Ability.spread x >>= Foldable.foldlM lacking f))
           (inlined, [])
           (do (passage, meanings) <- heard; x@(Ability.Section _ _) <- take 1 meanings; pure (passage, x))
       -- The section's own passage comes second, as 'also' puts another's, and an
@@ -471,7 +477,9 @@ describedBy heard named =
       stating x = do
         w <- wording (Ability.Static x)
         [w, firstOccurrence (Text.pack " gets ") (Text.pack " gets an additional ") w]
-      wording = fmap bulleted . Ability.render self (scopeOf face)
+      wording = fmap (ranged . bulleted) . Ability.render self (scopeOf face)
+      -- A table whose ranges are printed with hyphens (Mathise, Surge Channeler).
+      ranged = if Foldable.any (Foldable.any (\l -> Chance.tabled (Text.pack "roll ") l && Text.isInfixOf (Text.pack "-") (fst (Text.breakOn (Text.pack " | ") l))) . Text.lines) (Face.oracleText face) then Chance.hyphenated else id
       -- An ability word means nothing (CR 207.2c), so what it heads is the
       -- stamped text's to say.
       headings = foldMap Normalise.abilityWords (Face.oracleText face)

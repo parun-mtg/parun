@@ -162,18 +162,25 @@ slotted value =
       every = within value
       slotOf v = do
         t <- tagOf v
-        Monad.guard (Foldable.elem t ["LookAt", "Reveal", "MoveToZone", "Create", "CreateCopy", "ShuffleIntoLibrary", "Cloak", "Mill"])
+        Monad.guard (Foldable.elem t ["LookAt", "Reveal", "MoveToZone", "Create", "CreateCopy", "ShuffleIntoLibrary", "Cloak", "Mill", "Clash", "FlipCoin", "RollDie", "BindObjects"])
         slot <- fields v >>= lookup "value" >>= fields >>= lookup "slot"
         Monad.guard (Foldable.notElem slot (fmap (Value.string . Text.unpack . SlotName.unwrap) [Target.selfSlot, Target.becameSlot, Target.youSlot, Target.xSlot]))
         Just (t, slot)
-      bound = Maybe.mapMaybe slotOf every
+      -- What else names a slot: the cards discarded, and those a search found in a
+      -- hand.
+      asideOf v = do
+        t <- tagOf v
+        key <- lookup t [("These", "discarded"), ("Search", "handSlot")]
+        slot <- fields v >>= lookup "value" >>= fields >>= lookup key
+        Just (t, slot)
+      bound = Maybe.mapMaybe slotOf every <> Maybe.mapMaybe asideOf every
       -- A look has a slot whether or not anything reads it.
-      idle slot = Foldable.notElem ("LookAt", slot) bound && Foldable.length (filter (== slot) every) == 1
+      idle slot = Foldable.notElem ("LookAt", slot) bound && Foldable.length (filter (== slot) every) == Foldable.length (filter ((== slot) . snd) bound)
       names = zip (ListUtils.nubOrdOn written (filter (not . idle) (fmap snd bound))) (fmap (\n -> Value.string ("slot " <> show n)) [1 :: Integer ..])
       ordering v = case v of
         Value.String _ -> Maybe.fromMaybe v (lookup v names)
         Value.Array (Array.MkArray vs) -> Value.array (fmap ordering vs)
-        Value.Object (Object.MkObject ps) -> Value.Object (Object.MkObject (fmap (\(Pair.MkPair k x) -> Pair.MkPair k (ordering x)) (filter (\(Pair.MkPair k x) -> not (String.unwrap k == Text.pack "slot" && idle x && Foldable.elem x (fmap snd bound))) ps)))
+        Value.Object (Object.MkObject ps) -> Value.Object (Object.MkObject (fmap (\(Pair.MkPair k x) -> Pair.MkPair k (ordering x)) (filter (\(Pair.MkPair k x) -> not (Foldable.elem (String.unwrap k) (fmap Text.pack ["slot", "discarded", "handSlot"]) && idle x && Foldable.elem x (fmap snd bound))) ps)))
         _ -> v
    in ordering value
 
@@ -299,6 +306,8 @@ settled ps =
         (Just "EachPlayerExcept", Just v) | v == Value.string "you" -> tagged "Relative" (Value.string "AnotherPlayer")
         -- Text that names one player there names every one the slot holds.
         (Just "PlayerSacrifices", Just v) | Just fs <- fields v, Just who <- lookup "players" fs, tagOf who == Just "InSlot", who /= tagged "InSlot" (Value.string "you") -> tagged "PlayerSacrifices" (object (fmap (\(k, x) -> if k == "players" then (k, object (("type", Value.string "EachInSlot") : filter ((/= "type") . fst) (Foldable.concat (fields x)))) else (k, x)) fs))
+        -- One chosen among the cards of a slot, by either name.
+        (Just "OneChosenAmong", Just v) | tagOf v == Just "EachCardFromAmong", Just x <- fields v >>= lookup "value" -> tagged "ChosenCardFromAmong" x
         -- The one player "you" names, likewise.
         (Just "EachInSlot", Just v) | v == Value.string "you" -> tagged "InSlot" v
         (Just "EachMatching", Just v) | v == source -> tagged "InSlot" (Value.string "self")
@@ -354,7 +363,7 @@ natural q = case tagOf q of
   Just "Count" -> case fields q >>= lookup "value" >>= fields >>= lookup "aggregation" of
     Just a | Foldable.elem (tagOf a) [Just "Total", Just "Greatest"] -> maybe False natural (fields a >>= lookup "value")
     _ -> True
-  Just t -> Foldable.elem t ["TimesPaid", "HasPlayerDesignation", "IsMonarch", "LifeChanged", "AttackersDeclaredThisTurn", "CardsDrawn", "CrimesCommittedThisTurn", "HasDesignation", "HasDaytime", "PartySize", "DungeonsCompleted", "ObjectCounters", "ManaSpent", "WasBound", "TributeWasPaid", "Speed", "SpellsCastUsingThisTurn", "WasAttacking", "WasToken"]
+  Just t -> Foldable.elem t ["TimesPaid", "HasPlayerDesignation", "IsMonarch", "LifeChanged", "AttackersDeclaredThisTurn", "CardsDrawn", "CrimesCommittedThisTurn", "HasDesignation", "HasDaytime", "PartySize", "DungeonsCompleted", "ObjectCounters", "ManaSpent", "WasBound", "TributeWasPaid", "Speed", "SpellsCastUsingThisTurn", "TagWasSpent", "WasAttacking", "WasToken"]
   Nothing -> False
 
 -- | A rule or change on the source, or on what it is attached to, while that is

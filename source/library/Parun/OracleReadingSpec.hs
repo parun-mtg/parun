@@ -222,12 +222,16 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- onto the battlefield, one revealed, all put back, one exiled, one put into
   -- a graveyard, and one asked about; and planeswalkers, one making an emblem and
   -- one of two loyalty costs apart in size, levels, station symbols with the box
-  -- beside the first, the second or none, and
-  -- chapters; and an exile that lasts while the source does, by either way of
+  -- beside the first, the second or none, and chapters; and hands: a card chosen
+  -- from one, one discarded whole, one searched and a card revealed at random; a
+  -- clash, a coin and dice, by a table and by the result; a color, a creature
+  -- type and a land type chosen as a spell or ability resolves, and mana of a
+  -- color chosen; and a price for entering untapped and words that name
+  -- abilities; and an exile that lasts while the source does, by either way of
   -- writing it; and each layout of more than one face, a meld card, and what only
   -- their faces say; and a prototype card and a mutating creature.
   Spec.it s "reads a card in full from what is printed on it" $ do
-    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization", "Vraska, Golgari Queen", "Ob Nixilis Reignited", "Garruk, Cursed Huntsman", "Student of Warfare", "Zulaport Enforcer", "Lighthouse Chronologist", "Uthros Research Craft", "Dawnsire, Sunstar Dreadnought", "U.S.S. Prometheus, Prototype", "Kavaron, Memorial World", "History of Benalia", "Summon: Primal Garuda", "Banisher Priest", "Journey to Nowhere", "Reckless Waif // Merciless Predator", "Baithook Angler // Hook-Haunt Drifter", "Captive Weird // Compleated Conjurer", "Ulrich of the Krallenhorde // Ulrich, Uncontested Alpha", "Befriending the Moths // Imperial Moth", "Garland, Knight of Cornelia // Chaos, the Endless", "Jecht, Reluctant Guardian // Braska's Final Aeon", "Oteclan Landmark // Oteclan Levitator", "Arlinn Kord // Arlinn, Embraced by the Moon", "Pinnacle Monk // Mystic Peak", "Barkchannel Pathway // Tidechannel Pathway", "Assault // Battery", "Claim // Fame", "Bottomless Pool // Locker Room", "Glassworks // Shattered Yard", "Orochi Eggwatcher // Shidako, Broodmistress", "Aquatic Alchemist // Bubble Up", "Sagu Wildling // Roost Seek", "Midnight Scavengers", "Stingerquill Voxmancer // Vicious Verse", "Blitz Automaton", "Boneyard Lurker"]
+    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization", "Vraska, Golgari Queen", "Ob Nixilis Reignited", "Garruk, Cursed Huntsman", "Student of Warfare", "Zulaport Enforcer", "Lighthouse Chronologist", "Uthros Research Craft", "Dawnsire, Sunstar Dreadnought", "U.S.S. Prometheus, Prototype", "Kavaron, Memorial World", "History of Benalia", "Summon: Primal Garuda", "Banisher Priest", "Journey to Nowhere", "Nightsnare", "Raphael's Technique", "Test of Talents", "Hired Torturer", "Oaken Brawler", "Goblin Archaeologist", "Earth-Cult Elemental", "Ancient Copper Dragon", "Brave the Elements", "Kindred Dominance", "Tribal Unity", "Terraformer", "Astral Cornucopia", "Blood Crypt", "Rustic Clachan", "Palace Siege", "Reckless Waif // Merciless Predator", "Baithook Angler // Hook-Haunt Drifter", "Captive Weird // Compleated Conjurer", "Ulrich of the Krallenhorde // Ulrich, Uncontested Alpha", "Befriending the Moths // Imperial Moth", "Garland, Knight of Cornelia // Chaos, the Endless", "Jecht, Reluctant Guardian // Braska's Final Aeon", "Oteclan Landmark // Oteclan Levitator", "Arlinn Kord // Arlinn, Embraced by the Moon", "Pinnacle Monk // Mystic Peak", "Barkchannel Pathway // Tidechannel Pathway", "Assault // Battery", "Claim // Fame", "Bottomless Pool // Locker Room", "Glassworks // Shattered Yard", "Orochi Eggwatcher // Shidako, Broodmistress", "Aquatic Alchemist // Bubble Up", "Sagu Wildling // Roost Seek", "Midnight Scavengers", "Stingerquill Voxmancer // Vicious Verse", "Blitz Automaton", "Boneyard Lurker"]
         named name = filter ((== Text.pack name) . Ingest.cardKey) cards
     Foldable.for_ wanted $ \name -> do
       Spec.assertBool s (not (Foldable.null (named name))) (name <> ": no such card")
@@ -1446,6 +1450,140 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           Effect.Destroy d <- foldMap (Foldable.toList . Clause.effects) (Mode.clauses m)
           [Destroy.ref d]
     Spec.assertEq s refs [ObjectRef.InSlot Target.becameSlot]
+
+  -- CR 701.20a: a hand shown and what is chosen from it, by whom the words say.
+  Spec.it s "reads a hand revealed or looked at, and a card chosen from it" $ do
+    Foldable.for_
+      [ "Target opponent reveals their hand. You choose a noncreature, nonland card from it. That player discards that card.",
+        "Target player reveals their hand. You choose a nonland card from it with mana value 3 or less. That player discards that card.",
+        "Target player reveals their hand, then you choose two cards from it. That player discards those cards.",
+        "Target opponent reveals their hand. You choose a card from it. Exile that card.",
+        "Look at target player's hand and choose up to two cards from it. That player discards those cards.",
+        "Target opponent reveals their hand. You may choose a nonland card from it. If you do, that player discards that card. If you don't, that player discards two cards.",
+        "Look at target player's hand. You may choose a card from it. If you do, that player discards that card, then draws a card.",
+        "Target opponent reveals their hand. You choose a nonland card from that player's graveyard or hand and exile it.",
+        "Target player reveals X cards from their hand. You choose one of them. That player discards that card.",
+        "Target player reveals a number of cards from their hand equal to the number of Swamps you control. You choose one of them. That player discards that card.",
+        "Target player reveals their hand and discards all nonland cards.",
+        "Each player discards their hand, then draws seven cards.",
+        "Each player may discard their hand and draw seven cards.",
+        "Discard all the cards in your hand, then draw that many cards.",
+        "Each player discards all the cards in their hand, then draws that many cards.",
+        "Target opponent exiles two cards from their hand.",
+        "Each player shuffles their hand and graveyard into their library, then draws seven cards.",
+        "Shuffle your hand and graveyard into your library, then draw seven cards.",
+        "Target player reveals a card at random from their hand, then loses life equal to that card's mana value.",
+        "Target opponent reveals a card at random from their hand. Target creature gets +X/+X until end of turn, where X is the revealed card's mana value.",
+        "Counter target instant or sorcery spell. Search its controller's graveyard, hand, and library for all cards with the same name as that spell and exile them. Then that player shuffles.",
+        "Exile target creature or planeswalker. Search its controller's graveyard, hand, and library for any number of cards with the same name as that permanent and exile them. That player shuffles, then draws a card for each card exiled from their hand this way."
+      ]
+      (inWording Scope.empty)
+    Foldable.for_
+      [ "When ~ enters, target opponent reveals their hand. You choose a nonland card from it and exile that card until ~ leaves the battlefield.",
+        "Your opponents play with their hands revealed.",
+        "Players play with their hands revealed."
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
+    Foldable.for_
+      [ -- No hand is known.
+        "You choose a nonland card from it. That player discards that card.",
+        "Target player discards that card.",
+        -- The card is in no hand of yours.
+        "Target opponent reveals their hand. You may choose a nonland card from it. If you do, you discard that card.",
+        -- The words of a choice you may decline.
+        "Target opponent reveals their hand. You choose a nonland card from it. If you do, that player discards that card.",
+        -- Each has a hand of their own.
+        "Each opponent reveals their hand. You choose a nonland card from it. That player discards that card.",
+        "Each player reveals a card at random from their hand. You gain life equal to that card's mana value.",
+        -- Only some of it is.
+        "Target player reveals X cards from their hand. You choose a card from it. That player discards that card."
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
+
+  -- CR 701.30, CR 705, CR 706.
+  Spec.it s "reads what chance decides" $ do
+    Foldable.for_
+      [ "Clash with an opponent. If you win, draw a card.",
+        "Flip a coin. If you win the flip, draw a card. If you lose the flip, target creature gets -1/-1 until end of turn.",
+        "Flip a coin until you lose a flip. Draw a card for each flip you won.",
+        "Flip three coins. For each flip you win, create a 1/1 red Goblin creature token.",
+        "Roll a d20. You gain life equal to the result.",
+        "Roll a d6. Target creature gets +X/+0 until end of turn, where X is the result.",
+        "Roll a d6. If the result is 3 or less, draw a card.",
+        "Roll two d8 and choose one result. Draw cards equal to that result. You gain life equal to the other result.",
+        "Whenever you roll a 6, draw a card.",
+        "Whenever you roll a 4 or higher, draw a card.",
+        "Whenever you roll a natural 20, draw a card.",
+        "Whenever you roll one or more dice, draw a card.",
+        "Whenever you win a coin flip, draw a card.",
+        "Whenever a player wins a coin flip, draw a card.",
+        "Roll a d20.\n1\8212\&9 | You gain 2 life.\n10\8212\&19 | You gain 2 life. Draw a card.\n20 | You may draw three cards."
+      ]
+      (inWording Scope.empty)
+    Foldable.for_
+      ["If you win the flip, draw a card.", "If you win, draw a card.", "Clash with an opponent. If you win the flip, draw a card.", "Draw cards equal to the result.", "1\8212\&9 | Draw a card.", "Flip a coin at the beginning of the next end step. If you lose the flip, draw a card."]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
+
+  -- CR 706.3a: what follows a line of a table is part of it until the next line.
+  Spec.it s "reads a table of results by its lines" $ do
+    let conditioned text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.toLower (Text.pack text))
+          Foldable.concatMap (fmap (Maybe.isJust . Clause.condition) . Foldable.toList . Mode.clauses) (Modal.modes m)
+        artifact text = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just (Text.pack text)) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Artifact) []) Nothing Nothing Map.empty
+    Spec.assertEqWith s "the clauses" (conditioned "Roll a d20. 1\8212\&9 | You may draw a card. You gain 2 life. 10\8212\&20 | Draw a card.") [False, True, True, True]
+    Spec.assertEqWith s "a table" (Foldable.length (Oracle.passages (artifact "{T}: Roll a d20.\n1\8212\&9 | Draw a card.\n10\8212\&20 | You gain 2 life."))) 1
+    Spec.assertEqWith s "a station symbol" (Foldable.length (Oracle.passages (artifact "Flying\n8+ | Haste"))) 2
+
+  -- CR 608.2d: what a spell or ability has chosen as it resolves is its own, and
+  -- no other's.
+  Spec.it s "reads a quality chosen as it resolves" $ do
+    Foldable.for_
+      [ "Choose a color. Creatures you control gain protection from the chosen color until end of turn.",
+        "Choose a color. Destroy all creatures of that color.",
+        "Choose a color, then you gain 1 life for each permanent of that color.",
+        "Choose a creature type. Draw a card for each permanent you control of that type.",
+        "Choose a creature type. Destroy all creatures that aren't of the chosen type.",
+        "Choose a creature type other than Wall. Target creature becomes that type until end of turn.",
+        "Choose a basic land type. Each land you control becomes that type until end of turn.",
+        "Choose a card type. Target opponent reveals their hand. ~ deals 3 damage to that player for each card of the chosen type revealed this way.",
+        "Choose a nonland card name. Target player reveals their hand and discards all cards with that name.",
+        "Choose a card name. Search target opponent's graveyard, hand, and library for up to four cards with that name and exile them. Then that player shuffles.",
+        "Choose a card name, then reveal a card at random from your hand. If that card has the chosen name, ~ deals 2 damage to any target.",
+        "Creatures of the creature type of your choice get +2/+2 and gain trample until end of turn.",
+        "Return all permanents of the color of your choice to their owners' hands."
+      ]
+      (inWording Scope.empty)
+    let read_ scope text = Ability.parse scope (Text.toLower (Text.pack text))
+        entered = Scope.empty {Scope.permanent = True, Scope.choices = Set.singleton Scope.Color}
+    Foldable.for_
+      [ "Destroy all creatures of that color.",
+        "Choose a creature type. Destroy all creatures of that color.",
+        -- Chosen before anything resolves (CR 601.2c).
+        "Destroy target creature of the color of your choice."
+      ]
+      (\text -> Spec.assertEqWith s text (read_ Scope.empty text) [])
+    -- "The chosen color" would be either.
+    Spec.assertEqWith s "a source that chose a color as it entered" (read_ entered "When ~ enters, choose a color. Destroy all creatures of the chosen color.") []
+    Spec.assertEqWith s "of what it chose as it entered" (read_ entered "When ~ enters, destroy all creatures of that color.") []
+    inWording entered "When ~ enters, choose a creature type. Destroy all creatures of that type."
+
+  -- CR 614.1c, CR 614.12c.
+  Spec.it s "reads a price for entering untapped, and what a word chosen names" $ do
+    Foldable.for_
+      [ "As ~ enters, you may pay 2 life. If you don't, ~ enters tapped.",
+        "As ~ enters, you may reveal an Island or Mountain card from your hand. If you don't, ~ enters tapped.",
+        "As ~ enters, you may behold a Jace. If you don't, ~ enters tapped."
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
+    let khans = Scope.empty {Scope.permanent = True, Scope.choices = Set.singleton (Scope.Word (fmap Text.pack ["Khans", "Dragons"]))}
+        anchored text = do
+          Ability.Static x <- Ability.parse khans (Text.toLower (Text.pack text))
+          fmap StaticAbility.condition (Static.changes x)
+        chosen n = Just (Condition.Compares (Compares.MkCompares (Quantity.ChosenNumber Nothing) Comparison.Exactly (Quantity.Literal n)))
+    Foldable.for_ ["\8226 Khans \8212 At the beginning of your upkeep, draw a card.", "\8226 Dragons \8212 Creatures you control get +1/+0."] (inWording khans)
+    Spec.assertEqWith s "the first" (anchored "\8226 Khans \8212 At the beginning of your upkeep, draw a card.") [chosen 1]
+    Spec.assertEqWith s "the second" (anchored "\8226 Dragons \8212 At the beginning of your upkeep, draw a card.") [chosen 2]
+    Spec.assertEqWith s "neither" (anchored "\8226 Abzan \8212 At the beginning of your upkeep, draw a card.") []
 
   -- The furthest place any words were looked for, whichever reading got there.
   Spec.it s "says where text with no reading stops" $ do

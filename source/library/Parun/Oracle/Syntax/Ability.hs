@@ -203,6 +203,8 @@ unqualified =
       Grammar.embed Activated (\a -> case a of Activated t -> Just t; _ -> Nothing) (Quotation.activated Effect.activated),
       speeding,
       own (\a -> case a of Static x -> Just x; _ -> Nothing) Static Effect.statics,
+      own (\a -> case a of Static x -> Just x; _ -> Nothing) Static (Static.heading Effect.statics),
+      Grammar.embed Static (\a -> case a of Static x -> Just x; _ -> Nothing) (Static.headed (Quotation.triggered Effect.modal)),
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering Static.entering,
       own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Replacement.replacing Effect.instructing),
       own (\a -> case a of Defining p t -> Just (p, t); _ -> Nothing) (uncurry Defining) Static.characteristic,
@@ -257,7 +259,7 @@ parse scope = fst . stopping scope
 
 -- | 'parse', and what is left of the text where it stops if it has no reading.
 stopping :: Scope.Scope -> Text.Text -> ([Ability], Text.Text)
-stopping scope = Bifunctor.first (ListUtils.nubOrd . fmap fst) . Grammar.stopping ability scope
+stopping scope = Bifunctor.first (ListUtils.nubOrd . fmap fst . filter (Maybe.isNothing . Scope.demanded . snd)) . Grammar.stopping ability scope
 
 -- | What a passage says as a line of keywords alone.
 keywords :: Text.Text -> [[Keyword.Keyword]]
