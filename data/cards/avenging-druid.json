@@ -94,11 +94,7 @@
                           },
                           "zone": "Battlefield"
                         }
-                      }
-                    ]
-                  },
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "MoveToZone",
                         "value": {
@@ -118,7 +114,13 @@
                           "zone": "Graveyard"
                         }
                       }
-                    ]
+                    ],
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        0
+                      ]
+                    }
                   }
                 ]
               }

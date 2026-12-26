@@ -392,12 +392,15 @@ rest_ :: Grammar (Oracle.Filter.Number, ObjectRef.ObjectRef)
 rest_ =
   let number pile = if Scope.left pile == Just 1 then Oracle.Filter.Singular else Oracle.Filter.Plural
       all_ pile = (number pile, ObjectRef.InSlot (Scope.cards pile))
-      -- Card data may say of the rest what they are not.
+      -- What was put elsewhere by its description is none of the rest, though it
+      -- may not have been able to go there; what was picked is a new object if it
+      -- did (CR 400.7).
+      remaining pile = Just (Maybe.fromMaybe (all_ pile) (others pile))
       others pile = fmap (\f -> (number pile, ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (Scope.cards pile) (Filter.Not f)))) (Scope.sought pile)
       remains pile = Scope.parted pile && Scope.left pile /= Just 0
       left literal agrees =
         let being what = from (\pile () -> Monad.guard (remains pile && agrees pile) *> what pile) (\pile r -> Monad.guard (remains pile && agrees pile && Just r == what pile)) (\_ pile -> pile {Scope.left = Just 0}) (Grammar.word literal)
-         in Grammar.choice [being (Just . all_), Reference.laxly (being others)]
+         in Grammar.choice [being remaining, Reference.laxly (being (Just . all_))]
       revealed literal = Grammar.heard (left literal ((== Scope.Revealed) . Scope.act))
       lone pile = Scope.left pile == Just 1
    in Reference.forgetting . Grammar.choice $
@@ -614,7 +617,7 @@ putAs verb manner =
          in Reference.noting (\_ s -> s {Scope.pile = fmap (\pile -> pile {Scope.taken = Just takenSlot}) (Scope.pile s)}) . Grammar.partial (slotted (Just takenSlot)) unslotted
       first_ = placed (picked manner : (if manner == Allowed then [] else [held]) <> (Monad.guard (manner == Told) *> [eachOf, rest_, entire]))
       placed subjects = Grammar.embed settle unsettle (Grammar.depending (Grammar.choice subjects) told place)
-      first = Grammar.foreseeing [". if you don't, ", ". if you can't, ", "if you didn't put a card into your hand this way"] (Grammar.choice [taking (placed [picked manner]), Grammar.admitting (const (not . handed)) first_]) first_
+      first = Grammar.foreseeing [". if you don't, ", "if you didn't put a card into your hand this way"] (Grammar.choice [taking (placed [picked manner]), Grammar.admitting (const (not . handed)) first_]) first_
       handed e = case e of
         Effect.MoveToZone m | ObjectRef.ChosenCardFromAmong _ <- MoveToZone.ref m -> MoveToZone.zone m == Zone.Hand
         _ -> False
@@ -712,7 +715,7 @@ condition =
       -- Said of what a player might have revealed and put there.
       none =
         let empty pile = fmap (\slot -> Condition.Compares (Compares.MkCompares (Quantity.BoundCount slot) Comparison.Exactly (Quantity.Literal 0))) (Scope.taken pile)
-         in from (\pile () -> empty pile) (\pile c -> Monad.guard (Just c == empty pile)) (const id) (Grammar.choice (Grammar.word "you didn't put a card into your hand this way" : fmap (Grammar.heard . Grammar.word) ["you don't", "you can't"]))
+         in from (\pile () -> empty pile) (\pile c -> Monad.guard (Just c == empty pile)) (const id) (Grammar.choice (Grammar.word "you didn't put a card into your hand this way" : fmap (Grammar.heard . Grammar.word) ["you don't"]))
    in Grammar.choice . (: [none]) . of_ . Grammar.choice $
         [ Grammar.before "it's " described,
           Grammar.heard (Grammar.before "that card is " described),

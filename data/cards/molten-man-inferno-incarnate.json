@@ -178,8 +178,8 @@
                             "value": "Land"
                           },
                           "players": {
-                            "type": "EachInSlot",
-                            "value": "you"
+                            "type": "Relative",
+                            "value": "You"
                           },
                           "quantity": {
                             "type": "Literal",

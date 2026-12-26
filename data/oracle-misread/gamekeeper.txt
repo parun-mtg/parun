@@ -1,0 +1,1 @@
+Asks whether the card was exiled, not whether the choice to exile it was made, since it may have left the graveyard.
