@@ -190,6 +190,8 @@ riding mine_ number_ =
               (" tapped", TapState.Tapped, Nothing, False),
               ("", TapState.Untapped, Nothing, False)
             ]
+            -- CR 701.28a.
+            <> [Scope.rarely (Grammar.exactly " converted" ((TapState.Untapped, Nothing), True))]
       mine = EntryController.Instructed Reference.you
       owners = case number_ of
         Oracle.Filter.Singular -> [" under its owner's control"]

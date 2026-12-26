@@ -873,114 +873,115 @@ granted quotation =
 -- | One thing said of the subject.
 part :: Grammar [Modification] -> Oracle.Filter.Number -> Grammar [Either Modification Rule]
 part quotation number =
-  let loses = case number of
-        Oracle.Filter.Singular -> "loses "
-        Oracle.Filter.Plural -> "lose "
-      (gets, more, has) = case number of
-        Oracle.Filter.Singular -> ("gets ", ["gets an additional ", "also gets "], "has ")
-        Oracle.Filter.Plural -> ("get ", ["get an additional ", "also get "], "have ")
-      (is, whose) = case number of
-        Oracle.Filter.Singular -> ("is ", "its")
-        Oracle.Filter.Plural -> ("are ", "their")
-      (crews, saddles) = case number of
-        Oracle.Filter.Singular -> ("crews", "saddles")
-        Oracle.Filter.Plural -> ("crew", "saddle")
-      assigns = case number of
-        Oracle.Filter.Singular -> "assigns"
-        Oracle.Filter.Plural -> "assign"
-      (attacks, blocks, stays, their, it) = case number of
-        Oracle.Filter.Singular -> ("attacks", "blocks", "doesn't", "its controller's untap step", "it")
-        Oracle.Filter.Plural -> ("attack", "block", "don't", "their controllers' untap steps", "they")
-      stated :: String -> Rule -> Grammar [Either Modification Rule]
-      stated literal = Grammar.only . rule . Grammar.exactly literal
-      -- Whom it blocks is another's only by a rule on that ('outmatched').
-      theirs = Grammar.admitting (const (Foldable.all (not . Noun.isHeld) . Noun.conjuncts))
-      change :: Grammar Modification -> Grammar (Either Modification Rule)
-      change = Grammar.embed Left (either Just (const Nothing))
-      rule :: Grammar Rule -> Grammar (Either Modification Rule)
-      rule = Grammar.embed Right (either (const Nothing) Just)
-      resized :: Grammar Modification
-      resized =
-        Grammar.embed
-          (\(p, t) -> Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (bounded p) (bounded t)))
-          (\m -> case m of Modification.ModifyPowerToughness c -> Just (unbounded (ModifyPowerToughness.power c), unbounded (ModifyPowerToughness.toughness c)); _ -> Nothing)
-          Number.change
-      bounded = Count.nonNegative . located
-      unbounded q = case q of
-        Quantity.Arithmetic (Arithmetic.Negate n) -> Quantity.Arithmetic (Arithmetic.Negate (unbounded n))
-        Quantity.Arithmetic (Arithmetic.NonNegative n) -> unlocated n
-        _ -> unlocated q
-      -- "Gets +1/+0 for each artifact you control".
-      scaled :: Grammar Modification
-      scaled =
-        Grammar.partial
-          (fmap (uncurry sized) . Count.resized located)
-          (\m -> case m of Modification.ModifyPowerToughness c -> fmap (fmap unlocated) (Count.unresized (ModifyPowerToughness.power c, ModifyPowerToughness.toughness c)); _ -> Nothing)
-          (Grammar.both Number.change (Grammar.before " for each " (Count.counting Oracle.Filter.Singular)))
-      -- The source's counters, whatever else gets this for them.
-      located q = case q of
-        Quantity.Arithmetic (Arithmetic.Negate n) -> Quantity.Arithmetic (Arithmetic.Negate (located n))
-        Quantity.ObjectCounters _ -> Quantity.Count (Count.members Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer) Filter.IsSource) {Count.Type.aggregation = Aggregation.Total q}
-        _ -> q
-      unlocated q = case q of
-        Quantity.Count c | Aggregation.Total n <- Count.Type.aggregation c, located n == q -> n
-        _ -> q
-      sized p t = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t)
-      -- CR 702.122a, CR 702.171a: "crews Vehicles as though its power were 2
-      -- greater".
-      tapped :: Grammar Modification
-      tapped =
-        let vehicles = (TapKeyword.Crew, Filter.HasSubtype Subtype.Vehicle)
-            mounts = (TapKeyword.Saddle, Filter.HasSubtype Subtype.Mount)
-            whom :: Grammar (Map.Map TapKeyword.TapKeyword Noun.Conjunct)
-            whom = Grammar.choice [Grammar.exactly (crews <> " Vehicles") (Map.fromList [vehicles]), Grammar.exactly (saddles <> " Mounts and " <> crews <> " Vehicles") (Map.fromList [mounts, vehicles])]
-            greater, instead :: Grammar TapCount.TapCount
-            greater = Grammar.embed (TapCount.GreaterBy . Integer.toNaturalSaturating) (\c -> case c of TapCount.GreaterBy n -> Just (toInteger n); _ -> Nothing) (Grammar.before (" as though " <> whose <> " power were ") (Grammar.after Grammar.digits " greater"))
-            instead = Grammar.exactly (" using " <> whose <> " toughness rather than " <> whose <> " power") TapCount.UsingToughness
-         in Grammar.embed (uncurry Modification.TapsCounting) (\m -> case m of Modification.TapsCounting ks c -> Just (ks, c); _ -> Nothing) (Grammar.both whom (Grammar.choice [greater, instead]))
-      numbered comparison = Grammar.embed (BlockedByOnly comparison) (\r -> case r of BlockedByOnly _ n -> Just n; _ -> Nothing)
-      changed :: Grammar [Modification] -> Grammar [Either Modification Rule]
-      changed = Grammar.partial (Just . fmap Left) (traverse (either Just (const Nothing)))
-      spared = Grammar.partial (Just . fmap Modification.GainKeyword) (traverse (\m -> case m of Modification.GainKeyword k -> Just k; _ -> Nothing)) sparing
-   in Grammar.choice
-        [ Grammar.only (change (Grammar.before gets scaled)),
-          Grammar.only (change tapped),
-          Grammar.only (Grammar.choice (Grammar.before gets (change resized) : fmap (\literal -> Scope.rarely (Grammar.before literal (change resized))) more)),
-          Grammar.before has (changed (Grammar.choice [granted quotation, spared])),
-          Grammar.only (Grammar.before is (change (becoming number))),
-          Grammar.before is (being quotation number),
-          Grammar.only (Grammar.before has (change (Becoming.based (Grammar.choice [Grammar.exactly "its mana value" (Quantity.Measure Measure.ManaValue), Count.amount])))),
-          Grammar.before loses (changed Becoming.losing),
-          -- CR 510.1a.
-          Grammar.only (change (Grammar.exactly (assigns <> " combat damage equal to " <> whose <> " toughness rather than " <> whose <> " power") (Modification.AssignCombatDamage CombatDamageAmount.EqualToToughness))),
-          Grammar.exactly "can't attack or block" [Right CantAttack, Right CantBlock],
-          Grammar.exactly "can't attack or block alone" [Right CantAttackAlone, Right CantBlockAlone],
-          Grammar.exactly (attacks <> " or " <> blocks <> " each combat if able") [Right MustAttack, Right MustBlock],
-          Grammar.only (rule (Grammar.embed CantActivate (\r -> case r of CantActivate k -> Just k; _ -> Nothing) (Grammar.before (whose <> " activated abilities can't be activated") exempting))),
-          Grammar.only (change (sturdy number)),
-          stated "can't attack" CantAttack,
-          stated "can't block" CantBlock,
-          stated "can't attack you" (CantAttackYou (Set.singleton AttackTargetKind.OfPlayer)),
-          stated "can't attack you or planeswalkers you control" (CantAttackYou (Set.fromList [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker])),
-          stated "can't attack alone" CantAttackAlone,
-          stated "can't block alone" CantBlockAlone,
-          Grammar.only (rule (Grammar.embed (CantBeBlocked PairwiseFrame.Counterpart) (\r -> case r of CantBeBlocked _ f -> Just f; _ -> Nothing) (Grammar.before "can't be blocked" blockers))),
-          stated "can't be blocked by creatures with greater power" (CantBeBlocked PairwiseFrame.Source (outpowered Comparison.GreaterThan)),
-          stated "can't be blocked by more than one creature" (BlockedByOnly Comparison.AtMost 1),
-          Grammar.only (rule (numbered Comparison.AtMost (Grammar.before "can't be blocked by more than " (Grammar.after Number.several " creatures")))),
-          Grammar.only (rule (numbered Comparison.AtLeast (Grammar.before "can't be blocked except by " (Grammar.after Number.several " or more creatures")))),
-          Grammar.only (rule (Grammar.embed CantBlockThese (\r -> case r of CantBlockThese f -> Just f; _ -> Nothing) (theirs (Grammar.choice [Grammar.before "can block only " (excepted combatants), Grammar.before "can't block " combatants])))),
-          stated (attacks <> " each combat if able") MustAttack,
-          stated (blocks <> " each combat if able") MustBlock,
-          stated "must be blocked if able" MustBeBlocked,
-          stated "can block an additional creature each combat" (BlocksMore (Just (Quantity.Literal 1))),
-          Grammar.only (rule (Grammar.embed (BlocksMore . Just . Quantity.Literal) (\r -> case r of BlocksMore (Just (Quantity.Literal n)) -> Just n; _ -> Nothing) (Grammar.before "can block an additional " (Grammar.after Number.several " creatures each combat")))),
-          stated "can block any number of creatures" (BlocksMore Nothing),
-          stated ("can attack as though " <> it <> " didn't have defender") (Waived RuleWaiver.Defender),
-          stated "can block creatures with shadow as though they didn't have shadow" (Waived (RuleWaiver.ShadowEvasion BlockRole.Attacker)),
-          stated ("can block creatures with shadow as though " <> it <> " had shadow") (Waived (RuleWaiver.ShadowEvasion BlockRole.Blocker)),
-          Grammar.only (rule (Grammar.before (stays <> " untap during ") (Grammar.choice [Grammar.exactly "your untap step" (StaysTapped Yours), Grammar.exactly their (StaysTapped Controllers)])))
-        ]
+  Reference.wanting $
+    let loses = case number of
+          Oracle.Filter.Singular -> "loses "
+          Oracle.Filter.Plural -> "lose "
+        (gets, more, has) = case number of
+          Oracle.Filter.Singular -> ("gets ", ["gets an additional ", "also gets "], "has ")
+          Oracle.Filter.Plural -> ("get ", ["get an additional ", "also get "], "have ")
+        (is, whose) = case number of
+          Oracle.Filter.Singular -> ("is ", "its")
+          Oracle.Filter.Plural -> ("are ", "their")
+        (crews, saddles) = case number of
+          Oracle.Filter.Singular -> ("crews", "saddles")
+          Oracle.Filter.Plural -> ("crew", "saddle")
+        assigns = case number of
+          Oracle.Filter.Singular -> "assigns"
+          Oracle.Filter.Plural -> "assign"
+        (attacks, blocks, stays, their, it) = case number of
+          Oracle.Filter.Singular -> ("attacks", "blocks", "doesn't", "its controller's untap step", "it")
+          Oracle.Filter.Plural -> ("attack", "block", "don't", "their controllers' untap steps", "they")
+        stated :: String -> Rule -> Grammar [Either Modification Rule]
+        stated literal = Grammar.only . rule . Grammar.exactly literal
+        -- Whom it blocks is another's only by a rule on that ('outmatched').
+        theirs = Grammar.admitting (const (Foldable.all (not . Noun.isHeld) . Noun.conjuncts))
+        change :: Grammar Modification -> Grammar (Either Modification Rule)
+        change = Grammar.embed Left (either Just (const Nothing))
+        rule :: Grammar Rule -> Grammar (Either Modification Rule)
+        rule = Grammar.embed Right (either (const Nothing) Just)
+        resized :: Grammar Modification
+        resized =
+          Grammar.embed
+            (\(p, t) -> Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (bounded p) (bounded t)))
+            (\m -> case m of Modification.ModifyPowerToughness c -> Just (unbounded (ModifyPowerToughness.power c), unbounded (ModifyPowerToughness.toughness c)); _ -> Nothing)
+            Number.change
+        bounded = Count.nonNegative . located
+        unbounded q = case q of
+          Quantity.Arithmetic (Arithmetic.Negate n) -> Quantity.Arithmetic (Arithmetic.Negate (unbounded n))
+          Quantity.Arithmetic (Arithmetic.NonNegative n) -> unlocated n
+          _ -> unlocated q
+        -- "Gets +1/+0 for each artifact you control".
+        scaled :: Grammar Modification
+        scaled =
+          Grammar.partial
+            (fmap (uncurry sized) . Count.resized located)
+            (\m -> case m of Modification.ModifyPowerToughness c -> fmap (fmap unlocated) (Count.unresized (ModifyPowerToughness.power c, ModifyPowerToughness.toughness c)); _ -> Nothing)
+            (Grammar.both Number.change (Grammar.before " for each " (Count.counting Oracle.Filter.Singular)))
+        -- The source's counters, whatever else gets this for them.
+        located q = case q of
+          Quantity.Arithmetic (Arithmetic.Negate n) -> Quantity.Arithmetic (Arithmetic.Negate (located n))
+          Quantity.ObjectCounters _ -> Quantity.Count (Count.members Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer) Filter.IsSource) {Count.Type.aggregation = Aggregation.Total q}
+          _ -> q
+        unlocated q = case q of
+          Quantity.Count c | Aggregation.Total n <- Count.Type.aggregation c, located n == q -> n
+          _ -> q
+        sized p t = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t)
+        -- CR 702.122a, CR 702.171a: "crews Vehicles as though its power were 2
+        -- greater".
+        tapped :: Grammar Modification
+        tapped =
+          let vehicles = (TapKeyword.Crew, Filter.HasSubtype Subtype.Vehicle)
+              mounts = (TapKeyword.Saddle, Filter.HasSubtype Subtype.Mount)
+              whom :: Grammar (Map.Map TapKeyword.TapKeyword Noun.Conjunct)
+              whom = Grammar.choice [Grammar.exactly (crews <> " Vehicles") (Map.fromList [vehicles]), Grammar.exactly (saddles <> " Mounts and " <> crews <> " Vehicles") (Map.fromList [mounts, vehicles])]
+              greater, instead :: Grammar TapCount.TapCount
+              greater = Grammar.embed (TapCount.GreaterBy . Integer.toNaturalSaturating) (\c -> case c of TapCount.GreaterBy n -> Just (toInteger n); _ -> Nothing) (Grammar.before (" as though " <> whose <> " power were ") (Grammar.after Grammar.digits " greater"))
+              instead = Grammar.exactly (" using " <> whose <> " toughness rather than " <> whose <> " power") TapCount.UsingToughness
+           in Grammar.embed (uncurry Modification.TapsCounting) (\m -> case m of Modification.TapsCounting ks c -> Just (ks, c); _ -> Nothing) (Grammar.both whom (Grammar.choice [greater, instead]))
+        numbered comparison = Grammar.embed (BlockedByOnly comparison) (\r -> case r of BlockedByOnly _ n -> Just n; _ -> Nothing)
+        changed :: Grammar [Modification] -> Grammar [Either Modification Rule]
+        changed = Grammar.partial (Just . fmap Left) (traverse (either Just (const Nothing)))
+        spared = Grammar.partial (Just . fmap Modification.GainKeyword) (traverse (\m -> case m of Modification.GainKeyword k -> Just k; _ -> Nothing)) sparing
+     in Grammar.choice
+          [ Grammar.only (change (Grammar.before gets scaled)),
+            Grammar.only (change tapped),
+            Grammar.only (Grammar.choice (Grammar.before gets (change resized) : fmap (\literal -> Scope.rarely (Grammar.before literal (change resized))) more)),
+            Grammar.before has (changed (Grammar.choice [granted quotation, spared])),
+            Grammar.only (Grammar.before is (change (becoming number))),
+            Grammar.before is (being quotation number),
+            Grammar.only (Grammar.before has (change (Becoming.based (Grammar.choice [Grammar.exactly "its mana value" (Quantity.Measure Measure.ManaValue), Count.amount])))),
+            Grammar.before loses (changed Becoming.losing),
+            -- CR 510.1a.
+            Grammar.only (change (Grammar.exactly (assigns <> " combat damage equal to " <> whose <> " toughness rather than " <> whose <> " power") (Modification.AssignCombatDamage CombatDamageAmount.EqualToToughness))),
+            Grammar.exactly "can't attack or block" [Right CantAttack, Right CantBlock],
+            Grammar.exactly "can't attack or block alone" [Right CantAttackAlone, Right CantBlockAlone],
+            Grammar.exactly (attacks <> " or " <> blocks <> " each combat if able") [Right MustAttack, Right MustBlock],
+            Grammar.only (rule (Grammar.embed CantActivate (\r -> case r of CantActivate k -> Just k; _ -> Nothing) (Grammar.before (whose <> " activated abilities can't be activated") exempting))),
+            Grammar.only (change (sturdy number)),
+            stated "can't attack" CantAttack,
+            stated "can't block" CantBlock,
+            stated "can't attack you" (CantAttackYou (Set.singleton AttackTargetKind.OfPlayer)),
+            stated "can't attack you or planeswalkers you control" (CantAttackYou (Set.fromList [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker])),
+            stated "can't attack alone" CantAttackAlone,
+            stated "can't block alone" CantBlockAlone,
+            Grammar.only (rule (Grammar.embed (CantBeBlocked PairwiseFrame.Counterpart) (\r -> case r of CantBeBlocked _ f -> Just f; _ -> Nothing) (Grammar.before "can't be blocked" blockers))),
+            stated "can't be blocked by creatures with greater power" (CantBeBlocked PairwiseFrame.Source (outpowered Comparison.GreaterThan)),
+            stated "can't be blocked by more than one creature" (BlockedByOnly Comparison.AtMost 1),
+            Grammar.only (rule (numbered Comparison.AtMost (Grammar.before "can't be blocked by more than " (Grammar.after Number.several " creatures")))),
+            Grammar.only (rule (numbered Comparison.AtLeast (Grammar.before "can't be blocked except by " (Grammar.after Number.several " or more creatures")))),
+            Grammar.only (rule (Grammar.embed CantBlockThese (\r -> case r of CantBlockThese f -> Just f; _ -> Nothing) (theirs (Grammar.choice [Grammar.before "can block only " (excepted combatants), Grammar.before "can't block " combatants])))),
+            stated (attacks <> " each combat if able") MustAttack,
+            stated (blocks <> " each combat if able") MustBlock,
+            stated "must be blocked if able" MustBeBlocked,
+            stated "can block an additional creature each combat" (BlocksMore (Just (Quantity.Literal 1))),
+            Grammar.only (rule (Grammar.embed (BlocksMore . Just . Quantity.Literal) (\r -> case r of BlocksMore (Just (Quantity.Literal n)) -> Just n; _ -> Nothing) (Grammar.before "can block an additional " (Grammar.after Number.several " creatures each combat")))),
+            stated "can block any number of creatures" (BlocksMore Nothing),
+            stated ("can attack as though " <> it <> " didn't have defender") (Waived RuleWaiver.Defender),
+            stated "can block creatures with shadow as though they didn't have shadow" (Waived (RuleWaiver.ShadowEvasion BlockRole.Attacker)),
+            stated ("can block creatures with shadow as though " <> it <> " had shadow") (Waived (RuleWaiver.ShadowEvasion BlockRole.Blocker)),
+            Grammar.only (rule (Grammar.before (stays <> " untap during ") (Grammar.choice [Grammar.exactly "your untap step" (StaysTapped Yours), Grammar.exactly their (StaysTapped Controllers)])))
+          ]
 
 -- | "Assigns combat damage equal to its toughness rather than its power" (CR
 -- 510.1a).
