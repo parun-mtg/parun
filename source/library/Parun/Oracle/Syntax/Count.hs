@@ -59,6 +59,10 @@ type Count = Count.Count Quantity.Quantity
 members :: Zone.Zone -> PlayerRef.PlayerRef -> Noun.Conjunct -> Count
 members zone whose f = Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone zone whose), Count.filter = f, Count.aggregation = Aggregation.Members}
 
+-- | How many opponents you have.
+opponents :: Quantity.Quantity
+opponents = Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members}
+
 anyone :: PlayerRef.PlayerRef
 anyone = PlayerRef.Relative PlayerRelation.AnyPlayer
 
@@ -195,7 +199,7 @@ counting number =
           counted (Grammar.embed dying (Just . Count.filter) (Grammar.after (dead number) " that died this turn")),
           -- CR 700.8a.
           -- CR 102.2.
-          Grammar.exactly (plural "opponent" "opponents" <> " you have") (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members}),
+          Grammar.exactly (plural "opponent" "opponents" <> " you have") opponents,
           voted (plural " vote" " votes"),
           counters (plural " counter on " " counters on "),
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) manaFrom,
@@ -377,7 +381,7 @@ defining share unshare g =
               <> ( do
                      Monad.guard (not (Text.null (snd (Text.Extra.breakOn clause t))))
                      -- An X nothing has announced is the one defined here.
-                     (_, before, rest) <- Grammar.parse g s {Scope.variable = Scope.Announced} t
+                     (_, before, rest) <- Grammar.parse g s {Scope.known = Scope.Announced} t
                      closing <- foldMap pure (Text.stripPrefix clause rest)
                      (q, closed, end) <- Grammar.parse amount before closing
                      (a, after, again) <- Grammar.parse g s {Scope.defined = Just q} t

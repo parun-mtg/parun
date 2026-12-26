@@ -78,16 +78,7 @@
                                       "value": {
                                         "kinds": [
                                           "Spell"
-                                        ],
-                                        "subject": {
-                                          "type": "Permanent",
-                                          "value": {
-                                            "type": "Matching",
-                                            "value": {
-                                              "type": "IsSource"
-                                            }
-                                          }
-                                        }
+                                        ]
                                       }
                                     },
                                     "modal": {

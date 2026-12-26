@@ -98,8 +98,8 @@
                   "type": "Attacker",
                   "value": {
                     "creature": {
-                      "type": "And",
-                      "value": []
+                      "type": "HasCardType",
+                      "value": "Creature"
                     }
                   }
                 }

@@ -21,6 +21,7 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AbilityTrait as AbilityTrait
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.BoundMeasure as BoundMeasure
@@ -234,7 +235,11 @@ adjectiveWords =
         -- CR 105.2.
         <> [(Text.pack "colorless", colorCount Comparison.Exactly 0), (Text.pack "multicolored", colorCount Comparison.AtLeast 2)]
         <> fmap (\t -> (non (Oracle.Filter.cardType Oracle.Filter.Singular t), Filter.Not (Filter.HasCardType t))) [minBound .. maxBound]
-        <> [(Text.pack "nontoken", Filter.Not Filter.IsToken)]
+        <> [ (Text.pack "nontoken", Filter.Not Filter.IsToken),
+             -- CR 301.5a, CR 700.9.
+             (Text.pack "equipped", Filter.HasAttached (Filter.HasSubtype Subtype.Equipment)),
+             (Text.pack "modified", Oracle.Filter.modifiedFilter)
+           ]
         <> fmap (\s -> (Text.pack "non-" <> Subtype.subtypeWord s, Filter.Not (Filter.HasSubtype s))) [minBound .. maxBound]
         <> fmap (\c -> (non (Oracle.Filter.color c), Filter.Not (Filter.HasColor c))) [minBound .. maxBound]
 
@@ -432,11 +437,12 @@ qualifiers kind number =
           Grammar.exactly " you control" (holder PlayerRelation.You)
             : Grammar.exactly " you don't control" (Filter.Not (holder PlayerRelation.You))
             : thatPlayers
-            : defended
+            : defenders
             : thatEither
             : Grammar.exactly " your team controls" (holder PlayerRelation.YourTeam)
             : Grammar.heard (Grammar.exactly " each opponent controls" (holder PlayerRelation.Opponent))
             : having (Set.member Scope.Player) (Grammar.exactly " the chosen player controls" (Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Chosen)))
+            : Grammar.exactly " enchanted player controls" (Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Enchanted))
             : Grammar.exactly " the monarch controls" (Filter.ControlledByRole (PlayerRole.Holding (SoleDesignation.Crown Crown.Monarch)))
             : fmap (\o -> Grammar.exactly o (holder PlayerRelation.Opponent)) opponents
       countered = case number of
@@ -501,16 +507,18 @@ thatPlayers =
   let named s = Grammar.choice (foldMap (\slot -> [Grammar.exactly " that player controls" (Filter.HeldByBound Holder.Controller slot)]) (Scope.person s))
    in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" that player controls"], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s f -> Grammar.render (named s) s f}
 
--- | " defending player controls", of a target (CR 508.5): the player the source
--- attacks, or whom the attack of another creature was declared on. Card data may
--- write either where the source attacks.
-defended :: Grammar.Grammar Scope.Scope Conjunct
-defended =
-  let role = Filter.ControlledByRole PlayerRole.Defending
-      named s = Grammar.choice (fmap (Grammar.exactly " defending player controls") (maybe [role] (\slot -> let bound = Filter.HeldByBound Holder.Controller slot in if Foldable.null (Scope.befallen s) then role : (Monad.guard (Scope.lax s) *> [bound]) else [bound]) (Scope.defending s)))
-      worded s = Grammar.choice (fmap (Grammar.exactly " defending player controls") (role : foldMap (pure . Filter.HeldByBound Holder.Controller) (Scope.defending s)))
-   in Grammar.admitting (\s _ -> Maybe.isJust (Scope.limit s)) $
-        Grammar.MkGrammar {Grammar.opens = Grammar.starting [" defending player controls"], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s f -> Grammar.render (worded s) s f}
+-- | " defending player controls": whom the source attacks, or any other of
+-- several (CR 508.5, CR 802.2a), but whom an event's own attacker does.
+defenders :: Grammar.Grammar Scope.Scope Conjunct
+defenders =
+  let bound s = foldMap (pure . Filter.HeldByBound Holder.Controller) (Scope.defending s)
+      role = [Filter.ControlledByRole PlayerRole.Defending]
+      meant s
+        | Scope.lax s = role <> bound s
+        | Foldable.elem Trigger.attackingCreature (Scope.befallen s) = bound s
+        | otherwise = role
+      named s = Grammar.choice (fmap (Grammar.exactly " defending player controls") (meant s))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" defending player controls"], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s f -> Grammar.render (named s) s f}
 
 -- | " that player or that planeswalker's controller controls", of the player or
 -- planeswalker targeted last.
@@ -615,7 +623,7 @@ variable =
         { Grammar.opens = Grammar.opens Number.x,
           Grammar.parse = \s t -> do
             (q, after, rest) <- Grammar.parse Number.x s t
-            Monad.guard (q /= announced || Scope.variable s >= (if Maybe.isJust (Scope.limit s) then Scope.Announced else Scope.Paid))
+            Monad.guard (q /= announced || Scope.known s >= (if Maybe.isJust (Scope.limit s) then Scope.Announced else Scope.Paid))
             o <- Attempt.each $ case Scope.limit s of
               Just _ -> Operand.EnclosingAmount : (Monad.guard (Scope.lax s) *> (Monad.guard (q == announced) *> [direct]) <> (case q of Quantity.Measure m -> [Operand.OfSource m]; _ -> []))
               Nothing -> Monad.guard (q == announced) *> [direct]

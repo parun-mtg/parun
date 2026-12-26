@@ -245,7 +245,7 @@ announced g =
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> do
-            let number = Maybe.fromMaybe (Quantity.InSlot Target.xSlot) (Scope.defined s)
+            let number = Maybe.fromMaybe (Quantity.InSlot Target.xSlot) (Monad.mplus (Scope.defined s) (Scope.variable s))
             (described, inner, rest) <- Grammar.parse g s {Scope.limit = Just (Just number)} t
             let after = inner {Scope.limit = Scope.limit s}
                 slot = (if limited described then described {TargetSlot.amount = Just number} else described) {TargetSlot.perPlayer = Scope.apiece s}
@@ -284,7 +284,7 @@ countedSlot number plain others =
       -- The X announced, or a number worked out as the targets are chosen (CR
       -- 601.2c).
       announcedX = Quantity.InSlot Target.xSlot
-      worked = Grammar.choice [Number.thatMuch "that many", Grammar.admitting (\s q -> Scope.variable s == Scope.Announced || q /= announcedX) Number.x]
+      worked = Grammar.choice [Number.thatMuch "that many", Grammar.admitting (\s q -> Scope.known s == Scope.Announced || q /= announcedX) Number.x]
       variable =
         Grammar.embed
           (\q -> if q == announcedX then SlotCount.AnnouncedX else SlotCount.Computed (HowMany.Exactly q))
@@ -637,7 +637,7 @@ every determiner number =
 -- | The permanent the source is attached to (CR 303.4b, CR 301.5a).
 host :: Grammar ObjectRef.ObjectRef
 host =
-  let nouns = fmap Text.pack ["creature", "permanent", "land", "artifact", "enchantment", "planeswalker"]
+  let nouns = fmap Text.pack ["creature", "permanent", "land", "artifact", "enchantment", "planeswalker", "Plains", "Island", "Swamp", "Mountain", "Forest"]
       phrasings = (<>) <$> fmap Text.pack ["enchanted ", "equipped ", "fortified "] <*> nouns
       ref = ObjectRef.EachMatching Filter.IsHostOfSource
    in Grammar.MkGrammar
@@ -823,9 +823,21 @@ lastKnown :: Grammar SlotName.SlotName -> Grammar SlotName.SlotName
 lastKnown g =
   Grammar.MkGrammar
     { Grammar.opens = Grammar.opens g,
-      Grammar.parse = \s t -> fmap (\(slot, after, rest) -> (if slot == Target.becameSlot then Maybe.fromMaybe slot (Scope.departed s) else slot, after, rest)) (Grammar.parse g s t),
-      Grammar.render = \s slot -> Foldable.concatMap (Grammar.render g s) ((Monad.guard (Scope.departed s == Just slot) *> [Target.becameSlot]) <> [slot])
+      Grammar.parse = \s t -> fmap (\(slot, after, rest) -> (if Foldable.elem slot arrivals then Maybe.fromMaybe slot (Scope.departed s) else slot, after, rest)) (Grammar.parse g s t),
+      Grammar.render = \s slot -> Foldable.concatMap (Grammar.render g s) ((Monad.guard (Scope.departed s == Just slot) *> arrivals) <> [slot])
     }
+
+-- | What an object that left became: of the event's, or of the source's host.
+arrivals :: [SlotName.SlotName]
+arrivals = [Target.becameSlot, Trigger.departedCard]
+
+-- | Whether the event was the source's host leaving the battlefield.
+widowed :: Scope.Scope -> Bool
+widowed = Foldable.elem Trigger.departedCard . Scope.befallen
+
+-- | An Aura by name once its host has died, the card it became (CR 400.7f).
+remains :: Grammar SlotName.SlotName
+remains = Grammar.admitting (\s _ -> widowed s && Set.member (Filter.HasSubtype Subtype.Aura) (Scope.kinds s)) (Grammar.exactly self Target.becameSlot)
 
 -- | "The sacrificed creature", sacrificed to pay the cost, which is then what
 -- "it" means (CR 608.2c).
