@@ -149,10 +149,6 @@ foreseeing literals with without =
       render = \s a -> render with s a <> render without s a
     }
 
--- | A grammar read and never written, for words another says better.
-heard :: Grammar s a -> Grammar s a
-heard g = g {render = \_ _ -> []}
-
 -- | A grammar over another type. The functions must undo one another where both
 -- answer, which nothing checks: prefer 'embed'.
 partial :: (a -> Maybe b) -> (b -> Maybe a) -> Grammar s a -> Grammar s b

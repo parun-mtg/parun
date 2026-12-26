@@ -81,9 +81,9 @@ dealers number =
       source = Grammar.admitting (const (Foldable.notElem (Filter.HasCardType CardType.Creature) . Noun.conjuncts)) (objects Noun.Source number)
       described = [source, within Zone.Stack cast, standing (objects Noun.Permanent number)]
       -- "Black sources and red sources".
-      several g = Grammar.heard (Grammar.partial (\(a, b) -> Just (Filter.Or [a, b])) (const Nothing) (Grammar.both (Grammar.after g " and ") g))
+      several g = Scope.rarely (Grammar.partial (\(a, b) -> Just (Filter.Or [a, b])) (\f -> case f of Filter.Or [a, b] -> Just (a, b); _ -> Nothing) (Grammar.both (Grammar.after g " and ") g))
    in Grammar.choice $ case number of
-        Oracle.Filter.Singular -> described <> [Grammar.heard (Grammar.exactly "any source" (Filter.And [])), itself, host]
+        Oracle.Filter.Singular -> described <> [Scope.rarely (Grammar.exactly "any source" (Filter.And [])), itself, host]
         Oracle.Filter.Plural -> described <> fmap several described
 
 -- | "Enchanted creature", whose noun is the source's to give where a filter says

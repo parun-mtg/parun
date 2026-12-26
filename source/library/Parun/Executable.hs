@@ -271,7 +271,7 @@ ingest dataRoot path = do
           table = everyCard {LegalityTable.cards = Map.restrictKeys (LegalityTable.cards everyCard) (Set.fromList (fmap (Ingest.cardKey . snd) pool))}
       ByteString.writeFile tableFile (Encoding.encodeUtf8 (Legality.renderTable table))
       sheetsStamped <- fmap Foldable.length (Monad.filterM (\(file, sheet, new) -> if new == sheet then pure False else True <$ ByteString.writeFile file (fileBytes StickerSheet.codec new)) stickers)
-      markers <- syncUnrendered dataRoot (filter (Maybe.isNothing . Oracle.render) (fmap snd pool))
+      markers <- syncMarkers dataRoot "oracle-unrendered" (filter (Maybe.isNothing . Reading.rendering) (fmap snd pool))
       let reasons =
             Map.fromListWith
               (+)
@@ -283,7 +283,7 @@ ingest dataRoot path = do
       putStrLn $ "already in the pool: " <> show (Foldable.length (filter (== Right False) outcomes))
       putStrLn $ "pool files given Oracle text: " <> show stamped
       putStrLn $ "sticker sheets given Oracle text: " <> show sheetsStamped
-      reportMarkers markers
+      reportMarkers "unrendered" markers
       putStrLn $ "pool cards with legality data: " <> show (Map.size (LegalityTable.cards table)) <> " of " <> show (Foldable.length pool)
       putStrLn $ "left out: " <> show (Foldable.sum reasons)
       Foldable.traverse_ (\(kind, n) -> TextIO.putStrLn (Text.pack "  " <> kind <> Text.pack (": " <> show n))) (Map.toDescList reasons)
@@ -291,26 +291,44 @@ ingest dataRoot path = do
 -- | Prints how much of the pool Parun.Oracle renders, by card and by ability:
 -- the coverage the Oracle check measures (#5477). Parun.IngestSpec checks the
 -- cards it renders in full; an ability rendered on any other card is counted
--- but not checked. Also syncs data/oracle-unrendered ('syncUnrendered').
+-- but not checked. Of the cards whose whole text is read, prints how many of
+-- those texts come back ('Oracle.Fidelity'). Also syncs data/oracle-unrendered
+-- and data/oracle-reworded ('syncMarkers'). As many threads as the runtime has
+-- capabilities read the cards.
 oracle :: DataRoot.DataRoot -> IO ()
 oracle dataRoot = do
   let root = Registry.rootIn dataRoot
+      says = not . Foldable.null . Oracle.wordings
+      -- Every face, whatever its layout: what the web client words (#9868). Each
+      -- is read here, the reading being what this command spends its time on.
+      one card = do
+        let these = Foldable.concatMap (uncurry (flip Reading.describedBy)) faces
+            faces = fmap (\face -> (face, Oracle.readings face)) (Foldable.toList (Card.Type.faces card))
+            passages = Foldable.concatMap (fmap (not . Foldable.null . snd) . snd) faces
+            standing = fmap (Foldable.foldl' max Oracle.Preferred . fmap (\(face, passage, reading) -> Oracle.fidelity face passage reading)) (Oracle.readInFull card faces)
+        Monad.void (Exception.evaluate (Foldable.sum (fmap (\a -> if says a then 1 else Foldable.length (Oracle.node a)) these) + Foldable.length (filter id passages) + maybe 0 fromEnum standing))
+        pure (card, these, passages, standing)
   loaded <- Registry.loadRoot root
   let cards = Maybe.mapMaybe Registry.referenceCard loaded
-      -- Every face, whatever its layout: what the web client words (#9868). Each
-      -- is read once here, the reading being what this command spends its time on.
-      each = fmap (\card -> (card, Foldable.concatMap Oracle.described (Card.Type.faces card))) cards
-      says = not . Foldable.null . Oracle.wordings
+  threads <- Concurrent.capabilities
+  read_ <- Concurrent.started threads (fmap one cards) >>= sequenceA
+  let each = fmap (\(card, these, _, _) -> (card, these)) read_
       (rendered, unrendered) = List.partition (\(card, these) -> Maybe.isJust (Oracle.renderable card) && Foldable.all says these) each
       abilities = Foldable.concatMap (\(card, these) -> fmap (\a -> Maybe.isJust (Oracle.renderable card) && says a) these) each
       whole = Foldable.concatMap snd rendered
-  syncUnrendered dataRoot (fmap fst unrendered) >>= reportMarkers
+      parsed = Foldable.concatMap (\(_, _, passages, _) -> passages) read_
+      wordedAs fidelity = Maybe.mapMaybe (\(card, _, _, standing) -> card <$ Monad.guard (standing == Just fidelity)) read_
+      total = Foldable.length (Maybe.mapMaybe (\(_, _, _, standing) -> standing) read_)
+  syncMarkers dataRoot "oracle-unrendered" (fmap fst unrendered) >>= reportMarkers "unrendered"
+  syncMarkers dataRoot "oracle-reworded" (wordedAs Oracle.Reworded) >>= reportMarkers "reworded"
   putStrLn $ "rendered: " <> show (Foldable.length rendered) <> " of " <> show (Foldable.length cards)
   putStrLn $ "abilities rendered: " <> show (Foldable.length (filter id abilities)) <> " of " <> show (Foldable.length abilities) <> ", " <> show (Foldable.length whole) <> " of them on cards rendered in full"
+  putStrLn $ "passages parsed: " <> show (Foldable.length (filter id parsed)) <> " of " <> show (Foldable.length parsed)
+  putStrLn $ "cards read in full: " <> show total
+  Foldable.for_ [(Oracle.Preferred, "first wording is the text"), (Oracle.Admitted, "another wording is the text"), (Oracle.Reworded, "worded only so as to be read the same")] $ \(fidelity, label) ->
+    putStrLn $ "  " <> label <> ": " <> show (Foldable.length (wordedAs fidelity))
   let described = Foldable.concatMap snd each
       ranked = List.sortOn (\(name, (alone, _)) -> (negate alone, name)) (Map.toList (Oracle.blockers described))
-      parsed = Foldable.concatMap (Foldable.concatMap (fmap (not . Foldable.null . snd) . Oracle.readings) . Card.Type.faces) cards
-  putStrLn $ "passages parsed: " <> show (Foldable.length (filter id parsed)) <> " of " <> show (Foldable.length parsed)
   putStrLn "abilities with a wording, by kind, on every face:"
   Foldable.for_ [minBound .. maxBound] $ \k -> do
     let these = filter ((== k) . Oracle.kind) described
@@ -488,27 +506,28 @@ stampSheet (exact, _) sheet =
   let name = StickerSheet.Type.name sheet
    in fmap (maybe sheet (\text -> sheet {StickerSheet.Type.oracleText = Just text})) (Ingest.exactText exact (name, name))
 
--- | Makes data/oracle-unrendered hold exactly one empty SLUG.txt per card
--- Parun.Oracle does not render, the list Parun.IngestSpec checks: a card that
--- stops rendering gains its marker and one that starts loses it. Returns the
--- slugs added and removed.
-syncUnrendered :: DataRoot.DataRoot -> [Card.Type.Card] -> IO ([String], [String])
-syncUnrendered dataRoot cards = do
-  let directory = DataRoot.unwrap dataRoot <> "/oracle-unrendered"
+-- | Makes a directory of the data hold exactly one empty SLUG.txt per card
+-- given: data/oracle-unrendered for those Parun.Oracle does not render, the list
+-- Parun.IngestSpec checks, and data/oracle-reworded for those it reads and words
+-- otherwise, the list Parun.OracleReadingSpec checks. Returns the slugs added
+-- and removed.
+syncMarkers :: DataRoot.DataRoot -> FilePath -> [Card.Type.Card] -> IO ([String], [String])
+syncMarkers dataRoot name cards = do
+  let directory = DataRoot.unwrap dataRoot <> "/" <> name
+  -- Git keeps no empty directory.
+  Directory.createDirectoryIfMissing False directory
   files <- Directory.listDirectory directory
   let listed = Map.fromList (fmap (\file -> (maybe file Text.unpack (Text.stripSuffix (Text.pack ".txt") (Text.pack file)), file)) files)
-      unrendered =
-        Set.fromList
-          (fmap (Text.unpack . Slug.unwrap . Registry.filedAs) cards)
-      added = Set.toList (Set.difference unrendered (Map.keysSet listed))
-      removed = Map.withoutKeys listed unrendered
+      marked = Set.fromList (fmap (Text.unpack . Slug.unwrap . Registry.filedAs) cards)
+      added = Set.toList (Set.difference marked (Map.keysSet listed))
+      removed = Map.withoutKeys listed marked
   Foldable.traverse_ (\slug -> writeFile (directory <> "/" <> slug <> ".txt") "") added
   Foldable.traverse_ (\file -> Directory.removeFile (directory <> "/" <> file)) removed
   pure (added, Map.keys removed)
 
-reportMarkers :: ([String], [String]) -> IO ()
-reportMarkers (added, removed) = do
-  putStrLn $ "unrendered markers added: " <> show (Foldable.length added) <> ", removed: " <> show (Foldable.length removed)
+reportMarkers :: String -> ([String], [String]) -> IO ()
+reportMarkers name (added, removed) = do
+  putStrLn $ name <> " markers added: " <> show (Foldable.length added) <> ", removed: " <> show (Foldable.length removed)
   Foldable.traverse_ (putStrLn . ("  + " <>)) added
   Foldable.traverse_ (putStrLn . ("  - " <>)) removed
 
