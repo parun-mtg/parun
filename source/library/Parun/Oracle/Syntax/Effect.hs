@@ -1614,7 +1614,7 @@ chosen =
             -- to combine.
             let few :: Int
                 few = case Foldable.length modes of
-                  2 -> 12
+                  2 -> 24
                   3 -> 6
                   4 -> 6
                   _ -> 1

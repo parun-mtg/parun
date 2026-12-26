@@ -828,6 +828,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         shown = SlotName.MkSlotName (Text.pack "shown")
         among f = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong shown f)
     Spec.assertEqWith s "the rest" (moved "Reveal cards from the top of your library until you reveal a land card. Put that card onto the battlefield and the rest into your graveyard.") [among land, among (Filter.Not land)]
+    Spec.assertEqWith s "the rest of those picked from" (drop 1 (moved "Reveal cards from the top of your library until you reveal two land cards. Put one of them into your hand and the rest into your graveyard.")) [ObjectRef.InSlot shown]
     Spec.assertEqWith s "that card" (moved "Reveal the top card of your library. ~ deals 1 damage to you. Put that card into your hand.") [ObjectRef.InSlot shown]
 
   -- CR 201.2: a name is cased as the card's own text has it, and ends where the

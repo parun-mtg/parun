@@ -349,11 +349,7 @@ chosen =
   let make pile (n, f) = do
         -- The last card left is no choice.
         Monad.guard (not (Scope.parted pile && Scope.left pile == Just 1))
-        Just
-          ( n,
-            ObjectRef.ChosenCardFromAmong
-              (amongst (Scope.cards pile) n f)
-          )
+        Just (n, ObjectRef.ChosenCardFromAmong (amongst (Scope.cards pile) n f))
       match pile (n, r) = case r of
         ObjectRef.ChosenCardFromAmong c | make pile (n, ChosenCardFromAmong.filter c) == Just (n, r) -> Just (n, ChosenCardFromAmong.filter c)
         _ -> Nothing
@@ -361,6 +357,8 @@ chosen =
         let less k = Monad.mfilter (>= 0) (fmap (subtract k) (Scope.left pile))
          in pile
               { Scope.parted = True,
+                -- The rest may be of the kind sought.
+                Scope.sought = Nothing,
                 Scope.left = case n of
                   HowMany.Exactly (Quantity.Literal k) -> less k
                   _ -> Nothing
@@ -595,7 +593,7 @@ picked manner =
           from
             (\pile (f, g) -> Just (Oracle.Filter.Plural, ObjectRef.AllOf (each pile (f :| [g]))))
             (\pile r -> case r of (Oracle.Filter.Plural, ObjectRef.AllOf refs@(ObjectRef.ChosenCardFromAmong a :| [ObjectRef.ChosenCardFromAmong b])) | each pile (ChosenCardFromAmong.filter a :| [ChosenCardFromAmong.filter b]) == refs -> Just (ChosenCardFromAmong.filter a, ChosenCardFromAmong.filter b); _ -> Nothing)
-            (\_ pile -> pile {Scope.parted = True, Scope.left = Nothing})
+            (\_ pile -> pile {Scope.parted = True, Scope.left = Nothing, Scope.sought = Nothing})
             (Grammar.both (Grammar.after (Cost.single Noun.Card) " and/or ") (Grammar.after (Cost.single Noun.Card) " from among them"))
    in Grammar.choice (Grammar.partial (\(n, r) -> Just (number n, r)) match (Grammar.admitting (const (admits . fst)) chosen) : (Monad.guard (manner == Allowed) *> [both_]))
 
@@ -848,7 +846,7 @@ casting =
           from
             (\pile (number, f) -> fmap (\ref -> (number, (ref, Monad.guard (f /= Filter.And []) *> Just f))) (among (Filter.And []) pile))
             (\pile (number, (r, f)) -> Monad.guard (Just r == among (Filter.And []) pile) *> Just (number, Maybe.fromMaybe (Filter.And []) f))
-            (\_ pile -> pile {Scope.parted = True, Scope.left = Nothing})
+            (\_ pile -> pile {Scope.parted = True, Scope.left = Nothing, Scope.sought = Nothing})
             ( Grammar.choice
                 [ Grammar.both (Grammar.exactly "" Oracle.Filter.Singular) (Grammar.after (Cost.articled Noun.Spell) " from among them without paying its mana cost"),
                   Grammar.heard (Grammar.both (Grammar.exactly "" Oracle.Filter.Singular) (Grammar.after (Cost.articled Noun.Spell) " from among those cards without paying its mana cost")),
