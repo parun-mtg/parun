@@ -1,0 +1,322 @@
+1 Abyssal Persecutor
+1 Adarkar Valkyrie
+1 Aether Gale
+1 Aether Snap
+1 Afterlife
+1 Angel of the Dire Hour
+1 Angelic Field Marshal
+1 Annihilate
+1 Arcane Lighthouse
+1 Argentum Armor
+1 Armistice
+1 Artisan of Kozilek
+1 Assault Suit
+1 Azure Mage
+1 Bad Moon
+1 Barren Moor
+1 Beastmaster Ascension
+1 Beetleback Chief
+1 Benevolent Offering
+1 Bitter Feud
+1 Black Sun's Zenith
+1 Blasphemous Act
+1 Bloodgift Demon
+1 Bogardan Hellkite
+1 Bojuka Bog
+1 Bonehoard
+1 Bosh, Iron Golem
+1 Bottle Gnomes
+1 Brave the Elements
+1 Breaching Leviathan
+1 Brine Elemental
+1 Buried Ruin
+1 Burnished Hart
+1 Butcher of Malakir
+1 Cackling Counterpart
+1 Caged Sun
+1 Call to Mind
+1 Cathars' Crusade
+1 Cathodion
+1 Celestial Crusader
+1 Chaos Warp
+1 Charcoal Diamond
+1 Collective Unconscious
+1 Comeuppance
+1 Commander's Sphere
+1 Compulsive Research
+1 Concentrate
+1 Condemn
+1 Containment Priest
+1 Coral Atoll
+1 Creeperhulk
+1 Crown of Doom
+1 Crypt Ghast
+1 Crypt of Agadeem
+1 Crystal Vein
+1 Cyclonic Rift
+1 Daretti, Scrap Savant
+1 Darksteel Citadel
+1 Decree of Justice
+1 Deep-Sea Kraken
+1 Demon of Wailing Agonies
+1 Deploy to the Front
+1 Desert Twister
+1 Disciple of Bolas
+1 Dismiss
+1 Distorting Wake
+1 Domineering Will
+1 Dormant Volcano
+1 Drana, Kalastria Bloodchief
+1 Dread Return
+1 Dreamstone Hedron
+1 Dregs of Sorrow
+1 Drifting Meadow
+1 Drove of Elves
+1 Dualcaster Mage
+1 Dulcet Sirens
+1 Elvish Archdruid
+1 Elvish Mystic
+1 Elvish Skysweeper
+1 Elvish Visionary
+1 Emerald Medallion
+1 Emeria, the Sky Ruin
+1 Epochrasite
+1 Essence Warden
+1 Everflowing Chalice
+1 Everglades
+1 Evernight Shade
+1 Evolving Wilds
+1 Exclude
+1 Ezuri, Renegade Leader
+1 Faithless Looting
+1 Farhaven Elf
+1 Fathom Seer
+1 Feldon of the Third Path
+1 Fell the Mighty
+1 Fire Diamond
+1 Flamekin Village
+1 Flametongue Kavu
+1 Flesh Carver
+1 Flickerwisp
+1 Fog Bank
+1 Fool's Demise
+1 Forest
+1 Forgotten Cave
+1 Fresh Meat
+1 Freyalise, Llanowar's Fury
+1 Frost Titan
+1 Gargoyle Castle
+1 Geist-Honored Monk
+1 Ghost Quarter
+1 Ghoulcaller Gisa
+1 Gift of Estates
+1 Goblin Welder
+1 Grand Abolisher
+1 Grave Sifter
+1 Grave Titan
+1 Gray Merchant of Asphodel
+1 Great Furnace
+1 Grim Flowering
+1 Hallowed Spiritkeeper
+1 Harrow
+1 Haunted Fengraf
+1 Havenwood Battleground
+1 Hoard-Smelter Dragon
+1 Hoverguard Sweepers
+1 Hunting Triad
+1 Ichor Wellspring
+1 Immaculate Magistrate
+1 Impact Resonance
+1 Imperious Perfect
+1 Incite Rebellion
+1 Infernal Offering
+1 Infinite Reflection
+1 Ingot Chewer
+1 Intellectual Offering
+1 Into the Roil
+1 Island
+1 Ixidron
+1 Jalum Tome
+1 Jazal Goldmane
+1 Jet Medallion
+1 Joraga Warcaller
+1 Jungle Basin
+1 Junk Diver
+1 Karoo
+1 Kemba, Kha Regent
+1 Kor Sanctifiers
+1 Lashwrithe
+1 Lifeblood Hydra
+1 Liliana's Reaver
+1 Liquimetal Coating
+1 Llanowar Elves
+1 Lonely Sandbar
+1 Loreseeker's Stone
+1 Lorthos, the Tidemaker
+1 Loxodon Warhammer
+1 Lys Alana Huntmaster
+1 Magmaquake
+1 Magus of the Coffers
+1 Malicious Affliction
+1 Marble Diamond
+1 Marshal's Anthem
+1 Martial Coup
+1 Mask of Memory
+1 Masked Admirers
+1 Masterwork of Ingenuity
+1 Mentor of the Meek
+1 Midnight Haunting
+1 Mind Stone
+1 Mobilization
+1 Moonsilver Spear
+1 Morkrut Banshee
+1 Moss Diamond
+1 Mountain
+1 Mulldrifter
+1 Mutilate
+1 Mycosynth Wellspring
+1 Myr Battlesphere
+1 Myr Retriever
+1 Myr Sire
+1 Myriad Landscape
+1 Nahiri, the Lithomancer
+1 Nantuko Shade
+1 Necromantic Selection
+1 Nekrataal
+1 Nevinyrral's Disk
+1 Nomads' Assembly
+1 Ob Nixilis of the Black Oath
+1 Oblation
+1 Oran-Rief, the Vastwood
+1 Overrun
+1 Overseer of the Damned
+1 Overwhelming Stampede
+1 Palladium Myr
+1 Panic Spellbomb
+1 Pearl Medallion
+1 Pentavus
+1 Pestilence Demon
+1 Phyrexia's Core
+1 Phyrexian Gargantua
+1 Phyrexian Ingester
+1 Pilgrim's Eye
+1 Plains
+1 Polluted Mire
+1 Pongify
+1 Pontiff of Blight
+1 Praetor's Counsel
+1 Predator, Flagship
+1 Priest of Titania
+1 Primordial Sage
+1 Pristine Talisman
+1 Profane Command
+1 Promise of Power
+1 Rampaging Baloths
+1 Raving Dead
+1 Read the Bones
+1 Reaper from the Abyss
+1 Reclamation Sage
+1 Reef Worm
+1 Reliquary Tower
+1 Remote Isle
+1 Requiem Angel
+1 Return to Dust
+1 Riptide Survivor
+1 Rite of Replication
+1 Ruby Medallion
+1 Rush of Knowledge
+1 Sacred Mesa
+1 Sapphire Medallion
+1 Scrap Mastery
+1 Sea Gate Oracle
+1 Secluded Steppe
+1 Seer's Sundial
+1 Serra Avatar
+1 Shaper Parasite
+1 Shriekmaw
+1 Siege Behemoth
+1 Sign in Blood
+1 Silklash Spider
+1 Silverblade Paladin
+1 Skeletal Scrying
+1 Skirsdag High Priest
+1 Skullclamp
+1 Sky Diamond
+1 Skyhunter Skirmisher
+1 Slippery Karst
+1 Smoldering Crater
+1 Sol Ring
+1 Solemn Simulacrum
+1 Song of the Dryads
+1 Soul of the Harvest
+1 Spectral Procession
+1 Sphinx of Jwar Isle
+1 Sphinx of Magosi
+1 Sphinx of Uthuun
+1 Spine of Ish Sah
+1 Spitebellows
+1 Spoils of Blood
+1 Starstorm
+1 Steel Hellkite
+1 Stitcher Geralf
+1 Stormsurge Kraken
+1 Strata Scythe
+1 Stroke of Genius
+1 Sudden Spoiling
+1 Sun Titan
+1 Sunblast Angel
+1 Swamp
+1 Swiftfoot Boots
+1 Sword of Vengeance
+1 Sylvan Offering
+1 Sylvan Ranger
+1 Sylvan Safekeeper
+1 Syphon Mind
+1 Tectonic Edge
+1 Teferi, Temporal Archmage
+1 Temple of the False God
+1 Tendrils of Corruption
+1 Terastodon
+1 Terramorphic Expanse
+1 Thornweald Archer
+1 Thran Dynamo
+1 Thunderfoot Baloth
+1 Timberwatch Elf
+1 Titania's Chosen
+1 Titania, Protector of Argoth
+1 Tormod's Crypt
+1 Tornado Elemental
+1 Trading Post
+1 Tragic Slip
+1 Tranquil Thicket
+1 True Conviction
+1 Tuktuk the Explorer
+1 Turn to Frog
+1 Twilight Shepherd
+1 Tyrant's Familiar
+1 Unstable Obelisk
+1 Ur-Golem's Eye
+1 Vampire Hexmage
+1 Victimize
+1 Volcanic Offering
+1 Wake the Dead
+1 Warmonger Hellkite
+1 Wave of Vitriol
+1 Wayfarer's Bauble
+1 Well of Ideas
+1 Wellwisher
+1 Whipflare
+1 Whirlwind
+1 White Sun's Zenith
+1 Whitemane Lion
+1 Willbender
+1 Wing Shards
+1 Wolfbriar Elemental
+1 Wolfcaller's Howl
+1 Wood Elves
+1 Word of Seizing
+1 Worn Powerstone
+1 Wren's Run Packmaster
+1 Wurmcoil Engine
+1 Xathrid Demon
+1 Zoetic Cavern

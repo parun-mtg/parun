@@ -1,0 +1,192 @@
+1 Abundant Growth
+1 Abzan Charm
+1 Activated Sleeper
+1 Adriana, Captain of the Guard
+1 Alesha, Who Smiles at Death
+1 Ambition's Cost
+1 Anafenza, Kin-Tree Spirit
+1 Arcane Sanctum
+1 Arcane Signet
+1 Archelos, Lagoon Mystic
+1 Arvad the Cursed
+1 Ashling the Pilgrim
+1 Atla Palani, Nest Tender
+1 Ayesha Tanaka, Armorer
+1 Bad River
+1 Baleful Strix
+1 Baru, Wurmspeaker
+1 Battlefield Forge
+1 Beast Within
+1 Bedevil
+1 Bell Borca, Spectral Sergeant
+1 Blackblade Reforged
+1 Bladewing, Deathless Tyrant
+1 Bojuka Bog
+1 Bontu's Monument
+1 Boros Garrison
+1 Cadric, Soul Kindler
+1 Canopy Vista
+1 Captain Lannery Storm
+1 Cascading Cataracts
+1 Chromanticore
+1 Cinder Glade
+1 Coalition Relic
+1 Coiling Oracle
+1 Command Tower
+1 Commander's Sphere
+1 Crumbling Necropolis
+1 Crystal Quarry
+1 Cultivate
+1 Day of Destiny
+1 Dihada, Binder of Wills
+1 Dragonskull Summit
+1 Drana, Liberator of Malakir
+1 Duneblast
+1 Echoing Truth
+1 Emperor Mihail II
+1 Etali, Primal Storm
+1 Evolving Wilds
+1 Exotic Orchard
+1 Explore
+1 Explosive Vegetation
+1 Faeburrow Elder
+1 Faithless Looting
+1 Fallaji Wayfarer
+1 Farseek
+1 Fellwar Stone
+1 Flood Plain
+1 Foreboding Ruins
+1 Frontier Bivouac
+1 Fusion Elemental
+1 Garna, the Bloodflame
+1 Geier Reach Sanitarium
+1 General Marhault Elsdragon
+1 Generous Gift
+1 Gerrard's Hourglass Pendant
+1 Glint-Eye Nephilim
+1 Grasslands
+1 Greensleeves, Maro-Sorcerer
+1 Growth Spiral
+1 Hazezon, Shaper of Sand
+1 Hazoret's Monument
+1 Hedron Archive
+1 Hero of Precinct One
+1 Hero's Blade
+1 Hero's Downfall
+1 Heroes' Podium
+1 Historian's Boon
+1 Honor-Worn Shaku
+1 Illuna, Apex of Wishes
+1 Iridian Maelstrom
+1 Jared Carthalion
+1 Jasmine Boreal of the Seven
+1 Jazal Goldmane
+1 Jedit Ojanen, Mercenary
+1 Jenson Carthalion, Druid Exile
+1 Josu Vess, Lich Knight
+1 Jungle Shrine
+1 Kari Zev, Skyship Raider
+1 Kaya's Wrath
+1 Knight of New Alara
+1 Kodama's Reach
+1 Kothophed, Soul Hoarder
+1 Krenko, Tin Street Kingpin
+1 Krosan Verge
+1 Lavalanche
+1 Maelstrom Archangel
+1 Maelstrom Nexus
+1 Mana Cannons
+1 Merciless Eviction
+1 Migration Path
+1 Mikokoro, Center of the Sea
+1 Mobilized District
+1 Moira, Urborg Haunt
+1 Mortify
+1 Mountain Valley
+1 Murmuring Bosk
+1 Mystic Monastery
+1 Naya Charm
+1 Neheb, Dreadhorde Champion
+1 Nethroi, Apex of Death
+1 Night's Whisper
+1 Nomad Outpost
+1 O-Kagachi, Vengeful Kami
+1 Obsidian Obelisk
+1 Odric, Lunarch Marshal
+1 Ohabi Caleria
+1 Oketra's Monument
+1 Opulent Palace
+1 Orca, Siege Demon
+1 Orzhov Basilica
+1 Painful Truths
+1 Path to Exile
+1 Path to the World Tree
+1 Prairie Stream
+1 Primeval Spawn
+1 Primevals' Glorious Rebirth
+1 Prophetic Prism
+1 Radiant Flames
+1 Rakdos Carnarium
+1 Ramirez DePietro, Pillager
+1 Ramses, Assassin Lord
+1 Rasputin, the Oneiromancer
+1 Read the Bones
+1 Reliquary Tower
+1 Rienne, Angel of Rebirth
+1 Robaran Mercenaries
+1 Rocky Tar Pit
+1 Rohgahh, Kher Keep Overlord
+1 Rosnakht, Heir of Rohgahh
+1 Sandsteppe Citadel
+1 Savage Lands
+1 Search for Tomorrow
+1 Seaside Citadel
+1 Selvala, Explorer Returned
+1 Shanid, Sleepers' Scourge
+1 Shivan Gorge
+1 Shizo, Death's Storehouse
+1 Sivitri, Dragon Master
+1 Smoldering Marsh
+1 Sol Ring
+1 Solemn Simulacrum
+1 Stangg, Echo Warrior
+1 Sultai Charm
+1 Sunken Hollow
+1 Surrak Dragonclaw
+1 Sword of the Chosen
+1 Sylvan Reclamation
+1 Tajic, Blade of the Legion
+1 Temple of Malice
+1 Temple of Silence
+1 Temple of Triumph
+1 Tenza, Godo's Maul
+1 Terminate
+1 Terramorphic Expanse
+1 Teshar, Ancestor's Apostle
+1 Tetsuo, Imperial Champion
+1 The Circle of Loyalty
+1 The Ever-Changing 'Dane
+1 The Lady of Otaria
+1 The Mana Rig
+1 The Peregrine Dynamo
+1 The Reaver Cleaver
+1 Thrill of Possibility
+1 Tiller Engine
+1 Time Wipe
+1 Tobias, Doomed Conqueror
+1 Tor Wauki the Younger
+1 Torsten, Founder of Benalia
+1 Transguild Courier
+1 Traxos, Scourge of Kroog
+1 Two-Headed Hellkite
+1 Tyrite Sanctum
+1 Unbreakable Formation
+1 Unite the Coalition
+1 Urza's Ruinous Blast
+1 Verrak, Warped Sengir
+1 Wear // Tear
+1 Xira, the Golden Sting
+1 Xyris, the Writhing Storm
+1 Zaxara, the Exemplary
+1 Zeriam, Golden Wind
+1 Zetalpa, Primal Dawn

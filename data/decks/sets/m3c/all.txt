@@ -1,0 +1,320 @@
+1 Acidic Slime
+1 Adarkar Wastes
+1 Aether Hub
+1 Aether Refinery
+1 Aethergeode Miner
+1 Aethersphere Harvester
+1 Aethersquall Ancient
+1 Aetherstorm Roc
+1 Aethertide Whale
+1 Aetherworks Marvel
+1 Aggressive Biomancy
+1 Akroma's Will
+1 All Is Dust
+1 Altar of the Goyf
+1 Ancient Stirrings
+1 Angel of Invention
+1 Angelic Aberration
+1 Anger
+1 Apex Devastator
+1 Arcane Denial
+1 Arcane Signet
+1 Archon of Cruelty
+1 Artisan of Kozilek
+1 Ash Barrens
+1 Aurora Shifter
+1 Austere Command
+1 Avenger of Zendikar
+1 Awakening Zone
+1 Azlask, the Swelling Scourge
+1 Azorius Chancery
+1 Barrowgoyf
+1 Basilisk Gate
+1 Battlefield Forge
+1 Beast Within
+1 Benthic Anomaly
+1 Bident of Thassa
+1 Bismuth Mindrender
+1 Bituminous Blast
+1 Blast Zone
+1 Blaster Hulk
+1 Bloodbraid Challenger
+1 Bloodbraid Elf
+1 Bonders' Enclave
+1 Brawn
+1 Broodmate Tyrant
+1 Brudiclad, Telchor Engineer
+1 Brushland
+1 Burnished Hart
+1 Canyon Slough
+1 Cascading Cataracts
+1 Castle Vantress
+1 Caves of Koilos
+1 Cayth, Famed Mechanist
+1 Chandra's Ignition
+1 Chittering Dispatcher
+1 Chromatic Lantern
+1 Cinder Glade
+1 Cloudpost
+1 Coalition Relic
+1 Combustible Gearhulk
+1 Command Tower
+1 Confiscation Coup
+1 Conversion Apparatus
+1 Copy Land
+1 Coram, the Undertaker
+1 Corrupted Crossroads
+1 Coveted Jewel
+1 Crib Swap
+1 Curse of the Swine
+1 Dakmor Salvage
+1 Dark Depths
+1 Deadbridge Chant
+1 Deathreap Ritual
+1 Decoction Module
+1 Deepfathom Skulker
+1 Demolition Field
+1 Desert Warfare
+1 Desert of the Indomitable
+1 Desert of the Mindful
+1 Disa the Restless
+1 Dreamroot Cascade
+1 Dreamstone Hedron
+1 Drown in Dreams
+1 Drowner of Hope
+1 Dryad of the Ilysian Grove
+1 Elder Deep-Fiend
+1 Eldrazi Confluence
+1 Eldrazi Conscription
+1 Eldrazi Displacer
+1 Eldrazi Monument
+1 Eldrazi Temple
+1 Eldritch Immunity
+1 Elvish Rejuvenator
+1 Endbringer
+1 Era of Innovation
+1 Eternal Witness
+1 Eureka Moment
+1 Evacuation
+1 Everflowing Chalice
+1 Evolving Wilds
+1 Exotic Orchard
+1 Expedition Map
+1 Exterminator Magmarch
+1 Faithless Looting
+1 Farewell
+1 Filigree Racer
+1 Final Act
+1 Finale of Revelation
+1 Find // Finality
+1 Flooded Grove
+1 Floriferous Vinewall
+1 Fog Bank
+1 Forgotten Cave
+1 Forsaken Monument
+1 Frostboil Snarl
+1 Furycalm Snarl
+1 Garruk's Uprising
+1 Garruk, Apex Predator
+1 Glimmer of Genius
+1 Glimmerpost
+1 Gluttonous Hellkite
+1 Goldspan Dragon
+1 Gonti's Aether Heart
+1 Grapple with the Past
+1 Graveshifter
+1 Grenzo, Havoc Raiser
+1 Grisly Salvage
+1 Grist, the Hunger Tide
+1 Growth Spiral
+1 Harmonize
+1 Hashep Oasis
+1 Hedron Archive
+1 Herald's Horn
+1 Hidden Cataract
+1 Hidden Nursery
+1 Hideous Taskmaster
+1 Horizon of Progress
+1 Hour of Promise
+1 Hourglass of the Lost
+1 Hydra Broodmaster
+1 Hydroid Krasis
+1 Idol of Oblivion
+1 Ignoble Hierarch
+1 Imprisoned in the Moon
+1 Infested Thrinax
+1 Inversion Behemoth
+1 Izoni, Thousand-Eyed
+1 Izzet Boilerworks
+1 Junji, the Midnight Sky
+1 Jyoti, Moag Ancient
+1 Karplusan Forest
+1 Kessig Wolf Run
+1 Kolaghan's Command
+1 Kozilek's Return
+1 Lair of the Hydra
+1 Lazotep Quarry
+1 Legion Loyalty
+1 Lhurgoyf
+1 Lightning Greaves
+1 Lightning Runner
+1 Liliana, Death's Majesty
+1 Llanowar Wastes
+1 Localized Destruction
+1 Lumbering Falls
+1 Lush Oasis
+1 Maelstrom Pulse
+1 Magus of the Candelabra
+1 Mana Reflection
+1 March from Velis Vel
+1 Maskwood Nexus
+1 Midnight Clock
+1 Mirage Mirror
+1 Morophon, the Boundless
+1 Mortivore
+1 Mossfire Valley
+1 Mutated Cultist
+1 Myr Battlesphere
+1 Myriad Landscape
+1 Mystic Forge
+1 Mystic Gate
+1 Mystic Monastery
+1 Necrogoyf
+1 Nissa, Steward of Elements
+1 Oblivion Sower
+1 Oblivion Stone
+1 Omo, Queen of Vesuva
+1 Opal Palace
+1 Overclocked Electromancer
+1 Overflowing Basin
+1 Path of Ancestry
+1 Planar Nexus
+1 Poison Dart Frog
+1 Polygoyf
+1 Pongify
+1 Port Town
+1 Prairie Stream
+1 Professional Face-Breaker
+1 Propaganda
+1 Pyrogoyf
+1 Quandrix Campus
+1 Raging Ravine
+1 Rampaging Baloths
+1 Rampant Frogantua
+1 Rampant Growth
+1 Ramunap Excavator
+1 Razorfield Ripper
+1 Reliquary Tower
+1 Replication Technique
+1 Return of the Wildspeaker
+1 Rishkar's Expertise
+1 Riveteers Charm
+1 Riveteers Overlook
+1 Ruins of Oran-Rief
+1 Sage of the Maze
+1 Sakura-Tribe Elder
+1 Salvation Colossus
+1 Satya, Aetherflux Genius
+1 Satyr Wayfinder
+1 Savage Lands
+1 Sawhorn Nemesis
+1 Scute Swarm
+1 Secluded Courtyard
+1 Seer's Sundial
+1 Selective Obliteration
+1 Selvala, Heart of the Wilds
+1 Shadowblood Ridge
+1 Sheltered Thicket
+1 Shivan Reef
+1 Shrine of the Forsaken Gods
+1 Siege-Gang Lieutenant
+1 Sifter of Skulls
+1 Silverquill Lecturer
+1 Simic Growth Chamber
+1 Simic Guildgate
+1 Sire of Stagnation
+1 Skittering Invasion
+1 Skullwinder
+1 Skyclave Apparition
+1 Smoldering Marsh
+1 Sol Ring
+1 Solemn Simulacrum
+1 Spawnbed Protector
+1 Spawning Bed
+1 Sphinx of the Revelation
+1 Stitcher's Supplier
+1 Stone Idol Generator
+1 Suffer the Past
+1 Sulfurous Springs
+1 Summary Dismissal
+1 Sunken Palace
+1 Swords to Plowshares
+1 Sylvan Scrying
+1 Syphon Mind
+1 Syr Konrad, the Grim
+1 Tainted Peak
+1 Tainted Wood
+1 Talisman of Conviction
+1 Talisman of Creativity
+1 Talisman of Curiosity
+1 Talisman of Dominance
+1 Talisman of Impulse
+1 Talisman of Indulgence
+1 Talisman of Progress
+1 Talisman of Resilience
+1 Talon Gates of Madara
+1 Tarmogoyf Nest
+1 Tatyova, Benthic Druid
+1 Tectonic Edge
+1 Temple of Abandon
+1 Temple of Enlightenment
+1 Temple of Epiphany
+1 Temple of Malady
+1 Temple of Malice
+1 Temple of Mystery
+1 Temple of Silence
+1 Temple of Triumph
+1 Tempt with Mayhem
+1 Tendo Ice Bridge
+1 Terastodon
+1 Terminate
+1 Terramorphic Expanse
+1 Tezzeret's Gambit
+1 The Reaver Cleaver
+1 Thespian's Stage
+1 Thornwood Falls
+1 Tomb of the Spirit Dragon
+1 Tranquil Thicket
+1 Treasure Cruise
+1 Trenchpost
+1 Twins of Discord
+1 Ugin's Insight
+1 Ugin, the Ineffable
+1 Ulalek, Fused Atrocity
+1 Ulamog's Crusher
+1 Ulamog's Dreadsire
+1 Ulamog's Nullifier
+1 Ulvenwald Hydra
+1 Unclaimed Territory
+1 Underground River
+1 Urban Evolution
+1 Uro, Titan of Nature's Wrath
+1 Urza's Mine
+1 Urza's Power Plant
+1 Urza's Tower
+1 Vesuva
+1 Vile Redeemer
+1 Vineglimmer Snarl
+1 Viridescent Bog
+1 Vivien Reid
+1 Volatile Fault
+1 Warping Wail
+1 Wastes
+1 Wayfarer's Bauble
+1 Whirler Virtuoso
+1 Wonderscape Sage
+1 World Breaker
+1 Yavimaya Coast
+1 Yavimaya Elder
+1 Yavimaya, Cradle of Growth
+1 Ziatora, the Incinerator

@@ -1,0 +1,350 @@
+1 Aerial Extortionist
+1 Aether Snap
+1 Agent's Toolkit
+1 Agitator Ant
+1 Ajani Unyielding
+1 Alela, Artful Provocateur
+1 Angelic Sleuth
+1 Anhelo, the Painter
+1 Arasta of the Endless Web
+1 Arcane Sanctum
+1 Arcane Signet
+1 Archon of Coronation
+1 Army of the Damned
+1 Artifact Mutation
+1 Artisan of Kozilek
+1 Ash Barrens
+1 Assemble the Legion
+1 Audacious Swap
+1 Aura Mutation
+1 Austere Command
+1 Aven Courier
+1 Aven Mimeomancer
+1 Avenger of Zendikar
+1 Avenging Huntbonder
+1 Awakening Zone
+1 Azorius Signet
+1 Bant Charm
+1 Bant Panorama
+1 Beast Within
+1 Beastmaster Ascension
+1 Bedevil
+1 Bellowing Mauler
+1 Bennie Bracks, Zoologist
+1 Bess, Soul Nourisher
+1 Blasphemous Act
+1 Blighted Woodland
+1 Bloodsoaked Champion
+1 Bloodthirsty Blade
+1 Body Count
+1 Boros Charm
+1 Boss's Chauffeur
+1 Boxing Ring
+1 Bribe Taker
+1 Brokers Confluence
+1 Cabaretti Confluence
+1 Caldaia Guardian
+1 Call the Coppercoats
+1 Call the Skybreaker
+1 Camaraderie
+1 Canopy Vista
+1 Cascade Bluffs
+1 Castle Ardenvale
+1 Castle Embereth
+1 Cephalid Facetaker
+1 Chain Reaction
+1 Champion of Lambholt
+1 Champion of Wits
+1 Change of Plans
+1 Chaos Warp
+1 Chasm Skulker
+1 Choked Estuary
+1 Cinder Glade
+1 Clone Legion
+1 Command Tower
+1 Commander's Sphere
+1 Commit // Memory
+1 Contractual Safeguard
+1 Crash the Party
+1 Creeping Tar Pit
+1 Crumbling Necropolis
+1 Cryptic Pursuit
+1 Crystalline Giant
+1 Cultivate
+1 Currency Converter
+1 Custodi Lich
+1 Damnable Pact
+1 Damning Verdict
+1 Daring Saboteur
+1 Darkwater Catacombs
+1 Daxos of Meletis
+1 Deathbringer Regent
+1 Deathreap Ritual
+1 Declaration in Stone
+1 Deep Analysis
+1 Denry Klin, Editor in Chief
+1 Determined Iteration
+1 Devoted Druid
+1 Dig Through Time
+1 Dimir Signet
+1 Disciple of Bolas
+1 Dodgy Jalopy
+1 Dogged Detective
+1 Double Vision
+1 Dragonlord Ojutai
+1 Drana, Liberator of Malakir
+1 Drawn from Dreams
+1 Dread Summons
+1 Duelist's Heritage
+1 Dusk // Dawn
+1 Esper Panorama
+1 Etali, Primal Storm
+1 Everflowing Chalice
+1 Evolution Sage
+1 Evolutionary Leap
+1 Exotic Orchard
+1 Explore
+1 Extravagant Replication
+1 Fact or Fiction
+1 Fallen Shinobi
+1 False Floor
+1 Family's Favor
+1 Farseek
+1 Fathom Mage
+1 Feed the Swarm
+1 Felidar Retreat
+1 Fell the Mighty
+1 Fellwar Stone
+1 Fetid Heath
+1 First Responder
+1 Flawless Forgery
+1 Flooded Grove
+1 Foreboding Ruins
+1 Forgotten Ancient
+1 Fortified Village
+1 Frantic Search
+1 Gahiji, Honored One
+1 Game Trail
+1 Garruk's Uprising
+1 Gavel of the Righteous
+1 Gavony Township
+1 Generous Gift
+1 Ghostly Pilferer
+1 Giant Adephage
+1 Goblin Electromancer
+1 Grand Crescendo
+1 Grateful Apparition
+1 Graveblade Marauder
+1 Greenwarden of Murasa
+1 Grime Gorger
+1 Grixis Panorama
+1 Harmonize
+1 Henzie "Toolbox" Torre
+1 Hex
+1 Hoofprints of the Stag
+1 Identity Thief
+1 Idol of Oblivion
+1 In Too Deep
+1 Incubation Druid
+1 Indrik Stomphowler
+1 Indulge // Excess
+1 Industrial Advancement
+1 Inferno Titan
+1 Inkfathom Witch
+1 Intangible Virtue
+1 Izzet Signet
+1 Jailbreak
+1 Jenara, Asura of War
+1 Jolene, the Plunder Queen
+1 Jund Panorama
+1 Jungle Shrine
+1 Kamiz, Obscura Oculus
+1 Karn's Bastion
+1 Kazuul, Tyrant of the Cliffs
+1 Kess, Dissident Mage
+1 Kessig Wolf Run
+1 Killer Service
+1 Kitt Kanto, Mayhem Diva
+1 Kodama's Reach
+1 Kresh the Bloodbraided
+1 Kros, Defense Contractor
+1 Leafkin Druid
+1 Lethal Scheme
+1 Life Insurance
+1 Life of the Party
+1 Life's Legacy
+1 Lifecrafter's Bestiary
+1 Lightning Greaves
+1 Littjara Mirrorlake
+1 Llanowar Reborn
+1 Looter il-Kor
+1 Luminarch Aspirant
+1 Maestros Confluence
+1 Magus of the Wheel
+1 Make an Example
+1 March of the Multitudes
+1 Mari, the Killing Quill
+1 Martial Coup
+1 Mask of Riddles
+1 Mask of the Schemer
+1 Master of Ceremonies
+1 Mezzio Mugger
+1 Midnight Clock
+1 Migration Path
+1 Mimic Vat
+1 Misfortune Teller
+1 Mitotic Slime
+1 Mossfire Valley
+1 Mosswort Bridge
+1 Myriad Landscape
+1 Mystic Confluence
+1 Nadir Kraken
+1 Naya Panorama
+1 Nesting Grounds
+1 Next of Kin
+1 Nightmare Unmaking
+1 Noxious Gearhulk
+1 Oblivion Stone
+1 Obscura Confluence
+1 Oracle's Vault
+1 Orzhov Advokist
+1 Orzhov Signet
+1 Oskar, Rubbish Reclaimer
+1 Outpost Siege
+1 Overgrown Battlement
+1 Painful Truths
+1 Park Heights Maverick
+1 Parnesse, the Subtle Brush
+1 Path of Ancestry
+1 Path to Exile
+1 Perrie, the Pulverizer
+1 Phabine, Boss's Confidant
+1 Planar Outburst
+1 Ponder
+1 Port Town
+1 Power Conduit
+1 Prairie Stream
+1 Preordain
+1 Primal Empathy
+1 Profane Command
+1 Prosperous Partnership
+1 Protection Racket
+1 Puppeteer Clique
+1 Quietus Spike
+1 Rain of Riches
+1 Rakdos Signet
+1 Rampant Growth
+1 Reign of the Pit
+1 Rekindling Phoenix
+1 Resourceful Defense
+1 Rishkar's Expertise
+1 Rishkar, Peema Renegade
+1 Rite of the Raging Storm
+1 River's Rebuke
+1 Riveteers Confluence
+1 Roalesk, Apex Hybrid
+1 Rogue's Passage
+1 Rose Room Treasurer
+1 Rugged Prairie
+1 Sakura-Tribe Elder
+1 Sandwurm Convergence
+1 Savage Lands
+1 Scavenging Ooze
+1 Scepter of Celebration
+1 Scute Swarm
+1 Seaside Citadel
+1 Seize the Spotlight
+1 Selvala, Explorer Returned
+1 Sever the Bloodline
+1 Shadowblood Ridge
+1 Shadowmage Infiltrator
+1 Shamanic Revelation
+1 Shield Broker
+1 Silent-Blade Oni
+1 Sinister Concierge
+1 Skyboon Evangelist
+1 Skyclave Shade
+1 Skycloud Expanse
+1 Skyship Plunderer
+1 Skyway Robber
+1 Slippery Bogbonder
+1 Smoldering Marsh
+1 Smuggler's Buggy
+1 Smuggler's Share
+1 Sol Ring
+1 Solemn Simulacrum
+1 Spellbinding Soprano
+1 Spinerock Knoll
+1 Spiteful Repossession
+1 Squee, the Immortal
+1 Stalking Vengeance
+1 Steelbane Hydra
+1 Stolen Identity
+1 Storm of Forms
+1 Strionic Resonator
+1 Sun Titan
+1 Sungrass Prairie
+1 Sunken Hollow
+1 Swiftfoot Boots
+1 Swindler's Scheme
+1 Swords to Plowshares
+1 Sylvan Offering
+1 Syrix, Carrier of the Flame
+1 Talrand's Invocation
+1 Temple of Epiphany
+1 Temple of Malady
+1 Temple of Mystery
+1 Temple of Silence
+1 Temple of Triumph
+1 Temple of the False God
+1 Temur Sabertooth
+1 Tenuous Truce
+1 Terminate
+1 Tezzeret's Gambit
+1 The Beamtown Bullies
+1 Thief of Sanity
+1 Thragtusk
+1 Threefold Signal
+1 Thriving Bluff
+1 Thriving Grove
+1 Thriving Heath
+1 Thriving Isle
+1 Thriving Moor
+1 Thrummingbird
+1 Thunderfoot Baloth
+1 Tivit, Seller of Secrets
+1 Together Forever
+1 Treasure Cruise
+1 Treeshaker Chimera
+1 Turf War
+1 Twilight Mire
+1 Twinning Staff
+1 Urban Evolution
+1 Utter End
+1 Vazi, Keen Negotiator
+1 Victimize
+1 Vivid Creek
+1 Vivid Grove
+1 Vivid Meadow
+1 Vivien's Stampede
+1 Vorel of the Hull Clade
+1 Wall of Roots
+1 Warstorm Surge
+1 Waste Management
+1 Wave of Rats
+1 Wayfarer's Bauble
+1 Weathered Sentinels
+1 Whirler Rogue
+1 Wickerbough Elder
+1 Windbrisk Heights
+1 Windgrace's Judgment
+1 Wingspan Mentor
+1 Woe Strider
+1 Wood Elves
+1 Woodfall Primus
+1 World Shaper
+1 Wrexial, the Risen Deep
+1 Writ of Return
+1 Xander's Pact
+1 Zndrsplt's Judgment
+1 Zurzoth, Chaos Rider

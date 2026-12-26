@@ -63,6 +63,10 @@
     "name": "Aether Revolt",
     "releaseDate": "2017-01-20"
   },
+  "AFC": {
+    "name": "Forgotten Realms Commander",
+    "releaseDate": "2021-07-23"
+  },
   "AFR": {
     "name": "Adventures in the Forgotten Realms",
     "releaseDate": "2021-07-23"
@@ -175,9 +179,21 @@
     "name": "Beatdown Box Set",
     "releaseDate": "2000-10-01"
   },
+  "C13": {
+    "name": "Commander 2013",
+    "releaseDate": "2013-11-01"
+  },
+  "C14": {
+    "name": "Commander 2014",
+    "releaseDate": "2014-11-07"
+  },
   "C15": {
     "name": "Commander 2015",
     "releaseDate": "2015-11-13"
+  },
+  "C16": {
+    "name": "Commander 2016",
+    "releaseDate": "2016-11-11"
   },
   "C17": {
     "name": "Commander 2017",
@@ -190,6 +206,10 @@
   "C19": {
     "name": "Commander 2019",
     "releaseDate": "2019-08-23"
+  },
+  "C20": {
+    "name": "Commander 2020",
+    "releaseDate": "2020-04-17"
   },
   "C21": {
     "name": "Commander 2021",
@@ -222,6 +242,10 @@
   "CM1": {
     "name": "Commander's Arsenal",
     "releaseDate": "2012-11-02"
+  },
+  "CM2": {
+    "name": "Commander Anthology Volume II",
+    "releaseDate": "2018-06-08"
   },
   "CMA": {
     "name": "Commander Anthology",
@@ -370,6 +394,10 @@
   "DKM": {
     "name": "Deckmasters",
     "releaseDate": "2001-12-01"
+  },
+  "DMC": {
+    "name": "Dominaria United Commander",
+    "releaseDate": "2022-09-09"
   },
   "DMR": {
     "name": "Dominaria Remastered",
@@ -659,6 +687,10 @@
     "name": "Foundations Jumpstart",
     "releaseDate": "2024-11-15"
   },
+  "JMP": {
+    "name": "Jumpstart",
+    "releaseDate": "2020-07-17"
+  },
   "JOU": {
     "name": "Journey into Nyx",
     "releaseDate": "2014-05-02"
@@ -755,6 +787,10 @@
     "name": "Core Set 2021",
     "releaseDate": "2020-07-03"
   },
+  "M3C": {
+    "name": "Modern Horizons 3 Commander",
+    "releaseDate": "2024-06-14"
+  },
   "MAR": {
     "name": "Marvel Universe",
     "releaseDate": "2025-09-26"
@@ -807,6 +843,10 @@
     "name": "Modern Horizons 3",
     "releaseDate": "2024-06-14"
   },
+  "MIC": {
+    "name": "Midnight Hunt Commander",
+    "releaseDate": "2021-09-24"
+  },
   "MID": {
     "name": "Innistrad: Midnight Hunt",
     "releaseDate": "2021-09-24"
@@ -814,6 +854,10 @@
   "MIR": {
     "name": "Mirage",
     "releaseDate": "1996-10-08"
+  },
+  "MKC": {
+    "name": "Murders at Karlov Manor Commander",
+    "releaseDate": "2024-02-09"
   },
   "MKM": {
     "name": "Murders at Karlov Manor",
@@ -870,6 +914,10 @@
   "MUL": {
     "name": "Multiverse Legends",
     "releaseDate": "2023-04-21"
+  },
+  "NCC": {
+    "name": "New Capenna Commander",
+    "releaseDate": "2022-04-29"
   },
   "NEC": {
     "name": "Neon Dynasty Commander",
@@ -1066,6 +1114,10 @@
   "REN": {
     "name": "Renaissance",
     "releaseDate": "1995-08-01"
+  },
+  "REX": {
+    "name": "Jurassic World Collection",
+    "releaseDate": "2023-11-17"
   },
   "RIN": {
     "name": "Rinascimento",
