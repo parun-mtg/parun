@@ -75,49 +75,30 @@
                   },
                   {
                     "condition": {
-                      "type": "All",
-                      "value": [
-                        {
-                          "type": "Compares",
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "Exactly",
+                        "measured": {
+                          "type": "AgainstSlot",
                           "value": {
-                            "comparison": "AtLeast",
-                            "measured": {
-                              "type": "BoundCount",
-                              "value": "revealed"
+                            "quantity": {
+                              "type": "Measure",
+                              "value": "ManaValue"
                             },
-                            "threshold": {
-                              "type": "Literal",
-                              "value": 1
-                            }
+                            "slot": "revealed"
                           }
                         },
-                        {
-                          "type": "Compares",
+                        "threshold": {
+                          "type": "AgainstSlot",
                           "value": {
-                            "comparison": "Exactly",
-                            "measured": {
-                              "type": "AgainstSlot",
-                              "value": {
-                                "quantity": {
-                                  "type": "Measure",
-                                  "value": "ManaValue"
-                                },
-                                "slot": "revealed"
-                              }
+                            "quantity": {
+                              "type": "Measure",
+                              "value": "ManaValue"
                             },
-                            "threshold": {
-                              "type": "AgainstSlot",
-                              "value": {
-                                "quantity": {
-                                  "type": "Measure",
-                                  "value": "ManaValue"
-                                },
-                                "slot": "thatSpell"
-                              }
-                            }
+                            "slot": "thatSpell"
                           }
                         }
-                      ]
+                      }
                     },
                     "effects": [
                       {
@@ -129,7 +110,13 @@
                           }
                         }
                       }
-                    ]
+                    ],
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        0
+                      ]
+                    }
                   }
                 ]
               }

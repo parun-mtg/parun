@@ -418,8 +418,11 @@ modifyTarget began resolving source controller legal chosen modify@(ModifyTarget
   --
   -- `began` is the board an earlier part of the same instruction began on
   -- (Common.applyClauseStep), which the objects and the values are read off
-  -- (CR 611.2c, 608.2h); the objects' half is a regression fence, since no card
-  -- changes with one part what the other's reference asks.
+  -- (CR 611.2c, 608.2h). The scenario
+  -- smugglers-surprise-protects-a-creature-whose-hexproof-costs-its-petroglyphs-bonus
+  -- proves the objects' half,
+  -- fatal-frenzy-reads-its-x-before-the-trample-costs-a-petroglyphs-bonus the
+  -- values'.
   board <- State.gets (\live -> maybe live (\was -> Common.boardAsOf resolving source was live) began)
   affected <- Common.askingObjects (maybe Common.Present (const (Common.Possible (pure board) (\_ _ -> True))) began) Nothing resolving source controller legal chosen ref
   State.modify' (modified board resolving source controller legal modify affected)
