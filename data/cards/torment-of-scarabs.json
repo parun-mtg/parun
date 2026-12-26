@@ -51,8 +51,8 @@
                         "type": "LoseLife",
                         "value": {
                           "player": {
-                            "type": "EachInSlot",
-                            "value": "thosePlayers"
+                            "type": "InSlot",
+                            "value": "thatPlayer"
                           },
                           "quantity": {
                             "type": "Literal",
@@ -105,8 +105,8 @@
                         }
                       ],
                       "payer": {
-                        "type": "PlayerHostOfBound",
-                        "value": "self"
+                        "type": "InSlot",
+                        "value": "thatPlayer"
                       }
                     }
                   }

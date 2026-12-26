@@ -69,17 +69,8 @@
                   "permanent": {
                     "type": "Matching",
                     "value": {
-                      "type": "And",
-                      "value": [
-                        {
-                          "type": "HasCardType",
-                          "value": "Creature"
-                        },
-                        {
-                          "type": "HasSubtype",
-                          "value": "God"
-                        }
-                      ]
+                      "type": "HasSubtype",
+                      "value": "God"
                     }
                   }
                 }

@@ -112,6 +112,7 @@ import qualified Parun.Types.RuleWaiver as RuleWaiver
 import qualified Parun.Types.ShownCards as ShownCards
 import qualified Parun.Types.Shows as Shows
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
@@ -810,7 +811,19 @@ sparing =
 -- | The permanents a sentence is about (CR 611.3a).
 subject :: Oracle.Filter.Number -> Grammar Affected.Affected
 subject number =
-  let matching = Grammar.embed Affected.Matching (\a -> case a of Affected.Matching f -> Just f; _ -> Nothing)
+  let -- What the enchanted player controls has an affected of its own.
+      theirs = Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Enchanted)
+      whichever f
+        | Foldable.elem theirs (Noun.conjuncts f) = Affected.AttachedPlayerControls (Noun.conjunction (List.delete theirs (Noun.conjuncts f)))
+        | otherwise = Affected.Matching f
+      matching =
+        Grammar.embed
+          whichever
+          ( \a -> case a of
+              Affected.Matching f -> Just f
+              Affected.AttachedPlayerControls f -> Just (Noun.conjunction (Noun.conjuncts f <> [theirs]))
+              _ -> Nothing
+          )
       itself :: Grammar SlotName.SlotName -> Grammar Noun.Conjunct
       itself = Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just Filter.IsSource) (\f -> Monad.guard (f == Filter.IsSource) *> Just Target.selfSlot)
       each :: Grammar ObjectRef.ObjectRef -> Grammar Noun.Conjunct
@@ -1016,8 +1029,8 @@ choosable =
 -- | What one of those words names, after it and a dash: "\8226 Khans \8212 ".
 anchored :: (Condition.Type.Condition -> a -> Maybe b) -> (b -> Maybe (Condition.Type.Condition, a)) -> Grammar a -> Grammar b
 anchored make match g =
-  let among s = Foldable.concat [zip ws [1 ..] | Scope.Word ws <- Set.toList (Scope.choices s)]
-      chosenAt n = Condition.compares (Quantity.ChosenNumber Nothing) Comparison.Exactly n
+  let among s = foldMap (\c -> case c of Scope.Word ws -> zip ws [1 ..]; _ -> []) (Scope.choices s)
+      chosenAt = Condition.compares (Quantity.ChosenNumber Nothing) Comparison.Exactly
       opened w = Text.pack "\8226 " <> w <> Text.pack " \8212 "
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.starting ["\8226 "],
