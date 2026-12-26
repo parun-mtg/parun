@@ -338,7 +338,7 @@ characteristic =
                   fmap (\((), after, rest) -> (slot, after, rest)) (Grammar.parse g s t),
                 Grammar.render = \s slot -> Monad.guard (Foldable.elem slot (card s)) *> Grammar.render g s ()
               }
-      whose = Reference.lastKnown (Grammar.choice [named, Reference.possessed Reference.granting, Reference.pronoun "its", Reference.possessed Reference.that, Reference.possessed revealed, Reference.possessed Reference.victim])
+      whose = Reference.lastKnown (Grammar.choice [named, Reference.possessed Reference.granting, Reference.pronoun "its", Scope.rarely (Reference.pronoun "his"), Scope.rarely (Reference.pronoun "her"), Reference.possessed Reference.that, Reference.possessed revealed, Reference.possessed Reference.victim])
       -- A card just revealed (CR 701.20a).
       revealed =
         let card s = Grammar.choice (foldMap (\(slot, _) -> [Grammar.exactly "that card" slot, Grammar.exactly "the revealed card" slot]) (Scope.exposed s))

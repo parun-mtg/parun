@@ -1987,9 +1987,12 @@ units place =
             alone slot x = case effects x of
               [e] -> x {Clause.effects = Seq.singleton (Pile.becoming slot e)}
               _ -> x
+            -- Declining to put a card somewhere leaves it for the other way too, by
+            -- a ruling (Fecund Greenshell).
+            apart_ x = if Clause.optionality x == may && moving_ (effects x) then Pile.unplaced else Pile.opposite
          in Grammar.partial
-              (\(c, (x, y)) -> Monad.guard (free x && free y && moving_ (effects y)) *> fmap (\d -> [under (Just c) (alone Nothing x), under (Just d) (alone Nothing y)]) (Pile.opposite c))
-              (\cs -> case cs of [x, y] | Just c <- Clause.condition x, Just d <- Clause.condition y, Pile.opposite c == Just d, moving_ (effects y) -> Just (c, (under Nothing (alone (Just Pile.putSlot) x), under Nothing (alone (Just Pile.putSlot) y))); _ -> Nothing)
+              (\(c, (x, y)) -> Monad.guard (free x && free y && moving_ (effects y)) *> fmap (\d -> [under (Just c) (alone Nothing x), under (Just d) (alone Nothing y)]) (apart_ x c))
+              (\cs -> case cs of [x, y] | Just c <- Clause.condition x, Just d <- Clause.condition y, apart_ x c == Just d, moving_ (effects y) -> Just (c, (under Nothing (alone (Just Pile.putSlot) x), under Nothing (alone (Just Pile.putSlot) y))); _ -> Nothing)
               (Grammar.both (Grammar.before "if " (Grammar.after Pile.condition ", ")) (Pile.either_ way ". otherwise, " way))
       -- "You may cast that card without paying its mana cost. If you don't, ..."
       freely = Grammar.embed (clause Optionality.Mandatory Nothing . pure) (\c -> case effects c of [e] -> Just e; _ -> Nothing) (Grammar.before "you may " Pile.casting)
@@ -2111,13 +2114,13 @@ units place =
         MkUnit {size = 2, bare = False, closing = False, lined = False, grammar = Grammar.MkGrammar {Grammar.opens = Grammar.opens (two optional following), Grammar.parse = \s t -> Monad.guard (Scope.lax s || Foldable.null (Attempt.readings (Grammar.parse gated s t))) *> Grammar.parse (two optional following) s t, Grammar.render = Grammar.render (two optional following)}},
         MkUnit {size = 2, bare = False, closing = False, lined = False, grammar = settled (Grammar.choice [Grammar.mentioning "instead" (twice False insteadParts insteadOf replaced), Grammar.mentioning ". otherwise, " (twice False otherwiseParts otherwiseOf otherwise_)])},
         MkUnit {size = 3, bare = False, closing = False, lined = False, grammar = settled (Grammar.choice [Grammar.mentioning "instead" (twice True insteadParts insteadOf replaced), Grammar.mentioning ". otherwise, " (twice True otherwiseParts otherwiseOf otherwise_)])},
+        MkUnit {size = 2, bare = False, closing = False, lined = False, grammar = settled (Grammar.mentioning ". otherwise, " parting)},
         MkUnit {size = 1, bare = False, closing = False, lined = False, grammar = settled (Grammar.only (Grammar.choice [asking told, asking optional, revealed, settledOn, conditioned, provided]))},
         MkUnit {size = 1, bare = False, closing = False, lined = False, grammar = settled (Grammar.only (Grammar.choice [Grammar.mentioning " if " (Grammar.choice [trailing told, trailing optional]), Grammar.mentioning " unless " (trailing told)]))},
         MkUnit {size = 2, bare = False, closing = False, lined = False, grammar = settled (Grammar.mentioning ". if you do, " done)},
         MkUnit {size = 1, bare = False, closing = False, lined = False, grammar = settled (Grammar.only (Grammar.choice [Grammar.mentioning ". if you do, " compelled, Grammar.mentioning ". if you don't, " spurned]))},
         MkUnit {size = 2, bare = False, closing = False, lined = False, grammar = settled (Grammar.mentioning ". if you do, " either_)},
         MkUnit {size = 2, bare = False, closing = False, lined = False, grammar = settled (two (asking optional) following)},
-        MkUnit {size = 2, bare = False, closing = False, lined = False, grammar = settled parting},
         MkUnit {size = 2, bare = False, closing = False, lined = False, grammar = settled (two freely declined)},
         MkUnit {size = 1, bare = False, closing = False, lined = True, grammar = settled (Grammar.only (lining (Grammar.choice [plain, optional])))},
         MkUnit {size = 2, bare = False, closing = False, lined = True, grammar = settled (liningBoth (two optional (Grammar.choice [following, Grammar.before ". " plain])))},
