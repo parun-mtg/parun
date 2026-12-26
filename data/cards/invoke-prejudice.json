@@ -128,23 +128,13 @@
                       "x": {
                         "type": "Defined",
                         "value": {
-                          "type": "Count",
+                          "type": "AgainstSlot",
                           "value": {
-                            "aggregation": {
-                              "type": "Total",
-                              "value": {
-                                "type": "Measure",
-                                "value": "ManaValue"
-                              }
+                            "quantity": {
+                              "type": "Measure",
+                              "value": "ManaValue"
                             },
-                            "filter": {
-                              "type": "And",
-                              "value": []
-                            },
-                            "scope": {
-                              "type": "OverBound",
-                              "value": "thatSpell"
-                            }
+                            "slot": "thatSpell"
                           }
                         }
                       }

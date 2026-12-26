@@ -80,15 +80,9 @@
                             "type": "PlusOnePlusOne"
                           },
                           "quantity": {
-                            "type": "AgainstSlot",
+                            "type": "ObjectCounters",
                             "value": {
-                              "quantity": {
-                                "type": "ObjectCounters",
-                                "value": {
-                                  "type": "PlusOnePlusOne"
-                                }
-                              },
-                              "slot": "self"
+                              "type": "PlusOnePlusOne"
                             }
                           },
                           "ref": {

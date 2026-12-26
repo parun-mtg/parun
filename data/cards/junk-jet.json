@@ -49,41 +49,18 @@
                           "duration": {
                             "type": "UntilEndOfTurn"
                           },
+                          "each": "creature",
                           "modification": {
                             "type": "ModifyPowerToughness",
                             "value": {
                               "power": {
-                                "type": "Count",
+                                "type": "AgainstSlot",
                                 "value": {
-                                  "aggregation": {
-                                    "type": "Total",
-                                    "value": {
-                                      "type": "Measure",
-                                      "value": "Power"
-                                    }
+                                  "quantity": {
+                                    "type": "Measure",
+                                    "value": "Power"
                                   },
-                                  "filter": {
-                                    "type": "And",
-                                    "value": [
-                                      {
-                                        "type": "HasCardType",
-                                        "value": "Creature"
-                                      },
-                                      {
-                                        "type": "IsHostOfSource"
-                                      }
-                                    ]
-                                  },
-                                  "scope": {
-                                    "type": "InZone",
-                                    "value": {
-                                      "player": {
-                                        "type": "Relative",
-                                        "value": "AnyPlayer"
-                                      },
-                                      "zone": "Battlefield"
-                                    }
-                                  }
+                                  "slot": "creature"
                                 }
                               },
                               "toughness": {

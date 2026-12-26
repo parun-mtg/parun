@@ -33,48 +33,45 @@
               "type": "ModifyPowerToughness",
               "value": {
                 "power": {
-                  "type": "NonNegative",
+                  "type": "Count",
                   "value": {
-                    "type": "Count",
-                    "value": {
-                      "aggregation": {
-                        "type": "Greatest",
-                        "value": {
-                          "type": "Measure",
-                          "value": "ManaValue"
-                        }
-                      },
-                      "filter": {
-                        "type": "And",
-                        "value": [
-                          {
-                            "type": "HasCardType",
-                            "value": "Artifact"
-                          },
-                          {
-                            "type": "HeldBy",
-                            "value": {
-                              "holder": "Controller",
-                              "relation": "You"
-                            }
-                          },
-                          {
-                            "type": "Not",
-                            "value": {
-                              "type": "IsSource"
-                            }
+                    "aggregation": {
+                      "type": "Greatest",
+                      "value": {
+                        "type": "Measure",
+                        "value": "ManaValue"
+                      }
+                    },
+                    "filter": {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "HasCardType",
+                          "value": "Artifact"
+                        },
+                        {
+                          "type": "HeldBy",
+                          "value": {
+                            "holder": "Controller",
+                            "relation": "You"
                           }
-                        ]
-                      },
-                      "scope": {
-                        "type": "InZone",
-                        "value": {
-                          "player": {
-                            "type": "Relative",
-                            "value": "AnyPlayer"
-                          },
-                          "zone": "Battlefield"
+                        },
+                        {
+                          "type": "Not",
+                          "value": {
+                            "type": "IsSource"
+                          }
                         }
+                      ]
+                    },
+                    "scope": {
+                      "type": "InZone",
+                      "value": {
+                        "player": {
+                          "type": "Relative",
+                          "value": "AnyPlayer"
+                        },
+                        "zone": "Battlefield"
                       }
                     }
                   }

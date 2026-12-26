@@ -187,12 +187,13 @@ powerToughness context power toughness =
         Quantity.Count _ -> Just (1, Just q)
         Quantity.BlockersBeyond 0 -> Just (1, Just q)
         Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal f) c)) | counts c -> Just (f, Just c)
-        Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot s (Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal f) c@(Quantity.BlockersBeyond 0))))) -> Just (f, Just (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot s c)))
+        Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot _ (Quantity.BlockersBeyond 0)) -> Just (1, Just q)
         Quantity.Arithmetic (Arithmetic.Negate inner) -> fmap (Bifunctor.first negate) (unit inner)
         _ -> Nothing
       counts c = case c of
         Quantity.Count _ -> True
         Quantity.BlockersBeyond 0 -> True
+        Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot _ (Quantity.BlockersBeyond 0)) -> True
         _ -> False
    in let plain = do
             p <- signed toughness power

@@ -283,6 +283,20 @@ announcing =
         _ -> False
    in Foldable.any announces
 
+-- | What the words after a cost may ask the number of: "each storage counter
+-- removed this way".
+removals :: [Component] -> Scope.Scope -> Scope.Scope
+removals cs s =
+  let slot = Quantity.InSlot Target.removedCountersSlot
+      variable r = CountersFromPermanents.count r == ObjectCount.Every || CountersFromPermanents.spread r == CounterSpread.FromAmongAtLeast
+      noted c after = case c of
+        CostComponent.RemoveCounters r
+          | WhichCounters.OfKind kind <- CountersFromPermanents.kind r,
+            variable r ->
+              let word = Text.unpack (counterWord kind) in Scope.tallying True (word <> " counter removed", word <> " counters removed") slot after
+        _ -> after
+   in Foldable.foldr noted s cs
+
 -- | The slot paying a component leaves its proof in, for those another sentence
 -- asks about.
 binding :: Component -> [SlotName.SlotName]
@@ -438,6 +452,11 @@ component =
         CostAmount.Fixed n -> Just n
         CostAmount.Announced _ -> Nothing
         CostAmount.PlayerCount _ -> Nothing
+      -- "Other" of a card in a graveyard is not than what was targeted (Calim, Djinn
+      -- Emperor).
+      targeted f = case f of
+        Filter.Not (Filter.IsBound slot) -> Text.isPrefixOf (Text.pack "target") (SlotName.unwrap slot)
+        _ -> False
       others g = Grammar.choice [Grammar.before "other " (Reference.other g), g]
       discarding how (n, f) = CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Exactly n, DiscardCards.whichCards = f, DiscardCards.selection = how, DiscardCards.sharing = Nothing, DiscardCards.differentIn = Set.empty}
       discarded c = case c of
@@ -480,6 +499,13 @@ component =
                   _ -> Nothing
               )
               (Grammar.before "Remove " (Grammar.choice [Grammar.after (counted_ named) (" from " <> Reference.self), Grammar.admitting (\s _ -> Scope.antecedent s == [Target.selfSlot]) (Grammar.after (counted_ named) " from it")]))
+      -- "Remove any number of storage counters from ~", "remove all +1/+1 counters
+      -- from ~".
+      emptying (kind, (held, spread)) = CostComponent.RemoveCounters CountersFromPermanents.MkCountersFromPermanents {CountersFromPermanents.count = held, CountersFromPermanents.kind = WhichCounters.OfKind kind, CountersFromPermanents.whichPermanent = Filter.IsSource, CountersFromPermanents.spread = spread, CountersFromPermanents.partner = Nothing}
+      emptied c = case c of
+        CostComponent.RemoveCounters r | WhichCounters.OfKind kind <- CountersFromPermanents.kind r -> Just (kind, (CountersFromPermanents.count r, CountersFromPermanents.spread r))
+        _ -> Nothing
+      many_ = Grammar.choice [Grammar.exactly "any number of " (ObjectCount.Exactly (CostAmount.Fixed 0), CounterSpread.FromAmongAtLeast), Grammar.exactly "one or more " (ObjectCount.Exactly (CostAmount.Fixed 1), CounterSpread.FromAmongAtLeast), Grammar.exactly "all " (ObjectCount.Every, CounterSpread.FromAmong)]
       granted slot = CostComponent.Sacrifice Sacrifice.MkSacrifice {Sacrifice.count = ObjectCount.Exactly (CostAmount.Fixed 1), Sacrifice.whichPermanents = Filter.IsBound slot, Sacrifice.differentIn = Set.empty}
       -- Braid of Fire's cumulative upkeep.
       types = ManaType.Colorless : fmap ManaType.Colored [minBound .. maxBound :: Color.Color]
@@ -494,6 +520,7 @@ component =
             Grammar.exactly "Put a card from your hand on top of your library" topping,
             Grammar.exactly "{Q}" CostComponent.UntapThis,
             Grammar.exactly ("Sacrifice " <> Reference.self) CostComponent.SacrificeThis,
+            Grammar.embed emptying emptied (Grammar.before "Remove " (Grammar.partial (\(n, kind) -> Just (kind, n)) (\(kind, n) -> Just (n, kind)) (Grammar.both many_ (Grammar.after counterKind (" counters from " <> Reference.self))))),
             Grammar.before "Sacrifice " (Grammar.embed granted (\c -> case c of CostComponent.Sacrifice s | Filter.IsBound slot <- Sacrifice.whichPermanents s -> Just slot; _ -> Nothing) Reference.granting),
             Grammar.before "Unattach " (Grammar.embed (CostComponent.Unattach . Filter.IsBound) (\c -> case c of CostComponent.Unattach (Filter.IsBound slot) -> Just slot; _ -> Nothing) Reference.granting),
             Grammar.embed CostComponent.PayLife (\c -> case c of CostComponent.PayLife a -> Just a; _ -> Nothing) (Grammar.before "Pay " (Grammar.after amount " life")),
@@ -512,7 +539,7 @@ component =
             Grammar.exactly ("Exile " <> Reference.self <> " from your graveyard") (leaving Zone.Graveyard),
             Grammar.exactly ("Exile " <> Reference.self <> " from your hand") (leaving Zone.Hand),
             Grammar.exactly ("Return " <> Reference.self <> " to its owner's hand") CostComponent.ReturnThis,
-            Grammar.embed (exhuming PlayerRelation.You Nothing) exhumed (Grammar.before "Exile " (numbered Noun.Card " from your graveyard")),
+            Grammar.embed (exhuming PlayerRelation.You Nothing) exhumed (Grammar.admitting (const (not . Foldable.any targeted . Noun.conjuncts . snd)) (Grammar.before "Exile " (numbered Noun.Card " from your graveyard"))),
             -- Of a card that leaves the graveyard to be cast, as escape's do.
             Grammar.embed (exhuming PlayerRelation.You Nothing) exhumed (Grammar.admitting (\s _ -> not (Scope.permanent s)) (Grammar.before "Exile " (Grammar.both (Grammar.after several " other ") (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " from your graveyard")))),
             Grammar.embed (exhuming PlayerRelation.AnyPlayer Nothing) exhumed (Grammar.before "Exile " (lone Noun.Card " from a graveyard")),

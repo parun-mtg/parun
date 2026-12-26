@@ -71,41 +71,41 @@
                             "type": "ModifyPowerToughness",
                             "value": {
                               "power": {
-                                "type": "AgainstSlot",
+                                "type": "Times",
                                 "value": {
+                                  "factor": {
+                                    "type": "Literal",
+                                    "value": 3
+                                  },
                                   "quantity": {
-                                    "type": "Times",
+                                    "type": "AgainstSlot",
                                     "value": {
-                                      "factor": {
-                                        "type": "Literal",
-                                        "value": 3
-                                      },
                                       "quantity": {
                                         "type": "BlockersBeyond",
                                         "value": 0
-                                      }
+                                      },
+                                      "slot": "thatAttackingCreature"
                                     }
-                                  },
-                                  "slot": "thatAttackingCreature"
+                                  }
                                 }
                               },
                               "toughness": {
-                                "type": "AgainstSlot",
+                                "type": "Times",
                                 "value": {
+                                  "factor": {
+                                    "type": "Literal",
+                                    "value": 3
+                                  },
                                   "quantity": {
-                                    "type": "Times",
+                                    "type": "AgainstSlot",
                                     "value": {
-                                      "factor": {
-                                        "type": "Literal",
-                                        "value": 3
-                                      },
                                       "quantity": {
                                         "type": "BlockersBeyond",
                                         "value": 0
-                                      }
+                                      },
+                                      "slot": "thatAttackingCreature"
                                     }
-                                  },
-                                  "slot": "thatAttackingCreature"
+                                  }
                                 }
                               }
                             }

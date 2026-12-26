@@ -96,29 +96,17 @@
                             "type": "ModifyPowerToughness",
                             "value": {
                               "power": {
-                                "type": "Times",
+                                "type": "Negate",
                                 "value": {
-                                  "factor": {
-                                    "type": "Literal",
-                                    "value": -1
-                                  },
-                                  "quantity": {
-                                    "type": "InSlot",
-                                    "value": "thatManyCountersRemoved"
-                                  }
+                                  "type": "InSlot",
+                                  "value": "thatManyCountersRemoved"
                                 }
                               },
                               "toughness": {
-                                "type": "Times",
+                                "type": "Negate",
                                 "value": {
-                                  "factor": {
-                                    "type": "Literal",
-                                    "value": -1
-                                  },
-                                  "quantity": {
-                                    "type": "InSlot",
-                                    "value": "thatManyCountersRemoved"
-                                  }
+                                  "type": "InSlot",
+                                  "value": "thatManyCountersRemoved"
                                 }
                               }
                             }

@@ -40,6 +40,7 @@ cardinal n = case n of
   19 -> Text.pack "nineteen"
   20 -> Text.pack "twenty"
   50 -> Text.pack "fifty"
+  100 -> Text.pack "one hundred"
   _ -> Text.pack (show n)
 
 -- | So many of a symbol, as Oracle text writes them: "{E}{E}", "eight {E}".

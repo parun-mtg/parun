@@ -166,6 +166,17 @@
     {
       "do": {
         "Answer": {
+          "prompt": "ChooseOptional",
+          "with": "Exercises"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
           "prompt": "ChooseAnyNumberOfPermanents",
           "with": [
             "$elf",

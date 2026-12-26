@@ -7,9 +7,11 @@ module Parun.Oracle.Syntax.Token where
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Face as Face
@@ -21,6 +23,7 @@ import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
+import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -103,13 +106,19 @@ described quotation number =
       after = Grammar.both (Grammar.both (Grammar.after size " ") (Grammar.both subtypes types)) (Grammar.before (noun <> (case number of Oracle.Filter.Singular -> " that's "; Oracle.Filter.Plural -> " that are ")) colors)
       makeAfter ((pt, (ss, ts)), cs) = created pt cs ss ts []
       make (((pt, cs), (ss, ts)), ks) = created pt cs ss ts ks
+      -- "Token named Hornet with flying", "token with flying named Hornet": a name
+      -- in place of its subtypes (CR 111.4).
+      called = Grammar.before " named " (Grammar.admitting (const (not . Text.isInfixOf (Text.pack ". ") . CardName.unwrap)) Noun.title)
+      entitled c name = c {Card.faces = fmap (\f -> f {Face.Type.name = name}) (Card.faces c)}
+      first = Grammar.both (Grammar.both (Grammar.both (Grammar.after size " ") (Grammar.after colors " ")) (Grammar.both subtypes types)) (Grammar.both (Grammar.before noun called) keywords)
+      titled = Grammar.mentioning " named " (Grammar.choice [Grammar.partial (\(w, name) -> Just (entitled (make w) name)) (const Nothing) (Grammar.both whole called), Grammar.partial (\(d, (name, ks)) -> Monad.guard (not (Foldable.null ks)) *> Just (entitled (make (d, ks)) name)) (const Nothing) first])
       pick (singular, plural) = case number of
         Oracle.Filter.Singular -> singular
         Oracle.Filter.Plural -> plural
       plain =
         Grammar.MkGrammar
           { Grammar.opens = Grammar.anything,
-            Grammar.parse = Grammar.parse (Grammar.choice [Grammar.partial (Just . make) (const Nothing) whole, Grammar.partial (Just . makeAfter) (const Nothing) after]),
+            Grammar.parse = Grammar.parse (Grammar.choice [Grammar.partial (Just . make) (const Nothing) whole, Grammar.partial (Just . makeAfter) (const Nothing) after, titled]),
             Grammar.render = \s c -> do
               wording <- Face.token (Oracle.Keyword.keywordWord (Text.pack Reference.self)) c
               [(pick wording, s)]
@@ -117,7 +126,15 @@ described quotation number =
       -- "With flying and \"This token can't block.\"", or that in a sentence of
       -- its own.
       tail_ = Grammar.choice [Grammar.before " with " given, Grammar.before (pick (". it has ", ". they have ")) given]
-      given = Grammar.admitting (const (Foldable.any isAbility)) (Static.granted quotation)
+      given = anyOrder (Grammar.admitting (const (Foldable.any isAbility)) (Static.granted quotation))
+      -- A token keeps no order of its keywords, which a text wanted has.
+      anyOrder g =
+        g
+          { Grammar.render = \s ms ->
+              let (keyworded, others) = List.partition (not . isAbility) ms
+                  orders = if Maybe.isJust (Scope.wanted s) && Foldable.length keyworded <= 4 then List.permutations keyworded else [keyworded]
+               in orders >>= \ks -> Grammar.render g s (ks <> others)
+          }
    in Grammar.choice
         [ plain,
           Grammar.partial

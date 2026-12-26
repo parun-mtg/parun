@@ -154,23 +154,13 @@
                             "value": "charge"
                           },
                           "quantity": {
-                            "type": "Count",
+                            "type": "AgainstSlot",
                             "value": {
-                              "aggregation": {
-                                "type": "Total",
-                                "value": {
-                                  "type": "Measure",
-                                  "value": "ManaValue"
-                                }
+                              "quantity": {
+                                "type": "Measure",
+                                "value": "ManaValue"
                               },
-                              "filter": {
-                                "type": "IsBound",
-                                "value": "thatSpell"
-                              },
-                              "scope": {
-                                "type": "OverBound",
-                                "value": "thatSpell"
-                              }
+                              "slot": "thatSpell"
                             }
                           },
                           "ref": {

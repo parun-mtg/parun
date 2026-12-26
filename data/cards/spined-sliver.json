@@ -58,17 +58,8 @@
                                 "type": "AgainstSlot",
                                 "value": {
                                   "quantity": {
-                                    "type": "Times",
-                                    "value": {
-                                      "factor": {
-                                        "type": "Literal",
-                                        "value": 1
-                                      },
-                                      "quantity": {
-                                        "type": "BlockersBeyond",
-                                        "value": 0
-                                      }
-                                    }
+                                    "type": "BlockersBeyond",
+                                    "value": 0
                                   },
                                   "slot": "thatAttackingCreature"
                                 }
@@ -77,17 +68,8 @@
                                 "type": "AgainstSlot",
                                 "value": {
                                   "quantity": {
-                                    "type": "Times",
-                                    "value": {
-                                      "factor": {
-                                        "type": "Literal",
-                                        "value": 1
-                                      },
-                                      "quantity": {
-                                        "type": "BlockersBeyond",
-                                        "value": 0
-                                      }
-                                    }
+                                    "type": "BlockersBeyond",
+                                    "value": 0
                                   },
                                   "slot": "thatAttackingCreature"
                                 }

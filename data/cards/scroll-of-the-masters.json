@@ -32,47 +32,27 @@
                             "type": "ModifyPowerToughness",
                             "value": {
                               "power": {
-                                "type": "Count",
+                                "type": "AgainstSlot",
                                 "value": {
-                                  "aggregation": {
-                                    "type": "Total",
+                                  "quantity": {
+                                    "type": "ObjectCounters",
                                     "value": {
-                                      "type": "ObjectCounters",
-                                      "value": {
-                                        "type": "Lore"
-                                      }
+                                      "type": "Lore"
                                     }
                                   },
-                                  "filter": {
-                                    "type": "And",
-                                    "value": []
-                                  },
-                                  "scope": {
-                                    "type": "OverBound",
-                                    "value": "self"
-                                  }
+                                  "slot": "self"
                                 }
                               },
                               "toughness": {
-                                "type": "Count",
+                                "type": "AgainstSlot",
                                 "value": {
-                                  "aggregation": {
-                                    "type": "Total",
+                                  "quantity": {
+                                    "type": "ObjectCounters",
                                     "value": {
-                                      "type": "ObjectCounters",
-                                      "value": {
-                                        "type": "Lore"
-                                      }
+                                      "type": "Lore"
                                     }
                                   },
-                                  "filter": {
-                                    "type": "And",
-                                    "value": []
-                                  },
-                                  "scope": {
-                                    "type": "OverBound",
-                                    "value": "self"
-                                  }
+                                  "slot": "self"
                                 }
                               }
                             }

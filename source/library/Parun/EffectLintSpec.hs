@@ -6134,7 +6134,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       rejected
       [ ("an intervening if", "Howling Mine"),
         ("a clause condition", "Treasure Map"),
-        ("an amount", "Scroll of the Masters"),
+        ("an amount", "Charging Cinderhorn"),
         ("a granted ability's condition", "Sorcerer's Wand"),
         ("a delayed ability's intervening if", "Earthbender Ascension"),
         ("an entry replacement's granted ability", "Progenitor Mimic")
@@ -6834,11 +6834,9 @@ standingSourceReaders :: [String]
 standingSourceReaders =
   -- The amount or the condition matters to the source alone.
   ["Inferno of the Star Mounts", "_____ _____ Rocketship"]
-    -- A mana ability resolves at once (CR 605.3b).
-    <> ["Gyre Sage"]
-    -- No counter is put on or removed from a source that has left, so "if they
-    -- do" fails and "if you can't" holds.
-    <> ["Cheering Crowd", "Cocoon"]
+    -- No counter is removed from a source that has left, so "if you can't"
+    -- holds.
+    <> ["Cocoon"]
     -- A count of exactly none, which a departed source meets.
     <> ["Erg Raiders"]
     -- CR 701.54e: a creature off the battlefield is no Ring-bearer, as Sauron's

@@ -35,6 +35,10 @@
                             "type": "And",
                             "value": [
                               {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              },
+                              {
                                 "type": "IsAttacking"
                               },
                               {

@@ -112,7 +112,7 @@
                               }
                             }
                           },
-                          "slot": "revealed"
+                          "slot": "shown"
                         }
                       },
                       {
@@ -157,35 +157,10 @@
                               },
                               "scope": {
                                 "type": "OverBound",
-                                "value": "revealed"
+                                "value": "shown"
                               }
                             }
                           }
-                        }
-                      },
-                      {
-                        "type": "BindAmount",
-                        "value": {
-                          "quantity": {
-                            "type": "Count",
-                            "value": {
-                              "aggregation": {
-                                "type": "Members"
-                              },
-                              "filter": {
-                                "type": "Not",
-                                "value": {
-                                  "type": "HasCardType",
-                                  "value": "Land"
-                                }
-                              },
-                              "scope": {
-                                "type": "OverBound",
-                                "value": "revealed"
-                              }
-                            }
-                          },
-                          "slot": "nonlands"
                         }
                       },
                       {
@@ -198,12 +173,42 @@
                             "type": "ModifyPowerToughness",
                             "value": {
                               "power": {
-                                "type": "InSlot",
-                                "value": "nonlands"
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Members"
+                                  },
+                                  "filter": {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "HasCardType",
+                                      "value": "Land"
+                                    }
+                                  },
+                                  "scope": {
+                                    "type": "OverBound",
+                                    "value": "shown"
+                                  }
+                                }
                               },
                               "toughness": {
-                                "type": "InSlot",
-                                "value": "nonlands"
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Members"
+                                  },
+                                  "filter": {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "HasCardType",
+                                      "value": "Land"
+                                    }
+                                  },
+                                  "scope": {
+                                    "type": "OverBound",
+                                    "value": "shown"
+                                  }
+                                }
                               }
                             }
                           },

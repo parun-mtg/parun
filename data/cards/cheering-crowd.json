@@ -89,28 +89,7 @@
                         "type": "AddMana",
                         "value": {
                           "count": {
-                            "type": "Count",
-                            "value": {
-                              "aggregation": {
-                                "type": "Total",
-                                "value": {
-                                  "type": "ObjectCountersOfAnyKind"
-                                }
-                              },
-                              "filter": {
-                                "type": "IsSource"
-                              },
-                              "scope": {
-                                "type": "InZone",
-                                "value": {
-                                  "player": {
-                                    "type": "Relative",
-                                    "value": "AnyPlayer"
-                                  },
-                                  "zone": "Battlefield"
-                                }
-                              }
-                            }
+                            "type": "ObjectCountersOfAnyKind"
                           },
                           "player": {
                             "type": "InSlot",

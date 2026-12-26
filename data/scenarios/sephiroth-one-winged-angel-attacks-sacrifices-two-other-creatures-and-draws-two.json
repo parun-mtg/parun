@@ -84,6 +84,17 @@
     {
       "do": {
         "Answer": {
+          "prompt": "ChooseOptional",
+          "with": "Exercises"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
           "prompt": "ChooseAnyNumberOfPermanents",
           "with": [
             "$b1",

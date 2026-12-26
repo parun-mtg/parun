@@ -431,6 +431,8 @@ isQualifier f = case f of
   Filter.HeldByBound Holder.Controller _ -> True
   Filter.HasCounters {} -> True
   Filter.HasCountersOfAnyKind -> True
+  Filter.HasName _ -> True
+  Filter.Not (Filter.HasName _) -> True
   Filter.Not (Filter.HasAbility Nothing) -> True
   Filter.HasAbility (Just AbilityTrait.IsManaAbility) -> True
   Filter.Not g | isChosen g -> True
@@ -472,7 +474,7 @@ qualifiers kind number =
           Grammar.before " with " (compared variable),
           Grammar.before " with " outmeasured,
           Grammar.before " with lesser " lesser,
-          Grammar.exactly (case number of Oracle.Filter.Singular -> " with toughness greater than its power"; Oracle.Filter.Plural -> " with toughness greater than their power") (Filter.Measures (Measures.MkMeasures Measure.Toughness Comparison.GreaterThan (Operand.Own Measure.Power))),
+          Grammar.before " with " (outgrown " " (case number of Oracle.Filter.Singular -> "its"; Oracle.Filter.Plural -> "their")),
           Grammar.exactly " with no abilities" (Filter.Not (Filter.HasAbility Nothing)),
           Grammar.exactly (case number of Oracle.Filter.Singular -> " with a mana ability"; Oracle.Filter.Plural -> " with mana abilities") (Filter.HasAbility (Just AbilityTrait.IsManaAbility)),
           Grammar.exactly (case number of Oracle.Filter.Singular -> " that's not historic"; Oracle.Filter.Plural -> " that aren't historic") (Filter.Not Oracle.Filter.historicFilter),
@@ -481,7 +483,7 @@ qualifiers kind number =
           -- A spell's place among the turn's casts.
           Grammar.before " that's the " (Grammar.after (Grammar.embed (Filter.Measures . Measures.MkMeasures Measure.CastOrdinal Comparison.Exactly . Operand.Literal) (\f -> case f of Filter.Measures (Measures.MkMeasures _ _ (Operand.Literal n)) -> Just n; _ -> Nothing) (Grammar.spelled (Foldable.concatMap (\n -> fmap (\w -> (w, n)) (Prose.ordinal n)) [1 .. 10]))) " spell cast this turn")
         ]
-      more = Grammar.choice (held <> described <> [chosen, unchosen number])
+      more = Grammar.choice (held <> described <> [chosen, unchosen number, namesake])
       cons = Grammar.partial (Just . uncurry (:)) List.uncons
       -- "Without flying or islandwalk", neither of them.
       lacking =
@@ -494,6 +496,14 @@ qualifiers kind number =
           cons (Grammar.both more (qualifiers kind number)),
           Grammar.partial (const (Just [])) (\qs -> if Foldable.null qs then Just () else Nothing) (Grammar.word "")
         ]
+
+-- | " named ~", by the source's own name, which in a quoted ability is that of
+-- what grants it (CR 201.5a).
+namesake :: Grammar.Grammar Scope.Scope Conjunct
+namesake =
+  let words_ s = "named " <> (if Scope.quoted s then "^" else "~")
+      own s = let f = Filter.HasName (CardName.MkCardName (Scope.title s)) in Grammar.choice [Grammar.exactly (" " <> words_ s) f, Grammar.exactly (" not " <> words_ s) (Filter.Not f)]
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" "], Grammar.parse = \s t -> Grammar.parse (own s) s t, Grammar.render = \s f -> Grammar.render (own s) s f}
 
 -- | Since when a card has been in the graveyard its description names, which is
 -- said after it: " that was put there from the battlefield this turn".
@@ -673,11 +683,25 @@ keyword =
 
 -- | "power 4 or greater", "mana value 3" (CR 208.1, CR 202.3).
 measured :: Grammar.Grammar s Conjunct
-measured = measuredBy " "
+measured = numbered " "
 
 -- | 'measured', with the words given before the number: "power is 4 or greater".
 measuredBy :: String -> Grammar.Grammar s Conjunct
-measuredBy joint = comparedBy joint (Grammar.embed Operand.Literal (\o -> case o of Operand.Literal n -> Just n; _ -> Nothing) Grammar.digits)
+measuredBy joint = Grammar.choice [numbered joint, outgrown joint "its"]
+
+numbered :: String -> Grammar.Grammar s Conjunct
+numbered joint = comparedBy joint (Grammar.embed Operand.Literal (\o -> case o of Operand.Literal n -> Just n; _ -> Nothing) Grammar.digits)
+
+-- | A measure of something against another of its own, the pronoun given: "power
+-- greater than its toughness".
+outgrown :: String -> String -> Grammar.Grammar s Conjunct
+outgrown joint whose =
+  let own (comparison, words_) =
+        [ sides words_ "power" "toughness" (Filter.Measures (Measures.MkMeasures Measure.Power comparison (Operand.Own Measure.Toughness))),
+          sides words_ "toughness" "power" (Filter.Measures (Measures.MkMeasures Measure.Toughness comparison (Operand.Own Measure.Power)))
+        ]
+      sides words_ a c = Grammar.exactly (a <> joint <> words_ <> whose <> " " <> c)
+   in Grammar.choice (Foldable.concatMap own [(Comparison.GreaterThan, "greater than "), (Comparison.Exactly, "equal to ")])
 
 -- | A measure against the number given: "power X or less".
 compared :: Grammar.Grammar s Operand.Operand -> Grammar.Grammar s Conjunct

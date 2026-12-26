@@ -111,26 +111,10 @@
                         "type": "AddMana",
                         "value": {
                           "count": {
-                            "type": "Count",
+                            "type": "ObjectCounters",
                             "value": {
-                              "aggregation": {
-                                "type": "Total",
-                                "value": {
-                                  "type": "ObjectCounters",
-                                  "value": {
-                                    "type": "Named",
-                                    "value": "charge"
-                                  }
-                                }
-                              },
-                              "filter": {
-                                "type": "And",
-                                "value": []
-                              },
-                              "scope": {
-                                "type": "OverBound",
-                                "value": "self"
-                              }
+                              "type": "Named",
+                              "value": "charge"
                             }
                           },
                           "production": {

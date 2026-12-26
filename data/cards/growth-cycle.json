@@ -32,39 +32,55 @@
                         "type": "ModifyPowerToughness",
                         "value": {
                           "power": {
-                            "type": "Plus",
+                            "type": "Literal",
+                            "value": 3
+                          },
+                          "toughness": {
+                            "type": "Literal",
+                            "value": 3
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      }
+                    }
+                  },
+                  {
+                    "type": "ModifyTarget",
+                    "value": {
+                      "duration": {
+                        "type": "UntilEndOfTurn"
+                      },
+                      "modification": {
+                        "type": "ModifyPowerToughness",
+                        "value": {
+                          "power": {
+                            "type": "Times",
                             "value": {
-                              "left": {
+                              "factor": {
                                 "type": "Literal",
-                                "value": 3
+                                "value": 2
                               },
-                              "right": {
-                                "type": "Times",
+                              "quantity": {
+                                "type": "Count",
                                 "value": {
-                                  "factor": {
-                                    "type": "Literal",
-                                    "value": 2
+                                  "aggregation": {
+                                    "type": "Members"
                                   },
-                                  "quantity": {
-                                    "type": "Count",
+                                  "filter": {
+                                    "type": "HasName",
+                                    "value": "Growth Cycle"
+                                  },
+                                  "scope": {
+                                    "type": "InZone",
                                     "value": {
-                                      "aggregation": {
-                                        "type": "Members"
+                                      "player": {
+                                        "type": "Relative",
+                                        "value": "You"
                                       },
-                                      "filter": {
-                                        "type": "HasName",
-                                        "value": "Growth Cycle"
-                                      },
-                                      "scope": {
-                                        "type": "InZone",
-                                        "value": {
-                                          "player": {
-                                            "type": "Relative",
-                                            "value": "You"
-                                          },
-                                          "zone": "Graveyard"
-                                        }
-                                      }
+                                      "zone": "Graveyard"
                                     }
                                   }
                                 }
@@ -72,39 +88,30 @@
                             }
                           },
                           "toughness": {
-                            "type": "Plus",
+                            "type": "Times",
                             "value": {
-                              "left": {
+                              "factor": {
                                 "type": "Literal",
-                                "value": 3
+                                "value": 2
                               },
-                              "right": {
-                                "type": "Times",
+                              "quantity": {
+                                "type": "Count",
                                 "value": {
-                                  "factor": {
-                                    "type": "Literal",
-                                    "value": 2
+                                  "aggregation": {
+                                    "type": "Members"
                                   },
-                                  "quantity": {
-                                    "type": "Count",
+                                  "filter": {
+                                    "type": "HasName",
+                                    "value": "Growth Cycle"
+                                  },
+                                  "scope": {
+                                    "type": "InZone",
                                     "value": {
-                                      "aggregation": {
-                                        "type": "Members"
+                                      "player": {
+                                        "type": "Relative",
+                                        "value": "You"
                                       },
-                                      "filter": {
-                                        "type": "HasName",
-                                        "value": "Growth Cycle"
-                                      },
-                                      "scope": {
-                                        "type": "InZone",
-                                        "value": {
-                                          "player": {
-                                            "type": "Relative",
-                                            "value": "You"
-                                          },
-                                          "zone": "Graveyard"
-                                        }
-                                      }
+                                      "zone": "Graveyard"
                                     }
                                   }
                                 }
