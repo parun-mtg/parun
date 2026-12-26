@@ -179,11 +179,14 @@ scopeOf face =
         passage <- filter (\t -> Text.isPrefixOf (Text.pack "as ") t && Text.isInfixOf (Text.pack "enters, choose ") t) (passages face)
         Ability.Entering r <- take 1 (Ability.parse Scope.empty passage)
         [Static.choices r]
+      announced = Syntax.Cost.announcing paid || Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face)
    in Scope.empty
         { Scope.choices = Set.unions chosen,
           Scope.above = printedAbove,
           Scope.victim = Syntax.Cost.victims paid,
-          Scope.announced = Syntax.Cost.announcing paid || Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face),
+          Scope.announced = announced,
+          -- An X in a cycling cost is that of what cycling triggers too.
+          Scope.variable = if announced || Text.isInfixOf (Text.pack "cycling {x}") (Text.toLower (Foldable.fold (Face.oracleText face))) then Scope.Announced else Scope.Unknown,
           Scope.host = fmap Text.toLower (attachedTo face) <> becoming,
           Scope.kinds = Set.map Filter.HasCardType (TypeLine.types (Face.typeLine face)) <> Set.fromList (fmap Filter.HasSubtype (TypeLine.subtypes (Face.typeLine face)))
         }

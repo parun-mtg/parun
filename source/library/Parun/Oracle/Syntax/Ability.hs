@@ -76,7 +76,7 @@ ability =
       own (\a -> case a of Defining p t -> Just (p, t); _ -> Nothing) (uncurry Defining) Static.characteristic,
       own (\a -> case a of Rule r -> Just r; _ -> Nothing) Rule Static.governing,
       Grammar.exactly (Reference.self <> " can't be countered.") (Uncounterable Nothing),
-      Grammar.embed Additional (\a -> case a of Additional c -> Just c; _ -> Nothing) (Grammar.after Cost.additional "."),
+      Grammar.embed Additional (\a -> case a of Additional c -> Just c; _ -> Nothing) (Grammar.after (Reference.supposing (\s -> s {Scope.variable = Scope.Announced}) Cost.additional) "."),
       Grammar.embed Costing (\a -> case a of Costing r -> Just r; _ -> Nothing) (Grammar.after Pricing.own "."),
       Grammar.embed Spell (\a -> case a of Spell m -> Just m; _ -> Nothing) Effect.modal
     ]

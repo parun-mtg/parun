@@ -275,11 +275,12 @@ recurring =
           departing Trigger.departedPermanent $ uncurry (permanent Target.becameSlot "dies") (fmap (\match c -> Monad.mfilter aboutCreatures (match c)) dying),
           departing Trigger.departedPermanent $ uncurry (apart "dies" (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))) dying,
           departing Trigger.departedPermanent $ uncurry (permanent Target.becameSlot "is put into a graveyard from the battlefield") dying,
-          permanent
-            Trigger.attackingCreature
-            "attacks"
-            (\f -> TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = f}))
-            (\c -> case c of TriggerCondition.Attacks (AttackTrigger.Attacker t) -> Just (AttackerTrigger.creature t); _ -> Nothing),
+          attacking $
+            permanent
+              Trigger.attackingCreature
+              "attacks"
+              (\f -> TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = f}))
+              (\c -> case c of TriggerCondition.Attacks (AttackTrigger.Attacker t) -> Just (AttackerTrigger.creature t); _ -> Nothing),
           Grammar.before "you cast " (castBy (ControllerRelation.Related PlayerRelation.You)),
           Grammar.before "you cast your " (castNth (ControllerRelation.Related PlayerRelation.You)),
           befalling (Grammar.before "an opponent casts their " (castNth (ControllerRelation.Related PlayerRelation.Opponent))),

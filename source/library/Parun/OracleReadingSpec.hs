@@ -69,6 +69,8 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifyTarget as ModifyTarget
+import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.PermanentActed as PermanentActed
@@ -586,6 +588,119 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Look at the top four cards of target opponent's library. Put one of them into your hand and the rest into your graveyard."
       ]
       (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
+
+  -- CR 400.7, CR 110.2a: a card moved, by whom it is chosen and under whose control
+  -- it enters.
+  Spec.it s "reads cards moved out of graveyards and hands" $ do
+    Foldable.for_
+      [ "Return target creature card from your graveyard to the battlefield tapped.",
+        "Return target creature card from your graveyard to the battlefield with a finality counter on it.",
+        "Return target creature card with mana value 2 or less from your graveyard to the battlefield.",
+        "Return up to two target creature cards from your graveyard to the battlefield.",
+        "Return any number of target creature cards with total mana value 6 or less from your graveyard to the battlefield.",
+        "Return target creature card from your graveyard to the battlefield. It gains haste until end of turn.",
+        "Return all creature cards from your graveyard to the battlefield.",
+        "Return all land cards from your graveyard to your hand.",
+        "Return a creature card from your graveyard to your hand.",
+        "Return a creature card at random from your graveyard to your hand.",
+        "Mill three cards, then you may return a land card from your graveyard to your hand.",
+        "Exile target creature card from a graveyard that was put there from the battlefield this turn.",
+        "Put target creature card from a graveyard onto the battlefield under your control.",
+        "Put target creature card from a graveyard onto the battlefield tapped under its owner's control.",
+        "Put target card from a graveyard on the bottom of its owner's library.",
+        "Return target creature card from a graveyard to its owner's hand.",
+        "You may put a land card from your hand onto the battlefield tapped.",
+        "You may put up to two land cards from your hand onto the battlefield.",
+        "Exile target player's graveyard.",
+        "Exile each opponent's graveyard.",
+        "Exile all graveyards.",
+        "Exile all creature cards from all graveyards.",
+        "Target player exiles a card from their graveyard.",
+        "Each player returns all creature cards from their graveyard to the battlefield.",
+        "Target player shuffles their graveyard into their library.",
+        "Each player shuffles their hand and graveyard into their library, then draws seven cards.",
+        "Target player shuffles up to four target cards from their graveyard into their library.",
+        "Shuffle any number of target creature cards from your graveyard into your library.",
+        "Draw cards equal to the number of creature cards in all graveyards."
+      ]
+      (inWording Scope.empty)
+    Foldable.for_
+      [ "Whenever ~ attacks, return target creature card with mana value less than or equal to ~'s power from your graveyard to the battlefield.",
+        "Whenever ~ attacks, return target creature card with mana value X or less from your graveyard to the battlefield, where X is the number of lands you control.",
+        "When ~ dies, return it to the battlefield tapped under its owner's control.",
+        "When ~ dies, shuffle it into its owner's library.",
+        "{2}: Return ~ from your graveyard to the battlefield tapped.",
+        "Whenever a Ninja you control enters, you may return ~ from your graveyard to the battlefield attached to that creature.",
+        "Whenever ~ deals combat damage to a player, you may put target creature card from that player's graveyard onto the battlefield under your control.",
+        "Whenever ~ attacks, return target creature card from your graveyard to the battlefield tapped and attacking."
+      ]
+      (inWording Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)})
+
+  -- CR 601.2c, CR 601.2d.
+  Spec.it s "reads several targets at once" $ do
+    Foldable.for_
+      [ "Any number of target players each draw a card.",
+        "Up to two target opponents each lose 2 life.",
+        "Up to one target player discards a card.",
+        "Destroy target creature and target land.",
+        "Destroy up to one target artifact, up to one target creature, and up to one target land.",
+        "Return target permanent you control and target permanent you don't control to their owners' hands.",
+        "Distribute three +1/+1 counters among one, two, or three target creatures.",
+        "~ deals 2 damage to target creature and 1 damage to any other target.",
+        "For each opponent, tap up to one target creature that player controls.",
+        "Tap up to X target creatures, where X is the number of Islands you control.",
+        "Untap up to two lands.",
+        "Tap all creatures target player controls."
+      ]
+      (inWording Scope.empty)
+    -- CR 601.2b: an X the spell or ability announces.
+    Foldable.for_
+      [ "Tap X target creatures.",
+        "Tap up to X target creatures.",
+        "Destroy target creature with mana value X or less.",
+        "Destroy target creature with power X or greater.",
+        "Destroy each creature with mana value X or less.",
+        "Put a +1/+1 counter on each of X target creatures.",
+        "Return X target creature cards from your graveyard to your hand.",
+        "Search your library for a creature card with mana value X or less, put it onto the battlefield, then shuffle."
+      ]
+      (inWording Scope.empty {Scope.variable = Scope.Announced})
+    -- CR 508.5: of the source, or of the creature the event was about.
+    Foldable.for_
+      [ "Whenever ~ attacks, tap target creature defending player controls.",
+        "Whenever a creature you control attacks, tap target creature defending player controls."
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
+
+  -- CR 601.2c: how many targets there are and what they may be is settled before
+  -- anything is paid, or moved, as the ability resolves.
+  Spec.it s "reads no target or card the words do not settle" $
+    Foldable.for_
+      [ -- No X was announced, and one paid later chooses no target.
+        "Tap X target creatures.",
+        "Destroy target creature with mana value X or less.",
+        "You may pay {X}. If you do, tap X target creatures.",
+        -- What was exiled is not what was targeted (CR 400.7).
+        "Return it to the battlefield.",
+        "Exile target creature, then return it to the battlefield under its owner's control.",
+        -- Nothing is announced for each of them.
+        "For each opponent, draw a card.",
+        -- The source may be gone, so this is worked out first.
+        "Creatures you control with power less than ~'s power gain trample until end of turn."
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
+
+  -- CR 400.7j: "it" after a move is the object the card became.
+  Spec.it s "reads a card put onto the battlefield as what it became" $ do
+    let changed text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.toLower (Text.pack text))
+          effects <- fmap (foldMap (Foldable.toList . Clause.effects) . Mode.clauses) (Foldable.toList (Modal.modes m))
+          let slots = foldMap (\e -> case e of Effect.MoveToZone x -> foldMap pure (MoveToZone.slot x); _ -> []) effects
+              refs = foldMap (\e -> case e of Effect.ModifyTarget x -> [ModifyTarget.ref x]; _ -> []) effects
+          [(slots, refs)]
+        returned = SlotName.MkSlotName (Text.pack "returned")
+    Spec.assertEqWith s "named after" (changed "Return target creature card from your graveyard to the battlefield. It gains haste until end of turn.") [([returned], [ObjectRef.InSlot returned])]
+    Spec.assertEqWith s "not named" (changed "Return target creature card from your graveyard to the battlefield. Draw a card.") [([], [])]
 
   -- CR 607.2h: each "when you do" is linked to the exert in its own paragraph.
   Spec.it s "names each exert paragraph apart" $ do
