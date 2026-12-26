@@ -41,6 +41,7 @@ import qualified Parun.Types.RerollReach as RerollReach
 import qualified Parun.Types.RollModifier as RollModifier
 import qualified Parun.Types.ShownDie as ShownDie
 import qualified Parun.Types.TapPermanents as TapPermanents
+import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
 -- | The CR 706.2 modifiers in force over the rolls `pid` is making, read fresh
@@ -126,7 +127,7 @@ adjustOffers sides modifiers =
 -- "CR 706.2b the roller picks among their own modifiers").
 --
 -- FILTERED, NOT TRUSTED: an index past the end takes the first.
-pickModifier :: PlayerId.PlayerId -> (a -> Maybe (Natural.Natural, Natural.Natural)) -> [(PlayerId.PlayerId, Maybe ObjectId.ObjectId, a)] -> Game.Type.Game (Maybe ((PlayerId.PlayerId, Maybe ObjectId.ObjectId, a), [(PlayerId.PlayerId, Maybe ObjectId.ObjectId, a)]))
+pickModifier :: PlayerId.PlayerId -> (a -> Maybe (Natural.Natural, ThrowResult.ThrowResult)) -> [(PlayerId.PlayerId, Maybe ObjectId.ObjectId, a)] -> Game.Type.Game (Maybe ((PlayerId.PlayerId, Maybe ObjectId.ObjectId, a), [(PlayerId.PlayerId, Maybe ObjectId.ObjectId, a)]))
 pickModifier roller dieOf candidates = case candidates of
   [] -> pure Nothing
   first : rest
