@@ -498,13 +498,14 @@ describedBy heard named =
               one <- worded (Ability.Defining p Nothing)
               fmap ((one <> Text.pack "\n") <>) (worded (Ability.Defining Nothing t))
          in worded (Ability.Defining p t) <> apart
-      -- The sentences laying down a rule that the grammar reads in the face's own
-      -- text and the face holds, each one ability, and the face without them.
+      -- The sentences laying down a rule, or more than one ability, that the
+      -- grammar reads in the face's own text and the face holds, each said whole,
+      -- and the face without them.
       (bared, sentences) =
         Foldable.foldl'
           (\(f, found) x -> maybe (f, found) (\left -> (left, (x, headed (stating x <> passed (Ability.Static x))) : found)) (Static.without x f))
           (face, [])
-          (do (_, meanings) <- heard; Ability.Static x <- take 1 meanings; Monad.guard (Static.rules x /= mempty); pure x)
+          (do (_, meanings) <- heard; Ability.Static x <- take 1 meanings; Monad.guard (Static.rules x /= mempty || Foldable.length (Static.changes x) > 1); pure x)
       (statics, combat, joint) = Continuous.evasive context attached (Face.enchant face) (Face.staticAbilities bared) (Face.combatRestrictions bared)
       entering = also (Replacement.replacement context) (\r -> worded (Ability.Entering r) <> worded (Ability.Replacing [r]))
       -- Two printed in one paragraph: "This land enters tapped. As it enters,
