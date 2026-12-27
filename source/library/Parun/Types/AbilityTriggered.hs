@@ -38,8 +38,9 @@ data AbilityTriggered = MkAbilityTriggered
     stackObject :: Maybe ObjectId.ObjectId,
     -- | The objects whose move caused the ability to trigger, by move: CR
     -- 508.3's attackers and CR 603.6a's entrants; no other move is recorded,
-    -- and a move that caused nothing has no key.
-    causers :: Map.Map TriggeringMove.TriggeringMove (Set.Set ObjectId.ObjectId),
+    -- and a move that caused nothing has no key. Strict, since the log keeps
+    -- it and it is read off the boards its event left.
+    causers :: !(Map.Map TriggeringMove.TriggeringMove (Set.Set ObjectId.ObjectId)),
     -- | CR 612.1: `ability` as its source's copiable values print it, frozen
     -- as it triggered, where a text change had rewritten it, and Nothing
     -- where none had (Parun.Engine.Projection.unrewrittenTriggeredAbility). What a

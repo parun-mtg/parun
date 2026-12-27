@@ -32,6 +32,7 @@ import qualified Parun.Oracle.Syntax.Doubling as Doubling
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Hand as Hand
 import qualified Parun.Oracle.Syntax.KeywordAction as KeywordAction
+import qualified Parun.Oracle.Syntax.Lending as Lending
 import qualified Parun.Oracle.Syntax.Library as Library
 import qualified Parun.Oracle.Syntax.Mana as Mana
 import qualified Parun.Oracle.Syntax.Melding as Melding
@@ -99,7 +100,7 @@ quotation = Quotation.quotation activated modal
 
 -- | A static ability's sentence, without its period.
 statics :: Grammar Static.Statics
-statics = Static.statics quotation
+statics = Grammar.choice [Static.statics quotation, Lending.statics quotation]
 
 -- | One instruction or more said in one breath: what is only stated first, then
 -- 'statements' and 'commands'. The first that reads the words is preferred.
@@ -185,6 +186,8 @@ commands mood =
     Picking.picked Counters.counters,
     Grammar.only Counters.distributed,
     Grammar.only Counters.uncounting,
+    Lending.lending,
+    Grammar.only Lending.next,
     Grammar.only Control.exchanged,
     Grammar.only Changing.switched,
     Grammar.only Pile.look,
@@ -299,7 +302,12 @@ together =
    in chunks {Grammar.render = \s es -> Grammar.render chunks s es <> Grammar.render enumerated s es}
 
 sentences :: Grammar [Effect]
-sentences = Grammar.distinct $ Sentence.inBreaths sentence (Grammar.chunkedAt Sentence.cuts (Grammar.choice (fmap Reference.apart [". ", ". then "])) sentence)
+sentences =
+  Grammar.distinct $
+    Grammar.choice
+      [ Sentence.inBreaths sentence (Grammar.chunkedAt Sentence.cuts (Grammar.choice (fmap Reference.apart [". ", ". then "])) sentence),
+        Sentence.carrying together
+      ]
 
 -- | The sentences of a branch, whose pile's words go on for as long as they are
 -- of it.

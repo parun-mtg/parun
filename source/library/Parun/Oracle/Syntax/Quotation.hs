@@ -21,6 +21,7 @@ import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Damage as Damage
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
+import qualified Parun.Oracle.Syntax.Lending as Lending
 import qualified Parun.Oracle.Syntax.Melding as Melding
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Replacement as Replacement
@@ -167,7 +168,7 @@ quotable costed payload =
         [ Grammar.embed (pure . Modification.GainKeyword) (\ms -> case ms of [Modification.GainKeyword k] -> Just k; _ -> Nothing) Syntax.Keyword.quoted,
           gaining GrantedAbility.Triggered (\a -> case a of GrantedAbility.Triggered t -> Just t; _ -> Nothing) (triggered payload),
           gaining GrantedAbility.Activated (\a -> case a of GrantedAbility.Activated x -> Just x; _ -> Nothing) (activated costed),
-          Grammar.embed stating (fmap mconcat . traverse stated) (sentence (Static.statics (quotation costed payload))),
+          Grammar.embed stating (fmap mconcat . traverse stated) (sentence (Grammar.choice [Static.statics (quotation costed payload), Lending.statics (quotation costed payload)])),
           gaining GrantedAbility.Replacement (\a -> case a of GrantedAbility.Replacement r -> Just r; _ -> Nothing) (sentence (Grammar.choice [Static.entering (quotation costed payload), Static.arrivals])),
           gaining GrantedAbility.Replacement (\a -> case a of GrantedAbility.Replacement r -> Just r; _ -> Nothing) (sentence (Grammar.partial Damage.alone (Just . pure) (Replacement.replacing Replacement.silent))),
           gaining GrantedAbility.Player (\a -> case a of GrantedAbility.Player r -> Just r; _ -> Nothing) (sentence Static.governing)

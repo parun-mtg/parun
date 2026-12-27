@@ -89,8 +89,8 @@ data GameState = MkGameState
     -- | CR 106.4. Absent from the map means an empty pool.
     manaPool :: Map.Map PlayerId.PlayerId Mana.Mana,
     -- | What one resolution, entry, announcement or check holds while it runs
-    -- (Parun.Types.Scratch).
-    scratch :: Scratch.Scratch,
+    -- (Parun.Types.Scratch). Strict for `snapshots`' reason.
+    scratch :: !Scratch.Scratch,
     -- | CR 611.2 / 603.7 / 614: every row a resolution stored, kind by kind
     -- (Parun.Engine.Stored walks them).
     stored :: StoredEffects.StoredEffects,
@@ -98,8 +98,9 @@ data GameState = MkGameState
     -- (Parun.Types.Bookkeeping).
     bookkeeping :: Bookkeeping.Bookkeeping,
     -- | CR 603.10 / 608.2h: the game as it stood at earlier moments
-    -- (Parun.Types.Snapshots).
-    snapshots :: Snapshots.Snapshots GameState,
+    -- (Parun.Types.Snapshots). Strict, since a thunk here holds the state it
+    -- was written over, and that one the state before it.
+    snapshots :: !(Snapshots.Snapshots GameState),
     -- | CR 730.5: the slots a resolution filled after its own object ceased to
     -- exist, keyed by that object's id; the fallback Parun.Engine.Resolve reads
     -- for an object it can no longer find. Never pruned.

@@ -2903,6 +2903,7 @@ library
     Parun.Oracle.Syntax.Hand
     Parun.Oracle.Syntax.Keyword
     Parun.Oracle.Syntax.KeywordAction
+    Parun.Oracle.Syntax.Lending
     Parun.Oracle.Syntax.Library
     Parun.Oracle.Syntax.Mana
     Parun.Oracle.Syntax.Melding

@@ -53,7 +53,8 @@ data Change
     -- the list (Parun.Web.Name.onList), comes, goes or sees another level.
     MkSpectator Natural.Natural (Maybe Text.Text) Attending
   | -- | CR 733.2: this player repeated a pass, what each player did in it so
-    -- worded, this many times; whoever stopped it, and in which repeat.
+    -- worded, this many times, or had every player pass, with nothing worded;
+    -- whoever stopped it, and in which repeat.
     MkRepeated PlayerId.PlayerId [(PlayerId.PlayerId, Text.Text)] Natural.Natural (Maybe (PlayerId.PlayerId, Natural.Natural))
   deriving (Eq, Show)
 
@@ -122,6 +123,9 @@ sentence naming change = case change of
       MkWatches level -> Text.pack " is watching and sees: " <> Level.name level <> Text.pack "."
       MkSees level -> Text.pack " now sees: " <> Level.name level <> Text.pack "."
       MkLeft -> Text.pack " stopped watching."
+  MkRepeated seat [] _ stopped -> case stopped of
+    Nothing -> Wording.player naming seat <> Text.pack " had everyone pass."
+    Just (by, _) -> Wording.player naming seat <> Text.pack " set out to have everyone pass. " <> Wording.player naming by <> Text.pack " stopped it."
   MkRepeated seat did times stopped ->
     let said verb = Wording.player naming seat <> Text.pack verb <> (if times == 1 then Text.pack "once" else Wording.count times "time") <> Text.pack ": " <> Text.intercalate (Text.pack ", ") (fmap deed did) <> Text.pack "."
         deed (by, phrase) = if by == seat then phrase else Wording.player naming by <> Text.pack " " <> Wording.thirdPerson phrase

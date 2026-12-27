@@ -319,7 +319,14 @@ cardTypeOf f = case f of
 -- | Whether a disjunction names every outlaw creature type, CR 700.12's
 -- "outlaw".
 outlaw :: [Filter.Filter k] -> Bool
-outlaw fs = fmap Set.fromList (traverse subtypeOf fs) == Just (Set.fromList [Subtype.Assassin, Subtype.Mercenary, Subtype.Pirate, Subtype.Rogue, Subtype.Warlock])
+outlaw fs = fmap Set.fromList (traverse subtypeOf fs) == Just (Set.fromList outlaws)
+
+-- | CR 700.12's "outlaw".
+outlawFilter :: Filter.Filter k
+outlawFilter = Filter.Or (fmap Filter.HasSubtype outlaws)
+
+outlaws :: [Subtype.Subtype]
+outlaws = [Subtype.Assassin, Subtype.Mercenary, Subtype.Pirate, Subtype.Rogue, Subtype.Warlock]
 
 -- | CR 700.6's "historic": legendary, artifact or Saga.
 historicFilter :: Filter.Filter k

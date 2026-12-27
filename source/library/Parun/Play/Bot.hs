@@ -22,6 +22,7 @@ import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Resolve.Common as Common
+import qualified Parun.Engine.Shortcut as Shortcut
 import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.TextWord as TextWord
@@ -69,7 +70,7 @@ import qualified Parun.Types.XDecision as XDecision
 -- (Parun.Play.Game.bot).
 bot :: (Monad m) => [CardName.CardName] -> Answerer.Answerer (Asked.Asked PlayerView.PlayerView) (State.StateT Generator.Type.Generator m)
 bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
-  Prompt.ChooseAction _ _ actions -> maybe (pure Action.Pass) Generator.pick (NonEmpty.nonEmpty (filter (/= Action.RepeatPass) actions))
+  Prompt.ChooseAction _ _ actions -> maybe (pure Action.Pass) Generator.pick (NonEmpty.nonEmpty (filter (not . Shortcut.proposes) actions))
   Prompt.DeclareMulligan {} -> Generator.pick (MulliganDecision.Keep :| [MulliganDecision.Mulligan])
   Prompt.Bottom _ _ cards count -> fmap (List.genericTake count) (Generator.shuffle cards)
   Prompt.ChooseDiscard _ _ cards count _ -> fmap (List.genericTake count) (Generator.shuffle cards)

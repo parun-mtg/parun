@@ -14,6 +14,6 @@ import qualified Parun.Types.GameEvent as GameEvent
 -- Parun.Types.TurnRegisters.events is the log itself, and carries why it stays flat.
 data LoggedEvent = MkLoggedEvent
   { group :: EventGroup.EventGroup,
-    event :: GameEvent.GameEvent
+    event :: !GameEvent.GameEvent
   }
   deriving (Eq, Ord, Show)
