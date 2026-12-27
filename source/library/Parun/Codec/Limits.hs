@@ -12,3 +12,4 @@ codec =
   Fields.object $
     Limits.MkLimits
       <$> Fields.required "objects" Common.natural Limits.objects
+      <*> Fields.defaulted "repeats" (Limits.repeats Limits.standard) Common.natural Limits.repeats

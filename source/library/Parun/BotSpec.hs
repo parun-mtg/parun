@@ -21,6 +21,7 @@ import qualified Data.Text as Text
 import qualified Data.Word as Word
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
+import qualified Parun.Engine.AskedOf as AskedOf
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Driver as Driver
@@ -842,7 +843,7 @@ watching =
     { Observer.before = \_ -> pure (),
       Observer.after = \asked answer ->
         let prompt = Asked.prompt asked
-         in case Driver.deciderOf prompt of
+         in case AskedOf.deciderOf prompt of
               Nothing -> pure ()
               Just _ -> Trans.lift (State.modify' (<> [MkAnswered (Offered.withinOffer prompt answer) (declares prompt answer)]))
     }

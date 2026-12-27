@@ -42,6 +42,7 @@ import qualified Parun.Codec.Timed as Codec.Timed
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Action as ActionEngine
 import qualified Parun.Engine.Ante as Ante
+import qualified Parun.Engine.AskedOf as AskedOf
 import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Engine.Card
@@ -1122,7 +1123,7 @@ answerScheduled asked = do
   -- CR 730.1a: the asking game's moment keys every entry from here on. A
   -- game deeper than this one has ended, so what it left waiting goes too.
   State.modify' (\rehearsal -> rehearsal {depth = nesting, awaiting = fst (Map.split (nesting + 1) (awaiting rehearsal)), audited = fst (Map.split (nesting + 1) (audited rehearsal))})
-  decider <- traverse labelOf (Driver.deciderOf prompt)
+  decider <- traverse labelOf (AskedOf.deciderOf prompt)
   Monad.when (recorded prompt && kind /= Text.pack "ChooseAction") $ do
     runPromptChecks gs decider prompt
     State.modify' (\rehearsal -> rehearsal {promptsAsked = promptsAsked rehearsal |> (nesting, TurnRegisters.turnNumber (GameState.turn gs), decider, kind)})

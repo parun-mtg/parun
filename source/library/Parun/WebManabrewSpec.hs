@@ -34,6 +34,7 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Scenario.Load as Load
 import qualified Parun.Scenario.Prompt as Scenario.Prompt
 import qualified Parun.Scenario.PromptOffer as PromptOffer
+import qualified Parun.ShortcutSpec as ShortcutSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Answerer as Answerer
@@ -54,6 +55,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Question as Question
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
+import qualified Parun.Types.ShortcutPoint as ShortcutPoint
 import qualified Parun.Types.Stop as Stop
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
@@ -110,6 +112,13 @@ spec s registry = Spec.describe s "WebManabrew" $ do
     main <- stepped (withType "mulligan" (\_ -> keep True)) after
     unknown <- Match.respond S.alice (Match.promptId main) (output "chooseAction" [("type", Value.string "act"), ("actionId", Value.string "act-99")]) main
     Spec.assertEqWith s "an action not on offer" (either (Just . Wire.code) (const Nothing) unknown) (Just Wire.MkUnknownActionId)
+  Spec.it s "CR 733.2c a seat that stopped a shortcut is asked for an action, and told it may not pass" $ do
+    loop <- ShortcutSpec.gond s registry S.bothPlayers >>= ShortcutSpec.lightning s registry S.bob
+    let passed = do
+          ShortcutSpec.MkStanding _ asked <- ShortcutSpec.playing loop (Map.singleton S.bob (ShortcutPoint.MkShortcutPoint 1 2)) (ShortcutSpec.planned 1 [1])
+          ask <- askOf [] asked
+          Just (either (Just . Wire.message) (const Nothing) (Ask.respond ask (Value.object [Value.pair "type" (Value.string "pass")])))
+    Spec.assertEqWith s "refused, and why" passed (Just (Just (Text.pack "you may not pass here")))
   Spec.it s "CR 104.3a a player concedes while another is asked, and the other wins" $ do
     match <- begun s registry (Just S.alice) burn
     let directive = Value.object [Value.pair "type" (Value.string "concede")]

@@ -14,7 +14,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.DeckList as DeckList
-import qualified Parun.Engine.Driver as Driver
+import qualified Parun.Engine.AskedOf as AskedOf
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
@@ -72,7 +72,7 @@ entryFor seats asked answer =
         _
           | Scenario.recorded prompt ->
               let replied = Reply.encode (Reply.shapeOf prompt) (namer seats gs) answer
-               in Just (at (Maybe.fromMaybe (TurnRegisters.activePlayer (GameState.turn gs)) (Driver.deciderOf prompt)) (Move.Answer (Answer.MkAnswer (Scenario.Prompt.kindOf prompt) replied False)))
+               in Just (at (Maybe.fromMaybe (TurnRegisters.activePlayer (GameState.turn gs)) (AskedOf.deciderOf prompt)) (Move.Answer (Answer.MkAnswer (Scenario.Prompt.kindOf prompt) replied False)))
           | otherwise -> Nothing
 
 -- | CR 104.3a: seat `pid` conceding while a prompt is pending, asked in `gs`

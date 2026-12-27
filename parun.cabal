@@ -2514,6 +2514,7 @@ library
     Parun.Engine.Amass
     Parun.Engine.Ante
     Parun.Engine.Archenemy
+    Parun.Engine.AskedOf
     Parun.Engine.Assimilate
     Parun.Engine.Attach
     Parun.Engine.AttachRestriction
@@ -2688,6 +2689,7 @@ library
     Parun.Engine.Seating
     Parun.Engine.Sector
     Parun.Engine.Setup
+    Parun.Engine.Shortcut
     Parun.Engine.Snapshot
     Parun.Engine.Soulbond
     Parun.Engine.SourceContext
@@ -3021,6 +3023,7 @@ library
     Parun.SeatingSpec
     Parun.SetupSpec
     Parun.ShieldCounterSpec
+    Parun.ShortcutSpec
     Parun.Slug
     Parun.SlugSpec
     Parun.SpaceSculptorSpec
@@ -4021,6 +4024,7 @@ library
     Parun.Types.PlayAllowance
     Parun.Types.PlayAsCopy
     Parun.Types.PlayBudget
+    Parun.Types.PlayedDecision
     Parun.Types.Player
     Parun.Types.PlayerActed
     Parun.Types.PlayerAction
@@ -4215,6 +4219,11 @@ library
     Parun.Types.Settle
     Parun.Types.Settled
     Parun.Types.SetX
+    Parun.Types.ShortcutPass
+    Parun.Types.ShortcutPoint
+    Parun.Types.ShortcutProposal
+    Parun.Types.ShortcutRepeat
+    Parun.Types.ShortcutStep
     Parun.Types.ShownCards
     Parun.Types.ShownComponent
     Parun.Types.ShownDie

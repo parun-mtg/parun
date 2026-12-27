@@ -129,7 +129,8 @@ ask context =
         "ReverseManaAbilities" -> Just (boolean context (Text.pack "That action was reversed. Reverse the mana ability of " <> names context (Maybe.fromMaybe [] (listAt "sources" context)) <> Text.pack " too?") ("Exercises", "Yes") ("Declines", "No"))
         _
           | Just (asked, yes, no) <- Question.Web.yesOrNo (View.naming (View.table (board context))) shown (request context) -> Just (boolean context asked yes no)
-          | Just (asked, labels) <- Question.Web.indexed shown (request context) -> Just (choosing context asked (zip (fmap R.Number [0 ..]) labels) answer)
+          | kind == "ProposeShortcut", Just (asked, choices) <- Question.Web.proposing (View.naming (View.table (board context))) shown (request context) -> Just (choosing context asked choices answer)
+          | Just (asked, labels) <- Question.Web.indexed (View.naming (View.table (board context))) shown (request context) -> Just (choosing context asked (zip (fmap R.Number [0 ..]) labels) answer)
           | Just asked <- triggers context -> Just asked
           | Just (asked, items) <- Question.Web.ordering (View.naming (View.table (board context))) (request context) -> Just (ordering context asked items)
           | Just ((asked, other), from) <- Question.Web.piles (request context) -> piles context asked other from
@@ -435,10 +436,8 @@ putBack context = do
 action :: Context -> Maybe Ask
 action context = do
   offered <- Protocol.arrayOf (offerOf context)
-  passing <- List.findIndex Question.Web.isPass offered
   let entries = Maybe.mapMaybe (\(i, option) -> fmap ((,) (Text.pack ("act-" <> show i), i)) (available context (Text.pack ("act-" <> show i)) option)) (zip [0 :: Int ..] offered)
       stack = Set.fromList (fmap ObjectView.object (PlayerView.stack (shownOf context)))
-      pass = R.Number (toInteger passing)
   pure
     MkAsk
       { input = prompting "chooseAction" [("actions", Just (Value.array (fmap snd entries)))],
@@ -448,6 +447,8 @@ action context = do
             "act" -> acting (fmap (\((name, i), _) -> (name, answer (R.Number (toInteger i)))) entries) output
             _ -> do
               Wire.typed "pass" output
+              -- CR 733.2c: whoever stopped a shortcut may not.
+              pass <- maybe (Wire.invalid "you may not pass here") (Right . R.Number . toInteger) (List.findIndex Question.Web.isPass offered)
               exhausting <- Wire.optional "exhaustStack" Common.asBoolean output
               until' <- Wire.optional "until" Right output
               extra <- case until' of

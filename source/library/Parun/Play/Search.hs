@@ -33,12 +33,14 @@ import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Engine.Game
+import qualified Parun.Engine.Limit as Limit
 import qualified Parun.Engine.Mana as Engine.Mana
 import qualified Parun.Engine.Modal as Engine.Modal
 import qualified Parun.Engine.ObjectIds as ObjectIds
 import qualified Parun.Engine.PlayerEffect as Engine.PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
+import qualified Parun.Engine.Shortcut as Shortcut
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Extra.Integer as Integer
@@ -83,10 +85,12 @@ import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.KickerDecision as KickerDecision
+import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaSpending as ManaSpending
+import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
@@ -412,7 +416,8 @@ sample (MkPrior prior) memory viewer gs =
         (dealing, dealt) <- prior memory viewer world owner
         pure dealing {GameState.objects = Foldable.foldl' (\objects (oid, contents) -> Map.adjust (\target -> target {Object.source = fst contents, Object.identity = snd contents}) oid objects) (GameState.objects dealing) (zip (unseen memory viewer world owner) dealt)}
     )
-    gs
+    -- CR 733.2a: a playout proposes no shortcut, so none is looked for.
+    (Limit.under ((MatchScope.limits (GameState.match gs)) {Limits.repeats = 0}) gs)
     (Map.keys (GameState.players gs))
 
 -- | The search bot for its seat: each decision it searches, where it offers
@@ -1168,13 +1173,9 @@ plausibility prior memory viewer plays gs world =
             _ -> 1
 
 -- | The object `oid` of `past` became in `gs`, following each move of it
--- logged since ('logOf'), as each makes it a new object (CR 400.7).
+-- logged since ('logOf').
 became :: GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId
-became past gs oid =
-  let follow current entry = case LoggedEvent.event entry of
-        GameEvent.Moved moved | ZoneChange.departed (Moved.change moved) == current -> ZoneChange.object (Moved.change moved)
-        _ -> current
-   in Foldable.foldl' follow oid (Seq.drop (Seq.length (logOf past)) (logOf gs))
+became past gs = Shortcut.became (Seq.drop (Seq.length (logOf past)) (logOf gs))
 
 -- | `target` with its object `into` holding what object `from` holds in
 -- `holder`, its printing interned in `target`.
@@ -1269,6 +1270,8 @@ options :: [Action.Action] -> [Action.Action]
 options = filter $ \action -> case action of
   Action.ActivateManaAbility {} -> False
   Action.PayLifeForMana {} -> False
+  -- CR 733.2a: a shortcut only repeats what the bot can choose itself.
+  Action.RepeatPass -> False
   _ -> True
 
 -- | The first candidate a fewest group of `pid`'s mana sources paying

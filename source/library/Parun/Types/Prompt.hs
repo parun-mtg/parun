@@ -93,6 +93,10 @@ import qualified Parun.Types.ReplacementEntry as ReplacementEntry
 import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.SearchPlace as SearchPlace
+import qualified Parun.Types.ShortcutPass as ShortcutPass
+import qualified Parun.Types.ShortcutPoint as ShortcutPoint
+import qualified Parun.Types.ShortcutProposal as ShortcutProposal
+import qualified Parun.Types.ShortcutRepeat as ShortcutRepeat
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.StoredResult as StoredResult
@@ -122,6 +126,13 @@ data Prompt r where
   -- | CR 807.5b: which of these turn markers' stacks, by number, a player with
   -- priority for each acts on next.
   ChooseTurnMarker :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty Natural.Natural -> Prompt Natural.Natural
+  -- | CR 733.2a: which of these passes, newest first, to propose repeating and
+  -- how many times, or Nothing to take the proposal back.
+  ProposeShortcut :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty ShortcutPass.ShortcutPass -> Prompt (Maybe ShortcutRepeat.ShortcutRepeat)
+  -- | CR 733.2b: accept a proposed shortcut (Nothing), or stop it at one of
+  -- these points, where the player asked has priority and could do something
+  -- else.
+  ReviewShortcut :: Decider.Decider -> PlayerId.PlayerId -> ShortcutProposal.ShortcutProposal -> [ShortcutPoint.ShortcutPoint] -> Prompt (Maybe ShortcutPoint.ShortcutPoint)
   Shuffle :: [ObjectId.ObjectId] -> Prompt [ObjectId.ObjectId]
   -- | CR 730.2 \/ 103.1c: a starting player drawn at random from these
   -- players -- a subgame's seats, or the players claiming to be the starting

@@ -1,0 +1,14 @@
+{-# LANGUAGE Safe #-}
+
+module Parun.Types.ShortcutStep where
+
+import qualified Parun.Types.Action as Action
+import qualified Parun.Types.PlayerId as PlayerId
+
+-- | CR 733.2a: one choice at priority of the sequence a shortcut repeats, its
+-- objects as they are when it is proposed.
+data ShortcutStep = MkShortcutStep
+  { player :: PlayerId.PlayerId,
+    action :: Action.Action
+  }
+  deriving (Eq, Ord, Show)

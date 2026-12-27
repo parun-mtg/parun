@@ -89,6 +89,7 @@ import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.Soulbond as Soulbond
 import qualified Parun.Engine.SpaceSculptor as SpaceSculptor
+import qualified Parun.Engine.Shortcut as Shortcut
 import qualified Parun.Engine.Speed as Speed
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Summoning as Summoning
@@ -1829,10 +1830,7 @@ grantAfterSettle standing holder = do
 grantAfterAction :: GameState.GameState -> PlayerId.PlayerId -> Game.Type.Game (Maybe (Snapshot.Snapshot, GameState.GameState))
 grantAfterAction before p = do
   after <- State.get
-  let reversed = Map.member p (Bookkeeping.undone (GameState.bookkeeping after))
-      activations = Seq.length . TurnRegisters.activationsThisTurn . GameState.turn
-      whole = reversed && activations after == activations before
-  grantAfterSettle (if whole then TurnRegisters.passed (GameState.turn before) else Set.empty) p
+  grantAfterSettle (if Shortcut.reversedWhole before after p then TurnRegisters.passed (GameState.turn before) else Set.empty) p
 
 -- Ask the priority holder for an action until every still-playing player has
 -- passed in succession (CR 117.4). A full round of passes resolves the top of the
@@ -1888,8 +1886,27 @@ openPriorityWindow = do
 -- the state it was taken of, and any other answer the snapshot its settle
 -- handed on (settleHanding); the next grant's menu reads it in place of a
 -- fresh one where `sharesSnapshot` holds.
-priorityDecision :: Maybe (Snapshot.Snapshot, GameState.GameState) -> LoopTrail.LoopTrail -> Game.Type.Game (PriorityWindow.PriorityWindow, Maybe (Snapshot.Snapshot, GameState.GameState))
+--
+-- Offers a shortcut repeating a pass just played (CR 733.2a), last, where the
+-- holder has one, and notes what the decision was for a later one
+-- (Parun.Engine.Shortcut).
+priorityDecision :: Shortcut.Deciding
 priorityDecision handed trail = do
+  now <- State.gets (\gs -> Shortcut.MkMoment {Shortcut.game = gs, Shortcut.trail = trail, Shortcut.handed = handed})
+  recordedDecision (Just now) handed trail
+
+-- A decision with its trail noting it, offering a shortcut from `now`, or none
+-- where a shortcut is itself repeating it: an action no longer on the menu is
+-- looked for to its end, which would start repeats within the repeat.
+recordedDecision :: Maybe Shortcut.Moment -> Shortcut.Deciding
+recordedDecision now handed trail = do
+  before <- State.get
+  ((window, handed'), heard) <- Shortcut.hearing (unrecordedDecision now handed trail)
+  after <- State.get
+  pure (Shortcut.record before after trail heard window, handed')
+
+unrecordedDecision :: Maybe Shortcut.Moment -> Shortcut.Deciding
+unrecordedDecision now handed trail = do
   -- CR 104.4b, checked HERE as well as at playGame's loop head: a
   -- resolution cycle repeats inside one priority round and never reaches it.
   Departure.checkMandatoryLoop
@@ -1993,18 +2010,32 @@ priorityDecision handed trail = do
                           -- Pass-only menu does.
                           here = Fragmented.digest gs
                           settled = if offersAChoice then Fragmented.settle here trail else trail
-                          (refused, refusedCompletions) = if offersAChoice then Fragmented.forbidden here gs p settled else (Set.empty, Set.empty)
-                          menu = if Set.null refused then actions else filter (\action -> Set.notMember (Fragmented.choiceKey here action) refused) actions
+                          (looping, refusedCompletions) = if offersAChoice then Fragmented.forbidden here gs p settled else (Set.empty, Set.empty)
+                          unrefused refusals action = Set.notMember (Fragmented.choiceKey here action) refusals
+                          -- CR 733.2c: a player who shortened a shortcut to
+                          -- here must choose otherwise, while there is
+                          -- anything else to choose.
+                          mustAct = offersAChoice && LoopTrail.stopping trail == Just p && Foldable.any (\action -> action /= Action.Type.Pass && unrefused looping action) actions
+                          refused = if mustAct then Set.insert (Fragmented.choiceKey here Action.Type.Pass) looping else looping
+                          menu = if Set.null refused then actions else filter (unrefused refused) actions
                           -- Unnarrowed, the menu is the probe's.
                           narrowedChoice
                             | Set.null refused = offersAChoice
+                            | mustAct = True
                             | otherwise = case menu of
                                 _ : _ : _ -> True
                                 _ -> False
+                          -- CR 733.2a: judged after CR 104.4b's question, and
+                          -- last, so a menu read only as far as its answer
+                          -- tries no repeat.
+                          repeatable = case now of
+                            Just moment | offersAChoice && narrowedChoice -> Shortcut.passes (recordedDecision Nothing) p menu moment
+                            _ -> []
+                          shown = menu <> (Action.Type.RepeatPass <$ take 1 repeatable)
                       answered <-
                         if offersAChoice && narrowedChoice
-                          then Game.choose (Prompt.ChooseAction decider p menu)
-                          else Game.ask (Prompt.ChooseAction decider p menu)
+                          then Game.choose (Prompt.ChooseAction decider p shown)
+                          else Game.ask (Prompt.ChooseAction decider p shown)
                       -- CR 734.1: why the player's last action was
                       -- reversed is news only until they choose the next.
                       Game.clearUndoing p
@@ -2014,8 +2045,13 @@ priorityDecision handed trail = do
                       -- CR 117.1a's casting timing and every prohibition --
                       -- is enforced here, acting on an unoffered answer
                       -- making all of it advisory. Rejecting to Pass keeps
-                      -- the loop total and cannot wedge the game.
-                      let chosen = if Foldable.elem answered menu then answered else Action.Type.Pass
+                      -- the loop total and cannot wedge the game; to the
+                      -- menu's first entry where Pass is refused (CR 733.2c).
+                      let chosen
+                            | Foldable.elem answered menu = answered
+                            | answered == Action.Type.RepeatPass && not (Foldable.null repeatable) = answered
+                            | mustAct = Maybe.fromMaybe Action.Type.Pass (Maybe.listToMaybe menu)
+                            | otherwise = Action.Type.Pass
                           refusing completion = not (Set.null refusedCompletions) && Set.member (Fragmented.choiceKey here chosen, Fragmented.completionKey here completion) refusedCompletions
                           trail' = if offersAChoice then Fragmented.record here p chosen settled else trail
                       State.modify' (Event.keepOutsideFind (Action.playedObject chosen))
@@ -2025,6 +2061,11 @@ priorityDecision handed trail = do
                       let passed = Set.insert p (TurnRegisters.passed (GameState.turn gs))
                           everyone = Foldable.all (\x -> Set.member x passed) (filter (GrandMelee.eligible gs) (Game.stillPlaying gs))
                       case chosen of
+                        -- CR 733.2: `repeatable` holds a pass wherever this
+                        -- was chosen, and only from a `now`.
+                        Action.Type.RepeatPass -> case (now, NonEmpty.nonEmpty repeatable) of
+                          (Just moment, Just offered) -> Shortcut.propose p offered moment
+                          _ -> pure (PriorityWindow.Open trail, Nothing)
                         Action.Type.Pass -> do
                           -- modify' over `State.put gs {...}`: `gs` predates
                           -- the prompt, and putting it back would discard

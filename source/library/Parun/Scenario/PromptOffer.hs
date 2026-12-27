@@ -44,15 +44,16 @@ import qualified Parun.Codec.SlotName as Codec.SlotName
 import qualified Parun.Codec.WordFamily as Codec.WordFamily
 import qualified Parun.Codec.Zone as Codec.Zone
 import qualified Parun.Engine.Action as Engine.Action
+import qualified Parun.Engine.AskedOf as AskedOf
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Cost as Cost
-import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.ObjectIds as ObjectIds
 import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
@@ -92,6 +93,7 @@ import qualified Parun.Types.Dividing as Dividing
 import qualified Parun.Types.EntwineDecision as EntwineDecision
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.ForageMode as ForageMode
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -140,6 +142,10 @@ import qualified Parun.Types.Reply as R
 import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SearchPlace as SearchPlace
+import qualified Parun.Types.ShortcutPass as ShortcutPass
+import qualified Parun.Types.ShortcutPoint as ShortcutPoint
+import qualified Parun.Types.ShortcutProposal as ShortcutProposal
+import qualified Parun.Types.ShortcutStep as ShortcutStep
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.SpellWasCast as SpellWasCast
@@ -390,6 +396,25 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseConjuredCard _ _ names -> choosing namer prompt "options" Nothing [] (NonEmpty.toList names)
   -- CR 807.5b: the turn markers, by number, whose stacks the seat holds priority for.
   Prompt.ChooseTurnMarker _ _ markers -> choosing namer prompt "options" Nothing [] (NonEmpty.toList markers)
+  -- CR 733.2a: each pass, and the most times it may be repeated.
+  Prompt.ProposeShortcut _ _ passes ->
+    let shown pass = fields [("steps", steps namer gs (ShortcutPass.steps pass)), ("most", natural (ShortcutPass.most pass))]
+     in fields [("passes", R.Array (fmap shown (NonEmpty.toList passes)))]
+  -- CR 733.2b: accepting, then each point it may be stopped at, by its repeat,
+  -- counted from one, and how many of that repeat's steps come before it.
+  Prompt.ReviewShortcut _ _ proposal points ->
+    let place point = [("repeat", natural (ShortcutPoint.lap point)), ("step", natural (ShortcutPoint.step point))]
+        stopped (pid, point) = [("stopped", fields (("player", Reply.encode Reply.player namer pid) : place point))]
+     in choosing
+          namer
+          prompt
+          "options"
+          Nothing
+          ( [("proposer", Reply.encode Reply.player namer (ShortcutProposal.proposer proposal)), ("steps", steps namer gs (ShortcutProposal.steps proposal)), ("times", natural (ShortcutProposal.times proposal))]
+              <> foldMap stopped (ShortcutProposal.stopped proposal)
+              <> [("entries", R.Array (R.Null : fmap (fields . place) points))]
+          )
+          (Nothing : fmap Just points)
   -- CR 608.2f: the flips made at once, and which of them this one is, where
   -- there is more than one.
   Prompt.ChooseCoinResult _ _ faces flips place ->
@@ -410,7 +435,7 @@ offerOf namer gs prompt = case prompt of
       prompt
       (case NonEmpty.head choices of BallotChoice.ForPlayer _ -> "players"; _ -> "options")
       (Just source)
-      (Monad.guard (Driver.deciderOf prompt /= Just voter) *> [("voter", Reply.encode Reply.player namer voter)])
+      (Monad.guard (AskedOf.deciderOf prompt /= Just voter) *> [("voter", Reply.encode Reply.player namer voter)])
       (fmap Just (NonEmpty.toList choices) <> (Monad.guard abstain *> [Nothing]))
   Prompt.ChooseCounterKind _ _ _ kinds -> choosing namer prompt "options" Nothing [] (NonEmpty.toList kinds)
   -- CR 122.5: the object the counters move off, and the one they move onto.
@@ -564,7 +589,7 @@ offerOf namer gs prompt = case prompt of
   -- CR 208.2b / 614.1c: each shape's power, toughness, keywords and subtypes.
   Prompt.ChooseEntryOption _ _ source options -> indexing namer prompt (Just source) [] (fmap (Reply.encode (Reply.viaCodec Codec.EntryOption.codec) namer) options)
   -- CR 603.7b: each event, or null for one the seat did not witness.
-  Prompt.ChooseDelayedTriggerEvent _ _ source events -> indexing namer prompt (Just source) [] (fmap (delayedEvent namer (Driver.deciderOf prompt)) (NonEmpty.toList events))
+  Prompt.ChooseDelayedTriggerEvent _ _ source events -> indexing namer prompt (Just source) [] (fmap (delayedEvent namer (AskedOf.deciderOf prompt)) (NonEmpty.toList events))
   -- CR 706.2b: each modifier by the object stating it and the die it
   -- reaches, its natural result and its place in the roll as Rethrow's
   -- `result` and `place`, null for none and for the whole roll.
@@ -595,7 +620,7 @@ offerOf namer gs prompt = case prompt of
             List.singleton
               ( "carries",
                 R.Array
-                  (fmap (\(_, thrower, events, rerolls) -> fields ([("thrower", Reply.encode Reply.player namer thrower), ("events", R.Array (fmap (delayedEvent namer (Driver.deciderOf prompt)) events))] <> (Monad.guard (not (Foldable.null rerolls)) *> [("rerolls", R.Array (fmap natural rerolls))]))) (NonEmpty.toList results))
+                  (fmap (\(_, thrower, events, rerolls) -> fields ([("thrower", Reply.encode Reply.player namer thrower), ("events", R.Array (fmap (delayedEvent namer (AskedOf.deciderOf prompt)) events))] <> (Monad.guard (not (Foldable.null rerolls)) *> [("rerolls", R.Array (fmap natural rerolls))]))) (NonEmpty.toList results))
               )
         )
           <> (Monad.guard ignored *> [("ignored", R.Boolean True)])
@@ -902,6 +927,26 @@ thrownWith namer gs place owners =
 
 choosing :: Reply.Namer -> Prompt.Prompt r -> String -> Maybe ObjectId.ObjectId -> [(String, R.Reply)] -> [r] -> R.Reply
 choosing namer prompt key source told = listing namer key source told . fmap (Reply.encode (Reply.shapeOf prompt) namer)
+
+-- | CR 733.2a: a pass's steps: who acts, and what they do (Offer.offer), with
+-- the name of a permanent gone since. A card cast face down goes unnamed (CR
+-- 708.4), since a seat other than its caster's reads this.
+steps :: Reply.Namer -> GameState.GameState -> NonEmpty.NonEmpty ShortcutStep.ShortcutStep -> R.Reply
+steps namer gs =
+  let secret action = case action of
+        Action.Cast _ _ (Facing.FaceDown _) -> True
+        _ -> False
+      gone action = do
+        oid <- take 1 (fst (ObjectIds.action (\oid -> ([oid], oid)) action))
+        known <- Maybe.maybeToList (Game.lastKnownOf oid gs)
+        Monad.guard (LastKnown.zone known == Zone.Battlefield)
+        [(Text.pack "name", R.Text (snapshotName (LastKnown.characteristics known)))]
+      shown (ShortcutStep.MkShortcutStep pid action) = case Offer.offer namer gs action of
+        R.Object pairs ->
+          let kept = if secret action then filter ((/= Text.pack "name") . fst) pairs else pairs
+           in R.Object ((Text.pack "player", Reply.encode Reply.player namer pid) : kept <> filter (\(k, _) -> Maybe.isNothing (lookup k kept)) (gone action))
+        other -> other
+   in R.Array . fmap shown . NonEmpty.toList
 
 -- | A prompt answered by an index into what it lists: its source where it
 -- has one, what else the seat is told, each index under @"options"@, and under

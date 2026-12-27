@@ -401,10 +401,13 @@ manaSource reply = do
 
 -- | Where Pass sits in a ChooseAction offer whose every other action is a
 -- mana ability (CR 605.3a), which a client need not ask about.
+--
+-- Asking a seat that could only repeat its last pass (CR 733.2a) is not
+-- implemented (#9337).
 onlyPass :: R.Reply -> Maybe Integer
 onlyPass offer = do
   kinds <- Protocol.arrayOf offer >>= traverse (Protocol.field "action" >=> textOf)
-  Monad.guard (Foldable.all (\x -> Foldable.elem x [Text.pack "Pass", Text.pack "ActivateManaAbility"]) kinds)
+  Monad.guard (Foldable.all (\x -> Foldable.elem x [Text.pack "Pass", Text.pack "ActivateManaAbility", Text.pack "RepeatPass"]) kinds)
   fmap toInteger (List.elemIndex (Text.pack "Pass") kinds)
 
 -- | CR 601.2g: the next source auto taps, and the colors it is tapped for

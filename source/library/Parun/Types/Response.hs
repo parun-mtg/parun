@@ -59,6 +59,8 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.SearchPlace as SearchPlace
+import qualified Parun.Types.ShortcutPoint as ShortcutPoint
+import qualified Parun.Types.ShortcutRepeat as ShortcutRepeat
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.StoredResult as StoredResult
@@ -657,6 +659,12 @@ data Response
   | -- | CR 807.5b: the turn marker whose stack a player with priority for
     -- several chose to act on.
     ChoseTurnMarker Natural.Natural
+  | -- | CR 733.2a: the pass a player proposed repeating and how many times, or
+    -- that they took the proposal back.
+    ProposedShortcut (Maybe ShortcutRepeat.ShortcutRepeat)
+  | -- | CR 733.2b: where a player stopped a proposed shortcut, or that they
+    -- accepted it.
+    ReviewedShortcut (Maybe ShortcutPoint.ShortcutPoint)
   | -- | CR 123.5c: the index of the object the owner chose to keep the stickers.
     ChoseStickerKeeper Natural.Natural
   | -- | CR 608.2f: the relative order a resolving spell's controller chose for the

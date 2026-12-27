@@ -67,6 +67,7 @@ action f chosen = case chosen of
   Action.PerformAsASorcery oid -> Action.PerformAsASorcery <$> f oid
   Action.PayLifeForMana _ _ -> pure chosen
   Action.RollPlanarDie -> pure chosen
+  Action.RepeatPass -> pure chosen
   Action.RerollShownDie die modifier -> Action.RerollShownDie <$> f die <*> f modifier
 
 -- | Each object an answer names, in order, through `f`.
@@ -205,6 +206,8 @@ response f answer = case answer of
   Response.OrderedCostComponents _ -> pure answer
   Response.OrderedComponentCards _ -> pure answer
   Response.ChoseTurnMarker _ -> pure answer
+  Response.ProposedShortcut _ -> pure answer
+  Response.ReviewedShortcut _ -> pure answer
   Response.ChoseStickerKeeper _ -> pure answer
   Response.OrderedForEach _ -> pure answer
   Response.ChoseLoopMembers x -> fmap Response.ChoseLoopMembers (Children.traverseSet (recipient f) x)

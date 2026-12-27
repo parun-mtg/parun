@@ -15,7 +15,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 
 -- The prompt's name, for failure messages. Total for
--- Parun.Engine.Driver.deciderOf's reason.
+-- Parun.Engine.AskedOf.deciderOf's reason.
 kindOf :: Prompt.Prompt r -> Text.Text
 kindOf = nameOf . promptKindOf
 
@@ -29,6 +29,8 @@ promptKindOf prompt = case prompt of
   Prompt.ChooseAction {} -> PromptKind.ChooseAction
   Prompt.Concede {} -> PromptKind.Concede
   Prompt.ChooseTurnMarker {} -> PromptKind.ChooseTurnMarker
+  Prompt.ProposeShortcut {} -> PromptKind.ProposeShortcut
+  Prompt.ReviewShortcut {} -> PromptKind.ReviewShortcut
   Prompt.Shuffle {} -> PromptKind.Shuffle
   Prompt.RandomFirstPlayer {} -> PromptKind.RandomFirstPlayer
   Prompt.RandomObject {} -> PromptKind.RandomObject

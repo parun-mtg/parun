@@ -969,6 +969,8 @@ verbOf kind = case Text.unpack kind of
   "OfferedExtra" -> Text.pack "decide whether to take an offer"
   "ChooseToPay" -> Text.pack "decide whether to pay"
   "ChooseVote" -> Text.pack "vote"
+  "ProposeShortcut" -> Text.pack "propose a shortcut"
+  "ReviewShortcut" -> Text.pack "accept or stop a shortcut"
   "Bottom" -> Text.pack "put cards on the bottom"
   _ -> Wording.spaced kind
 
@@ -1540,7 +1542,8 @@ form naming request texts picked focused typed =
             Just options' <- Protocol.arrayOf offer ->
               let (passes, others) = List.partition (isPass . snd) (Offer.distinct shown options')
                   -- A mana ability is in its permanent's sheet, not the list.
-                  rest = filter (not . isManaAbility . snd) others
+                  -- Proposing a shortcut (CR 733.2a) is not implemented (#9337).
+                  rest = filter (\(_, option) -> not (isManaAbility option || actionOf option == Just (Text.pack "RepeatPass"))) others
                   controlled = Question.for question
                   yours = Stops.ownTurn request shown
                   settled = Foldable.null (PlayerView.stack shown)
@@ -1551,6 +1554,8 @@ form naming request texts picked focused typed =
                     (Monad.guard (not yours) *> [(Phase.Combat CombatStep.BeginningOfCombat, "Pass to their combat")])
                       <> [(Phase.Ending EndingStep.EndStep, if yours then "Pass to end step" else "Pass to their end step")]
                   prompt
+                    -- CR 733.2c.
+                    | Foldable.null passes = "You stopped the shortcut here, so do something other than pass."
                     | not settled = "Respond, or pass to let the top of the stack resolve."
                     -- CR 509: a stop here shows the blocks (Stops.blocksShown).
                     | PlayerView.phase shown == Phase.Combat CombatStep.DeclareBlockers, not (Map.null (PlayerView.blockers shown)) = "Blocks are declared. Respond, or pass to go on to combat damage."
@@ -1877,10 +1882,14 @@ form naming request texts picked focused typed =
                       <> do
                         Just withdrawal <- [Question.withdraw question]
                         pure (cancel withdrawal)
-        -- One of several yields, shares or costs, answered by its index.
+        "ProposeShortcut"
+          | Just shown <- Request.view request,
+            Just (asked, choices) <- proposing naming shown request ->
+              heading (Text.unpack asked) : [Element.el "div" ["actions"] [] (fmap (\(reply, label) -> button (MkAnswer reply) label) choices)]
+        -- One of several yields, shares, costs or places, answered by its index.
         kind
           | Just shown <- Request.view request,
-            Just (asked, labels) <- indexed shown request ->
+            Just (asked, labels) <- indexed naming shown request ->
               Html.element (Text.pack "h2") [] (Mana.rich asked)
                 : fmap nudge (if kind == "ChooseCost" then Offer.told naming shown (foldMap (Offer.objectName shown) (Protocol.field "source" offer)) offer else [])
                   <> [Element.el "div" ["actions"] [] (fmap (\(i, label) -> button (MkAnswer (R.Number i)) label) (zip [0 ..] labels))]
@@ -2137,11 +2146,34 @@ headingOf naming shown request =
         "ChooseForage" -> Just (Text.pack "Forage for " <> self <> Text.pack ": exile three cards from your graveyard, or sacrifice a Food?")
         _ -> Nothing
 
+-- | The steps of a pass a shortcut repeats (CR 733.2a), each in words.
+shortcutSteps :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> [Text.Text]
+shortcutSteps naming shown offer =
+  let worded taken =
+        let seat = foldMap (Wording.subject naming (PlayerView.viewer shown)) (Protocol.field "player" taken >>= Offer.playerOf)
+            phrase = if isPass taken then Text.pack "pass" else Offer.actionPhrase (Just naming) shown taken
+         in seat <> Text.pack " " <> (if seat == Text.pack "You" then phrase else Wording.thirdPerson phrase)
+   in foldMap (fmap worded) (Protocol.field "steps" offer >>= Protocol.arrayOf)
+
+-- | A shortcut's proposal (CR 733.2a): its heading, and each answer offered
+-- with its label: each pass once or as often as it may be, or none.
+--
+-- Any count between is not implemented (#9337).
+proposing :: Naming.Naming -> PlayerView.PlayerView -> Request.Request -> Maybe (Text.Text, [(R.Reply, Text.Text)])
+proposing naming shown request = do
+  passes <- Protocol.field "passes" (Question.offer (Request.question request)) >>= Protocol.arrayOf
+  offered <- Monad.forM (zip [0 ..] passes) $ \(i, pass) -> do
+    limit <- Protocol.field "most" pass >>= Protocol.naturalOf
+    let labelled times = (R.Array [R.Number i, R.Number (toInteger times)], Text.pack "Repeat " <> times' times <> Text.pack ": " <> Text.intercalate (Text.pack ", ") (shortcutSteps naming shown pass))
+        times' n = if n == 1 then Text.pack "once" else Wording.count n "time"
+    pure (fmap labelled (if limit > 1 then [1, limit] else [1]))
+  pure (Text.pack "Choose what to repeat, and how many times.", Foldable.concat offered <> [(R.Null, Text.pack "Never mind")])
+
 -- | A question answered by the index of one of its options: the mana a
 -- source makes (CR 106.3), the mana spent on X (CR 107.3), or how to pay a
--- cost (CR 601.2b); its heading and each option's label.
-indexed :: PlayerView.PlayerView -> Request.Request -> Maybe (Text.Text, [Text.Text])
-indexed shown request =
+-- cost (CR 601.2b), or where to stop a shortcut (CR 733.2b); its heading and each option's label.
+indexed :: Naming.Naming -> PlayerView.PlayerView -> Request.Request -> Maybe (Text.Text, [Text.Text])
+indexed naming shown request =
   let offer = Question.offer (Request.question request)
       self = foldMap (Offer.objectName shown) (Protocol.field "source" offer)
       symbols :: [ManaType.ManaType] -> Text.Text
@@ -2162,6 +2194,19 @@ indexed shown request =
               prototyped = foldMap (fmap (\told -> if told == R.Boolean True then Text.pack ", prototyped" else Text.empty)) (Protocol.field "prototyped" offer >>= Protocol.arrayOf) <> repeat Text.empty
               named cost keyword granter framed = Offer.candidateName self cost <> foldMap (\k -> Text.pack " (" <> Wording.spaced (Text.pack (Codec.Keyword.tagOf k)) <> Foldable.fold granter <> framed <> Text.pack ")") keyword
           Just (Text.pack "Choose how to pay for " <> self <> Text.pack ".", List.zipWith4 named costs keywords granters prototyped)
+        -- CR 733.2b: a place to stop a shortcut follows a step of a repeat.
+        "ReviewShortcut" -> do
+          times <- Protocol.field "times" offer >>= Protocol.naturalOf
+          entries <- Protocol.field "entries" offer >>= Protocol.arrayOf
+          let steps = shortcutSteps naming shown offer
+              proposer = foldMap (Offer.playerName naming) (Protocol.field "proposer" offer)
+              placed entry = do
+                lap <- Protocol.field "repeat" entry >>= Protocol.naturalOf
+                before <- Protocol.field "step" entry >>= Protocol.naturalOf >>= Natural.toInt
+                Just (Text.pack ("in repeat " <> show lap) <> foldMap (\taken -> Text.pack (", after step " <> show before <> " (") <> taken <> Text.pack ")") (Maybe.listToMaybe (reverse (take before steps))))
+              stopped = foldMap (\at -> Text.pack " " <> foldMap (Offer.playerName naming) (Protocol.field "player" at) <> Text.pack " would stop it " <> Foldable.fold (placed at) <> Text.pack ".") (Protocol.field "stopped" offer)
+          labels <- traverse (\entry -> if entry == R.Null then Just (Text.pack "Accept") else fmap (Text.pack "Stop it " <>) (placed entry)) entries
+          Just (proposer <> Text.pack " proposes to repeat this " <> Wording.count times "more time" <> Text.pack ": " <> Text.intercalate (Text.pack ", ") steps <> Text.pack "." <> stopped, labels)
         _ -> Nothing
 
 -- | Card options in a stated order and the line saying it: as the seat's

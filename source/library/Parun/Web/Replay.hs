@@ -468,7 +468,7 @@ lineOf names begun asked timed =
       label = Label.unwrap (When.player at)
       seat = Map.findWithDefault label label names
       -- The seat named "You" (History.seatNames) takes the verb as given.
-      by phrase = seat <> Text.pack " " <> (if seat == Text.pack "You" then phrase else thirdPerson phrase)
+      by phrase = seat <> Text.pack " " <> (if seat == Text.pack "You" then phrase else Wording.thirdPerson phrase)
       kind = fmap (Question.kind . Request.question) asked
       asKind = by (maybe (Text.pack "decide") Web.Question.verbOf kind)
       did = case Timed.entry timed of
@@ -520,18 +520,6 @@ actionOf r reply = do
   i <- Protocol.naturalOf reply >>= Natural.toInt
   option <- Protocol.arrayOf (Question.offer q) >>= Maybe.listToMaybe . drop i
   if Web.Question.isPass option then pure (Text.pack "pass") else fmap (\x -> Offer.actionPhrase Nothing x option) (Request.view r)
-
--- | A phrase's leading verb in the third person: "cast Shock" as "casts Shock".
-thirdPerson :: Text.Text -> Text.Text
-thirdPerson phrase =
-  let (verb, rest) = Text.Extra.breakOn (Text.pack " ") phrase
-      ends suffix = Text.isSuffixOf (Text.pack suffix) verb
-      conjugated
-        | Text.null verb = verb
-        | Foldable.any ends ["s", "sh", "ch", "x", "z"] = verb <> Text.pack "es"
-        | ends "y", not (Foldable.any ends ["ay", "ey", "oy", "uy"]) = Text.dropEnd 1 verb <> Text.pack "ies"
-        | otherwise = verb <> Text.pack "s"
-   in conjugated <> rest
 
 -- | The sheet of a card read.
 sheet :: Naming.Naming -> Frame -> Card.Reading ObjectId.ObjectId -> Maybe (Html.Html Event)

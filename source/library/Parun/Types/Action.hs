@@ -246,4 +246,6 @@ data Action
     -- offers (Wall of Fortune) on a permanent that is a die, at priority and
     -- without the stack. Carries the modifier's object and the die's.
     RerollShownDie ObjectId.ObjectId ObjectId.ObjectId
+  | -- | CR 733.2a: propose repeating a pass of a loop just played.
+    RepeatPass
   deriving (Eq, Ord, Show)
