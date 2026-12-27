@@ -52,6 +52,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AffectedUnless as AffectedUnless
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
@@ -76,6 +77,9 @@ import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyOriginal as CopyOriginal
+import qualified Parun.Types.Cost as Cost.Type
+import qualified Parun.Types.CostKeyword as CostKeyword
+import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Counterability as Counterability
@@ -112,6 +116,8 @@ import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeTally as LifeTally
+import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
@@ -1149,8 +1155,16 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       )
 
   -- A second sentence's X is the first's, not one announced (CR 107.3i).
-  Spec.it s "reads no X a sentence before has said the value of" $
-    Spec.assertEq s (Ability.parse Scope.empty (Text.pack "[+2]: ~ deals x damage to each opponent, where x is the number of artifacts you control. you gain x life.")) []
+  Spec.it s "reads an X a sentence before has said the value of" $ do
+    let scope = Scope.empty {Scope.permanent = True}
+        read_ = Ability.parse scope . Text.pack
+    inWording scope "[+2]: ~ deals X damage to each opponent, where X is the number of artifacts you control. You gain X life."
+    Spec.assertEqWith
+      s
+      "the first's"
+      (read_ "[+2]: ~ deals x damage to each opponent, where x is the number of artifacts you control. you gain x life.")
+      (read_ "[+2]: ~ deals x damage to each opponent and you gain x life, where x is the number of artifacts you control.")
+    Spec.assertEqWith s "a third's" (read_ "[+2]: ~ deals x damage to each opponent, where x is the number of artifacts you control. you gain x life. you lose x life.") []
 
   -- "That much" and "that many" are the amount of the event.
   Spec.it s "reads the amount of an event" $
@@ -2459,6 +2473,85 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- Whose they are is whom the rule is for.
     Spec.assertEqWith s "of a kind" (ruled "If a triggered ability of a Shaman you control triggers, that ability triggers an additional time.") [(PlayerScope.Related PlayerRelation.You, PlayerEffect.BearersTrigger BearersTrigger.MkBearersTrigger {BearersTrigger.bearers = Filter.And [placed, Filter.HasSubtype Subtype.Shaman], BearersTrigger.abilities = Nothing, BearersTrigger.triggering = EntryTriggering.AnAdditionalTime})]
     Spec.assertEqWith s "of anyone's" (Foldable.length (ruled "If a triggered ability of a creature triggers, that ability triggers an additional time.")) 0
+
+  Spec.it s "reads keywords given to spells and to cards outside the battlefield" $ do
+    Foldable.for_
+      [ "Creature spells you cast have convoke.",
+        "Spells you cast with mana value 6 or greater have cascade.",
+        "Enchantment spells you cast from your hand have cascade.",
+        "Colorless spells you cast from your hand with mana value 7 or greater have cascade.",
+        "The first nonlegendary artifact spell you cast each turn has casualty 2.",
+        "Each instant and sorcery spell you cast has replicate. The replicate cost is equal to its mana cost.",
+        "Merfolk and Druid cards in your graveyard have retrace.",
+        "Artifact cards and red creature cards in your hand have warp {2}.",
+        "Each creature card in your graveyard has scavenge. The scavenge cost is equal to its mana cost.",
+        "During your turn, each instant and sorcery card in your graveyard has flashback. The flashback cost is equal to its mana cost.",
+        "Each enchantment card in your graveyard has escape. The escape cost is equal to its mana cost plus exile three other cards from your graveyard.",
+        "Each enchantment card in your hand has miracle. Its miracle cost is equal to its mana cost reduced by {4}.",
+        "Each outlaw creature card in your graveyard has encore {X}, where X is its mana value.",
+        "Each instant and sorcery card in your graveyard that's exactly two colors has jump-start.",
+        "{T}: The next noncreature spell you cast this turn has cascade.",
+        "When ~ enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost.",
+        "{T}: Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost."
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
+    let given text = do
+          Ability.Static x <- Ability.parse Scope.empty {Scope.permanent = True} (Text.toLower (Text.pack text))
+          a <- Static.changes x
+          fmap ((,) (StaticAbility.affected a)) (Foldable.toList (StaticAbility.modifications a))
+        elsewhere fs = Affected.MatchingOffBattlefield (Filter.And fs) Nothing Nothing
+        controlled = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+        owned = Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)
+        creature = Filter.HasCardType CardType.Creature
+    -- CR 707.10: a copy isn't cast.
+    Spec.assertEqWith s "cast" (given "Creature spells you cast have convoke.") [(elsewhere [Filter.WasCastFrom Nothing, controlled, creature], Modification.GainKeyword Keyword.Convoke)]
+    Spec.assertEqWith s "from hand" (given "Creature spells you cast from your hand have convoke.") [(elsewhere [controlled, creature, Filter.WasCastFrom (Just Zone.Hand), Filter.HeldBy Holder.CastFromPile (ControllerRelation.Related PlayerRelation.You)], Modification.GainKeyword Keyword.Convoke)]
+    -- CR 109.2a: a card in the zone, which has an owner alone (CR 109.4).
+    Spec.assertEqWith s "in hand" (given "Creature cards in your hand have convoke.") [(elsewhere [creature, Filter.IsInZone Zone.Hand, owned], Modification.GainKeyword Keyword.Convoke)]
+    Spec.assertEqWith s "at its cost" (given "Each creature card in your graveyard has unearth. The unearth cost is equal to its mana cost.") [(elsewhere [creature, Filter.IsInZone Zone.Graveyard, owned], Modification.GainKeywordAtManaCost CostKeyword.Unearth)]
+
+  Spec.it s "reads about commanders" $ do
+    Foldable.for_
+      [ "Commander creatures you own have \"{2}, Sacrifice an artifact: Draw a card.\"",
+        "Commander creatures you own get +3/+3 and have flying.",
+        "Commanders you control have indestructible.",
+        "Destroy all noncommander creatures.",
+        "{T}: Add one mana of any color in your commander's color identity.",
+        "{3}, {T}, Pay life equal to the number of colors in your commanders' color identity: Draw a card.",
+        "When ~ enters, put a +1/+1 counter on it for each time you've cast your commander from the command zone this game.",
+        "When ~ enters, put your commander into your hand from the command zone.",
+        "Whenever your commander enters, you become the monarch.",
+        "Whenever you attack with your commander, draw a card.",
+        "When you cast your commander, return ~ from your graveyard to the battlefield.",
+        "Whenever ~ attacks a player, if no opponent has more life than that player, draw a card.",
+        "Flashback {8}. ~ costs {X} less to cast this way, where X is the greatest mana value of a commander you own on the battlefield or in the command zone."
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
+    let heard text = Ability.parse Scope.empty {Scope.permanent = True} (Text.toLower (Text.pack text))
+        owned = Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)
+        affected text = do
+          Ability.Static x <- heard text
+          fmap StaticAbility.affected (Static.changes x)
+    -- CR 108.3: owning isn't controlling.
+    Spec.assertEqWith s "owned" (affected "Commander creatures you own have flying.") [Affected.Matching (Filter.And [Filter.IsCommander, Filter.HasCardType CardType.Creature, owned])]
+    -- CR 903.3d: the zones a commander is asked for in.
+    Spec.assertEqWith
+      s
+      "zones"
+      (do Ability.Costing r <- heard "~ costs {X} less to cast, where X is the greatest mana value of a commander you own on the battlefield or in the command zone."; Quantity.Count c <- [CostReduction.perEach r]; [Count.Type.filter c])
+      [Filter.And [Filter.IsCommander, owned, Filter.Or [Filter.IsInZone Zone.Battlefield, Filter.IsInZone Zone.Command]]]
+    -- CR 702.34a: only the flashback cost is less.
+    Spec.assertEqWith
+      s
+      "this way"
+      (do Ability.Joined [_, Ability.Costing r] <- heard "Flashback {8}. ~ costs {X} less to cast this way, where X is your life total."; Maybe.maybeToList (CostReduction.condition r))
+      [Condition.Compares (Compares.MkCompares (Quantity.CastUsing (KeywordDesignator.OfKeyword (Keyword.Flashback (Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 8]), Cost.Type.components = []})))) Comparison.AtLeast (Quantity.Literal 1))]
+    -- An opponent with as much life is no bar.
+    Spec.assertEqWith
+      s
+      "no more life"
+      (do Ability.Triggered t <- heard "Whenever ~ attacks a player, if no opponent has more life than that player, draw a card."; Condition.Compares c <- Maybe.maybeToList (TriggeredAbility.intervening t); [Compares.comparison c])
+      [Comparison.AtLeast]
 
   Spec.it s "reads what a player did this turn" $ do
     Foldable.for_

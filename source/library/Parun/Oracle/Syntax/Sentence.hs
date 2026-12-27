@@ -5,12 +5,14 @@
 module Parun.Oracle.Syntax.Sentence where
 
 import qualified Control.Monad as Monad
+import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.SharedAmount as SharedAmount
@@ -83,6 +85,39 @@ two g h = Grammar.partial (\(a, b) -> Just [a, b]) (\cs -> case cs of [a, b] -> 
 -- | Instructions, and what X is in them.
 defining :: Grammar [Effect] -> Grammar [Effect]
 defining = Count.defining (SharedAmount.bind SharedAmount.counted) SharedAmount.unbind
+
+-- | A sentence that says what its X is, and one after it with that X: "It deals
+-- X damage to each opponent, where X is the number of artifacts you control. You
+-- gain X life" (CR 107.3i).
+carrying :: Grammar [Effect] -> Grammar [Effect]
+carrying g =
+  let clause_ = Text.pack ", where x is "
+      apart = Reference.apart ". "
+      undefine s = s {Scope.defined = Nothing}
+      mentions = Foldable.elem (Text.pack "x") . Text.split (not . Char.isAlphaNum)
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
+            Monad.guard (mentions (Text.concat (drop 1 (Text.splitOn (Text.pack ". ") (snd (Text.breakOn clause_ t))))))
+            (_, before, rest) <- Grammar.parse g s {Scope.known = Scope.Announced} t
+            closing <- foldMap pure (Text.stripPrefix clause_ rest)
+            (q, _, end) <- Grammar.parse Count.amount before closing
+            (a, after, again) <- Grammar.parse g s {Scope.defined = Just q} t
+            Monad.guard (again == rest)
+            ((), next, more) <- Grammar.parse apart after end
+            (b, final, left) <- Grammar.parse g next {Scope.defined = Just q} more
+            Monad.guard (mentions (Text.dropEnd (Text.length left) more))
+            pure (SharedAmount.bind SharedAmount.counted q (a <> b), (undefine final) {Scope.spent = True}, left),
+          Grammar.render = \s whole -> do
+            (q, es) <- foldMap pure (SharedAmount.unbind whole)
+            (a, b) <- fmap (\n -> splitAt n es) [1 .. Foldable.length es - 1]
+            (t1, s1) <- Grammar.render g s a
+            Monad.guard (Scope.defined s1 == Just q)
+            (t2, _) <- Grammar.render Count.amount s1 q
+            (t3, s2) <- Grammar.render apart s1 ()
+            (t4, s3) <- Grammar.render g s2 {Scope.defined = Just q} b
+            pure (t1 <> Text.pack ", where X is " <> t2 <> t3 <> t4, undefine s3)
+        }
 
 -- | Whether a clause draws as many as it did something to, which an offer could
 -- not judge (CR 121.2b).

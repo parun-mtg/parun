@@ -29,8 +29,8 @@ data LoopTrail = MkLoopTrail
     -- since the last nobody could (Parun.Engine.Shortcut.record).
     played :: Seq.Seq PlayedDecision.PlayedDecision,
     -- | CR 733.2c: the player who shortened a shortcut to here, until they
-    -- take an action.
-    stopping :: Maybe PlayerId.PlayerId,
+    -- take an action, and the one it proposed for them, which they may not.
+    stopping :: Maybe (PlayerId.PlayerId, Action.Action),
     -- | CR 733.2a: whether the next decision was found to be one no shortcut
     -- passes, so none is offered at it.
     impassable :: Bool

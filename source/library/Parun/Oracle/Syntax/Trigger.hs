@@ -615,6 +615,8 @@ recurring =
           Grammar.exactly "you attack" (TriggerCondition.Attacks (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger PlayerRelation.You Nothing TriggerFrequency.EveryTime Nothing Batching.EachOccurrence))),
           under (uncurry (permanent Target.becameSlot "enters") entering),
           uncurry (apart "enters" enters) entering,
+          about [Target.becameSlot] (Grammar.exactly "your commander enters" (TriggerCondition.Enters (EntersTrigger.matching Noun.commander))),
+          about [Trigger.castSpell] (Grammar.exactly "you cast your commander" (TriggerCondition.SpellCast (SpellCast.matching (Filter.And [Filter.IsCommander, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)])))),
           uncurry (permanent Target.becameSlot "is turned face up") turning,
           harmed . departing Trigger.departedPermanent $ uncurry (permanent Target.becameSlot "dies") (fmap (\match c -> Monad.mfilter aboutCreatures (match c)) dying),
           departing Trigger.departedPermanent $ uncurry (apart "dies" (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))) dying,
@@ -824,6 +826,7 @@ aboutCreatures =
         Filter.HasCardType t -> t == CardType.Creature
         Filter.HasSubtype s -> Maybe.isJust (Subtype.creatureTypeWord s)
         Filter.IsBound _ -> True
+        Filter.IsCommander -> True
         Filter.Or fs -> Foldable.any creature fs
         Filter.And fs -> Foldable.any creature fs
         _ -> False
@@ -1025,7 +1028,6 @@ befell verbs =
         _ -> Nothing
       ownself a = Monad.guard (Foldable.elem a [ActingPermanent.Self, matching Filter.IsSource]) *> Just ()
       host a = Monad.guard (a == matching (Filter.HasAttached Filter.IsSource)) *> Just (ObjectRef.EachMatching Filter.IsHostOfSource)
-      commander = Filter.And [Filter.IsCommander, Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)]
       damager :: Grammar Noun.Conjunct
       damager =
         let held = Filter.HeldBy Holder.Controller . ControllerRelation.Related
@@ -1039,7 +1041,7 @@ befell verbs =
       kinds =
         [ (Verb.Itself, Grammar.partial (const (Just ActingPermanent.Self)) ownself (Grammar.word Reference.self), \v _ s -> s {Scope.antecedent = filter (== Target.becameSlot) (Verb.slots v) <> [Target.selfSlot], Scope.befallen = filter (== Target.becameSlot) (Verb.slots v)}),
           (Verb.Attached, Grammar.partial (const (Just (matching (Filter.HasAttached Filter.IsSource)))) host Reference.host, \v _ s -> s {Scope.antecedent = Verb.slots v, Scope.befallen = Verb.slots v}),
-          (Verb.Described, Grammar.partial (Just . matching) filterOf (Grammar.choice [Cost.articled Noun.Permanent, included, hosting, Grammar.exactly "your commander" commander, already]), \v a s -> maybe id (\f -> maybe (described (Verb.slots v) f) (renamed (Verb.slots v)) (boundIn f)) (filterOf a) s),
+          (Verb.Described, Grammar.partial (Just . matching) filterOf (Grammar.choice [Cost.articled Noun.Permanent, included, hosting, Grammar.exactly "your commander" Noun.commander, already]), \v a s -> maybe id (\f -> maybe (described (Verb.slots v) f) (renamed (Verb.slots v)) (boundIn f)) (filterOf a) s),
           (Verb.Damager, Grammar.partial (Just . matching) filterOf damager, \v _ s -> s {Scope.antecedent = Verb.slots v, Scope.befallen = Verb.slots v, Scope.called = [Text.pack "source"]})
         ]
       one (kind, subject, after) =
@@ -1452,7 +1454,8 @@ declared =
       related relation = AttackedSubject.Related relation onPlayer
       enchanted = AttackedSubject.NamedBySource SourcePlayer.Enchanted onPlayer
    in Grammar.choice
-        [ massing $
+        [ massing (Grammar.exactly "you attack with your commander" (attackersOf PlayerRelation.You Batching.EachOccurrence 1 Noun.commander)),
+          massing $
             Grammar.embed
               (uncurry (attackersOf PlayerRelation.You Batching.EachOccurrence))
               (\c -> case c of TriggerCondition.Attacks (AttackTrigger.Declaration t) | Just n <- DeclarationTrigger.attackers t -> Just (toInteger (AttackCount.floor n), AttackCount.filter n); _ -> Nothing)

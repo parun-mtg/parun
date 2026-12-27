@@ -21,9 +21,8 @@ data PlayedDecision = MkPlayedDecision
     top :: !(Maybe StackTop.StackTop),
     -- | Every answer given, `action`'s included, in order, less concessions.
     answers :: ![Response.Response],
-    -- | The players other than by passing it depended on: each who answered a
-    -- question, and each whose hand a card left.
-    involved :: !(Set.Set PlayerId.PlayerId),
+    -- | Each player who answered a question besides that one.
+    asked :: !(Set.Set PlayerId.PlayerId),
     -- | The next object id to be handed out as it began (CR 400.7).
     nextObject :: !ObjectId.ObjectId,
     -- | How many events the turn's log held as it began.

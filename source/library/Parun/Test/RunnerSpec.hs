@@ -4,6 +4,7 @@
 module Parun.Test.RunnerSpec where
 
 import qualified Control.Concurrent as Concurrent
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.Writer as Writer
 import qualified Data.Foldable as Foldable
 import qualified Data.IORef as IORef
@@ -24,6 +25,8 @@ import qualified Parun.Test.Config as Config
 import qualified Parun.Test.Display as Display
 import qualified Parun.Test.Runner as Runner
 import qualified Parun.Types.Key as Key.Type
+import qualified System.Mem as Mem
+import qualified System.Mem.Weak as Weak
 
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
 spec s =
@@ -113,6 +116,16 @@ spec s =
             Spec.assertEq s (fmap Runner.failure $ named "g.quick") [Nothing]
             Spec.assertBool s (Foldable.all (maybe False (Text.isPrefixOf $ Text.pack "boom") . Runner.failure) (named "g.slow") && Foldable.length (named "g.slow") == 1) $ "no failure: " <> show ran
             Spec.assertBool s (Foldable.all ((>= 50000000) . Runner.nanoseconds) $ named "g.slow") $ "too quick: " <> show ran
+          Spec.it s "lets go of a case it has run, though its result is kept" $ do
+            (weak, ran) <- do
+              held <- IORef.newIORef 'a'
+              weak <- IORef.mkWeakIORef held $ pure ()
+              ran <- Runner.run (const $ pure ()) Config.initial [Runner.MkCase {Runner.path = [Text.pack "holds"], Runner.action = Monad.void $ IORef.readIORef held}]
+              pure (weak, ran)
+            Mem.performMajorGC
+            left <- Weak.deRefWeak weak
+            Spec.assertBool s (Maybe.isNothing left) "still held"
+            Spec.assertEq s (fmap Runner.title ran) [Text.pack "holds"]
 
         Spec.describe s "assertEqWith" $ do
           Spec.it s "names the actual value and the expected one on lines of their own" $ do

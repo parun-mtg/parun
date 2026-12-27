@@ -185,6 +185,7 @@ import qualified Parun.Types.ShortcutPass as ShortcutPass
 import qualified Parun.Types.ShortcutPoint as ShortcutPoint
 import qualified Parun.Types.ShortcutProposal as ShortcutProposal
 import qualified Parun.Types.ShortcutRepeat as ShortcutRepeat
+import qualified Parun.Types.ShortcutStep as ShortcutStep
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotName as SlotName
@@ -1942,6 +1943,18 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "accepted" (reviewedAs Nothing >>= told) (Just (True, True, [line "Player 1 repeated this 3 times: activate Grizzly Bears."], []))
     Spec.assertEqWith s "and logs on from there" (reviewedAs Nothing >>= onward) (Just True)
     Spec.assertEqWith s "stopped" (reviewedAs (Just (ShortcutPoint.MkShortcutPoint 2 2)) >>= told) (Just (True, True, [line "Player 1 set out to repeat this 3 times: activate Grizzly Bears. Player 2 stopped it in repeat 2."], []))
+    both <- ShortcutSpec.gond s registry S.bothPlayers
+    let alices = ShortcutSpec.playing both Map.empty (ShortcutSpec.planned 1 [0])
+        -- The proposal as if Bob had taken its first step too.
+        shared = do
+          ShortcutSpec.MkStanding _ asked <- alices
+          case Asked.prompt asked of
+            Prompt.ProposeShortcut decider pid (pass NonEmpty.:| _) ->
+              let steps = ShortcutPass.steps pass
+                  did = (NonEmpty.head steps) {ShortcutStep.player = S.bob}
+               in Change.repeating asked {Asked.prompt = Prompt.ProposeShortcut decider pid (NonEmpty.singleton pass {ShortcutPass.steps = steps <> NonEmpty.singleton did})} (Just (ShortcutRepeat.MkShortcutRepeat 0 3)) Nothing
+            _ -> Nothing
+    Spec.assertEqWith s "another player's part named as theirs" (fmap (Change.sentence Wording.unnamed) shared) (Just (Text.pack "Player 1 repeated this 3 times: activate Grizzly Bears, Player 2 activates Grizzly Bears."))
 
   Spec.it s "CR 115.1 standard stops at something on the stack aimed at the seat, and auto passes it" $ do
     bears <- S.printingOf s registry "Grizzly Bears"

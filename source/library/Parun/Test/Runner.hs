@@ -138,7 +138,10 @@ main collect = do
   screen <- IORef.newIORef MkScreen {counted = MkSummary {total = 0, failures = 0}, drawnAt = 0, width = 0}
   lock <- Concurrent.newMVar ()
   let write t = TextIO.putStr t >> IO.hFlush IO.stdout
-  ran <- run (Concurrent.withMVar lock . const . shown write (Context.display context) (Natural.length todo) started screen) options todo
+  -- Counted now: unevaluated, it would keep every case, and all each computed,
+  -- until the run ends.
+  count <- Exception.evaluate $ Natural.length todo
+  ran <- run (Concurrent.withMVar lock . const . shown write (Context.display context) count started screen) options todo
   Monad.when (Display.live $ Context.display context) $ IORef.readIORef screen >>= write . erased . width
   Foldable.for_ (Config.json options) $ \file ->
     ByteString.writeFile file . Encoding.encodeUtf8 . Common.render $ Codec.encode reportCodec MkReport {shuffled = Key.toHex s, results = ran}
@@ -168,11 +171,13 @@ run report options cases = do
         case next of
           Nothing -> pure ()
           Just c -> do
+            -- Evaluated so that the result does not keep the case.
+            t <- Exception.evaluate $ name c
             before <- Clock.getMonotonicTimeNSec
             outcome <- runCase (Config.timeout options) c
             after <- Clock.getMonotonicTimeNSec
             let f = failed outcome
-                result = MkResult {title = name c, failure = f, nanoseconds = Word64.toNatural after - Word64.toNatural before}
+                result = MkResult {title = t, failure = f, nanoseconds = Word64.toNatural after - Word64.toNatural before}
             IORef.atomicModifyIORef' finished $ \rs -> (result : rs, ())
             report result
             Monad.when (Config.failFast options && Maybe.isJust f) $ IORef.atomicWriteIORef queue []

@@ -92,7 +92,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.PayLifeForMana {} -> exercisesOrDeclines
   Prompt.ChooseManaYield _ _ _ options -> Generator.pick options
   Prompt.ChooseTurnMarker _ _ markers -> Generator.pick markers
-  -- It passed wherever it could stop one, so it accepts.
+  -- It chose what a shortcut has it choose again, so it accepts.
   Prompt.ProposeShortcut {} -> pure Nothing
   Prompt.ReviewShortcut {} -> pure Nothing
   Prompt.ChooseCombatDamageOption {} -> exercisesOrDeclines

@@ -325,7 +325,7 @@ passagesBy named face =
         ts -> ts
       apart t =
         not (Foldable.null (Ability.keywords t))
-          || Foldable.any (\opener -> Text.isPrefixOf (Text.pack opener) t) ["as an additional cost", "cast ~", "~ c", "you may cast ~", "splice", "affinity", "forecast", "suspend", "when you cast ~", "{"]
+          || Foldable.any (\opener -> Text.isPrefixOf (Text.pack opener) t) ["as an additional cost", "cast ~", "~ c", "you may cast ~", "splice", "affinity", "flashback", "forecast", "suspend", "when you cast ~", "{"]
           -- "Whenever ... this turn" is a delayed trigger, the spell's own.
           || (Text.isPrefixOf (Text.pack "when") t && not (Text.isInfixOf (Text.pack "this turn") t))
           || Text.isInfixOf (Text.pack "rather than pay ~'s mana cost") t
@@ -672,6 +672,7 @@ lacking f a =
         Ability.Triggered x -> fmap (\xs -> f {Face.triggeredAbilities = xs}) (less x (Face.triggeredAbilities f))
         Ability.Static x -> Static.without x f
         Ability.Entering x -> fmap (\xs -> f {Face.replacementEffects = xs}) (less x (Face.replacementEffects f))
+        Ability.Costing x -> fmap (\xs -> f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.costReductions = xs}}) (less x (CastingCosts.costReductions (Face.castingCosts f)))
         Ability.Rule x -> fmap (\xs -> f {Face.playerAbilities = xs}) (less x (Face.playerAbilities f))
         _ -> Nothing
 

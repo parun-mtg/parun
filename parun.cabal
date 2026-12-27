@@ -1964,6 +1964,8 @@ library
     Parun.Codec.RepeatPicksSpec
     Parun.Codec.RepeatSpec
     Parun.Codec.Replace
+    Parun.Codec.ReplacedEvent
+    Parun.Codec.ReplacedEventSpec
     Parun.Codec.ReplacementEffect
     Parun.Codec.ReplacementEffectSpec
     Parun.Codec.ReplacementOrigin
@@ -2900,6 +2902,7 @@ library
     Parun.Oracle.Syntax.Hand
     Parun.Oracle.Syntax.Keyword
     Parun.Oracle.Syntax.KeywordAction
+    Parun.Oracle.Syntax.Lending
     Parun.Oracle.Syntax.Library
     Parun.Oracle.Syntax.Mana
     Parun.Oracle.Syntax.Melding
@@ -4142,6 +4145,7 @@ library
     Parun.Types.RepeatIf
     Parun.Types.RepeatPicks
     Parun.Types.Replace
+    Parun.Types.ReplacedEvent
     Parun.Types.ReplacementBucket
     Parun.Types.ReplacementCandidate
     Parun.Types.ReplacementEffect

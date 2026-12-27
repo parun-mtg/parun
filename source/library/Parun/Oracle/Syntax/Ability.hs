@@ -19,6 +19,7 @@ import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Causing as Causing
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
+import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Effect as Effect
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
@@ -42,6 +43,7 @@ import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
+import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostSubject as CostSubject
@@ -52,6 +54,9 @@ import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordDesignator as KeywordDesignator
+import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeMemory as ModeMemory
@@ -246,6 +251,7 @@ unqualified =
       Grammar.embed Triggered (\a -> case a of Triggered t -> Just t; _ -> Nothing) (Quotation.triggered Effect.modal),
       activated,
       equipping,
+      flashing,
       own (\a -> case a of Static x -> Just x; _ -> Nothing) Static Effect.statics,
       own (\a -> case a of Static x -> Just x; _ -> Nothing) Static (Static.heading Effect.statics),
       Grammar.embed Static (\a -> case a of Static x -> Just x; _ -> Nothing) (Static.headed (Quotation.triggered Effect.modal)),
@@ -290,6 +296,33 @@ equipping =
         (Grammar.after (Grammar.admitting (const equips) Syntax.Keyword.keyword) ".")
         (\a -> case a of Joined [Keywords [k], Rule _] -> [k]; _ -> [])
         (\k -> Grammar.embed (\r -> Joined [Keywords [k], Rule r]) (\a -> case a of Joined [_, Rule r] -> Just r; _ -> Nothing) (Pricing.activation (Pricing.given k)))
+
+-- | "Flashback {8}{W}{W}. ~ costs {X} less to cast this way, where X is …" (CR
+-- 702.34a, CR 601.2f).
+flashing :: Grammar Ability
+flashing =
+  let flashes k = case k of
+        Keyword.Flashback _ -> True
+        _ -> False
+      cheaper k q =
+        CostReduction.MkCostReduction
+          { CostReduction.amount = ManaCost.MkManaCost [ManaSymbol.Generic 1],
+            CostReduction.components = [],
+            CostReduction.perEach = q,
+            CostReduction.condition = Just (Condition.least 1 (Quantity.CastUsing (KeywordDesignator.OfKeyword k))),
+            CostReduction.whichTargets = Nothing,
+            CostReduction.noneTargeted = False,
+            CostReduction.direction = CostDirection.Less
+          }
+   in Grammar.depending
+        (Grammar.after (Grammar.admitting (const flashes) Syntax.Keyword.keyword) ".")
+        (\a -> case a of Joined [Keywords [k], Costing _] -> [k]; _ -> [])
+        ( \k ->
+            Grammar.embed
+              (\q -> Joined [Keywords [k], Costing (cheaper k q)])
+              (\a -> case a of Joined [_, Costing r] | r == cheaper k (CostReduction.perEach r) -> Just (CostReduction.perEach r); _ -> Nothing)
+              (Grammar.before (" " <> Reference.self <> " costs {X} less to cast this way, where X is ") (Grammar.after Count.amount "."))
+        )
 
 -- | One rule for players or several, and back.
 ruling :: [PlayerStaticAbility.PlayerStaticAbility] -> Ability

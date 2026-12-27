@@ -302,9 +302,37 @@ lightning s registry pid combo = do
   mountain <- S.printingOf s registry "Mountain"
   pure combo {board = snd (S.addPermanent mountain pid (snd (S.addHandCard bolt pid (board combo))))}
 
+-- With Auriok Champion on Bob's side, who gains the life each time.
+champion :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Combo -> m Combo
+champion s registry combo = do
+  printing <- S.printingOf s registry "Auriok Champion"
+  let gaining :: GameState.GameState -> Prompt.Prompt r -> Maybe r
+      gaining now prompt = case prompt of
+        Prompt.ChooseOptional {} -> Just OptionalDecision.Exercises
+        _ -> answering combo now prompt
+  pure combo {board = snd (S.addPermanent printing S.bob (board combo)), answering = gaining}
+
+-- Who acts next, whether they may pass, and the game, where Bob stops here the
+-- two repeats Alice proposes after a pass by hand; this player reviews last.
+resumed :: Combo -> PlayerId.PlayerId -> ShortcutPoint.ShortcutPoint -> Maybe (PlayerId.PlayerId, Bool, GameState.GameState)
+resumed combo latest point =
+  let go :: Bool -> Program.Program (Asked.Asked GameState.GameState) a -> Maybe (PlayerId.PlayerId, Bool, GameState.GameState)
+      go agreed program = case program of
+        Program.Return _ -> Nothing
+        Program.Then asked k -> case Asked.prompt asked of
+          Prompt.ChooseAction _ pid menu
+            | agreed -> Just (pid, Foldable.elem Action.Pass menu, Asked.game asked)
+            | Foldable.elem Action.RepeatPass menu -> go False (k Action.RepeatPass)
+            | pid == S.alice, Foldable.null (TurnRegisters.stack (GameState.turn (Asked.game asked))), Just (action, _) <- activation menu -> go False (k action)
+            | otherwise -> go False (k Action.Pass)
+          Prompt.ProposeShortcut {} -> go False (k (Just (ShortcutRepeat.MkShortcutRepeat 0 2)))
+          Prompt.ReviewShortcut _ pid _ _ -> go (pid == latest) (k (if pid == S.bob then Just point else Nothing))
+          prompt -> go agreed (k (Maybe.fromMaybe (S.identityAnswer prompt) (answering combo (Asked.game asked) prompt)))
+   in go False (programOf (board combo) Engine.priorityRounds)
+
 -- A window this player has just shortened a shortcut to (CR 733.2c).
 stoppedBy :: PlayerId.PlayerId -> LoopTrail.LoopTrail
-stoppedBy pid = LoopTrail.empty {LoopTrail.stopping = Just pid}
+stoppedBy pid = LoopTrail.empty {LoopTrail.stopping = Just (pid, Action.Pass)}
 
 at :: Natural.Natural -> Natural.Natural -> ShortcutPoint.ShortcutPoint
 at = ShortcutPoint.MkShortcutPoint
@@ -322,6 +350,7 @@ spec s registry = Spec.describe s "Shortcut" $ do
   reaches "Presence of Gond, Intruder Alarm and Ashnod's Altar" (altar s registry) 1 4
   reaches "Ashnod's Altar, Melira and Kitchen Finks" (finks s registry) 1 4
   reaches "Kiki-Jiki and Felidar Guardian" (kiki s registry) 2 3
+  reaches "Presence of Gond and Intruder Alarm, an opponent's Auriok Champion triggering" (gond s registry S.bothPlayers >>= champion s registry) 1 4
   reaches "Basalt Monolith and Power Artifact" (monolith s registry) 1 4
   reaches "Warren Soultrader and Chatterfang" (soultrader s registry False) 2 4
   reaches "Warren Soultrader, Chatterfang and each Treasure" (soultrader s registry True) 2 4
@@ -436,6 +465,32 @@ spec s registry = Spec.describe s "Shortcut" $ do
     loop <- gond s registry S.bothPlayers
     let asked = playing loop Map.empty (planned 1 [2])
     Spec.assertEqWith s "Bob's points" (fmap (fmap (\(pid, _, points) -> (pid, points)) . reviews . planOf) asked) (Just [(S.bob, [])])
+
+  Spec.it s "CR 733.2b a player stops a shortcut before a choice of theirs though another has priority there, and nobody is barred from passing" $ do
+    loop <- gond s registry S.threePlayers >>= champion s registry
+    let stopped = playing loop (Map.singleton S.bob (at 1 6)) (planned 1 [2])
+        -- A pass is Alice's activation, then a pass by each player for the
+        -- ability, the Champion's trigger and the Alarm's.
+        played :: Program.Program (Asked.Asked GameState.GameState) a -> Int -> Maybe GameState.GameState
+        played program n = case program of
+          Program.Return _ -> Nothing
+          Program.Then asked k -> case Asked.prompt asked of
+            Prompt.ChooseAction _ pid menu
+              | n == 0 -> Just (Asked.game asked)
+              | pid == S.alice, Foldable.null (TurnRegisters.stack (GameState.turn (Asked.game asked))), Just (action, _) <- activation menu -> played (k action) (n - 1)
+              | otherwise -> played (k Action.Pass) (n - 1)
+            prompt -> played (k (Maybe.fromMaybe (S.identityAnswer prompt) (answering loop (Asked.game asked) prompt))) n
+        -- Where Bob, then Carol, may stop it.
+        places = fmap (fmap (\(pid, _, points) -> (pid, points)) . reviews . planOf) stopped
+        taken = resumed loop S.carol (at 1 6)
+    Spec.assertEqWith s "Bob's points, then Carol's" places (Just [(S.bob, [at 1 6, at 2 6]), (S.carol, [])])
+    Spec.assertEqWith s "Carol is to act, and may pass" (fmap (\(pid, may, _) -> (pid, may)) taken) (Just (S.carol, True))
+    Spec.assertBool s (fmap (\(_, _, gs) -> gs) taken == played (programOf (board loop) Engine.priorityRounds) 16) "the same game state"
+
+  Spec.it s "CR 733.2c a player who stops a shortcut where they choose something later may pass there, whatever else they could do" $ do
+    loop <- gond s registry S.bothPlayers >>= champion s registry >>= lightning s registry S.bob
+    let acting point = fmap (\(pid, may, _) -> (pid, may)) (resumed loop S.bob point)
+    Spec.assertEqWith s "as the Champion's trigger is to resolve, then as the ability is" (acting (at 1 4), acting (at 1 2)) (Just (S.bob, True), Just (S.bob, False))
 
   Spec.it s "CR 733.2c Pass stays off the menu after a reversed action, and is never read into an answer" $ do
     loop <- gond s registry S.bothPlayers >>= lightning s registry S.bob

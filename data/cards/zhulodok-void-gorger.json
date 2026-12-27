@@ -28,20 +28,10 @@
                 "type": "And",
                 "value": [
                   {
-                    "type": "IsInZone",
-                    "value": "Stack"
-                  },
-                  {
                     "type": "HeldBy",
                     "value": {
                       "holder": "Controller",
                       "relation": "You"
-                    }
-                  },
-                  {
-                    "type": "Not",
-                    "value": {
-                      "type": "IsAbility"
                     }
                   },
                   {
