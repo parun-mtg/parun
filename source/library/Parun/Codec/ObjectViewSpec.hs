@@ -129,7 +129,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
   Spec.it s "CR 607.2a a card exiled with a permanent" $
     CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.links = Seq.singleton (ObjectLink.ExiledWith (ObjectId.MkObjectId 3))} (CommonSpec.withMembers hiddenJson "\"links\":[{\"type\":\"ExiledWith\",\"value\":3}]")
   Spec.it s "CR 611.3 a creature under an anthem" $
-    CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.affectedBy = Seq.singleton (AffectedBy.MkAffectedBy (Just (ObjectId.MkObjectId 3)) (Just (CardName.MkCardName (Text.pack "Glorious Anthem"))) (Set.singleton Layer.ModifyPT) Nothing)} (CommonSpec.withMembers hiddenJson "\"affectedBy\":[{\"source\":3,\"name\":\"Glorious Anthem\",\"layers\":[\"ModifyPT\"]}]")
+    CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.affectedBy = Seq.singleton (AffectedBy.MkAffectedBy (Just (ObjectId.MkObjectId 3)) (Just (CardName.MkCardName (Text.pack "Glorious Anthem"))) (Set.singleton Layer.ModifyPT) Set.empty Nothing)} (CommonSpec.withMembers hiddenJson "\"affectedBy\":[{\"source\":3,\"name\":\"Glorious Anthem\",\"layers\":[\"ModifyPT\"]}]")
   Spec.it s "CR 610.4 a permanent phased out until a player planeswalks" $
     CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.awaiting = Just AwaitedEvent.Planeswalked} (CommonSpec.withMembers hiddenJson "\"awaiting\":{\"type\":\"Planeswalked\"}")
   Spec.it s "CR 607.2n a card exiled before the game" $

@@ -19,6 +19,7 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.CombatRestriction as CombatRestriction
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Decide as Decide
@@ -38,8 +39,15 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
+import qualified Parun.Types.ActiveAttackProhibition as ActiveAttackProhibition
+import qualified Parun.Types.ActiveAttackRequirement as ActiveAttackRequirement
+import qualified Parun.Types.ActiveBlockRequirement as ActiveBlockRequirement
 import qualified Parun.Types.ActiveCopy as ActiveCopy
+import qualified Parun.Types.ActiveObjectProhibition as ActiveObjectProhibition
 import qualified Parun.Types.AffectedBy as AffectedBy
+import qualified Parun.Types.AimedAt as AimedAt
+import qualified Parun.Types.AimedPlayers as AimedPlayers
+import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.AwaitedEvent as AwaitedEvent
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
@@ -52,6 +60,7 @@ import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.EndedGame as EndedGame
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
+import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameEvent as GameEvent
@@ -88,10 +97,12 @@ import qualified Parun.Types.PrintedCard as PrintedCard
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
+import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.Revealed as Revealed
+import qualified Parun.Types.RuleChange as RuleChange
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.Snapshots as Snapshots
@@ -100,6 +111,7 @@ import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Teams as Teams
+import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Viewpoint as Viewpoint
@@ -524,41 +536,92 @@ showsCharacteristics viewpoint gs oid object =
 -- | CR 611: the sources whose continuous effects apply to `oid`, one entry for
 -- each source and duration, oldest first (CR 613.7), given the board's gathered
 -- effects and the fold of `oid` over them. What an effect does is never read,
--- only its layer (CR 613.1).
+-- only its layer (CR 613.1), or the rule a stored row naming `oid` changes (CR
+-- 613.11), its window open or yet to come.
 --
 -- Left out: its own static abilities, and those of what is attached to it,
 -- which its text and `attachedTo` show; and the gathered parts neither a static
 -- ability nor a stored effect has (Projection.gEffect): counters, stickers,
--- designations, bestow, cipher and the keywords a spell was cast with.
+-- designations, bestow, cipher and the keywords a spell was cast with; and a
+-- stored rule over a class of objects (RestrictedCreatures.Matching).
 affectedBy :: Viewpoint.Viewpoint -> GameState.GameState -> [Projection.Gathered] -> (ProjectedCharacteristics.ProjectedCharacteristics, Map.Map (ObjectId.ObjectId, Natural.Type.Natural) Bool) -> ObjectId.ObjectId -> Seq.Seq AffectedBy.AffectedBy
 affectedBy viewpoint gs gathered (projected, decided) oid =
   let statics = do
         part <- gathered
         key@(source, _) <- Maybe.maybeToList (Projection.gEffect part)
         Monad.guard (Map.findWithDefault False key decided && source /= oid && Game.hostOf source gs /= Just oid)
-        pure ((source, Nothing), (Projection.gTimestamp part, Set.singleton (Projection.gLayer part)))
+        pure ((source, Nothing), (Projection.gTimestamp part, (Set.singleton (Projection.gLayer part), Set.empty)))
       grants = Projection.View.controlGrants gs
       stored = do
         row <- StoredEffects.continuousEffects (GameState.stored gs)
         Monad.guard (Projection.affectsUnder grants (ContinuousEffect.source row) oid (ContinuousEffect.affected row) projected gs)
         let layers = foldMap (Set.singleton . Projection.layer) (Projection.grantedDefiningParts (ContinuousEffect.modification row))
-        pure ((ContinuousEffect.source row, Just (ContinuousEffect.expiry row)), (ContinuousEffect.timestamp row, layers))
+        pure ((ContinuousEffect.source row, Just (ContinuousEffect.expiry row)), (ContinuousEffect.timestamp row, (layers, Set.empty)))
       -- CR 613.7: the latest copy effect is the one layer 1a leaves. One
       -- following an attachment is that Aura's or Equipment's static ability.
       copied = do
         row <- Maybe.maybeToList (Game.latestStoredCopy oid gs)
         case ActiveCopy.covers row of
-          CopyCoverage.These _ -> [((ActiveCopy.source row, Just (ActiveCopy.expiry row)), (ActiveCopy.timestamp row, Set.singleton Layer.Copy))]
+          CopyCoverage.These _ -> [((ActiveCopy.source row, Just (ActiveCopy.expiry row)), (ActiveCopy.timestamp row, (Set.singleton Layer.Copy, Set.empty)))]
           CopyCoverage.SourceHost _ -> []
           CopyCoverage.Attachment _ -> []
-      entry ((source, expiry), (_, layers)) =
+      ruled = fmap (\(source, expiry, timestamp, change) -> ((source, Just expiry), (timestamp, (Set.empty, Set.singleton change)))) (ruleChanges gs oid)
+      entry ((source, expiry), (_, (layers, rules))) =
         AffectedBy.MkAffectedBy
           { AffectedBy.source = knownSource viewpoint gs source,
             AffectedBy.name = sourceName viewpoint gs gathered source,
             AffectedBy.layers = layers,
+            AffectedBy.rules = rules,
             AffectedBy.expiry = expiry
           }
-   in Seq.fromList (fmap entry (List.sortOn (fst . snd) (Map.toList (Map.fromListWith (<>) (fmap (fmap (Bifunctor.first Semigroup.Min)) (statics <> stored <> copied))))))
+   in Seq.fromList (fmap entry (List.sortOn (fst . snd) (Map.toList (Map.fromListWith (<>) (fmap (fmap (Bifunctor.first Semigroup.Min)) (statics <> stored <> copied <> ruled))))))
+
+-- | CR 613.11: each stored row naming `oid`, by its source, expiry and
+-- timestamp, and the rule it changes for it. One whose other object is gone
+-- (CR 400.7) asks nothing any more.
+ruleChanges :: GameState.GameState -> ObjectId.ObjectId -> [(ObjectId.ObjectId, Expiry.Expiry, Timestamp.Timestamp, RuleChange.RuleChange)]
+ruleChanges gs oid =
+  let rows = GameState.stored gs
+      isHere other = Maybe.isJust (Game.lookupObject other gs)
+      names side = side == RestrictedCreatures.Named oid
+      -- A side's one object, where it is named rather than classed.
+      single side = case side of
+        RestrictedCreatures.Named other -> Just other
+        RestrictedCreatures.Matching _ -> Nothing
+      attackable target = case target of
+        AttackTarget.OfPlayer _ -> True
+        AttackTarget.OfPlaneswalker other -> isHere other
+        AttackTarget.OfBattle other -> isHere other
+      -- The players an aimed row bars, one each; a row barring some permanents
+      -- only names no player whole.
+      aims row = case ActiveAttackProhibition.aimedAt row of
+        Nothing -> [Nothing]
+        Just aim
+          | Maybe.isJust (AimedAt.permanents aim) -> [Just aim]
+          | otherwise -> fmap (\pid -> Just aim {AimedAt.defenders = AimedPlayers.BoundPlayer pid}) (filter (CombatRestriction.storedAimsAt gs row (AimedAt.defenders aim)) (Map.keys (GameState.players gs)))
+      prohibited = do
+        row <- StoredEffects.objectProhibitions rows
+        Monad.guard (names (ActiveObjectProhibition.affected row))
+        pure (ActiveObjectProhibition.source row, ActiveObjectProhibition.expiry row, ActiveObjectProhibition.timestamp row, RuleChange.Prohibited (ActiveObjectProhibition.what row))
+      barred = do
+        row <- StoredEffects.attackProhibitions rows
+        Monad.guard (names (ActiveAttackProhibition.affected row))
+        aim <- aims row
+        pure (ActiveAttackProhibition.source row, ActiveAttackProhibition.expiry row, ActiveAttackProhibition.timestamp row, RuleChange.CannotAttack aim)
+      sent = do
+        row <- StoredEffects.attackRequirements rows
+        Monad.guard (names (ActiveAttackRequirement.attacker row) && Foldable.all attackable (ActiveAttackRequirement.defender row))
+        pure (ActiveAttackRequirement.source row, ActiveAttackRequirement.expiry row, ActiveAttackRequirement.timestamp row, RuleChange.MustAttack (ActiveAttackRequirement.defender row))
+      blocks = do
+        row <- StoredEffects.blockRequirements rows
+        let blocker = ActiveBlockRequirement.blocker row
+            attacker = ActiveBlockRequirement.attacker row
+            blocked = attacker >>= single
+            asked = Monad.guard (names blocker && Foldable.all isHere blocked) *> [RuleChange.MustBlock blocked]
+            owed = Monad.guard (Foldable.any names attacker && Foldable.all isHere (single blocker)) *> [RuleChange.MustBeBlocked (single blocker)]
+        change <- asked <> owed
+        pure (ActiveBlockRequirement.source row, ActiveBlockRequirement.expiry row, ActiveBlockRequirement.timestamp row, change)
+   in prohibited <> barred <> sent <> blocks
 
 -- | The name of an effect's source: as this viewpoint sees it, or for one that
 -- has left, as it last was (CR 113.7a), an ability having revealed its card (CR

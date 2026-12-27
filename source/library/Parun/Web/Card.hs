@@ -561,7 +561,7 @@ linked view o =
 
 -- | What affects the object (CR 611), a line for each source and what the
 -- reader is told of how long it lasts: the kinds of change, by layer (CR
--- 613.1). An effect its own ability left says so.
+-- 613.1), then the rules changed (CR 613.11). An effect its own ability left says so.
 affected :: Naming.Naming -> PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]
 affected naming view o =
   let own source = source == Just (ObjectView.object o)
@@ -571,14 +571,17 @@ affected naming view o =
       alike a b = Maybe.isJust (AffectedBy.source a) && worded a == worded b
       gathered = Foldable.foldl' joined [] (ObjectView.affectedBy o)
       joined entries entry = case break (alike entry) entries of
-        (before, same : after) -> before <> (same {AffectedBy.layers = Set.union (AffectedBy.layers same) (AffectedBy.layers entry)} : after)
+        (before, same : after) -> before <> (same {AffectedBy.layers = Set.union (AffectedBy.layers same) (AffectedBy.layers entry), AffectedBy.rules = Set.union (AffectedBy.rules same) (AffectedBy.rules entry)} : after)
         (before, []) -> before <> [entry]
       sourced entry
         | own (AffectedBy.source entry) = Text.pack "its own ability"
         | Just name <- AffectedBy.name entry = CardName.unwrap name
         | Just source <- AffectedBy.source entry = Maybe.fromMaybe (Text.pack "a face-down card") (Wording.knownName view source)
         | otherwise = Text.pack "a hidden card"
-      kinds = Text.intercalate (Text.pack ", ") . fmap Text.pack . ListUtils.nubOrd . fmap layerWord . Set.toAscList . AffectedBy.layers
+      kinds entry =
+        Text.intercalate (Text.pack ", ") $
+          fmap Text.pack (ListUtils.nubOrd (fmap layerWord (Set.toAscList (AffectedBy.layers entry))))
+            <> fmap (Wording.ruled naming view) (Set.toAscList (AffectedBy.rules entry))
       line entry = Text.pack "Affected by " <> sourced entry <> Text.pack ": " <> kinds entry <> foldMap (\words' -> Text.pack " (" <> words' <> Text.pack ")") (snd (worded entry))
    in fmap line gathered
 

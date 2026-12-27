@@ -2052,6 +2052,8 @@ library
     Parun.Codec.RoundingSpec
     Parun.Codec.RuleAbilities
     Parun.Codec.RuleAbilitiesSpec
+    Parun.Codec.RuleChange
+    Parun.Codec.RuleChangeSpec
     Parun.Codec.RuleFamily
     Parun.Codec.RuleFamilySpec
     Parun.Codec.RulePermission
@@ -4189,6 +4191,7 @@ library
     Parun.Types.Rounding
     Parun.Types.RowSource
     Parun.Types.RuleAbilities
+    Parun.Types.RuleChange
     Parun.Types.RuleFamily
     Parun.Types.RulePermission
     Parun.Types.RuleWaiver

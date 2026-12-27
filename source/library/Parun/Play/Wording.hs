@@ -37,9 +37,12 @@ import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AfterObjectTurn as AfterObjectTurn
 import qualified Parun.Types.AfterTurn as AfterTurn
+import qualified Parun.Types.AimedAt as AimedAt
+import qualified Parun.Types.AimedPlayers as AimedPlayers
 import qualified Parun.Types.Announced as Announced
 import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 import qualified Parun.Types.Ballot as Ballot
 import qualified Parun.Types.BallotChoice as BallotChoice
@@ -125,6 +128,7 @@ import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.PaidExpiry as PaidExpiry
 import qualified Parun.Types.PermanentWasSacrificed as PermanentWasSacrificed
 import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PhaseDirection as PhaseDirection
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlanarDieFace as PlanarDieFace
 import qualified Parun.Types.PlanarDieRolled as PlanarDieRolled
@@ -136,12 +140,14 @@ import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
 import qualified Parun.Types.PlayerCountersRemoved as PlayerCountersRemoved
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
+import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerated as Regenerated
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RollReading as RollReading
+import qualified Parun.Types.RuleChange as RuleChange
 import qualified Parun.Types.Saddling as Saddling
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.SecretChoice as SecretChoice
@@ -165,6 +171,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
 import qualified Parun.Types.Undoing as Undoing
+import qualified Parun.Types.UntapScope as UntapScope
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
 import qualified Parun.Types.VoteFinished as VoteFinished
 import qualified Parun.Types.Voted as Voted
@@ -1099,6 +1106,46 @@ phase p = Text.pack $ case p of
   Phase.Ending step -> case step of
     EndingStep.EndStep -> "end step"
     EndingStep.Cleanup -> "cleanup step"
+
+-- | A rule a resolved effect changed for one object (CR 613.11), said of that
+-- object to the view's reader.
+ruled :: Naming.Naming -> PlayerView.PlayerView -> RuleChange.RuleChange -> Text.Text
+ruled naming view change =
+  let reader = PlayerView.viewer view
+      say = Text.unwords . fmap Text.pack
+      by verb = maybe (Text.pack verb) (\oid -> Text.pack (verb <> " ") <> named view oid)
+      kindsOf aim = Set.toAscList (AimedAt.kinds aim)
+      barred aim = case AimedAt.defenders aim of
+        AimedPlayers.BoundPlayer pid
+          | Maybe.isNothing (AimedAt.permanents aim) ->
+              let ofKind kind = case kind of
+                    AttackTargetKind.OfPlayer -> objective naming reader pid
+                    AttackTargetKind.OfPlaneswalker -> possessive naming reader pid <> Text.pack " planeswalkers"
+                    AttackTargetKind.OfBattle -> Text.unwords [Text.pack "battles", objective naming reader pid, conjugated reader pid "protects"]
+               in fmap ofKind (kindsOf aim)
+        _ -> fmap (\kind -> Text.pack ("certain " <> case kind of AttackTargetKind.OfPlayer -> "players"; AttackTargetKind.OfPlaneswalker -> "planeswalkers"; AttackTargetKind.OfBattle -> "battles")) (kindsOf aim)
+   in case change of
+        RuleChange.Prohibited what -> case what of
+          Prohibition.Activate -> say ["its activated abilities can't be activated"]
+          Prohibition.Block -> say ["can't block"]
+          Prohibition.Counters -> say ["can't have counters put on it"]
+          Prohibition.EnterFrom zone -> say ["can't enter the battlefield from", Text.unpack (PromptOffer.zoneName zone)]
+          Prohibition.Phase PhaseDirection.In -> say ["can't phase in"]
+          Prohibition.Phase PhaseDirection.Out -> say ["can't phase out"]
+          Prohibition.Regenerate -> say ["can't be regenerated"]
+          Prohibition.Sacrifice -> say ["can't be sacrificed"]
+          Prohibition.TapExceptAttacking -> say ["can't become tapped except by attacking"]
+          Prohibition.Untap UntapScope.UntapStep -> say ["doesn't untap in its controller's untap step"]
+          Prohibition.Untap UntapScope.WholeUntapStep -> say ["doesn't untap"]
+          Prohibition.Untap UntapScope.AnyUntap -> say ["can't become untapped"]
+        RuleChange.CannotAttack aim -> maybe (say ["can't attack"]) (\a -> Text.pack "can't attack " <> Text.intercalate (Text.pack " or ") (barred a)) aim
+        RuleChange.MustAttack target -> case target of
+          Nothing -> say ["must attack"]
+          Just (AttackTarget.OfPlayer pid) -> Text.pack "must attack " <> objective naming reader pid
+          Just (AttackTarget.OfPlaneswalker oid) -> by "must attack" (Just oid)
+          Just (AttackTarget.OfBattle oid) -> by "must attack" (Just oid)
+        RuleChange.MustBlock attacker -> by "must block" attacker
+        RuleChange.MustBeBlocked blocker -> if Maybe.isNothing blocker then say ["must be blocked"] else by "must be blocked by" blocker
 
 -- | How long a stored effect on the object `oid` lasts (CR 611.2a), to the
 -- view's reader. A condition, event or price is not spelled out.

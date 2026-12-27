@@ -66,6 +66,7 @@ import qualified Parun.Codec.RoomHalfSpec
 import qualified Parun.Codec.RoomIndexSpec
 import qualified Parun.Codec.RoundingSpec
 import qualified Parun.Codec.RuleAbilitiesSpec
+import qualified Parun.Codec.RuleChangeSpec
 import qualified Parun.Codec.RuleFamilySpec
 import qualified Parun.Codec.RulePermissionSpec
 import qualified Parun.Codec.RuleWaiverSpec
@@ -147,6 +148,7 @@ import qualified Parun.Spec as Spec
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = do
+  Parun.Codec.RuleChangeSpec.spec s
   Parun.Codec.RulePermissionSpec.spec s
   Parun.Codec.RuleWaiverSpec.spec s
   Parun.Codec.RollKindSpec.spec s

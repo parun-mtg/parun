@@ -17,7 +17,10 @@ import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.AffectedBy as AffectedBy
 import qualified Parun.Types.AfterObjectTurn as AfterObjectTurn
 import qualified Parun.Types.AfterTurn as AfterTurn
+import qualified Parun.Types.AimedAt as AimedAt
+import qualified Parun.Types.AimedPlayers as AimedPlayers
 import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Condition as Condition
@@ -26,6 +29,7 @@ import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.EventExpiry as EventExpiry
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Expiry as Expiry
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LoggedEvent as LoggedEvent
@@ -36,15 +40,21 @@ import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.PaidExpiry as PaidExpiry
 import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PhaseDirection as PhaseDirection
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerView as PlayerView
+import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.RuleChange as RuleChange
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.StepOfControllerOf as StepOfControllerOf
 import qualified Parun.Types.StepOfSeats as StepOfSeats
+import qualified Parun.Types.UntapScope as UntapScope
 import qualified Parun.Types.While as While
 import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.Zone as Zone
@@ -136,7 +146,7 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
 
   -- The view's reader is seat 0, and turn 3 is seat 1's.
   Spec.describe s "affected" $ do
-    let entry source layers = AffectedBy.MkAffectedBy source (Just (CardName.MkCardName (Text.pack "Giant Growth"))) (Set.fromList layers)
+    let entry source layers = AffectedBy.MkAffectedBy source (Just (CardName.MkCardName (Text.pack "Giant Growth"))) (Set.fromList layers) Set.empty
         seated = view {PlayerView.seats = fmap (\pid -> SeatViewSpec.testSeat {SeatView.player = pid}) [you, them, PlayerId.MkPlayerId 2]}
         lines' entries = Web.Card.affected (Naming.MkNaming Map.empty) seated ObjectViewSpec.hidden {ObjectView.object = permanent, ObjectView.affectedBy = Seq.fromList entries}
         lasts expiry said = Spec.assertEqWith s (show expiry) (lines' [entry (Just spell) [Layer.Copy] (Just expiry)]) [Text.pack ("Affected by Giant Growth: copy (" <> said <> ")")]
@@ -176,9 +186,34 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
       lasts (Expiry.WhenPaid (PaidExpiry.MkPaidExpiry them (Cost.MkCost Nothing []) cast)) "until Player 2 pays to end it"
       lasts (Expiry.WhenUsed Nothing) "until it is used or the turn ends"
       lasts (Expiry.OnEvent (EventExpiry.MkEventExpiry you DurationEvent.SourceExiledCard)) "until its event happens"
+    Spec.it s "CR 613.11 says each rule changed, after the layers" $ do
+      let ruled changes = (entry (Just spell) [] Nothing) {AffectedBy.rules = Set.fromList changes}
+          says changes said = Spec.assertEqWith s (show changes) (lines' [ruled changes]) [Text.pack ("Affected by Giant Growth: " <> said)]
+          forbids what = says [RuleChange.Prohibited what]
+          aimed whom kinds = RuleChange.CannotAttack . Just . AimedAt.MkAimedAt whom (Set.fromList kinds)
+      forbids Prohibition.Activate "its activated abilities can't be activated"
+      forbids Prohibition.Block "can't block"
+      forbids Prohibition.Counters "can't have counters put on it"
+      forbids (Prohibition.EnterFrom Zone.Exile) "can't enter the battlefield from exile"
+      forbids (Prohibition.Phase PhaseDirection.In) "can't phase in"
+      forbids (Prohibition.Phase PhaseDirection.Out) "can't phase out"
+      forbids Prohibition.Regenerate "can't be regenerated"
+      forbids Prohibition.Sacrifice "can't be sacrificed"
+      forbids Prohibition.TapExceptAttacking "can't become tapped except by attacking"
+      forbids (Prohibition.Untap UntapScope.UntapStep) "doesn't untap in its controller's untap step"
+      forbids (Prohibition.Untap UntapScope.WholeUntapStep) "doesn't untap"
+      forbids (Prohibition.Untap UntapScope.AnyUntap) "can't become untapped"
+      says [RuleChange.CannotAttack Nothing, RuleChange.Prohibited Prohibition.Block] "can't block, can't attack"
+      says [aimed (AimedPlayers.BoundPlayer you) [minBound .. maxBound] Nothing] "can't attack you or your planeswalkers or battles you protect"
+      says [aimed (AimedPlayers.BoundPlayer them) [AttackTargetKind.OfBattle] Nothing] "can't attack battles Player 2 protects"
+      says [aimed (AimedPlayers.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer)) [AttackTargetKind.OfPlaneswalker, AttackTargetKind.OfBattle] (Just Filter.IsSource)] "can't attack certain planeswalkers or certain battles"
+      says [RuleChange.MustAttack Nothing] "must attack"
+      says [RuleChange.MustBeBlocked Nothing, RuleChange.MustBlock Nothing] "must block, must be blocked"
+      Spec.assertEqWith s "after a layer" (lines' [(ruled [RuleChange.MustAttack Nothing]) {AffectedBy.layers = Set.singleton Layer.Control}]) [Text.pack "Affected by Giant Growth: control, must attack"]
+      Spec.assertEqWith s "joined" (lines' [ruled [RuleChange.MustAttack Nothing], ruled [RuleChange.MustBlock Nothing]]) [Text.pack "Affected by Giant Growth: must attack, must block"]
     Spec.it s "joins one source's effects that last alike, and never two hidden sources'" $ do
       let perpetual = Expiry.Perpetual . EventGroup.MkEventGroup
-          hidden layers = AffectedBy.MkAffectedBy Nothing Nothing (Set.fromList layers) Nothing
+          hidden layers = AffectedBy.MkAffectedBy Nothing Nothing (Set.fromList layers) Set.empty Nothing
       Spec.assertEqWith s "one ability twice" (lines' [entry (Just spell) [Layer.ModifyPT] (Just (perpetual 7)), entry (Just spell) [Layer.Color] (Just (perpetual 9))]) [Text.pack "Affected by Giant Growth: color, power and toughness (perpetually)"]
       Spec.assertEqWith s "two cards of a name" (lines' [entry (Just spell) [Layer.Color] Nothing, entry (Just cast) [Layer.Color] Nothing]) (replicate 2 (Text.pack "Affected by Giant Growth: color"))
       Spec.assertEqWith s "two hidden cards" (lines' [hidden [Layer.Color], hidden [Layer.Color]]) (replicate 2 (Text.pack "Affected by a hidden card: color"))
