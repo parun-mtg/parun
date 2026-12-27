@@ -15,12 +15,14 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.Acquisition as Acquisition
+import qualified Parun.Types.AffectedBy as AffectedBy
 import qualified Parun.Types.AwaitedEvent as AwaitedEvent
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Designation as Designation
+import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ModeIndex as ModeIndex
@@ -126,6 +128,8 @@ spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
     CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.beneathCopy = Just (CardName.MkCardName (Text.pack "Shore Leave Planet"))} (CommonSpec.withMembers hiddenJson "\"beneathCopy\":\"Shore Leave Planet\"")
   Spec.it s "CR 607.2a a card exiled with a permanent" $
     CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.links = Seq.singleton (ObjectLink.ExiledWith (ObjectId.MkObjectId 3))} (CommonSpec.withMembers hiddenJson "\"links\":[{\"type\":\"ExiledWith\",\"value\":3}]")
+  Spec.it s "CR 611.3 a creature under an anthem" $
+    CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.affectedBy = Seq.singleton (AffectedBy.MkAffectedBy (Just (ObjectId.MkObjectId 3)) (Just (CardName.MkCardName (Text.pack "Glorious Anthem"))) (Set.singleton Layer.ModifyPT) Nothing)} (CommonSpec.withMembers hiddenJson "\"affectedBy\":[{\"source\":3,\"name\":\"Glorious Anthem\",\"layers\":[\"ModifyPT\"]}]")
   Spec.it s "CR 610.4 a permanent phased out until a player planeswalks" $
     CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.awaiting = Just AwaitedEvent.Planeswalked} (CommonSpec.withMembers hiddenJson "\"awaiting\":{\"type\":\"Planeswalked\"}")
   Spec.it s "CR 607.2n a card exiled before the game" $
@@ -158,6 +162,7 @@ hidden =
       ObjectView.beneathCopy = Nothing,
       ObjectView.printed = Seq.empty,
       ObjectView.links = Seq.empty,
+      ObjectView.affectedBy = Seq.empty,
       ObjectView.awaiting = Nothing,
       ObjectView.exiledBeforeGame = Nothing,
       ObjectView.ability = Nothing,

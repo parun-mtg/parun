@@ -1,0 +1,27 @@
+{-# LANGUAGE Safe #-}
+
+module Parun.Codec.AffectedBySpec where
+
+import qualified Data.Set as Set
+import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
+import qualified Parun.Codec.AffectedBy as AffectedBy
+import qualified Parun.JsonCodec.CommonSpec as CommonSpec
+import qualified Parun.Spec as Spec
+import qualified Parun.Types.AffectedBy as AffectedBy
+import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.Expiry as Expiry
+import qualified Parun.Types.Layer as Layer
+import qualified Parun.Types.ObjectId as ObjectId
+
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec s = Spec.describe s "Parun.Codec.AffectedBy" $ do
+  Spec.it s "CR 611.2a a resolved spell's, until end of turn" $
+    CommonSpec.assertCodec
+      s
+      AffectedBy.codec
+      (AffectedBy.MkAffectedBy (Just (ObjectId.MkObjectId 3)) (Just (CardName.MkCardName (Text.pack "Act of Treason"))) (Set.fromList [Layer.Control, Layer.Ability]) (Just Expiry.AtCleanup))
+      "{\"source\":3,\"name\":\"Act of Treason\",\"layers\":[\"Control\",\"Ability\"],\"expiry\":{\"type\":\"AtCleanup\"}}"
+  Spec.it s "CR 400.2 / 611.3b a static ability's, its source hidden" $
+    CommonSpec.assertCodec s AffectedBy.codec (AffectedBy.MkAffectedBy Nothing Nothing (Set.singleton Layer.ModifyPT) Nothing) "{\"layers\":[\"ModifyPT\"]}"
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AffectedBy.codec

@@ -101,6 +101,7 @@ import qualified Parun.Codec.LandAllowanceSpec
 import qualified Parun.Codec.LandPlayedSpec
 import qualified Parun.Codec.LastKnownSpec
 import qualified Parun.Codec.LaterPaymentSpec
+import qualified Parun.Codec.LayerSpec
 import qualified Parun.Codec.LayoutSpec
 import qualified Parun.Codec.LeavesTriggerSpec
 import qualified Parun.Codec.LeavesZoneTriggerSpec
@@ -248,6 +249,7 @@ spec s = do
   Parun.Codec.LandAllowanceSpec.spec s
   Parun.Codec.LandPlayedSpec.spec s
   Parun.Codec.LastKnownSpec.spec s
+  Parun.Codec.LayerSpec.spec s
   Parun.Codec.LayoutSpec.spec s
   Parun.Codec.LeftOutSpec.spec s
   Parun.Codec.LeftTheGameSpec.spec s

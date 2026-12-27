@@ -43,6 +43,7 @@ import qualified Parun.Engine.Monarch as Monarch
 import qualified Parun.Engine.Phasing as Phasing
 import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Projection.View as Projection.View
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Setup as Setup
@@ -62,6 +63,7 @@ import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Action as Action.Type
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
+import qualified Parun.Types.AffectedBy as AffectedBy
 import qualified Parun.Types.Answer as Answer
 import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
@@ -95,10 +97,13 @@ import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.Drew as Drew
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndedGame as EndedGame
+import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.ExileLooker as ExileLooker
+import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownReason as FaceDownReason
+import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameExit as GameExit
@@ -106,6 +111,7 @@ import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Generator as Generator
 import qualified Parun.Types.Label as Label
+import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.LoggedEvent as LoggedEvent
@@ -856,6 +862,173 @@ spec s registry = Spec.describe s "PlayerView" $ do
         linkedBoth s gs ooze (ObjectLink.CreatedBy grimeId) "Created by Gutter Grime" "Created by it: Ooze Token"
         Spec.assertEqWith s "once the Grime leaves, the Ooze links to nothing" (linksOf S.bob (destroying grimeId gs) ooze) []
       tokens -> Spec.assertFailure s ("one Ooze should be made: " <> show tokens)
+  -- CR 611.2: alice's Act of Treason takes bob's Goblin Piker: control in layer
+  -- 2 and haste in layer 6, one source.
+  Spec.it s "CR 611.2 a creature Act of Treason took says so to both seats until end of turn" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    treason <- S.printingOf s registry "Act of Treason"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (victim, placed) = S.addPermanent piker S.bob (Setup.emptyGame S.bothPlayers)
+        (spell, staged) = S.addHandCard treason S.alice (S.landsFor mountain S.alice 3 placed)
+        gs = resolvingAt victim staged spell
+    Foldable.for_ [S.alice, S.bob] $ \pid -> do
+      Spec.assertEqWith s (seatWords pid <> "the sheet") (affectedLines pid gs victim) [Text.pack "Affected by Act of Treason: control, abilities (until end of turn)"]
+      Spec.assertEqWith s (seatWords pid <> "the entry") (fmap (\entry -> (AffectedBy.name entry, AffectedBy.layers entry, AffectedBy.expiry entry)) (affectedOf pid gs victim)) [(Just (S.printingName treason), Set.fromList [Layer.Control, Layer.Ability], Just Expiry.AtCleanup)]
+      Spec.assertEqWith s (seatWords pid <> "CR 514.2 gone after cleanup") (affectedLines pid (cleanedUp gs) victim) []
+  -- CR 113.7a: each Growth is off the stack under an id naming nothing (CR
+  -- 400.7), and two are two sources.
+  Spec.it s "CR 113.7a two Giant Growths that have left the stack are still named, a line each" $ do
+    forest <- S.printingOf s registry "Forest"
+    growth <- S.printingOf s registry "Giant Growth"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (target, placed) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
+        (first, one) = S.addHandCard growth S.alice (S.landsFor forest S.alice 2 placed)
+        (second, two) = S.addHandCard growth S.alice one
+        gs = resolvingAt target (resolvingAt target two first) second
+        line = Text.pack "Affected by Giant Growth: power and toughness (until end of turn)"
+    Spec.assertEqWith s "bob's sheet" (affectedLines S.bob gs target) [line, line]
+    Spec.assertBool s (Foldable.all (Foldable.all (\source -> Maybe.isNothing (Game.lookupObject source gs)) . AffectedBy.source) (affectedOf S.bob gs target)) "no source is still in the game"
+  -- CR 611.3a, on a creature with a +1/+1 counter, which is no line of its own.
+  Spec.it s "CR 611.3 Glorious Anthem affects its controller's creature while it stays, and not the opponent's" $ do
+    anthem <- S.printingOf s registry "Glorious Anthem"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (mine, g1) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
+        (theirs, g2) = S.addPermanent piker S.bob g1
+        (source, g3) = S.addPermanent anthem S.alice g2
+        gs = S.addCounter CounterKind.PlusOnePlusOne 1 mine g3
+    Foldable.for_ [S.alice, S.bob] $ \pid -> do
+      Spec.assertEqWith s (seatWords pid <> "alice's creature") (affectedLines pid gs mine) [Text.pack "Affected by Glorious Anthem: power and toughness"]
+      Spec.assertEqWith s (seatWords pid <> "bob's") (affectedLines pid gs theirs) []
+      Spec.assertEqWith s (seatWords pid <> "once the Anthem leaves") (affectedLines pid (destroying source gs) mine) []
+  -- CR 613.7: the Anthem's timestamp precedes that of the ability of the older
+  -- Dragon Hatchling.
+  Spec.it s "CR 613.7 what affects a creature is listed oldest effect first" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    forest <- S.printingOf s registry "Forest"
+    growth <- S.printingOf s registry "Giant Growth"
+    anthem <- S.printingOf s registry "Glorious Anthem"
+    hatchling <- S.printingOf s registry "Dragon Hatchling"
+    card <- S.cardOf s registry "Dragon Hatchling"
+    ability <- maybe (Spec.assertFailure s "Dragon Hatchling has no activated ability") pure (Maybe.listToMaybe (Foldable.concatMap Face.activatedAbilities (NonEmpty.toList (Card.faces card))))
+    let (dragon, placed) = S.addPermanent hatchling S.alice (S.landsFor mountain S.alice 1 (S.landsFor forest S.alice 1 (Setup.emptyGame S.bothPlayers)))
+        (held, dealt) = S.addHandCard growth S.alice (snd (S.addPermanent anthem S.alice placed))
+        breathed = S.runPure S.identityAnswer (primedMain dealt) (Activate.activateAbility S.alice dragon ability >> Engine.Stack.resolveTop)
+        gs = resolvingAt dragon breathed held
+    Spec.assertEqWith s "the names" (fmap (fmap CardName.unwrap . AffectedBy.name) (affectedOf S.alice gs dragon)) (fmap (Just . Text.pack) ["Glorious Anthem", "Dragon Hatchling", "Giant Growth"])
+  -- CR 611.2: {R} twice is one source and duration, so one line; its flying is
+  -- its own text.
+  Spec.it s "CR 611.2 Dragon Hatchling's resolved ability affects it, its printed flying not" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    hatchling <- S.printingOf s registry "Dragon Hatchling"
+    card <- S.cardOf s registry "Dragon Hatchling"
+    ability <- maybe (Spec.assertFailure s "Dragon Hatchling has no activated ability") pure (Maybe.listToMaybe (Foldable.concatMap Face.activatedAbilities (NonEmpty.toList (Card.faces card))))
+    let (dragon, placed) = S.addPermanent hatchling S.alice (S.landsFor mountain S.alice 2 (Setup.emptyGame S.bothPlayers))
+        breathe g = S.runPure S.identityAnswer g (Activate.activateAbility S.alice dragon ability >> Engine.Stack.resolveTop)
+    Spec.assertEqWith s "before" (affectedLines S.bob placed dragon) []
+    Spec.assertEqWith s "after one" (affectedLines S.bob (breathe (primedMain placed)) dragon) [Text.pack "Affected by its own ability: power and toughness (until end of turn)"]
+    Spec.assertEqWith s "after two" (affectedLines S.bob (breathe (breathe (primedMain placed))) dragon) [Text.pack "Affected by its own ability: power and toughness (until end of turn)"]
+  Spec.it s "CR 611.3 Kird Ape's own static ability is not listed on it" $ do
+    ape <- S.printingOf s registry "Kird Ape"
+    forest <- S.printingOf s registry "Forest"
+    let (oid, gs) = S.addPermanent ape S.alice (S.landsFor forest S.alice 1 (Setup.emptyGame S.bothPlayers))
+    Spec.assertEqWith s "the Forest's bonus applies" (Projection.powerOf oid gs) (Just 2)
+    Spec.assertEqWith s "no line" (affectedLines S.alice gs oid) []
+  -- Control Magic's own line is "Attached to", on the Aura.
+  Spec.it s "CR 303.4 a creature under an attached Control Magic has no line for it" $ do
+    magic <- S.printingOf s registry "Control Magic"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (host, g1) = S.addPermanent piker S.bob (Setup.emptyGame S.bothPlayers)
+        (aura, g2) = S.addPermanent magic S.alice g1
+        gs = S.attach aura host g2
+        view = PlayerView.viewFor (Viewpoint.Seat S.bob) gs
+    Spec.assertEqWith s "alice controls it" (Projection.View.controllerOf host gs) (Just S.alice)
+    Spec.assertEqWith s "no line" (affectedLines S.bob gs host) []
+    Spec.assertBool s (Foldable.elem (Text.pack "Attached to Goblin Piker") (foldMap (Web.Card.status Wording.unnamed Map.empty view) (Map.lookup aura (Wording.objects view)))) "the Aura says what it is attached to"
+  -- CR 613.1a: Mirrorweave aimed at Hill Giant copies it onto the Piker alone.
+  Spec.it s "CR 613.1a a creature Mirrorweave made a copy says so, and the one copied not" $ do
+    plains <- S.printingOf s registry "Plains"
+    weave <- S.printingOf s registry "Mirrorweave"
+    giant <- S.printingOf s registry "Hill Giant"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (original, g1) = S.addPermanent giant S.bob (Setup.emptyGame S.bothPlayers)
+        (copy, g2) = S.addPermanent piker S.bob g1
+        (spell, staged) = S.addHandCard weave S.alice (S.landsFor plains S.alice 4 g2)
+        gs = resolvingAt original staged spell
+    Spec.assertEqWith s "the copy" (affectedLines S.bob gs copy) [Text.pack "Affected by Mirrorweave: copy (until end of turn)"]
+    Spec.assertEqWith s "the original" (affectedLines S.bob gs original) []
+    Spec.assertEqWith s "CR 514.2 gone after cleanup" (affectedLines S.bob (cleanedUp gs) copy) []
+  -- CR 707.2c: an attached Metamorphic Alteration's copy is that Aura's static
+  -- ability.
+  Spec.it s "CR 303.4 a creature an attached Metamorphic Alteration made a copy has no line for it" $ do
+    island <- S.printingOf s registry "Island"
+    alteration <- S.printingOf s registry "Metamorphic Alteration"
+    giant <- S.printingOf s registry "Hill Giant"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (_, g1) = S.addPermanent giant S.bob (Setup.emptyGame S.bothPlayers)
+        (host, g2) = S.addPermanent piker S.bob g1
+        (spell, staged) = S.addHandCard alteration S.alice (S.landsFor island S.alice 2 g2)
+        gs = resolvingAt host staged spell
+    Spec.assertEqWith s "it is a Giant" (Projection.namesOf host gs) (Set.singleton (S.printingName giant))
+    Spec.assertEqWith s "no line" (affectedLines S.bob gs host) []
+  -- CR 611.2c: Titania's Song's effect continues, stored, once it leaves.
+  Spec.it s "CR 611.2c Titania's Song affects an artifact, and until end of turn once it has left" $ do
+    song <- S.printingOf s registry "Titania's Song"
+    claw <- S.printingOf s registry "Dragon's Claw"
+    let (artifact, g1) = S.addPermanent claw S.bob (Setup.emptyGame S.bothPlayers)
+        (source, gs) = S.addPermanent song S.alice g1
+    Spec.assertEqWith s "while it stays" (affectedLines S.bob gs artifact) [Text.pack "Affected by Titania's Song: type, abilities, power and toughness"]
+    Spec.assertEqWith s "once it has left" (affectedLines S.bob (destroying source gs) artifact) [Text.pack "Affected by Titania's Song: type, abilities, power and toughness (until end of turn)"]
+  -- CR 406.3a: Painter's Servant colours every card, a line on alice's hand to
+  -- her and none on her card exiled face down, to either seat.
+  Spec.it s "CR 400.2 / 406.3 a card a seat can't see lists nothing that affects it" $ do
+    servant <- S.printingOf s registry "Painter's Servant"
+    mountain <- S.printingOf s registry "Mountain"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (spell, g1) = S.addHandCard servant S.alice (S.landsFor mountain S.alice 2 (Setup.emptyGame S.bothPlayers))
+        (held, g2) = S.addHandCard piker S.alice g1
+        (exiled, g3) = S.addObjectIn Zone.Exile piker S.alice g2
+        hidden = g3 {GameState.objects = Map.adjust (\o -> o {Object.exiledFaceDown = True}) exiled (GameState.objects g3)}
+        gs = S.runPure S.identityAnswer (primedMain hidden) (S.cast S.alice spell >> Engine.priorityLoop)
+        colored = [Text.pack "Affected by Painter's Servant: color"]
+    Spec.assertEqWith s "alice's hand, to her" (affectedLines S.alice gs held) colored
+    Foldable.for_ [S.alice, S.bob] $ \pid -> do
+      Spec.assertBool s (Map.member exiled (Wording.objects (PlayerView.viewFor (Viewpoint.Seat pid) gs))) (seatWords pid <> "the exiled card is in view")
+      Spec.assertEqWith s (seatWords pid <> "it lists nothing") (affectedOf pid gs exiled) []
+  -- CR 708.2 / 708.5: Infantry Veteran, face down since its ability resolved,
+  -- names itself only to the seat that may look at it.
+  Spec.it s "CR 708.5 a face-down source is named only to its controller" $ do
+    veteran <- S.printingOf s registry "Infantry Veteran"
+    card <- S.cardOf s registry "Infantry Veteran"
+    piker <- S.printingOf s registry "Goblin Piker"
+    ability <- maybe (Spec.assertFailure s "Infantry Veteran has no activated ability") pure (Maybe.listToMaybe (Foldable.concatMap Face.activatedAbilities (NonEmpty.toList (Card.faces card))))
+    let (board, attackers, _) = S.combatBoardOf [piker] []
+        (source, attacked) = S.addPermanent veteran S.alice (S.runPure S.aggressiveAnswer board (Engine.Combat.declareAttackers S.manaPerformer S.alice))
+    case attackers of
+      [attacker] -> do
+        let pumped = S.runPure (aimedAt ((== Just attacker) . Recipient.objectOf)) attacked (Activate.activateAbility S.alice source ability >> Engine.Stack.resolveTop)
+            turned = Game.turnFacing (Facing.FaceDown (FaceDownState.defaultFor FaceDownReason.Manifested)) source pumped
+            line = (<> ": power and toughness (until end of turn)") . ("Affected by " <>)
+        Foldable.for_ [S.alice, S.bob] $ \pid ->
+          Spec.assertEqWith s (seatWords pid <> "face up") (affectedLines pid pumped attacker) [Text.pack (line "Infantry Veteran")]
+        Spec.assertEqWith s "bob's, face down" (affectedLines S.bob turned attacker) [Text.pack (line "a face-down card")]
+        Spec.assertEqWith s "alice's, face down" (affectedLines S.alice turned attacker) [Text.pack (line "a face-down card (Infantry Veteran)")]
+        Spec.assertEqWith s "bob's view names nothing" (fmap AffectedBy.name (affectedOf S.bob turned attacker)) [Nothing]
+      _ -> Spec.assertFailure s "one creature should attack"
+  -- CR 702.57a / 602.2a: Steeling Stance's forecast ability shows its card only
+  -- until it leaves the stack, and the card stays in alice's hand.
+  Spec.it s "CR 400.2 a source in a hand is named, and its object told, only to the seat that sees it" $ do
+    plains <- S.printingOf s registry "Plains"
+    stance <- S.printingOf s registry "Steeling Stance"
+    card <- S.cardOf s registry "Steeling Stance"
+    piker <- S.printingOf s registry "Goblin Piker"
+    ability <- maybe (Spec.assertFailure s "Steeling Stance has no activated ability") pure (Maybe.listToMaybe (Foldable.concatMap Face.activatedAbilities (NonEmpty.toList (Card.faces card))))
+    let (target, placed) = S.addPermanent piker S.alice (S.landsFor plains S.alice 1 (Setup.emptyGame S.bothPlayers))
+        (source, staged) = S.addHandCard stance S.alice placed
+        gs = settledReveals (S.runPure (aimedAt ((== Just target) . Recipient.objectOf)) staged (Activate.activateAbility S.alice source ability >> Engine.Stack.resolveTop))
+        told pid = fmap (\entry -> (AffectedBy.source entry, AffectedBy.name entry)) (affectedOf pid gs target)
+    Spec.assertEqWith s "alice's" (told S.alice) [(Just source, Just (S.printingName stance))]
+    Spec.assertEqWith s "bob's" (told S.bob) [(Nothing, Nothing)]
+    Spec.assertEqWith s "bob's sheet" (affectedLines S.bob gs target) [Text.pack "Affected by a hidden card: power and toughness (until end of turn)"]
   Spec.it s "CR 205.3 a type line shows its subtypes as printed, in the web client and to a play seat" $ do
     mine <- S.printingOf s registry "Urza's Mine"
     prototype <- S.printingOf s registry "Arcbound Prototype"
@@ -2140,6 +2313,23 @@ linkedBoth s gs dependent link mine theirs =
     Spec.assertBool s (Foldable.elem (Text.pack mine) (sheet dependent)) (seat <> "its sheet: " <> show (sheet dependent))
     Spec.assertBool s (Foldable.elem (Text.pack theirs) (sheet other)) (seat <> "the other end's sheet: " <> show (sheet other))
     Spec.assertBool s (Set.member dependent (Web.Card.linkedTo view other)) (seat <> "a look at the other end lights it")
+
+-- What `pid`'s view says affects `oid`, and its sheet's lines saying so.
+affectedOf :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> [AffectedBy.AffectedBy]
+affectedOf pid gs oid = foldMap (Foldable.toList . ObjectView.affectedBy) (Map.lookup oid (Wording.objects (PlayerView.viewFor (Viewpoint.Seat pid) gs)))
+
+affectedLines :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> [Text.Text]
+affectedLines pid gs oid =
+  let view = PlayerView.viewFor (Viewpoint.Seat pid) gs
+   in filter (Text.isPrefixOf (Text.pack "Affected by")) (foldMap (Web.Card.status Wording.unnamed Map.empty view) (Map.lookup oid (Wording.objects view)))
+
+-- Alice's `spell` cast in her main phase aimed at `target`, and resolved.
+resolvingAt :: ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
+resolvingAt target gs spell = S.runPure (aimedAt ((== Just target) . Recipient.objectOf)) (primedMain gs) (S.cast S.alice spell >> Engine.priorityLoop)
+
+-- The cleanup step's turn-based actions (CR 514.2).
+cleanedUp :: GameState.GameState -> GameState.GameState
+cleanedUp gs = S.runPure S.identityAnswer gs (Engine.runTurnBasedActions (Phase.Ending EndingStep.Cleanup))
 
 -- The links `pid`'s view shows on `oid`.
 linksOf :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> [ObjectLink.ObjectLink]
