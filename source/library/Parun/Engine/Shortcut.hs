@@ -30,6 +30,7 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.AskedOf as AskedOf
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.KindOf as KindOf
 import qualified Parun.Engine.ObjectIds as ObjectIds
 import qualified Parun.Engine.Offered as Offered
 import qualified Parun.Engine.Replay as Replay
@@ -57,8 +58,10 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PriorityWindow as PriorityWindow
 import qualified Parun.Types.Program as Program
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.PromptKind as PromptKind
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.RestartSignal as RestartSignal
+import qualified Parun.Types.ShortcutAnswer as ShortcutAnswer
 import qualified Parun.Types.ShortcutPass as ShortcutPass
 import qualified Parun.Types.ShortcutPoint as ShortcutPoint
 import qualified Parun.Types.ShortcutProposal as ShortcutProposal
@@ -83,9 +86,7 @@ data Heard = MkHeard
   { -- | What the player with priority chose.
     action :: Maybe Action.Action,
     -- | Each answer, latest first; none once `repeatable` is False.
-    answers :: [Response.Response],
-    -- | Who answered a question besides that one.
-    asked :: Set.Set PlayerId.PlayerId,
+    answers :: [ShortcutAnswer.ShortcutAnswer],
     -- | Whether every answer can be given again: no concession, nothing
     -- random or looked up, and nothing one player answered for another.
     repeatable :: Bool
@@ -99,12 +100,14 @@ hearing decided =
       go heard program = case program of
         Program.Return (a, gs) -> Program.Return ((a, heard {answers = reverse (answers heard)}), gs)
         Program.Then question k -> Program.Then question (\answer -> let next = hear (Asked.prompt question) answer heard in seq next (go next (k answer)))
-   in State.StateT (go MkHeard {action = Nothing, answers = [], asked = Set.empty, repeatable = True} . State.runStateT decided)
+   in State.StateT (go MkHeard {action = Nothing, answers = [], repeatable = True} . State.runStateT decided)
 
 hear :: Prompt.Prompt r -> r -> Heard -> Heard
 hear prompt answer heard =
-  let unrepeatable = heard {answers = [], asked = Set.empty, repeatable = False}
-      keep = let response = Replay.encode prompt answer in seq response heard {answers = response : answers heard}
+  let unrepeatable = heard {answers = [], repeatable = False}
+      keep = case AskedOf.subjectOf prompt of
+        Just pid -> let given = ShortcutAnswer.MkShortcutAnswer pid (KindOf.promptKindOf prompt) (Replay.encode prompt answer) in seq given heard {answers = given : answers heard}
+        Nothing -> unrepeatable
       own = maybe False ((== AskedOf.subjectOf prompt) . Just) (AskedOf.deciderOf prompt)
    in case prompt of
         Prompt.Concede _ -> case answer of
@@ -116,7 +119,7 @@ hear prompt answer heard =
                in noted {action = Just answer}
         _
           | not (repeatable heard) -> heard
-          | own, checkable prompt answer -> keep {asked = foldMap (\pid -> Set.insert pid (asked heard)) (AskedOf.subjectOf prompt)}
+          | own, checkable prompt answer -> keep
           | otherwise -> unrepeatable
 
 -- | Whether Offered.withinOffer can tell that an answer still fits its prompt.
@@ -150,7 +153,6 @@ record before after was heard window = case (window, TurnRegisters.priority (Gam
                         PlayedDecision.action = chosen,
                         PlayedDecision.top = topOf before,
                         PlayedDecision.answers = answers heard,
-                        PlayedDecision.asked = asked heard,
                         PlayedDecision.nextObject = nextObject before,
                         PlayedDecision.logged = Seq.length (logOf before)
                       }
@@ -166,6 +168,12 @@ record before after was heard window = case (window, TurnRegisters.priority (Gam
               other -> other
          in seq played (PriorityWindow.Open left {LoopTrail.played = played, LoopTrail.stopping = stopping, LoopTrail.impassable = False})
   _ -> window
+
+-- | The answers of a decision besides what its player did with priority.
+choicesOf :: PlayedDecision.PlayedDecision -> [ShortcutAnswer.ShortcutAnswer]
+choicesOf decision =
+  let (before, taken) = break ((== PromptKind.ChooseAction) . ShortcutAnswer.kind) (PlayedDecision.answers decision)
+   in before <> drop 1 taken
 
 -- | Whether an action proposes a shortcut, which is no game choice itself.
 proposes :: Action.Action -> Bool
@@ -407,7 +415,7 @@ passBefore next earlier pass@(first NonEmpty.:| _) = do
       alike was is =
         PlayedDecision.holder was == PlayedDecision.holder is
           && ObjectId.unwrap (PlayedDecision.nextObject was) + count == ObjectId.unwrap (PlayedDecision.nextObject is)
-      named = foldMap (foldMap (Const.getConst . ObjectIds.response (Const.Const . Set.singleton)) . PlayedDecision.answers) pass
+      named = foldMap (foldMap (Const.getConst . ObjectIds.response (Const.Const . Set.singleton) . ShortcutAnswer.response) . PlayedDecision.answers) pass
   from <- fmap PlayedDecision.nextObject (Maybe.listToMaybe before)
   Monad.guard (Foldable.length before == size && Foldable.and (zipWith alike before (NonEmpty.toList pass)))
   Monad.guard (Foldable.any (\oid -> from <= oid && oid < made) named)
@@ -445,7 +453,7 @@ lap deciding pid from pass@(first NonEmpty.:| _) now =
       step at decision = do
         Monad.guard (TurnRegisters.priority (GameState.turn (game at)) == Just (PlayedDecision.holder decision))
         Monad.guard (nextObject (game at) == rename (PlayedDecision.nextObject decision))
-        (_, here, next) <- turned deciding pid rename (PlayedDecision.answers decision) at
+        (_, here, next) <- turned deciding pid rename (fmap ShortcutAnswer.response (PlayedDecision.answers decision)) at
         pure (next, here)
       walk at remaining = case remaining of
         [] -> Just ([], at)
@@ -475,7 +483,7 @@ turned deciding pid rename given at = do
   _ Seq.:|> again <- Just (LoopTrail.played (trail next))
   Monad.guard (Seq.length (LoopTrail.played (trail next)) == Seq.length (LoopTrail.played (trail at)) + 1)
   let here = kept at
-  seq here (pure (again, MkTurning {began = here, instead = if PlayedDecision.holder again == pid then Nothing else other, chose = PlayedDecision.asked again}, next))
+  seq here (pure (again, MkTurning {began = here, instead = if PlayedDecision.holder again == pid then Nothing else other, chose = Set.fromList (fmap ShortcutAnswer.player (choicesOf again))}, next))
 
 -- | A moment without what it is handed. Forced where it is used, or it would
 -- hold what it lets go.
@@ -612,7 +620,8 @@ stepsOf gs pass =
         ShortcutStep.MkShortcutStep
           { ShortcutStep.player = PlayedDecision.holder decision,
             ShortcutStep.action = Identity.runIdentity (ObjectIds.action (Identity.Identity . current) (PlayedDecision.action decision)),
-            ShortcutStep.top = fmap topped (PlayedDecision.top decision)
+            ShortcutStep.top = fmap topped (PlayedDecision.top decision),
+            ShortcutStep.choices = fmap (\given -> given {ShortcutAnswer.response = Identity.runIdentity (ObjectIds.response (Identity.Identity . current) (ShortcutAnswer.response given))}) (choicesOf decision)
           }
    in fmap shown (decisions pass)
 
