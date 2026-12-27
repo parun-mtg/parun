@@ -155,6 +155,7 @@ import qualified Parun.Types.PlanarDieRolled as PlanarDieRolled
 import qualified Parun.Types.PlanarRollCause as PlanarRollCause
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerView as PlayerView.Type
@@ -182,6 +183,7 @@ import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.ShortcutPass as ShortcutPass
 import qualified Parun.Types.ShortcutPoint as ShortcutPoint
+import qualified Parun.Types.ShortcutProposal as ShortcutProposal
 import qualified Parun.Types.ShortcutRepeat as ShortcutRepeat
 import qualified Parun.Types.ShortcutStep as ShortcutStep
 import qualified Parun.Types.Sickness as Sickness
@@ -1863,7 +1865,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "neither a level nor a stop passing on answers the review" (fmap (\request -> levels request <> skips request) reviewed) (Just (replicate 5 Nothing))
     Spec.assertEqWith s "nor the priority after stopping it" (fmap (\request -> levels request <> skips request) stopped) (Just (replicate 5 Nothing))
     Spec.assertEqWith s "which has no Pass" (stopped >>= \request -> tapOn request Set.empty "Pass and resolve") Nothing
-    Spec.assertEqWith s "and says why" (fmap (Text.isInfixOf (Text.pack "You stopped the repeat, so do something other than pass.") . flip pageText Set.empty) stopped) (Just True)
+    Spec.assertEqWith s "and says why" (fmap (Text.isInfixOf (Text.pack "You stopped the shortcut, so do something other than pass.") . flip pageText Set.empty) stopped) (Just True)
     three <- ShortcutSpec.gond s registry S.threePlayers >>= ShortcutSpec.lightning s registry S.bob
     let conceding = do
           request <- ShortcutSpec.playing three (Map.singleton S.bob (ShortcutPoint.MkShortcutPoint 1 2)) (ShortcutSpec.planned 1 [1]) >>= standingRequest
@@ -1872,6 +1874,38 @@ spec s registry = Spec.describe s "WebQuestion" $ do
           event <- Html.handler (Text.pack "concede") path page
           pure (event, Question.Web.step Wording.unnamed request Set.empty event Text.empty)
     Spec.assertEqWith s "CR 104.3a and still concedes, where that ends no game" conceding (Just (Question.Web.MkConcede, Question.Web.MkConceded))
+
+  Spec.it s "CR 733.2a / 733.2b everyone passing until the stack is empty is proposed beside Pass, and stopped by what is on the stack" $ do
+    found <- ShortcutSpec.wardens s registry Limits.standard
+    let steps = ShortcutPass.steps <$> foldMap (fst . ShortcutSpec.passed 0 Action.PassUntilEmpty) found
+        requested :: PlayerId.PlayerId -> (Decider.Decider -> PlayerId.PlayerId -> Prompt.Prompt r) -> Maybe Request.Request
+        requested seat prompt = fmap (\(ShortcutSpec.MkPassing gs _ _) -> requestFor gs (prompt (Decider.MkDecider seat) seat)) found
+        menu = requested S.alice (\decider pid -> Prompt.ChooseAction decider pid [Action.Pass, Action.PassUntilEmpty])
+        proposing short = do
+          along <- Maybe.listToMaybe steps
+          requested S.alice (\decider pid -> Prompt.ProposeShortcut decider pid (NonEmpty.singleton (ShortcutPass.MkShortcutPass along 1 short)))
+        review = do
+          along <- Maybe.listToMaybe steps
+          requested S.bob (\decider pid -> Prompt.ReviewShortcut decider pid (ShortcutProposal.MkShortcutProposal S.alice along 1 Nothing) [ShortcutPoint.MkShortcutPoint 1 1, ShortcutPoint.MkShortcutPoint 1 3])
+        says text = fmap (Text.isInfixOf (Text.pack text) . flip pageText Set.empty)
+        stop :: Set.Set (Natural.Type.Natural, Natural.Type.Natural)
+        stop = Set.singleton (0, 0)
+        changed short answer = do
+          ShortcutSpec.MkPassing gs _ _ <- found
+          along <- Maybe.listToMaybe steps
+          let decider = Decider.MkDecider
+              held = Change.repeating (Asked.MkAsked [] gs (Prompt.ProposeShortcut (decider S.alice) S.alice (NonEmpty.singleton (ShortcutPass.MkShortcutPass along 1 short)))) (Just (ShortcutRepeat.MkShortcutRepeat 0 1)) Nothing
+          fmap (Change.sentence Wording.unnamed) (Change.repeating (Asked.MkAsked [] gs (Prompt.ReviewShortcut (decider S.bob) S.bob (ShortcutProposal.MkShortcutProposal S.alice along 1 Nothing) [])) answer held)
+    Spec.assertEqWith s "the button" (menu >>= \request -> tapOn request Set.empty "Everyone passes\x2026") (Just (Question.Web.MkReplied (R.Number 1)))
+    Spec.assertEqWith s "no more to do than pass" (menu >>= Offer.onlyPass . Question.offer . Request.question) (Just 0)
+    Spec.assertEqWith s "what is proposed" (says "Propose that everyone passes?You pass with" (proposing False)) (Just True)
+    Spec.assertEqWith s "with no count" (says "Times" (proposing False)) (Just False)
+    Spec.assertEqWith s "proposing it" (proposing False >>= \request -> tapOn request Set.empty "Propose") (Just (Question.Web.MkReplied (R.Array [R.Number 0, R.Number 1])))
+    Spec.assertEqWith s "whether it stops short" (fmap (says "This stops before the stack is empty." . proposing) [False, True]) [Just False, Just True]
+    Spec.assertEqWith s "the review" (says "Player 1 wants everyone to pass.Player 1 passes with" review) (Just True)
+    Spec.assertEqWith s "stopped at either trigger" (fmap (\label -> review >>= \request -> tapOn request stop label) ["With Essence Warden's ability on the stack", "With Soul Warden's ability on the stack"]) (fmap (Just . Question.Web.MkReplied . R.Number) [1, 2])
+    Spec.assertEqWith s "in no repeat" (review >>= \request -> tapOn request stop "One more repeat") Nothing
+    Spec.assertEqWith s "the log, accepted and stopped" (fmap (changed False) [Nothing, Just (ShortcutPoint.MkShortcutPoint 1 3)]) (fmap (Just . Text.pack) ["Player 1 had everyone pass.", "Player 1 set out to have everyone pass. Player 2 stopped it."])
 
   Spec.it s "CR 733.2 the log tells a shortcut in one line, in place of all it did" $ do
     loop <- ShortcutSpec.gond s registry S.bothPlayers >>= ShortcutSpec.lightning s registry S.bob

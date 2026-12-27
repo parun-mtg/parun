@@ -248,4 +248,6 @@ data Action
     RerollShownDie ObjectId.ObjectId ObjectId.ObjectId
   | -- | CR 733.2a: propose repeating a pass of a loop just played.
     RepeatPass
+  | -- | CR 733.2a: propose that every player passes until the stack is empty.
+    PassUntilEmpty
   deriving (Eq, Ord, Show)

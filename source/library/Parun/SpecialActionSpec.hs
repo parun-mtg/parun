@@ -143,6 +143,7 @@ isPlay action = case action of
   Action.Type.PutCompanionIntoHand -> False
   Action.Type.RollPlanarDie -> False
   Action.Type.RepeatPass -> False
+  Action.Type.PassUntilEmpty -> False
   Action.Type.RerollShownDie _ _ -> False
   Action.Type.Ignore _ _ -> False
   Action.Type.EndEffect {} -> False
@@ -182,6 +183,7 @@ playing wanted action = case action of
   Action.Type.PutCompanionIntoHand -> False
   Action.Type.RollPlanarDie -> False
   Action.Type.RepeatPass -> False
+  Action.Type.PassUntilEmpty -> False
   Action.Type.RerollShownDie _ _ -> False
   Action.Type.Ignore _ _ -> False
   Action.Type.EndEffect {} -> False
@@ -207,6 +209,7 @@ casting wanted action = case action of
   Action.Type.PutCompanionIntoHand -> False
   Action.Type.RollPlanarDie -> False
   Action.Type.RepeatPass -> False
+  Action.Type.PassUntilEmpty -> False
   Action.Type.RerollShownDie _ _ -> False
   Action.Type.Ignore _ _ -> False
   Action.Type.EndEffect {} -> False

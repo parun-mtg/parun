@@ -15,6 +15,8 @@
   otherwise, and can be proposed again from where it ends. A count the loop
   can't reach, the object limit being one reason, is asked again with the most
   it can.
+  Everyone passing until the stack is empty goes on for as many rounds of
+  passes, and can likewise be proposed again.
 - **Rejected**: (a) Ending the game, as a draw or with no result, at the
   limit: the players' game is taken from them where refusing one action would
   do. (b) Stopping an action, a resolution or a state-based action check
@@ -27,4 +29,4 @@
   player at the object limit is offered only Pass, so a loop they would repeat
   forever stops there". The repeat limit is `Parun.Engine.Shortcut.mostRepeats`,
   proved by `Parun.ShortcutSpec`.
-- **Issue**: #9339, #878.
+- **Issue**: #9339, #878, #16285.
