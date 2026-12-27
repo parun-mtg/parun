@@ -18,6 +18,7 @@ import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
+import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Past as Past
@@ -34,7 +35,6 @@ import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChoiceReading as ChoiceReading
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
-import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntryWindow as EntryWindow
@@ -433,6 +433,8 @@ isQualifier f = case f of
   Filter.Measures _ -> True
   Filter.HeldByBound Holder.Controller _ -> True
   Filter.HasCounters {} -> True
+  Filter.Not Filter.HasCounters {} -> True
+  Filter.Not Filter.HasCountersOfAnyKind -> True
   Filter.HasCountersOfAnyKind -> True
   _ | isAttached f || Past.isPast f -> True
   Filter.HasName _ -> True
@@ -468,11 +470,13 @@ qualifiers kind number =
             : fmap (\o -> Grammar.exactly o (holder PlayerRelation.Opponent)) opponents
               <> [Scope.rarely (Grammar.exactly " each opponent controls" (holder PlayerRelation.Opponent))]
       countered = case number of
-        Oracle.Filter.Singular -> (" with a +1/+1 counter on it", " with a counter on it")
-        Oracle.Filter.Plural -> (" with +1/+1 counters on them", " with counters on them")
+        Oracle.Filter.Singular -> " with a counter on it"
+        Oracle.Filter.Plural -> " with counters on them"
       described =
-        [ Grammar.exactly (fst countered) (Filter.HasCounters Comparison.AtLeast (Operand.Literal 1) CounterKind.PlusOnePlusOne),
-          Grammar.exactly (snd countered) Filter.HasCountersOfAnyKind,
+        [ Grammar.before " with " (CounterWord.borne number),
+          Grammar.before " without " (Grammar.embed Filter.Not (\f -> case f of Filter.Not g@Filter.HasCounters {} -> Just g; _ -> Nothing) (CounterWord.borne number)),
+          Grammar.exactly countered Filter.HasCountersOfAnyKind,
+          Grammar.exactly (" with no counters on " <> (case number of Oracle.Filter.Singular -> "it"; Oracle.Filter.Plural -> "them")) (Filter.Not Filter.HasCountersOfAnyKind),
           Grammar.before " with " (Grammar.embed Filter.HasKeyword (\f -> case f of Filter.HasKeyword k -> Just k; _ -> Nothing) keyword),
           Grammar.before " without " (Grammar.embed (Filter.Not . Filter.HasKeyword) (\f -> case f of Filter.Not (Filter.HasKeyword k) -> Just k; _ -> Nothing) keyword),
           Grammar.before " with " measured,

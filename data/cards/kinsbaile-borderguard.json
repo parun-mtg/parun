@@ -142,10 +142,7 @@
                             ]
                           },
                           "quantity": {
-                            "type": "ObjectCounters",
-                            "value": {
-                              "type": "PlusOnePlusOne"
-                            }
+                            "type": "ObjectCountersOfAnyKind"
                           }
                         }
                       }

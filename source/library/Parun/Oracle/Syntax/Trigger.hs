@@ -18,6 +18,7 @@ import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Condition as Condition.Syntax
 import qualified Parun.Oracle.Syntax.Cost as Cost
+import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
@@ -177,6 +178,7 @@ condition =
       Grammar.exactly "At end of combat" Time.endOfCombat,
       Grammar.exactly "At end of combat on your turn" (stepAt (Phase.Combat CombatStep.EndOfCombat) PlayerRelation.You),
       Grammar.before "When " lacking,
+      Grammar.before "When " filled,
       exerting,
       befalling (noting (\s -> s {Scope.befallen = [Target.hostSlot]}) (Grammar.before "At the beginning of " hosted))
     ]
@@ -401,6 +403,19 @@ lacking =
         _ -> Nothing
    in Grammar.embed none match (Grammar.before "you control no " (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)))
 
+-- | "~ has no ice counters on it", "there are five or more plot counters on ~":
+-- a state (CR 603.8).
+filled :: Grammar TriggerCondition.TriggerCondition
+filled =
+  let ofSource c = case c of
+        Condition.Compares (Compares.MkCompares (Quantity.ObjectCounters _) _ _) -> True
+        Condition.Compares (Compares.MkCompares Quantity.ObjectCountersOfAnyKind _ _) -> True
+        _ -> False
+   in Grammar.embed
+        (TriggerCondition.StateIs . StateTrigger.ofSelf)
+        (\c -> case c of TriggerCondition.StateIs t | c == TriggerCondition.StateIs (StateTrigger.ofSelf (StateTrigger.condition t)) -> Just (StateTrigger.condition t); _ -> Nothing)
+        (Reference.noting (\_ s -> s {Scope.antecedent = [Target.selfSlot], Scope.plural = False}) (Grammar.admitting (const ofSource) (Condition.Syntax.bearing True)))
+
 -- | The word preferred, with the other read as well.
 opening :: String -> String -> Grammar a -> Grammar a
 opening preferred alternative g = Grammar.choice [Grammar.before preferred g, Grammar.before alternative g]
@@ -458,7 +473,8 @@ once =
           said True (left "dies" dying),
           said False (left "is put into a graveyard from the battlefield" dying),
           left "leaves the battlefield" LeavesTrigger.defaultValue,
-          own "becomes monstrous" (TriggerCondition.PermanentBecomesDesignated (PermanentBecomesDesignated.MkPermanentBecomesDesignated Designation.Monstrous Filter.IsSource)),
+          -- CR 701.37c.
+          noting (\s -> s {Scope.variable = Just (Quantity.DesignationValue Designation.Monstrous)}) $ own "becomes monstrous" (TriggerCondition.PermanentBecomesDesignated (PermanentBecomesDesignated.MkPermanentBecomesDesignated Designation.Monstrous Filter.IsSource)),
           -- CR 717.2b.
           about [Target.selfSlot] $ Grammar.embed (TriggerCondition.SelfBecomesClassLevel . ClassLevel.MkClassLevel . Integer.toNaturalSaturating) (\c -> case c of TriggerCondition.SelfBecomesClassLevel n -> Just (toInteger (ClassLevel.unwrap n)); _ -> Nothing) (Grammar.before (Reference.self <> " becomes level ") Grammar.digits),
           own "is turned face up" (TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue),
@@ -1474,7 +1490,7 @@ declared =
 -- | Counters put on a permanent (CR 122.6).
 placed :: Grammar TriggerCondition.TriggerCondition
 placed =
-  let kinds = Grammar.embed WhichCounters.OfKind (\k -> case k of WhichCounters.OfKind x -> Just x; WhichCounters.OfAnyKind -> Nothing) Cost.counterKind
+  let kinds = Grammar.embed WhichCounters.OfKind (\k -> case k of WhichCounters.OfKind x -> Just x; WhichCounters.OfAnyKind -> Nothing) CounterWord.counterKind
       several = Grammar.choice [Grammar.after kinds " counters", Grammar.exactly "counters" WhichCounters.OfAnyKind]
       holder f = CounterHolder.Permanent f Nothing
       itself :: Grammar Noun.Conjunct

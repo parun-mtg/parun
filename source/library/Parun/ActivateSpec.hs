@@ -1588,7 +1588,7 @@ activationsIn =
         A.PutCompanionIntoHand -> False
         A.RollPlanarDie -> False
         A.RepeatPass -> False
-        A.PassUntilEmpty -> False
+        A.PassAhead -> False
         A.RerollShownDie _ _ -> False
         A.Ignore _ _ -> False
         A.EndEffect {} -> False

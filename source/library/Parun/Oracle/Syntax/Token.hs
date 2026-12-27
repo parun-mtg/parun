@@ -95,7 +95,8 @@ predefined number =
 described :: Grammar [Modification] -> Oracle.Filter.Number -> Grammar Card.Card
 described quotation number =
   let colors = Grammar.choice [Grammar.exactly "colorless" [], Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound :: Color.Color]))]
-      size = Grammar.both (Grammar.after Grammar.digits "/") Grammar.digits
+      -- "X/X" (CR 107.3).
+      size = Grammar.choice [Grammar.partial (\(p, t) -> Just (Quantity.Literal p, Quantity.Literal t)) (const Nothing) (Grammar.both (Grammar.after Grammar.digits "/") Grammar.digits), Grammar.partial (\n -> Just (n, n)) (const Nothing) (Grammar.after Number.x "/X")]
       subtypes = Grammar.choice [Grammar.exactly "" [], Grammar.after (Grammar.separated (Grammar.word " ") subtype) " "]
       types = Grammar.separated (Grammar.word " ") (Grammar.spelled (fmap (\t -> (Oracle.Filter.cardType Oracle.Filter.Singular t, t)) [minBound .. maxBound]))
       noun = case number of
@@ -121,8 +122,15 @@ described quotation number =
           { Grammar.opens = Grammar.anything,
             Grammar.parse = Grammar.parse (Grammar.choice [Grammar.partial (Just . make) (const Nothing) whole, Grammar.partial (Just . makeAfter) (const Nothing) after, titled]),
             Grammar.render = \s c -> do
-              wording <- Face.token (Oracle.Keyword.keywordWord (Text.pack Reference.self)) c
-              [(pick wording, s)]
+              let face = NonEmpty.head (Card.faces c)
+                  named = Oracle.Keyword.keywordWord (Text.pack Reference.self)
+              case fmap Power.unwrap (Face.Type.power face) of
+                Just (Quantity.Literal _) -> fmap (\wording -> (pick wording, s)) (Face.token named c)
+                Just n -> do
+                  (x, after_) <- Grammar.render Number.x s n
+                  wording <- Face.tokenSized (\pt -> Monad.guard (pt == (n, n)) *> Just (x <> Text.pack "/" <> x)) named c
+                  [(pick wording, after_)]
+                Nothing -> []
           }
       -- "With flying and \"This token can't block.\"", or that in a sentence of
       -- its own.
@@ -223,9 +231,9 @@ subtype :: Grammar Subtype.Subtype
 subtype = Grammar.spelled (fmap (\s -> (Subtype.subtypeWord s, s)) [minBound .. maxBound])
 
 -- | A token of these characteristics, named for its subtypes (CR 111.4).
-created :: (Integer, Integer) -> [Color.Color] -> [Subtype.Subtype] -> [CardType.CardType] -> [Keyword.Keyword] -> Card.Card
+created :: (Quantity.Quantity, Quantity.Quantity) -> [Color.Color] -> [Subtype.Subtype] -> [CardType.CardType] -> [Keyword.Keyword] -> Card.Card
 created (p, t) colors subtypes types keywords =
   let line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.fromList types, TypeLine.subtypes = ListUtils.nubOrd subtypes}
       name = CardName.MkCardName (Text.unwords (fmap Subtype.subtypeWord subtypes <> [Text.pack "Token"]))
-      face = Face.bare name Nothing Nothing (Set.fromList colors) line (Just (Power.MkPower (Quantity.Literal p))) (Just (Toughness.MkToughness (Quantity.Literal t))) (Map.fromListWith (+) (fmap (\k -> (k, 1)) keywords))
+      face = Face.bare name Nothing Nothing (Set.fromList colors) line (Just (Power.MkPower p)) (Just (Toughness.MkToughness t)) (Map.fromListWith (+) (fmap (\k -> (k, 1)) keywords))
    in Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = face :| []}

@@ -40,6 +40,7 @@ import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Gift as Gift
+import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.Impending as Impending
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCost as KeywordCost
@@ -47,6 +48,7 @@ import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Morph as Morph
@@ -193,6 +195,8 @@ printed self keyword = case keyword of
   Keyword.Banding -> [Text.pack "Banding"]
   Keyword.BandsWithOther f -> fmap (Text.pack "Bands with other " <>) (Filter.phrase f (keywordWord self) >>= Filter.describe Filter.Plural (Filter.MkNoun (Text.pack "creature") (Just (Text.pack "creatures"))))
   Keyword.Rampage n -> [numbered "Rampage" n]
+  Keyword.CumulativeUpkeep Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Hybrid h]), Cost.Type.components = []} ->
+    [Text.pack "Cumulative upkeep " <> Cost.symbol (ManaSymbol.OfType (Hybrid.left h)) <> Text.pack " or " <> Cost.symbol (ManaSymbol.OfType (Hybrid.right h))]
   Keyword.CumulativeUpkeep c -> Cost.keyworded self (keywordWord self) (Text.pack "Cumulative upkeep") c
   Keyword.Flanking -> [Text.pack "Flanking"]
   Keyword.Phasing -> [Text.pack "Phasing"]

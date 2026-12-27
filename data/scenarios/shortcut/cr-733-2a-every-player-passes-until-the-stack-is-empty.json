@@ -68,7 +68,7 @@
     {
       "do": {
         "Take": {
-          "action": "PassUntilEmpty"
+          "action": "PassAhead"
         }
       },
       "player": "alice",
@@ -108,16 +108,6 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "player": "alice",
-      "refuse": {
-        "Take": {
-          "action": "PassUntilEmpty"
-        }
-      },
       "step": "PrecombatMain",
       "turn": 1
     }

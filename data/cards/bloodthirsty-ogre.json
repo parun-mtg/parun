@@ -68,20 +68,32 @@
                               "power": {
                                 "type": "Negate",
                                 "value": {
-                                  "type": "ObjectCounters",
+                                  "type": "AgainstSlot",
                                   "value": {
-                                    "type": "Named",
-                                    "value": "devotion"
+                                    "quantity": {
+                                      "type": "ObjectCounters",
+                                      "value": {
+                                        "type": "Named",
+                                        "value": "devotion"
+                                      }
+                                    },
+                                    "slot": "self"
                                   }
                                 }
                               },
                               "toughness": {
                                 "type": "Negate",
                                 "value": {
-                                  "type": "ObjectCounters",
+                                  "type": "AgainstSlot",
                                   "value": {
-                                    "type": "Named",
-                                    "value": "devotion"
+                                    "quantity": {
+                                      "type": "ObjectCounters",
+                                      "value": {
+                                        "type": "Named",
+                                        "value": "devotion"
+                                      }
+                                    },
+                                    "slot": "self"
                                   }
                                 }
                               }

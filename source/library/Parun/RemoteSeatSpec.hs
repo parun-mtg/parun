@@ -35,6 +35,7 @@ import qualified Parun.Engine.Setup as Setup
 import qualified Parun.GameSpec as GameSpec
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Game as Game
+import qualified Parun.Play.Offer as Offer
 import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Play.Search as Search
 import qualified Parun.Play.Wording as Wording
@@ -1181,7 +1182,7 @@ talkedTable talks script start matchup =
               _ -> Just (Link.MkAnswer (answer request))
           _ -> pure Nothing
       -- Bob's priority with more to do than pass.
-      busy request = seatOf request == S.bob && Question.Web.atPriority request && (case Question.offer (Request.question request) of R.Array (_ : _ : _) -> True; _ -> False)
+      busy request = seatOf request == S.bob && Question.Web.atPriority request && Maybe.isNothing (Offer.onlyPass (Question.offer (Request.question request)))
       -- The seats due to change hands as this one is asked, its guest's own
       -- while it is `answering`, a bot's as it searches, any other's before;
       -- a bot's whose own question it is waits for its answer.

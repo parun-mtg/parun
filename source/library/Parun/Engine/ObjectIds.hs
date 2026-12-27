@@ -72,7 +72,7 @@ action f chosen = case chosen of
   Action.PayLifeForMana _ _ -> pure chosen
   Action.RollPlanarDie -> pure chosen
   Action.RepeatPass -> pure chosen
-  Action.PassUntilEmpty -> pure chosen
+  Action.PassAhead -> pure chosen
   Action.RerollShownDie die modifier -> Action.RerollShownDie <$> f die <*> f modifier
 
 -- | Each object an answer names, in order, through `f`.

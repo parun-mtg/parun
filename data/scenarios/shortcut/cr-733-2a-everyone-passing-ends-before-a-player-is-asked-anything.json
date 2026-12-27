@@ -68,7 +68,7 @@
     {
       "do": {
         "Take": {
-          "action": "PassUntilEmpty"
+          "action": "PassAhead"
         }
       },
       "player": "alice",

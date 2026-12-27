@@ -20,6 +20,7 @@ import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Return as Return
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
@@ -191,9 +192,11 @@ facesDown who =
 returned :: Grammar Effect
 returned =
   let object = Reference.inSlot (Grammar.choice [Reference.source, Reference.pronoun "it", Reference.targetPermanent Oracle.Filter.Singular])
+      -- What the source became as it left (CR 400.7), which its name then means.
+      fallen = Grammar.admitting (\s _ -> Scope.departed s == Just Target.selfSlot) (Grammar.exactly Reference.self (ObjectRef.InSlot Target.becameSlot))
    in Reference.noting owned . Reference.forgetting $
         Grammar.choice
-          [ intoOwners (Grammar.before "shuffle " (Grammar.after (Grammar.choice [object, Reference.inSlot (Reference.targetCard PlayerRelation.AnyPlayer Oracle.Filter.Singular)]) " into its owner's library")),
+          [ intoOwners (Grammar.before "shuffle " (Grammar.after (Grammar.choice [Reference.preferring fallen object, Reference.inSlot (Reference.targetCard PlayerRelation.AnyPlayer Oracle.Filter.Singular)]) " into its owner's library")),
             beneath (Grammar.both (Grammar.before "put " (Grammar.after object " into its owner's library ")) nth)
           ]
 

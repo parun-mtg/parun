@@ -7,11 +7,14 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ShortcutPoint as ShortcutPoint
 import qualified Parun.Types.ShortcutStep as ShortcutStep
+import qualified Parun.Types.StepBegan as StepBegan
 
 -- | CR 733.2b: a proposed shortcut as each other player is shown it.
 data ShortcutProposal = MkShortcutProposal
   { proposer :: PlayerId.PlayerId,
     steps :: NonEmpty.NonEmpty ShortcutStep.ShortcutStep,
+    -- | The step it ends in, if a later one, and whose turn.
+    upTo :: Maybe StepBegan.StepBegan,
     times :: Natural.Natural,
     -- | Who has shortened it already, and to where.
     stopped :: Maybe (PlayerId.PlayerId, ShortcutPoint.ShortcutPoint)

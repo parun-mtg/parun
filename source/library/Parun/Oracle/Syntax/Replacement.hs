@@ -17,6 +17,7 @@ import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
+import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
 import qualified Parun.Oracle.Syntax.Damage as Damage
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
@@ -507,11 +508,11 @@ counting timed =
       on = Grammar.choice [Damage.objects Noun.Permanent Oracle.Filter.Singular, Grammar.exactly Reference.self Filter.IsSource]
       -- The kind of counter, or none for any, and the same again.
       kinded :: (Maybe (CounterKind.CounterKind Keyword.Keyword) -> Grammar a) -> Grammar (Maybe (CounterKind.CounterKind Keyword.Keyword), a)
-      kinded after = Grammar.choice (Grammar.partial (Just . (,) Nothing) (\(k, a) -> maybe (Just a) (const Nothing) k) (Grammar.before "counters" (after Nothing)) : fmap (\k -> Grammar.partial (Just . (,) (Just k)) (\(j, a) -> Monad.guard (j == Just k) *> Just a) (Grammar.before (Text.unpack (Cost.counterWord k) <> " counters") (after (Just k)))) Cost.counterKinds)
+      kinded after = Grammar.choice (Grammar.partial (Just . (,) Nothing) (\(k, a) -> maybe (Just a) (const Nothing) k) (Grammar.before "counters" (after Nothing)) : fmap (\k -> Grammar.partial (Just . (,) (Just k)) (\(j, a) -> Monad.guard (j == Just k) *> Just a) (Grammar.before (Text.unpack (CounterWord.counterWord k) <> " counters") (after (Just k)))) CounterWord.counterKinds)
       its = Grammar.choice (Grammar.word "it" : fmap (Scope.rarely . Grammar.word) ["that creature", "that permanent", "that artifact"])
       many kind = case kind of
         Nothing -> [(Scaling.AddMore (Quantity.Literal 1), "that many plus one of each of those kinds of counters"), (Scaling.Multiply 2, "twice that many of each of those kinds of counters"), (Scaling.Multiply 2, "twice that many of those counters")]
-        Just k -> let word = Text.unpack (Cost.counterWord k) <> " counters" in [(Scaling.AddMore (Quantity.Literal 1), "that many plus one " <> word), (Scaling.Multiply 2, "twice that many " <> word)]
+        Just k -> let word = Text.unpack (CounterWord.counterWord k) <> " counters" in [(Scaling.AddMore (Quantity.Literal 1), "that many plus one " <> word), (Scaling.Multiply 2, "twice that many " <> word)]
       ending g = Grammar.partial (\(a, ()) -> Just a) (\a -> Just (a, ())) (Grammar.both g its)
       event opened verb kind = Grammar.partial (\((f, gate), scaling) -> Just (gate, (f, scaling))) (\(gate, (f, scaling)) -> Just ((f, gate), scaling)) (Grammar.both (Grammar.before opened (Grammar.both on timed)) (Grammar.before ", " (Grammar.after (ending (Grammar.choice (fmap (\(x, words_) -> Grammar.exactly (verb words_) x) (many kind)))) " instead")))
       forms =
