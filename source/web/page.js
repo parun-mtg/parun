@@ -13,7 +13,7 @@ if (location.search) engineUrl.searchParams.set("query", location.search);
 // its game's stage as its query (Parun.Browser.linkHost).
 const offered = location.hash.slice(1);
 if (offered) engineUrl.searchParams.set("offer", offered);
-// The auto-pass level last chosen (Parun.Web.Question.Level) starts the game.
+// The auto-pass level last chosen (Parun.Web.Stops) starts the game.
 const level = localStorage.getItem("parun-level");
 if (level !== null) engineUrl.searchParams.set("level", level);
 // Your name last chosen (Parun.Browser.keepName) names your seat.

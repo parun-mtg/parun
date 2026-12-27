@@ -32,6 +32,7 @@ import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Screen as Screen
 import qualified Parun.Web.Seat as Seat
+import qualified Parun.Web.Stops as Stops
 
 -- | The game as seat `seat`, over `channel`, data channel `link`, to the
 -- host of this `build`, each seat called as `called` names the match-up's: each request
@@ -45,7 +46,7 @@ import qualified Parun.Web.Seat as Seat
 -- how it came out. Once the channel closes, `rejoin` connects it anew, and
 -- the game goes on as the host asks again; it stops where `rejoin` does not
 -- connect.
-play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Web.Question.Level -> Text.Text -> Link.Channel IO -> Int -> IO Bool -> ([Link.Place] -> Naming.Naming) -> PlayerId.PlayerId -> Ending.Seen -> IORef.IORef [Link.Place] -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
+play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Stops.Stops -> Text.Text -> Link.Channel IO -> Int -> IO Bool -> ([Link.Place] -> Naming.Naming) -> PlayerId.PlayerId -> Ending.Seen -> IORef.IORef [Link.Place] -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
 play page lookUp levelRef build channel link rejoin called seat seen placesRef leave = do
   naming <- called <$> IORef.readIORef placesRef
   seatRef <- IORef.newIORef . Seat.newSeat naming (Just seat) seen =<< IORef.readIORef levelRef

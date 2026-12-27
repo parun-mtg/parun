@@ -34,6 +34,7 @@ import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Printed as Printed
 import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Side as Side
+import qualified Parun.Web.Stops as Stops
 
 -- | What the page keeps between request lines: the seat the screen last
 -- showed, the seats one person plays, whether another plays here, the
@@ -51,8 +52,8 @@ data Seat = MkSeat
     -- source question auto last answered for it, whose source's mana auto
     -- then chooses (Web.Question.paying).
     paying :: Map.Map PlayerId.PlayerId Request.Request,
-    -- | How much the page answers for every seat it plays (Web.Question.Level).
-    level :: Web.Question.Level,
+    -- | How much the page answers for every seat it plays (Parun.Web.Stops).
+    level :: Stops.Stops,
     -- | How far each seat asked to pass (Web.Question.MkSkip).
     skipping :: Map.Map PlayerId.PlayerId Web.Question.Until,
     -- | The seats that conceded (Web.Question.MkConcede).
@@ -88,7 +89,7 @@ data Seat = MkSeat
 -- rejoining guest's game before its page reloaded (Link.MkStart), hosted
 -- elsewhere, calling
 -- the seats as `called` names them.
-newSeat :: Naming.Naming -> Maybe PlayerId.PlayerId -> Ending.Seen -> Web.Question.Level -> Seat
+newSeat :: Naming.Naming -> Maybe PlayerId.PlayerId -> Ending.Seen -> Stops.Stops -> Seat
 newSeat called seat seen initial = MkSeat seat (foldMap Set.singleton seat) False Map.empty initial Map.empty Set.empty Nothing seen (foldMap (\one -> Map.singleton one (Seq.length (Ending.loggedFor seat seen))) seat) Map.empty Map.empty Web.Clock.none Nothing called False
 
 -- | The entries a seat has read so far, oldest first.

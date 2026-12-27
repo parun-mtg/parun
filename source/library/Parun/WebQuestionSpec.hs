@@ -203,6 +203,7 @@ import qualified Parun.Web.Printed as Printed
 import qualified Parun.Web.Question as Question.Web
 import qualified Parun.Web.Replay as Replay
 import qualified Parun.Web.Side as Side
+import qualified Parun.Web.Stops as Stops
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "WebQuestion" $ do
@@ -216,7 +217,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf (Text.pack "<button class=\"primary\" type=\"button\" data-pending=\"Passing\x2026\">Pass</button>") page) "pass"
     Spec.assertEqWith s "tap" (fmap (\event -> Question.Web.step Wording.unnamed request Set.empty event Text.empty) (tap "Play Mountain")) (Just (Question.Web.MkReplied (R.Number 1)))
     Spec.assertEqWith s "skip" (fmap (\event -> Question.Web.step Wording.unnamed request Set.empty event Text.empty) (tap "End turn")) (Just (Question.Web.MkReplied (R.Number 0)))
-    Spec.assertEqWith s "not automatic" (Question.Web.automatic Question.Web.MkStandard request) Nothing
+    Spec.assertEqWith s "not automatic" (Question.Web.automatic Stops.standard request) Nothing
     Spec.assertBool s (Text.isInfixOf (Text.pack "<button class=\"turn\" type=\"button\" aria-keyshortcuts=\"E\" data-pending=\"Passing\x2026\">End turn</button>") page) "E ends the turn, a button in the turn's colour"
     Spec.assertBool s (Text.isInfixOf (Text.pack "<h3 class=\"subhead\">Gone once you pass or end the turn</h3><div class=\"actions\"><button type=\"button\" data-pending=\"Playing\x2026\">Play Mountain</button>") page) "the land play lapses, under its heading, and keeps its name's case"
     -- The hand's Mountain is lit, since the seat may play it, and tapping it reads it.
@@ -889,8 +890,8 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "CR 724.6 but passes where the seat decides for another" (stepped request {Request.question = (Request.question request) {Question.for = Just S.bob}}) (Just (Question.Web.MkReplied (R.Number 0)))
     Spec.assertEqWith s "CR 730.1a in a subgame too" (stepped request {Request.depth = 1}) (Just Question.Web.MkConceded)
     Spec.assertEqWith s "and while the engine moves on, the board only watched" (conceding watched) (Just Question.Web.MkConcede)
-    Spec.assertEqWith s "the level is chosen in the turn bar" (level asked) (Just (Question.Web.MkLevel Question.Web.MkAutoPass))
-    Spec.assertEqWith s "and while watching" (level watched) (Just (Question.Web.MkLevel Question.Web.MkAutoPass))
+    Spec.assertEqWith s "the level is chosen in the turn bar" (level asked) (Just (Question.Web.MkLevel Stops.auto))
+    Spec.assertEqWith s "and while watching" (level watched) (Just (Question.Web.MkLevel Stops.auto))
     Spec.assertBool s (maybe False (Text.isInfixOf (Text.pack "aria-pressed=\"false\">Auto</button>") . Html.toText) (bar watched)) "not disabled while watching"
     Spec.assertBool s (maybe False (\p -> not (Foldable.any (\x -> Text.isInfixOf x (Html.content p)) [Text.pack "Auto-pass", Text.pack "Concede"])) prompt) "the prompt carries neither"
 
@@ -1700,10 +1701,10 @@ spec s registry = Spec.describe s "WebQuestion" $ do
 
   Spec.it s "a priority offering only a pass, the hotseat's concession, and play or draw are answered unasked" $ do
     let gs = Setup.emptyGame S.bothPlayers
-    Spec.assertEqWith s "pass" (Question.Web.automatic Question.Web.MkStandard (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass]))) (Just (R.Number 0))
-    Spec.assertEqWith s "concede" (Question.Web.automatic Question.Web.MkStandard (bare (Text.pack "Concede") R.Null)) (Just (R.Text (Text.pack "Continues")))
-    Spec.assertEqWith s "play first" (Question.Web.automatic Question.Web.MkStandard (bare (Text.pack "PlayOrDraw") (R.Array [R.Text (Text.pack "Play"), R.Text (Text.pack "Draw")]))) (Just (R.Text (Text.pack "Play")))
-    Spec.assertEqWith s "CR 103.1 among three seats, its own seat first" (Question.Web.automatic Question.Web.MkStandard (bare (Text.pack "ChooseStarter") starters)) (Just (R.Text (Text.pack "0")))
+    Spec.assertEqWith s "pass" (Question.Web.automatic Stops.standard (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass]))) (Just (R.Number 0))
+    Spec.assertEqWith s "concede" (Question.Web.automatic Stops.standard (bare (Text.pack "Concede") R.Null)) (Just (R.Text (Text.pack "Continues")))
+    Spec.assertEqWith s "play first" (Question.Web.automatic Stops.standard (bare (Text.pack "PlayOrDraw") (R.Array [R.Text (Text.pack "Play"), R.Text (Text.pack "Draw")]))) (Just (R.Text (Text.pack "Play")))
+    Spec.assertEqWith s "CR 103.1 among three seats, its own seat first" (Question.Web.automatic Stops.standard (bare (Text.pack "ChooseStarter") starters)) (Just (R.Text (Text.pack "0")))
 
   Spec.it s "CR 509 standard stops at the declare blockers step to show a block on the seat's side" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -1720,11 +1721,11 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         blocked = Map.singleton attacker (Set.singleton blocker)
         priority seat gs = requestFor gs (Prompt.ChooseAction (Decider.MkDecider seat) seat [Action.Pass])
         blocking = fought (Phase.Combat CombatStep.DeclareBlockers) blocked
-    Spec.assertEqWith s "the attacker sees its block" (Question.Web.automatic Question.Web.MkStandard (priority S.alice blocking)) Nothing
-    Spec.assertEqWith s "the blocker's controller sees it too" (Question.Web.automatic Question.Web.MkStandard (priority S.bob blocking)) Nothing
-    Spec.assertEqWith s "no block passes" (Question.Web.automatic Question.Web.MkStandard (priority S.alice (fought (Phase.Combat CombatStep.DeclareBlockers) Map.empty))) (Just (R.Number 0))
-    Spec.assertEqWith s "nor any other step" (Question.Web.automatic Question.Web.MkStandard (priority S.alice (fought (Phase.Combat CombatStep.CombatDamage) blocked))) (Just (R.Number 0))
-    Spec.assertEqWith s "auto passes it" (Question.Web.automatic Question.Web.MkAutoPass (priority S.alice blocking)) (Just (R.Number 0))
+    Spec.assertEqWith s "the attacker sees its block" (Question.Web.automatic Stops.standard (priority S.alice blocking)) Nothing
+    Spec.assertEqWith s "the blocker's controller sees it too" (Question.Web.automatic Stops.standard (priority S.bob blocking)) Nothing
+    Spec.assertEqWith s "no block passes" (Question.Web.automatic Stops.standard (priority S.alice (fought (Phase.Combat CombatStep.DeclareBlockers) Map.empty))) (Just (R.Number 0))
+    Spec.assertEqWith s "nor any other step" (Question.Web.automatic Stops.standard (priority S.alice (fought (Phase.Combat CombatStep.CombatDamage) blocked))) (Just (R.Number 0))
+    Spec.assertEqWith s "auto passes it" (Question.Web.automatic Stops.auto (priority S.alice blocking)) (Just (R.Number 0))
 
   Spec.it s "CR 508.2 / 509.2 auto stops once attackers or blockers are declared in a combat the seat is in, when it can act" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -1755,7 +1756,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         atBob = at (AttackTarget.OfPlayer S.bob)
         blocked = Map.singleton attacker (Set.singleton blocker)
         request decider seat gs = requestFor gs (Prompt.ChooseAction (Decider.MkDecider decider) seat (Engine.Action.legalActions seat gs))
-        auto seat = Question.Web.automatic Question.Web.MkAutoPass . request seat seat
+        auto seat = Question.Web.automatic Stops.auto . request seat seat
         -- A pass the seat could do something besides.
         passed seat gs = (Offer.onlyPass (Question.offer (Request.question (request seat seat gs))), auto seat gs)
         passes = (Nothing, Just (R.Number 0))
@@ -1766,11 +1767,11 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "whose planeswalker is" (passed S.bob (fought CombatStep.DeclareAttackers (at (AttackTarget.OfPlaneswalker walker)) Map.empty)) asks
     Spec.assertEqWith s "CR 310.9b or who protects the battle that is" (passed S.bob (fought CombatStep.DeclareAttackers (at (AttackTarget.OfBattle battle)) Map.empty)) asks
     Spec.assertEqWith s "the blocking player, another attacked" (passed S.bob (fought CombatStep.DeclareBlockers (at (AttackTarget.OfPlayer S.carol)) blocked)) asks
-    Spec.assertEqWith s "CR 724.1 the seat choosing for the player attacked" (Question.Web.automatic Question.Web.MkAutoPass (request S.carol S.bob (fought CombatStep.DeclareAttackers atBob Map.empty) {GameState.control = S.turnControl S.carol S.bob})) Nothing
+    Spec.assertEqWith s "CR 724.1 the seat choosing for the player attacked" (Question.Web.automatic Stops.auto (request S.carol S.bob (fought CombatStep.DeclareAttackers atBob Map.empty) {GameState.control = S.turnControl S.carol S.bob})) Nothing
     Spec.assertEqWith s "combat damage passes" (passed S.alice (fought CombatStep.CombatDamage atBob Map.empty)) passes
     Spec.assertEqWith s "no attackers passes" (passed S.alice (fought CombatStep.DeclareAttackers Map.empty Map.empty)) passes
     Spec.assertEqWith s "a seat out of the combat passes" (passed S.carol (fought CombatStep.DeclareAttackers atBob Map.empty)) passes
-    Spec.assertEqWith s "a lone pass passes" (Question.Web.automatic Question.Web.MkAutoPass (requestFor (fought CombatStep.DeclareBlockers atBob Map.empty) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass]))) (Just (R.Number 0))
+    Spec.assertEqWith s "a lone pass passes" (Question.Web.automatic Stops.auto (requestFor (fought CombatStep.DeclareBlockers atBob Map.empty) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass]))) (Just (R.Number 0))
 
   Spec.it s "CR 115.1 standard stops at something on the stack aimed at the seat, and auto passes it" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -1799,7 +1800,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         atTop gs = (== top gs) . Recipient.objectOf
         lonePass decider pid gs = requestFor gs (Prompt.ChooseAction (Decider.MkDecider decider) pid [Action.Pass])
         asked level gs = Question.Web.automatic level (lonePass S.alice S.alice gs)
-        standard = asked Question.Web.MkStandard
+        standard = asked Stops.standard
         passed = Just (R.Number 0)
         aimedTargets gs = fmap ObjectView.targets (foldMap PlayerView.Type.stack (Request.view (lonePass S.alice S.alice gs)))
         atAlice = casting S.bob bolt (atPlayer S.alice) board
@@ -1811,13 +1812,52 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "a Counterspell at her spell" (standard (casting S.bob counterspell (atTop atBob) atBob)) Nothing
     Spec.assertEqWith s "an ability at her" (standard (S.runPure (aiming (atPlayer S.alice)) board (Activate.activateAbility S.bob pinger ping))) Nothing
     Spec.assertEqWith s "a Bolt at her under her own spell" (standard (casting S.alice growth (atObject hers) atAlice)) Nothing
-    Spec.assertEqWith s "CR 724.1 a Bolt at bob, whose choices carol makes" (Question.Web.automatic Question.Web.MkStandard (lonePass S.carol S.bob atBob {GameState.control = S.turnControl S.carol S.bob})) Nothing
-    Spec.assertEqWith s "auto passes a Bolt at her" (asked Question.Web.MkAutoPass atAlice) passed
+    Spec.assertEqWith s "CR 724.1 a Bolt at bob, whose choices carol makes" (Question.Web.automatic Stops.standard (lonePass S.carol S.bob atBob {GameState.control = S.turnControl S.carol S.bob})) Nothing
+    Spec.assertEqWith s "auto passes a Bolt at her" (asked Stops.auto atAlice) passed
     Spec.assertEqWith s "her own spell at bob passes" (standard atBob) passed
     Spec.assertEqWith s "her own spell at her creature passes" (standard (casting S.alice growth (atObject hers) board)) passed
     Spec.assertEqWith s "bob's spell at his own creature passes" (standard (casting S.bob growth (atObject his) board)) passed
     Spec.assertEqWith s "bob's Counterspell at his own spell passes" (standard (casting S.bob counterspell (atTop hisSpell) hisSpell)) passed
     Spec.assertEqWith s "an empty stack passes" (standard board) passed
+
+  Spec.it s "CR 509.2 standard stops for a block on the seat's side with a spell not aimed at the seat on the stack" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    growth <- S.printingOf s registry "Giant Growth"
+    forest <- S.printingOf s registry "Forest"
+    let (attacker, b1) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
+        (blocker, b2) = S.addPermanent bears S.bob b1
+        board = S.landsFor forest S.bob 1 (S.landsFor forest S.alice 1 b2)
+        fought blocks = board {GameState.turn = (GameState.turn board) {TurnRegisters.phase = Phase.Combat CombatStep.DeclareBlockers, TurnRegisters.combat = (TurnRegisters.combat (GameState.turn board)) {Combat.attackers = Map.singleton attacker (AttackTarget.OfPlayer S.bob), Combat.blockers = blocks}}}
+        blocked = fought (Map.singleton attacker (Set.singleton blocker))
+        choosing target p = case p of
+          Prompt.ChooseTargets _ _ _ offer -> fmap (Set.filter ((== Just target) . Recipient.objectOf) . snd) offer
+          _ -> S.identityAnswer p
+        casting pid target gs = let (card, held) = S.addHandCard growth pid gs in S.runPure (choosing target) held (S.cast pid card)
+        standard gs = Question.Web.automatic Stops.standard (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass]))
+    Spec.assertEqWith s "her own spell" (standard (casting S.alice attacker blocked)) Nothing
+    Spec.assertEqWith s "bob's at his blocker" (standard (casting S.bob blocker blocked)) Nothing
+    Spec.assertEqWith s "the same with no block" (standard (casting S.bob blocker (fought Map.empty))) (Just (R.Number 0))
+
+  Spec.it s "CR 724.1 auto stops in the main phase of a turn the seat controls" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    let (land, gs0) = S.addObjectIn Zone.Hand mountain S.bob (Setup.emptyGame S.bothPlayers)
+        gs = gs0 {GameState.turn = (GameState.turn gs0) {TurnRegisters.activePlayer = S.bob, TurnRegisters.phase = Phase.PrecombatMain}}
+        auto decider = Question.Web.automatic Stops.auto (requestFor gs {GameState.control = if decider == S.bob then Map.empty else S.turnControl decider S.bob} (Prompt.ChooseAction (Decider.MkDecider decider) S.bob [Action.Pass, Action.Play land Nothing]))
+    Spec.assertEqWith s "alice, for bob" (auto S.alice) Nothing
+    Spec.assertEqWith s "bob himself" (auto S.bob) Nothing
+    Spec.assertEqWith s "but not alice's own priority there" (Question.Web.automatic Stops.auto (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass, Action.Play land Nothing]))) (Just (R.Number 0))
+
+  Spec.it s "the turn bar's menu presses the preset chosen, and says Custom, none pressed, for any other stops" $ do
+    let page setting = Question.Web.view Wording.unnamed (requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) Question.Web.blank {Question.Web.level = setting}
+        buttons setting = do
+          Html.MkElement node <- Html.elements (Text.pack "button") (page setting)
+          value <- Maybe.maybeToList (Html.propertyOf (Text.pack "data-level") node)
+          pure (Text.unpack value, fmap Text.unpack (Html.propertyOf (Text.pack "aria-pressed") node))
+        labels setting = fmap (Text.unpack . Html.content) (Html.elements (Text.pack "summary") (page setting))
+    Spec.assertEqWith s "standard" (buttons Stops.standard) [("full", Just "false"), ("standard", Just "true"), ("auto", Just "false")]
+    Spec.assertEqWith s "custom" (buttons Stops.standard {Stops.paysMana = True}) [("full", Just "false"), ("standard", Just "false"), ("auto", Just "false")]
+    Spec.assertBool s (Foldable.elem "Stops: Standard" (labels Stops.standard)) "named"
+    Spec.assertBool s (Foldable.elem "Stops: Custom" (labels Stops.standard {Stops.paysMana = True})) "custom named"
 
   Spec.it s "CR 302.6 a tile says summoning sick where it can matter: its controller's turn, or a {T} ability" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -1885,9 +1925,9 @@ spec s registry = Spec.describe s "WebQuestion" $ do
 
   Spec.it s "CR 103.1 full control asks who of three seats takes the first turn, each seat a button" $ do
     let asked = bare (Text.pack "ChooseStarter") starters
-        page = Question.Web.view Wording.unnamed asked Question.Web.blank {Question.Web.level = Question.Web.MkFull}
+        page = Question.Web.view Wording.unnamed asked Question.Web.blank {Question.Web.level = Stops.full}
         tapped label = Html.labelled (Text.pack "button") (Text.pack label) page >>= \path -> Html.handler (Text.pack "click") path page
-    Spec.assertEqWith s "asked" (Question.Web.automatic Question.Web.MkFull asked) Nothing
+    Spec.assertEqWith s "asked" (Question.Web.automatic Stops.full asked) Nothing
     Spec.assertBool s (not (Question.Web.answersTyped Wording.unnamed asked)) "a form of its own"
     Spec.assertEqWith s "you" (tapped "You") (Just (Question.Web.MkAnswer (R.Text (Text.pack "0"))))
     Spec.assertEqWith s "another seat" (tapped "Player 3") (Just (Question.Web.MkAnswer (R.Text (Text.pack "2"))))
@@ -1898,13 +1938,13 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         at phase = gs0 {GameState.turn = (GameState.turn gs0) {TurnRegisters.phase = phase}}
         offering phase = requestFor (at phase) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass, Action.Play land Nothing])
         lonePass = requestFor gs0 (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
-    Spec.assertEqWith s "full: a lone pass" (Question.Web.automatic Question.Web.MkFull lonePass) Nothing
-    Spec.assertEqWith s "full: play first" (Question.Web.automatic Question.Web.MkFull (bare (Text.pack "PlayOrDraw") (R.Array [R.Text (Text.pack "Play"), R.Text (Text.pack "Draw")]))) Nothing
-    Spec.assertEqWith s "auto: upkeep" (Question.Web.automatic Question.Web.MkAutoPass (offering (Phase.Beginning BeginningStep.Upkeep))) (Just (R.Number 0))
-    Spec.assertEqWith s "auto: main phase" (Question.Web.automatic Question.Web.MkAutoPass (offering Phase.PrecombatMain)) Nothing
-    Spec.assertEqWith s "standard: upkeep" (Question.Web.automatic Question.Web.MkStandard (offering (Phase.Beginning BeginningStep.Upkeep))) Nothing
+    Spec.assertEqWith s "full: a lone pass" (Question.Web.automatic Stops.full lonePass) Nothing
+    Spec.assertEqWith s "full: play first" (Question.Web.automatic Stops.full (bare (Text.pack "PlayOrDraw") (R.Array [R.Text (Text.pack "Play"), R.Text (Text.pack "Draw")]))) Nothing
+    Spec.assertEqWith s "auto: upkeep" (Question.Web.automatic Stops.auto (offering (Phase.Beginning BeginningStep.Upkeep))) (Just (R.Number 0))
+    Spec.assertEqWith s "auto: main phase" (Question.Web.automatic Stops.auto (offering Phase.PrecombatMain)) Nothing
+    Spec.assertEqWith s "standard: upkeep" (Question.Web.automatic Stops.standard (offering (Phase.Beginning BeginningStep.Upkeep))) Nothing
     Spec.assertEqWith s "a covered cost is paid" (Question.Web.paying Nothing (bare (Text.pack "ChooseExtraManaSource") R.Null)) (Just R.Null)
-    Spec.assertEqWith s "named" (Question.Web.levelNamed "auto") (Just Question.Web.MkAutoPass)
+    Spec.assertEqWith s "named" (Stops.readStored (Text.pack "auto")) (Just Stops.auto)
 
   Spec.it s "CR 733.2b the seat passes until the step, turn or stack it asked for, and is asked anything else" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -2378,8 +2418,8 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         one = R.Text (Text.pack "$1")
         two = R.Text (Text.pack "$2")
         request = asking (Text.pack "AssignCombatDamage") (offer [one, two])
-    Spec.assertEqWith s "lone" (Question.Web.automatic Question.Web.MkStandard (asking (Text.pack "AssignCombatDamage") (offer [one]))) (Just (R.Array [R.Array [one, R.Number 3]]))
-    Spec.assertEqWith s "several" (Question.Web.automatic Question.Web.MkStandard request) Nothing
+    Spec.assertEqWith s "lone" (Question.Web.automatic Stops.standard (asking (Text.pack "AssignCombatDamage") (offer [one]))) (Just (R.Array [R.Array [one, R.Number 3]]))
+    Spec.assertEqWith s "several" (Question.Web.automatic Stops.standard request) Nothing
     Spec.assertEqWith s "adds up" (Question.Web.step Wording.unnamed request (picking request [Question.Web.MkToggle 0 1, Question.Web.MkToggle 1 2]) Question.Web.MkSubmit Text.empty) (Question.Web.MkReplied (R.Array [R.Array [one, R.Number 1], R.Array [two, R.Number 2]]))
     Spec.assertBool s (case Question.Web.step Wording.unnamed request (picking request [Question.Web.MkToggle 0 1, Question.Web.MkToggle 1 1]) Question.Web.MkSubmit Text.empty of Question.Web.MkRefused _ -> True; _ -> False) "short"
     Spec.assertEqWith s "a pick replaces the row's last" (picking request [Question.Web.MkToggle 0 1, Question.Web.MkToggle 0 3]) (Set.singleton (0, 3))
@@ -2546,7 +2586,7 @@ autoHotseat question = do
     Just request -> do
       let kind = Question.kind (Request.question request)
           auto = Question.Web.paying tapped request
-          reply = Monad.mplus (Question.Web.automatic Question.Web.MkAutoPass request) auto
+          reply = Monad.mplus (Question.Web.automatic Stops.auto request) auto
       State.put $ case (auto, Text.unpack kind) of
         (Nothing, _) -> (Nothing, asked)
         (_, "ChooseManaSource") -> (Just request, asked)
@@ -3455,7 +3495,7 @@ playedThrough dataRoot s registry name at kind taps = do
           (Just request, labels : rest) | Question.kind (Request.question request) == Text.pack kind -> do
             IORef.writeIORef pending rest
             IORef.modifyIORef' answered' (|> request)
-            Monad.unless (Maybe.isNothing (Question.Web.automatic Question.Web.MkStandard request)) $ Spec.assertFailure s "answered unasked"
+            Monad.unless (Maybe.isNothing (Question.Web.automatic Stops.standard request)) $ Spec.assertFailure s "answered unasked"
             reply <- either (Spec.assertFailure s . Text.unpack) pure (tapping request labels)
             either (Spec.assertFailure s . Text.unpack) pure (Protocol.decodeAnswer prompt reply >>= Protocol.onOffer (Question.offer (Request.question request)) prompt)
           (_, []) -> do
