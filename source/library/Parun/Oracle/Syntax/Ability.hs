@@ -248,7 +248,7 @@ unqualified =
       own (\a -> case a of Static x -> Just x; _ -> Nothing) Static Effect.statics,
       own (\a -> case a of Static x -> Just x; _ -> Nothing) Static (Static.heading Effect.statics),
       Grammar.embed Static (\a -> case a of Static x -> Just x; _ -> Nothing) (Static.headed (Quotation.triggered Effect.modal)),
-      own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering Static.entering,
+      own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering (Static.entering Effect.quotation),
       own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Replacement.replacing Effect.instructing),
       own (\a -> case a of Defining p t -> Just (p, t); _ -> Nothing) (uncurry Defining) Static.characteristic,
       own (\a -> case a of Rule r -> Just r; _ -> Nothing) Rule (Grammar.choice [Static.governing, Replacement.unpreventable]),

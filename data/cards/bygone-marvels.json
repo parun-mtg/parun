@@ -181,8 +181,10 @@
                             "value": 2
                           },
                           "ref": {
-                            "type": "InSlot",
-                            "value": "self"
+                            "type": "EachOnStack",
+                            "value": {
+                              "type": "IsSource"
+                            }
                           },
                           "targets": {
                             "type": "ChosenByController"

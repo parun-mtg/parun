@@ -23,28 +23,20 @@
                   {
                     "effects": [
                       {
-                        "type": "ChoosePermanents",
-                        "value": {
-                          "permanents": {
-                            "filter": {
-                              "type": "IsExiledWithSource",
-                              "value": {
-                                "type": "OwnAbilities"
-                              }
-                            },
-                            "zone": "Exile"
-                          },
-                          "slot": "chosen"
-                        }
-                      },
-                      {
                         "type": "CreateCopy",
                         "value": {
                           "original": {
                             "type": "OfObject",
                             "value": {
-                              "type": "InSlot",
-                              "value": "chosen"
+                              "type": "OneChosenAmong",
+                              "value": {
+                                "type": "EachCardInExiledPile",
+                                "value": {
+                                  "pile": {
+                                    "type": "OwnAbilities"
+                                  }
+                                }
+                              }
                             }
                           },
                           "slot": "token"

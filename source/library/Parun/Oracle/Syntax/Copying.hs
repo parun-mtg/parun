@@ -1,0 +1,471 @@
+{-# LANGUAGE Safe #-}
+
+-- Copies (CR 707): what is copied, and what the copy is instead.
+module Parun.Oracle.Syntax.Copying where
+
+import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
+import qualified Data.List as List
+import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
+import qualified Data.Text as Text
+import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Syntax.Becoming as Becoming
+import qualified Parun.Oracle.Syntax.Cost as Cost
+import qualified Parun.Oracle.Syntax.Count as Count
+import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Mood as Mood
+import qualified Parun.Oracle.Syntax.Move as Move
+import qualified Parun.Oracle.Syntax.Noun as Noun
+import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Time as Time
+import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.ActivationCriteria as ActivationCriteria
+import qualified Parun.Types.AsCopy as AsCopy
+import qualified Parun.Types.BecomeCopy as BecomeCopy
+import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.ChangeMode as ChangeMode
+import qualified Parun.Types.ColorScope as ColorScope
+import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.CopyClause as CopyClause
+import qualified Parun.Types.CopyDomain as CopyDomain
+import qualified Parun.Types.CopyException as CopyException
+import qualified Parun.Types.CopyOriginal as CopyOriginal
+import qualified Parun.Types.CopyPowerToughness as CopyPowerToughness
+import qualified Parun.Types.CopyRecipient as CopyRecipient
+import qualified Parun.Types.CopyStackObject as CopyStackObject
+import qualified Parun.Types.CopyTargets as CopyTargets
+import qualified Parun.Types.CreateCopy as CreateCopy
+import qualified Parun.Types.Duration as Duration
+import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
+import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryAttack as EntryAttack
+import qualified Parun.Types.EntryRiders as EntryRiders
+import qualified Parun.Types.ExiledPile as ExiledPile
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerScope as PlayerScope
+import qualified Parun.Types.Pool as Pool
+import qualified Parun.Types.ProhibitedCost as ProhibitedCost
+import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
+import qualified Parun.Types.SetPowerToughness as SetPowerToughness
+import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Supertype as Supertype
+import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.Zone as Zone
+import qualified Parun.Types.ZoneScope as ZoneScope
+
+type Ability = GrantedAbility.GrantedAbility Card.Card
+
+type Effect = Effect.Effect Card.Card Ability
+
+type Exception = CopyException.CopyException Quantity.Quantity Ability
+
+type Grammar = Grammar.Grammar Scope.Scope
+
+type Modification = Modification.Modification Ability
+
+-- | What the exceptions call the copy, with the verbs said of it.
+data Voice = MkVoice
+  { is :: String,
+    has :: String,
+    -- | "Isn't", in each way it is put.
+    isNot :: [String],
+    loses :: String,
+    -- | None for a copy whose name no words say so.
+    name :: Maybe String,
+    number :: Oracle.Filter.Number
+  }
+
+-- | "It", "his", "they": a copy by a pronoun.
+pronouns :: [Voice]
+pronouns =
+  let one whose = MkVoice {is = "it's ", has = "it has ", isNot = ["it isn't ", "it's not "], loses = "it loses ", name = Just (whose <> " name is "), number = Oracle.Filter.Singular}
+   in one "its"
+        : MkVoice {is = "they're ", has = "they have ", isNot = ["they aren't ", "they're not "], loses = "they lose ", name = Nothing, number = Oracle.Filter.Plural}
+        : fmap one ["his", "her"]
+
+-- | A copy by a noun: "the token".
+nouns :: String -> String -> [Voice]
+nouns one many =
+  [ MkVoice {is = one <> " is ", has = one <> " has ", isNot = [one <> " isn't "], loses = one <> " loses ", name = Nothing, number = Oracle.Filter.Singular},
+    MkVoice {is = many <> " are ", has = many <> " have ", isNot = [many <> " aren't "], loses = many <> " lose ", name = Nothing, number = Oracle.Filter.Plural}
+  ]
+
+-- | A verb whose subject was said already: "it isn't legendary and is a Mutant".
+unsaid :: Oracle.Filter.Number -> Voice
+unsaid n = case n of
+  Oracle.Filter.Singular -> MkVoice {is = "is ", has = "has ", isNot = ["isn't "], loses = "loses ", name = Nothing, number = n}
+  Oracle.Filter.Plural -> MkVoice {is = "are ", has = "have ", isNot = ["aren't "], loses = "lose ", name = Nothing, number = n}
+
+-- | ", except it's an artifact in addition to its other types and it has haste"
+-- (CR 707.9), or nothing. Given how a quoted ability is read and what may be said
+-- of the copy, the first preferred.
+excepting :: Grammar [Modification] -> [Voice] -> Grammar [Exception]
+excepting quotation voices =
+  let some (v, n) =
+        (if n == (0 :: Int) then id else Scope.rarely)
+          (Grammar.before ", except " (Becoming.joined apart (excepted quotation v)))
+      -- Nothing said of the copy is what "it" is after it.
+      within = leaving (\_ before _ -> before)
+   in Grammar.choice [Grammar.exactly "" [], Grammar.admitting (const (not . Foldable.null)) (within (nameless (Reference.wanting (Grammar.choice (fmap some (zip voices [0 ..]))))))]
+
+-- | An ability said to be a copy's that calls the source of the copying by name
+-- (CR 201.5a) is not implemented (#16242).
+nameless :: Grammar a -> Grammar a
+nameless g =
+  let free = not . Text.isInfixOf (Text.pack Reference.granter)
+   in g
+        { Grammar.parse = \s t -> Monad.mfilter (\(_, _, rest) -> free (Text.dropEnd (Text.length rest) t)) (Grammar.parse g s t),
+          Grammar.render = \s a -> filter (free . fst) (Grammar.render g s a)
+        }
+
+-- | A grammar that leaves the scope as told, of what it read and the scopes
+-- before and after it.
+leaving :: (a -> Scope.Scope -> Scope.Scope -> Scope.Scope) -> Grammar a -> Grammar a
+leaving left g =
+  g
+    { Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, left a s after, rest)) (Grammar.parse g s t),
+      Grammar.render = \s a -> fmap (fmap (left a s)) (Grammar.render g s a)
+    }
+
+-- | Whether two exceptions in a row may be said apart: the types of one
+-- description may not.
+apart :: Exception -> Exception -> Bool
+apart a b =
+  let describing e = case e of
+        CopyException.AddSupertypes _ -> True
+        CopyException.CardTypes _ _ -> True
+        CopyException.AddSubtypes _ -> True
+        CopyException.SetSubtypes _ -> True
+        _ -> False
+   in not (describing a && describing b)
+
+-- | One thing said of the copy.
+excepted :: Grammar [Modification] -> Voice -> Grammar [Exception]
+excepted quotation voice =
+  let legendary = Set.singleton Supertype.Legendary
+      its = case number voice of
+        Oracle.Filter.Singular -> "its"
+        Oracle.Filter.Plural -> "their"
+      -- The words after a subject, which only the first need have.
+      said v =
+        [ Grammar.before (is v) being,
+          Grammar.before (has v) having
+        ]
+          <> fmap (\w -> Grammar.exactly (w <> "legendary") [CopyException.RemoveSupertypes legendary]) (isNot v)
+          <> foldMap (\w -> [Grammar.before w called]) (name v)
+      being =
+        Grammar.choice
+          [ described,
+            Scope.rarely shorn,
+            Grammar.exactly ("legendary in addition to " <> its <> " other types") [CopyException.AddSupertypes legendary],
+            Scope.rarely (Grammar.exactly "legendary" [CopyException.AddSupertypes legendary]),
+            Grammar.embed (\(p, t) -> [sized p t]) (\es -> case es of [CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness p t))] -> Just (p, t); _ -> Nothing) (Grammar.both (Grammar.after Number.amount "/") Number.amount),
+            Grammar.partial (exceptions . pure) (\es -> case es of [CopyException.SetColors how cs] -> Just (Modification.Colors ColorScope.AsCharacteristic how cs); _ -> Nothing) (Becoming.coloring (number voice))
+          ]
+      described = through (Becoming.described quotation Count.amount (number voice))
+      -- "It's a Food artifact and it loses all other card types" says that twice
+      -- (CR 205.1a).
+      shorn = Grammar.admitting (const (Foldable.any replacing)) (Grammar.choice (fmap (\v -> Grammar.after described (" and " <> loses v <> "all other card types")) [voice, unsaid (number voice)]))
+      replacing e = case e of
+        CopyException.CardTypes ChangeMode.Replace _ -> True
+        _ -> False
+      having =
+        Grammar.choice
+          [ Grammar.exactly "this ability" [CopyException.GainThisAbility],
+            Grammar.exactly "no mana cost" [CopyException.NoManaCost],
+            through (Becoming.granted quotation),
+            Grammar.partial (Just . (<> [CopyException.GainThisAbility])) (\es -> case List.unsnoc es of Just (front@(_ : _), CopyException.GainThisAbility) -> Just front; _ -> Nothing) (Grammar.after (through (Becoming.granted quotation)) " and this ability"),
+            Grammar.partial (Just . (CopyException.GainThisAbility :)) (\es -> case es of CopyException.GainThisAbility : rest@(_ : _) -> Just rest; _ -> Nothing) (Grammar.before "this ability and " (through (Becoming.granted quotation)))
+          ]
+      called :: Grammar [Exception]
+      called = Grammar.only (Grammar.embed CopyException.SetName (\e -> case e of CopyException.SetName n -> Just n; _ -> Nothing) (Grammar.choice [own, Noun.title]))
+      own =
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.starting [Reference.self],
+            Grammar.parse = \s t -> fmap (\((), after, rest) -> (CardName.MkCardName (Scope.title s), after, rest)) (Grammar.parse (Grammar.word Reference.self) s t),
+            Grammar.render = \s n -> Monad.guard (CardName.unwrap n == Scope.title s) *> [(Text.pack Reference.self, s)]
+          }
+   in Grammar.choice (said voice <> fmap Scope.rarely (said (unsaid (number voice))))
+
+sized :: Quantity.Quantity -> Quantity.Quantity -> Exception
+sized p t = CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness p t))
+
+-- | Exceptions as the changes that are said alike.
+through :: Grammar [Modification] -> Grammar [Exception]
+through g =
+  Grammar.MkGrammar
+    { Grammar.opens = Grammar.opens g,
+      Grammar.parse = Grammar.parse (Grammar.partial exceptions (const Nothing) g),
+      Grammar.render = \s es -> do
+        ms <- alterations es
+        Monad.guard (exceptions ms == Just es)
+        Grammar.render g s ms
+    }
+
+-- | What changes to a permanent are as exceptions, the keywords of one together.
+exceptions :: [Modification] -> Maybe [Exception]
+exceptions ms =
+  let one m = case m of
+        Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just p) (Just t)) -> Just (sized p t)
+        Modification.GainKeyword k -> Just (CopyException.GainKeywords (Set.singleton k))
+        Modification.GainAbility a -> Just (CopyException.GainAbility a)
+        Modification.AddSupertype t -> Just (CopyException.AddSupertypes (Set.singleton t))
+        Modification.CardType how t -> Just (CopyException.CardTypes how (Set.singleton t))
+        Modification.Colors ColorScope.AsCharacteristic how cs -> Just (CopyException.SetColors how cs)
+        _ -> do
+          (how, t) <- subtype m
+          Just (case how of ChangeMode.InAddition -> CopyException.AddSubtypes (Set.singleton t); ChangeMode.Replace -> CopyException.SetSubtypes (Set.singleton t))
+      merged e es = case (e, es) of
+        (CopyException.GainKeywords a, CopyException.GainKeywords b : rest) -> CopyException.GainKeywords (Set.union a b) : rest
+        (CopyException.CardTypes h a, CopyException.CardTypes k b : rest) | h == k -> CopyException.CardTypes h (Set.union a b) : rest
+        (CopyException.AddSubtypes a, CopyException.AddSubtypes b : rest) -> CopyException.AddSubtypes (Set.union a b) : rest
+        -- What follows the first of a set replaces with it.
+        (CopyException.SetSubtypes a, CopyException.AddSubtypes b : rest) -> CopyException.SetSubtypes (Set.union a b) : rest
+        (CopyException.SetSubtypes a, CopyException.SetSubtypes b : rest) -> CopyException.SetSubtypes (Set.union a b) : rest
+        _ -> e : es
+   in fmap (List.sortOn rank . Foldable.foldr merged []) (traverse one ms)
+
+subtype :: Modification -> Maybe (ChangeMode.ChangeMode, Subtype.Subtype)
+subtype m = case m of
+  Modification.CreatureSubtype how t -> Just (how, t)
+  Modification.LandSubtype how t -> Just (how, t)
+  Modification.Subtype how t -> Just (how, t)
+  _ -> Nothing
+
+-- | The order a description says things in: "a legendary 4/4 black Zombie
+-- creature with flying".
+rank :: CopyException.CopyException count ability -> Int
+rank e = case e of
+  CopyException.AddSupertypes _ -> 0
+  CopyException.SetPowerToughness _ -> 1
+  CopyException.SetColors _ _ -> 2
+  CopyException.CardTypes _ _ -> 3
+  CopyException.AddSubtypes _ -> 4
+  CopyException.SetSubtypes _ -> 4
+  _ -> 5
+
+-- | The changes said as those exceptions are, in every order a set may be said.
+alterations :: [Exception] -> [[Modification]]
+alterations es =
+  let -- Longer sets are said in the order they are held.
+      orders xs = if Set.size xs > 4 then [Set.toList xs] else List.permutations (Set.toList xs)
+      one e = case e of
+        CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness p t)) -> [[Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just p) (Just t))]]
+        CopyException.GainKeywords ks -> fmap (fmap Modification.GainKeyword) (orders ks)
+        CopyException.GainAbility a -> [[Modification.GainAbility a]]
+        CopyException.AddSupertypes ts -> [fmap Modification.AddSupertype (Set.toList ts)]
+        CopyException.CardTypes how ts -> [fmap (Modification.CardType how) (Set.toList ts)]
+        CopyException.SetColors how cs -> [[Modification.Colors ColorScope.AsCharacteristic how cs]]
+        CopyException.AddSubtypes ts -> fmap (Becoming.subtyped True) (orders ts)
+        CopyException.SetSubtypes ts -> fmap (Becoming.subtyped False) (orders ts)
+        _ -> []
+   in fmap Foldable.concat (traverse one es)
+
+-- | What a permanent or a token is a copy of, one object.
+original :: Grammar ObjectRef.ObjectRef
+original =
+  let -- A graveyard's card, exiled, is what it became. A permanent is copied as it
+      -- last existed (CR 608.2h).
+      buried s = Foldable.any (\slot -> Scope.interred s == Just slot && (Maybe.isJust (Scope.exiled s) || Scope.adrift s == Just slot)) (Scope.antecedent s)
+      pile f = EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = f, EachCardInExiledPile.top = False, EachCardInExiledPile.departed = False}
+      one = ObjectRef.OneAmong CardSelection.ByChoice . ObjectRef.EachCardInExiledPile . pile . Just
+      held = Grammar.embed one (\r -> case r of ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.EachCardInExiledPile p) | Just f <- EachCardInExiledPile.filter p, r == one f -> Just f; _ -> Nothing)
+      graveyard = ZoneScope.Scoped . PlayerScope.Related
+   in Grammar.choice
+        [ Reference.inSlot . Reference.lastKnown $
+            Grammar.choice
+              [ Reference.source,
+                Grammar.admitting (\s _ -> buried s) (Move.banished False ["it", "that card"]),
+                Grammar.admitting (\s _ -> not (buried s)) (Grammar.choice [Reference.pronoun "it", Reference.that]),
+                Scope.rarely (Move.banished False ["the exiled card"]),
+                Reference.targetPermanent Oracle.Filter.Singular,
+                Reference.targetCardIn (graveyard PlayerRelation.You) Nothing " in your graveyard" Oracle.Filter.Singular,
+                Reference.targetCardIn (graveyard PlayerRelation.AnyPlayer) Nothing " in a graveyard" Oracle.Filter.Singular
+              ],
+          -- What the source's own abilities exiled (CR 607.2a).
+          Grammar.admitting (\s _ -> Maybe.isNothing (Scope.exiled s) && Maybe.isNothing (Scope.adrift s) && not (Scope.banishing s)) (Grammar.exactly "the exiled card" (ObjectRef.EachCardInExiledPile (pile Nothing))),
+          Grammar.admitting (\s _ -> Scope.banishing s) (Grammar.exactly "the exiled card" (ObjectRef.InSlot Target.exiledSlot)),
+          held (Grammar.after (Cost.articled Noun.Card) (" exiled with " <> Reference.self))
+        ]
+
+-- | "Target activated or triggered ability you control from an artifact source"
+-- (CR 115.1).
+targetAbility :: Grammar SlotName.SlotName
+targetAbility =
+  let yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+      activated = Filter.IsActivatedAbility ActivationCriteria.MkActivationCriteria {ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Nothing, ActivationCriteria.grantedBy = Nothing, ActivationCriteria.whichAbility = Nothing, ActivationCriteria.whichCost = ProhibitedCost.EveryCost, ActivationCriteria.thisAbility = False}
+      kinds, whose, sources :: Grammar [Noun.Conjunct]
+      kinds = Grammar.choice [Grammar.exactly "activated or triggered ability" [], Grammar.exactly "triggered ability" [Filter.Not activated], Grammar.exactly "activated ability" [activated]]
+      whose = Grammar.choice [Grammar.exactly "" [], Grammar.exactly " you control" [yours], Grammar.exactly " you don't control" [Filter.Not yours]]
+      sources = Grammar.choice [Grammar.exactly "" [], Grammar.embed (pure . Filter.FromSource) (\fs -> case fs of [Filter.FromSource f] -> Just f; _ -> Nothing) (Grammar.before " from " (Cost.articled Noun.Source))]
+      make ((k, w), f) = TargetSlot.required Pool.Abilities (if Foldable.null (k <> w <> f) then Nothing else Just (Noun.conjunction (k <> w <> f)))
+      match t = do
+        let fs = foldMap Noun.conjuncts (TargetSlot.filter t)
+            (ks, others) = List.partition (\f -> f == activated || f == Filter.Not activated) fs
+            (ws, rest) = List.partition (\f -> f == yours || f == Filter.Not yours) others
+        Monad.guard (TargetSlot.pool t == Pool.Abilities)
+        Just ((ks, ws), rest)
+      after_ = leaving (\_ _ after -> after {Scope.called = [Text.pack "ability"]})
+   in after_ . Reference.naming Oracle.Filter.Singular . Reference.announced $
+        Grammar.embed make match (Grammar.before "target " (Grammar.both (Grammar.both kinds whose) sources))
+
+-- | "~ becomes a copy of target creature until end of turn, except it has this
+-- ability" (CR 707.4), its duration first or last.
+becoming :: Grammar [Modification] -> Mood.Mood -> Grammar Effect
+becoming quotation mood =
+  let make (d, ((s, r), es)) = Effect.BecomeCopy BecomeCopy.MkBecomeCopy {BecomeCopy.original = CopyOriginal.OfObject r, BecomeCopy.subject = s, BecomeCopy.duration = Monad.guard (d /= Duration.Indefinite) *> Just d, BecomeCopy.exceptions = es, BecomeCopy.newTargets = False}
+      match e = case e of
+        Effect.BecomeCopy c | CopyOriginal.OfObject r <- BecomeCopy.original c -> Just (Maybe.fromMaybe Duration.Indefinite (BecomeCopy.duration c), ((BecomeCopy.subject c, r), BecomeCopy.exceptions c))
+        _ -> Nothing
+      verbs n = case n of
+        Oracle.Filter.Singular | mood /= Mood.Had -> [" becomes a copy of "]
+        Oracle.Filter.Singular -> [" become a copy of "]
+        Oracle.Filter.Plural -> [" become copies of "]
+      forGood = Grammar.exactly "" Duration.Indefinite
+      becomes n = named (Grammar.choice (fmap (\verb -> Grammar.both (Grammar.closed (unspoken (source (Reference.subject n))) verb) original) (verbs n)))
+      -- "It" is the original's: "whenever a Dragon you control enters, you may
+      -- have ~ become a copy of it".
+      unspoken = leaving (\r before after -> if Foldable.notElem r [ObjectRef.EachMatching Filter.IsSource, ObjectRef.InSlot Target.selfSlot] then after else before {Scope.slots = Scope.slots after, Scope.supply = Scope.supply after, Scope.targeted = Scope.targeted after, Scope.bearer = Scope.bearer after, Scope.titles = Scope.titles after, Scope.unread = Scope.unread after})
+      -- After it, "it" is the copy.
+      named = leaving $ \(s, _) _ after -> case s of
+        ObjectRef.InSlot slot -> after {Scope.antecedent = [slot], Scope.gathered = Nothing, Scope.plural = False}
+        _ -> after
+      -- The source is one object, however card data says so.
+      source g = g {Grammar.render = \s r -> Grammar.render g s (if r == ObjectRef.EachMatching Filter.IsSource then ObjectRef.InSlot Target.selfSlot else r)}
+      except = excepting quotation (pronouns <> nouns "that creature" "those creatures")
+      last_ n = Grammar.partial (\((x, d), es) -> Just (d, (x, es))) (\(d, (x, es)) -> Just ((x, d), es)) (Grammar.both (Grammar.both (becomes n) (Grammar.choice [Time.trailing, forGood])) except)
+      first n = Grammar.both Time.leading (Grammar.both (becomes n) except)
+      whole n = last_ n : (Monad.guard (mood == Mood.Stated) *> [first n])
+   in Grammar.whereSaid [" copy of ", " copies of "] (Grammar.embed make match (Grammar.choice (Foldable.concatMap whole [Oracle.Filter.Singular, Oracle.Filter.Plural])))
+
+-- | "A token that's a copy of target artifact, except it has haste", "two tapped
+-- tokens that are copies of ~" (CR 707.2).
+duplicate :: Grammar [Modification] -> PlayerRef.PlayerRef -> Grammar Effect
+duplicate quotation who =
+  let make ((n, (tapped, attacking)), (r, es)) =
+        Effect.CreateCopy
+          CreateCopy.MkCreateCopy
+            { CreateCopy.quantity = n,
+              CreateCopy.original = CopyOriginal.OfObject r,
+              CreateCopy.riders = EntryRiders.defaultValue {EntryRiders.tapped = tapped, EntryRiders.attacking = attacking},
+              CreateCopy.slot = Nothing,
+              CreateCopy.exceptions = es,
+              CreateCopy.creator = who,
+              CreateCopy.linked = False,
+              CreateCopy.linkExiled = Nothing
+            }
+      match e = case e of
+        Effect.CreateCopy c | CopyOriginal.OfObject r <- CreateCopy.original c -> Just ((CreateCopy.quantity c, (EntryRiders.tapped (CreateCopy.riders c), EntryRiders.attacking (CreateCopy.riders c))), (r, CreateCopy.exceptions c))
+        _ -> Nothing
+      one = Quantity.Literal 1
+      states = [("", (TapState.Untapped, Nothing)), ("tapped ", (TapState.Tapped, Nothing)), ("tapped and attacking ", (TapState.Tapped, Just EntryAttack.Chosen))]
+      state = Grammar.choice (fmap (uncurry Grammar.exactly) states)
+      single = Grammar.both (Grammar.exactly "a " one) (Grammar.after state "token that's a copy of ")
+      several = Grammar.both (Grammar.admitting (const (/= one)) Number.manifold) (Grammar.before " " (Grammar.after state "tokens that are copies of "))
+      minted n g = Grammar.both g (Grammar.both original (Reference.supposing token (excepting quotation (List.sortOn ((/= n) . number) (pronouns <> nouns "the token" "the tokens")))))
+      token s = s {Scope.bearer = Set.insert Filter.IsToken (Scope.bearer s)}
+   in Grammar.embed make match (Grammar.choice [minted Oracle.Filter.Singular single, minted Oracle.Filter.Plural several])
+
+-- | "Copy that spell twice. You may choose new targets for the copies" (CR
+-- 707.10), "copy it, except the copy isn't legendary", or what another player may
+-- do: "copy ~ and may choose a new target for that copy".
+spell :: Grammar [Modification] -> PlayerRef.PlayerRef -> Grammar Effect
+spell quotation who =
+  let make ((r, n), (es, how)) = Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = r, CopyStackObject.targets = how, CopyStackObject.quantity = n, CopyStackObject.copier = who, CopyStackObject.exceptions = es, CopyStackObject.slot = Nothing, CopyStackObject.carrier = Nothing}
+      match e = case e of
+        Effect.CopyStackObject c -> Just ((CopyStackObject.ref c, CopyStackObject.quantity c), (CopyStackObject.exceptions c, CopyStackObject.targets c))
+        _ -> Nothing
+      onStack =
+        Grammar.choice
+          [ Reference.inSlot (Grammar.choice [Reference.targetSpell, Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it"), Reference.thatSpell, targetAbility, Reference.thatCalled (const [Text.pack "ability"])]),
+            -- A spell copying itself.
+            Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just itself) (\r -> Monad.guard (r == itself) *> Just Target.selfSlot) (Reference.again Reference.source (Reference.pronoun "it"))
+          ]
+      itself = ObjectRef.EachOnStack Filter.IsSource
+      times = Grammar.choice [Grammar.exactly "" CopyStackObject.defaultQuantity, Grammar.exactly " twice" (Quantity.Literal 2), Grammar.after (Grammar.before " " (Grammar.admitting (const (\n -> Foldable.notElem n [Quantity.Literal 1, Quantity.Literal 2])) Number.manifold)) " times"]
+      except = excepting quotation (nouns "the copy" "the copies" <> pronouns)
+      yours = who == CopyStackObject.defaultCopier
+      choosing =
+        Grammar.choice
+          ( Grammar.exactly "" CopyTargets.Copied
+              : do
+                (joint, rare) <- if yours then [(". you may", False), (" and you may", True), (", and you may", True), (" and may", True)] else [(" and may", False)]
+                (targets, unusual) <- [(" choose new targets for ", False), (" choose a new target for ", True)]
+                (copies, distant) <- [("the copy", False), ("the copies", False), ("that copy", True)]
+                [(if rare || unusual || distant then Scope.rarely else id) (Grammar.exactly (joint <> targets <> copies) CopyTargets.ChosenByController)]
+          )
+   in Grammar.embed make match (Grammar.before "copy " (Grammar.both (Grammar.both onStack times) (Grammar.both except choosing)))
+
+-- | "You may have ~ enter tapped as a copy of any creature on the battlefield,
+-- except it has haste" (CR 707.5).
+entry :: Grammar [Modification] -> Grammar (AsCopy.AsCopy Ability Effect)
+entry quotation =
+  let make (tapped, ((f, among), es)) = do
+        plain <- traverse (counting literal) es
+        Just
+          AsCopy.MkAsCopy
+            { AsCopy.eligible = f,
+              AsCopy.amount = Nothing,
+              AsCopy.clauses = Monad.guard (not (Foldable.null plain)) *> [CopyClause.MkCopyClause {CopyClause.condition = Nothing, CopyClause.exceptions = plain, CopyClause.counters = Nothing, CopyClause.copiedCounters = False}],
+              AsCopy.tapped = tapped,
+              AsCopy.whenYouDo = Seq.empty,
+              AsCopy.among = CopyDomain.InZone among,
+              AsCopy.duration = Nothing,
+              AsCopy.recipient = CopyRecipient.ThisObject,
+              AsCopy.optional = True
+            }
+      match c = case AsCopy.among c of
+        CopyDomain.InZone among -> do
+          es <- traverse (counting (Just . Quantity.Literal)) (Foldable.concatMap CopyClause.exceptions (AsCopy.clauses c))
+          let parts = (AsCopy.tapped c, ((AsCopy.eligible c, among), es))
+          Monad.guard (make parts == Just c) *> Just parts
+        _ -> Nothing
+      literal q = case q of
+        Quantity.Literal n -> Just n
+        _ -> Nothing
+      being = Reference.noting (\(f, _) -> Reference.bearing (Noun.conjuncts f))
+      in_ zone = Grammar.embed (\f -> (f, zone)) (\(f, z) -> Monad.guard (z == zone) *> Just f)
+      phrase kind = Noun.filtered (Noun.phrase kind Oracle.Filter.Singular)
+      held = Grammar.admitting (const (Foldable.any Noun.isHeld . Noun.conjuncts))
+      eligible =
+        Grammar.choice
+          [ in_ Zone.Battlefield (Grammar.before "any " (Grammar.after (phrase Noun.Permanent) " on the battlefield")),
+            in_ Zone.Battlefield (held (Cost.articled Noun.Permanent)),
+            Scope.rarely (in_ Zone.Battlefield (Grammar.after (Cost.articled Noun.Permanent) " on the battlefield")),
+            in_ Zone.Graveyard (Grammar.before "any " (Grammar.after (phrase Noun.Card) " in a graveyard")),
+            Scope.rarely (in_ Zone.Graveyard (Grammar.after (Cost.articled Noun.Card) " in a graveyard"))
+          ]
+      how = Grammar.choice [Grammar.exactly "enter as a copy of " False, Grammar.exactly "enter tapped as a copy of " True]
+   in Grammar.partial make match (Grammar.before ("you may have " <> Reference.self <> " ") (Grammar.both how (Grammar.both (being eligible) (excepting quotation pronouns))))
+
+-- | An exception with its numbers counted otherwise, of those these words have.
+counting :: (a -> Maybe b) -> CopyException.CopyException a ability -> Maybe (CopyException.CopyException b ability)
+counting count e = case e of
+  CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness p t)) -> fmap (CopyException.SetPowerToughness . CopyPowerToughness.Numbers) (SetPowerToughness.MkSetPowerToughness <$> count p <*> count t)
+  CopyException.GainKeywords ks -> Just (CopyException.GainKeywords ks)
+  CopyException.GainThisAbility -> Just CopyException.GainThisAbility
+  CopyException.CardTypes how ts -> Just (CopyException.CardTypes how ts)
+  CopyException.AddSubtypes ts -> Just (CopyException.AddSubtypes ts)
+  CopyException.AddSupertypes ts -> Just (CopyException.AddSupertypes ts)
+  CopyException.SetSubtypes ts -> Just (CopyException.SetSubtypes ts)
+  CopyException.RemoveSupertypes ts -> Just (CopyException.RemoveSupertypes ts)
+  CopyException.SetName n -> Just (CopyException.SetName n)
+  CopyException.SetColors how cs -> Just (CopyException.SetColors how cs)
+  CopyException.NoManaCost -> Just CopyException.NoManaCost
+  CopyException.GainAbility a -> Just (CopyException.GainAbility a)
+  _ -> Nothing

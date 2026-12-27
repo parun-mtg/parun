@@ -53,6 +53,7 @@ import qualified Parun.Types.AffectedUnless as AffectedUnless
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
@@ -65,9 +66,11 @@ import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Counterability as Counterability
+import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.DataRoot as DataRoot
@@ -105,6 +108,7 @@ import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
+import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RuleAbilities as RuleAbilities
@@ -2078,6 +2082,86 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Foldable.for_
       ["If you win the flip, draw a card.", "If you win, draw a card.", "Clash with an opponent. If you win the flip, draw a card.", "Draw cards equal to the result.", "1\8212\&9 | Draw a card.", "Flip a coin at the beginning of the next end step. If you lose the flip, draw a card."]
       (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
+
+  -- CR 707, with what a copy is instead (CR 707.9).
+  Spec.it s "reads what is copied and what the copy is instead" $ do
+    let creature = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+    Foldable.for_
+      [ "~ becomes a copy of target creature until end of turn.",
+        "Until end of turn, target artifact you control becomes a copy of another target artifact, except it's an artifact in addition to its other types.",
+        "{1}{U}{B}: Exile target creature card from a graveyard. ~ becomes a copy of that card, except it has this ability.",
+        "{2}: ~ becomes a copy of target creature card in your graveyard, except it has flying and this ability.",
+        "Whenever another creature dies, you may have ~ become a copy of that creature, except its name is ~, it's legendary in addition to its other types, and it has this ability.",
+        "Create a token that's a copy of target creature you control, except it isn't legendary and it has haste.",
+        "Create a tapped and attacking token that's a copy of target creature you control.",
+        "Create a token that's a copy of target creature, except it's a 1/1 Soldier in addition to its other types.",
+        "Create a token that's a copy of target creature, except it's an artifact.",
+        "Create a token that's a copy of target creature, except it isn't legendary.",
+        "Create a token that's a copy of target creature, except it has no mana cost.",
+        "Create a token that's a copy of target creature, except it has \"{T}: Draw a card.\"",
+        "Create two tokens that are copies of target creature, except they're 2/2 and they aren't legendary.",
+        "Create a token that's a copy of the exiled card.",
+        "Create a token that's a copy of a card exiled with ~.",
+        "{2}, Exile a creature card from your graveyard: Create a token that's a copy of the exiled card.",
+        "Copy target instant or sorcery spell you control. You may choose new targets for the copy.",
+        "Copy target instant or sorcery spell twice. You may choose new targets for the copies.",
+        "Whenever you cast an instant or sorcery spell, copy that spell. You may choose new targets for the copy.",
+        "Whenever you cast an artifact spell, copy it, except the copy isn't legendary.",
+        "Copy target activated or triggered ability you control. You may choose new targets for the copy.",
+        "Copy target triggered ability you control from an artifact source.",
+        "Destroy target noncreature permanent. Then that permanent's controller may copy ~ and may choose new targets for the copy.",
+        "Exile target instant or sorcery card from your graveyard. Copy it. You may cast the copy without paying its mana cost.",
+        "Exile target instant or sorcery card from your graveyard and copy it. You may cast the copy.",
+        "Copy the exiled card. You may cast the copy without paying its mana cost.",
+        "When you next cast an instant or sorcery spell this turn, copy that spell. You may choose new targets for the copy.",
+        "When you next cast an instant or sorcery spell with mana value 3 or less this turn, copy that spell."
+      ]
+      (inWording creature)
+    Foldable.for_
+      [ "You may have ~ enter tapped as a copy of any creature on the battlefield.",
+        "You may have ~ enter as a copy of any creature on the battlefield, except it's an artifact in addition to its other types.",
+        "You may have ~ enter as a copy of any creature an opponent controls on the battlefield, except it's a Vehicle artifact with crew 3.",
+        "You may have ~ enter as a copy of any creature card in a graveyard."
+      ]
+      (inWording Scope.empty)
+    Foldable.for_
+      [ -- It is of what nothing was exiled in, or nothing was copied.
+        "You may cast the copy without paying its mana cost.",
+        "Copy that card. You may cast the copy.",
+        "~ becomes a copy of that card.",
+        "Create a token that's a copy of them.",
+        -- The exile is done whether or not the copy is cast.
+        "Exile target instant card from your graveyard and copy it. You may cast the copy. If you do, you lose 2 life.",
+        -- CR 201.5a.
+        "~ becomes a copy of target creature, except it has \"{T}: Destroy ^.\"",
+        "When you next cast an instant or sorcery spell, copy that spell."
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
+
+  -- What "it" and "that card" are, around the copying.
+  Spec.it s "reads \"it\" as what is copied before and what is a copy after" $ do
+    let instructed text = do
+          let source = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+              modal a = case a of
+                Ability.Spell m -> [m]
+                Ability.Triggered x -> [TriggeredAbility.modal x]
+                _ -> []
+          m <- Ability.parse source (Text.toLower (Text.pack text)) >>= modal
+          Foldable.concatMap (Foldable.toList . Clause.effects) (Foldable.concatMap (Foldable.toList . Mode.clauses) (Modal.modes m))
+        named slot = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack slot))
+        originals text = Foldable.concatMap (\e -> case e of Effect.BecomeCopy c -> [BecomeCopy.original c]; Effect.CreateCopy c -> [CreateCopy.original c]; _ -> []) (instructed text)
+        counters text = Foldable.concatMap (\e -> case e of Effect.PutCounters c -> [PutCounters.ref c]; _ -> []) (instructed text)
+    Spec.assertEqWith s "the Dragon" (originals "Whenever another Dragon you control enters, you may have ~ become a copy of it until end of turn.") [CopyOriginal.OfObject (named "became")]
+    Spec.assertEqWith s "a creature that died" (originals "Whenever another creature dies, ~ becomes a copy of it.") [CopyOriginal.OfObject (named "thatDepartedPermanent")]
+    Spec.assertEqWith s "the source" (counters "~ becomes a copy of target creature until end of turn. Put a +1/+1 counter on it.") [named "self"]
+    -- CR 400.7: the card as it is in exile, but the permanent as it last was.
+    Spec.assertEqWith s "a card exiled" (originals "Exile target creature card from a graveyard. Create a token that's a copy of it.") [CopyOriginal.OfObject (named "exiled")]
+    Spec.assertEqWith s "a permanent exiled" (originals "Exile target creature. Create a token that's a copy of it.") [CopyOriginal.OfObject (named "target")]
+
+  -- "When you cast this spell, copy it" is no part of what the spell does.
+  Spec.it s "reads a spell's own cast trigger apart from the spell" $ do
+    let sorcery = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just (Text.pack "When you cast this spell, if a creature died this turn, copy it.\nDraw a card.")) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Sorcery) []) Nothing Nothing Map.empty
+    Spec.assertEqWith s "passages" (Foldable.length (Oracle.passages sorcery)) 2
 
   -- CR 706.3a: what follows a line of a table is part of it until the next line.
   Spec.it s "reads a table of results by its lines" $ do

@@ -185,7 +185,8 @@
                               "type": "CardTypes",
                               "value": {
                                 "cardTypes": [
-                                  "Artifact"
+                                  "Artifact",
+                                  "Creature"
                                 ],
                                 "mode": "InAddition"
                               }

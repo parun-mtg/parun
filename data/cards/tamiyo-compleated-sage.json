@@ -96,6 +96,7 @@
                             "type": "InSlot",
                             "value": "target"
                           },
+                          "slot": "exiled",
                           "zone": "Exile"
                         }
                       },
@@ -106,7 +107,7 @@
                             "type": "OfObject",
                             "value": {
                               "type": "InSlot",
-                              "value": "target"
+                              "value": "exiled"
                             }
                           }
                         }

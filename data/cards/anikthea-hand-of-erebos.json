@@ -124,30 +124,6 @@
                         "value": {
                           "exceptions": [
                             {
-                              "type": "CardTypes",
-                              "value": {
-                                "cardTypes": [
-                                  "Creature"
-                                ],
-                                "mode": "InAddition"
-                              }
-                            },
-                            {
-                              "type": "AddSubtypes",
-                              "value": [
-                                "Zombie"
-                              ]
-                            },
-                            {
-                              "type": "SetColors",
-                              "value": {
-                                "colors": [
-                                  "Black"
-                                ],
-                                "mode": "Replace"
-                              }
-                            },
-                            {
                               "type": "SetPowerToughness",
                               "value": {
                                 "type": "Numbers",
@@ -162,6 +138,30 @@
                                   }
                                 }
                               }
+                            },
+                            {
+                              "type": "SetColors",
+                              "value": {
+                                "colors": [
+                                  "Black"
+                                ],
+                                "mode": "Replace"
+                              }
+                            },
+                            {
+                              "type": "CardTypes",
+                              "value": {
+                                "cardTypes": [
+                                  "Creature"
+                                ],
+                                "mode": "InAddition"
+                              }
+                            },
+                            {
+                              "type": "AddSubtypes",
+                              "value": [
+                                "Zombie"
+                              ]
                             }
                           ],
                           "original": {

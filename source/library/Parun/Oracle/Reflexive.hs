@@ -19,6 +19,7 @@ import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.CreateEmblem as CreateEmblem
+import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
@@ -74,17 +75,17 @@ arm m =
 
 -- | The instruction creating an ability that triggers at a later moment (CR
 -- 603.7a).
-delay :: Onset.Onset -> TriggerCondition.TriggerCondition -> Payload -> Effect.Effect Card.Card Ability
-delay onset condition m =
-  Effect.ArmDelayedTrigger (holding postponed) {ArmDelayedTrigger.onset = onset, ArmDelayedTrigger.ability = Just (GrantedAbility.Triggered (triggered m) {TriggeredAbility.condition = condition})}
+delay :: (Onset.Onset, Maybe Duration.Duration) -> TriggerCondition.TriggerCondition -> Payload -> Effect.Effect Card.Card Ability
+delay (onset, duration) condition m =
+  Effect.ArmDelayedTrigger (holding postponed) {ArmDelayedTrigger.onset = onset, ArmDelayedTrigger.duration = duration, ArmDelayedTrigger.ability = Just (GrantedAbility.Triggered (triggered m) {TriggeredAbility.condition = condition})}
 
 -- | What 'delay' was given, if it created the instruction.
-delayed :: Effect.Effect Card.Card Ability -> Maybe ((Onset.Onset, TriggerCondition.TriggerCondition), Payload)
+delayed :: Effect.Effect Card.Card Ability -> Maybe (((Onset.Onset, Maybe Duration.Duration), TriggerCondition.TriggerCondition), Payload)
 delayed e = case e of
   Effect.ArmDelayedTrigger a
     | Just (GrantedAbility.Triggered t) <- ArmDelayedTrigger.ability a,
       TriggeredAbility.condition t /= TriggerCondition.Reflexive,
-      let (onset, condition, m) = (ArmDelayedTrigger.onset a, TriggeredAbility.condition t, TriggeredAbility.modal t),
+      let (onset, condition, m) = ((ArmDelayedTrigger.onset a, ArmDelayedTrigger.duration a), TriggeredAbility.condition t, TriggeredAbility.modal t),
       e == delay onset condition m ->
         Just ((onset, condition), m)
   _ -> Nothing

@@ -325,6 +325,14 @@ victims cs =
         [s] | Sacrifice.count s == ObjectCount.Exactly (CostAmount.Fixed 1) -> nouns (typed (Sacrifice.whichPermanents s))
         _ -> []
 
+-- | Whether these exile a card from a hand, a graveyard or a library.
+banishes :: [Component] -> Bool
+banishes = Foldable.any $ \c -> case c of
+  CostComponent.MoveCardsFromGraveyard m -> MoveCardsFromGraveyard.destination m == CostDestination.Exile
+  CostComponent.MoveCardsFromHand m -> MoveCardsFromHand.destination m == CostDestination.Exile
+  CostComponent.MoveTopOfLibrary _ -> True
+  _ -> False
+
 -- | What a cost naming the object that grants its ability leaves "it" to name:
 -- "Unattach Shuriken", or "Sacrifice Ninja's Kunai", known after as it last
 -- existed (CR 608.2h).

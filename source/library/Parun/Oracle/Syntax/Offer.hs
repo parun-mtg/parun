@@ -14,6 +14,7 @@ import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Conditional as Conditional
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -71,6 +72,30 @@ castFree =
       free f = (priced True) {CastOffer.restriction = Monad.guard (f /= Filter.And []) *> Just f}
       origins = Grammar.choice [Grammar.exactly " from your hand" hand, Grammar.exactly (" from among cards exiled with " <> Reference.self) pile]
    in Grammar.embed make match (Grammar.before "you may cast " (Grammar.after (Grammar.both (Noun.workedOut (Syntax.Cost.articled Noun.Spell)) origins) " without paying its mana cost"))
+
+-- | "Copy that card. You may cast the copy without paying its mana cost" (CR
+-- 707.12): what was just exiled, or what the source's own abilities exiled.
+copying :: Grammar Effect
+copying =
+  let make ((ref, again), free) = Effect.OfferCast (offerOf ref (priced free)) {OfferCast.copied = True, OfferCast.repetition = again}
+      match e = case e of
+        Effect.OfferCast o | OfferCast.copied o -> fmap (\ref -> ((ref, OfferCast.repetition o), CastOffer.withoutPayingManaCost (OfferCast.offer o))) (OfferCast.ref o)
+        _ -> Nothing
+      one = Grammar.embed (\r -> (r, CastRepetition.Once)) (\(r, again) -> Monad.guard (again == CastRepetition.Once) *> Just r) . Reference.inSlot . Move.banished False
+      pile = ObjectRef.EachCardInExiledPile EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Nothing, EachCardInExiledPile.top = False, EachCardInExiledPile.departed = False}
+      linked = Grammar.admitting (\s _ -> Maybe.isNothing (Scope.exiled s))
+      cards =
+        Grammar.choice
+          [ one ["it"],
+            Scope.rarely (one ["that card", "the exiled card"]),
+            -- Each card such an ability has exiled is copied (CR 607.3).
+            linked (Grammar.exactly "the exiled card" (pile, CastRepetition.AnyNumber)),
+            linked (Grammar.exactly ("a card exiled with " <> Reference.self) (pile, CastRepetition.Once))
+          ]
+      joints = Grammar.choice (Grammar.word ". you may" : fmap (Scope.rarely . Grammar.word) [", then you may", ", and you may", ". if you do, you may"])
+      cost = Grammar.choice [Grammar.exactly " without paying its mana cost" True, Grammar.exactly "" False]
+   in Reference.forgetting . Grammar.embed make match . Grammar.before "copy " $
+        Grammar.both (Grammar.partial (Just . fst) (Just . flip (,) ()) (Grammar.both cards joints)) (Grammar.before " cast the copy" cost)
 
 -- | An offer to cast one of those cards as this resolves (CR 608.2g).
 offerOf :: ObjectRef.ObjectRef -> CastOffer.CastOffer -> OfferCast.OfferCast

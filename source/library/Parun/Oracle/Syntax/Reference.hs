@@ -495,7 +495,11 @@ enchantable =
 -- | A target spell (CR 115.1a).
 targetSpell :: Grammar SlotName.SlotName
 targetSpell =
-  let phrase = Noun.phrase Noun.Spell Oracle.Filter.Singular
+  let -- A spell is controlled in these words where it is a target (CR 109.4).
+      phrase = Grammar.choice (plain : fmap held [(" you control", yours), (" you don't control", Filter.Not yours), (" an opponent controls", Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent))])
+      plain = Noun.phrase Noun.Spell Oracle.Filter.Singular
+      yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+      held (words_, f) = Grammar.partial (Just . (<> [f])) (\fs -> Monad.guard (Foldable.elem f fs) *> Just (List.delete f fs)) (Grammar.after plain words_)
       described = Grammar.partials [pooled Pool.Spells []]
    in noting (\_ s -> s {Scope.called = [Text.pack "spell"]}) . naming Oracle.Filter.Singular . announced $ counted Oracle.Filter.Singular (described phrase) (described (other phrase))
 
@@ -533,7 +537,7 @@ targetCardIn graveyards together place number =
       capped g = Grammar.embed (\(t, cap) -> t {TargetSlot.total = cap}) (\t -> Just (t {TargetSlot.total = Nothing}, TargetSlot.total t)) (Grammar.both g (if number == Oracle.Filter.Plural then totalled else Grammar.exactly "" Nothing))
       arrived = Grammar.embed (\(t, f) -> t {TargetSlot.filter = fmap Noun.conjunction (Noun.arriving (foldMap Noun.conjuncts (TargetSlot.filter t)) f)}) (\t -> fmap (\(fs, f) -> (t {TargetSlot.filter = if Foldable.null fs then Nothing else Just (Noun.conjunction fs)}, f)) (Noun.arrived (foldMap Noun.conjuncts (TargetSlot.filter t))))
       described g = arrived (Grammar.both (Grammar.after (capped (single (Grammar.partials [pooled (Pool.CardsInGraveyard graveyards) []] g))) place) (Noun.putThere number))
-   in noting (\_ s -> s {Scope.called = [Text.pack "card"]}) . naming number . announced . Grammar.embed (\t -> t {TargetSlot.together = together}) grouped $ countedSlot number (described phrase) (described (other phrase))
+   in noting (\slot s -> s {Scope.called = [Text.pack "card"], Scope.interred = Just slot}) . naming number . announced . Grammar.embed (\t -> t {TargetSlot.together = together}) grouped $ countedSlot number (described phrase) (described (other phrase))
 
 -- | The most several objects may come to together: "with total mana value 3 or
 -- less" (CR 601.2c).

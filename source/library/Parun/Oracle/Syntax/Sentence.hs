@@ -241,9 +241,10 @@ postponing g =
         }
 
 -- | "At the beginning of the next end step, return that card to the battlefield":
--- a delayed ability of one sentence (CR 603.7), whose targets are its own.
-awaiting :: Grammar (Clause.Clause Card.Card Ability) -> Grammar Effect
-awaiting g =
+-- a delayed ability of one sentence (CR 603.7), whose targets are its own. Given
+-- the words for when.
+awaiting :: Grammar Time.Moment -> Grammar (Clause.Clause Card.Card Ability) -> Grammar Effect
+awaiting moment g =
   let one = Grammar.partial (Just . pure) (\cs -> case cs of [c] -> Just c; _ -> Nothing) g
       whole x = payload (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory [x]
       single m = case Foldable.toList (Modal.modes m) of
@@ -252,7 +253,7 @@ awaiting g =
       -- What is named only then is not named after it.
       restored s after = s {Scope.supply = Scope.supply after, Scope.unread = Scope.unread after, Scope.filled = Scope.filled after}
       apart_ = Grammar.MkGrammar {Grammar.opens = Grammar.opens (moded one), Grammar.parse = \s t -> fmap (\(x, after, rest) -> (x, restored s after, rest)) (Grammar.parse (moded one) s t), Grammar.render = \s x -> fmap (fmap (const s)) (Grammar.render (moded one) s x)}
-   in Grammar.partial (\((onset, condition), x) -> Just (Reflexive.delay onset condition (whole x))) (Reflexive.delayed Monad.>=> traverse single) (Grammar.both Time.then_ apart_)
+   in Grammar.partial (\((onset, condition), x) -> Just (Reflexive.delay onset condition (whole x))) (Reflexive.delayed Monad.>=> traverse single) (Grammar.both moment apart_)
 
 -- | A clause and the sentences after it that speak of what it filled a slot
 -- with, which are a part of it: "you may return target creature card from your

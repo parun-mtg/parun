@@ -52,12 +52,6 @@
                               }
                             },
                             {
-                              "type": "AddSubtypes",
-                              "value": [
-                                "Balloon"
-                              ]
-                            },
-                            {
                               "type": "CardTypes",
                               "value": {
                                 "cardTypes": [
@@ -65,6 +59,12 @@
                                 ],
                                 "mode": "InAddition"
                               }
+                            },
+                            {
+                              "type": "AddSubtypes",
+                              "value": [
+                                "Balloon"
+                              ]
                             },
                             {
                               "type": "GainKeywords",

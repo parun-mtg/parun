@@ -435,6 +435,23 @@ given quotation amount =
       guarded = Grammar.partial (Just . fmap Modification.GainKeyword) (traverse keywordOf) (Grammar.admitting (const (Foldable.any protecting)) (Syntax.Keyword.several "and"))
    in Grammar.distinct (Grammar.choice [Grammar.listed "and" item, guarded])
 
+-- | What something is said to have or gain, a quoted ability among it: "trample
+-- and \"{T}: Add {G}.\"".
+granted :: Grammar [Modification] -> Grammar [Modification]
+granted quotation =
+  let quoted m = case m of
+        Modification.GainAbility _ -> True
+        _ -> False
+      one = Grammar.partial (\ms -> case ms of [m] -> Just m; _ -> Nothing) (Just . pure) quotation
+      item = Grammar.choice [Grammar.embed Modification.GainKeyword keywordOf Syntax.Keyword.keyword, one]
+   in Grammar.choice
+        [ Grammar.partial (Just . fmap Modification.GainKeyword) (traverse keywordOf) (Syntax.Keyword.several "and"),
+          -- The keywords alone are read above.
+          Grammar.admitting (const (Foldable.any quoted)) (Grammar.listed "and" item),
+          -- One sentence may be two abilities as card data writes them.
+          Grammar.admitting (const (\ms -> Foldable.length ms > 1 || not (Foldable.any quoted ms))) quotation
+        ]
+
 keywordOf :: Modification -> Maybe Keyword.Keyword
 keywordOf m = case m of
   Modification.GainKeyword k -> Just k

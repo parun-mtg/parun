@@ -38,12 +38,6 @@
                               }
                             },
                             {
-                              "type": "AddSubtypes",
-                              "value": [
-                                "Soldier"
-                              ]
-                            },
-                            {
                               "type": "CardTypes",
                               "value": {
                                 "cardTypes": [
@@ -51,6 +45,12 @@
                                 ],
                                 "mode": "InAddition"
                               }
+                            },
+                            {
+                              "type": "AddSubtypes",
+                              "value": [
+                                "Soldier"
+                              ]
                             }
                           ],
                           "original": {

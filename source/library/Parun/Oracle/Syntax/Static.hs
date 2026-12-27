@@ -24,6 +24,7 @@ import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Becoming as Becoming
 import qualified Parun.Oracle.Syntax.Condition as Condition
+import qualified Parun.Oracle.Syntax.Copying as Copying
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Forbidding as Forbidding
@@ -45,7 +46,6 @@ import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AloneUnless as AloneUnless
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Arithmetic as Arithmetic
-import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AttackCost as AttackCost
 import qualified Parun.Types.AttackCostScope as AttackCostScope
 import qualified Parun.Types.AttackLimitScope as AttackLimitScope
@@ -79,8 +79,6 @@ import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControllerRelation as ControllerRelation
-import qualified Parun.Types.CopyDomain as CopyDomain
-import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Effect as Effect
@@ -937,26 +935,6 @@ combatants =
           (Grammar.before "creatures with " (Grammar.listed "or" Noun.keyword))
    in Grammar.choice [Grammar.admitting (const (/= Filter.And [])) described, either_]
 
--- | What something is said to have or gain, a quoted ability among it: "trample
--- and \"{T}: Add {G}.\"".
-granted :: Grammar [Modification] -> Grammar [Modification]
-granted quotation =
-  let quoted m = case m of
-        Modification.GainAbility _ -> True
-        _ -> False
-      keywordOf m = case m of
-        Modification.GainKeyword k -> Just k
-        _ -> Nothing
-      one = Grammar.partial (\ms -> case ms of [m] -> Just m; _ -> Nothing) (Just . pure) quotation
-      item = Grammar.choice [Grammar.embed Modification.GainKeyword keywordOf Syntax.Keyword.keyword, one]
-   in Grammar.choice
-        [ Grammar.partial (Just . fmap Modification.GainKeyword) (traverse keywordOf) (Syntax.Keyword.several "and"),
-          -- The keywords alone are read above.
-          Grammar.admitting (const (Foldable.any quoted)) (Grammar.listed "and" item),
-          -- One sentence may be two abilities as card data writes them.
-          Grammar.admitting (const (\ms -> Foldable.length ms > 1 || not (Foldable.any quoted ms))) quotation
-        ]
-
 -- | One thing said of the subject.
 part :: Grammar [Modification] -> Oracle.Filter.Number -> Grammar [Either Modification Rule]
 part quotation number =
@@ -1034,7 +1012,7 @@ part quotation number =
           [ Grammar.only (change (Grammar.before gets scaled)),
             Grammar.only (change tapped),
             Grammar.only (Grammar.choice (Grammar.before gets (change resized) : fmap (\literal -> Scope.rarely (Grammar.before literal (change resized))) more)),
-            Grammar.before has (changed (Grammar.choice [granted quotation, spared])),
+            Grammar.before has (changed (Grammar.choice [Becoming.granted quotation, spared])),
             Grammar.only (Grammar.before is (change (becoming number))),
             Grammar.before is (being quotation number),
             Grammar.only (Grammar.before has (change (Becoming.based (Grammar.choice [Grammar.exactly "its mana value" (Quantity.Measure Measure.ManaValue), Count.amount])))),
@@ -1220,8 +1198,8 @@ charged =
         (Grammar.partial (Just . fst) (\p -> Just (p, ())) (Grammar.both (Grammar.choice [life, revealed]) (Grammar.choice [Grammar.word ". If you don't, it enters tapped", Grammar.word (". If you don't, " <> Reference.self <> " enters tapped")])))
 
 -- | The source's own entering, changed (CR 614.1d, CR 723.3a).
-entering :: Grammar Replacement
-entering =
+entering :: Grammar [Modification] -> Grammar Replacement
+entering quotation =
   let make = making Filter.IsSource
       making whom (rewrite, gate) =
         PrintedReplacement.MkPrintedReplacement
@@ -1277,11 +1255,6 @@ entering =
             -- CR 701.4a.
             Grammar.embed EntryPrice.Behold (\p -> case p of EntryPrice.Behold f -> Just f; _ -> Nothing) (Grammar.before "behold " (Syntax.Cost.articled Noun.Permanent))
           ]
-      -- CR 707.5.
-      copying f = EntryRewrite.AsCopy AsCopy.MkAsCopy {AsCopy.eligible = f, AsCopy.amount = Nothing, AsCopy.clauses = [], AsCopy.tapped = False, AsCopy.whenYouDo = Seq.empty, AsCopy.among = CopyDomain.InZone Zone.Battlefield, AsCopy.duration = Nothing, AsCopy.recipient = CopyRecipient.ThisObject, AsCopy.optional = True}
-      copied r = case r of
-        EntryRewrite.AsCopy c -> Just (AsCopy.eligible c)
-        _ -> Nothing
       -- CR 400.7d: asked of the spell it was, not once it has entered.
       you = ControllerRelation.Related PlayerRelation.You
       handCast = Filter.And [Filter.IsSource, Filter.WasCastFrom (Just Zone.Hand), Filter.HeldBy Holder.CastFromPile you, Filter.HeldBy Holder.Caster you]
@@ -1289,7 +1262,7 @@ entering =
       fromHand = Grammar.embed (\r -> making handCast (r, Nothing)) (fmap fst . match) (Grammar.before (Reference.self <> " enters ") (Grammar.after with " if you cast it from your hand"))
    in Grammar.choice . (: [fromHand]) . Grammar.embed make match $
         Grammar.choice
-          [ always (Grammar.embed copying copied (Grammar.before ("you may have " <> Reference.self <> " enter as a copy of any ") (Grammar.after (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Singular)) " on the battlefield"))),
+          [ always (Grammar.embed EntryRewrite.AsCopy (\r -> case r of EntryRewrite.AsCopy c -> Just c; _ -> Nothing) (Copying.entry quotation)),
             named . Grammar.before (Reference.self <> " enters ") $
               Grammar.choice
                 [ always (Grammar.exactly "tapped" tapped),

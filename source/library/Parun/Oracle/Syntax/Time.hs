@@ -73,21 +73,22 @@ lingering = Grammar.spelled (fmap (\(t, d) -> (Text.pack (' ' : t), d)) whiles)
 leading :: Grammar Duration.Duration
 leading = Grammar.spelled (fmap (\(t, d) -> (Text.pack (t <> ", "), d)) (durations <> whiles))
 
--- | When a delayed ability triggers, and from when it watches (CR 603.7a).
-type Moment = (Onset.Onset, TriggerCondition.TriggerCondition)
+-- | When a delayed ability triggers, from when and for how long it watches (CR
+-- 603.7a, CR 603.7b).
+type Moment = ((Onset.Onset, Maybe Duration.Duration), TriggerCondition.TriggerCondition)
 
 moments :: [(String, Moment)]
 moments =
   let begins phase relation = TriggerCondition.StepBegins (StepBegins.MkStepBegins phase Nothing (TurnScope.PlayersTurn (PlayerRef.Relative relation)))
       upkeep = Phase.Beginning BeginningStep.Upkeep
       end = Phase.Ending EndingStep.EndStep
-   in [ ("at the beginning of the next end step", (Onset.Immediately, begins end PlayerRelation.AnyPlayer)),
-        ("at end of combat", (Onset.Immediately, endOfCombat)),
-        ("at the beginning of the next turn's upkeep", (Onset.FromNextTurnOf Nothing, begins upkeep PlayerRelation.AnyPlayer)),
-        ("at the beginning of the next upkeep", (Onset.Immediately, begins upkeep PlayerRelation.AnyPlayer)),
-        ("at the beginning of your next upkeep", (Onset.Immediately, begins upkeep PlayerRelation.You)),
-        ("at the beginning of your next end step", (Onset.Immediately, begins end PlayerRelation.You)),
-        ("at the beginning of the next cleanup step", (Onset.Immediately, begins (Phase.Ending EndingStep.Cleanup) PlayerRelation.AnyPlayer))
+   in [ ("at the beginning of the next end step", ((Onset.Immediately, Nothing), begins end PlayerRelation.AnyPlayer)),
+        ("at end of combat", ((Onset.Immediately, Nothing), endOfCombat)),
+        ("at the beginning of the next turn's upkeep", ((Onset.FromNextTurnOf Nothing, Nothing), begins upkeep PlayerRelation.AnyPlayer)),
+        ("at the beginning of the next upkeep", ((Onset.Immediately, Nothing), begins upkeep PlayerRelation.AnyPlayer)),
+        ("at the beginning of your next upkeep", ((Onset.Immediately, Nothing), begins upkeep PlayerRelation.You)),
+        ("at the beginning of your next end step", ((Onset.Immediately, Nothing), begins end PlayerRelation.You)),
+        ("at the beginning of the next cleanup step", ((Onset.Immediately, Nothing), begins (Phase.Ending EndingStep.Cleanup) PlayerRelation.AnyPlayer))
       ]
 
 endOfCombat :: TriggerCondition.TriggerCondition

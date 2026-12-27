@@ -322,7 +322,7 @@ passagesBy named face =
         ts -> ts
       apart t =
         not (Foldable.null (Ability.keywords t))
-          || Foldable.any (\opener -> Text.isPrefixOf (Text.pack opener) t) ["as an additional cost", "cast ~", "~ c", "you may cast ~", "splice", "affinity", "forecast", "suspend", "{"]
+          || Foldable.any (\opener -> Text.isPrefixOf (Text.pack opener) t) ["as an additional cost", "cast ~", "~ c", "you may cast ~", "splice", "affinity", "forecast", "suspend", "when you cast ~", "{"]
           -- "Whenever ... this turn" is a delayed trigger, the spell's own.
           || (Text.isPrefixOf (Text.pack "when") t && not (Text.isInfixOf (Text.pack "this turn") t))
           || Text.isInfixOf (Text.pack "rather than pay ~'s mana cost") t
