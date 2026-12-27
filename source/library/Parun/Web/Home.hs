@@ -155,7 +155,7 @@ view home =
                      "New game"
                      "Pick your deck, then add a seat for each bot or player, or play alone.",
                    tile [] MkBuildDeck "Build a deck" "Start from a blank list, then save it to play.",
-                   tile [] MkReplays "Replays" "Watch your games again, or the scenarios the rules are tested on."
+                   tile [] MkReplays "Replays" "Watch your games again, solve a puzzle, or see the scenarios the rules are tested on."
                  ]
              ]
           <> ( do

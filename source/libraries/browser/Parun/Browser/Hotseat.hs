@@ -8,6 +8,7 @@ module Parun.Browser.Hotseat where
 import qualified Control.Applicative as Applicative
 import qualified Control.Exception as Exception
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Identity
@@ -52,6 +53,7 @@ import qualified Parun.Types.Persona as Persona
 import qualified Parun.Types.PlayOptions as PlayOptions
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
+import qualified Parun.Types.Puzzle as Puzzle
 import qualified Parun.Types.Question as Question
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
@@ -70,6 +72,7 @@ import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Lobby as Lobby
 import qualified Parun.Web.Name as Name
+import qualified Parun.Web.Puzzle as Web.Puzzle
 import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Screen as Screen
 import qualified Parun.Web.Seat as Seat
@@ -92,8 +95,10 @@ data Start
     -- first, with these options (CR 800.2) under the format the lists'
     -- headers name (Command.game).
     MkDealt GameSettings.GameSettings (NonEmpty.NonEmpty (FilePath, Text.Text))
-  | -- | Played on from this position of the scenario (Command.branch).
-    MkBranched Scenario.Type.Scenario Natural.Type.Natural
+  | -- | Played on from this position of the scenario (Command.branch),
+    -- until the goal of the puzzle it is, if one (Puzzle.played), is met or
+    -- failed.
+    MkBranched Scenario.Type.Scenario Natural.Type.Natural (Maybe Puzzle.Puzzle)
 
 -- | A game from `start` on the page, each seat called by its entry in
 -- the seating the `others` keep (Web.Seating.naming), a guest told only listed
@@ -117,7 +122,8 @@ data Start
 -- 730.1a) dealt here, which leaves it at once, the rest playing on
 -- (Leaving.MkLeaving), else at its next concession question, the page live
 -- while a remote seat decides (awaiting) or the engine works (breathing); leaving
--- for the home screen through `leave`. A remote seat the host hands over is
+-- for the home screen through `leave`; a puzzle, only until its goal is
+-- met or failed, which is then how it came out. A remote seat the host hands over is
 -- the lobby's default bot's from then on (BotSettings.defaultBot), a question
 -- it was asked the bot's to answer: its channel is let go, its time left set
 -- aside. A bot's seat is its new player's from its next question, over their
@@ -150,9 +156,14 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
       seatedNow = IORef.readIORef (seating others)
       count = case start of
         MkDealt _ seats -> Natural.length seats
-        MkBranched scenario _ -> Natural.length (Scenario.seatsOf scenario)
+        MkBranched scenario _ _ -> Natural.length (Scenario.seatsOf scenario)
+      -- A puzzle's seats are never handed over, so its menu does not lead to
+      -- the table's screen.
+      puzzle = case start of
+        MkDealt {} -> Nothing
+        MkBranched _ _ solving -> solving
       started = (Lobby.playOptions bots count host (people <> goldfish)) {PlayOptions.goldfish = Set.map ((+ 1) . PlayerId.unwrap) goldfish}
-  seatRef <- IORef.newIORef . (\s -> s {Seat.yours = Seat.yours s <> Map.keysSet (Map.filter (== Link.MkYours) locals), Seat.handed = Foldable.elem Link.MkHandedOver locals, Seat.hosting = True, Seat.clocks = Web.Clock.resumed (Web.Clock.starting clock people) (fmap snd stored) (Set.toList (Link.botsAfter (fmap fst stored))) running}) . Seat.newSeat (Seating.naming begun) host Ending.unseen =<< IORef.readIORef levelRef
+  seatRef <- IORef.newIORef . (\s -> s {Seat.yours = Seat.yours s <> Map.keysSet (Map.filter (== Link.MkYours) locals), Seat.handed = Foldable.elem Link.MkHandedOver locals, Seat.hosting = Maybe.isNothing puzzle, Seat.goal = foldMap Web.Puzzle.goal puzzle, Seat.clocks = Web.Clock.resumed (Web.Clock.starting clock people) (fmap snd stored) (Set.toList (Link.botsAfter (fmap fst stored))) running}) . Seat.newSeat (Seating.naming begun) host Ending.unseen =<< IORef.readIORef levelRef
   -- The table as the host watches it, where it plays no seat, or none any
   -- longer (unseated), and the seat
   -- deciding there, with the game then and its depth.
@@ -168,12 +179,12 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
           Left _ -> pure (Left (foldMap (Either.fromLeft []) listed))
           Right lists -> do
             settled <- Command.settle Browser.dataRoot settings Nothing (zip (fmap fst (NonEmpty.toList seats)) (NonEmpty.toList lists))
-            pure . flip fmap settled $ \format -> (format, \send next keep watchers breathe playing pooled -> fmap (fmap Command.rendered) (Command.game (const (pure ())) (Text.pack "the web client") send next keep watchers breathe playing pooled registry settings {GameSettings.format = format} (fmap DeckList.deck lists) seed))
-      MkBranched scenario at ->
+            pure . flip fmap settled $ \format -> (format, \send next keep watchers breathe playing pooled -> fmap (Bifunctor.bimap (fmap (Bifunctor.first Just)) Command.rendered) (Command.game (const (pure ())) (Text.pack "the web client") send next keep watchers breathe playing pooled registry settings {GameSettings.format = format} (fmap DeckList.deck lists) seed))
+      MkBranched scenario at _ ->
         let format = case Scenario.Type.start scenario of
               Start.FromDecks settings _ _ _ -> GameSettings.format settings
               Start.FromBoard _ -> Nothing
-         in pure (Right (format, \send next keep watchers breathe playing pooled -> fmap (\outcome -> (outcome >>= \(result, gs) -> maybe (Left (Text.pack "the game has no result")) (\x -> Right (x, gs)) result, Text.empty)) (Command.branch send next keep watchers breathe playing pooled registry Nothing scenario at seed)))
+         in pure (Right (format, \send next keep watchers breathe playing pooled -> fmap (\reached -> (reached, Text.empty)) (Command.branch send next keep watchers breathe playing pooled registry (fmap Puzzle.goal puzzle) scenario at seed)))
     prior <- either (pure . Left) (\(format, _) -> Command.pooled table format cards) ready
     case (,) <$> ready <*> prior of
       Left problems -> pure (Left problems)
@@ -450,7 +461,7 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
               banksNow = banks,
               hands = \seat taker link -> hand seat taker link >> Browser.tapping page (Screen.MkQuestion Web.Question.MkPrintedTexts)
             }
-        (outcome, scenario) <- hearingGuests (played (Protocol.resumed next replayed keep (departing answered)) next keep [Link.deciding movedOn, watchPending] breathe playing pooled)
+        (reached, scenario) <- hearingGuests (played (Protocol.resumed next replayed keep (departing answered)) next keep [Link.deciding movedOn, watchPending] breathe playing pooled)
         finished <- IORef.readIORef seatRef
         watching <- IORef.readIORef watchRef
         sent <- IORef.readIORef guestsRef
@@ -458,6 +469,13 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
         final <- seatedNow
         let called = Seating.naming final
             calledFor seat = if Map.member seat (Seating.remote final) then Seating.wiredNaming final else called
+            outcome = reached >>= \(result, gs) -> maybe (Left (Text.pack "the game has no result")) (\x -> Right (x, gs)) result
+            -- How a puzzle's goal came out, which a game stopped before its
+            -- end has no result to say; one conceded is lost (leaving).
+            judged = do
+              solving <- puzzle
+              Right end <- Just reached
+              Web.Puzzle.ended called (Puzzle.goal solving) end
             -- A seat out of time, or conceding where that decides the
             -- game, ends it as it left.
             early = Monad.mplus (fmap (\seat -> (seat, Text.pack "ran out of time")) (Web.Clock.out (Seat.clocks finished))) (fmap (\seat -> (seat, Text.pack "conceded")) conceded)
@@ -474,7 +492,7 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
             -- no seat's side.
             shared = Foldable.elem Link.MkHandedOver locals
         tell endingFor (\viewpoint -> Link.withheld . endingOf (Seating.wiredNaming final) Nothing viewpoint False outcome)
-        pure . Right . Ending.MkFinished $ case (watching, host) of
+        pure . Right . Ending.MkFinished . maybe id (\(verdict, why) ending -> ending {Ending.verdict = verdict, Ending.said = why}) judged $ case (watching, host) of
           (Nothing, Just seat) -> endingAs (if shared then Nothing else Just seat) seat
           _ -> endingOf called Nothing (maybe Viewpoint.Public Spectator.level watching) False outcome (maybe Ending.unseen Spectator.seen watching)
 
@@ -563,7 +581,7 @@ exchange lookUp page seatRef leave concede request =
         let reading = Applicative.liftA2 (\r again -> again {Web.Card.choice = Web.Card.choice r}) before (before >>= \r -> Seat.readingOf held lookUp pending (Web.Card.object r) (Web.Card.pinned r))
         shownClocks <- facesOf state
         let asked = Question.seat (Request.question pending)
-            screen = Web.Question.MkScreen picked reading (Seat.loggedFor asked state) (Seat.freshOf asked state) focus (Seat.level state) (foldMap (Web.Card.written lookUp) (Request.view pending)) (Seat.seatNamed asked state) shownClocks typed (Seat.hosting state)
+            screen = Web.Question.MkScreen picked reading (Seat.loggedFor asked state) (Seat.freshOf asked state) focus (Seat.level state) (foldMap (Web.Card.written lookUp) (Request.view pending)) (Seat.seatNamed asked state) shownClocks typed (Seat.hosting state) (Seat.goal state)
         IORef.writeIORef seatRef state {Seat.onScreen = Just (Just pending, screen)}
         Browser.display page . fmap Screen.MkQuestion $ Web.Question.view (Seat.names state) pending screen
         (event, value) <- Browser.next page

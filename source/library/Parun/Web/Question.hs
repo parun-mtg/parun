@@ -414,13 +414,15 @@ data Screen = MkScreen
     query :: Text.Text,
     -- | Whether this page hosts the game, so its menu leads to the table's
     -- screen (MkTable).
-    hosts :: Bool
+    hosts :: Bool,
+    -- | A puzzle's goal in words (Parun.Web.Puzzle.goal); empty outside one.
+    goal :: Text.Text
   }
   deriving (Eq, Show)
 
 -- | A screen with nothing picked, read or logged.
 blank :: Screen
-blank = MkScreen Set.empty Nothing Seq.empty 0 Nothing Stops.standard Map.empty False [] Text.empty False
+blank = MkScreen Set.empty Nothing Seq.empty 0 Nothing Stops.standard Map.empty False [] Text.empty False Text.empty
 
 -- | A screen carried onto request `new`, which replaces it: the card read
 -- kept while `new`'s board still shows that object (Wording.recalled), and
@@ -548,6 +550,11 @@ subgameChip :: Natural.Type.Natural -> [Html.Html msg]
 subgameChip depth =
   Monad.guard (depth > 0) *> [Element.el "span" ["subgame"] [Element.attr "title" (Text.pack "A subgame: the main game waits until it ends (CR 730)")] [Element.string (if depth == 1 then "Subgame" else "Subgame, " <> show depth <> " deep")]]
 
+-- | A puzzle's goal on the turn bar; nothing where it is empty.
+goalChip :: Text.Text -> [Html.Html msg]
+goalChip said =
+  Monad.guard (not (Text.null said)) *> [Element.el "span" ["goal-chip"] [Element.attr "title" (Text.pack "The puzzle's goal")] [Element.text said]]
+
 -- | The turn bar's controls: the menu button, whose menu (page.js) leaves
 -- the game for the home screen, or for the table's where the page `hosting`
 -- it asks, and concedes (CR 104.3a) by the event given where the seat may.
@@ -578,7 +585,7 @@ table naming request screen passing controls given prompt =
         (Just b, Just r) -> Board.linking b (Card.object r) given
         _ -> given
    in Element.el "main" ["game"] [] $
-        foldMap (\b -> [Board.turnBar naming [passing] (seatChip naming (seatNamed screen) b <> subgameChip (Request.depth request) <> Clock.view naming (viewerOf request) (seatNamed screen) (clocks screen) <> controls) b]) board
+        foldMap (\b -> [Board.turnBar naming [passing] (seatChip naming (seatNamed screen) b <> goalChip (goal screen) <> subgameChip (Request.depth request) <> Clock.view naming (viewerOf request) (seatNamed screen) (clocks screen) <> controls) b]) board
           <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view naming marks (written screen) b]) board)]
           <> foldMap (Board.hand naming marks) board
           <> side (Text.pack "Your decision") prompt (reading screen) (\r -> board >>= \b -> sheetFor naming request (written screen) b marks r) (logView naming board (viewerOf request) screen)

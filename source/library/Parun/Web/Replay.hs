@@ -30,20 +30,25 @@ import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
+import qualified Parun.Types.Puzzle as Puzzle
 import qualified Parun.Types.Question as Question
 import qualified Parun.Types.Reply as Reply
 import qualified Parun.Types.Request as Request
+import qualified Parun.Types.Scenario as Scenario
 import qualified Parun.Types.Timed as Timed
 import qualified Parun.Types.When as When
 import qualified Parun.Web.Bar as Bar
 import qualified Parun.Web.Board as Board
 import qualified Parun.Web.Card as Card
 import qualified Parun.Web.Element as Element
+import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.History as History
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Icon as Icon
+import qualified Parun.Web.Loading as Loading
 import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Mana as Mana
+import qualified Parun.Web.Puzzle as Web.Puzzle
 import qualified Parun.Web.Question as Web.Question
 import qualified Text.Read
 
@@ -64,10 +69,14 @@ data Event
     MkSearch
   | -- | Opens this scenario.
     MkOpen Text.Text
+  | -- | Plays this puzzle, with no lobby.
+    MkSolve Text.Text
+  | -- | Opens this puzzle's solution.
+    MkSolution Text.Text
   | -- | Plays on from the position shown, its seats filled in the lobby
     -- (Parun.Web.Lobby.PlayOn).
     MkBranch
-  | -- | Back from a replay to the list of scenarios.
+  | -- | Back to the list a replay was opened from.
     MkBack
   | -- | Back from a game played on to the replay where it began.
     MkResumeReplay
@@ -125,13 +134,26 @@ data Source
     MkScenario Text.Text
   | -- | A game finished here, by its key (History.key).
     MkPlayed Text.Text
+  | -- | A puzzle, by its name beneath data/puzzles, less its extension: its
+    -- timeline is its solution.
+    MkPuzzle Text.Text
   deriving (Eq, Show)
 
 -- | Which list the replays screen shows.
 data Shelf
   = MkYourGames
   | MkScenarios
+  | MkPuzzles
   deriving (Bounded, Enum, Eq, Show)
+
+-- | What a list, and a replay opened from it, is read from, a replay's cards
+-- aside.
+needs :: Shelf -> [Loading.Need]
+needs listed' = case listed' of
+  MkYourGames -> []
+  MkScenarios -> [Loading.MkScenarios]
+  -- script/build-web.sh packs the puzzles with the decks.
+  MkPuzzles -> [Loading.MkDecks]
 
 -- | What deleting deletes.
 data Forgetting
@@ -220,7 +242,10 @@ data Frame = MkFrame
     written :: Map.Map ObjectId.ObjectId [Text.Text],
     -- | The key of the game finished here replayed (History.key), to
     -- download; Nothing for a scenario.
-    kept :: Maybe Text.Text
+    kept :: Maybe Text.Text,
+    -- | Whether it is a puzzle's solution, which is never played on from: a
+    -- puzzle is played from its start.
+    solution :: Bool
   }
 
 -- | The page for a frame: the table, and beside it the replay's controls.
@@ -369,9 +394,9 @@ controls naming frame =
           "div"
           ["replay-actions"]
           []
-          ( [Element.button ["branch"] MkBranch [Element.string "Play on from here"]]
+          ( (Monad.guard (not (solution frame)) *> [Element.button ["branch"] MkBranch [Element.string "Play on from here"]])
               <> fmap (\k -> Element.button ["download"] (MkDownload k) [Element.string "Download"]) (Maybe.maybeToList (kept frame))
-              <> [Element.button ["back"] MkBack [Element.string "All replays"]]
+              <> [Element.button ["back"] MkBack [Element.string (if solution frame then "All puzzles" else "All replays")]]
           ),
         Element.el "p" ["subhead"] [] [Element.string "View as"],
         Board.seatPicker
@@ -516,9 +541,10 @@ sheet naming frame r = do
   pure (Card.sheet naming (written frame) b (Just o) r [] (MkTable . Web.Question.MkSwitch) (MkTable Web.Question.MkClose))
 
 -- | The replays screen, laid out as the Decks screen is: its heading, the
--- games finished here and the scenarios as tabs, then the list shown.
-picker :: Listing -> Maybe (Map.Map Text.Text [Text.Text], Map.Map Text.Text Text.Text, [Text.Text]) -> Html.Html Event
-picker shown listedScenarios =
+-- games finished here, the scenarios and the puzzles as tabs, then the list
+-- shown.
+picker :: Listing -> Maybe (Map.Map Text.Text [Text.Text], Map.Map Text.Text Text.Text, [Text.Text]) -> Maybe [(Text.Text, Puzzle.Puzzle)] -> Html.Html Event
+picker shown listedScenarios listedPuzzles =
   Element.el "main" ["scenarios"] [] $
     [ Element.el "div" ["browser-head"] [] [Element.el "h1" [] [] [Element.string "Replays"]],
       Element.el
@@ -526,7 +552,7 @@ picker shown listedScenarios =
         ["shelves"]
         [Element.attr "role" (Text.pack "tablist"), Element.attr "aria-label" (Text.pack "Replays to list")]
         ( do
-            (which, label) <- [(MkYourGames, "Your games"), (MkScenarios, "Scenarios")]
+            (which, label) <- [(MkYourGames, "Your games"), (MkScenarios, "Scenarios"), (MkPuzzles, "Puzzles")]
             let on = which == shelf shown
             pure
               ( Element.el
@@ -540,6 +566,7 @@ picker shown listedScenarios =
       <> case shelf shown of
         MkYourGames -> yourGames shown
         MkScenarios -> scenarioList (typed shown) listedScenarios
+        MkPuzzles -> puzzleList listedPuzzles
 
 -- | The games finished here or imported, then the panel to import one.
 yourGames :: Listing -> [Html.Html Event]
@@ -646,6 +673,69 @@ scenarioList typed' listedScenarios =
                 <> [ Element.el "p" ["count"] [] [Element.string (show (Foldable.length matching) <> " of " <> show (Foldable.length names) <> (if Foldable.length matching > shown then ", the first " <> show shown <> " shown" else ""))],
                      links (take shown matching)
                    ]
+
+-- | The puzzles, by name, once fetched: each its title, its goal and what
+-- else its solver is told, to play or to watch solved.
+puzzleList :: Maybe [(Text.Text, Puzzle.Puzzle)] -> [Html.Html Event]
+puzzleList listedPuzzles = case listedPuzzles of
+  Nothing -> [Element.el "p" [] [] [Element.string "Fetching the puzzles\x2026"]]
+  Just puzzles ->
+    let row (name', puzzle) =
+          Element.el
+            "li"
+            ["game-row"]
+            []
+            [ Element.el
+                "div"
+                ["game-row-text"]
+                []
+                [ Element.el "span" ["game-row-title"] [] [Element.text (Scenario.description (Puzzle.scenario puzzle))],
+                  Element.el "span" [] [] [Element.text (Web.Puzzle.goal puzzle)],
+                  Element.el "span" ["muted", "game-row-meta"] [] [Element.text (Puzzle.brief puzzle)]
+                ],
+              Element.el "div" ["game-row-actions"] [] [Element.button ["primary"] (MkSolve name') [Element.string "Play"], Element.button [] (MkSolution name') [Element.string "Show solution"]]
+            ]
+     in [Element.el "section" ["panel", "puzzles"] [] [Element.el "ul" ["game-rows"] [] (fmap row puzzles)]]
+
+-- | How a puzzle came out (Parun.Web.Puzzle.ended), or why play stopped
+-- before that, with buttons to play it again (MkBranch), to its solution
+-- (MkResumeReplay) and to every puzzle (MkBack).
+puzzled :: Ending.Verdict -> [Text.Text] -> Html.Html Event
+puzzled verdict said =
+  let headed = case verdict of
+        Ending.MkWon -> Just ("won", "Solved")
+        Ending.MkLost -> Just ("lost", "Not solved")
+        _ -> Nothing
+   in Element.el
+        "main"
+        ["message", "puzzle-ended"]
+        []
+        [ Element.el
+            "section"
+            (["verdict"] <> foldMap (pure . fst) headed)
+            []
+            (foldMap (\(_, headline) -> [Element.el "h1" [] [] [Element.string headline]]) headed <> fmap (\line -> Element.el "p" [] [] [Element.text line]) said),
+          Element.el
+            "p"
+            ["ending-actions"]
+            []
+            [ Element.button ["primary"] MkBranch [Element.string "Try again"],
+              Element.button [] MkResumeReplay [Element.string "Show solution"],
+              Element.button [] MkBack [Element.string "All puzzles"]
+            ]
+        ]
+
+-- | Asks before a puzzle played gives up the game in progress, to do it
+-- (MkBranch) or go back to the puzzles (MkBack).
+abandoning :: Html.Html Event
+abandoning =
+  Element.el
+    "main"
+    ["message"]
+    [Element.attr "role" (Text.pack "alertdialog"), Element.attr "aria-label" (Text.pack "Abandon the game in progress?")]
+    [ Element.el "p" [] [] [Element.string "Playing a puzzle abandons the game in progress, which Replays won't keep."],
+      Element.el "p" ["ending-actions"] [] [Element.button ["primary"] MkBack [Element.string "Cancel"], Element.button [] MkBranch [Element.string "Abandon and play"]]
+    ]
 
 -- | How a game played on from a position ended (Parun.Browser.Hotseat.MkBranched),
 -- with buttons back to that position and to play on from it again

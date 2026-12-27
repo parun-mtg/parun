@@ -138,7 +138,7 @@ spec s =
             let build = Text.pack "b"
                 more = (Link.MkReplied (R.Text (Text.pack "Pass")), Map.empty)
                 fillings = Map.fromList [(PlayerId.MkPlayerId 0, Link.MkFilledByBot Difficulty.MkEasy Persona.MkControl), (PlayerId.MkPlayerId 2, Link.MkFilledHere Link.MkHandedOver), (PlayerId.MkPlayerId 3, Link.MkFilledHere Link.MkYours), (PlayerId.MkPlayerId 4, Link.MkFilledByGoldfish), (PlayerId.MkPlayerId 5, Link.MkFilledByInvite)]
-            Foldable.for_ [Link.MkReplayed (Link.MkPlayedOn (Replay.MkScenario (Text.pack "rules/601 cast")) 7 (Link.MkPlaying (PlayerId.MkPlayerId 1)) fillings [Nothing, Name.listed (Text.pack "Maya"), Name.chosen (Text.pack "Jo")] (Just 10)), Link.MkReplayed (Link.playedOn (Replay.MkPlayed (Text.pack "abc")) 0 (PlayerId.MkPlayerId 0))] $ \begun -> do
+            Foldable.for_ [Link.MkReplayed (Link.MkPlayedOn (Replay.MkScenario (Text.pack "rules/601 cast")) 7 (Link.MkPlaying (PlayerId.MkPlayerId 1)) fillings [Nothing, Name.listed (Text.pack "Maya"), Name.chosen (Text.pack "Jo")] (Just 10)), Link.MkReplayed (Link.playedOn (Replay.MkPlayed (Text.pack "abc")) 0 (PlayerId.MkPlayerId 0)), Link.MkReplayed (Link.playedOn (Replay.MkPuzzle (Text.pack "by-a-thread")) 0 (PlayerId.MkPlayerId 0))] $ \begun -> do
               let game = Link.MkSaved key begun (Map.fromList [(0, (Difficulty.MkHard, Persona.MkAggro))]) [(Link.MkReplied (R.Text (Text.pack "Keep")), Map.empty)] Nothing
               Spec.assertEq s (Link.unsaved build (Link.saved build game <> Text.pack "\n" <> Link.savedStep more)) (Right game {Link.steps = Link.steps game <> [more]})
 

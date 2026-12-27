@@ -54,12 +54,14 @@ data Stage
 -- | What a replay's route does at its position.
 data Way
   = MkWatching
-  | -- | Played on, its seats filled in the lobby (Parun.Web.Lobby.PlayOn).
+  | -- | Played on, its seats filled in the lobby (Parun.Web.Lobby.PlayOn),
+    -- or a puzzle played.
     MkPlayingOn
   deriving (Eq, Show)
 
 -- | The route's fields: a scenario by its name (scenario=, and at=), a game
--- finished here by its key (game=), played on with branch; the replays as
+-- finished here by its key (game=), a puzzle by its name (puzzle=), played
+-- on with branch; the replays as
 -- replays, though the empty scenario= of an older link reads so too.
 fields :: Route -> [(Text.Text, Text.Text)]
 fields route =
@@ -79,6 +81,7 @@ fields route =
           let which = case source of
                 Web.Replay.MkScenario name -> (Text.pack "scenario", name)
                 Web.Replay.MkPlayed key -> (Text.pack "game", key)
+                Web.Replay.MkPuzzle name -> (Text.pack "puzzle", name)
               branch = case way of
                 MkWatching -> []
                 MkPlayingOn -> [(Text.pack "branch", Text.empty)]
@@ -112,6 +115,7 @@ parse query =
             MkReplays <$ named "scenario",
             MkReplays <$ field "replays",
             named "game" >>= fmap (replay . Web.Replay.MkPlayed),
+            named "puzzle" >>= fmap (replay . Web.Replay.MkPuzzle),
             MkPlay <$ field "play",
             MkJoin MkGathering <$ field "join",
             MkJoin MkSeated <$ field "seated",

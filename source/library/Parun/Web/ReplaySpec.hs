@@ -9,7 +9,10 @@ import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
+import qualified Parun.Codec.Puzzle as Codec.Puzzle
 import qualified Parun.Extra.Text as Text.Extra
+import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Answer as Answer
@@ -25,9 +28,11 @@ import qualified Parun.Types.Reply as Reply
 import qualified Parun.Types.Request as Request
 import qualified Parun.Types.Timed as Timed
 import qualified Parun.Types.When as When
+import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.History as History
 import qualified Parun.Web.HistorySpec as HistorySpec
 import qualified Parun.Web.Html as Html
+import qualified Parun.Web.Loading as Loading
 import qualified Parun.Web.Replay as Replay
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -117,6 +122,12 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
       Spec.assertBool s (not (Text.isInfixOf (Text.pack "&amp;branch") (Html.toText page))) "no branch link"
       Spec.assertBool s (not (Text.isInfixOf (Text.pack "Play on with") (Html.toText page))) "no seats to fill"
 
+    Spec.it s "never offers to play on from a puzzle's solution, which goes back to the puzzles" $ do
+      let page = Replay.view Wording.unnamed frame {Replay.solution = True}
+          tapped label = Html.labelled (Text.pack "button") (Text.pack label) page >>= \path -> Html.handler (Text.pack "click") path page
+      Spec.assertEqWith s "play on" (tapped "Play on from here") Nothing
+      Spec.assertEqWith s "back" (tapped "All puzzles") (Just Replay.MkBack)
+
     Spec.it s "offers a game finished here to download, and no scenario" $ do
       let tapped f = let page = Replay.view Wording.unnamed f in Html.labelled (Text.pack "button") (Text.pack "Download") page >>= \path -> Html.handler (Text.pack "click") path page
       Spec.assertEqWith s "a game" (tapped frame {Replay.kept = Just (Text.pack "3")}) (Just (Replay.MkDownload (Text.pack "3")))
@@ -179,7 +190,7 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
 
   Spec.describe s "picker" $ do
     Spec.it s "lists the names holding what is typed, whatever its case" $ do
-      let view = Replay.picker (Replay.listing []) {Replay.typed = Text.pack "PIKER"} (Just (Map.empty, Map.empty, fmap Text.pack ["goblin-piker-attacks", "shock-kills", "a-piker-blocks"]))
+      let view = Replay.picker (Replay.listing []) {Replay.typed = Text.pack "PIKER"} (Just (Map.empty, Map.empty, fmap Text.pack ["goblin-piker-attacks", "shock-kills", "a-piker-blocks"])) Nothing
           page = Html.toText view
       Spec.assertEqWith s "match" (Html.labelled (Text.pack "button") (Text.pack "Goblin piker attacks") view >>= \path -> Html.handler (Text.pack "click") path view) (Just (Replay.MkOpen (Text.pack "goblin-piker-attacks")))
       Spec.assertBool s (not (Text.isInfixOf (Text.pack "href=\"?scenario=") page)) "no link"
@@ -188,7 +199,7 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
 
     Spec.it s "lists the manifest's matching names under their themes ahead of every name" $ do
       let themes = Map.fromList [(Text.pack "Combat", fmap Text.pack ["a-piker-blocks", "shock-kills"]), (Text.pack "Burn", fmap Text.pack ["shock-kills"])]
-          page = Html.toText $ Replay.picker (Replay.listing []) {Replay.typed = Text.pack "piker"} (Just (themes, Map.empty, fmap Text.pack ["goblin-piker-attacks", "shock-kills", "a-piker-blocks"]))
+          page = Html.toText $ Replay.picker (Replay.listing []) {Replay.typed = Text.pack "piker"} (Just (themes, Map.empty, fmap Text.pack ["goblin-piker-attacks", "shock-kills", "a-piker-blocks"])) Nothing
           at :: String -> Int
           at needle = Text.length (fst (Text.Extra.breakOn (Text.pack needle) page))
       Spec.assertBool s (at ">Combat<" < at "Every scenario" && at "Every scenario" < at "goblin-piker-attacks") "the theme first"
@@ -197,17 +208,40 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
 
     Spec.it s "titles a scenario from its description where it was read, and matches the title" $ do
       let described = Map.fromList [(Text.pack "shock-kills", Text.pack "CR 120.3: Shock deals 2 damage to a bear")]
-          view = Replay.picker (Replay.listing []) {Replay.typed = Text.pack "bear"} (Just (Map.empty, described, fmap Text.pack ["goblin-piker-attacks", "shock-kills"]))
+          view = Replay.picker (Replay.listing []) {Replay.typed = Text.pack "bear"} (Just (Map.empty, described, fmap Text.pack ["goblin-piker-attacks", "shock-kills"])) Nothing
       Spec.assertEqWith s "titled" (Html.labelled (Text.pack "button") (Text.pack "Shock deals 2 damage to a bear") view >>= \path -> Html.handler (Text.pack "click") path view) (Just (Replay.MkOpen (Text.pack "shock-kills")))
 
     Spec.it s "says the scenarios are being fetched until they are" $ do
-      Spec.assertBool s (Text.isInfixOf (Text.pack "Fetching the scenarios") (Html.toText (Replay.picker (Replay.listing []) Nothing))) "fetching"
+      Spec.assertBool s (Text.isInfixOf (Text.pack "Fetching the scenarios") (Html.toText (Replay.picker (Replay.listing []) Nothing Nothing))) "fetching"
+
+  Spec.describe s "puzzles" $ do
+    let shown = (Replay.listing []) {Replay.shelf = Replay.MkPuzzles}
+        page = Replay.picker shown Nothing
+        tapping label view = Html.labelled (Text.pack "button") (Text.pack label) view >>= \path -> Html.handler (Text.pack "click") path view
+    Spec.it s "lists each puzzle's title, goal and brief, to play or to watch solved, with no filter" $ do
+      puzzle <- either (Spec.assertFailure s . Text.unpack) pure (Common.parse (Text.pack oneTurn) >>= Codec.decode Codec.Puzzle.codec)
+      let view = page (Just [(Text.pack "one-turn", puzzle)])
+      Spec.assertEqWith s "said" (fmap (\said -> Text.isInfixOf (Text.pack said) (Html.content view)) ["Three Is Enough", "Win this turn", "Your opponent has no hand."]) [True, True, True]
+      Spec.assertEqWith s "play" (tapping "Play" view) (Just (Replay.MkSolve (Text.pack "one-turn")))
+      Spec.assertEqWith s "solution" (tapping "Show solution" view) (Just (Replay.MkSolution (Text.pack "one-turn")))
+      Spec.assertBool s (not (Text.isInfixOf (Text.pack "type=\"search\"") (Html.toText view))) "no filter"
+
+    Spec.it s "is a tab of its own, shown before the puzzles are read" $ do
+      Spec.assertEqWith s "the tab" (tapping "Puzzles" (Replay.picker (Replay.listing []) Nothing Nothing)) (Just (Replay.MkShow Replay.MkPuzzles))
+      Spec.assertBool s (Text.isInfixOf (Text.pack "Fetching the puzzles") (Html.content (page Nothing))) "fetching"
+
+    Spec.it s "waits on the decks' chunk, never the scenarios'" $ do
+      Spec.assertEq s (fmap Replay.needs [minBound .. maxBound]) [[], [Loading.MkScenarios], [Loading.MkDecks]]
+
+    Spec.it s "asks before giving up a game in progress" $ do
+      Spec.assertEqWith s "give up" (tapping "Abandon and play" Replay.abandoning) (Just Replay.MkBranch)
+      Spec.assertEqWith s "not" (tapping "Cancel" Replay.abandoning) (Just Replay.MkBack)
 
   Spec.describe s "your games" $ do
     let games = fmap (\n -> HistorySpec.game {History.ended = n}) [1, 3, 2]
         shown = Replay.listing games
-        page listing = Html.toText (Replay.picker listing Nothing)
-        tapping label listing = let view = Replay.picker listing Nothing in Html.labelled (Text.pack "button") (Text.pack label) view >>= \path -> Html.handler (Text.pack "click") path view
+        page listing = Html.toText (Replay.picker listing Nothing Nothing)
+        tapping label listing = let view = Replay.picker listing Nothing Nothing in Html.labelled (Text.pack "button") (Text.pack label) view >>= \path -> Html.handler (Text.pack "click") path view
     Spec.it s "shows the games finished here first, newest first, each to watch, play again or download" $ do
       Spec.assertEqWith s "the shelf" (Replay.shelf shown, Replay.shelf (Replay.listing [])) (Replay.MkYourGames, Replay.MkScenarios)
       Spec.assertEqWith s "newest first" (fmap History.ended (Replay.games shown)) [3, 2, 1]
@@ -250,7 +284,7 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
       Spec.assertEqWith s "none" (Replay.scrubbedTo []) Nothing
 
   Spec.describe s "import" $ do
-    let view listing = Replay.picker listing Nothing
+    let view listing = Replay.picker listing Nothing Nothing
         -- What this event sends from the control of this id.
         handled event control listing =
           let byId html = case html of
@@ -282,6 +316,21 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
           tapped label = Html.labelled (Text.pack "button") (Text.pack label) view >>= \path -> Html.handler (Text.pack "click") path view
       Spec.assertEqWith s "back" (tapped "Back to the replay") (Just Replay.MkResumeReplay)
       Spec.assertEqWith s "again" (tapped "Play on again") (Just Replay.MkBranch)
+
+  Spec.describe s "puzzled" $ do
+    let view verdict = Replay.puzzled verdict [Text.pack "Why."]
+        tapped label = Html.labelled (Text.pack "button") (Text.pack label) (view Ending.MkLost) >>= \path -> Html.handler (Text.pack "click") path (view Ending.MkLost)
+    Spec.it s "says whether the puzzle was solved, or neither where play stopped, and why" $ do
+      let said verdict = Text.takeWhile (/= '.') (Html.content (view verdict))
+      Spec.assertEq s (fmap said [Ending.MkWon, Ending.MkLost, Ending.MkStopped]) (fmap Text.pack ["SolvedWhy", "Not solvedWhy", "Why"])
+
+    Spec.it s "tries again, shows the solution or goes back to the puzzles" $ do
+      Spec.assertEq s (fmap tapped ["Try again", "Show solution", "All puzzles"]) (fmap Just [Replay.MkBranch, Replay.MkResumeReplay, Replay.MkBack])
+
+-- | A puzzle to list.
+oneTurn :: String
+oneTurn =
+  "{\"description\":\"Three Is Enough\",\"goal\":{\"WinBy\":4},\"brief\":\"Your opponent has no hand.\",\"board\":{\"active\":\"alice\",\"step\":\"PrecombatMain\",\"turn\":4,\"seats\":[{\"name\":\"alice\"},{\"name\":\"bob\"}]}}"
 
 -- | The path to the step button a screen reader names this.
 step :: String -> Html.Html msg -> Maybe (Seq.Seq Natural.Natural)
@@ -317,5 +366,6 @@ frame =
       Replay.failure = Nothing,
       Replay.reading = Nothing,
       Replay.written = Map.empty,
-      Replay.kept = Nothing
+      Replay.kept = Nothing,
+      Replay.solution = False
     }

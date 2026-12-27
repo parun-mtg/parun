@@ -4495,6 +4495,7 @@ library
     Parun.Web.Onlookers
     Parun.Web.Patch
     Parun.Web.Printed
+    Parun.Web.Puzzle
     Parun.Web.Question
     Parun.Web.Rejoin
     Parun.Web.RejoinSpec
