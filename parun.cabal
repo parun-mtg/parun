@@ -2879,6 +2879,7 @@ library
     Parun.Oracle.Syntax.Attempt
     Parun.Oracle.Syntax.Becoming
     Parun.Oracle.Syntax.Casting
+    Parun.Oracle.Syntax.Causing
     Parun.Oracle.Syntax.Chance
     Parun.Oracle.Syntax.Changing
     Parun.Oracle.Syntax.Choosing
