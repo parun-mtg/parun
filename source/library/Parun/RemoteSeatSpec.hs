@@ -289,6 +289,18 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
       Spec.assertEqWith s "what it had read, then the change" (logOf (played' raised)) (public <> [Log.MkChanged (Change.sentence Wording.unnamed (Change.MkSpectator 1 Nothing (Change.MkSees Viewpoint.Everything)))])
       Spec.assertEqWith s "then as one shown everything throughout" after (drop (Foldable.length (shownTo' Viewpoint.Everything before)) throughout)
 
+  Spec.it s "CR 400.2 a spectator who takes a seat has read all the public has, up to the game as it stands, no hidden card, and reads none of it again from the seat" $ do
+    piker <- S.printingOf s registry "Goblin Piker"
+    standings <- lookingOn piker . stoodAt . cut 9 <$> BotSpec.bears s registry
+    let readBy at = Maybe.fromMaybe Ending.unseen . Map.lookup 7 . Onlookers.seen . fst . played' $ tabled (invitedAt Viewpoint.Public 7) >> tabled (Table.heard 7 (Link.MkHello Nothing Nothing)) >> foldStands (take at standings)
+        logged seat = Foldable.toList . Ending.loggedFor seat
+    Foldable.for_ (zip [1 .. Foldable.length standings] standings) $ \(at, now@(_, gs, _, _)) -> Foldable.for_ [S.alice, S.bob] $ \seat -> do
+      -- What it last read a decision earlier; a seat that looked at a card
+      -- has more to read of the same turn.
+      let sat = Link.seated Wording.unnamed seat (Just now) (readBy (at - 1))
+      Spec.assertEqWith s "as the public" (logged (Just seat) sat) (logged Nothing (readBy at))
+      Spec.assertEqWith s "nothing again" (logged (Just seat) (Ending.see Wording.unnamed (PlayerView.Engine.viewFor (Viewpoint.Seat seat) gs) sat)) (logged (Just seat) sat)
+
   Spec.it s "a spectator removed is told the host ended their watching and nothing more, and every other spectator that they left" $ do
     standings <- stoodAt . cut 8 <$> BotSpec.bears s registry
     let (before, from) = splitAt 5 standings
@@ -660,7 +672,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
           Spec.assertEqWith s (at "read from the turn before") (take 1 begun) [turn - 1]
           Spec.assertEqWith s (at "the last of it that they came") (take 1 (reverse entries)) [Log.MkChanged (Text.pack "Zoe now plays Player 3's seat.")]
         _ -> Spec.assertFailure s (at ("opened with: " <> show (take 2 theirs)))
-      Spec.assertEqWith s (at "the other guest told once") (filter isChange (sentTo 1 table)) [Link.MkChanged (Change.MkPlayerSeated S.carol (Just (Text.pack "Zoe")))]
+      Spec.assertEqWith s (at "the other guest told once") (filter isChange (sentTo 1 table)) [Link.MkChanged (Change.MkPlayerSeated S.carol (Just (Text.pack "Zoe")) Nothing)]
       Spec.assertBool s (either (const False) (either (const False) (const True)) outcome) (at "finished")
       sameAgain s matchup script outcome table [0, 1, 2]
 
@@ -720,6 +732,67 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
     Spec.assertEqWith s "the page asked after" (filter ((> 12) . fst) (pageAsked table)) []
     Spec.assertEqWith s "no card one cannot see" (unseenSent table) Set.empty
     sameAgain s matchup script outcome table [0, 1, 6]
+
+  Spec.it s "a spectator who takes the bot's seat offered plays it to the end over the channel they watch on, from the log they have: at once, or once the bot has answered what it was asked; sent no other's hand or library, as a spectator or since, and everyone told once" $ do
+    matchup <- threeSeats 8 <$> BotSpec.bears s registry
+    let script = MkScript MkByBot Nothing [] Nothing
+        zoe = Name.listed (Text.pack "Zoe")
+        seated = Link.MkChanged (Change.MkPlayerSeated S.carol (Just (Text.pack "Zoe")) (Just 1))
+        startsSeat message = case message of Link.MkStart _ _ -> True; _ -> False
+    Foldable.for_ [Nothing, Just S.carol] $ \during -> do
+      let (outcome, table) = talkedTable [MkTalk 8 Nothing proposes, MkTalk 12 during (says S.carol True), MkTalk 13 Nothing (says S.carol True)] script [] matchup
+          at text = maybe "at once: " (const "once decided: ") during <> text
+          (before, after) = List.break startsSeat (sentTo 3 table)
+      Spec.assertBool s (either (const False) (either (const False) (const True)) outcome) (at "finished")
+      Spec.assertEqWith s (at "kept, once") (filter isHanded (fmap fst (made table))) [Link.MkHanded S.carol (Link.MkPerson zoe)]
+      Spec.assertEqWith s (at "offered once") (filter (\m -> case m of Link.MkOffer _ -> True; _ -> False) (sentTo 3 table)) [Link.MkOffer (Just S.carol)]
+      Spec.assertEqWith s (at "the match-up last before it, their seat theirs") (fmap (\m -> case m of Link.MkMatchup places _ -> fmap Link.yours places; _ -> []) (take 1 (reverse before))) [[False, False, True]]
+      -- What her page logged as it watched.
+      let watched = Foldable.foldl' (\saw m -> case m of Link.MkDeciding _ shown _ _ -> Ending.see (Name.wiredNaming [Nothing, Name.listed (Text.pack "Noah"), Nothing]) shown saw; _ -> saw) Ending.unseen before
+          logged = Foldable.toList (Ending.loggedFor Nothing watched)
+          starts = do
+            Link.MkStart level saw <- take 1 after
+            pure (level, take (Foldable.length logged) (Foldable.toList (Ending.loggedFor (Just S.carol) saw)))
+      Spec.assertBool s (Foldable.length logged > 5) (at "setup: she watched a while")
+      Spec.assertEqWith s (at "the seat, from the log she had") starts [(Viewpoint.Seat S.carol, logged)]
+      Spec.assertBool s (Foldable.any isAsked after) (at "asked over the same channel")
+      Spec.assertBool s (not (Foldable.any isAsked before)) (at "asked nothing before")
+      Spec.assertEqWith s (at "no card she, or a guest, cannot see") (unseenSent table) Set.empty
+      Spec.assertBool s (Foldable.any ((== 3) . fst) (ownSent table)) (at "her own hand sent")
+      Spec.assertEqWith s (at "told once") (filter isChange (sentTo 1 table)) [seated]
+      Spec.assertEqWith s (at "no spectator") (Map.keys (Table.spectators (Onlookers.table (telling table)))) []
+      sameAgain s matchup script outcome table [1, 2, 6]
+
+  Spec.it s "one who took a seat the game ended before giving them is told the ending, as they last saw it" $ do
+    let sits = tabled (invitedAt Viewpoint.Public 7) >> tabled (Table.heard 7 (Link.MkHello Nothing Nothing)) >> tabled (Table.update (Table.MkProposesSeat S.bob 7) Text.empty) >> tabled (Table.heard 7 (Link.MkTakes S.bob True))
+        ends = Onlookers.end wire' (\level saw -> (Link.removed Nothing saw) {Ending.said = [Text.pack (show level)]})
+        (_, sent) = played' (sits >> State.gets fst >>= ends)
+    Spec.assertEq s (Maybe.mapMaybe (\m -> case m of Link.MkEnd ending -> Just (Ending.said ending); _ -> Nothing) (sentTo' 7 sent)) [[Text.pack (show Viewpoint.Public)]]
+
+  Spec.it s "a bot's seat offered stays the bot's where the spectator says no, or a yes comes late, to no offer or another seat's, or once they were shown more, though shown less again" $ do
+    matchup <- threeSeats 8 <$> BotSpec.bears s registry
+    let withdraws = Table.update (Table.MkWithdraws S.carol) Text.empty
+        yes = says S.carol True
+        sequenced = zipWith (\n act -> MkTalk n Nothing act) [8 ..]
+        offers table = do
+          Link.MkOffer seat <- sentTo 3 table
+          pure seat
+        cases =
+          [ ("said no", [proposes, says S.carol False, yes], [Just S.carol]),
+            ("never offered", [yes], []),
+            ("another seat's", [proposes, says S.bob True], [Just S.carol]),
+            ("taken back", [proposes, withdraws, yes], [Just S.carol, Nothing]),
+            ("shown more since", [proposes, showsHer "hands", yes, showsHer "public", yes], [Just S.carol, Nothing]),
+            ("shown more before", [showsHer "everything", showsHer "public", proposes, yes], [])
+          ]
+    Foldable.for_ cases $ \(name, acts, told) -> do
+      let (outcome, table) = talkedTable (sequenced acts) (MkScript MkByBot Nothing [] Nothing) [] matchup
+          at text = name <> ": " <> text
+      Spec.assertBool s (either (const False) (either (const False) (const True)) outcome) (at "finished")
+      Spec.assertEqWith s (at "all of it done") (Foldable.length (toSay table)) 0
+      Spec.assertEqWith s (at "the bot's still") (Seating.remote (seatedAs table), filter isHanded (fmap fst (made table))) (Map.singleton S.bob 1, [])
+      Spec.assertEqWith s (at "offered") (offers table) told
+      Spec.assertBool s (not (Foldable.any isAsked (sentTo 3 table))) (at "asked nothing")
 
   Spec.it s "a seat that goes from a guest to a bot and to someone new keeps its time, and one nobody played has all of it; picked up from its lines before, between or after, the game asks the same and ends the same" $ do
     matchup <- threeSeats 8 <$> BotSpec.bears s registry
@@ -980,7 +1053,8 @@ threeSeats n matchup = cut n (matchup <> pure (S.carol, snd (NonEmpty.head match
 -- and kind of each prompt a seat answers, by how many steps were made
 -- before it, and of each the host's page is asked; the time and the clocks; the seats asked concession questions
 -- just before the prompt pending (Command.concessionRun); the seat that
--- conceded; and the hands seats are yet to change to.
+-- conceded; the hands seats are yet to change to; and what is yet to be done at
+-- the host's Table screen.
 data Table = MkTable
   { toMake :: [Link.Step],
     made :: [(Link.Step, Link.Banks)],
@@ -998,13 +1072,30 @@ data Table = MkTable
     tableClocks :: Clock.Clocks,
     concessions :: ([PlayerId.PlayerId], Bool),
     conceded :: Maybe PlayerId.PlayerId,
-    toSwap :: [Swap]
+    toSwap :: [Swap],
+    toSay :: [Talk]
   }
 
 type Tabled = Except.ExceptT PlayerId.PlayerId (State.State Table)
 
 -- The seat the host has someone else play once so many steps are made.
 data Swap = MkSwap Int PlayerId.PlayerId Link.Taker
+
+-- What the host does at the Table screen, or a spectator says, once so many
+-- steps are made: as any question comes, or while this seat's bot decides.
+data Talk = MkTalk Int (Maybe PlayerId.PlayerId) (Table.Table -> (Table.Table, [Table.Ask]))
+
+-- The host offers Carol's seat to the spectator of link 3, Zoe; and what she
+-- answers of this seat.
+proposes :: Table.Table -> (Table.Table, [Table.Ask])
+proposes = Table.update (Table.MkProposesSeat S.carol 3) Text.empty
+
+says :: PlayerId.PlayerId -> Bool -> Table.Table -> (Table.Table, [Table.Ask])
+says seat yes = Table.heard 3 (Link.MkTakes seat yes)
+
+-- The host shows Zoe this level, by its value in the menu.
+showsHer :: String -> Table.Table -> (Table.Table, [Table.Ask])
+showsHer level = Table.update (Table.MkInvites (Lobby.MkSees 3)) (Text.pack level)
 
 -- What happens at the table: who plays Carol's seat at the start; whether
 -- Bob's channel closes at his first priority with more to do than pass, or,
@@ -1038,7 +1129,12 @@ sentTo n = fmap snd . filter ((== n) . fst) . sentOut
 -- answer, the steps `start` made again first. A seat whose guest drops goes
 -- to a bot.
 handedTable :: Script -> [Link.Step] -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> (Either PlayerId.PlayerId (Either Text.Text (Result.Result, GameState.GameState)), Table)
-handedTable script start matchup =
+handedTable = talkedTable []
+
+-- 'handedTable', where `talks` has something done at the Table screen, with
+-- Zoe watching from the start over link 3, at public.
+talkedTable :: [Talk] -> Script -> [Link.Step] -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> (Either PlayerId.PlayerId (Either Text.Text (Result.Result, GameState.GameState)), Table)
+talkedTable talks script start matchup =
   let table :: (Table -> a) -> Tabled a
       table = Trans.lift . State.gets
       change :: (Table -> Table) -> Tabled ()
@@ -1090,6 +1186,21 @@ handedTable script start matchup =
       -- while it is `answering`, a bot's as it searches, any other's before;
       -- a bot's whose own question it is waits for its answer.
       swapping pending answering = do
+        said <- table (\t -> (toMake t, toSay t, Foldable.length (made t)))
+        case said of
+          ([], MkTalk n during act : rest, count)
+            | n <= count,
+              maybe (not answering) (\seat -> answering && seat == pending) during -> do
+                change (\t -> t {toSay = rest})
+                seating <- table seatedAs
+                now <- table (\t -> Clock.banks (tableTime t) (tableClocks t))
+                done@(_, asks) <- table (act . Onlookers.table . telling)
+                hosting' (Onlookers.act (Seating.wiredNaming seating) wire (Seating.places Nothing seating threePlaces) now done)
+                Foldable.for_ asks $ \ask -> case ask of
+                  Table.MkTells what -> Foldable.for_ (Map.elems (Seating.remote seating)) (\k -> post k (Link.MkChanged what))
+                  Table.MkSits k seat name -> hand pending seat (Link.MkPerson name) (Just k)
+                  _ -> pure ()
+          _ -> pure ()
         due <- table (\t -> (toMake t, toSwap t, Foldable.length (made t), seatedAs t))
         case due of
           ([], MkSwap n seat taker : rest, count, seating)
@@ -1099,10 +1210,13 @@ handedTable script start matchup =
                 link <- case taker of
                   Link.MkBot _ -> pure Nothing
                   Link.MkPerson _ -> Just <$> allotted
-                if Seating.deciding (Just pending) seat seating
-                  then change (\t -> t {seatedAs = (seatedAs t) {Seating.waiting = [(seat, taker, link)]}})
-                  else takeOver True seat taker link
+                hand pending seat taker link
           _ -> pure ()
+      hand pending seat taker link = do
+        seating <- table seatedAs
+        if Seating.deciding (Just pending) seat seating
+          then change (\t -> t {seatedAs = (seatedAs t) {Seating.waiting = [(seat, taker, link)]}})
+          else takeOver True seat taker link
       allotted = do
         n <- table (Table.nextLink . Onlookers.table . telling)
         change (\t -> t {telling = (telling t) {Onlookers.table = (Onlookers.table (telling t)) {Table.nextLink = n + 1}}})
@@ -1131,9 +1245,10 @@ handedTable script start matchup =
               Monad.when fresh (told sees')
               hosting' (Onlookers.tell (Seating.wiredNaming after) wire sees')
           Link.MkPerson name -> do
-            let what = Change.MkPlayerSeated seat (name >>= Name.onWire)
+            was <- table (\t -> Monad.guard fresh *> link >>= \n -> Onlookers.formerly n (telling t))
+            let what = Change.MkPlayerSeated seat (name >>= Name.onWire) (fst <$> was)
             present <- table (Onlookers.present . telling)
-            let joined = Ending.note named what (Just seat) (Link.joining named present (Viewpoint.Seat seat) standing')
+            let joined = Ending.note named what (Just seat) (maybe (Link.joining named present (Viewpoint.Seat seat) standing') (Link.seated named seat standing' . snd) was)
             change (\t -> t {tableClocks = Clock.takeUp (Just 10) seat (tableClocks t)})
             Monad.when fresh (told what)
             change (\t -> t {seatedAs = after, guestSeen = Map.insert seat joined (guestSeen t)})
@@ -1223,7 +1338,7 @@ handedTable script start matchup =
           { toMake = start,
             made = [],
             seatedAs = began,
-            telling = Onlookers.new Wording.unnamed Nothing (Table.new 3 Map.empty),
+            telling = Onlookers.new Wording.unnamed Nothing (if Foldable.null talks then Table.new 3 Map.empty else Table.new 4 (Map.singleton 3 (Lobby.newInvite 3) {Lobby.connected = True, Lobby.guestName = Name.listed (Text.pack "Zoe")})),
             downLinks = Set.empty,
             sentOut = [],
             unseenSent = Set.empty,
@@ -1236,7 +1351,8 @@ handedTable script start matchup =
             tableClocks = Clock.starting (Just 10) (Seating.people began),
             concessions = ([], False),
             conceded = Nothing,
-            toSwap = swaps script
+            toSwap = swaps script,
+            toSay = talks
           }
 
 -- Each seat as the lobby had it.
@@ -1351,6 +1467,7 @@ channel g =
             Link.MkNoted change -> State.modify' (\w -> w {noted = Map.insertWith (flip (<>)) g [change] (noted w)})
             Link.MkSeating _ -> pure ()
             Link.MkShown _ _ -> pure ()
+            Link.MkOffered _ -> pure ()
             Link.MkIgnored -> pure ()
    in Link.MkChannel send (received g)
 

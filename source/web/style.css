@@ -2139,6 +2139,32 @@ main.lobby .table-seats .confirm .choices {
   justify-content: flex-start;
 }
 
+.table-seats .seat-offered {
+  margin: 0;
+  padding: 0 16px 16px;
+  font-size: 13px;
+}
+
+/* The seat the host offers a spectator (Spectator.offerView). */
+.seat-offer {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 12px;
+  border: 2px solid var(--act);
+  border-radius: 8px;
+}
+
+.seat-offer p {
+  margin: 0;
+}
+
+.seat-offer .choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* Whether the host plays or watches, and what it sees (Lobby.hostView). */
 .lobby-host {
   display: flex;

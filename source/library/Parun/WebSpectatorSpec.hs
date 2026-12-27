@@ -82,6 +82,17 @@ spec s registry = Spec.describe s "WebSpectator" $ do
     let change = Change.MkBotSeated S.bob
     Spec.assertEq s (Foldable.elem (Log.MkChanged (Change.sentence Wording.unnamed change)) (Ending.loggedFor Nothing (Spectator.seen (Spectator.noted change watching)))) True
 
+  Spec.it s "shows the seat the host offers, answered once, and what it waits on after a yes" $ do
+    let offered = Spectator.offering (Just S.bob) (Spectator.new Wording.unnamed Viewpoint.Public False Ending.unseen)
+        said yes = Spectator.update (\_ _ _ -> Nothing) (Spectator.MkAnswers yes)
+        text = Html.toText . Spectator.view Map.empty []
+        tapped label state = Html.labelled (Text.pack "button") (Text.pack label) (Spectator.view Map.empty [] state) >>= \path -> Html.handler (Text.pack "click") path (Spectator.view Map.empty [] state)
+    Spec.assertBool s (Text.isInfixOf (Text.pack "The host offers you <strong>Player 2's seat</strong>") (text offered)) "offered"
+    Spec.assertEqWith s "the two answers" (tapped "Take it" offered, tapped "No thanks" offered) (Just (Spectator.MkAnswers True), Just (Spectator.MkAnswers False))
+    Spec.assertEqWith s "answers it, once" (fmap Spectator.answering [offered, said True offered, said False offered]) [Just S.bob, Nothing, Nothing]
+    Spec.assertEqWith s "after a yes, then" (Text.isInfixOf (Text.pack "You take <strong>Player 2's seat</strong> as soon as") (text (said True offered)), tapped "Take it" (said True offered)) (True, Nothing)
+    Spec.assertEqWith s "none after a no, or once taken back" (fmap Spectator.offered [said False offered, Spectator.offering Nothing (said True offered)]) [Nothing, Nothing]
+
   Spec.it s "watches on at everything, from the seat the host's page gave to a bot, its log going on under no seat and nothing in it twice" $ do
     gs <- PlayerViewSpec.started s registry
     let from = PlayerView.Engine.viewFor (Viewpoint.Seat S.bob) gs

@@ -132,6 +132,40 @@ spec s = Spec.describe s "Parun.Web.Table" $ do
     let (left, closes) = Table.departed (Set.singleton seat) linked
     Spec.assertEqWith s "gone with the seat" (closes, Table.offers left, did (Table.MkOffersSeat seat) left) ([Table.MkCloses 6], Map.empty, (left, []))
 
+  Spec.it s "offers a bot's seat to a spectator who has only ever seen public information, one offer a seat and one a spectator, and has them play it once they say yes" $ do
+    let did event = Table.update event Text.empty
+        seat = PlayerId.MkPlayerId 1
+        other = PlayerId.MkPlayerId 2
+        -- Spectator 1 on link 1, at public.
+        joined = fst (Table.heard 1 (hello "Sam") lobbied)
+        bots = Table.holders 3 Map.empty (seated 1) Map.empty
+        drawn = Table.view Wording.unnamed bots
+        tapped label table = Html.labelled (Text.pack "button") (Text.pack label) (drawn table) >>= \path -> Html.handler (Text.pack "click") path (drawn table)
+        (offered, asks) = did (Table.MkProposesSeat seat 1) joined
+        takes yes = Table.heard 1 (Link.MkTakes seat yes)
+        shows' value = Table.update (Table.MkInvites (Lobby.MkSees 1)) (Text.pack value)
+    Spec.assertEqWith s "a button for the one it may be offered to" (tapped "Offer it to Sam (Spectator 1)" joined, tapped "Offer it to Zoe (Spectator 2)" joined) (Just (Table.MkProposesSeat seat 1), Nothing)
+    Spec.assertEqWith s "said" (missing ["Once you show them more, they can't be offered a seat", "Can't be offered a seat: they have seen more than public information."] (Html.toText (drawn joined))) []
+    Spec.assertEqWith s "tells them" asks [Table.MkProposes 1 (Just seat)]
+    Spec.assertEqWith s "shown" (missing ["Offered to Sam (Spectator 1).", "Showing them more takes back the seat you offered"] (Html.toText (drawn offered)), tapped "Take the offer back" offered) ([], Just (Table.MkWithdraws seat))
+    Spec.assertEqWith s "one a seat, invites among them, and one a spectator" (fmap (\event -> did event offered) [Table.MkProposesSeat seat 1, Table.MkOffersSeat seat, Table.MkProposesSeat other 1]) (replicate 3 (offered, []))
+    Spec.assertEqWith s "never one shown more, or not connected" (did (Table.MkProposesSeat seat 4) joined, did (Table.MkProposesSeat seat 1) lobbied) ((joined, []), (lobbied, []))
+    let (sat, sits) = takes True offered
+    Spec.assertEqWith s "yes" (sits, Map.keys (Table.spectators sat), Table.invites 1 sat, Table.proposed sat) ([Table.MkSits 1 seat (Name.listed (Text.pack "Sam"))], [4], False, Map.empty)
+    Spec.assertEqWith s "yes again, unoffered, or to another seat" [takes True sat, takes True joined, Table.heard 1 (Link.MkTakes other True) offered, Table.heard 4 (Link.MkTakes seat True) offered] [(sat, []), (joined, []), (offered, []), (offered, [])]
+    let (refused, none) = takes False offered
+    Spec.assertEqWith s "no" (none, Table.proposed refused, missing ["Sam (Spectator 1) said no thanks."] (Html.toText (drawn refused))) ([], Map.empty, [])
+    Spec.assertEqWith s "taken back" (did (Table.MkWithdraws seat) offered) (joined, [Table.MkProposes 1 Nothing])
+    Spec.assertEqWith s "gone with the seat (CR 800.4a), and none after" (snd (Table.departed (Set.singleton seat) offered), snd (did (Table.MkProposesSeat seat 1) (fst (Table.departed (Set.singleton seat) offered)))) ([Table.MkProposes 1 Nothing], [])
+    Spec.assertEqWith s "gone with them" (fmap Table.proposed [fst (set (Lobby.MkDropSpectator 1) offered), fst (Table.dropped 1 (Text.pack "Gone.") offered)]) [Map.empty, Map.empty]
+    -- Shown more, then less again: by what this page keeps, not its buttons.
+    let (raised, more) = shows' "hands" offered
+        lowered = fst (shows' "public" raised)
+        rejoined = fst (Table.heard 1 (hello "Sam") (fst (Table.dropped 1 (Text.pack "Gone.") lowered)))
+    Spec.assertEqWith s "ends as they see more, told first" more [Table.MkProposes 1 Nothing, Table.MkShows 1 Viewpoint.Public, Table.MkTells (Change.MkSpectator 1 (Just (Text.pack "Sam")) (Change.MkSees Viewpoint.EverySeat))]
+    Spec.assertEqWith s "and is gone" (Table.proposed raised) Map.empty
+    Spec.assertEqWith s "refused from then on" (fmap (\table -> (snd (did (Table.MkProposesSeat seat 1) table), snd (takes True table), snd (takes True table {Table.proposed = Map.singleton seat 1}))) [raised, lowered, rejoined]) (replicate 3 ([], [], []))
+
   Spec.it s "words each seat's change by who plays it, and the name it had" $ do
     let called = Naming.MkNaming (Map.singleton (PlayerId.MkPlayerId 1) (Text.pack "Noah"))
-    Spec.assertEq s (fmap (Change.sentence called) [Change.MkBotSeated (PlayerId.MkPlayerId 1), Change.MkPlayerSeated (PlayerId.MkPlayerId 1) (Just (Text.pack "Zoe")), Change.MkPlayerSeated (PlayerId.MkPlayerId 1) Nothing]) (fmap Text.pack ["A bot now plays Noah's seat.", "Zoe now plays Noah's seat.", "Someone new now plays Noah's seat."])
+    Spec.assertEq s (fmap (Change.sentence called) [Change.MkBotSeated (PlayerId.MkPlayerId 1), Change.MkPlayerSeated (PlayerId.MkPlayerId 1) (Just (Text.pack "Zoe")) Nothing, Change.MkPlayerSeated (PlayerId.MkPlayerId 1) Nothing Nothing, Change.MkPlayerSeated (PlayerId.MkPlayerId 1) (Just (Text.pack "Zoe")) (Just 2)]) (fmap Text.pack ["A bot now plays Noah's seat.", "Zoe now plays Noah's seat.", "Someone new now plays Noah's seat.", "Zoe (Spectator 2) now plays Noah's seat."])

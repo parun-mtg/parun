@@ -101,6 +101,11 @@ data Message
     -- (Parun.Web.Question.decisive), whoever is asked, or leaving a game of
     -- more, or a subgame, at a priority (Parun.Web.Question.atPriority).
     MkConcede
+  | -- | The host offers a spectator this seat, a bot's until they take it, or
+    -- none any longer.
+    MkOffer (Maybe PlayerId.PlayerId)
+  | -- | The spectator takes the seat offered, or not.
+    MkTakes PlayerId.PlayerId Bool
   | -- | Who plays another seat changed.
     MkChanged Change.Change
   | -- | The game ended: the guest's ending, its log and life trail built
@@ -200,6 +205,8 @@ encode build message =
         MkDeciding seat shown depth clocks -> ("deciding", [Value.pair "seat" (Value.integer (toInteger (PlayerId.unwrap seat))), Value.pair "view" (Codec.encode Codec.PlayerView.codec shown), Value.pair "depth" (Codec.encode Common.natural depth), Value.pair "clocks" (Codec.encode banksCodec clocks)])
         MkAnswer reply -> ("answer", [Value.pair "reply" (Codec.Reply.toValue reply)])
         MkConcede -> ("concede", [])
+        MkOffer seat -> ("offer", [Value.pair "seat" (Codec.encode (Common.maybe Codec.PlayerId.codec) seat)])
+        MkTakes seat yes -> ("takes", [Value.pair "seat" (Codec.encode Codec.PlayerId.codec seat), Value.pair "yes" (Value.boolean yes)])
         MkChanged change -> ("changed", [Value.pair "change" (Codec.encode Change.codec change)])
         MkEnd ending' ->
           ( "end",
@@ -258,6 +265,8 @@ decode build line =
           "deciding" -> MkDeciding <$> (Common.field "seat" pairs >>= Common.asInteger >>= natural) <*> (Common.field "view" pairs >>= Codec.decode Codec.PlayerView.codec) <*> (Common.field "depth" pairs >>= Codec.decode Common.natural) <*> clocks
           "answer" -> MkAnswer <$> (Common.field "reply" pairs >>= Codec.Reply.fromValue)
           "concede" -> Right MkConcede
+          "offer" -> MkOffer <$> (Common.field "seat" pairs >>= Codec.decode (Common.maybe Codec.PlayerId.codec))
+          "takes" -> MkTakes <$> (Common.field "seat" pairs >>= Codec.decode Codec.PlayerId.codec) <*> (Common.field "yes" pairs >>= Common.asBoolean)
           "changed" -> MkChanged <$> (Common.field "change" pairs >>= Codec.decode Change.codec)
           "end" ->
             fmap MkEnd $
@@ -431,8 +440,9 @@ deciding decides = Command.asking (\decider gs depth -> Foldable.traverse_ (\sea
 -- as the guest's seat then sees it, at that depth, with the clocks then;
 -- a change of who plays a seat is logged, one missed while the channel was
 -- down read off the match-up told as the guest rejoined ('changesTo');
--- the level a spectator is shown from now on is given with what they have
--- seen, theirs to start from again;
+-- the level a spectator is shown from now on, or the seat they took, is
+-- given with what they have seen, theirs to start from again; the seat they
+-- are offered is said, or that none is any longer;
 -- anything else is ignored.
 data Heard
   = MkReply Message
@@ -440,6 +450,7 @@ data Heard
   | MkNoted Change.Change
   | MkSeating [Place]
   | MkShown Viewpoint.Viewpoint Ending.Seen
+  | MkOffered (Maybe PlayerId.PlayerId)
   | MkEnded Ending.Ending
   | MkIgnored
   deriving (Eq, Show)
@@ -458,6 +469,7 @@ guest local message = case message of
   MkMatchup places _ -> pure (MkSeating places)
   MkDeciding seat shown depth clocks -> pure (MkWaitingOn seat shown depth clocks)
   MkStart viewpoint seen' -> pure (MkShown viewpoint seen')
+  MkOffer seat -> pure (MkOffered seat)
   _ -> pure MkIgnored
 
 -- | The change, if any, a line from the host tells of: news a guest being
@@ -475,7 +487,7 @@ placed seat change = zipWith (\n p -> if PlayerId.MkPlayerId n == seat then chan
 changedBy :: Change.Change -> [Place] -> [Place]
 changedBy change = case change of
   Change.MkBotSeated seat -> placed seat (\p -> p {bot = True, ready = Nothing})
-  Change.MkPlayerSeated seat name -> placed seat (\p -> p {bot = False, who = Foldable.asum [name, who p]})
+  Change.MkPlayerSeated seat name _ -> placed seat (\p -> p {bot = False, who = Foldable.asum [name, who p]})
   Change.MkHostSees _ -> id
   Change.MkSpectator {} -> id
 
@@ -504,6 +516,15 @@ relevelled naming watched before level standing seen'
   | Level.above before level = maybe id (\(_, gs, _, _) -> Ending.caughtUp naming (PlayerView.Engine.viewFor level gs)) standing seen'
   | otherwise = joining naming watched level standing
 
+-- | What a spectator at public has seen, as the player of this seat from now
+-- on: the same, brought up to the game as it stands, since it holds nothing
+-- the seat may not know.
+seated :: Naming.Naming -> PlayerId.PlayerId -> Maybe Standing -> Ending.Seen -> Ending.Seen
+seated naming seat standing seen' =
+  let theirs = Ending.moved Nothing (Just seat)
+      upTo (_, gs, _, _) = Ending.caughtUp naming (PlayerView.Engine.viewFor (Viewpoint.Seat seat) gs) . theirs . Ending.see naming (PlayerView.Engine.viewFor Viewpoint.Public gs)
+   in maybe theirs upTo standing seen'
+
 -- | Tells a spectator the level they are shown from now on, or a new player
 -- their seat, having seen this, and the game as it stands there, at once,
 -- unless it is theirs to decide: what they were told ('telling') and have
@@ -526,7 +547,7 @@ changesTo after before = do
   (n, now, was) <- List.zip3 [0 ..] after before
   let seat = PlayerId.MkPlayerId n
       someone = (bot was && not (bot now)) || (not (yours now) && who now /= who was)
-  (Change.MkPlayerSeated seat (who now) <$ Monad.guard someone) <> (Change.MkBotSeated seat <$ Monad.guard (bot now && (someone || not (bot was))))
+  (Change.MkPlayerSeated seat (who now) Nothing <$ Monad.guard someone) <> (Change.MkBotSeated seat <$ Monad.guard (bot now && (someone || not (bot was))))
 
 -- | A line of a kept game past its first ('saved').
 data Step

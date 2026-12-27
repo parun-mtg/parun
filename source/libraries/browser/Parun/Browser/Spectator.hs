@@ -19,6 +19,7 @@ import qualified Parun.Extra.Clock as Clock
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Naming as Naming
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.Clock as Web.Clock
@@ -33,13 +34,20 @@ import qualified Parun.Web.Spectator as Spectator
 -- home screen through `leave`, the log starting from what the host says has
 -- been `seen`, each change of who plays a seat logged and kept in
 -- `placesRef`, the match-up, and shown another level once the host says so;
--- how it came out. Once the channel closes the
--- game is over for this page: only a new link from the host watches again.
-play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Link.Channel IO -> ([Link.Place] -> Naming.Naming) -> Viewpoint.Viewpoint -> Ending.Seen -> IORef.IORef [Link.Place] -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
-play page lookUp channel called level seen placesRef leave = Exception.handle (\Abandoned.MkAbandonedGame -> pure Ending.MkAbandoned) $ do
+-- how it came out, or the seat the host offered, taken, and what it has seen,
+-- to play from there over the same channel (Parun.Browser.Guest). Once the
+-- channel closes the game is over for this page: only a new link from the host
+-- watches again.
+play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Link.Channel IO -> ([Link.Place] -> Naming.Naming) -> Viewpoint.Viewpoint -> Ending.Seen -> IORef.IORef [Link.Place] -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO (Either (PlayerId.PlayerId, Ending.Seen) Ending.Played)
+play page lookUp channel called level seen placesRef leave = Exception.handle (\Abandoned.MkAbandonedGame -> pure (Right Ending.MkAbandoned)) $ do
   naming <- called <$> IORef.readIORef placesRef
   stateRef <- IORef.newIORef (Spectator.new naming level False seen)
-  let (draw, tap) = Hotseat.onlooking lookUp page (IORef.modifyIORef' stateRef, Just <$> IORef.readIORef stateRef) (const (pure ())) leave
+  let (draw, look) = Hotseat.onlooking lookUp page (IORef.modifyIORef' stateRef, Just <$> IORef.readIORef stateRef) (const (pure ())) leave
+      tap event = do
+        case fst event of
+          Screen.MkSpectator (Spectator.MkAnswers yes) -> IORef.readIORef stateRef >>= Foldable.traverse_ (\seat -> Link.send channel (Link.MkTakes seat yes)) . Spectator.answering
+          _ -> pure ()
+        look event
       noted changes = Foldable.for_ changes $ \change -> do
         IORef.modifyIORef' placesRef (Link.changedBy change)
         now <- called <$> IORef.readIORef placesRef
@@ -48,7 +56,7 @@ play page lookUp channel called level seen placesRef leave = Exception.handle (\
         draw
         heard <- Browser.meanwhile page (\event -> tap event >> draw) (Link.receive channel)
         case heard of
-          Nothing -> Ending.endingOf Ending.MkStopped [Text.pack "The connection to the host closed: ask them for a new link."] Text.empty Nothing False . Spectator.seen <$> IORef.readIORef stateRef
+          Nothing -> Right . Ending.MkFinished . Ending.endingOf Ending.MkStopped [Text.pack "The connection to the host closed: ask them for a new link."] Text.empty Nothing False . Spectator.seen <$> IORef.readIORef stateRef
           Just message -> do
             -- Asked nothing, so it answers nothing.
             answered <- Link.guest (\_ _ -> pure Nothing) message
@@ -57,10 +65,13 @@ play page lookUp channel called level seen placesRef leave = Exception.handle (\
                 at <- Clock.getMonotonicTime
                 IORef.modifyIORef' stateRef (Spectator.moved seat shown depth (Web.Clock.heard at seat banks))
                 loop
-              Link.MkEnded ending -> pure ending
+              Link.MkEnded ending -> pure (Right (Ending.MkFinished ending))
               Link.MkNoted change -> noted [change] >> loop
-              Link.MkSeating places -> IORef.readIORef placesRef >>= noted . Link.changesTo places >> loop
+              -- Its own seat among them, once it took one.
+              Link.MkSeating places -> IORef.readIORef placesRef >>= noted . Link.changesTo places >> IORef.writeIORef placesRef places >> loop
+              Link.MkShown (Viewpoint.Seat seat) seen' -> pure (Left (seat, seen'))
               Link.MkShown level' seen' -> IORef.modifyIORef' stateRef (Spectator.shownFrom level' seen') >> loop
+              Link.MkOffered seat -> IORef.modifyIORef' stateRef (Spectator.offering seat) >> loop
               Link.MkReply _ -> loop
               Link.MkIgnored -> loop
-  Ending.MkFinished <$> loop
+  loop
