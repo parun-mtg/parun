@@ -49,6 +49,7 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Program as Program
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
@@ -503,6 +504,11 @@ spec s registry = Spec.describe s "Shortcut" $ do
     let round' = ends (snd (S.addPermanent appeasement S.bob skipping))
     Spec.assertEqWith s "round to the same step, and no further" (fmap (fmap fst . take 1 . reverse) round') (Just [alices Phase.PrecombatMain])
     Spec.assertEqWith s "having no farther place to go" (fmap (Foldable.any snd) round') (Just False)
+    -- Two damage a turn: Alice would die in her second upkeep from now.
+    vortex <- S.printingOf s registry "Sulfuric Vortex"
+    let burning = snd (S.addPermanent vortex S.bob (snd (S.addPermanent appeasement S.bob skipping)))
+        dying = burning {GameState.players = Map.adjust (\player -> player {Player.life = 3}) S.alice (GameState.players burning)}
+    Spec.assertEqWith s "not going round again to where the game ends" (fmap (fmap fst . take 1 . reverse) (ends dying)) (Just [alices Phase.PrecombatMain])
     -- As Relentless Assault adds them (CR 500.8).
     let twice = quiet {GameState.turn = (GameState.turn quiet) {TurnRegisters.remaining = Seq.fromList [combat, Phase.PostcombatMain] <> S.phasesAfter S.precombatMain}}
     Spec.assertEqWith s "the first of each name" (fmap (Foldable.length . filter (== (alices combat, False))) (ends twice)) (Just 1)
