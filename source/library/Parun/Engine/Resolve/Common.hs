@@ -3394,7 +3394,9 @@ recordCounteredWith source acquisition logged gs =
           | CounterChange.before change > CounterChange.after change -> [(CounterChange.object change, CounterLinked.RemovedWith (CounterChange.kind change))]
         _ -> []
       filed = Foldable.concatMap moves (Seq.drop logged (TurnRegisters.events (GameState.turn gs)))
-   in gs {GameState.counteredWith = Foldable.foldr (\(oid, moved) -> Map.insertWith Set.union oid (Set.singleton (link moved))) (GameState.counteredWith gs) filed}
+      -- Forced, as nothing may read it for a turn, and the thunk holds `gs`.
+      links = Foldable.foldr (\(oid, moved) -> Map.insertWith Set.union oid (Set.singleton (link moved))) (GameState.counteredWith gs) filed
+   in seq links gs {GameState.counteredWith = links}
 
 -- CR 609.1's cause for an instruction of the spell or ability resolving as
 -- `resolving`, which Event.causedBy stamps on the moves and discards it makes.
@@ -3573,7 +3575,9 @@ recordExiledWith link before gs =
   let arrived = Set.difference (GameState.exile gs) before
       file oid = Map.insertWith (\_ inner -> inner) oid link
       kept oid row = Set.member oid (GameState.exile gs) || LinkReaders.countsOwnExiles gs (ExileLink.source row)
-      filed = gs {GameState.exiledWith = Map.filterWithKey kept (Foldable.foldr file (GameState.exiledWith gs) arrived)}
+      -- Forced, recordCounteredWith's reason.
+      links = Map.filterWithKey kept (Foldable.foldr file (GameState.exiledWith gs) arrived)
+      filed = seq links gs {GameState.exiledWith = links}
    in if Set.null (Set.difference arrived (Map.keysSet (GameState.exiledWith gs)))
         then filed
         else Expiry.sweep (Expiry.ExiledWith (ExileLink.source link) (ExileLink.controller link)) filed

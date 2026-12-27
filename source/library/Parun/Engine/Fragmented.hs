@@ -226,13 +226,14 @@ digest gs =
                 Foldable.length (TurnRegisters.stack (GameState.turn unlinked)),
                 TurnRegisters.phase (GameState.turn unlinked)
               ),
-              ( Map.size (GameState.objects unlinked),
+              -- Off `gs`, as the renaming keeps every key and is dear to force.
+              ( Map.size (GameState.objects gs),
                 Foldable.length (GameState.battlefield unlinked),
                 GameState.manaPool unlinked,
                 fmap Foldable.length (GameState.hand unlinked)
               )
             ),
-          StateDigest.fingerprint = fingerprint unlinked,
+          StateDigest.fingerprint = fingerprint unlinked {GameState.objects = GameState.objects gs},
           StateDigest.canonical = renumber ids (ranked timestampTag rendered) rendered,
           StateDigest.objectRanks = ids,
           StateDigest.events = TurnRegisters.events (GameState.turn gs),
@@ -243,6 +244,7 @@ digest gs =
 -- | A hash of the fields of `unlinked`, a state as `digest` leaves it before
 -- the id-keyed trims, that its `canonical` renders with no object id or
 -- timestamp in them, so two states it renders alike hash alike. Objects are
+-- the state's own, reading nothing `canonicalStamps` rewrites, and are
 -- summed, not folded, so their order -- which a renaming (CR 400.7) changes --
 -- is not read; a sum rather than an xor, which would cancel two alike.
 -- Partial: a field left out costs a comparison its render, never a detection.

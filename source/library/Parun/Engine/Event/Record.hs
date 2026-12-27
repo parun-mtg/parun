@@ -195,7 +195,7 @@ sampleControl = do
         Just obj -> Map.insert oid obj {Object.controlClock = Map.insert who ControlClock.Gained (Object.controlClock obj)} objs
         Nothing -> objs
       board = gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.boardAfterEvent = Map.empty, Snapshots.boardBeforeEvent = Map.empty, Snapshots.boardAtControlSample = Nothing}}
-  State.put gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.controlSample = sampled, Snapshots.boardAtControlSample = Just board}, GameState.objects = Foldable.foldr gain (GameState.objects gs) arrivals}
+  State.put gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.controlSample = sampled, Snapshots.boardAtControlSample = seq board (Just board)}, GameState.objects = Foldable.foldr gain (GameState.objects gs) arrivals}
   -- CR 603.2's simultaneity: two permanents whose control reverted in the same CR
   -- 514.2 sweep changed hands at the same moment, so the batch is one event group.
   -- CR 603.10d: the batch looks back to the board the previous sample read.
@@ -220,9 +220,10 @@ recordAct action pid gs = recordEvent (actEvent gs action pid) gs
 recordEventOver :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameEvent.GameEvent -> GameState.GameState -> GameState.GameState
 recordEventOver sample event gs =
   let group = Bookkeeping.nextEventGroup (GameState.bookkeeping gs)
+      logged = LoggedEvent.MkLoggedEvent {LoggedEvent.group = group, LoggedEvent.event = event}
       recorded =
         ( Game.overTurn
-            (\registers -> registers {TurnRegisters.events = TurnRegisters.events (GameState.turn gs) |> LoggedEvent.MkLoggedEvent {LoggedEvent.group = group, LoggedEvent.event = event}})
+            (\registers -> registers {TurnRegisters.events = TurnRegisters.events (GameState.turn gs) |> logged})
             (involveActedOn event (exposeShown event gs))
         )
           { GameState.snapshots =
@@ -231,7 +232,8 @@ recordEventOver sample event gs =
                     Map.Lazy.insert group sample (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs))
                 }
           }
-   in if eventOpen gs then recorded else endEventGroup recorded
+   in -- Forced, as the log lasts the turn and a thunk in it would hold the state.
+      seq logged (if eventOpen gs then recorded else endEventGroup recorded)
 
 -- CR 607.2e: note the cards the next event's group put into exile
 -- (`noteCards`), judged once for the whole group as it ends (CR 608.2f), on
