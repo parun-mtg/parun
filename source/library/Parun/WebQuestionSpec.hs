@@ -1811,7 +1811,8 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "a Bolt at her creature" (standard (casting S.bob bolt (atObject hers) board)) Nothing
     Spec.assertEqWith s "a Counterspell at her spell" (standard (casting S.bob counterspell (atTop atBob) atBob)) Nothing
     Spec.assertEqWith s "an ability at her" (standard (S.runPure (aiming (atPlayer S.alice)) board (Activate.activateAbility S.bob pinger ping))) Nothing
-    Spec.assertEqWith s "a Bolt at her under her own spell" (standard (casting S.alice growth (atObject hers) atAlice)) Nothing
+    Spec.assertEqWith s "a Bolt at her under her own spell, holding priority" (asked Stops.standard {Stops.holds = True} (casting S.alice growth (atObject hers) atAlice)) Nothing
+    Spec.assertEqWith s "but her own spell on top resolves first" (standard (casting S.alice growth (atObject hers) atAlice)) passed
     Spec.assertEqWith s "CR 724.1 a Bolt at bob, whose choices carol makes" (Question.Web.automatic Stops.standard (lonePass S.carol S.bob atBob {GameState.control = S.turnControl S.carol S.bob})) Nothing
     Spec.assertEqWith s "auto passes a Bolt at her" (asked Stops.auto atAlice) passed
     Spec.assertEqWith s "her own spell at bob passes" (standard atBob) passed
@@ -1820,7 +1821,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "bob's Counterspell at his own spell passes" (standard (casting S.bob counterspell (atTop hisSpell) hisSpell)) passed
     Spec.assertEqWith s "an empty stack passes" (standard board) passed
 
-  Spec.it s "CR 509.2 standard stops for a block on the seat's side with a spell not aimed at the seat on the stack" $ do
+  Spec.it s "CR 509.2 standard stops for a block on the seat's side with another's spell not aimed at the seat on the stack" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     growth <- S.printingOf s registry "Giant Growth"
     forest <- S.printingOf s registry "Forest"
@@ -1834,7 +1835,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
           _ -> S.identityAnswer p
         casting pid target gs = let (card, held) = S.addHandCard growth pid gs in S.runPure (choosing target) held (S.cast pid card)
         standard gs = Question.Web.automatic Stops.standard (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass]))
-    Spec.assertEqWith s "her own spell" (standard (casting S.alice attacker blocked)) Nothing
+    Spec.assertEqWith s "her own spell" (standard (casting S.alice attacker blocked)) (Just (R.Number 0))
     Spec.assertEqWith s "bob's at his blocker" (standard (casting S.bob blocker blocked)) Nothing
     Spec.assertEqWith s "the same with no block" (standard (casting S.bob blocker (fought Map.empty))) (Just (R.Number 0))
 
@@ -1852,12 +1853,65 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         buttons setting = do
           Html.MkElement node <- Html.elements (Text.pack "button") (page setting)
           value <- Maybe.maybeToList (Html.propertyOf (Text.pack "data-level") node)
-          pure (Text.unpack value, fmap Text.unpack (Html.propertyOf (Text.pack "aria-pressed") node))
+          pressed <- Maybe.maybeToList (Html.propertyOf (Text.pack "aria-pressed") node)
+          pure (Text.unpack value, Just (Text.unpack pressed))
         labels setting = fmap (Text.unpack . Html.content) (Html.elements (Text.pack "summary") (page setting))
     Spec.assertEqWith s "standard" (buttons Stops.standard) [("full", Just "false"), ("standard", Just "true"), ("auto", Just "false")]
     Spec.assertEqWith s "custom" (buttons Stops.standard {Stops.paysMana = True}) [("full", Just "false"), ("standard", Just "false"), ("auto", Just "false")]
     Spec.assertBool s (Foldable.elem "Stops: Standard" (labels Stops.standard)) "named"
     Spec.assertBool s (Foldable.elem "Stops: Custom" (labels Stops.standard {Stops.paysMana = True})) "custom named"
+
+  Spec.it s "CR 117.3c the seat's own spell or ability on top of the stack is passed unless it holds priority" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    growth <- S.printingOf s registry "Giant Growth"
+    bolt <- S.printingOf s registry "Lightning Bolt"
+    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
+    sorcerersCard <- S.cardOf s registry "Prodigal Sorcerer"
+    ping <- maybe (Spec.assertFailure s "Prodigal Sorcerer has no activated ability") pure (Maybe.listToMaybe (foldMap Face.activatedAbilities (Card.Type.faces sorcerersCard)))
+    forest <- S.printingOf s registry "Forest"
+    mountain <- S.printingOf s registry "Mountain"
+    let (hers, b1) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
+        (pinger, b2) = S.addPermanent sorcerer S.alice b1
+        (held, b3) = S.addHandCard growth S.alice b2
+        board = Foldable.foldl' (\gs (land, pid) -> S.landsFor land pid 3 gs) b3 [(forest, S.alice), (mountain, S.bob)]
+        aiming wanted p = case p of
+          Prompt.ChooseTargets _ _ _ offer -> fmap (Set.filter wanted . snd) offer
+          _ -> S.identityAnswer p
+        atPlayer pid = (== Just pid) . Recipient.playerOf
+        casting pid printing wanted gs = let (card, ready) = S.addHandCard printing pid gs in S.runPure (aiming wanted) ready (S.cast pid card)
+        controllers gs = foldMap (fmap ObjectView.controller . PlayerView.Type.stack) (Request.view (offered gs))
+        offered gs = requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass, Action.Cast held (CardName.MkCardName (Text.pack "Giant Growth")) Facing.FaceUp])
+        asked setting gs = Question.Web.automatic setting (offered gs)
+        holding = Stops.standard {Stops.holds = True}
+        passed = Just (R.Number 0)
+        creature = casting S.alice bears (const True) board
+        bobs = casting S.bob bolt (atPlayer S.alice)
+        response = casting S.alice growth ((== Just hers) . Recipient.objectOf) (bobs board)
+        ability = S.runPure (aiming (atPlayer S.bob)) board (Activate.activateAbility S.alice pinger ping)
+    Spec.assertEqWith s "her Grizzly Bears alone on the stack" (controllers creature) [Just S.alice]
+    Spec.assertEqWith s "full, standard, auto, and standard holding" (fmap (\setting -> asked setting creature) [Stops.full, Stops.standard, Stops.auto, holding]) [Nothing, passed, passed, Nothing]
+    Spec.assertEqWith s "her ability alone on the stack" (controllers ability) [Just S.alice]
+    Spec.assertEqWith s "her ability" (fmap (\setting -> asked setting ability) [Stops.standard, Stops.auto, holding]) [passed, passed, Nothing]
+    Spec.assertEqWith s "bob's Bolt over her spell" (controllers (bobs creature)) [Just S.bob, Just S.alice]
+    Spec.assertEqWith s "bob's Bolt over her spell asks" (fmap (\setting -> asked setting (bobs creature)) [Stops.standard, Stops.auto]) [Nothing, Nothing]
+    Spec.assertEqWith s "her Growth over his Bolt" (controllers response) [Just S.alice, Just S.bob]
+    Spec.assertEqWith s "her Growth over his Bolt passes" (asked Stops.standard response) passed
+    Spec.assertEqWith s "CR 117.3b his Bolt with her Growth resolved asks" (asked Stops.standard (S.runPure S.identityAnswer response Stack.resolveTop)) Nothing
+
+  Spec.it s "the stops menu's switch holds priority or not, asked or watching, and says the settings it leaves" $ do
+    let request = requestFor S.threePlayerGame (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
+        at setting = Question.Web.blank {Question.Web.level = setting}
+        views setting = Question.Web.view Wording.unnamed request (at setting) : Maybe.maybeToList (Question.Web.watching Wording.unnamed (Just S.alice) [] False request (at setting))
+        switch page = do
+          path <- Maybe.maybeToList (Html.labelled (Text.pack "button") (Text.pack "Hold priority after I cast") page)
+          Html.MkElement node <- Maybe.maybeToList (Html.at path page)
+          pure (fmap Text.unpack (Html.propertyOf (Text.pack "aria-checked") node), Html.propertyOf (Text.pack "data-level") node >>= Stops.readStored, Html.handler (Text.pack "click") path page)
+        leaves on setting = (Just on, Just setting, Just (Question.Web.MkLevel setting))
+        holding = Stops.standard {Stops.holds = True}
+        loose = Stops.full {Stops.holds = False}
+    Spec.assertEqWith s "off at standard" (fmap switch (views Stops.standard)) (replicate 2 [leaves "false" holding])
+    Spec.assertEqWith s "on once flipped, and back to standard" (fmap switch (views holding)) (replicate 2 [leaves "true" Stops.standard])
+    Spec.assertEqWith s "on at full control" (fmap switch (views Stops.full)) (replicate 2 [leaves "true" loose])
 
   Spec.it s "CR 302.6 a tile says summoning sick where it can matter: its controller's turn, or a {T} ability" $ do
     bears <- S.printingOf s registry "Grizzly Bears"

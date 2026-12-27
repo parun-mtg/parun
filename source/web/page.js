@@ -849,12 +849,12 @@ for (const type of events) {
       copy(copying);
       return;
     }
-    // An auto-pass level tapped is kept for the next game, and closes its
-    // menu.
+    // An auto-pass setting tapped is kept for the next game; a preset closes
+    // the menu.
     const chosen = type === "click" ? event.target.closest("[data-level]") : null;
     if (chosen) {
       localStorage.setItem("parun-level", chosen.dataset.level);
-      chosen.closest("details").open = false;
+      if (chosen.closest(".segmented")) chosen.closest("details").open = false;
     }
     // A tap shows the page busy until the engine next patches it, and a
     // button that answers (data-pending) pending: style.css words it, so the

@@ -44,6 +44,7 @@ spec s = Spec.describe s "Parun.Web.Stops" $ do
         request <- [able, unable]
         pure (if Stops.asks setting (request (Just (change (at active phase)))) then 'a' else 'p')
       presets = [("full", Stops.full), ("standard", Stops.standard), ("auto", Stops.auto)]
+      holding = Stops.standard {Stops.holds = True}
       theirs = object 1 them
       yours = object 2 you
       aimed = theirs {ObjectView.targets = [Recipient.ToPlayer you]}
@@ -102,17 +103,22 @@ spec s = Spec.describe s "Parun.Web.Stops" $ do
         (Phase.Ending EndingStep.Cleanup, ["aaaa", "apap", "pppp"])
       ]
 
-    Spec.it s "stops with something on the stack when the seat can act, else for what the preset shows, whatever the step" . Foldable.for_ phases $ \phase -> do
+    Spec.it s "CR 117.3c passes with the seat's own object on top unless it holds priority, else stops when it can act or for what the preset shows, whatever the step" . Foldable.for_ phases $ \phase -> do
       let each change = fmap (\(_, setting) -> answers setting change phase) presets
       Spec.assertEqWith s ("another's: " <> show phase) (each (with [theirs])) ["aaaa", "apap", "apap"]
-      Spec.assertEqWith s ("the seat's own: " <> show phase) (each (with [yours])) ["aaaa", "apap", "apap"]
+      Spec.assertEqWith s ("the seat's own: " <> show phase) (each (with [yours])) ["aaaa", "pppp", "pppp"]
+      Spec.assertEqWith s ("the seat's own under another's: " <> show phase) (each (with [theirs, yours])) ["aaaa", "apap", "apap"]
       Spec.assertEqWith s ("aimed at the seat: " <> show phase) (each (with [aimed])) ["aaaa", "aaaa", "apap"]
-      Spec.assertEqWith s ("aimed at it, under its own: " <> show phase) (each (with [yours, aimed])) ["aaaa", "aaaa", "apap"]
+      Spec.assertEqWith s ("aimed at it, under its own: " <> show phase) (each (with [yours, aimed])) ["aaaa", "pppp", "pppp"]
+      Spec.assertEqWith s ("aimed at it, over its own: " <> show phase) (each (with [aimed, yours])) ["aaaa", "aaaa", "apap"]
+      Spec.assertEqWith s ("holding, under its own: " <> show phase) (answers holding (with [yours, aimed]) phase) "aaaa"
+      Spec.assertEqWith s ("holding, its own: " <> show phase) (answers holding (with [yours]) phase) "apap"
 
-    Spec.it s "stops for a block on the seat's side whatever is on the stack, unless shown nothing" $ do
+    Spec.it s "stops for a block on the seat's side whatever is on the stack but the seat's own on top, unless shown nothing" $ do
       let each items = fmap (\(_, setting) -> answers setting (with items . blocking) (Phase.Combat CombatStep.DeclareBlockers)) presets
       Spec.assertEqWith s "another's" (each [theirs]) ["aaaa", "aaaa", "apap"]
-      Spec.assertEqWith s "the seat's own" (each [yours]) ["aaaa", "aaaa", "apap"]
+      Spec.assertEqWith s "the seat's own" (each [yours]) ["aaaa", "pppp", "pppp"]
+      Spec.assertEqWith s "the seat's own, holding" (answers holding (with [yours] . blocking) (Phase.Combat CombatStep.DeclareBlockers)) "aaaa"
 
     Spec.it s "with no view, stops when the seat can act or is shown everything" $ do
       Spec.assertEqWith s "able" (fmap (\(_, setting) -> Stops.asks setting (able Nothing)) presets) [True, True, True]
@@ -121,13 +127,13 @@ spec s = Spec.describe s "Parun.Web.Stops" $ do
     Spec.it s "reads settings no preset has" $ do
       let set cell stop setting = setting {Stops.grid = Map.insert cell stop (Stops.grid setting)}
           upkeep = Phase.Beginning BeginningStep.Upkeep
-          passing = Stops.standard {Stops.holds = False}
+          passing = Stops.full {Stops.holds = False}
       Spec.assertEqWith s "never on the seat's own main phase" (answers (set (Stops.MkMine, Stops.MkPrecombatMain) Stops.MkNever Stops.standard) id Phase.PrecombatMain) "ppap"
       Spec.assertEqWith s "always on its upkeep" (answers (set (Stops.MkMine, Stops.MkUpkeep) Stops.MkAlways Stops.standard) id upkeep) "aaap"
       Spec.assertEqWith s "the end step's in the cleanup step (CR 514.3a)" (answers (set (Stops.MkOthers, Stops.MkEndStep) Stops.MkAlways Stops.auto) id (Phase.Ending EndingStep.Cleanup)) "ppaa"
       Spec.assertEqWith s "not holding, its own on top" (answers passing (with [yours, theirs]) upkeep) "pppp"
-      Spec.assertEqWith s "not holding, another's on top" (answers passing (with [theirs, yours]) upkeep) "apap"
-      Spec.assertEqWith s "not holding, an empty stack" (answers passing id upkeep) "apap"
+      Spec.assertEqWith s "not holding, another's on top" (answers passing (with [theirs, yours]) upkeep) "aaaa"
+      Spec.assertEqWith s "not holding, an empty stack" (answers passing id upkeep) "aaaa"
       Spec.assertEqWith s "shown everything, a lone pass with an empty stack" (answers Stops.auto {Stops.showing = Stops.MkEverything} id upkeep) "pppp"
 
   Spec.describe s "stored" $ do
@@ -140,9 +146,12 @@ spec s = Spec.describe s "Parun.Web.Stops" $ do
       Spec.assertEqWith s "written" (fmap (Stops.stored . snd) presets) (fmap (Text.pack . fst) presets)
       Spec.assertEqWith s "read" (fmap (Stops.readStored . Text.pack . fst) presets) (fmap (Just . snd) presets)
     Spec.it s "any other value in a form of its own, read back equal" $ do
-      Spec.assertEqWith s "the form" (Stops.stored Stops.auto {Stops.paysMana = False}) (Text.pack "v1-nncnffnncnnnnnffnnnnnynn")
+      Spec.assertEqWith s "the form" (Stops.stored Stops.auto {Stops.paysMana = False}) (Text.pack "v1-nncnffnncnnnnnffnnnnnnnn")
       Spec.assertEqWith s "round trips" (fmap (Stops.readStored . Stops.stored) every) (fmap Just every)
       Spec.assertEqWith s "a text each" (Foldable.length (ListUtils.nubOrd (fmap Stops.stored every))) (Foldable.length (ListUtils.nubOrd (fmap show every)))
       Spec.assertBool s (Foldable.all (Text.all (\c -> Foldable.elem c ('-' : ['a' .. 'z'] <> ['0' .. '9'])) . Stops.stored) every) "safe in a URL"
+    Spec.it s "CR 117.3c a value whose hold flag alone differs keeps its own form, and one equal to a preset reads as it" $ do
+      Spec.assertEqWith s "standard, holding" (Stops.stored holding) (Text.pack "v1-ccccccccccccccccccccmynn")
+      Spec.assertEqWith s "standard, not" (Stops.readStored (Text.pack "v1-ccccccccccccccccccccmnnn")) (Just Stops.standard)
     Spec.it s "nonsense reads as nothing" $
       Spec.assertEqWith s "nothing" (fmap (Stops.readStored . Text.pack) ["", "Standard", "v1-", "v1-nncnffnncnnnnnffnnnnnyn", "v1-nncnffnncnnnnnffnnnnnynnn", "v1-xncnffnncnnnnnffnnnnnynn", "v1-nncnffnncnnnnnffnnnnnynx", "v2-nncnffnncnnnnnffnnnnnynn"]) (replicate 8 Nothing)

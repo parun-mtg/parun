@@ -547,20 +547,33 @@ subgameChip :: Natural.Type.Natural -> [Html.Html msg]
 subgameChip depth =
   Monad.guard (depth > 0) *> [Element.el "span" ["subgame"] [Element.attr "title" (Text.pack "A subgame: the main game waits until it ends (CR 730)")] [Element.string (if depth == 1 then "Subgame" else "Subgame, " <> show depth <> " deep")]]
 
--- | The auto-pass presets, at the end of the turn bar's phases: chosen from
--- a disclosure, which says Custom, none pressed, for any other stops.
+-- | The auto-pass settings, at the end of the turn bar's phases: the presets
+-- in a disclosure, which says Custom, none pressed, for any other stops, over
+-- a switch for whether the seat holds priority (CR 117.3c). Each button's
+-- data-level is the settings it leaves, which page.js keeps.
 autoPass :: Stops.Stops -> Html.Html Event
 autoPass current =
   let label = maybe (Text.pack "Custom") Stops.label (Stops.presetOf current)
       choice preset =
         let on = Stops.stops preset == current
          in pressable (Monad.guard on *> ["on"]) [Element.attr "data-level" (Stops.stored (Stops.stops preset))] (pressedIf on) (MkLevel (Stops.stops preset)) [Element.text (Stops.label preset)]
+      held = current {Stops.holds = not (Stops.holds current)}
    in Element.el
         "details"
         ["auto-pass"]
         []
         [ Element.el "summary" [] [Element.attr "title" (Text.pack "Automatic passing"), Element.attr "aria-label" (Text.pack "Automatic passing: " <> label)] [Element.el "span" ["k"] [] [Element.string "Stops: "], Element.text label],
-          Element.el "div" ["segmented"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Automatic passing")] (fmap choice Stops.presets)
+          Element.el
+            "div"
+            ["stops"]
+            []
+            [ Element.el "div" ["segmented"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Automatic passing")] (fmap choice Stops.presets),
+              Element.el
+                "button"
+                ["switch"]
+                [Element.attr "type" (Text.pack "button"), Element.attr "role" (Text.pack "switch"), Element.attr "aria-checked" (Text.pack (pressedIf (Stops.holds current))), Element.attr "data-level" (Stops.stored held), Element.on "click" (MkLevel held)]
+                [Element.string "Hold priority after I cast"]
+            ]
         ]
 
 -- | The turn bar's controls: the menu button, whose menu (page.js) leaves
