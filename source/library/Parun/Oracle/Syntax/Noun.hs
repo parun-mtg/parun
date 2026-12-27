@@ -244,7 +244,7 @@ adjectiveWords =
       ]
         <> fmap (\s -> (Oracle.Filter.supertype s, Filter.HasSupertype s)) [minBound .. maxBound]
         <> fmap (\s -> (non (Oracle.Filter.supertype s), Filter.Not (Filter.HasSupertype s))) [minBound .. maxBound]
-        <> [(Text.pack "nontoken", Filter.Not Filter.IsToken)]
+        <> [(Text.pack "nontoken", Filter.Not Filter.IsToken), (Text.pack "noncommander", Filter.Not Filter.IsCommander)]
         <> fmap (\c -> (Oracle.Filter.color c, Filter.HasColor c)) [minBound .. maxBound]
         -- CR 105.2.
         <> [(Text.pack "colorless", colorCount Comparison.Exactly 0), (Text.pack "multicolored", colorCount Comparison.AtLeast 2)]
@@ -312,7 +312,7 @@ nounsSpelled number =
    in Grammar.spelled
         ( fmap (\t -> (Oracle.Filter.cardType number t, Filter.HasCardType t)) [minBound .. maxBound]
             <> fmap (\s -> (inflected (Subtype.subtypeWord s), Filter.HasSubtype s)) [minBound .. maxBound]
-            <> [(inflected (Text.pack "token"), Filter.IsToken)]
+            <> [(inflected (Text.pack "token"), Filter.IsToken), (inflected (Text.pack "commander"), Filter.IsCommander)]
         )
 
 -- | A noun that is a subtype.
@@ -460,6 +460,7 @@ qualifiers kind number =
             : thatPlayers
             : defenders
             : thatEither
+            : Grammar.exactly " you own" (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You))
             : Grammar.exactly " your team controls" (holder PlayerRelation.YourTeam)
             : having (Set.member Scope.Player) (Grammar.exactly " the chosen player controls" (Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Chosen)))
             : Grammar.exactly " enchanted player controls" (Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Enchanted))
@@ -500,6 +501,10 @@ qualifiers kind number =
           cons (Grammar.both more (qualifiers kind number)),
           Grammar.partial (const (Just [])) (\qs -> if Foldable.null qs then Just () else Nothing) (Grammar.word "")
         ]
+
+-- | "Your commander" (CR 903.3).
+commander :: Conjunct
+commander = Filter.And [Filter.IsCommander, Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)]
 
 -- | Whether a description says what its objects are attached to, so where they
 -- are.

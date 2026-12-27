@@ -60,6 +60,9 @@
           {
             "card": "Grizzly Bears",
             "label": "b"
+          },
+          {
+            "card": "Llanowar Elves"
           }
         ],
         "library": [
@@ -141,10 +144,8 @@
           ],
           "object": "$v",
           "targetsBySlot": {
-            "first": [
-              "$mine"
-            ],
-            "second": [
+            "target": [
+              "$mine",
               "$g"
             ]
           }
@@ -163,10 +164,8 @@
           ],
           "object": "$v",
           "targetsBySlot": {
-            "first": [
-              "$b"
-            ],
-            "second": [
+            "target": [
+              "$b",
               "$g"
             ]
           }

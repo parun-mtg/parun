@@ -18,6 +18,7 @@ import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -26,6 +27,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Chooser as Chooser
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
+import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryAttack as EntryAttack
@@ -281,6 +283,7 @@ move manner =
             Grammar.before "put " (from fromGraveyards put),
             Grammar.before "put " (from fromHand laid),
             Grammar.before "exile " (from (Grammar.choice [fromGraveyards, whole]) exiled),
+            Grammar.exactly "put your commander into your hand from the command zone" (moving commander Zone.Hand LibraryPlacement.defaultValue EntryRiders.defaultValue),
             Grammar.exactly "exile all graveyards" Effect.ExileAllGraveyards,
             Grammar.exactly "exile all cards from all graveyards" Effect.ExileAllGraveyards
           ]
@@ -290,6 +293,17 @@ move manner =
         Pile.Told -> moves
         Pile.Offered -> counted False
         Pile.Allowed -> Grammar.before "you may " (Grammar.choice [counted True, Reference.laxly (Grammar.partial loosen (const Nothing) (counted False))])
+
+-- | "Your commander", in the command zone, and one of them where there are two
+-- (CR 903.3).
+commander :: Taken
+commander =
+  MkTaken
+    { number = Oracle.Filter.Singular,
+      yours = True,
+      origin = Nothing,
+      ref = ObjectRef.ChosenPermanents (Picking.pick (HowMany.Exactly (Quantity.Literal 1)) Noun.commander) {ChosenPermanents.zone = Zone.Command}
+    }
 
 -- | How many cards a player picks as a move happens.
 picking :: Effect -> Maybe HowMany.HowMany

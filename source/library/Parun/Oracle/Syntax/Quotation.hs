@@ -168,7 +168,7 @@ quotable costed payload =
           gaining GrantedAbility.Triggered (\a -> case a of GrantedAbility.Triggered t -> Just t; _ -> Nothing) (triggered payload),
           gaining GrantedAbility.Activated (\a -> case a of GrantedAbility.Activated x -> Just x; _ -> Nothing) (activated costed),
           Grammar.embed stating (fmap mconcat . traverse stated) (sentence (Static.statics (quotation costed payload))),
-          gaining GrantedAbility.Replacement (\a -> case a of GrantedAbility.Replacement r -> Just r; _ -> Nothing) (sentence (Static.entering (quotation costed payload))),
+          gaining GrantedAbility.Replacement (\a -> case a of GrantedAbility.Replacement r -> Just r; _ -> Nothing) (sentence (Grammar.choice [Static.entering (quotation costed payload), Static.arrivals])),
           gaining GrantedAbility.Replacement (\a -> case a of GrantedAbility.Replacement r -> Just r; _ -> Nothing) (sentence (Grammar.partial Damage.alone (Just . pure) (Replacement.replacing Replacement.silent))),
           gaining GrantedAbility.Player (\a -> case a of GrantedAbility.Player r -> Just r; _ -> Nothing) (sentence Static.governing)
         ]
