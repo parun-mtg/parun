@@ -208,8 +208,8 @@ import qualified Parun.SearchSpec
 import qualified Parun.SeatingSpec
 import qualified Parun.SetupSpec
 import qualified Parun.ShieldCounterSpec
-import qualified Parun.SlugSpec
 import qualified Parun.ShortcutSpec
+import qualified Parun.SlugSpec
 import qualified Parun.SpaceSculptorSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.SpecialActionSpec

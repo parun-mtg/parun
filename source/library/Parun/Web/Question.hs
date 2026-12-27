@@ -2162,7 +2162,7 @@ shortcutSteps naming shown offer =
 proposing :: Naming.Naming -> PlayerView.PlayerView -> Request.Request -> Maybe (Text.Text, [(R.Reply, Text.Text)])
 proposing naming shown request = do
   passes <- Protocol.field "passes" (Question.offer (Request.question request)) >>= Protocol.arrayOf
-  offered <- Monad.forM (zip [0 ..] passes) $ \(i, pass) -> do
+  offered <- Traversable.for (zip [0 ..] passes) $ \(i, pass) -> do
     limit <- Protocol.field "most" pass >>= Protocol.naturalOf
     let labelled times = (R.Array [R.Number i, R.Number (toInteger times)], Text.pack "Repeat " <> times' times <> Text.pack ": " <> Text.intercalate (Text.pack ", ") (shortcutSteps naming shown pass))
         times' n = if n == 1 then Text.pack "once" else Wording.count n "time"

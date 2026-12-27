@@ -1801,7 +1801,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
       "accepting, then each place"
       (reviewed >>= labels)
       (Just (fmap Text.pack ["Accept", "Stop it in repeat 1, after step 2 (Player 1 passes)", "Stop it in repeat 1, after step 4 (Player 1 passes)", "Stop it in repeat 2, after step 2 (Player 1 passes)", "Stop it in repeat 2, after step 4 (Player 1 passes)"]))
-    Spec.assertEqWith s "no level answers the review" (fmap (\request -> fmap (`Question.Web.automatic` request) [Stops.auto, Stops.standard, Stops.full]) reviewed) (Just [Nothing, Nothing, Nothing])
+    Spec.assertEqWith s "no level answers the review" (fmap (\request -> fmap (\setting -> Question.Web.automatic setting request) [Stops.auto, Stops.standard, Stops.full]) reviewed) (Just [Nothing, Nothing, Nothing])
     Spec.assertEqWith s "nor the priority after stopping it" (fmap (Question.Web.automatic Stops.auto . fst) stopped) (Just Nothing)
     Spec.assertEqWith s "which says why Pass is missing" (fmap (Text.isInfixOf (Text.pack "do something other than pass") . snd) stopped) (Just True)
     Spec.assertEqWith s "the proposer's menu shows no such action" (fmap (Text.isInfixOf (Text.pack "epeat") . snd) proposer) (Just False)

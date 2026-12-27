@@ -11,13 +11,14 @@
 module Parun.ShortcutSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Traversable as Traversable
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Engine as Engine
@@ -132,7 +133,7 @@ staged :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m 
 staged s registry players names = do
   printings <- traverse (S.printingOf s registry) names
   let add gs printing = let (oid, next) = S.addPermanent printing S.alice gs in (next, oid)
-      (built, oids) = List.mapAccumL add (Setup.emptyGame players) printings
+      (built, oids) = Traversable.mapAccumL add (Setup.emptyGame players) printings
       ready gs = gs {GameState.objects = fmap (\o -> o {Object.sickness = Sickness.Settled S.alice}) (GameState.objects gs), GameState.turn = (GameState.turn gs) {TurnRegisters.phase = S.precombatMain, TurnRegisters.priority = Just S.alice}}
   pure (oids, ready built)
 
@@ -158,7 +159,7 @@ altar s registry = do
   loop <- gond s registry S.bothPlayers
   printing <- S.printingOf s registry "Ashnod's Altar"
   let gs = snd (S.addPermanent printing S.alice (board loop))
-      tokens now = filter (`Map.notMember` GameState.objects gs) (Map.keys (GameState.objects now))
+      tokens now = filter (\oid -> Map.notMember oid (GameState.objects gs)) (Map.keys (GameState.objects now))
       choosing :: GameState.GameState -> Prompt.Prompt r -> Maybe r
       choosing now prompt = case prompt of
         Prompt.ChooseSacrifices {} -> Just (Set.fromList (take 1 (tokens now)))
@@ -261,7 +262,7 @@ spec s registry = Spec.describe s "Shortcut" $ do
               | Foldable.null (TurnRegisters.stack (GameState.turn (Asked.game asked))), Just (action, _) <- activation menu -> nth n (k action)
               | otherwise -> nth n (k Action.Pass)
             prompt -> nth n (k (S.identityAnswer prompt))
-    Spec.assertEqWith s "Bob is to act, and may not pass" (fmap (\(pid, menu) -> (pid, Foldable.elem Action.Pass menu)) (stopped >>= menuOf)) (Just (S.bob, False))
+    Spec.assertEqWith s "Bob is to act, and may not pass" (fmap (Bifunctor.second (Foldable.elem Action.Pass)) (stopped >>= menuOf)) (Just (S.bob, False))
     Spec.assertBool s (fmap gameOf stopped == nth 5 (programOf (board loop) Engine.priorityRounds)) "the same game state"
 
   Spec.it s "a proposal is capped at the host's repeat limit, and none is offered at zero" $ do
@@ -290,7 +291,8 @@ spec s registry = Spec.describe s "Shortcut" $ do
         -- ability and again for the Alarm's trigger.
         points n = [at n 2, at n 5]
         carols n = [at n 3, at n 6]
-        asked standing = fmap (fmap (\(pid, proposal, stoppable) -> (pid, ShortcutProposal.stopped proposal, stoppable)) . reviews . planOf) standing
+        asked :: Maybe Standing -> Maybe [(PlayerId.PlayerId, Maybe (PlayerId.PlayerId, ShortcutPoint.ShortcutPoint), [ShortcutPoint.ShortcutPoint])]
+        asked = fmap (fmap (\(pid, proposal, stoppable) -> (pid, ShortcutProposal.stopped proposal, stoppable)) . reviews . planOf)
     Spec.assertEqWith s "Bob, then Carol up to where Bob stopped it" (asked later) (Just [(S.bob, Nothing, foldMap points [1, 2, 3]), (S.carol, Just (S.bob, at 2 2), carols 1)])
     Spec.assertEqWith s "Bob's stop stands" (fmap fst (later >>= menuOf)) (Just S.bob)
     Spec.assertEqWith s "unless Carol's is sooner" (fmap fst (sooner >>= menuOf)) (Just S.carol)

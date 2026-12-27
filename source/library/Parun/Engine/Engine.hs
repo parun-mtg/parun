@@ -86,10 +86,10 @@ import qualified Parun.Engine.Room as Room
 import qualified Parun.Engine.Saga as Saga
 import qualified Parun.Engine.Sba as Sba
 import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Engine.Shortcut as Shortcut
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.Soulbond as Soulbond
 import qualified Parun.Engine.SpaceSculptor as SpaceSculptor
-import qualified Parun.Engine.Shortcut as Shortcut
 import qualified Parun.Engine.Speed as Speed
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Summoning as Summoning
