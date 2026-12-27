@@ -2659,9 +2659,10 @@ attachBound resolving source controller legal (AttachBound.MkAttachBound subject
 -- since the instruction still makes the choice, but never offering what no mover
 -- could go to where there is one it could, an impossible choice (CR 608.2d;
 -- cr-301-5c-nahiri-the-lithomancer-equips-one-of-two-kor-and-is-offered-no-food
--- proves it). None admitted: nothing moves (CR 609.3). A mover that cannot go there stays put (CR 701.3b, CR 303.4j),
--- which Event.attach applies. The destinations are Common.groupDestinations',
--- Fumble's "another creature" one in range.
+-- proves it). None admitted: nothing moves (CR 609.3). A mover that cannot go
+-- there stays put (CR 701.3b, CR 303.4j), which Event.attach applies. The
+-- destinations are Common.groupDestinations', Fumble's "another creature" one in
+-- range.
 attachAll :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> AttachAll.AttachAll -> Game.Type.Game ()
 attachAll resolving source controller legal chosen (AttachAll.MkAttachAll ref filter_) = do
   -- CR 608.2d: a mover picked here is one some destination would take.
