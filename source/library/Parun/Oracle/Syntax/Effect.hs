@@ -283,6 +283,7 @@ sentence =
           Sentence.overall together,
           Sentence.defining (Reference.apiece (instruction Mood.Stated))
         ],
+      Grammar.only (Doing.severally together),
       Grammar.only (Sentence.awaiting (Grammar.choice [Time.then_, Trigger.next_]) (Grammar.choice [told, optional]))
     ]
 

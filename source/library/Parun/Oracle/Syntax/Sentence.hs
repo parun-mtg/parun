@@ -305,7 +305,8 @@ continued sentence g =
         }
 
 -- | Words that name nothing for the words after them but what was named before
--- them, and that leave nothing they filled a slot with unspoken of.
+-- them, and that leave nothing they filled a slot with unspoken of, but for what
+-- was done "this way", which may be asked of what was done at all.
 sealing :: Grammar a -> Grammar a
 sealing g =
   let forgotten s after =
@@ -313,7 +314,7 @@ sealing g =
          in after {Scope.antecedent = filter (\slot -> Set.notMember slot new) (Scope.antecedent after), Scope.exiled = Monad.mfilter (\(slot, _) -> Set.notMember slot new) (Scope.exiled after)}
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
-          Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, forgotten s after, rest)) (Monad.mfilter (\(_, after, _) -> Set.isSubsetOf (Scope.unread after) (Scope.unread s)) (Grammar.parse g s t)),
+          Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, forgotten s after, rest)) (Monad.mfilter (\(_, after, _) -> Set.isSubsetOf (Set.difference (Scope.unread after) (Set.fromList (fmap Scope.done (Scope.deeds after)))) (Scope.unread s)) (Grammar.parse g s t)),
           Grammar.render = \s a -> fmap (fmap (forgotten s)) (Grammar.render g s a)
         }
 

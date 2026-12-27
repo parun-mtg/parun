@@ -5,12 +5,14 @@
 module Parun.Oracle.Syntax.Scope where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Count as Count
@@ -81,6 +83,9 @@ data Deed = MkDeed
     carded :: Bool,
     -- | What the instruction said each of them was.
     already :: [Filter.Filter Keyword.Keyword],
+    -- | What the words for it say of each besides: that it was put into a
+    -- graveyard.
+    besides :: [Filter.Filter Keyword.Keyword],
     -- | The one thing it was done to, which "it" is.
     subject :: Maybe SlotName.SlotName
   }
@@ -304,6 +309,14 @@ data Scope = MkScope
     wanted :: Maybe Text.Text
   }
   deriving (Eq, Ord, Show)
+
+-- | What was done "this way": what the instructions before did, what a pile was
+-- made of, and the permanent sacrificed to pay the cost.
+wrought :: Scope -> [Deed]
+wrought s =
+  let bound verb isCarded slot = MkDeed {participles = [Text.pack verb], done = slot, reading = BoundReading.AsBound, carded = isCarded, already = [], besides = [], subject = Nothing}
+      heaped p = Monad.guard (act p == Exiled && Foldable.notElem (cards p) (fmap done (deeds s))) *> [bound "exiled" True (cards p)]
+   in deeds s <> foldMap heaped (pile s) <> (Monad.guard (not (Foldable.null (victim s))) *> [bound "sacrificed" False Target.sacrificedSlot])
 
 -- | Words that have spoken of the slots a number is read off.
 heeding :: Quantity.Quantity -> Scope -> Scope

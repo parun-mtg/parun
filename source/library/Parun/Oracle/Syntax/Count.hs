@@ -238,15 +238,15 @@ thisWay worded =
 -- | Those of what an instruction did that a description takes in, which need not
 -- say again what the instruction said they all were.
 done :: Scope.Deed -> Noun.Conjunct -> Count
-done d f = Count.MkCount {Count.scope = Scope.Type.OverBound (Scope.reading d) (Scope.done d), Count.filter = Noun.conjunction (Noun.conjuncts f List.\\ Scope.already d), Count.aggregation = Aggregation.Members}
+done d f = Count.MkCount {Count.scope = Scope.Type.OverBound (Scope.reading d) (Scope.done d), Count.filter = Noun.conjunction ((Noun.conjuncts f List.\\ Scope.already d) <> Scope.besides d), Count.aggregation = Aggregation.Members}
 
 -- | The descriptions a count of what an instruction did may be of.
 undone :: Scope.Deed -> Count -> [Noun.Conjunct]
 undone d n =
-  let fs = Noun.conjuncts (Count.filter n)
+  let fs = Noun.conjuncts (Count.filter n) List.\\ Scope.besides d
       -- What it is by its type is the word for it: "nontoken creature".
       kinds = filter (\f -> case f of Filter.HasCardType _ -> True; Filter.HasSubtype _ -> True; _ -> False) (Scope.already d)
-   in Monad.guard (done d (Count.filter n) == n) *> ListUtils.nubOrd [Noun.conjunction (fs <> kinds), Noun.conjunction fs]
+   in Monad.guard (done d (Noun.conjunction fs) == n) *> ListUtils.nubOrd [Noun.conjunction (fs <> kinds), Noun.conjunction fs]
 
 -- | "Nontoken creature destroyed this way", "land cards milled this way",
 -- "creatures you controlled that were destroyed this way".
@@ -266,7 +266,7 @@ wrought number =
             held literal whose = Grammar.partial (Just . past whose) (present whose) (Grammar.after unheld (literal <> were <> verb <> " this way"))
         [Grammar.after unheld (" " <> verb <> " this way"), held " you controlled" yours, held " they controlled" theirs]
       of_ d g = Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = Grammar.parse (Grammar.partial (Just . done d) (const Nothing) g), Grammar.render = \s n -> foldMap (Grammar.render g s) (undone d n)}
-      named s = Grammar.choice (Foldable.concatMap (\d -> fmap (of_ d) (ways d)) (Scope.deeds s))
+      named s = Grammar.choice (Foldable.concatMap (\d -> fmap (of_ d) (ways d)) (Scope.wrought s))
       heeded n = Scope.heeding (Quantity.Count n)
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.anything,
@@ -619,7 +619,7 @@ defining share unshare g =
                      Monad.guard (again == rest && (a /= bare || Scope.slots after /= Scope.slots before))
                      -- What X is may announce a target of its own: "cards in
                      -- target player's graveyard" (CR 115.1).
-                     pure (share q a, (undefine after) {Scope.spent = True, Scope.slots = Map.union (Scope.slots after) (Scope.slots closed), Scope.supply = Scope.supply closed, Scope.targeted = Scope.targeted closed}, end)
+                     pure (share q a, (undefine after) {Scope.unread = Set.difference (Scope.unread after) (Set.difference (Scope.unread before) (Scope.unread closed)), Scope.spent = True, Scope.slots = Map.union (Scope.slots after) (Scope.slots closed), Scope.supply = Scope.supply closed, Scope.targeted = Scope.targeted closed}, end)
                  ),
           Grammar.render = \s a -> do
             let shared = unshare a
