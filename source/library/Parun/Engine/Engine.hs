@@ -2013,10 +2013,13 @@ unrecordedDecision now handed trail = do
                           (looping, refusedCompletions) = if offersAChoice then Fragmented.forbidden here gs p settled else (Set.empty, Set.empty)
                           unrefused refusals action = Set.notMember (Fragmented.choiceKey here action) refusals
                           -- CR 733.2c: a player who shortened a shortcut to
-                          -- here must choose otherwise, while there is
+                          -- here may not do what it proposed, while there is
                           -- anything else to choose.
-                          mustAct = offersAChoice && LoopTrail.stopping trail == Just p && Foldable.any (\action -> action /= Action.Type.Pass && unrefused looping action) actions
-                          refused = if mustAct then Set.insert (Fragmented.choiceKey here Action.Type.Pass) looping else looping
+                          barred = case LoopTrail.stopping trail of
+                            Just (pid, proposed) | offersAChoice, pid == p, Foldable.any (\action -> action /= proposed && unrefused looping action) actions -> Just proposed
+                            _ -> Nothing
+                          mustAct = barred == Just Action.Type.Pass
+                          refused = Foldable.foldr (Set.insert . Fragmented.choiceKey here) looping barred
                           menu = if Set.null refused then actions else filter (unrefused refused) actions
                           -- Unnarrowed, the menu is the probe's.
                           narrowedChoice
