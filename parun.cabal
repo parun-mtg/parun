@@ -4502,6 +4502,8 @@ library
     Parun.Web.Side
     Parun.Web.Spectator
     Parun.Web.Stops
+    Parun.Web.StopsMenu
+    Parun.Web.StopsMenuSpec
     Parun.Web.StopsSpec
     Parun.Web.Table
     Parun.Web.TableSpec

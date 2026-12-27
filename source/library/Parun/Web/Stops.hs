@@ -173,6 +173,13 @@ cells = (,) <$> [minBound .. maxBound] <*> [minBound .. maxBound]
 stopAt :: Stops -> (Whose, Row) -> Stop
 stopAt setting cell = Map.findWithDefault MkNever cell (grid setting)
 
+-- | The stop a cell of this row takes next from this one, around to
+-- MkNever: MkInCombat only once attackers are declared (CR 508, 511).
+after :: Row -> Stop -> Stop
+after row stop =
+  let fights = row >= MkDeclareAttackers && row <= MkEndOfCombat
+   in Maybe.fromMaybe MkNever (Foldable.find (\next -> next > stop && (fights || next /= MkInCombat)) [minBound .. maxBound])
+
 -- | The preset the settings are, if any.
 presetOf :: Stops -> Maybe Preset
 presetOf setting = Foldable.find ((== setting) . stops) presets

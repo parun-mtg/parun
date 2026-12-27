@@ -854,7 +854,7 @@ for (const type of events) {
     const chosen = type === "click" ? event.target.closest("[data-level]") : null;
     if (chosen) {
       localStorage.setItem("parun-level", chosen.dataset.level);
-      if (chosen.closest(".segmented")) chosen.closest("details").open = false;
+      if (chosen.closest(".presets")) chosen.closest("details").open = false;
     }
     // A tap shows the page busy until the engine next patches it, and a
     // button that answers (data-pending) pending: style.css words it, so the
