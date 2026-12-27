@@ -80,7 +80,7 @@
     {
       "do": {
         "Take": {
-          "action": "PassUntilEmpty"
+          "action": "PassAhead"
         }
       },
       "player": "alice",
@@ -137,7 +137,7 @@
       "player": "bob",
       "refuse": {
         "Take": {
-          "action": "PassUntilEmpty"
+          "action": "PassAhead"
         }
       },
       "step": "PrecombatMain",

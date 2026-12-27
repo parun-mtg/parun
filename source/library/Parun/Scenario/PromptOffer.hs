@@ -37,6 +37,7 @@ import qualified Parun.Codec.ManaUnit as Codec.ManaUnit
 import qualified Parun.Codec.NumberFloor as Codec.NumberFloor
 import qualified Parun.Codec.OptionalDecision as Codec.OptionalDecision
 import qualified Parun.Codec.OutsideCard as Codec.OutsideCard
+import qualified Parun.Codec.Phase as Codec.Phase
 import qualified Parun.Codec.Pile as Codec.Pile
 import qualified Parun.Codec.PlayerEffect as Codec.PlayerEffect
 import qualified Parun.Codec.Reference as Codec.Reference
@@ -150,6 +151,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StackTop as StackTop
+import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.TallyShare as TallyShare
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.ThrowResult as ThrowResult
@@ -397,9 +399,10 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseConjuredCard _ _ names -> choosing namer prompt "options" Nothing [] (NonEmpty.toList names)
   -- CR 807.5b: the turn markers, by number, whose stacks the seat holds priority for.
   Prompt.ChooseTurnMarker _ _ markers -> choosing namer prompt "options" Nothing [] (NonEmpty.toList markers)
-  -- CR 733.2a: each pass, and the most times it may be repeated.
+  -- CR 733.2a: each pass, the later step it ends in, if any,
+  -- and the most times it may be repeated.
   Prompt.ProposeShortcut _ _ passes ->
-    let shown pass = fields [("steps", steps namer gs (ShortcutPass.steps pass)), ("most", natural (ShortcutPass.most pass)), ("exhausted", R.Boolean (ShortcutPass.exhausted pass))]
+    let shown pass = fields (("steps", steps namer gs (ShortcutPass.steps pass)) : foldMap (upTo namer) (ShortcutPass.upTo pass) <> [("most", natural (ShortcutPass.most pass)), ("exhausted", R.Boolean (ShortcutPass.exhausted pass))])
      in fields [("passes", R.Array (fmap shown (NonEmpty.toList passes)))]
   -- CR 733.2b: accepting, then each point it may be stopped at, by its repeat,
   -- counted from one, and how many of that repeat's steps come before it.
@@ -412,6 +415,7 @@ offerOf namer gs prompt = case prompt of
           "options"
           Nothing
           ( [("proposer", Reply.encode Reply.player namer (ShortcutProposal.proposer proposal)), ("steps", steps namer gs (ShortcutProposal.steps proposal)), ("times", natural (ShortcutProposal.times proposal))]
+              <> foldMap (upTo namer) (ShortcutProposal.upTo proposal)
               <> foldMap stopped (ShortcutProposal.stopped proposal)
               <> [("entries", R.Array (R.Null : fmap (fields . place) points))]
           )
@@ -929,6 +933,14 @@ thrownWith namer gs place owners =
 choosing :: Reply.Namer -> Prompt.Prompt r -> String -> Maybe ObjectId.ObjectId -> [(String, R.Reply)] -> [r] -> R.Reply
 choosing namer prompt key source told = listing namer key source told . fmap (Reply.encode (Reply.shapeOf prompt) namer)
 
+-- | CR 733.2a: the later step a shortcut ends in.
+upTo :: Reply.Namer -> StepBegan.StepBegan -> [(String, R.Reply)]
+upTo namer reached = [("upTo", during namer reached)]
+
+-- | A step, and whose turn it is.
+during :: Reply.Namer -> StepBegan.StepBegan -> R.Reply
+during namer at = fields [("phase", Reply.encode (Reply.viaCodec Codec.Phase.codec) namer (StepBegan.phase at)), ("player", Reply.encode Reply.player namer (StepBegan.player at))]
+
 -- | CR 733.2a: a pass's steps: who acts, what they do (Offer.offer), and what
 -- is on top of the stack then, a spell or an ability's source, each with the
 -- name of a permanent gone since. A card cast face down goes unnamed (CR
@@ -945,10 +957,10 @@ steps namer gs =
       topped top = case top of
         StackTop.Spell oid -> R.Object ((Text.pack "spell", object namer oid) : gone oid)
         StackTop.Ability source -> R.Object (foldMap (\oid -> (Text.pack "source", object namer oid) : gone oid) source)
-      shown (ShortcutStep.MkShortcutStep pid action top) = case Offer.offer namer gs action of
+      shown (ShortcutStep.MkShortcutStep pid action at top) = case Offer.offer namer gs action of
         R.Object pairs ->
           let kept = if secret action then filter ((/= Text.pack "name") . fst) pairs else pairs
-           in R.Object ((Text.pack "player", Reply.encode Reply.player namer pid) : kept <> filter (\(k, _) -> Maybe.isNothing (lookup k kept)) (foldMap gone (take 1 (fst (ObjectIds.action (\oid -> ([oid], oid)) action)))) <> foldMap (\x -> [(Text.pack "top", topped x)]) top)
+           in R.Object ((Text.pack "player", Reply.encode Reply.player namer pid) : (Text.pack "during", during namer at) : kept <> filter (\(k, _) -> Maybe.isNothing (lookup k kept)) (foldMap gone (take 1 (fst (ObjectIds.action (\oid -> ([oid], oid)) action)))) <> foldMap (\x -> [(Text.pack "top", topped x)]) top)
         other -> other
    in R.Array . fmap shown . NonEmpty.toList
 

@@ -1877,16 +1877,16 @@ spec s registry = Spec.describe s "WebQuestion" $ do
 
   Spec.it s "CR 733.2a / 733.2b everyone passing until the stack is empty is proposed beside Pass, and stopped by what is on the stack" $ do
     found <- ShortcutSpec.wardens s registry Limits.standard
-    let steps = ShortcutPass.steps <$> foldMap (fst . ShortcutSpec.passed 0 Action.PassUntilEmpty) found
+    let steps = ShortcutPass.steps <$> foldMap (fst . ShortcutSpec.passed 0 Action.PassAhead) found
         requested :: PlayerId.PlayerId -> (Decider.Decider -> PlayerId.PlayerId -> Prompt.Prompt r) -> Maybe Request.Request
         requested seat prompt = fmap (\(ShortcutSpec.MkPassing gs _ _) -> requestFor gs (prompt (Decider.MkDecider seat) seat)) found
-        menu = requested S.alice (\decider pid -> Prompt.ChooseAction decider pid [Action.Pass, Action.PassUntilEmpty])
+        menu = requested S.alice (\decider pid -> Prompt.ChooseAction decider pid [Action.Pass, Action.PassAhead])
         proposing short = do
           along <- Maybe.listToMaybe steps
-          requested S.alice (\decider pid -> Prompt.ProposeShortcut decider pid (NonEmpty.singleton (ShortcutPass.MkShortcutPass along 1 short)))
+          requested S.alice (\decider pid -> Prompt.ProposeShortcut decider pid (NonEmpty.singleton (ShortcutPass.MkShortcutPass along Nothing 1 short)))
         review = do
           along <- Maybe.listToMaybe steps
-          requested S.bob (\decider pid -> Prompt.ReviewShortcut decider pid (ShortcutProposal.MkShortcutProposal S.alice along 1 Nothing) [ShortcutPoint.MkShortcutPoint 1 1, ShortcutPoint.MkShortcutPoint 1 3])
+          requested S.bob (\decider pid -> Prompt.ReviewShortcut decider pid (ShortcutProposal.MkShortcutProposal S.alice along Nothing 1 Nothing) [ShortcutPoint.MkShortcutPoint 1 1, ShortcutPoint.MkShortcutPoint 1 3])
         says text = fmap (Text.isInfixOf (Text.pack text) . flip pageText Set.empty)
         stop :: Set.Set (Natural.Type.Natural, Natural.Type.Natural)
         stop = Set.singleton (0, 0)
@@ -1894,8 +1894,8 @@ spec s registry = Spec.describe s "WebQuestion" $ do
           ShortcutSpec.MkPassing gs _ _ <- found
           along <- Maybe.listToMaybe steps
           let decider = Decider.MkDecider
-              held = Change.repeating (Asked.MkAsked [] gs (Prompt.ProposeShortcut (decider S.alice) S.alice (NonEmpty.singleton (ShortcutPass.MkShortcutPass along 1 short)))) (Just (ShortcutRepeat.MkShortcutRepeat 0 1)) Nothing
-          fmap (Change.sentence Wording.unnamed) (Change.repeating (Asked.MkAsked [] gs (Prompt.ReviewShortcut (decider S.bob) S.bob (ShortcutProposal.MkShortcutProposal S.alice along 1 Nothing) [])) answer held)
+              held = Change.repeating (Asked.MkAsked [] gs (Prompt.ProposeShortcut (decider S.alice) S.alice (NonEmpty.singleton (ShortcutPass.MkShortcutPass along Nothing 1 short)))) (Just (ShortcutRepeat.MkShortcutRepeat 0 1)) Nothing
+          fmap (Change.sentence Wording.unnamed) (Change.repeating (Asked.MkAsked [] gs (Prompt.ReviewShortcut (decider S.bob) S.bob (ShortcutProposal.MkShortcutProposal S.alice along Nothing 1 Nothing) [])) answer held)
     Spec.assertEqWith s "the button" (menu >>= \request -> tapOn request Set.empty "Everyone passes\x2026") (Just (Question.Web.MkReplied (R.Number 1)))
     Spec.assertEqWith s "no more to do than pass" (menu >>= Offer.onlyPass . Question.offer . Request.question) (Just 0)
     Spec.assertEqWith s "what is proposed" (says "Propose that everyone passes?You pass with" (proposing False)) (Just True)
@@ -1906,6 +1906,26 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "stopped at either trigger" (fmap (\label -> review >>= \request -> tapOn request stop label) ["With Essence Warden's ability on the stack", "With Soul Warden's ability on the stack"]) (fmap (Just . Question.Web.MkReplied . R.Number) [1, 2])
     Spec.assertEqWith s "in no repeat" (review >>= \request -> tapOn request stop "One more repeat") Nothing
     Spec.assertEqWith s "the log, accepted and stopped" (fmap (changed False) [Nothing, Just (ShortcutPoint.MkShortcutPoint 1 3)]) (fmap (Just . Text.pack) ["Player 1 had everyone pass.", "Player 1 set out to have everyone pass. Player 2 stopped it."])
+
+  Spec.it s "CR 733.2a / 733.2b everyone passing to a later step names where it ends, and is stopped by step" $ do
+    found <- ShortcutSpec.ahead <$> ShortcutSpec.turns s registry []
+    let says text = fmap (Text.isInfixOf (Text.pack text))
+        proposing picks = fmap (\(gs, offered) -> pageText (requestFor gs (Prompt.ProposeShortcut (Decider.MkDecider S.alice) S.alice offered)) picks) found
+        review = do
+          (gs, offered) <- found
+          pass <- Maybe.listToMaybe (drop 4 (NonEmpty.toList offered))
+          pure (requestFor gs (Prompt.ReviewShortcut (Decider.MkDecider S.bob) S.bob (ShortcutProposal.MkShortcutProposal S.alice (ShortcutPass.steps pass) (ShortcutPass.upTo pass) 1 Nothing) [ShortcutPoint.MkShortcutPoint 1 1, ShortcutPoint.MkShortcutPoint 1 7]))
+        sent = do
+          (gs, offered) <- found
+          tapOn (requestFor gs (Prompt.ProposeShortcut (Decider.MkDecider S.alice) S.alice offered)) (Set.singleton (0, 4)) "Propose"
+    Spec.assertEqWith s "the nearest first" (says "Propose that everyone passes to your beginning of combat?" (proposing Set.empty)) (Just True)
+    Spec.assertEqWith s "each place" (says "To your end stepTo Player 2's upkeepAs far as possible, to Player 2's upkeep" (proposing Set.empty)) (Just True)
+    Spec.assertEqWith s "another picked, its passes by step" (says "Propose that everyone passes to your end step?" (proposing (Set.singleton (0, 4)))) (Just True)
+    Spec.assertEqWith s "each step's passes together" (says "In your postcombat main phase, you pass, then Player 2 passes" (proposing (Set.singleton (0, 4)))) (Just True)
+    Spec.assertEqWith s "that the last can go no further" (fmap (says "This is as far as one proposal can go." . proposing . Set.singleton . (,) 0) [5, 6]) [Just False, Just True]
+    Spec.assertEqWith s "the one picked sent" sent (Just (Question.Web.MkReplied (R.Array [R.Number 4, R.Number 1])))
+    Spec.assertEqWith s "the review" (says "Player 1 wants everyone to pass to Player 1's end step." (fmap (\request -> pageText request Set.empty) review)) (Just True)
+    Spec.assertEqWith s "stopped by step" (fmap (\label -> review >>= \request -> tapOn request (Set.singleton (0, 0)) label) ["In Player 1's precombat main phase", "In Player 1's end of combat"]) (fmap (Just . Question.Web.MkReplied . R.Number) [1, 2])
 
   Spec.it s "CR 733.2 the log tells a shortcut in one line, in place of all it did" $ do
     loop <- ShortcutSpec.gond s registry S.bothPlayers >>= ShortcutSpec.lightning s registry S.bob
