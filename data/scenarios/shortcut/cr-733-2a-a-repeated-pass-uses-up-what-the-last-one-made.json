@@ -62,6 +62,17 @@
       "turn": 1
     },
     {
+      "do": {
+        "OrderTimestamps": [
+          "Treasure Token",
+          "Squirrel Token"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "player": "alice",
       "refuse": {
         "Take": {
@@ -103,6 +114,17 @@
     {
       "do": "Pass",
       "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "OrderTimestamps": [
+          "Treasure Token#2",
+          "Squirrel Token"
+        ]
+      },
+      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },
