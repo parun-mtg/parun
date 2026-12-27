@@ -164,7 +164,9 @@ data Group = MkGroup
 -- control asks everything but the indistinguishable; standard passes a
 -- priority offering nothing but a pass and mana abilities, but for one
 -- showing a block on the seat's side (blocksShown); auto passes those and
--- an empty stack outside the seat's main phases and pays mana automatically.
+-- an empty stack outside the seat's main phases, but for the declare
+-- attackers and blockers steps of a combat it is in (inCombat), and pays
+-- mana automatically.
 data Level
   = MkFull
   | MkStandard
@@ -274,7 +276,8 @@ paying tapped request =
 
 -- | A reply the seat is never asked for: the hotseat never concedes unasked
 -- (CR 104.3a), the seat plays first when it chooses, a priority offering nothing but a pass and mana abilities is
--- passed (Offer.onlyPass) but where standard shows a block (blocksShown), and a choice between indistinguishable options is
+-- passed (Offer.onlyPass) but where standard shows a block (blocksShown), auto passes any other outside the seat's
+-- main phases and its combats' declarations (inCombat), and a choice between indistinguishable options is
 -- made: identical mana to spend, and all of a creature's combat damage to
 -- its one recipient (CR 510.1c).
 automatic :: Level -> Request.Request -> Maybe R.Reply
@@ -292,11 +295,14 @@ automatic setting request =
             Just i <- Offer.onlyPass (Question.offer question),
             not (setting == MkStandard && maybe False blocksShown (Request.view request)) ->
               Just (R.Number i)
-          -- Auto passes an empty stack outside the seat's own main phases.
+          -- Auto passes an empty stack outside the seat's own main phases, but
+          -- what it can do once attackers or blockers are declared (CR 508.2,
+          -- 509.2) in a combat it is in.
           | setting == MkAutoPass,
             Just shown <- Request.view request,
             Foldable.null (PlayerView.stack shown),
-            not (Just (PlayerView.active shown) == PlayerView.viewer shown && Foldable.elem (PlayerView.phase shown) [Phase.PrecombatMain, Phase.PostcombatMain]) ->
+            not (Just (PlayerView.active shown) == PlayerView.viewer shown && Foldable.elem (PlayerView.phase shown) [Phase.PrecombatMain, Phase.PostcombatMain]),
+            not (Foldable.elem (PlayerView.phase shown) [Phase.Combat CombatStep.DeclareAttackers, Phase.Combat CombatStep.DeclareBlockers] && Foldable.any (inCombat shown) (chosenFor question shown)) ->
               R.Number <$> passIndex request
         "ChooseManaToSpend" | Just (unit : rest) <- Protocol.arrayOf offer, Foldable.all (== unit) rest -> Just unit
         "AssignCombatDamage"
@@ -380,9 +386,31 @@ damageOf request = do
 -- standard stops at so the seat sees the blocks before damage.
 blocksShown :: PlayerView.PlayerView -> Bool
 blocksShown shown =
-  let ours o = Foldable.any (\v -> ObjectView.object v == o && Foldable.any (\pid -> ObjectView.controller v == Just pid) (PlayerView.viewer shown)) (PlayerView.battlefield shown)
+  let ours o = Foldable.any (\pid -> controlledBy shown pid o) (PlayerView.viewer shown)
    in PlayerView.phase shown == Phase.Combat CombatStep.DeclareBlockers
         && Foldable.any (\(attacker, blocking) -> ours attacker || Foldable.any ours blocking) (Map.toList (PlayerView.blockers shown))
+
+-- | Whether the player is in the combat shown: a creature they control attacks
+-- or blocks, or something attacks them, a planeswalker they control or a
+-- battle they protect (CR 310.9b).
+inCombat :: PlayerView.PlayerView -> PlayerId.PlayerId -> Bool
+inCombat shown pid =
+  let ours = controlledBy shown pid
+      attacked target = case target of
+        AttackTarget.OfPlayer p -> p == pid
+        AttackTarget.OfPlaneswalker o -> ours o
+        AttackTarget.OfBattle o -> Foldable.any (\v -> ObjectView.object v == o && ObjectView.protector v == Just pid) (PlayerView.battlefield shown)
+   in Foldable.any (\(attacker, target) -> ours attacker || attacked target) (Map.toList (PlayerView.attackers shown))
+        || Foldable.any (Foldable.any ours) (PlayerView.blockers shown)
+
+-- | Whether the player controls this permanent.
+controlledBy :: PlayerView.PlayerView -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool
+controlledBy shown pid o = Foldable.any (\v -> ObjectView.object v == o && ObjectView.controller v == Just pid) (PlayerView.battlefield shown)
+
+-- | The player a question's choice is for: the one the seat controls (CR
+-- 724.1), else the seat viewing.
+chosenFor :: Question.Question -> PlayerView.PlayerView -> Maybe PlayerId.PlayerId
+chosenFor question shown = Monad.mplus (Question.for question) (PlayerView.viewer shown)
 
 -- | Where a ChooseAction offer's pass sits.
 passIndex :: Request.Request -> Maybe Integer
