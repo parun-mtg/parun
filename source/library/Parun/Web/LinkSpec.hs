@@ -11,6 +11,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerViewSpec as PlayerViewSpec
+import qualified Parun.Play.Wording as Wording
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackOption as AttackOption
 import qualified Parun.Types.Color as Color
@@ -57,11 +58,12 @@ spec s =
                     Link.MkAnswer (R.Object [(Text.pack "action", R.Text (Text.pack "Pass"))]),
                     Link.MkConcede,
                     Link.MkChanged (Change.MkBotSeated (PlayerId.MkPlayerId 2)),
+                    Link.MkChanged (Change.MkPlayerSeated (PlayerId.MkPlayerId 2) (Just (Text.pack "Zoe"))),
                     Link.MkChanged (Change.MkHostSees Viewpoint.EverySeat),
                     Link.MkChanged (Change.MkSpectator 2 (Just (Text.pack "Zoe")) (Change.MkWatches Viewpoint.Public)),
                     Link.MkChanged (Change.MkSpectator 1 Nothing (Change.MkSees Viewpoint.Everything)),
                     Link.MkChanged (Change.MkSpectator 3 Nothing Change.MkLeft),
-                    Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) (Ending.note (Change.MkBotSeated (PlayerId.MkPlayerId 2)) (Just (PlayerId.MkPlayerId 1)) Ending.unseen),
+                    Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) (Ending.note Wording.unnamed (Change.MkBotSeated (PlayerId.MkPlayerId 2)) (Just (PlayerId.MkPlayerId 1)) Ending.unseen),
                     Link.MkEnd (Ending.MkEnding Ending.MkLost [Text.pack "Player 1 wins."] (Text.pack "{}\n") (Seq.fromList [Log.MkTurn 1 (PlayerId.MkPlayerId 0), Log.MkMana (PlayerId.MkPlayerId 0) [Text.pack "Forest", Text.pack "Forest"], Log.MkEvent Log.MkMajor (Text.pack "Player 1 casts Grizzly Bears."), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")]) (Just (PlayerId.MkPlayerId 1)) False [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (4, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, -2)])]),
                     Link.MkEnd (Ending.MkEnding Ending.MkWon [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 2)) False []),
                     Link.MkEnd (Ending.MkEnding (Ending.MkWonBy (PlayerId.MkPlayerId 1)) [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 0)) True []),
@@ -148,30 +150,43 @@ spec s =
                   let game = Link.MkSaved key begun Map.empty [(Link.MkReplied (R.Text (Text.pack "Keep")), Map.empty)] Nothing
                   Spec.assertEq s (Link.unsaved build (Link.saved build game)) (Right game)
 
-          Spec.it s "reads back a seat handed to a bot, in its place between the replies" $ do
+          Spec.it s "reads back a seat handed to a bot, and to someone new, in its place between the replies" $ do
             let build = Text.pack "b"
                 game :: Link.Saved
-                game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n")]) Nothing [] [0] Map.empty GameSettings.plain Nothing)) Map.empty [(Link.MkReplied (R.Text (Text.pack "Keep")), Map.empty), handover, (Link.MkReplied R.Null, Map.empty)] Nothing
+                game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n")]) Nothing [] [0] Map.empty GameSettings.plain Nothing)) Map.empty [(Link.MkReplied (R.Text (Text.pack "Keep")), Map.empty), handover, (Link.MkReplied R.Null, Map.empty), taken (Name.chosen (Text.pack "Mallory")), taken Nothing] Nothing
+                taken :: Maybe Name.Name -> (Link.Step, Link.Banks)
+                taken name = (Link.MkHanded (PlayerId.MkPlayerId 1) (Link.MkPerson name), Map.empty)
                 handover :: (Link.Step, Link.Banks)
-                handover = (Link.MkHanded (PlayerId.MkPlayerId 1) (Difficulty.MkHard, Persona.MkBalanced), Map.singleton (PlayerId.MkPlayerId 1) 12.5)
+                handover = (Link.MkHanded (PlayerId.MkPlayerId 1) (Link.MkBot (Difficulty.MkHard, Persona.MkBalanced)), Map.singleton (PlayerId.MkPlayerId 1) 12.5)
             Spec.assertEq s (Link.unsaved build (Link.saved build game)) (Right game)
+            let steps = fmap fst (Link.steps game)
+            Spec.assertEqWith s "whose seats are a bot's then, until someone new comes" (fmap (Set.toList . Link.botsAfter) [take 1 steps, take 3 steps, steps]) [[], [PlayerId.MkPlayerId 1], []]
             -- page.js keeps a handover's line, by this start, where a reply is
             -- taken back.
-            Spec.assertBool s (Text.isPrefixOf (Text.pack "{\"handover\":") (Link.savedStep handover)) "the line's start"
+            Spec.assertBool s (Text.isPrefixOf (Text.pack "{\"handover\":") (Link.savedStep handover) && Text.isPrefixOf (Text.pack "{\"handover\":") (Link.savedStep (taken Nothing))) "the line's start"
 
           Spec.it s "a seat a bot took over is told as a bot's, and a guest reads which off the match-up told again, once" $ do
             let seat ready bot = Link.MkPlace Nothing False Nothing Link.MkChosen ready bot Set.empty
                 before = [seat (Just True) False, seat (Just True) False, seat Nothing True]
-                after = Link.botted (Set.singleton (PlayerId.MkPlayerId 1)) before
+                after = Link.changedBy (Change.MkBotSeated (PlayerId.MkPlayerId 1)) before
                 changes = Link.changesTo after before
             Spec.assertEqWith s "a bot's" after [seat (Just True) False, seat Nothing True, seat Nothing True]
             Spec.assertEqWith s "the change" changes [Change.MkBotSeated (PlayerId.MkPlayerId 1)]
             Spec.assertEqWith s "none the next time" (Link.changesTo after (Foldable.foldr Link.changedBy before changes)) []
 
+          Spec.it s "a guest reads off the match-up told again each seat someone new came to, and one that then went to a bot, once" $ do
+            let seat name bot = Link.MkPlace (Text.pack <$> name) False Nothing Link.MkChosen Nothing bot Set.empty
+                before = [seat Nothing False, seat (Just "Noah") True, seat (Just "Noah") True, seat (Just "Noah") False, seat (Just "Noah") False]
+                after = [seat Nothing False, seat (Just "Zoe") False, seat (Just "Noah") False, seat (Just "Zoe") False, seat (Just "Zoe") True]
+                changes = Link.changesTo after before
+                seated n name = Change.MkPlayerSeated (PlayerId.MkPlayerId n) (Just (Text.pack name))
+            Spec.assertEqWith s "the changes" changes [seated 1 "Zoe", seated 2 "Noah", seated 3 "Zoe", seated 4 "Zoe", Change.MkBotSeated (PlayerId.MkPlayerId 4)]
+            Spec.assertEqWith s "none the next time" (Link.changesTo after (Foldable.foldl' (flip Link.changedBy) before changes)) []
+
           Spec.it s "a game's log opens on what the host sees, for each seat and a spectator, where the host watches" $ do
-            let read' seat host = Foldable.toList (Ending.loggedFor seat (Link.opening host seat))
+            let read' seat host = Foldable.toList (Ending.loggedFor seat (Link.opening Wording.unnamed host seat))
             Foldable.for_ [Nothing, Just (PlayerId.MkPlayerId 1)] $ \seat ->
-              Spec.assertEq s (fmap (read' seat) [[], [Change.MkHostSees Viewpoint.Public]]) [[], [Log.MkChanged (Change.MkHostSees Viewpoint.Public)]]
+              Spec.assertEq s (fmap (read' seat) [[], [Change.MkHostSees Viewpoint.Public]]) [[], [Log.MkChanged (Text.pack "The host is watching and sees: Public information.")]]
 
           Spec.it s "carries a spectator's name only where it is on the list, whatever is sent" $ do
             let build = Text.pack "b"
@@ -191,6 +206,7 @@ spec s =
           Spec.it s "fills each seat invited by the default bot once uninvited, keeping every other" $ do
             let game = Link.MkPlayedOn (Replay.MkScenario (Text.pack "rules/601 cast")) 7 (Link.MkPlaying (PlayerId.MkPlayerId 0)) (Map.fromList [(PlayerId.MkPlayerId 1, Link.MkFilledByInvite), (PlayerId.MkPlayerId 2, Link.MkFilledByGoldfish)]) [] Nothing
             Spec.assertEq s (fmap (Link.fillingAt (Link.uninvited game) . PlayerId.MkPlayerId) [1, 2]) [Link.defaultFilling, Link.MkFilledByGoldfish]
+            Spec.assertEqWith s "one who came to a seat invited to it" (fmap (Link.fillingAt (Link.withGuests (Set.singleton (PlayerId.MkPlayerId 2)) (Link.uninvited game)) . PlayerId.MkPlayerId) [1, 2]) [Link.defaultFilling, Link.MkFilledByInvite]
 
           Spec.it s "reads back the clock running as the page was left, stamped or not, as the last line" $ do
             let game :: Link.Saved

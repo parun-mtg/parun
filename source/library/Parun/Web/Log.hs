@@ -30,7 +30,6 @@ import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
-import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Mana as Mana
@@ -45,8 +44,9 @@ data Entry
     MkEvent Weight Text.Text
   | -- | CR 605.1a: a run of one player's mana abilities, by their sources' names.
     MkMana PlayerId.PlayerId [Text.Text]
-  | -- | Who plays a seat changed.
-    MkChanged Change.Change
+  | -- | Who plays a seat or watches changed, as it was said then
+    -- (Parun.Web.Change.sentence).
+    MkChanged Text.Text
   deriving (Eq, Show)
 
 data Weight
@@ -161,7 +161,7 @@ sentence naming viewer entry = case entry of
   MkTurn n active -> Text.pack ("Turn " <> show n <> ": ") <> (if Just active == viewer then Text.pack "your turn" else Wording.player naming active <> Text.pack "'s turn")
   MkEvent _ t -> t
   MkMana pid sources -> Wording.gotMana naming viewer pid sources
-  MkChanged change -> Change.sentence naming change
+  MkChanged t -> t
 
 -- | The entries less each heading with no event under it: a turn nothing
 -- has happened in yet, or one whose events a cut left out.

@@ -15,6 +15,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import Data.Sequence (ViewL ((:<)), (|>))
 import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Exceptions.Expired as Expired
@@ -63,7 +64,8 @@ data Page msg = MkPage
     heeded :: IORef.IORef (Maybe (Int, Text.Text -> IO Bool)),
     texts :: IORef.IORef Printed.Texts,
     texting :: IORef.IORef (Maybe msg, Maybe Bool),
-    hearers :: IORef.IORef (Map.Map Int (IO ())),
+    hearers :: IORef.IORef (IO (Map.Map Int (IO ()))),
+    unheard :: IORef.IORef (Set.Set Int),
     minder :: IORef.IORef (Maybe (Int -> IO Bool, Linked -> IO ()))
   }
 
@@ -94,7 +96,7 @@ data Input msg
 -- | A page showing nothing yet, its events listened for.
 mount :: (Eq msg) => IO (Page msg)
 mount = do
-  page <- MkPage <$> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Nothing <*> IORef.newIORef False <*> IORef.newIORef Nothing <*> IORef.newIORef Nothing <*> IORef.newIORef Printed.MkComing <*> IORef.newIORef (Nothing, Nothing) <*> IORef.newIORef Map.empty <*> IORef.newIORef Nothing
+  page <- MkPage <$> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Nothing <*> IORef.newIORef False <*> IORef.newIORef Nothing <*> IORef.newIORef Nothing <*> IORef.newIORef Printed.MkComing <*> IORef.newIORef (Nothing, Nothing) <*> IORef.newIORef (pure Map.empty) <*> IORef.newIORef Set.empty <*> IORef.newIORef Nothing
   listen =<< wrap (dispatch page)
   pure page
 
@@ -466,20 +468,27 @@ heeding page n skim action = do
 tapping :: Page msg -> msg -> IO ()
 tapping page event = IORef.atomicModifyIORef' (taken page) (\events -> (events |> (event, Text.empty), ()))
 
--- | Runs `action`, `hear` run to read what data channel `n` says each time
--- it says something while the page waits (hearNow), but where `action` is
--- 'deaf' to it.
-hearing :: Page msg -> Int -> IO () -> IO a -> IO a
-hearing page n hear action = do
-  before <- IORef.atomicModifyIORef' (hearers page) (\h -> (Map.insert n hear h, h))
+-- | Runs `action`, each data channel `listening` names then read by what it
+-- gives for it each time it says something while the page waits (hearNow),
+-- but where `action` is 'deaf' to it: each may join or leave them meanwhile.
+hearing :: Page msg -> IO (Map.Map Int (IO ())) -> IO a -> IO a
+hearing page listening action = do
+  before <- IORef.atomicModifyIORef' (hearers page) (\h -> (listening, h))
   Exception.finally action (IORef.writeIORef (hearers page) before)
 
 -- | Runs `action`, data channel `n` not heard meanwhile (hearing): what
 -- `action` waits on reads it.
 deaf :: Page msg -> Int -> IO a -> IO a
 deaf page n action = do
-  before <- IORef.atomicModifyIORef' (hearers page) (\h -> (Map.delete n h, h))
-  Exception.finally action (IORef.writeIORef (hearers page) before)
+  before <- IORef.atomicModifyIORef' (unheard page) (\s -> (Set.insert n s, s))
+  Exception.finally action (IORef.writeIORef (unheard page) before)
+
+-- | Has what waits on data channel `n` find it closed, and no deadline
+-- (within) give that wait up: the seat it was asked for is another's now.
+hangUp :: Page msg -> Int -> IO ()
+hangUp page n = do
+  IORef.writeIORef (due page) Nothing
+  IORef.atomicModifyIORef' (heard page) (\ls -> (ls |> MkLinked n (Text.pack "closed") Text.empty, ()))
 
 -- | Runs `action`, everything the data channels `theirs` takes say given to
 -- `hear` in order as the page waits or takes a turn (mindNow), a game set
@@ -516,7 +525,8 @@ hearNow page = do
   holding <- IORef.readIORef (held page)
   Monad.unless holding $ do
     gather page
-    listening <- IORef.readIORef (hearers page)
+    unheard' <- IORef.readIORef (unheard page)
+    listening <- flip Map.withoutKeys unheard' <$> Monad.join (IORef.readIORef (hearers page))
     said' <- IORef.readIORef (heard page)
     let spoke n = Foldable.any (\l -> link l == n && Foldable.elem (kind l) [Text.pack "message", Text.pack "closed"]) said'
     Foldable.for_ (Map.toList listening) $ \(n, hear) -> Monad.when (spoke n) (deaf page n hear)

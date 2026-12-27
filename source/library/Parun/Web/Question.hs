@@ -67,7 +67,6 @@ import qualified Parun.Web.Attribute as Attribute
 import qualified Parun.Web.Bar as Bar
 import qualified Parun.Web.Board as Board
 import qualified Parun.Web.Card as Card
-import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Clock as Clock
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
@@ -490,7 +489,7 @@ view naming request screen =
   table naming request screen (autoPass (level screen)) (barControls (hosts screen) (if decisive request then Just MkConcede else MkConcede <$ passIndex request)) (cues naming request (selected screen) (focus screen)) $
     foldMap (pure . eyebrow naming) (Request.view request)
       <> turnBegun naming (viewerOf request) screen
-      <> changed naming screen
+      <> changed screen
       <> fmap (Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] . Mana.rich) (Maybe.maybeToList (Request.problem request))
       -- CR 734.1: why the seat's last action was reversed, until it next decides.
       <> foldMap (\shown -> fmap (Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] . Mana.rich . Wording.undoing naming shown) (Maybe.maybeToList (PlayerView.undone shown))) (Request.view request)
@@ -515,10 +514,10 @@ turnBegun naming viewer screen =
         pure (Element.el "p" ["nudge", "turned"] [Element.attr "role" (Text.pack "status")] [Element.text (Text.pack ("Turn " <> show n <> " began. It's ") <> (if Just active == viewer then Text.pack "your" else Wording.player naming active <> Text.pack "'s") <> Text.pack " turn.")])
 
 -- | Each change of who plays a seat since the seat last decided.
-changed :: Naming.Naming -> Screen -> [Html.Html msg]
-changed naming screen = do
-  Log.MkChanged change <- Foldable.toList (Seq.drop (Seq.length (logged screen) - Natural.toIntSaturating (fresh screen)) (logged screen))
-  pure (Element.el "p" ["nudge", "changed"] [Element.attr "role" (Text.pack "status")] [Element.text (Change.sentence naming change)])
+changed :: Screen -> [Html.Html msg]
+changed screen = do
+  Log.MkChanged said <- Foldable.toList (Seq.drop (Seq.length (logged screen) - Natural.toIntSaturating (fresh screen)) (logged screen))
+  pure (Element.el "p" ["nudge", "changed"] [Element.attr "role" (Text.pack "status")] [Element.text said])
 
 -- | CR 702.22c: each attacking band, a line each.
 bandLines :: PlayerView.PlayerView -> [Html.Html msg]
@@ -572,7 +571,7 @@ watching naming facing deciding conceded request screen = do
         _ -> "Moving on\x2026"
       shown = request {Request.view = fmap (\b -> b {PlayerView.priority = Nothing}) (Request.view request), Request.question = (Request.question request) {Question.offer = R.Null}}
   pure . table naming shown screen (autoPass (level screen)) (barControls (hosts screen) (if conceded || left then Nothing else Just MkConcede)) (Board.MkMarks (reader [] . ObjectView.object) (const Nothing) (const Nothing)) $
-    foldMap (pure . eyebrow naming) (Request.view request) <> changed naming screen <> [Element.el "p" ["waiting"] [] [Icon.loading ["small"], Element.string status]]
+    foldMap (pure . eyebrow naming) (Request.view request) <> changed screen <> [Element.el "p" ["waiting"] [] [Icon.loading ["small"], Element.string status]]
 
 -- | What the game waits on while these seats decide, or the other
 -- players if none is named.

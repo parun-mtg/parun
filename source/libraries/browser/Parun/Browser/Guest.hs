@@ -34,7 +34,7 @@ import qualified Parun.Web.Screen as Screen
 import qualified Parun.Web.Seat as Seat
 
 -- | The game as seat `seat`, over `channel`, data channel `link`, to the
--- host of this `build`, each seat called as `called` names it: each request
+-- host of this `build`, each seat called as `called` names the match-up's: each request
 -- answered on the page at the auto-pass level kept in `levelRef`, given up
 -- should the host say anything first but a change (the game ended as the
 -- seat's time ran out, say), a card tapped showing its text through
@@ -45,9 +45,10 @@ import qualified Parun.Web.Seat as Seat
 -- how it came out. Once the channel closes, `rejoin` connects it anew, and
 -- the game goes on as the host asks again; it stops where `rejoin` does not
 -- connect.
-play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Web.Question.Level -> Text.Text -> Link.Channel IO -> Int -> IO Bool -> Naming.Naming -> PlayerId.PlayerId -> Ending.Seen -> IORef.IORef [Link.Place] -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
+play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Web.Question.Level -> Text.Text -> Link.Channel IO -> Int -> IO Bool -> ([Link.Place] -> Naming.Naming) -> PlayerId.PlayerId -> Ending.Seen -> IORef.IORef [Link.Place] -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
 play page lookUp levelRef build channel link rejoin called seat seen placesRef leave = do
-  seatRef <- IORef.newIORef . Seat.newSeat called (Just seat) seen =<< IORef.readIORef levelRef
+  naming <- called <$> IORef.readIORef placesRef
+  seatRef <- IORef.newIORef . Seat.newSeat naming (Just seat) seen =<< IORef.readIORef levelRef
   Hotseat.keepingLevel levelRef seatRef . Exception.handle (\Abandoned.MkAbandonedGame -> pure Ending.MkAbandoned) $ do
     -- The seat the host last said decides, until the guest's own is asked.
     decidingRef <- IORef.newIORef Nothing
@@ -82,7 +83,8 @@ play page lookUp levelRef build channel link rejoin called seat seen placesRef l
           pure (SeatView.player s)
         noted changes = Foldable.for_ changes $ \change -> do
           IORef.modifyIORef' placesRef (Link.changedBy change)
-          IORef.modifyIORef' seatRef (Seat.note change seat)
+          now <- called <$> IORef.readIORef placesRef
+          IORef.modifyIORef' seatRef ((\s -> s {Seat.names = now}) . Seat.note change seat)
         loop = do
           deciding <- IORef.readIORef decidingRef
           heard <- Hotseat.awaiting page (Hotseat.watcher lookUp page seatRef leave concede (\state -> maybe (others state) pure deciding)) (Link.receive channel)

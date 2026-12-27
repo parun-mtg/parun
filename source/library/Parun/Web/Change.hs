@@ -5,6 +5,7 @@
 -- log keeps (Parun.Web.Log.MkChanged).
 module Parun.Web.Change where
 
+import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.PlayerId as Codec.PlayerId
@@ -22,6 +23,10 @@ import qualified Parun.Web.Name as Name
 data Change
   = -- | A bot plays this seat from now on, its player gone.
     MkBotSeated PlayerId.PlayerId
+  | -- | Someone new plays this seat from now on, a bot's until then, under
+    -- this name where it is on the list (Parun.Web.Name.onList), else the one
+    -- the seat had.
+    MkPlayerSeated PlayerId.PlayerId (Maybe Text.Text)
   | -- | The host, watching from no seat, sees the game at this level from now
     -- on (Parun.Web.Level).
     MkHostSees Viewpoint.Viewpoint
@@ -45,10 +50,12 @@ codec =
   Arm.keyed
     ( \change -> case change of
         MkBotSeated _ -> "MkBotSeated"
+        MkPlayerSeated _ _ -> "MkPlayerSeated"
         MkHostSees _ -> "MkHostSees"
         MkSpectator {} -> "MkSpectator"
     )
     [ Arm.payload "MkBotSeated" Codec.PlayerId.codec MkBotSeated (\change -> case change of MkBotSeated seat -> Just seat; _ -> Nothing),
+      Arm.payload "MkPlayerSeated" (Common.tuple Codec.PlayerId.codec listed) (uncurry MkPlayerSeated) (\change -> case change of MkPlayerSeated seat name -> Just (seat, name); _ -> Nothing),
       Arm.payload "MkHostSees" Codec.Viewpoint.codec MkHostSees (\change -> case change of MkHostSees level -> Just level; _ -> Nothing),
       Arm.payload "MkSpectator" (Common.tuple Common.natural (Common.tuple listed attending)) (\(n, (name, how)) -> MkSpectator n name how) (\change -> case change of MkSpectator n name how -> Just (n, (name, how)); _ -> Nothing)
     ]
@@ -79,10 +86,12 @@ spectator n name =
   let numbered = Text.pack ("Spectator " <> show n)
    in maybe numbered (\t -> t <> Text.pack " (" <> numbered <> Text.pack ")") name
 
--- | What a page says of it, its seats called as `naming` names them.
+-- | What a page says of it, its seats called as `naming` names them until
+-- then.
 sentence :: Naming.Naming -> Change -> Text.Text
 sentence naming change = case change of
   MkBotSeated seat -> Text.pack "A bot now plays " <> Wording.player naming seat <> Text.pack "'s seat."
+  MkPlayerSeated seat name -> Maybe.fromMaybe (Text.pack "Someone new") name <> Text.pack " now plays " <> Wording.player naming seat <> Text.pack "'s seat."
   MkHostSees level -> Text.pack "The host is watching and sees: " <> Level.name level <> Text.pack "."
   MkSpectator n name how ->
     spectator n name <> case how of

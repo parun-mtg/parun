@@ -1,7 +1,8 @@
 {-# LANGUAGE Safe #-}
 
--- | The host's side of a game's spectators (#13303): what each has been sent
--- and has seen, and all that is sent them, each over its own channel and at
+-- | The host's side of a game's spectators, and of a player who comes to a
+-- seat during it (#13303): what each has been sent and has seen, and all that is
+-- sent them, each over its own channel and at
 -- the level the host chose for it, never more (CR 400.2). The channels are
 -- Parun.Browser.Shell's.
 module Parun.Web.Onlookers where
@@ -34,8 +35,8 @@ data Onlookers = MkOnlookers
 
 -- | As a game starts, every spectator connected let in, told in the lobby
 -- who else watches, so that its log opens as a player's does.
-new :: Maybe Viewpoint.Viewpoint -> Table.Table -> Onlookers
-new host table' = MkOnlookers table' (Link.opening (foldMap (pure . Change.MkHostSees) host) Nothing <$ Table.watching table') Map.empty Nothing host
+new :: Naming.Naming -> Maybe Viewpoint.Viewpoint -> Table.Table -> Onlookers
+new naming host table' = MkOnlookers table' (Link.opening naming (foldMap (pure . Change.MkHostSees) host) Nothing <$ Table.watching table') Map.empty Nothing host
 
 -- | Who watches now and what they see, the host among them.
 present :: Onlookers -> [Change.Change]
@@ -52,7 +53,7 @@ watching state = Map.intersection (Table.watching (table state)) (seen state)
 -- each change told.
 act :: (Monad m) => Naming.Naming -> (Int -> Link.Channel m) -> [Link.Place] -> Link.Banks -> (Table.Table, [Table.Ask]) -> Onlookers -> m Onlookers
 act naming channelOf places clocks (after, asks) before = do
-  let stands = fmap (\(seat, gs, depth, _) -> (seat, gs, depth, clocks)) (standing before)
+  let stands = stoodWith clocks before
       levelOf n = Map.lookup n (Table.watching after)
       kept = Map.intersection (seen before) (Table.watching after)
       gone = Map.difference (seen before) kept
@@ -64,21 +65,34 @@ act naming channelOf places clocks (after, asks) before = do
           | Just level <- levelOf n, Just saw <- Map.lookup n (seen state) -> shift n level (Link.relevelled naming (present state) from level stands saw) state
         Table.MkAdmits n | Just level <- levelOf n -> do
           Link.send (channelOf n) (Link.MkMatchup places [])
-          shift n level (Link.joining (present state) level stands) state
-        Table.MkTells change -> tell channelOf change state
+          shift n level (Link.joining naming (present state) level stands) state
+        Table.MkTells change -> tell naming channelOf change state
         _ -> pure state
   Foldable.for_ asks $ \ask -> case ask of
-    Table.MkEnds n -> Link.send (channelOf n) (Link.MkEnd (Link.removed (Map.findWithDefault Ending.unseen n (seen before))))
+    Table.MkEnds n -> Link.send (channelOf n) (Link.MkEnd (Link.removed Nothing (Map.findWithDefault Ending.unseen n (seen before))))
     _ -> pure ()
   Foldable.foldlM step before {table = after, seen = kept, told = Map.difference (told before) gone} asks
 
+-- | The game as it last stood, with these time banks.
+stoodWith :: Link.Banks -> Onlookers -> Maybe Link.Standing
+stoodWith clocks = fmap (\(seat, gs, depth, _) -> (seat, gs, depth, clocks)) . standing
+
+-- | The new player of this seat, over the channel of this number, sent the
+-- match-up (`places`) and that seat's view of the game as it stands, having
+-- seen this (Link.joining), as a spectator let in is.
+welcome :: (Monad m) => Naming.Naming -> (Int -> Link.Channel m) -> [Link.Place] -> Link.Banks -> PlayerId.PlayerId -> Int -> Ending.Seen -> Onlookers -> m Onlookers
+welcome naming channelOf places clocks seat n seen' state = do
+  Link.send (channelOf n) (Link.MkMatchup places [])
+  (now, _) <- Link.showing naming (channelOf n) (Viewpoint.Seat seat) (stoodWith clocks state) seen'
+  pure state {told = Map.alter (const now) n (told state)}
+
 -- | Every spectator let in told of a change, and its log holding it.
-tell :: (Monad m) => (Int -> Link.Channel m) -> Change.Change -> Onlookers -> m Onlookers
-tell channelOf change state = do
+tell :: (Monad m) => Naming.Naming -> (Int -> Link.Channel m) -> Change.Change -> Onlookers -> m Onlookers
+tell naming channelOf change state = do
   Foldable.for_ (Map.keys (watching state)) $ \n -> Link.send (channelOf n) (Link.MkChanged change)
   pure
     state
-      { seen = fmap (Ending.note change Nothing) (seen state),
+      { seen = fmap (Ending.note naming change Nothing) (seen state),
         hostSees = case change of
           Change.MkHostSees level -> Just level
           _ -> hostSees state
