@@ -52,13 +52,13 @@ naming = Name.naming . names
 wiredNaming :: Seating -> Naming.Naming
 wiredNaming = Name.wiredNaming . names
 
--- | The seating once this seat is taken over, someone new playing it over
--- the link of the number given, if any.
+-- | The seating once this seat, a guest's, a bot's or the host's own, is taken
+-- over, someone new playing it over the link of the number given, if any.
 handed :: PlayerId.PlayerId -> Link.Taker -> Maybe Int -> Seating -> Seating
 handed seat taker link seating =
   let settled = seating {waiting = filter (\(s, _, _) -> s /= seat) (waiting seating)}
    in case taker of
-        Link.MkBot how -> settled {remote = Map.delete seat (remote seating), given = Map.insert seat how (given seating)}
+        Link.MkBot how -> settled {here = Set.delete seat (here seating), remote = Map.delete seat (remote seating), given = Map.insert seat how (given seating)}
         Link.MkPerson name ->
           settled
             { remote = Map.alter (const link) seat (remote seating),

@@ -685,6 +685,42 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
       Spec.assertEqWith s (at "off the clocks") (Map.member S.bob (Clock.left (tableClocks table))) False
       sameAgain s matchup script outcome table [0, 1]
 
+  Spec.it s "the host's own seat given to a bot, at its own question or as a guest decides: the bot answers from there on, the host's page is asked nothing more, also once picked up from its lines, and each guest is told once of the bot and of what the host sees" $ do
+    matchup <- threeSeats 8 <$> BotSpec.bears s registry
+    let plain = MkScript MkInvited Nothing [] Nothing
+        (_, alone) = handedTable plain [] matchup
+        first who = Foldable.foldr const 0 (Maybe.mapMaybe (\(n, seat, kind) -> n <$ Monad.guard (seat == who && kind == "ChooseAction")) (prompts alone))
+        bot = Link.MkHanded S.alice (Link.MkBot BotSettings.defaultBot)
+    Foldable.for_ [S.alice, S.bob] $ \deciding' -> do
+      let when' = first deciding'
+          script = plain {swaps = [MkSwap when' S.alice (Link.MkBot BotSettings.defaultBot)]}
+          (outcome, table) = handedTable script [] matchup
+          at text = show deciding' <> " asked: " <> text
+          (_, again) = handedTable plain (fmap fst (take (when' + 1) (made table))) matchup
+      Spec.assertBool s (either (const False) (either (const False) (const True)) outcome) (at "finished")
+      Spec.assertEqWith s (at "kept next") (fmap fst (take 1 (drop when' (made table)))) [bot]
+      Spec.assertBool s (Foldable.any ((> when') . fst) (pageAsked alone)) (at "setup: the page would have been")
+      Spec.assertEqWith s (at "the page asked after") (filter ((> when') . fst) (pageAsked table)) []
+      Spec.assertBool s (Foldable.any (\(n, seat, _) -> seat == S.alice && n > when') (prompts table)) (at "the bot asked again")
+      Spec.assertEqWith s (at "each guest told once") (fmap (\n -> filter isChange (sentTo n table)) [1, 2]) (replicate 2 [Link.MkChanged (Change.MkBotSeated S.alice), Link.MkChanged (Change.MkHostSees Viewpoint.Everything)])
+      Spec.assertEqWith s (at "no card a guest cannot see") (unseenSent table) Set.empty
+      Spec.assertEqWith s (at "picked up: no seat of the host's, its page asked nothing") (Seating.here (seatedAs again), pageAsked again) (Set.empty, [])
+      sameAgain s matchup script outcome table [0, 1, 2]
+
+  Spec.it s "someone new takes the seat the host gave to a bot: they play it, told the host watches and what it sees, and the host's page is asked nothing" $ do
+    matchup <- threeSeats 8 <$> BotSpec.bears s registry
+    let script = MkScript MkByBot Nothing [MkSwap 12 S.alice (Link.MkBot BotSettings.defaultBot), MkSwap 16 S.alice (Link.MkPerson (Name.listed (Text.pack "Zoe")))] Nothing
+        (outcome, table) = handedTable script [] matchup
+        opened = do
+          Link.MkStart level saw <- sentTo 3 table
+          pure (level, Foldable.elem (Log.MkChanged (Text.pack "The host is watching and sees: Everything.")) (Ending.loggedFor (Just S.alice) saw))
+    Spec.assertBool s (either (const False) (either (const False) (const True)) outcome) "finished"
+    Spec.assertEqWith s "the seat, the host's watching logged" opened [(Viewpoint.Seat S.alice, True)]
+    Spec.assertBool s (Foldable.any isAsked (sentTo 3 table)) "the new player asked"
+    Spec.assertEqWith s "the page asked after" (filter ((> 12) . fst) (pageAsked table)) []
+    Spec.assertEqWith s "no card one cannot see" (unseenSent table) Set.empty
+    sameAgain s matchup script outcome table [0, 1, 6]
+
   Spec.it s "a seat that goes from a guest to a bot and to someone new keeps its time, and one nobody played has all of it; picked up from its lines before, between or after, the game asks the same and ends the same" $ do
     matchup <- threeSeats 8 <$> BotSpec.bears s registry
     let zoe = Link.MkPerson (Name.listed (Text.pack "Zoe"))
@@ -942,7 +978,7 @@ threeSeats n matchup = cut n (matchup <> pure (S.carol, snd (NonEmpty.head match
 -- or that it does; the game as it stood when someone new came, by link; what
 -- each guest's seat has seen; the seat
 -- and kind of each prompt a seat answers, by how many steps were made
--- before it; the time and the clocks; the seats asked concession questions
+-- before it, and of each the host's page is asked; the time and the clocks; the seats asked concession questions
 -- just before the prompt pending (Command.concessionRun); the seat that
 -- conceded; and the hands seats are yet to change to.
 data Table = MkTable
@@ -957,6 +993,7 @@ data Table = MkTable
     joinedAt :: Map.Map Int Link.Standing,
     guestSeen :: Map.Map PlayerId.PlayerId Ending.Seen,
     prompts :: [(Int, PlayerId.PlayerId, String)],
+    pageAsked :: [(Int, PlayerId.PlayerId)],
     tableTime :: Double,
     tableClocks :: Clock.Clocks,
     concessions :: ([PlayerId.PlayerId], Bool),
@@ -1088,9 +1125,15 @@ handedTable script start matchup =
               Foldable.for_ (Map.lookup seat (Seating.remote before)) $ \n -> post n (Link.MkEnd (Link.removed (Just seat) saw)) >> change (\t -> t {downLinks = Set.insert n (downLinks t)})
               told (Change.MkBotSeated seat)
             change (\t -> t {seatedAs = after, guestSeen = Map.delete seat (guestSeen t)})
+            -- The host's own: it watches from here on.
+            Monad.when (Set.member seat (Seating.here before)) $ do
+              let sees' = Change.MkHostSees Viewpoint.Everything
+              Monad.when fresh (told sees')
+              hosting' (Onlookers.tell (Seating.wiredNaming after) wire sees')
           Link.MkPerson name -> do
             let what = Change.MkPlayerSeated seat (name >>= Name.onWire)
-                joined = Ending.note named what (Just seat) (Link.joining named [] (Viewpoint.Seat seat) standing')
+            present <- table (Onlookers.present . telling)
+            let joined = Ending.note named what (Just seat) (Link.joining named present (Viewpoint.Seat seat) standing')
             change (\t -> t {tableClocks = Clock.takeUp (Just 10) seat (tableClocks t)})
             Monad.when fresh (told what)
             change (\t -> t {seatedAs = after, guestSeen = Map.insert seat joined (guestSeen t)})
@@ -1134,7 +1177,12 @@ handedTable script start matchup =
           then pure (Just (Right (R.Text (Text.pack "Concedes"))))
           else case Map.lookup seat (Seating.remote seating) of
             Just n -> onClock (Link.seeing (sees seat) (Link.remote (rejoins' seat n) (Seating.places (Just seat) seating threePlaces) (table (Map.findWithDefault Ending.unseen seat . guestSeen)) (pure Map.empty) (pure Nothing) (handOver seat n) (wire n))) request
-            Nothing -> onClock (pure . Just . Right . answer) request
+            -- The host's page, its question left where its seat is given away.
+            Nothing -> flip onClock request $ \r -> do
+              change (\t -> t {pageAsked = pageAsked t <> [(Foldable.length (made t), seat)]})
+              swapping seat True
+              still <- table (Set.member seat . Seating.here . seatedAs)
+              pure (if still then Just (Right (answer r)) else Nothing)
       -- A seat leaving as the page takes its replies since its concession
       -- question back (Parun.Browser.Hotseat's leaveNow, page.js's keepGame).
       thinking = do
@@ -1183,6 +1231,7 @@ handedTable script start matchup =
             joinedAt = Map.empty,
             guestSeen = Ending.unseen <$ Seating.remote began,
             prompts = [],
+            pageAsked = [],
             tableTime = 0,
             tableClocks = Clock.starting (Just 10) (Seating.people began),
             concessions = ([], False),

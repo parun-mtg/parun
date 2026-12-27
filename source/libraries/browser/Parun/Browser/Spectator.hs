@@ -46,7 +46,7 @@ play page lookUp channel called level seen placesRef leave = Exception.handle (\
         IORef.modifyIORef' stateRef ((\w -> w {Spectator.names = now}) . Spectator.noted change)
       loop = do
         draw
-        heard <- Browser.meanwhile page tap (Link.receive channel)
+        heard <- Browser.meanwhile page (\event -> tap event >> draw) (Link.receive channel)
         case heard of
           Nothing -> Ending.endingOf Ending.MkStopped [Text.pack "The connection to the host closed: ask them for a new link."] Text.empty Nothing False . Spectator.seen <$> IORef.readIORef stateRef
           Just message -> do

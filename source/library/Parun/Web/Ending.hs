@@ -5,6 +5,7 @@
 module Parun.Web.Ending where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -34,6 +35,7 @@ import qualified Parun.Types.Teams as Teams
 import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
+import qualified Parun.Web.Level as Level
 import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Mana as Mana
 
@@ -176,18 +178,33 @@ late shown seen =
 caughtUp :: Naming.Naming -> PlayerView.PlayerView -> Seen -> Seen
 caughtUp naming shown seen = seen {marks = marks (see naming shown seen)}
 
+-- | What was seen, the log and the marks of this seat, or of one watching
+-- with none, those of that one instead: the same person's, elsewhere.
+moved :: Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> Seen -> Seen
+moved from to seen =
+  let goes seat = if seat == from then to else seat
+   in seen {marks = Map.mapKeys (Bifunctor.first goes) (marks seen), logged = Map.mapKeys goes (logged seen)}
+
 -- | What was seen, with the entries of the view its seat has not read yet
 -- logged for that seat, and each seat's life sampled.
 see :: Naming.Naming -> PlayerView.PlayerView -> Seen -> Seen
 see naming shown seen =
-  let (moved, unread) = Log.unseen naming (marks seen) shown
+  let (marks', unread) = Log.unseen naming (marks seen) shown
       now = fmap (\seat -> (SeatView.player seat, SeatView.life seat)) (PlayerView.seats shown)
-   in MkSeen moved (Map.alter (Just . flip Log.appended unread . Maybe.fromMaybe Seq.empty) (PlayerView.viewer shown) (logged seen)) (sampled (PlayerView.turn shown) now (sampledLives seen))
+   in MkSeen marks' (Map.alter (Just . flip Log.appended unread . Maybe.fromMaybe Seq.empty) (PlayerView.viewer shown) (logged seen)) (sampled (PlayerView.turn shown) now (sampledLives seen))
 
 -- | What was seen, with this change of who plays a seat logged for `seat`,
--- or for one watching with no seat, the seats called as `naming` names them.
+-- or for one watching with no seat, the seats called as `naming` names them;
+-- what the host sees only where it last read otherwise, since a guest is told
+-- it again as they rejoin.
 note :: Naming.Naming -> Change.Change -> Maybe PlayerId.PlayerId -> Seen -> Seen
-note naming change seat seen = seen {logged = Map.insert seat (loggedFor seat seen |> Log.MkChanged (Change.sentence naming change)) (logged seen)}
+note naming change seat seen =
+  let entry = Log.MkChanged . Change.sentence naming
+      read' = loggedFor seat seen
+      -- What the host sees at each level, as the log says it.
+      levels = fmap (entry . Change.MkHostSees . fst) Level.levels
+      again = Foldable.elem (entry change) levels && Foldable.find (\e -> Foldable.elem e levels) (Seq.reverse read') == Just (entry change)
+   in if again then seen else seen {logged = Map.insert seat (read' |> entry change) (logged seen)}
 
 -- | The entries a seat, or one watching with no seat, has read so far,
 -- oldest first.

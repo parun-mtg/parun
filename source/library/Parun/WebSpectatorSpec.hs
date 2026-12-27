@@ -8,6 +8,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Game as Game
@@ -37,6 +38,7 @@ import qualified Parun.Web.Level as Level
 import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Printed as Printed
 import qualified Parun.Web.Question as Web.Question
+import qualified Parun.Web.Seat as Seat
 import qualified Parun.Web.Spectator as Spectator
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -79,6 +81,21 @@ spec s registry = Spec.describe s "WebSpectator" $ do
   Spec.it s "logs a seat handed to a bot, under no seat" $ do
     let change = Change.MkBotSeated S.bob
     Spec.assertEq s (Foldable.elem (Log.MkChanged (Change.sentence Wording.unnamed change)) (Ending.loggedFor Nothing (Spectator.seen (Spectator.noted change watching)))) True
+
+  Spec.it s "watches on at everything, from the seat the host's page gave to a bot, its log going on under no seat and nothing in it twice" $ do
+    gs <- PlayerViewSpec.started s registry
+    let from = PlayerView.Engine.viewFor (Viewpoint.Seat S.bob) gs
+        -- The game moved on since the seat last read its log.
+        playing = Seat.stand S.bob from 0 (Seat.newSeat Wording.unnamed (Just S.bob) (Ending.note Wording.unnamed (Change.MkBotSeated S.carol) (Just S.bob) Ending.unseen) Web.Question.MkStandard)
+        read' = Ending.loggedFor (Just S.bob) (Seat.sighted (Seat.witness from playing))
+        now = Spectator.unseated S.bob playing
+        whole = PlayerView.Engine.viewFor Viewpoint.Everything gs
+        after = Spectator.moved S.alice whole 0 Clock.none now {Spectator.seen = Ending.caughtUp Wording.unnamed whole (Spectator.seen now)}
+    Spec.assertBool s (Foldable.length read' > 1) "setup: something read"
+    Spec.assertEqWith s "the log it had" (Ending.loggedFor Nothing (Spectator.seen now), Ending.loggedFor (Just S.bob) (Spectator.seen now)) (read', Seq.empty)
+    Spec.assertEqWith s "nothing again" (Ending.loggedFor Nothing (Spectator.seen after)) read'
+    Spec.assertEqWith s "at everything, choosing its level" (Spectator.level now, Spectator.hosting now) (Viewpoint.Everything, True)
+    Spec.assertEqWith s "the table still from there" (fmap (fmap SeatView.player . PlayerView.seats) (Spectator.table after)) (Just [S.bob, S.alice])
 
   Spec.it s "titles the foot seat's hand by how many cards it holds, though it is shown none" $ do
     let holding = shown {PlayerView.seats = fmap (\seat -> seat {SeatView.handSize = 7}) (PlayerView.seats shown)}

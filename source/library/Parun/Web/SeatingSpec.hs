@@ -38,6 +38,12 @@ spec s = Spec.describe s "Parun.Web.Seating" $ do
     let took n = Seating.handed (seat n) (Link.MkPerson Nothing) (Just 7) started
     Spec.assertEq s (fmap (plays . took) [3, 4]) [([], [5]), ([4], [])]
 
+  Spec.it s "has the host's own seat given to a bot, and someone new come to it, the host playing none after" $ do
+    let given = Seating.handed (seat 0) bot Nothing started
+        came = Seating.handed (seat 0) (Link.MkPerson (listed "Zoe")) (Just 7) given
+    Spec.assertEqWith s "the host's" (fmap (Set.toList . Seating.here) [started, handed, given, came]) [[seat 0], [seat 0], [], []]
+    Spec.assertEqWith s "the bots" (fmap (fst . plays) [given, came]) [[1, 4], [4]]
+
   Spec.it s "names a seat for who plays it where they give a name, else as it was, no name typed told to another browser" $ do
     let named n name = Seating.handed (seat n) (Link.MkPerson name) (Just 7) started
         called naming seating = fmap (Wording.player (naming seating) . seat) [0 .. 3]

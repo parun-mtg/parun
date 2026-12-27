@@ -20,6 +20,8 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Types.Teams as Teams
+import qualified Parun.Types.Viewpoint as Viewpoint
+import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Log as Log
@@ -58,6 +60,16 @@ spec s = Spec.describe s "Parun.Web.Ending" $ do
     Spec.it s "CR 104.3a / 104.2a a concession in a game of two loses it for the seat conceding, saying so" $ do
       Spec.assertEqWith s "the seat conceding" (Ending.leftEarly Wording.unnamed 2 (Text.pack "conceded") one (Just one)) (Ending.MkLost, [Text.pack "Player 2 wins.", Text.pack "Player 1 conceded."])
       Spec.assertEqWith s "the other" (Ending.leftEarly Wording.unnamed 2 (Text.pack "conceded") one (Just two)) (Ending.MkWon, [Text.pack "You win.", Text.pack "Player 1 conceded."])
+
+  Spec.describe s "note" $ do
+    Spec.it s "logs what the host sees only where it last read otherwise, and every other change each time" $ do
+      let sees = Change.MkHostSees
+          bot = Change.MkBotSeated two
+          logged changes = Foldable.toList (Ending.loggedFor (Just one) (Foldable.foldl' (\seen change -> Ending.note Wording.unnamed change (Just one) seen) Ending.unseen changes))
+          said :: [Change.Change] -> [Log.Entry]
+          said = fmap (Log.MkChanged . Change.sentence Wording.unnamed)
+      Spec.assertEqWith s "told again" (logged [sees Viewpoint.Everything, bot, sees Viewpoint.Everything]) (said [sees Viewpoint.Everything, bot])
+      Spec.assertEqWith s "changed, and back" (logged [sees Viewpoint.Everything, sees Viewpoint.Public, sees Viewpoint.Everything, bot, bot]) (said [sees Viewpoint.Everything, sees Viewpoint.Public, sees Viewpoint.Everything, bot, bot])
 
   Spec.describe s "view" $ do
     Spec.it s "says how the game ended once, offers a rematch, a new game and the replay, and lists the log newest first, as play does" $ do

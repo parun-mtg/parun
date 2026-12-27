@@ -1,8 +1,8 @@
 {-# LANGUAGE Safe #-}
 
 -- | The screen of who is at the table of a game under way (#13303), which its
--- host opens from the game's menu: every seat and who plays it, a guest's to
--- give to a bot and a bot's to invite a player to; and the
+-- host opens from the game's menu: every seat and who plays it, a guest's or
+-- the host's own to give to a bot and a bot's to invite a player to; and the
 -- spectators, each to invite, show another level, or remove, as the lobby has
 -- them (Parun.Web.Lobby). It says what to do about each ('Ask') and
 -- knows of no channel: Parun.Browser.Shell does it.
@@ -32,6 +32,7 @@ import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Lobby as Lobby
 import qualified Parun.Web.Name as Name
 import qualified Parun.Web.Route as Route
+import qualified Parun.Web.Seating as Seating
 
 -- | The spectators of a game and those invited to its seats, by their links'
 -- numbers.
@@ -44,7 +45,8 @@ data Table = MkTable
     -- | Each bot's seat a player is invited to, with their invite, until they
     -- connect.
     offers :: Map.Map PlayerId.PlayerId Lobby.Invite,
-    -- | The guest's seat the host is asked whether to give to a bot.
+    -- | The seat, a guest's or the host's own, the host is asked whether to
+    -- give to a bot.
     asking :: Maybe PlayerId.PlayerId,
     -- | The seats that left the game (CR 800.4a), which no one takes over.
     out :: Set.Set PlayerId.PlayerId,
@@ -95,8 +97,8 @@ data Ask
 
 -- | Who plays a seat.
 data Holder
-  = -- | The host.
-    MkYou
+  = -- | The host, and whether that is the only seat played on this screen.
+    MkYou Bool
   | -- | Another player at the host's screen.
     MkHere
   | -- | A guest, whether connected or not.
@@ -228,19 +230,18 @@ adjust n f table = maybe id (\seat -> offering seat f) (seatOffered n table) tab
 offering :: PlayerId.PlayerId -> (Lobby.Invite -> Lobby.Invite) -> Table -> Table
 offering seat f table = table {offers = Map.adjust f seat (offers table)}
 
--- | Who plays each of this many seats: the host its own, if any, and any
--- other of theirs at their screen (Link.Sitting), each guest's by whether it
--- is connected, and a bot the rest, one whose seat someone is `arriving` to
+-- | Who plays each of this many seats, seated so: those here the host's but
+-- where another sits at their screen (Link.Sitting), each guest's by whether
+-- it is connected, and a bot the rest, one whose seat someone is to take over
 -- so.
-holders :: Natural.Natural -> Maybe PlayerId.PlayerId -> Map.Map PlayerId.PlayerId Link.Sitting -> (PlayerId.PlayerId -> Bool) -> Map.Map PlayerId.PlayerId Bool -> [(PlayerId.PlayerId, Holder)]
-holders count host here arriving guests =
-  let holder seat
-        | Just seat == host = MkYou
-        | otherwise = case (Map.lookup seat here, Map.lookup seat guests) of
-            (Just Link.MkYours, _) -> MkYou
-            (Just Link.MkHandedOver, _) -> MkHere
-            (_, Just connected) -> MkGuest connected
-            _ -> if arriving seat then MkArriving else MkBot
+holders :: Natural.Natural -> Map.Map PlayerId.PlayerId Link.Sitting -> Seating.Seating -> Map.Map PlayerId.PlayerId Bool -> [(PlayerId.PlayerId, Holder)]
+holders count sitting seating guests =
+  let here = Seating.here seating
+      holder seat
+        | Set.member seat here = if Map.lookup seat sitting == Just Link.MkHandedOver then MkHere else MkYou (Set.size here == 1)
+        | Just connected <- Map.lookup seat guests = MkGuest connected
+        | Seating.expected seating seat = MkArriving
+        | otherwise = MkBot
    in fmap (\seat -> (seat, holder seat)) (take (Natural.Extra.toIntSaturating count) (fmap PlayerId.MkPlayerId [0 ..]))
 
 -- | The screen, the seats called as `naming` names them.
@@ -249,7 +250,7 @@ view naming seats table =
   let row (seat, holder) =
         let who = Wording.player naming seat
             (face, plays) = case holder of
-              MkYou -> (Element.string "Y", "You")
+              MkYou _ -> (Element.string "Y", "You")
               MkHere -> (numbered seat, "A player on this screen")
               MkGuest True -> (numbered seat, "Playing from another browser")
               MkGuest False -> (numbered seat, "Playing from another browser, their connection down")
@@ -258,15 +259,18 @@ view naming seats table =
             place = Natural.Extra.toIntSaturating (PlayerId.unwrap seat)
             gone = Set.member seat (out table)
             offer = Map.lookup seat (offers table)
+            -- What the button and the question asked next say.
+            (giving, warned) = case holder of
+              MkYou _ -> ("Let a bot play my seat", Text.pack "Let a bot play your seat? This can't be undone: you can't play any seat again in this game. You watch it instead, seeing everything, and every player is told. Your page still runs the game, so closing it stops the game for everyone.")
+              _ -> ("Let a bot play this seat", Text.pack "Let a bot play " <> who <> Text.pack "'s seat? The game ends for them, and their page says you gave the seat to a bot. You can invite a player to it later.")
+            gives = [Element.button ["give-bot"] (MkAsksBot seat) [Element.string giving]]
             acts = case holder of
-              _ | gone -> []
-              MkGuest _
-                | asking table == Just seat -> []
-                | otherwise -> [Element.button ["give-bot"] (MkAsksBot seat) [Element.string "Let a bot play this seat"]]
+              _ | gone || asking table == Just seat -> []
+              MkGuest _ -> gives
               MkBot -> case offer of
                 Nothing -> [Element.button ["offer-seat"] (MkOffersSeat seat) [Element.string "Invite a player"]]
                 Just _ -> [Element.button ["withdraw-seat"] (MkWithdraws seat) [Element.string "Take the invite back"]]
-              MkYou -> []
+              MkYou sole -> Monad.guard sole *> gives
               MkHere -> []
               MkArriving -> []
             confirming =
@@ -274,8 +278,8 @@ view naming seats table =
                 *> [ Element.el
                        "div"
                        ["confirm", "confirm-bot"]
-                       [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Let a bot play this seat")]
-                       [ Element.el "p" [] [] [Element.text (Text.pack "Let a bot play " <> who <> Text.pack "'s seat? The game ends for them, and their page says you gave the seat to a bot. You can invite a player to it later.")],
+                       [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack giving)]
+                       [ Element.el "p" [] [] [Element.text warned],
                          Element.el "div" ["choices"] [] [Element.button ["primary", "confirm-give"] (MkGivesBot seat) [Element.string "Let a bot play"], Element.button ["keep-seat"] MkKeeps [Element.string "Cancel"]]
                        ]
                    ]

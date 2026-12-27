@@ -2730,6 +2730,7 @@ library
     Parun.Exceptions.ShowHelp
     Parun.Exceptions.UnexpectedArgument
     Parun.Exceptions.UnknownOption
+    Parun.Exceptions.Unseated
     Parun.Executable
     Parun.ExileSpec
     Parun.ExpirySpec

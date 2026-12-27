@@ -23,6 +23,7 @@ import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
+import qualified Parun.Types.Request as Request
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.Board as Board
@@ -80,6 +81,13 @@ data Event
 -- of it, by the host itself where `hosts`.
 new :: Naming.Naming -> Viewpoint.Viewpoint -> Bool -> Ending.Seen -> Spectator
 new called level' hosts seen' = MkSpectator called Nothing 0 Nothing seen' Clock.none Nothing Nothing level' hosts
+
+-- | The host's own page once a bot plays this seat, its until then: watching
+-- at everything, the table still from there, its log going on.
+unseated :: PlayerId.PlayerId -> Seat.Seat -> Spectator
+unseated seat state =
+  let read' = Seat.sighted (maybe id Seat.witness (Seat.current state >>= Request.view) state)
+   in (new (Seat.names state) Viewpoint.Everything True (Ending.moved (Just seat) Nothing read')) {footed = Just seat}
 
 -- | The text of a card the table shows, `pinned` if tapped rather than
 -- previewed (Seat.readingIn), or of one a library or a supplementary deck
