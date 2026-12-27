@@ -9,6 +9,7 @@
 module Parun.OracleReadingSpec where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
@@ -37,6 +38,7 @@ import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Melding as Melding
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -265,7 +267,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         named name = filter ((== Text.pack name) . Ingest.cardKey) cards
     Foldable.for_ wanted $ \name -> do
       Spec.assertBool s (not (Foldable.null (named name))) (name <> ": no such card")
-      Spec.assertEqWith s name (fmap (Reading.card . (\card -> (Card.layout card, fmap printed (Foldable.toList (Card.faces card))))) (named name)) (fmap Right (named name))
+      Spec.assertEqWith s name (fmap (Reading.card Nothing . (\card -> (Card.layout card, fmap printed (Foldable.toList (Card.faces card))))) (named name)) (fmap Right (named name))
 
   -- Wordings the cards above do not hold, each read one way and worded the same.
   Spec.it s "reads a keyword with its payload" $
@@ -668,7 +670,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   Spec.it s "reads no card with two abilities that change their own cost" $ do
     let priced :: Integer -> String
         priced n = "{" <> show n <> "}: Draw a card. This ability costs {1} less to activate for each artifact you control."
-        reading ls = Reading.card (Layout.Normal, [(Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just (Text.pack (unlines ls))) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.fromList [CardType.Artifact]) []) Nothing Nothing Map.empty, Nothing, Nothing)])
+        reading ls = Reading.card Nothing (Layout.Normal, [(Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just (Text.pack (unlines ls))) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.fromList [CardType.Artifact]) []) Nothing Nothing Map.empty, Nothing, Nothing)])
     Spec.assertBool s (Either.isRight (reading [priced 4])) "one is read"
     Spec.assertEqWith s "two" (either Foldable.toList (const []) (reading [priced 4, priced 5])) [Text.pack "text: an ability a card of its types does not have"]
 
@@ -790,7 +792,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- choose, by whatever name card data gives them (CR 601.2c).
   Spec.it s "reads a cost for targets as of those the spell chooses" $ do
     let sorcery text = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just (Text.pack text)) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Sorcery) []) Nothing Nothing Map.empty
-        costs text = fmap (Foldable.concatMap (\f -> fmap Pricing.counted (CastingCosts.costReductions (Face.castingCosts f)) <> fmap Just (Foldable.concatMap (Map.keys . Mode.targetSlots) (Modal.modes (Face.spell f)))) . Card.faces) (Reading.card (Layout.Normal, [(sorcery text, Nothing, Nothing)]))
+        costs text = fmap (Foldable.concatMap (\f -> fmap Pricing.counted (CastingCosts.costReductions (Face.castingCosts f)) <> fmap Just (Foldable.concatMap (Map.keys . Mode.targetSlots) (Modal.modes (Face.spell f)))) . Card.faces) (Reading.card Nothing (Layout.Normal, [(sorcery text, Nothing, Nothing)]))
         refused = Left (NonEmpty.singleton (Text.pack "text: a cost for targets the spell does not choose"))
         slot = Just (SlotName.MkSlotName (Text.pack "target"))
     Spec.assertEqWith s "one slot" (costs "This spell costs {1} more to cast for each target beyond the first.\nDestroy any number of target creatures.") (Right [slot, slot])
@@ -830,7 +832,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     let text = Text.pack "When X enters, you may pay {2}. When you do, draw a card.\nWhen X dies, you may pay {2}. When you do, you gain 2 life."
         face = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just text) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) []) Nothing Nothing Map.empty
         number = Just (Text.pack "1")
-    case Reading.card (Layout.Normal, [(face, number, number)]) of
+    case Reading.card Nothing (Layout.Normal, [(face, number, number)]) of
       Left why -> Spec.assertBool s False (show why)
       Right card -> do
         let made = Foldable.toList (Card.faces card)
@@ -842,7 +844,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     let text = Text.pack "When X enters, exile another target creature. Return that card to the battlefield under its owner's control at the beginning of the next end step.\nWhen X dies, draw a card at the beginning of the next turn's upkeep."
         face = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just text) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) []) Nothing Nothing Map.empty
         number = Just (Text.pack "1")
-    case Reading.card (Layout.Normal, [(face, number, number)]) of
+    case Reading.card Nothing (Layout.Normal, [(face, number, number)]) of
       Left why -> Spec.assertBool s False (show why)
       Right card -> do
         let made = Foldable.toList (Card.faces card)
@@ -1023,7 +1025,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     let text = Text.pack "You may exert X as it attacks. When you do, draw a card.\nYou may exert X as it attacks. When you do, you gain 2 life."
         face = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just text) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) []) Nothing Nothing Map.empty
         number = Just (Text.pack "1")
-    case Reading.card (Layout.Normal, [(face, number, number)]) of
+    case Reading.card Nothing (Layout.Normal, [(face, number, number)]) of
       Left why -> Spec.assertBool s False (show why)
       Right card -> do
         let made = Foldable.toList (Card.faces card)
@@ -2163,6 +2165,29 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     let sorcery = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just (Text.pack "When you cast this spell, if a creature died this turn, copy it.\nDraw a card.")) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Sorcery) []) Nothing Nothing Map.empty
     Spec.assertEqWith s "passages" (Foldable.length (Oracle.passages sorcery)) 2
 
+  -- CR 713.1a, CR 713.1b: the text names the melded permanent, and what it is
+  -- comes from the record or the card data.
+  Spec.it s "reads what melds a pair, given what they make" $ do
+    let own = (Oracle.Face.bare (CardName.MkCardName (Text.pack "Zyx, Half")) Nothing Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) []) Nothing Nothing Map.empty) {Face.oracleText = Just (Text.pack "At the beginning of your end step, if you both own and control Zyx and a creature named Wuv, Fearless l'Cie, exile them, then meld them into Zyx, Whole.")}
+        whole text = Oracle.Face.bare (CardName.MkCardName (Text.pack "Zyx, Whole")) (Just (Text.pack text)) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) []) Nothing Nothing Map.empty
+        two = Just (Text.pack "2")
+        reading pair = Reading.card (fmap (\text -> (whole text, two, two)) pair) (Layout.Meld (CardName.MkCardName (Text.pack "Wuv")), [(own, two, two)])
+        results card = do
+          face <- Foldable.toList (Card.faces card)
+          made <- Melding.results face
+          fmap (Map.keys . Face.keywords) (Foldable.toList (Card.faces made))
+    Spec.assertEqWith s "what they make" (fmap results (reading (Just "Flying"))) (Right [[Keyword.Flying]])
+    Spec.assertEqWith s "what they make, not read" (Bifunctor.first Foldable.toList (Monad.void (reading (Just "Win the game twice.")))) (Left [Text.pack "not read: >>>win the game twice."])
+    Spec.assertBool s (Either.isLeft (reading Nothing)) "nothing said of what they make"
+
+  Spec.it s "reads no pair melded where none was asked for" $
+    Foldable.for_
+      [ "Exile them.",
+        "Exile them, then meld them into Brisela, Voice of Nightmares.",
+        "If you control ~ and a creature named Bruna, the Fading Light, exile them."
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty {Scope.permanent = True} (Text.toLower (Text.pack text))) [])
+
   -- CR 706.3a: what follows a line of a table is part of it until the next line.
   Spec.it s "reads a table of results by its lines" $ do
     let conditioned text = do
@@ -2245,7 +2270,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
 
   Spec.it s "reads no card with something left unread" $ do
     let alone types text = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just (Text.pack text)) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.fromList types) []) Nothing Nothing Map.empty
-        refused types power text = either Foldable.toList (const []) (Reading.card (Layout.Normal, [(alone types text, fmap Text.pack power, Nothing)]))
+        refused types power text = either Foldable.toList (const []) (Reading.card Nothing (Layout.Normal, [(alone types text, fmap Text.pack power, Nothing)]))
     Spec.assertEqWith s "a passage not read" (refused [CardType.Instant] Nothing "Draw a card.\nWin a coin toss.") [Text.pack "not read: draw a card. >>>win a coin toss."]
     Spec.assertEqWith s "a loyalty the record lacks" (refused [CardType.Planeswalker] Nothing "") [Text.pack "type: loyalty or defense"]
     Spec.assertEqWith s "a passage a level qualifies" (refused [CardType.Creature] Nothing "LEVEL 1-4\n2/2\nWin a coin toss.") [Text.pack "not read: level 1-4\n2/2\n>>>win a coin toss."]
@@ -2256,7 +2281,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "every passage not read" (refused [CardType.Creature] Nothing "Win a coin toss.\nFlying\nWhen X dies, win a coin toss.") [Text.pack "not read: >>>win a coin toss.", Text.pack "not read: when ~ dies, >>>win a coin toss."]
     let own = (alone [CardType.Creature] "Win a coin toss.", Nothing, Nothing)
         spell = (alone [CardType.Sorcery] "Lose a coin toss.", Nothing, Nothing)
-    Spec.assertEqWith s "on every face" (either Foldable.toList (const []) (Reading.card (Layout.Adventure, [own, spell]))) [Text.pack "not read: >>>win a coin toss.", Text.pack "not read: >>>lose a coin toss."]
+    Spec.assertEqWith s "on every face" (either Foldable.toList (const []) (Reading.card Nothing (Layout.Adventure, [own, spell]))) [Text.pack "not read: >>>win a coin toss.", Text.pack "not read: >>>lose a coin toss."]
     let flying = Ability.Keywords [Keyword.Flying]
         haste = Ability.Keywords [Keyword.Haste]
     Spec.assertEqWith s "a passage read two ways" (Reading.one ((Text.pack "x", [flying, haste]), Text.empty)) (Left (Text.pack "read two ways: x"))

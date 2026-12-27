@@ -133,6 +133,10 @@ printedFaces value = do
         _ -> Left (Text.pack "layout: " <> named)
       pure (kind, faces)
 
+-- | The permanent a meld card's pair makes (CR 713.1b), from a record giving it.
+melded :: Value.Value -> Either Text.Text (Maybe (Face.Face Card.Card, Maybe Text.Text, Maybe Text.Text))
+melded value = Common.asObject value >>= traverse printed . Common.optionalField "melded"
+
 -- | Every face's Oracle text from the reduction's @texts@, keyed by card name
 -- (faces joined by " // ", as MTGJSON names a card) and face name; and, for a
 -- face name only one text goes with, by face name alone, for a card the pool

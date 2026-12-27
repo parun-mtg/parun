@@ -57,12 +57,20 @@ import qualified Parun.Types.TypeLine as TypeLine
 
 type Face = Face.Face Card.Card
 
+-- | A face with its power and toughness as printed.
+type Printed = (Face, Maybe Text.Text, Maybe Text.Text)
+
 -- | The card whose layout and faces 'Ingest.printedFaces' gives, or why it is not
--- read, every passage not read being a reason.
-card :: (Layout.Layout, [(Face, Maybe Text.Text, Maybe Text.Text)]) -> Either (NonEmpty Text.Text) Card.Card
-card (layout, printed) = do
+-- read, every passage not read being a reason; given the permanent a meld card's
+-- pair makes, which only the text that melds them needs read.
+card :: Maybe Printed -> (Layout.Layout, [Printed]) -> Either (NonEmpty Text.Text) Card.Card
+card pair (layout, printed) = do
   let turned = layout == Layout.Transforming
-  faces <- every (zipWith face (False : repeat turned) printed)
+      melds (f, _, _) = Foldable.any (Text.isInfixOf (Text.pack "meld them into")) (Face.oracleText f)
+      -- Card data gives it no text of its own.
+      combined f = Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = NonEmpty.singleton f {Face.oracleText = Nothing}}
+  melded <- traverse (fmap combined . face Nothing False) (Monad.mfilter (const (Foldable.any melds printed)) pair)
+  faces <- every (zipWith (face melded) (False : repeat turned) printed)
   let whole = fmap (\each -> Card.MkCard {Card.synthetic = False, Card.layout = layout, Card.faces = each}) (NonEmpty.nonEmpty faces)
   case whole of
     Just read_ | Maybe.isJust (Oracle.renderable read_) -> Right read_
@@ -80,14 +88,15 @@ every xs = case Either.partitionEithers xs of
 
 -- | One face, its power and toughness as printed; and whether it is the back of a
 -- nonmodal double-faced card, a planeswalker there printing no loyalty where its
--- permanent keeps the counters it had (Garruk, the Veil-Cursed).
-face :: Bool -> (Face, Maybe Text.Text, Maybe Text.Text) -> Either (NonEmpty Text.Text) Face
-face turned (printed, power, toughness) = do
+-- permanent keeps the counters it had (Garruk, the Veil-Cursed). Given what its
+-- text melds a pair into.
+face :: Maybe Card.Card -> Bool -> Printed -> Either (NonEmpty Text.Text) Face
+face melded turned (printed, power, toughness) = do
   let types = TypeLine.types (Face.typeLine printed)
       loyal = Maybe.isJust (Face.loyalty printed)
       numbered = [Set.member CardType.Planeswalker types == loyal || (turned && not loyal), Set.member CardType.Battle types == Maybe.isJust (Face.defense printed)]
   Monad.unless (Foldable.and numbered) (refuse "type: loyalty or defense")
-  plain <- every (fmap (Bifunctor.first NonEmpty.singleton . one) (Oracle.stopping printed))
+  plain <- every (fmap (Bifunctor.first NonEmpty.singleton . one) (Oracle.stopping melded printed))
   -- The text overload changes (CR 702.96a) is a second set of instructions,
   -- which no passage prints.
   Monad.when (Foldable.any (\x -> case x of Ability.Keywords ks -> Foldable.any overloads ks; _ -> False) plain) (refuse "text: overload changes it")

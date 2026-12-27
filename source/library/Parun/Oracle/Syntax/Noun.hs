@@ -582,7 +582,8 @@ title =
       ended rest = maybe True (\(c, _) -> Foldable.elem c (",. " :: String)) (Text.uncons rest)
       -- Every word of a name is capitalized but for these, none of them the last.
       minor = fmap Text.pack ["a", "an", "and", "at", "by", "for", "from", "in", "of", "on", "the", "to", "with"]
-      capital w = maybe False (not . Char.isLower . fst) (Text.uncons w)
+      -- "L'Cie" is one in "Fang, Fearless l'Cie".
+      capital w = maybe False (not . Char.isLower . fst) (Text.uncons w) || Text.any Char.isUpper w
       sound name = case List.unsnoc (Text.words name) of
         Just (front, final) -> capital final && maybe False (Char.isAlphaNum . snd) (Text.unsnoc final) && Foldable.all (\w -> capital w || Foldable.elem w minor) front
         Nothing -> False

@@ -5,9 +5,10 @@
 # included, as a record it may build, and every vanguard card (CR 313) with its
 # hand and life modifiers; every other card as a record of its faces' records
 # and its layout as MTGJSON names it, which it leaves out, a meld card (CR 713)
-# by its own face alone with the card it melds with; each with the sets it was
-# printed in for `parun read --set`; every face's Oracle text by card and face
-# name, which both stamp on the cards they write; and every card's legalities
+# by its own face alone with the card it melds with and the permanent the two
+# make; each with the sets it was printed in for `parun read --set`; every face's
+# Oracle text by card and face name, which both stamp on the cards they write;
+# and every card's legalities
 # by its faces' names, as Parun.Ingest.cardKey joins them, which `parun ingest`
 # writes to data/legalities.json for the pool. All three skip a funny card that
 # shares a real card's name (Joven and Chandler): a bare name means the real
@@ -20,8 +21,11 @@ def real: (map(select((.isFunny // false) == false)) | select(length > 0)) // .;
 def printed: {manaCost, colorIndicator, supertypes, types, subtypes, power, toughness, loyalty, defense, text};
 # The front faces of each melded permanent's pair, by the permanent.
 def pairs: [.data[] | real | .[0] | select(.layout == "meld" and .side == "a") | {name: .faceName, melded: (.name | split(" // ") | last)}] | group_by(.melded) | map({key: .[0].melded, value: map(.name)}) | from_entries;
+# Each melded permanent's record, by its name.
+def permanents: [.data[] | real | .[] | select(.layout == "meld" and .side == "b") | {key: .faceName, value: ({name: .faceName} + printed)}] | from_entries;
 .data |= (map_values(map(select(challenge | not)) | select(length > 0)))
 | pairs as $pairs
+| permanents as $permanents
 | {
   version: .meta.version,
   date: .meta.date,
@@ -34,7 +38,7 @@ def pairs: [.data[] | real | .[0] | select(.layout == "meld" and .side == "a") |
       elif length == 1 and .[0].layout == "vanguard" then
         .[0] | {name} + printed + {hand, life, printings}
       elif length == 1 and .[0].layout == "meld" and .[0].side == "a" then
-        .[0] | {name: .faceName, layout, meldsWith: (.faceName as $own | $pairs[.name | split(" // ") | last] - [$own] | first), faces: [{name: .faceName} + printed], printings}
+        .[0] | {name: .faceName, layout, meldsWith: (.faceName as $own | $pairs[.name | split(" // ") | last] - [$own] | first), melded: $permanents[.name | split(" // ") | last], faces: [{name: .faceName} + printed], printings}
       elif length > 1 and all(.[]; .layout | IN("transform", "modal_dfc", "split", "aftermath", "flip", "adventure", "prepare")) then
         {name: .[0].name, layout: .[0].layout, faces: [sort_by(.side)[] | {name: .faceName} + printed], printings: .[0].printings}
       else

@@ -21,6 +21,7 @@ import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Damage as Damage
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
+import qualified Parun.Oracle.Syntax.Melding as Melding
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Replacement as Replacement
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -296,8 +297,10 @@ triggered payload =
       -- An X in the source's mana cost is no triggered ability's.
       unannounced = Reference.noting (\_ s -> s {Scope.announced = False}) (Trigger.header intervening)
       -- "If [condition]" after the event (CR 603.4).
-      intervening = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "if " (Grammar.after (Grammar.choice [Condition.resolving, Condition.ofNamed, Grammar.exactly (Reference.self <> " is in your graveyard") Condition.buried]) ", "))]
-      whole = Grammar.embed make match (Grammar.both (Grammar.both (Trigger.speaking unannounced) payload) limited)
+      intervening = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "if " (Grammar.after (Grammar.choice [Condition.resolving, Condition.ofNamed, Melding.paired, Grammar.exactly (Reference.self <> " is in your graveyard") Condition.buried]) ", "))]
+      -- Not of the first instruction, whose "if" a trigger's own words end with.
+      ungated t = Maybe.isJust (TriggeredAbility.intervening t) || not (Foldable.any (Foldable.any Melding.pairs . Clause.condition) (Foldable.concatMap (take 1 . Foldable.toList . Mode.clauses) (Modal.modes (TriggeredAbility.modal t))))
+      whole = Grammar.admitting (const ungated) (Grammar.embed make match (Grammar.both (Grammar.both (Trigger.speaking unannounced) payload) limited))
       beside = Reference.laxly (Grammar.partial (\((c, m), limit) -> Just ((triggering c m) {TriggeredAbility.intervening = Just Condition.yourTurn, TriggeredAbility.limit = limit})) (const Nothing) (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (Reference.noting (\_ s -> s {Scope.announced = False}) Trigger.condition)) " during your turn, ") payload) limited))
       theirs =
         Grammar.partial

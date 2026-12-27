@@ -2884,6 +2884,7 @@ library
     Parun.Oracle.Syntax.KeywordAction
     Parun.Oracle.Syntax.Library
     Parun.Oracle.Syntax.Mana
+    Parun.Oracle.Syntax.Melding
     Parun.Oracle.Syntax.Minting
     Parun.Oracle.Syntax.Mood
     Parun.Oracle.Syntax.Move

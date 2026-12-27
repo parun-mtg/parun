@@ -33,6 +33,7 @@ import qualified Parun.Oracle.Syntax.Hand as Hand
 import qualified Parun.Oracle.Syntax.KeywordAction as KeywordAction
 import qualified Parun.Oracle.Syntax.Library as Library
 import qualified Parun.Oracle.Syntax.Mana as Mana
+import qualified Parun.Oracle.Syntax.Melding as Melding
 import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Noun as Noun
@@ -171,6 +172,8 @@ commands mood =
     Grammar.only Doubling.exchange,
     Grammar.only (Move.exiling (Grammar.choice [Move.move, Return.move (if mood == Mood.Offered then Pile.Offered else Pile.Told)])),
     Grammar.only Status.status,
+    Grammar.only Melding.exiling,
+    Grammar.only Melding.melding,
     Grammar.only Attaching.attaching,
     Grammar.only Attaching.unattaching,
     Grammar.only KeywordAction.stack,
