@@ -30,10 +30,12 @@ import qualified Parun.Cards as Cards
 import qualified Parun.Codec.PlayerView as Codec.PlayerView
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Combat as Engine.Combat
+import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Damage as Event
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Event.Mint as Mint
@@ -87,6 +89,7 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CreateEmblem as CreateEmblem
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.DamageEvent as DamageEvent
+import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
@@ -1166,6 +1169,66 @@ spec s registry = Spec.describe s "PlayerView" $ do
         Spec.assertBool s (Map.member exiled (Wording.objects (PlayerView.viewFor (Viewpoint.Seat pid) gs))) (seatWords pid <> "the card is in view")
         Spec.assertEqWith s (seatWords pid <> "no line") (delayedLines pid gs exiled) []
       _ -> Spec.assertFailure s "one card should be exiled"
+  Spec.it s "CR 614.1 a creature Magma Spray named says its move to a graveyard is replaced, until cleanup" $ do
+    (target, twin, gs) <- sprayed s registry "Magma Spray" "Mountain" "Hill Giant"
+    Spec.assertEqWith s "the target" (affectedLines S.bob gs target) [Text.pack "Affected by Magma Spray: its move to a graveyard is replaced (until end of turn)"]
+    Spec.assertEqWith s "its twin" (affectedLines S.bob gs twin) []
+    Spec.assertEqWith s "CR 514.2 gone after cleanup" (affectedLines S.bob (cleanedUp gs) target) []
+  Spec.it s "CR 615.1 a creature Mending Hands named says damage to it is prevented, until the shield is used up" $ do
+    (target, twin, gs) <- sprayed s registry "Mending Hands" "Plains" "Hill Giant"
+    let hurt n = S.runPure S.identityAnswer gs (Damage.applyDamage Settle.none [Event.damageEvent gs DamageKind.Noncombat Nothing twin (Recipient.ToCreature target) n])
+        line = [Text.pack "Affected by Mending Hands: damage to it is replaced or prevented (until end of turn)"]
+    Spec.assertEqWith s "the target" (affectedLines S.bob gs target) line
+    Spec.assertEqWith s "its twin" (affectedLines S.bob gs twin) []
+    Spec.assertEqWith s "one of four prevented" (affectedLines S.bob (hurt 1) target) line
+    Spec.assertEqWith s "all four" (affectedLines S.bob (hurt 4) target) []
+  Spec.it s "CR 701.19a a creature Yavimaya Hollow regenerates says its destruction is replaced, once" $ do
+    (hollow, target, twin, gs) <- activatedAt s registry "Yavimaya Hollow" "Forest" 1
+    let saved = destroying target gs
+    Spec.assertEqWith s "the target" (affectedLines S.bob gs target) [Text.pack "Affected by Yavimaya Hollow: its destruction is replaced (until end of turn)"]
+    Spec.assertEqWith s "its twin" (affectedLines S.bob gs twin) []
+    Spec.assertEqWith s "the Hollow" (affectedLines S.bob gs hollow) []
+    Spec.assertBool s (Set.member target (GameState.battlefield saved)) "it regenerated"
+    Spec.assertEqWith s "the shield used up" (affectedLines S.bob saved target) []
+  Spec.it s "CR 614.1a a Plains Quarum Trench Gnomes named says the mana it makes is replaced, with no end" $ do
+    gnomes <- S.printingOf s registry "Quarum Trench Gnomes"
+    plains <- S.printingOf s registry "Plains"
+    card <- S.cardOf s registry "Quarum Trench Gnomes"
+    ability <- maybe (Spec.assertFailure s "the Gnomes have no activated ability") pure (Maybe.listToMaybe (Foldable.concatMap Face.activatedAbilities (NonEmpty.toList (Card.faces card))))
+    let (source, g1) = S.addPermanent gnomes S.alice (Setup.emptyGame S.bothPlayers)
+        (target, g2) = S.addPermanent plains S.bob g1
+        (twin, g3) = S.addPermanent plains S.bob g2
+        gs = S.runPure (aimedAt ((== Just target) . Recipient.objectOf)) (primedMain g3) (Activate.activateAbility S.alice source ability >> Engine.Stack.resolveTop)
+        line = [Text.pack "Affected by Quarum Trench Gnomes: the mana it makes is replaced (for the rest of the game)"]
+    Spec.assertEqWith s "the target" (affectedLines S.bob gs target) line
+    Spec.assertEqWith s "its twin" (affectedLines S.bob gs twin) []
+    Spec.assertEqWith s "after cleanup" (affectedLines S.bob (cleanedUp gs) target) line
+  Spec.it s "CR 614.1a a creature Kill-Suit Cultist named says damage to it is replaced" $ do
+    (_, target, twin, gs) <- activatedAt s registry "Kill-Suit Cultist" "Swamp" 0
+    Spec.assertEqWith s "the target" (affectedLines S.bob gs target) [Text.pack "Affected by Kill-Suit Cultist: damage to it is replaced or prevented (until end of turn)"]
+    Spec.assertEqWith s "its twin" (affectedLines S.bob gs twin) []
+  -- "Regenerate this creature" names no subject: the source is it.
+  Spec.it s "CR 701.19a Clay Statue's own regeneration is on the Statue" $ do
+    (statue, target, _, gs) <- activatedAt s registry "Clay Statue" "Island" 0
+    Spec.assertEqWith s "the Statue" (affectedLines S.bob gs statue) [Text.pack "Affected by its own ability: its destruction is replaced (until end of turn)"]
+    Spec.assertEqWith s "a bystander" (affectedLines S.bob gs target) []
+  -- CR 614.9: the target is where the damage goes, so nothing of it is replaced.
+  Spec.it s "CR 614.9 Nomads en-Kor's damage is replaced, and not that of the creature it is redirected to" $ do
+    nomads <- S.printingOf s registry "Nomads en-Kor"
+    piker <- S.printingOf s registry "Goblin Piker"
+    card <- S.cardOf s registry "Nomads en-Kor"
+    ability <- maybe (Spec.assertFailure s "Nomads en-Kor has no activated ability") pure (Maybe.listToMaybe (Foldable.concatMap Face.activatedAbilities (NonEmpty.toList (Card.faces card))))
+    let (source, g1) = S.addPermanent nomads S.alice (Setup.emptyGame S.bothPlayers)
+        (target, g2) = S.addPermanent piker S.alice g1
+        gs = S.runPure (aimedAt ((== Just target) . Recipient.objectOf)) (primedMain g2) (Activate.activateAbility S.alice source ability >> Engine.Stack.resolveTop)
+    Spec.assertEqWith s "the Nomads" (affectedLines S.bob gs source) [Text.pack "Affected by its own ability: damage to it is replaced or prevented (until end of turn)"]
+    Spec.assertEqWith s "the Piker" (affectedLines S.bob gs target) []
+  -- CR 609.7: the target is the damage's source, so nothing dealt to it is prevented.
+  Spec.it s "CR 615.1 a creature Fend Off named, whose own damage is prevented, says nothing" $ do
+    (target, _, gs) <- sprayed s registry "Fend Off" "Plains" "Hill Giant"
+    Spec.assertEqWith s "a row waits" (Foldable.length (StoredEffects.replacements (GameState.stored gs))) 1
+    Spec.assertEqWith s "no line" (affectedLines S.bob gs target) []
+
   -- CR 702.57a / 602.2a: Steeling Stance's forecast ability shows its card only
   -- until it leaves the stack, and the card stays in alice's hand.
   Spec.it s "CR 400.2 a source in a hand is named, and its object told, only to the seat that sees it" $ do
@@ -2500,6 +2563,18 @@ atEndStep gs = S.runPure S.identityAnswer (S.withEvents [GameEvent.StepBegan (St
 -- Alice's `spell` cast in her main phase aimed at `target`, and resolved.
 resolvingAt :: ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 resolvingAt target gs spell = S.runPure (aimedAt ((== Just target) . Recipient.objectOf)) (primedMain gs) (S.cast S.alice spell >> Engine.priorityLoop)
+
+-- Alice's spell of this name, paid for with two lands, aimed at one of bob's two
+-- creatures of that name and resolved: the target, its twin, and the game.
+sprayed :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> String -> String -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+sprayed s registry name landName creatureName = do
+  land <- S.printingOf s registry landName
+  creature <- S.printingOf s registry creatureName
+  printing <- S.printingOf s registry name
+  let (target, g1) = S.addPermanent creature S.bob (S.landsFor land S.alice 2 (Setup.emptyGame S.bothPlayers))
+      (twin, g2) = S.addPermanent creature S.bob g1
+      (spell, placed) = S.addHandCard printing S.alice g2
+  pure (target, twin, resolvingAt target placed spell)
 
 -- Alice's activation of the `n`th activated ability of the card named, aimed at
 -- one of bob's two Goblin Pikers and resolved, with three lands named `land` and

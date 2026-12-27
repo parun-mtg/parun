@@ -23,6 +23,7 @@ import qualified Parun.Codec.RepeatIfSpec
 import qualified Parun.Codec.RepeatPicksSpec
 import qualified Parun.Codec.RepeatSpec
 import qualified Parun.Codec.ReplaceSpec
+import qualified Parun.Codec.ReplacedEventSpec
 import qualified Parun.Codec.ReplacementEffectSpec
 import qualified Parun.Codec.ReplacementOriginSpec
 import qualified Parun.Codec.ReplacementProvenanceSpec
@@ -148,6 +149,7 @@ import qualified Parun.Spec as Spec
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = do
+  Parun.Codec.ReplacedEventSpec.spec s
   Parun.Codec.RuleChangeSpec.spec s
   Parun.Codec.RulePermissionSpec.spec s
   Parun.Codec.RuleWaiverSpec.spec s

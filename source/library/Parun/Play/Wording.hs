@@ -144,6 +144,7 @@ import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerated as Regenerated
+import qualified Parun.Types.ReplacedEvent as ReplacedEvent
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RollReading as RollReading
@@ -1145,6 +1146,13 @@ ruled naming view change =
           Just (AttackTarget.OfPlaneswalker oid) -> by "must attack" (Just oid)
           Just (AttackTarget.OfBattle oid) -> by "must attack" (Just oid)
         RuleChange.MustBlock attacker -> by "must block" attacker
+        RuleChange.Replaced event' -> case event' of
+          ReplacedEvent.Damage -> say ["damage to it is replaced or prevented"]
+          ReplacedEvent.Destruction -> say ["its destruction is replaced"]
+          ReplacedEvent.TappedForMana -> say ["the mana it makes is replaced"]
+          ReplacedEvent.ZoneChange Nothing -> say ["its change of zone is replaced"]
+          ReplacedEvent.ZoneChange (Just Zone.Graveyard) -> say ["its move to a graveyard is replaced"]
+          ReplacedEvent.ZoneChange (Just zone) -> say ["its move to", Text.unpack (PromptOffer.zoneName zone), "is replaced"]
         RuleChange.MustBeBlocked blocker -> if Maybe.isNothing blocker then say ["must be blocked"] else by "must be blocked by" blocker
 
 -- | The next occurrence of a step in one of these seats' turns, to the view's
