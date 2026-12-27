@@ -57,6 +57,14 @@ spec s =
             Spec.assertEqWith s "banks" (Clock.banks 110 started) (Map.fromList [(one, 50), (two, 60)])
             Spec.assertEqWith s "never below none" (Clock.banks 500 started) (Map.fromList [(one, 0), (two, 60)])
 
+        Spec.describe s "takeUp" $ do
+          Spec.it s "gives someone new the time a seat had left, where a person played it, else all a game timed gives, and none in one that is not" $ do
+            let started = Clock.setAside one (Clock.stop 110 (Clock.start one 100 (Clock.starting (Just 1) (Set.singleton one))))
+                left = Clock.banks 500
+            Spec.assertEqWith s "what it had left" (left (Clock.takeUp (Just 1) one started)) (Map.singleton one 50)
+            Spec.assertEqWith s "all of it" (left (Clock.takeUp (Just 1) two started)) (Map.singleton two 60)
+            Spec.assertEqWith s "untimed" (left (Clock.takeUp Nothing two Clock.none)) Map.empty
+
         Spec.describe s "heard" $ do
           Spec.it s "keeps the banks sent, running the deciding seat's clock from now if it has one" $ do
             let sent = Map.fromList [(one, 50), (two, 60 :: Double)]

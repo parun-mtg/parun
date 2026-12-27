@@ -1781,7 +1781,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     let request = requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
         called = Naming.MkNaming (Map.singleton S.bob (Text.pack "Maya"))
         line = Text.pack "A bot now plays Maya's seat."
-        screen fresh' = Question.Web.blank {Question.Web.logged = Seq.fromList [Log.MkTurn 1 S.bob, Log.MkChanged (Change.MkBotSeated S.bob)], Question.Web.fresh = fresh'}
+        screen fresh' = Question.Web.blank {Question.Web.logged = Seq.fromList [Log.MkTurn 1 S.bob, Log.MkChanged (Change.sentence called (Change.MkBotSeated S.bob))], Question.Web.fresh = fresh'}
         times shown = Text.count line (Html.content shown)
         asked = times . Question.Web.view called request . screen
         -- The recent log and the whole one say it besides.

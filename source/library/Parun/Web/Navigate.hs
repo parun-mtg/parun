@@ -110,7 +110,7 @@ playingOnRoute game = Route.MkReplay Route.MkPlayingOn (Link.replayed game) (Lin
 -- where the host watches at `level`. Only an invited slot reads its
 -- deck's list (Lobby.rematch), and none is.
 matchup :: Maybe Viewpoint.Viewpoint -> NonEmpty.NonEmpty Text.Text -> Lobby.Lobby
-matchup level decks = Lobby.rematch level (fmap (\name -> (name, Text.empty)) decks) Map.empty Set.empty Map.empty (0, Map.empty)
+matchup level decks = Lobby.rematch level (fmap (\name -> (name, Text.empty)) decks) Map.empty Set.empty Set.empty Map.empty (0, Map.empty)
 
 -- | Playing a finished game again: its decks' lobby, if this browser holds
 -- them all, the host watching at everything again where it played no seat.

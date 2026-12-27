@@ -103,9 +103,10 @@ freshOf seat state = Int.toNaturalSaturating (Seq.length (loggedFor seat state) 
 witness :: PlayerView.PlayerView -> Seat -> Seat
 witness view state = state {sighted = Ending.see (names state) view (sighted state)}
 
--- | The page's state with this change of who plays a seat logged for `seat`.
+-- | The page's state with this change of who plays a seat logged for `seat`,
+-- the seats called as until then.
 note :: Change.Change -> PlayerId.PlayerId -> Seat -> Seat
-note change seat state = state {sighted = Ending.note change (Just seat) (sighted state)}
+note change seat state = state {sighted = Ending.note (names state) change (Just seat) (sighted state)}
 
 -- | The page's state with the request kept as the last its seat was asked,
 -- newer than the board it saw stand before.

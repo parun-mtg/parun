@@ -1464,8 +1464,8 @@ unready lobby = lobby {ready = False, invites = fmap (\invite -> invite {guestRe
 -- spectators, `next` the first link number the game used for none, and nobody ready; each of them in `handed`, whose seat a bot
 -- took over, a bot's with a random deck, since this browser holds no deck of
 -- its player's.
-rematch :: Maybe Viewpoint.Viewpoint -> NonEmpty.NonEmpty (Text.Text, Text.Text) -> Map.Map Int Int -> Set.Set Int -> Map.Map Int Link.Sitting -> (Int, Map.Map Int Invite) -> Lobby
-rematch level seats invited handed here (next, onlookers) =
+rematch :: Maybe Viewpoint.Viewpoint -> NonEmpty.NonEmpty (Text.Text, Text.Text) -> Map.Map Int Int -> Set.Set Int -> Set.Set Int -> Map.Map Int Link.Sitting -> (Int, Map.Map Int Invite) -> Lobby
+rematch level seats invited handed came here (next, onlookers) =
   let (yours, rest) = case (level, seats) of
         (Nothing, first :| others) -> (Just first, others)
         (Just _, _) -> (Nothing, NonEmpty.toList seats)
@@ -1481,7 +1481,7 @@ rematch level seats invited handed here (next, onlookers) =
               ( do
                   (i, seat) <- zip [0 ..] rest
                   Just n <- [Map.lookup i (Map.withoutKeys invited handed)]
-                  pure (i, (newInvite n) {connected = True, guestDeck = Just (snd seat)})
+                  pure (i, (newInvite n) {connected = True, guestDeck = snd seat <$ Monad.guard (Set.notMember i came)})
               ),
           spectators = onlookers,
           nextLink = Foldable.foldr (max . (+ 1)) next (Foldable.toList invited <> Map.keys onlookers),
