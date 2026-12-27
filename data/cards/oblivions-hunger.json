@@ -48,23 +48,15 @@
                   "value": {
                     "comparison": "AtLeast",
                     "measured": {
-                      "type": "Count",
+                      "type": "AgainstSlot",
                       "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "HasCounters",
+                        "quantity": {
+                          "type": "ObjectCounters",
                           "value": {
-                            "kind": {
-                              "type": "PlusOnePlusOne"
-                            }
+                            "type": "PlusOnePlusOne"
                           }
                         },
-                        "scope": {
-                          "type": "OverBound",
-                          "value": "target"
-                        }
+                        "slot": "target"
                       }
                     },
                     "threshold": {

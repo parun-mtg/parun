@@ -2892,6 +2892,7 @@ library
     Parun.Oracle.Syntax.Cost
     Parun.Oracle.Syntax.Count
     Parun.Oracle.Syntax.Counters
+    Parun.Oracle.Syntax.CounterWord
     Parun.Oracle.Syntax.Damage
     Parun.Oracle.Syntax.Dealing
     Parun.Oracle.Syntax.Doing

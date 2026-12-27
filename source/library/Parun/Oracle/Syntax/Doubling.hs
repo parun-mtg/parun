@@ -10,8 +10,8 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
-import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
+import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -73,7 +73,7 @@ counters =
         Effect.PutCounters p -> Just (PutCounters.kind p, PutCounters.ref p)
         Effect.ForEach f | [Effect.PutCounters p] <- Foldable.toList (ForEach.body f) -> Just (PutCounters.kind p, ForEach.ref f)
         _ -> Nothing
-   in Grammar.embed make match (Grammar.before "the number of " (Grammar.both (Grammar.after Cost.counterKind " counters on ") bearer))
+   in Grammar.embed make match (Grammar.before "the number of " (Grammar.both (Grammar.after CounterWord.counterKind " counters on ") bearer))
 
 putting :: CounterKind.CounterKind Keyword.Keyword -> Quantity.Quantity -> ObjectRef.ObjectRef -> Effect
 putting kind n ref =

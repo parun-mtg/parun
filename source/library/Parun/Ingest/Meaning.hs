@@ -58,7 +58,7 @@ partsOf :: Static.Statics -> [String]
 partsOf statics =
   let granted = Codec.GrantedAbility.codec Codec.Card.codec
    in fmap
-        (written . canonical . slotted . amounted . wrought . seized . targeted)
+        (written . canonical . resident . slotted . amounted . wrought . seized . targeted)
         ( do
             a <- Static.changes statics
             m <- Foldable.toList (StaticAbility.modifications a)
@@ -67,7 +67,7 @@ partsOf statics =
         <> ( do
                (family, rows) <- Foldable.concat (fields (Codec.encode Codec.RuleAbilities.codec (Static.rules statics)))
                row <- elements rows
-               pure (family <> written (canonical row))
+               pure (family <> written (canonical (resident row)))
            )
 
 written :: Value.Value -> String
@@ -526,7 +526,7 @@ settled ps =
         -- An emblem has no name (CR 114.3).
         (Just "CreateEmblem", Just v) | Just fs <- fields v, v /= unnamed v -> tagged "CreateEmblem" (unnamed (object fs))
         -- What an instruction's source measures is read against the source.
-        (Just t, Just v) | Foldable.elem t ["Draw", "DealDamage", "GainLife", "LoseLife", "Create", "AddMana", "Mill", "BindAmount", "PutCounters"], v /= sourced v -> tagged t (sourced v)
+        (Just t, Just v) | Foldable.elem t ["Draw", "DealDamage", "GainLife", "LoseLife", "Create", "AddMana", "Mill", "BindAmount", "PutCounters", "RemoveCounters"], v /= sourced v -> tagged t (sourced v)
         (Just "RemoveCounters", Just v)
           | Just fs <- fields v,
             lookup "whichPermanent" fs == Just source,
@@ -567,7 +567,7 @@ natural q = case tagOf q of
   Just "Count" -> case fields q >>= lookup "value" >>= fields >>= lookup "aggregation" of
     Just a | Foldable.elem (tagOf a) [Just "Total", Just "Greatest"] -> maybe False natural (fields a >>= lookup "value")
     _ -> True
-  Just t -> Foldable.elem t ["TimesPaid", "HasPlayerDesignation", "IsMonarch", "LifeChanged", "AttackersDeclaredThisTurn", "CardsDrawn", "CrimesCommittedThisTurn", "HasDesignation", "HasDaytime", "PartySize", "DungeonsCompleted", "ObjectCounters", "ManaSpent", "WasBound", "TributeWasPaid", "Speed", "SpellsCastUsingThisTurn", "TagWasSpent", "WasAttacking", "WasToken"]
+  Just t -> Foldable.elem t ["TimesPaid", "HasPlayerDesignation", "IsMonarch", "LifeChanged", "AttackersDeclaredThisTurn", "CardsDrawn", "CrimesCommittedThisTurn", "HasDesignation", "HasDaytime", "PartySize", "DungeonsCompleted", "ObjectCounters", "ObjectCountersOfAnyKind", "ManaSpent", "WasBound", "TributeWasPaid", "Speed", "SpellsCastUsingThisTurn", "TagWasSpent", "WasAttacking", "WasToken"]
   Nothing -> False
 
 -- | A rule or change on the source, or on what it is attached to, while that is
@@ -612,7 +612,7 @@ conjoined vs = case vs of
 
 -- | The numbers read off an object.
 ownNumbers :: [String]
-ownNumbers = ["Measure", "ObjectCounters"]
+ownNumbers = ["Measure", "ObjectCounters", "ObjectCountersOfAnyKind"]
 
 -- | A value with a number of the source's own written bare.
 sourced :: Value.Value -> Value.Value
@@ -651,6 +651,29 @@ worked effects = case effects of
          in Value.array (tagged "BindAmount" (object (("slot", Value.string "counted") : filter ((/= "slot") . fst) fs)) : fmap named used)
     | otherwise -> Value.array (bound : elements (worked (Value.array used)))
   _ -> effects
+
+-- | What a static ability's condition asks of its source's own numbers, written
+-- bare: the source is on the battlefield while the ability works (CR 113.6).
+resident :: Value.Value -> Value.Value
+resident =
+  let bare v = case v of
+        Value.Array (Array.MkArray vs) -> Value.array (fmap bare vs)
+        Value.Object (Object.MkObject ps)
+          | tagOf v == Just "Count",
+            Just fs <- fields v >>= lookup "value" >>= fields,
+            Just n <- lookup "aggregation" fs >>= fields >>= lookup "value",
+            Foldable.elem (tagOf n) (fmap Just ownNumbers),
+            fmap tagOf (lookup "filter" fs) == Just (Just "IsSource"),
+            Just place <- lookup "scope" fs >>= fields >>= lookup "value" >>= fields,
+            fmap textOf (lookup "zone" place) == Just (Just "Battlefield"),
+            fmap (fmap (lookup "value") . fields) (lookup "player" place) == Just (Just (Just (Value.string "AnyPlayer"))) ->
+              n
+          | otherwise -> Value.Object (Object.MkObject (fmap (\(Pair.MkPair k x) -> Pair.MkPair k (bare x)) ps))
+        _ -> v
+      asks v = case v of
+        Value.Object (Object.MkObject ps) -> Value.Object (Object.MkObject (fmap (\(Pair.MkPair k x) -> Pair.MkPair k (if Foldable.elem (Text.unpack (String.unwrap k)) ["condition", "while"] then bare x else x)) ps))
+        _ -> v
+   in asks
 
 -- | A conjunction without "you control".
 unheld :: Value.Value -> Value.Value

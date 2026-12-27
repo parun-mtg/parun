@@ -46,6 +46,7 @@ import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Section as Section
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Oracle.Trigger as Oracle.Trigger
 import qualified Parun.Registry as Registry
 import qualified Parun.Slug as Slug
 import qualified Parun.Spec as Spec
@@ -82,6 +83,7 @@ import qualified Parun.Types.CostKeyword as CostKeyword
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.DamagePart as DamagePart
@@ -124,7 +126,9 @@ import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ModifyTarget as ModifyTarget
+import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveToZone as MoveToZone
+import qualified Parun.Types.MovedKinds as MovedKinds
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OptionalCost as OptionalCost
@@ -141,7 +145,10 @@ import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.PutCounters as PutCounters
+import qualified Parun.Types.PutCountersFrom as PutCountersFrom
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.RemovalCount as RemovalCount
+import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RuleAbilities as RuleAbilities
@@ -158,6 +165,7 @@ import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeringMove as TriggeringMove
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
@@ -2509,6 +2517,68 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- CR 109.2a: a card in the zone, which has an owner alone (CR 109.4).
     Spec.assertEqWith s "in hand" (given "Creature cards in your hand have convoke.") [(elsewhere [creature, Filter.IsInZone Zone.Hand, owned], Modification.GainKeyword Keyword.Convoke)]
     Spec.assertEqWith s "at its cost" (given "Each creature card in your graveyard has unearth. The unearth cost is equal to its mana cost.") [(elsewhere [creature, Filter.IsInZone Zone.Graveyard, owned], Modification.GainKeywordAtManaCost CostKeyword.Unearth)]
+
+  -- CR 122.
+  Spec.it s "reads about counters by name and by the lot" $ do
+    Foldable.for_
+      [ "{T}: Put a hatchling counter on ~.",
+        "~ enters with ten ice counters on it.",
+        "When ~ has no ice counters on it, sacrifice it.",
+        "When there are five or more plot counters on ~, sacrifice it.",
+        "When ~ leaves the battlefield, put its counters on target creature you control.",
+        "{T}: Remove all counters from target permanent.",
+        "{T}: Remove all charge counters from ~.",
+        "{T}: Remove up to three counters from target creature.",
+        "{T}: Move a +1/+1 counter from ~ onto target creature.",
+        "{T}: Move all counters from target creature onto ~.",
+        "Remove a counter from ~: Draw a card.",
+        "{T}: Put a +1/+1 counter and a lifelink counter on target creature.",
+        "{T}: Destroy target creature with a stun counter on it.",
+        "{T}: Destroy target creature with no counters on it.",
+        "Creatures you control with oil counters on them get +1/+1.",
+        "~ gets +1/+1 for each poison counter your opponents have.",
+        "{T}: Draw a card for each experience counter you have.",
+        "{T}: Put a +1/+1 counter on target creature. If it has three or more +1/+1 counters on it, draw a card."
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
+    inWording Scope.empty "Exile ~ with three time counters on it."
+    inWording Scope.empty {Scope.permanent = True} "~ enters with eight revival counters on it if you cast it."
+    let done scope text = do
+          Ability.Spell m <- Ability.parse scope (Text.toLower (Text.pack text))
+          mode <- Foldable.toList (Modal.modes m)
+          clause <- Foldable.toList (Mode.clauses mode)
+          Foldable.toList (Clause.effects clause)
+    -- CR 400.7: the card exiled is no longer the target.
+    let exiled =
+          done Scope.empty "Exile target card from your graveyard. Put a kick counter on it." >>= \e -> case e of
+            Effect.MoveToZone m -> foldMap (pure . ObjectRef.InSlot) (MoveToZone.slot m)
+            Effect.PutCounters p -> [PutCounters.ref p]
+            _ -> []
+    Spec.assertEqWith s "the card exiled" (Foldable.length exiled, Foldable.length (ListUtils.nubOrd exiled)) (2, 1)
+    let moved = done Scope.empty "Move a charge counter from target artifact onto another target artifact."
+        cleared = done Scope.empty "Remove all counters from target creature."
+    Spec.assertEqWith s "moved" (moved >>= \e -> case e of Effect.MoveCounters m -> [(MoveCounters.from m == MoveCounters.to m, MoveCounters.kinds m)]; _ -> []) [(False, MovedKinds.Named (CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "charge"))) (Quantity.Literal 1))]
+    Spec.assertEqWith s "cleared" (cleared >>= \e -> case e of Effect.RemoveCountersAmong r -> [(RemoveCountersAmong.count r, RemoveCountersAmong.kind r)]; _ -> []) [(RemovalCount.All, WhichCounters.OfAnyKind)]
+    -- Its last known information (CR 608.2h), and what the source became (CR 400.7).
+    let died = Ability.parse Scope.empty {Scope.permanent = True} (Text.pack "whenever another creature you control dies, if it had counters on it, put those counters on ~.")
+        from = do
+          Ability.Triggered t <- died
+          mode <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          clause <- Foldable.toList (Mode.clauses mode)
+          e <- Foldable.toList (Clause.effects clause)
+          case e of Effect.PutCountersFrom p -> [PutCountersFrom.from p]; _ -> []
+    Spec.assertEqWith s "as it last was" from [Oracle.Trigger.departedPermanent]
+    -- CR 608.2c: what "otherwise" returns is not what the branch untaken exiled.
+    Spec.assertEqWith s "otherwise" (Foldable.length (Ability.parse Scope.empty {Scope.permanent = True} (Text.pack "when ~ dies, exile it if it had a death counter on it. otherwise, return it to the battlefield under your control."))) 1
+
+  -- CR 107.3.
+  Spec.it s "reads a token of X/X" $
+    Foldable.for_
+      [ "{X}{G}, {T}: Create an X/X green Ooze creature token.",
+        "{T}: Create an X/X green Ooze creature token with trample, where X is the number of creatures you control.",
+        "{T}: Create two X/X green Ooze creature tokens, where X is the number of creatures you control."
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
 
   Spec.it s "reads about commanders" $ do
     Foldable.for_

@@ -30,19 +30,6 @@
                   {
                     "effects": [
                       {
-                        "type": "BindAmount",
-                        "value": {
-                          "quantity": {
-                            "type": "ObjectCounters",
-                            "value": {
-                              "type": "Named",
-                              "value": "stash"
-                            }
-                          },
-                          "slot": "stashed"
-                        }
-                      },
-                      {
                         "type": "Discard",
                         "value": {
                           "type": "These",
@@ -61,8 +48,11 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "InSlot",
-                            "value": "stashed"
+                            "type": "ObjectCounters",
+                            "value": {
+                              "type": "Named",
+                              "value": "stash"
+                            }
                           }
                         }
                       }

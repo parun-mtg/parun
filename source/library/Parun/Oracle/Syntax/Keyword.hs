@@ -38,6 +38,7 @@ import qualified Parun.Types.Equip as Equip
 import qualified Parun.Types.EquipTarget as EquipTarget
 import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KeywordTally as KeywordTally
@@ -100,8 +101,12 @@ protections =
 
 keyword :: Grammar Keyword.Type.Keyword
 keyword =
-  let every = Grammar.choice ([bare, chosenWalk, equipping, reconfiguring, equippingOnly, typecycling, splicing, emerging, devouring, crafting, championing, offering, suspending, prototyping, backing] <> qualified <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords <> fmap numberedCosted Keyword.numberedCostedKeywords)
-   in every {Grammar.render = \s k -> fmap (\t -> (Text.toLower t, s)) (Keyword.printed (Text.pack Reference.self) k)}
+  let every = Grammar.choice ([bare, chosenWalk, equipping, reconfiguring, equippingOnly, typecycling, splicing, emerging, devouring, crafting, championing, offering, suspending, prototyping, backing, upkept] <> qualified <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords <> fmap numberedCosted Keyword.numberedCostedKeywords)
+   in every
+        { Grammar.render = \s k -> case Keyword.printed (Text.pack Reference.self) k of
+            [] -> Grammar.render every s k
+            ts -> fmap (\t -> (Text.toLower t, s)) ts
+        }
 
 -- | A keyword whose number the words after it say: "mobilize X, where X is the
 -- number of creature cards in your graveyard" (CR 107.3i).
@@ -141,8 +146,13 @@ chosenWalk = Grammar.partial (Just . Keyword.Type.Landwalk) (const Nothing) (Gra
 -- 702.16b), "hexproof from artifacts", "affinity for Forests" (CR 702.41a).
 qualified :: [Grammar Keyword.Type.Keyword]
 qualified =
-  let parsed literal make = Grammar.partial (Just . make) (const Nothing) (Grammar.before literal quality)
+  let parsed literal make = Grammar.partial (Just . make) (const Nothing) (Grammar.before literal (Grammar.admitting (const (not . laden)) quality))
+      -- 'Keyword.quality' has no words for counters.
+      laden f = case f of
+        Filter.HasCounters {} -> True
+        _ -> False
    in [ parsed "protection from " (\f -> Keyword.Type.Protection (Protection.MkProtection f Nothing)),
+        Grammar.partial (Just . (\f -> Keyword.Type.Protection (Protection.MkProtection f Nothing))) (\k -> case k of Keyword.Type.Protection (Protection.MkProtection f Nothing) | laden f -> Just f; _ -> Nothing) (Grammar.before "protection from " (Grammar.admitting (const laden) quality)),
         parsed "hexproof from " (Keyword.Type.Hexproof . Just),
         parsed "affinity for " Keyword.Type.Affinity
       ]
@@ -286,6 +296,15 @@ quoted =
           -- One with more than mana to pay ends in a period anyway.
           keyword {Grammar.render = \s k -> filter (Text.isSuffixOf (Text.pack ".") . fst) (Grammar.render keyword s k)}
         ]
+
+-- | "Cumulative upkeep {R} or {G}", a choice for each age counter (CR 702.24a).
+upkept :: Grammar Keyword.Type.Keyword
+upkept =
+  let either_ a b = case (a, b) of
+        (ManaCost.MkManaCost [ManaSymbol.OfType l], ManaCost.MkManaCost [ManaSymbol.OfType r]) -> Just (ManaSymbol.Hybrid (Hybrid.MkHybrid l r))
+        _ -> Nothing
+      make symbol = Keyword.Type.CumulativeUpkeep Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [symbol]), Cost.Type.components = []}
+   in Grammar.partial (fmap make . uncurry either_) (const Nothing) (Grammar.before "cumulative upkeep " (Grammar.both (Grammar.after Cost.mana " or ") Cost.mana))
 
 -- | A keyword's name as its spelling of a sample has it, before what follows.
 name :: String -> Keyword.Type.Keyword -> [String]

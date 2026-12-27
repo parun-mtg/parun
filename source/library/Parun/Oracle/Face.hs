@@ -39,13 +39,18 @@ import qualified Parun.Types.TypeLine as TypeLine
 -- 111.4). A token with abilities other than keywords, a supertype, or a power or toughness that is not a number is not spelled out
 -- here.
 token :: (Keyword.Keyword -> [Text.Text]) -> Card.Card -> [(Text.Text, Text.Text)]
-token named card = case Card.faces card of
+token = tokenSized $ \size -> case size of
+  (Quantity.Literal p, Quantity.Literal t) | p >= 0, t >= 0 -> Just (Text.pack (show p <> "/" <> show t))
+  _ -> Nothing
+
+-- | 'token', given how its power and toughness are said.
+tokenSized :: ((Quantity.Quantity, Quantity.Quantity) -> Maybe Text.Text) -> (Keyword.Keyword -> [Text.Text]) -> Card.Card -> [(Text.Text, Text.Text)]
+tokenSized sized named card = case Card.faces card of
   face :| []
     | Card.layout card == Layout.Normal,
-      Just (Quantity.Literal p) <- fmap Power.unwrap (Face.power face),
-      Just (Quantity.Literal t) <- fmap Toughness.unwrap (Face.toughness face),
-      p >= 0,
-      t >= 0,
+      Just p <- fmap Power.unwrap (Face.power face),
+      Just t <- fmap Toughness.unwrap (Face.toughness face),
+      Just size <- sized (p, t),
       Foldable.all (== 1) (Face.keywords face),
       Set.null (TypeLine.supertypes (Face.typeLine face)),
       face == bare (Face.name face) Nothing Nothing (Face.colorIndicator face) (Face.typeLine face) (Face.power face) (Face.toughness face) (Face.keywords face) -> do
@@ -68,12 +73,12 @@ token named card = case Card.faces card of
         -- In any order too: Oracle writes Verdant Kraken's "land creature
         -- token" where the set's order is the reverse.
         types <- List.permutations (fmap (Filter.cardType Filter.Singular) (Set.toList (TypeLine.types line)))
-        let front = Text.unwords ([Text.pack (show p <> "/" <> show t)] <> colors <> subtypes <> types)
+        let front = Text.unwords ([size] <> colors <> subtypes <> types)
             with = if Foldable.null keywords then Text.empty else Text.pack " with " <> Prose.listing "and" keywords
             -- Oracle's other order for a token of three or more colours (Godsire's "8/8 Beast
             -- creature token that's red, green, and white"), the colours after the
             -- noun: written for a token with no keyword only.
-            back = Text.unwords ([Text.pack (show p <> "/" <> show t)] <> subtypes <> types)
+            back = Text.unwords ([size] <> subtypes <> types)
             thatIs =
               if Foldable.null keywords && Set.size (Face.colorIndicator face) >= 3
                 then fmap (\hue -> (back <> Text.pack " token that's " <> hue, back <> Text.pack " tokens that are " <> hue)) (filter (/= Text.pack "colorless") colors)

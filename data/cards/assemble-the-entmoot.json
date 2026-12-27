@@ -82,11 +82,8 @@
                             "value": 1
                           },
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "IsBound",
-                              "value": "tokens"
-                            }
+                            "type": "InSlot",
+                            "value": "tokens"
                           }
                         }
                       }

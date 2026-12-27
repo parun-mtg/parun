@@ -27,6 +27,7 @@ import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Copying as Copying
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
+import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
 import qualified Parun.Oracle.Syntax.Forbidding as Forbidding
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
@@ -109,7 +110,6 @@ import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.PlayerEffect as PlayerEffect
-import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
@@ -988,7 +988,8 @@ part quotation number =
         -- The source's counters, whatever else gets this for them.
         located q = case q of
           Quantity.Arithmetic (Arithmetic.Negate n) -> Quantity.Arithmetic (Arithmetic.Negate (located n))
-          Quantity.ObjectCounters _ -> Quantity.Count (Count.members Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer) Filter.IsSource) {Count.Type.aggregation = Aggregation.Total q}
+          Quantity.ObjectCounters _ -> Count.ofSource q
+          Quantity.ObjectCountersOfAnyKind -> Count.ofSource q
           _ -> q
         unlocated q = case q of
           Quantity.Count c | Aggregation.Total n <- Count.Type.aggregation c, located n == q -> n
@@ -1219,7 +1220,7 @@ entering quotation =
       failing :: Grammar Condition.Type.Condition -> Grammar (EntryRewrite.EntryRewrite Ability Effect, Maybe Condition.Type.Condition)
       failing = Grammar.partial (\c -> Just (tapped, Just c)) (\(r, c) -> Monad.guard (r == tapped) *> c)
       provided :: Grammar a -> Grammar (a, Maybe Condition.Type.Condition)
-      provided g = Grammar.partial (\(r, c) -> Just (r, Just c)) (\(r, c) -> fmap ((,) r) c) (Grammar.both g (Grammar.before " if " (Grammar.admitting (const (/= Condition.fromHand)) asked)))
+      provided g = Grammar.partial (\(r, c) -> Just (r, Just c)) (\(r, c) -> fmap ((,) r) c) (Grammar.both g (Grammar.before " if " (Grammar.admitting (const (not . castFrom)) asked)))
       -- "Unless two or more colors of mana were spent to cast it".
       spared :: Grammar a -> Grammar (a, Maybe Condition.Type.Condition)
       spared g = Grammar.partial (\(r, c) -> Just (r, Just c)) (\(r, c) -> fmap ((,) r) c) (Grammar.both g (Reference.speakingOf Target.selfSlot Condition.unless))
@@ -1270,16 +1271,30 @@ entering quotation =
             Grammar.embed EntryPrice.Behold (\p -> case p of EntryPrice.Behold f -> Just f; _ -> Nothing) (Grammar.before "behold " (Syntax.Cost.articled Noun.Permanent))
           ]
       -- CR 400.7d: asked of the spell it was, not once it has entered.
+      castFrom c = case c of
+        Condition.Type.Compares (Compares.MkCompares (Quantity.WasCastFrom _) _ _) -> True
+        _ -> False
       you = ControllerRelation.Related PlayerRelation.You
       handCast = Filter.And [Filter.IsSource, Filter.WasCastFrom (Just Zone.Hand), Filter.HeldBy Holder.CastFromPile you, Filter.HeldBy Holder.Caster you]
       fromHand :: Grammar Replacement
-      fromHand = Grammar.embed (\r -> making handCast (r, Nothing)) (fmap fst . match) (Grammar.before (Reference.self <> " enters ") (Grammar.after with " if you cast it from your hand"))
-   in Grammar.choice . (: [fromHand]) . Grammar.embed make match $
+      fromHand = Grammar.embed (\r -> making handCast (r, Nothing)) (fmap fst . matching handCast) (Grammar.before (Reference.self <> " enters ") (Grammar.after with " if you cast it from your hand"))
+      cast = Filter.And [Filter.IsSource, Filter.WasCastFrom Nothing, Filter.HeldBy Holder.Caster you]
+      fromAnywhere :: Grammar Replacement
+      fromAnywhere = Grammar.embed (\r -> making cast (r, Nothing)) (fmap fst . matching cast) (Grammar.before (Reference.self <> " enters ") (Grammar.after with " if you cast it"))
+      matching what r = case PrintedReplacement.effect r of
+        ReplacementEffect.EntryR e | EntryR.matching e == what -> match r
+        _ -> Nothing
+      -- "Tapped with five slumber counters on it", which card data may hold as
+      -- one effect.
+      ordered :: Grammar (EntryRewrite.EntryRewrite Ability Effect)
+      ordered = Reference.laxly (Grammar.embed (\r -> EntryRewrite.InOrder False (tapped NonEmpty.:| [r])) (\r -> case r of EntryRewrite.InOrder False (a NonEmpty.:| [b]) | a == tapped -> Just b; _ -> Nothing) (Grammar.before "tapped " with))
+   in Grammar.choice . (: [fromHand, fromAnywhere]) . Grammar.embed make match $
         Grammar.choice
           [ always (Grammar.embed EntryRewrite.AsCopy (\r -> case r of EntryRewrite.AsCopy c -> Just c; _ -> Nothing) (Copying.entry quotation)),
             named . Grammar.before (Reference.self <> " enters ") $
               Grammar.choice
                 [ always (Grammar.exactly "tapped" tapped),
+                  always ordered,
                   always (Grammar.exactly "prepared" EntryRewrite.Prepared),
                   failing (Grammar.before "tapped" Condition.unless),
                   provided (Grammar.exactly "tapped" tapped),
@@ -1391,7 +1406,7 @@ ladenWith onto tallied =
       -- CR 106.1a.
       colorful = Count.perEachOf (Grammar.choice [Grammar.exactly "color of mana spent to cast it" (Quantity.ManaSpent ManaSpent.Colors), Grammar.exactly "mana spent to cast it" (Quantity.ManaSpent ManaSpent.Total)]) one
       amount = Grammar.choice [Grammar.exactly "the amount of mana spent to cast it" (Quantity.ManaSpent ManaSpent.Total), Count.amount]
-      equal = Grammar.partial (\(kind, n) -> Just (n, kind)) (\(n, kind) -> Just (kind, n)) (Grammar.before "a number of " (Grammar.both (Grammar.choice (fmap (\more -> Grammar.before more (Grammar.after Syntax.Cost.counterKind (" counters" <> onto <> " equal to "))) ["", "additional "])) amount))
+      equal = Grammar.partial (\(kind, n) -> Just (n, kind)) (\(n, kind) -> Just (kind, n)) (Grammar.before "a number of " (Grammar.both (Grammar.choice (fmap (\more -> Grammar.before more (Grammar.after CounterWord.counterKind (" counters" <> onto <> " equal to "))) ["", "additional "])) amount))
    in Grammar.embed
         (EntryRewrite.WithCounters . WithCounters.MkWithCounters)
         (\r -> case r of EntryRewrite.WithCounters c -> Just (WithCounters.counters c); _ -> Nothing)

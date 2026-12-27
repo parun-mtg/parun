@@ -45,31 +45,30 @@
                       {
                         "type": "PutCounters",
                         "value": {
+                          "also": [
+                            {
+                              "kind": {
+                                "type": "Keyword",
+                                "value": {
+                                  "type": "Trample"
+                                }
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              },
+                              "ref": {
+                                "type": "InSlot",
+                                "value": "manifested"
+                              }
+                            }
+                          ],
                           "kind": {
                             "type": "PlusOnePlusOne"
                           },
                           "quantity": {
                             "type": "Literal",
                             "value": 2
-                          },
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "manifested"
-                          }
-                        }
-                      },
-                      {
-                        "type": "PutCounters",
-                        "value": {
-                          "kind": {
-                            "type": "Keyword",
-                            "value": {
-                              "type": "Trample"
-                            }
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
                           },
                           "ref": {
                             "type": "InSlot",

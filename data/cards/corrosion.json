@@ -165,8 +165,8 @@
                           "from": {
                             "type": "EachMatching",
                             "value": {
-                              "type": "IsInZone",
-                              "value": "Battlefield"
+                              "type": "And",
+                              "value": []
                             }
                           },
                           "kind": {

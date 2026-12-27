@@ -80,15 +80,20 @@
           "affected": {
             "type": "Matching",
             "value": {
-              "type": "And",
-              "value": [
-                {
-                  "type": "IsSource"
-                },
-                {
-                  "type": "HasCountersOfAnyKind"
-                }
-              ]
+              "type": "IsSource"
+            }
+          },
+          "while": {
+            "type": "Compares",
+            "value": {
+              "comparison": "AtLeast",
+              "measured": {
+                "type": "ObjectCountersOfAnyKind"
+              },
+              "threshold": {
+                "type": "Literal",
+                "value": 1
+              }
             }
           }
         }

@@ -1,7 +1,7 @@
 {-# LANGUAGE Safe #-}
 
 -- Costs of activated abilities (CR 118, CR 602.1a), additional costs of spells
--- (CR 118.8) and the kinds of counter they and instructions name (CR 122.1).
+-- (CR 118.8).
 module Parun.Oracle.Syntax.Cost where
 
 import qualified Control.Monad as Monad
@@ -16,8 +16,8 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Filter as Oracle.Filter
-import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
+import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
@@ -40,7 +40,6 @@ import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CostRole as CostRole
 import qualified Parun.Types.CounterKind as CounterKind
-import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.CounterSpread as CounterSpread
 import qualified Parun.Types.CountersFromPermanents as CountersFromPermanents
 import qualified Parun.Types.CountersOnThis as CountersOnThis
@@ -79,36 +78,11 @@ type Grammar = Reference.Grammar
 
 type Component = CostComponent.CostComponent Keyword.Keyword
 
--- | The counters read so far, with every keyword counter (CR 122.1b).
-counterKinds :: [CounterKind.CounterKind Keyword.Keyword]
-counterKinds =
-  [ CounterKind.PlusOnePlusOne,
-    CounterKind.MinusOneMinusOne,
-    CounterKind.Time,
-    CounterKind.Fade,
-    CounterKind.Stun,
-    CounterKind.Shield,
-    CounterKind.Lore,
-    CounterKind.Loyalty,
-    CounterKind.Finality
-  ]
-    <> fmap (CounterKind.Named . CounterName.UnsafeMkCounterName . Text.pack) ["charge", "oil", "storage", "spore", "quest", "verse", "study", "page", "blood", "ki", "depletion", "plan", "divinity", "ice", "brick", "wish", "omen", "healing"]
-    <> fmap (CounterKind.Named . CounterName.UnsafeMkCounterName . Text.pack) ["coin", "component", "fuse", "luck"]
-    <> fmap CounterKind.Keyword [Keyword.Flying, Keyword.FirstStrike, Keyword.DoubleStrike, Keyword.Deathtouch, Keyword.Decayed, Keyword.Exalted, Keyword.Haste, Keyword.Hexproof Nothing, Keyword.Indestructible, Keyword.Lifelink, Keyword.Menace, Keyword.Reach, Keyword.Shadow, Keyword.Trample, Keyword.Vigilance]
-    <> resizing
-
--- | The word a kind of counter goes by.
-counterWord :: CounterKind.CounterKind Keyword.Keyword -> Text.Text
-counterWord = Text.toLower . Text.concat . take 1 . Cost.counterWord (Oracle.Keyword.printed Text.empty)
-
-counterKind :: Grammar (CounterKind.CounterKind Keyword.Keyword)
-counterKind = Grammar.spelled (fmap (\k -> (counterWord k, k)) counterKinds)
-
 -- | So many counters of one kind: "a +1/+1 counter", "X charge counters" (CR
 -- 122.1).
 tallied :: Grammar (Quantity.Quantity, CounterKind.CounterKind Keyword.Keyword)
 tallied =
-  let word = Grammar.after counterKind " counter"
+  let word = Grammar.after CounterWord.counterKind " counter"
       one =
         Grammar.MkGrammar
           { Grammar.opens = Grammar.starting ["a "],
@@ -118,26 +92,17 @@ tallied =
               pure ((Quantity.Literal 1, kind), after, end),
             Grammar.render = \s (n, kind) -> Monad.guard (n == Quantity.Literal 1) *> fmap (\(t, after) -> (Text.unwords [indefinite t, t], after)) (Grammar.render word s kind)
           }
-   in Grammar.choice [one, Grammar.both (Grammar.after Number.manifold " ") (Grammar.after counterKind " counters")]
+   in Grammar.choice [one, Grammar.both (Grammar.after Number.manifold " ") (Grammar.after CounterWord.counterKind " counters")]
 
 -- | "An additional +1/+1 counter", besides those it enters with anyway.
 further :: Grammar (Quantity.Quantity, CounterKind.CounterKind Keyword.Keyword)
 further =
-  let several = Grammar.after counterKind " counters"
+  let several = Grammar.after CounterWord.counterKind " counters"
    in Grammar.choice
-        [ Grammar.partial (\kind -> Just (Quantity.Literal 1, kind)) (\(n, kind) -> Monad.guard (n == Quantity.Literal 1) *> Just kind) (Grammar.before "an additional " (Grammar.after counterKind " counter")),
+        [ Grammar.partial (\kind -> Just (Quantity.Literal 1, kind)) (\(n, kind) -> Monad.guard (n == Quantity.Literal 1) *> Just kind) (Grammar.before "an additional " (Grammar.after CounterWord.counterKind " counter")),
           Grammar.both (Grammar.after Number.manifold " additional ") several,
           Scope.rarely (Grammar.before "an additional " (Grammar.both (Grammar.after Number.manifold " ") several))
         ]
-
--- | The +X/+Y counters (CR 122.1a) but the two with names of their own.
-resizing :: [CounterKind.CounterKind Keyword.Keyword]
-resizing = do
-  sign <- [1, -1]
-  p <- [0 .. 2]
-  t <- [0 .. 2]
-  Monad.guard (Foldable.notElem (p, t) [(0, 0), (1, 1)])
-  pure (CounterKind.powerToughness (sign * p) (sign * t))
 
 -- | A mana symbol in braces (CR 107.4).
 symbol :: Grammar.Grammar s ManaSymbol.ManaSymbol
@@ -304,7 +269,7 @@ removals cs s =
         CostComponent.RemoveCounters r
           | WhichCounters.OfKind kind <- CountersFromPermanents.kind r,
             variable r ->
-              let word = Text.unpack (counterWord kind) in Scope.tallying True (word <> " counter removed", word <> " counters removed") slot after
+              let word = Text.unpack (CounterWord.counterWord kind) in Scope.tallying True (word <> " counter removed", word <> " counters removed") slot after
         _ -> after
    in Foldable.foldr noted s cs
 
@@ -509,7 +474,7 @@ component =
         _ -> CostComponent.RemoveCountersFromThis CountersOnThis.MkCountersOnThis {CountersOnThis.kind = kind, CountersOnThis.count = n, CountersOnThis.holder = Nothing}
       counted_ named = quantified (Number.counted (named <> " counter") (named <> " counters"))
       removal kind =
-        let named = Text.unpack (counterWord kind)
+        let named = Text.unpack (CounterWord.counterWord kind)
          in Grammar.embed
               (removing kind)
               ( \c -> case c of
@@ -518,6 +483,14 @@ component =
                   _ -> Nothing
               )
               (Grammar.before "Remove " (Grammar.choice [Grammar.after (counted_ named) (" from " <> Reference.self), Grammar.admitting (\s _ -> Scope.antecedent s == [Target.selfSlot]) (Grammar.after (counted_ named) " from it")]))
+      -- "Remove a counter from ~", of whatever kind.
+      unkinded :: Grammar Component
+      unkinded =
+        Grammar.partial
+          (Just . shedding)
+          (\c -> case c of CostComponent.RemoveCounters r | ObjectCount.Exactly n <- CountersFromPermanents.count r, shedding n == c -> Just n; _ -> Nothing)
+          (Grammar.before "Remove " (Grammar.after (quantified (Number.counted "counter" "counters")) (" from " <> Reference.self)))
+      shedding n = CostComponent.RemoveCounters CountersFromPermanents.MkCountersFromPermanents {CountersFromPermanents.count = ObjectCount.Exactly n, CountersFromPermanents.kind = WhichCounters.OfAnyKind, CountersFromPermanents.whichPermanent = Filter.IsSource, CountersFromPermanents.spread = CounterSpread.FromOne, CountersFromPermanents.partner = Nothing}
       -- "Remove any number of storage counters from ~", "remove all +1/+1 counters
       -- from ~".
       emptying (kind, (held, spread)) = CostComponent.RemoveCounters CountersFromPermanents.MkCountersFromPermanents {CountersFromPermanents.count = held, CountersFromPermanents.kind = WhichCounters.OfKind kind, CountersFromPermanents.whichPermanent = Filter.IsSource, CountersFromPermanents.spread = spread, CountersFromPermanents.partner = Nothing}
@@ -539,7 +512,7 @@ component =
             Grammar.exactly "Put a card from your hand on top of your library" topping,
             Grammar.exactly "{Q}" CostComponent.UntapThis,
             Grammar.exactly ("Sacrifice " <> Reference.self) CostComponent.SacrificeThis,
-            Grammar.embed emptying emptied (Grammar.before "Remove " (Grammar.partial (\(n, kind) -> Just (kind, n)) (\(kind, n) -> Just (n, kind)) (Grammar.both many_ (Grammar.after counterKind (" counters from " <> Reference.self))))),
+            Grammar.embed emptying emptied (Grammar.before "Remove " (Grammar.partial (\(n, kind) -> Just (kind, n)) (\(kind, n) -> Just (n, kind)) (Grammar.both many_ (Grammar.after CounterWord.counterKind (" counters from " <> Reference.self))))),
             Grammar.before "Sacrifice " (Grammar.embed granted (\c -> case c of CostComponent.Sacrifice s | Filter.IsBound slot <- Sacrifice.whichPermanents s -> Just slot; _ -> Nothing) Reference.granting),
             Grammar.before "Unattach " (Grammar.embed (CostComponent.Unattach . Filter.IsBound) (\c -> case c of CostComponent.Unattach (Filter.IsBound slot) -> Just slot; _ -> Nothing) Reference.granting),
             Grammar.embed CostComponent.PayLife (\c -> case c of CostComponent.PayLife a -> Just a; _ -> Nothing) (Grammar.before "Pay " (Grammar.after amount " life")),
@@ -581,7 +554,8 @@ component =
             Grammar.exactly "Exile the top card of your library" (milling Zone.Exile 1),
             Grammar.embed (milling Zone.Exile) milled (Grammar.before "Exile the top " (Grammar.after (Grammar.partial known (Just . CostAmount.Fixed) several) " cards of your library"))
           ]
-            <> fmap removal counterKinds
+            <> [unkinded]
+            <> fmap removal CounterWord.counterKinds
         )
 
 -- | One object of a description, or of either of two: "another creature or an
