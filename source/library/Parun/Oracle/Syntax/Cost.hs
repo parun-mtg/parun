@@ -119,6 +119,16 @@ tallied =
           }
    in Grammar.choice [one, Grammar.both (Grammar.after Number.manifold " ") (Grammar.after counterKind " counters")]
 
+-- | "An additional +1/+1 counter", besides those it enters with anyway.
+further :: Grammar (Quantity.Quantity, CounterKind.CounterKind Keyword.Keyword)
+further =
+  let several = Grammar.after counterKind " counters"
+   in Grammar.choice
+        [ Grammar.partial (\kind -> Just (Quantity.Literal 1, kind)) (\(n, kind) -> Monad.guard (n == Quantity.Literal 1) *> Just kind) (Grammar.before "an additional " (Grammar.after counterKind " counter")),
+          Grammar.both (Grammar.after Number.manifold " additional ") several,
+          Scope.rarely (Grammar.before "an additional " (Grammar.both (Grammar.after Number.manifold " ") several))
+        ]
+
 -- | The +X/+Y counters (CR 122.1a) but the two with names of their own.
 resizing :: [CounterKind.CounterKind Keyword.Keyword]
 resizing = do

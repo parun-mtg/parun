@@ -73,6 +73,7 @@ import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterKind as CounterKind
@@ -89,12 +90,15 @@ import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryR as EntryR
+import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
@@ -127,6 +131,7 @@ import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.Scope as Scope.Type
@@ -135,12 +140,14 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.WhichTurn as WhichTurn
+import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> [(FilePath, Either Text.Text Card.Card)] -> n ()
@@ -2364,6 +2371,57 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "it gains" (Foldable.length (Ability.parse Scope.empty {Scope.permanent = True, Scope.antecedent = [Target.selfSlot]} (Text.pack "{t}: whenever a creature you control attacks this turn, put a +1/+1 counter on it. it gains trample until end of turn."))) 0
     -- Damage of any kind, by one named before and by no description of others.
     Spec.assertEqWith s "a description" (Foldable.length (armed "Whenever a creature deals damage this turn, you gain 1 life.")) 0
+
+  Spec.it s "reads how other permanents enter" $ do
+    Foldable.for_
+      [ "Creatures your opponents control enter tapped.",
+        "Permanents enter tapped.",
+        "Lands you control enter untapped.",
+        "Each other creature you control enters with an additional +1/+1 counter on it.",
+        "Spacecraft you control enter with two additional charge counters on them.",
+        "Each other creature you control enters with X additional +1/+1 counters on it, where X is the number of creature cards in your graveyard.",
+        "Each other creature you control enters with a number of additional +1/+1 counters on it equal to ~'s toughness.",
+        "Creatures you control enter as a copy of ~.",
+        "As long as ~ is in your graveyard, each Human creature you control enters with an additional +1/+1 counter on it.",
+        "Permanents enter tapped this turn.",
+        "Until your next turn, creatures your opponents control enter tapped.",
+        "~ enters tapped with two charge counters on it.",
+        "~ enters with your choice of a flying counter or a first strike counter on it.",
+        "If at least three red mana was spent to cast ~, ~ enters with a +1/+1 counter on it.",
+        "~ enters with two -1/-1 counters on it unless you've cast another red spell this turn.",
+        "~ enters with two +1/+1 counters on it for each color of mana spent to cast it.",
+        "If ~ was kicked, it enters with a +1/+1 counter on it and with \"Pay 3 life: Draw a card.\""
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
+    let changes text = do
+          a <- Ability.parse Scope.empty {Scope.permanent = True} (Text.toLower (Text.pack text))
+          r <- case a of Ability.Entering x -> [x]; Ability.Replacing xs -> xs; _ -> []
+          ReplacementEffect.EntryR e <- [PrintedReplacement.effect r]
+          pure (EntryR.matching e, EntryR.rewrite e)
+        tapped = EntryRewrite.EntersTapState TapState.Tapped
+        counted = EntryRewrite.WithCounters . WithCounters.one CounterKind.PlusOnePlusOne
+    -- Of the others, and not of the source.
+    Spec.assertEqWith s "whose" (changes "Creatures you control enter tapped.") [(Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)], tapped)]
+    -- One sentence, two effects (CR 614.1c, CR 614.1d).
+    Spec.assertEqWith s "both" (changes "~ enters tapped with two +1/+1 counters on it.") [(Filter.IsSource, tapped), (Filter.IsSource, counted (Quantity.Literal 2))]
+    -- CR 113.6b.
+    Spec.assertEqWith s "from where" (do Ability.Entering r <- Ability.parse Scope.empty {Scope.permanent = True} (Text.pack "as long as ~ is in your graveyard, creatures you control enter tapped."); pure (PrintedReplacement.functionsFrom r)) [Set.singleton Zone.Graveyard]
+    -- CR 611.2a.
+    let spans text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.pack text)
+          c <- Foldable.concatMap (Foldable.toList . Mode.clauses) (Modal.modes m)
+          Effect.Replace r <- Foldable.toList (Clause.effects c)
+          pure (Replace.duration r)
+    Spec.assertEqWith s "for how long they enter so" (Foldable.concatMap spans ["creatures enter tapped this turn.", "until your next turn, creatures enter tapped."]) [Duration.UntilEndOfTurn, Duration.UntilNextTurnOf (PlayerRef.Relative PlayerRelation.You)]
+    -- The engine reads a bare power off what is entering (CR 614.12), so the
+    -- source's own is a sum over the source.
+    Spec.assertEqWith
+      s
+      "the source's power"
+      (fmap snd (changes "Creatures you control enter with X additional +1/+1 counters on them, where X is ~'s power."))
+      [counted (Quantity.Count (Count.members Zone.Battlefield Count.anyone Filter.IsSource) {Count.Type.aggregation = Aggregation.Total (Quantity.Measure Measure.Power)})]
+    -- Even where the source was "it" before.
+    Spec.assertEqWith s "its power" (Foldable.length (Ability.parse Scope.empty {Scope.permanent = True, Scope.antecedent = [Target.selfSlot]} (Text.pack "creatures you control enter with x additional +1/+1 counters on them, where x is its power."))) 0
 
   Spec.it s "reads what a player did this turn" $ do
     Foldable.for_
