@@ -20,6 +20,7 @@ import qualified Parun.Oracle.Syntax.Control as Control
 import qualified Parun.Oracle.Syntax.Copying as Copying
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
+import qualified Parun.Oracle.Syntax.Doing as Doing
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Hand as Hand
 import qualified Parun.Oracle.Syntax.Library as Library
@@ -303,7 +304,7 @@ tallied person who =
 -- cards, then discard two cards".
 performed :: Grammar [Modification.Modification Ability] -> Mood.Person -> PlayerRef.PlayerRef -> Grammar [Effect]
 performed quotation person who =
-  let g = tallied person who
+  let g = Doing.kept (tallied person who)
       -- One "create" is one instruction, however many kinds it lists (CR 608.2f),
       -- its kinds entering alike.
       make ((tapped, attacking), (n, c) :| more) = Effect.Create (Minting.creating who EntryRiders.defaultValue {EntryRiders.tapped = tapped, EntryRiders.attacking = attacking} n c) {Create.also = fmap (uncurry CreatePart.MkCreatePart) more}

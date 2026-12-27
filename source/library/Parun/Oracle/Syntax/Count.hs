@@ -5,6 +5,7 @@
 module Parun.Oracle.Syntax.Count where
 
 import qualified Control.Monad as Monad
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -124,6 +125,7 @@ objects number =
               }
    in Grammar.choice
         [ permanents,
+          wrought number,
           -- "Creatures on the battlefield with flying".
           Scope.rarely (Grammar.embed (standing . uncurry (<>)) (Just . List.partition (not . Noun.isQualifier) . Noun.conjuncts . Count.filter) (Grammar.both (Grammar.after phrase " on the battlefield") (Noun.qualifiers Noun.Permanent number))),
           Grammar.embed (\(f, (zone, whose)) -> members zone whose f) (\c -> case Count.scope c of Scope.Type.InZone z -> Just (Count.filter c, (InZone.zone z, InZone.player z)); _ -> Nothing) (Grammar.both (Noun.filtered (Grammar.choice (Noun.phrase Noun.Card number : (Monad.guard (number == Oracle.Filter.Singular) *> [Noun.together Noun.Card])))) pile)
@@ -231,6 +233,45 @@ thisWay worded =
         { Grammar.opens = Grammar.anything,
           Grammar.parse = \s t -> fmap heeded (Grammar.parse (named s) s t),
           Grammar.render = \s q -> fmap (fmap (Scope.heeding q)) (Grammar.render (named s) s q)
+        }
+
+-- | Those of what an instruction did that a description takes in, which need not
+-- say again what the instruction said they all were.
+done :: Scope.Deed -> Noun.Conjunct -> Count
+done d f = Count.MkCount {Count.scope = Scope.Type.OverBound (Scope.reading d) (Scope.done d), Count.filter = Noun.conjunction (Noun.conjuncts f List.\\ Scope.already d), Count.aggregation = Aggregation.Members}
+
+-- | The descriptions a count of what an instruction did may be of.
+undone :: Scope.Deed -> Count -> [Noun.Conjunct]
+undone d n =
+  let fs = Noun.conjuncts (Count.filter n)
+      -- What it is by its type is the word for it: "nontoken creature".
+      kinds = filter (\f -> case f of Filter.HasCardType _ -> True; Filter.HasSubtype _ -> True; _ -> False) (Scope.already d)
+   in Monad.guard (done d (Count.filter n) == n) *> ListUtils.nubOrd [Noun.conjunction (fs <> kinds), Noun.conjunction fs]
+
+-- | "Nontoken creature destroyed this way", "land cards milled this way",
+-- "creatures you controlled that were destroyed this way".
+wrought :: Oracle.Filter.Number -> Grammar Count
+wrought number =
+  let were = case number of
+        Oracle.Filter.Singular -> " that was "
+        Oracle.Filter.Plural -> " that were "
+      yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+      theirs = Filter.HeldByRecipient Holder.Controller
+      past whose f = Noun.conjunction (Noun.conjuncts f <> [whose])
+      present whose f = Monad.guard (Foldable.elem whose (Noun.conjuncts f)) *> Just (Noun.conjunction (List.delete whose (Noun.conjuncts f)))
+      ways d = do
+        verb <- fmap Text.unpack (Scope.participles d)
+        let noun = Noun.filtered (Noun.phrase (if Scope.carded d then Noun.Card else Noun.Permanent) number)
+            unheld = Grammar.admitting (const (not . Foldable.any Noun.isHeld . Noun.conjuncts)) noun
+            held literal whose = Grammar.partial (Just . past whose) (present whose) (Grammar.after unheld (literal <> were <> verb <> " this way"))
+        [Grammar.after unheld (" " <> verb <> " this way"), held " you controlled" yours, held " they controlled" theirs]
+      of_ d g = Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = Grammar.parse (Grammar.partial (Just . done d) (const Nothing) g), Grammar.render = \s n -> foldMap (Grammar.render g s) (undone d n)}
+      named s = Grammar.choice (Foldable.concatMap (\d -> fmap (of_ d) (ways d)) (Scope.deeds s))
+      heeded n = Scope.heeding (Quantity.Count n)
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.anything,
+          Grammar.parse = \s t -> fmap (\(n, after, rest) -> (n, heeded n after, rest)) (Grammar.parse (named s) s t),
+          Grammar.render = \s n -> fmap (fmap (heeded n)) (Grammar.render (named s) s n)
         }
 
 -- | "Creature blocking it", "creature blocking it beyond the first" (CR 509.1g).

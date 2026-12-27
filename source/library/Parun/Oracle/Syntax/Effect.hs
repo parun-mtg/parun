@@ -27,6 +27,7 @@ import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Counters as Counters
 import qualified Parun.Oracle.Syntax.Dealing as Dealing
+import qualified Parun.Oracle.Syntax.Doing as Doing
 import qualified Parun.Oracle.Syntax.Doubling as Doubling
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Hand as Hand
@@ -171,7 +172,7 @@ commands :: Mood.Mood -> [Grammar [Effect]]
 commands mood =
   [ Grammar.only Doubling.doubling,
     Grammar.only Doubling.exchange,
-    Picking.picked (Picking.counting . Move.exiling $ Grammar.choice [Move.move, Return.move (if mood == Mood.Offered then Pile.Offered else Pile.Told)]),
+    Picking.picked (Doing.kept . Picking.counting . Move.exiling $ Grammar.choice [Move.move, Return.move (if mood == Mood.Offered then Pile.Offered else Pile.Told)]),
     Picking.picked (Picking.counting Status.status),
     Grammar.only Melding.exiling,
     Grammar.only Melding.melding,

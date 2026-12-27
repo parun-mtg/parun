@@ -17,6 +17,7 @@ import qualified Parun.Oracle.Syntax.Chance as Chance
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Dealing as Dealing
+import qualified Parun.Oracle.Syntax.Doing as Doing
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Hand as Hand
 import qualified Parun.Oracle.Syntax.Melding as Melding
@@ -61,6 +62,7 @@ asked :: Grammar Condition.Type.Condition
 asked =
   naming . Grammar.choice $
     [ Pile.condition,
+      Doing.happened,
       Voting.prevailing,
       Condition.ofNamed,
       Reference.sourceAlone Condition.resolving
@@ -86,6 +88,7 @@ asking place =
   let what =
         Grammar.choice
           [ Pile.condition,
+            Doing.happened,
             Hand.condition,
             Chance.outcome,
             Voting.prevailing,
@@ -137,7 +140,7 @@ replaced sentence =
 -- been done. A card put one way or the other is 'parting'.
 forked :: Natural.Natural -> Grammar [Effect] -> Grammar Branches
 forked place sentence =
-  let ask = naming (Grammar.choice [Pile.condition, Voting.prevailing, general place])
+  let ask = naming (Grammar.choice [Pile.condition, Doing.happened, Voting.prevailing, general place])
       first = Grammar.choice [Sentence.against (Grammar.before "if " (Grammar.after ask ", ")) (const sentence), Grammar.partial (\(b, c) -> Just (c, b)) (\(c, b) -> Just (b, c)) (Grammar.both sentence (Grammar.before " if " asked))]
    in Grammar.admitting (const (\(a, (c, _)) -> not (rehouses a && Maybe.isJust (Pile.opposite c)))) $ Grammar.partial (\((c, b), a) -> Just (a, (c, b))) (\(a, (c, b)) -> Just ((c, b), a)) (Sentence.undone first (Grammar.before ". otherwise, " sentence))
 
