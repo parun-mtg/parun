@@ -565,6 +565,8 @@ targetPlayer =
           ( Grammar.choice
               [ Grammar.exactly "target player" (TargetSlot.required Pool.Players Nothing),
                 Grammar.exactly "target opponent" (TargetSlot.required Pool.Players (Just opponent)),
+                Grammar.exactly "target player who lost life this turn" (TargetSlot.required Pool.Players (Just Filter.LostLifeThisTurn)),
+                Grammar.exactly "target player who attacked this turn" (TargetSlot.required Pool.Players (Just Past.attacked)),
                 Grammar.exactly "up to one target player" (upToOne Nothing),
                 Grammar.exactly "up to one target opponent" (upToOne (Just opponent))
               ]

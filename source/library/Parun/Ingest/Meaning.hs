@@ -499,6 +499,11 @@ settled ps =
         (Just "EachInSlot", Just v) | v == Value.string "you" -> tagged "InSlot" v
         (Just "EachMatching", Just v) | v == source -> tagged "InSlot" (Value.string "self")
         (Just "Matching", Just v) | v == source -> tag "Self"
+        -- The spells someone cast this turn, by either name (CR 601.2a).
+        (Just "SpellsCast", Just v)
+          | Just [("player", who)] <- fields v,
+            Just theirs <- caster who ->
+              tagged "Count" (object [("aggregation", tag "Members"), ("filter", theirs), ("scope", tagged "InHistory" (tagged "SpellCast" (Value.string "ThisTurn")))])
         -- The total over the one object a slot holds is that object's.
         (Just "Count", Just v)
           | Just fs <- fields v,
@@ -540,6 +545,18 @@ settled ps =
         -- Only its controller sacrifices a permanent (CR 701.21a).
         (Just "Sacrifice", Just v) | Just fs <- fields v -> tagged "Sacrifice" (object (fmap (fmap unheld) fs))
         _ -> object (if Foldable.elem "type" (fmap fst ps) then ps else fmap (joined . fmap worked) kept)
+
+-- | Whose a spell that player cast was.
+caster :: Value.Value -> Maybe Value.Value
+caster who =
+  let held relation = tagged "HeldBy" (object [("holder", Value.string "Controller"), ("relation", relation)])
+   in case (tagOf who, fields who >>= lookup "value") of
+        (Just "Candidate", _) -> Just (tagged "HeldByRecipient" (Value.string "Controller"))
+        (Just "InSlot", Just slot)
+          | slot == Value.string "you" -> Just (held (Value.string "You"))
+          | otherwise -> Just (tagged "HeldByBound" (object [("holder", Value.string "Controller"), ("slot", slot)]))
+        (Just "Relative", Just relation) -> Just (held relation)
+        _ -> Nothing
 
 -- | Whether a number is of things counted, so never below zero: the total or the
 -- greatest of a power may be (CR 107.1b), and so may an amount bound earlier.

@@ -70,14 +70,14 @@
                     "type": "InHistory",
                     "value": {
                       "type": "SpellCast",
-                      "value": "ThisTurn"
+                      "value": "OtherThanEvaluated"
                     }
                   }
                 }
               },
               "threshold": {
                 "type": "Literal",
-                "value": 2
+                "value": 1
               }
             }
           },

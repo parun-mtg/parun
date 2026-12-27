@@ -18,6 +18,7 @@ import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Record as Record
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
@@ -40,8 +41,6 @@ import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
-import qualified Parun.Types.LifeDirection as LifeDirection
-import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.MovedBetween as MovedBetween
@@ -57,7 +56,6 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.Times as Times
 import qualified Parun.Types.TimesHappened as TimesHappened
-import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
@@ -213,7 +211,7 @@ counting number =
             (Grammar.after (dead number) literal)
    in Grammar.choice
         [ counted (objects number),
-          aggregated Aggregation.Distinct (\a -> case a of Aggregation.Distinct d -> Just d; _ -> Nothing) (Grammar.both (Grammar.after kinds " among ") (objects Oracle.Filter.Plural)),
+          aggregated Aggregation.Distinct (\a -> case a of Aggregation.Distinct d -> Just d; _ -> Nothing) (Grammar.both (Grammar.after kinds " among ") (Grammar.choice [objects Oracle.Filter.Plural, Record.spells Oracle.Filter.Plural])),
           -- CR 201.2b.
           aggregated (const Aggregation.DistinctNames) (\a -> Monad.guard (a == Aggregation.DistinctNames)) (Grammar.both (Grammar.word "differently named ") (objects number)),
           -- CR 700.4.
@@ -221,8 +219,9 @@ counting number =
           past [mine Holder.Controller] dying " that died under your control this turn",
           past [mine Holder.Owner] dying " put into your graveyard from the battlefield this turn",
           past [] dying (plural " that was" " that were" <> " put into " <> plural "a graveyard" "graveyards" <> " from the battlefield this turn"),
-          past [mine Holder.Controller] (inHistory (EventShape.MovedFrom Zone.Battlefield)) " that left the battlefield under your control this turn",
-          past [mine Holder.Controller] (inHistory (EventShape.CardArrivedIn CardArrivedIn.MkCardArrivedIn {CardArrivedIn.to = Zone.Battlefield, CardArrivedIn.excluding = Set.empty, CardArrivedIn.turn = WhichTurn.ThisTurn})) " that entered the battlefield under your control this turn",
+          past [mine Holder.Controller] (Record.inHistory (EventShape.MovedFrom Zone.Battlefield)) " that left the battlefield under your control this turn",
+          Record.number number,
+          past [mine Holder.Controller] (Record.inHistory (EventShape.CardArrivedIn CardArrivedIn.MkCardArrivedIn {CardArrivedIn.to = Zone.Battlefield, CardArrivedIn.excluding = Set.empty, CardArrivedIn.turn = WhichTurn.ThisTurn})) " that entered the battlefield under your control this turn",
           -- CR 700.8a.
           -- CR 102.2.
           Grammar.exactly (plural "opponent" "opponents" <> " you have") opponents,
@@ -234,8 +233,7 @@ counting number =
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) manaFrom,
           kicked (plural "time " "times "),
           counted (shown number),
-          Grammar.exactly (plural "creature" "creatures" <> " in your party") (Quantity.PartySize Reference.you),
-          Grammar.exactly (plural "card" "cards" <> " you've drawn this turn") (Quantity.Tallied (TurnTally.CardsDrawn WhichTurn.ThisTurn) Reference.you)
+          Grammar.exactly (plural "creature" "creatures" <> " in your party") (Quantity.PartySize Reference.you)
         ]
 
 -- | "Card discarded this way", of what an instruction or a cost before did, in
@@ -362,11 +360,7 @@ voted noun =
 
 -- | The permanents of a description that died this turn (CR 700.4, CR 608.2i).
 dying :: Noun.Conjunct -> Count
-dying = inHistory (EventShape.MovedBetween (MovedBetween.MkMovedBetween Zone.Battlefield Zone.Graveyard))
-
--- | The objects of a description this turn's record has so moved (CR 608.2i).
-inHistory :: EventShape.EventShape Keyword.Keyword -> Noun.Conjunct -> Count
-inHistory shape f = Count.MkCount {Count.scope = Scope.Type.InHistory shape, Count.filter = f, Count.aggregation = Aggregation.Members}
+dying = Record.inHistory (EventShape.MovedBetween (MovedBetween.MkMovedBetween Zone.Battlefield Zone.Graveyard))
 
 -- | What a description of the dead says, but for whose they were, which is said
 -- in the past tense: "creature you controlled".
@@ -414,7 +408,7 @@ halved g =
 -- | A number read straight off the game.
 term :: Grammar Quantity.Quantity
 term =
-  let many = objects Oracle.Filter.Plural
+  let many = Grammar.choice [objects Oracle.Filter.Plural, Record.spells Oracle.Filter.Plural]
       measure =
         Grammar.embed
           Quantity.Measure
@@ -436,7 +430,7 @@ term =
           Grammar.exactly "your life total" (Quantity.LifeTotal Reference.you),
           -- CR 702.140d.
           Grammar.exactly ("the number of times " <> Reference.self <> " has mutated") (Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Mutated WhichTurn.ThisGame)),
-          Grammar.exactly "the amount of life you gained this turn" (Quantity.LifeChanged (LifeTally.MkLifeTally Reference.you LifeDirection.Gained WhichTurn.ThisTurn)),
+          Record.amount,
           Grammar.before "your devotion to " devoted,
           Chance.result
         ]
