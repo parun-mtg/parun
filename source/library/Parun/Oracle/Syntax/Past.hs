@@ -37,7 +37,7 @@ type Conjunct = Filter.Filter Keyword.Keyword
 
 type Grammar = Grammar.Grammar Scope.Scope
 
--- | What several of these say of one object is each its own.
+-- | Whether a conjunct says something of the turn's record that has words here.
 isPast :: Conjunct -> Bool
 isPast f = case f of
   Filter.Not g -> isPast g

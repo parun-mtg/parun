@@ -32,7 +32,6 @@ import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Devotion as Devotion
 import qualified Parun.Types.DevotionColors as DevotionColors
 import qualified Parun.Types.DistinctOf as DistinctOf
-import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Happening as Happening
@@ -213,7 +212,7 @@ counting number =
             (\c -> let fs = Noun.conjuncts (Count.filter c); rest = filter (\f -> Foldable.notElem f final) fs in Monad.guard (Foldable.all (\f -> Foldable.elem f fs) final && make (Count.filter c) == c) *> Just (Noun.conjunction rest))
             (Grammar.after (dead number) literal)
    in Grammar.choice
-        [ counted (Grammar.admitting (const (Foldable.all (not . brought) . Noun.conjuncts . Count.filter)) (objects number)),
+        [ counted (objects number),
           aggregated Aggregation.Distinct (\a -> case a of Aggregation.Distinct d -> Just d; _ -> Nothing) (Grammar.both (Grammar.after kinds " among ") (objects Oracle.Filter.Plural)),
           -- CR 201.2b.
           aggregated (const Aggregation.DistinctNames) (\a -> Monad.guard (a == Aggregation.DistinctNames)) (Grammar.both (Grammar.word "differently named ") (objects number)),
@@ -364,13 +363,6 @@ voted noun =
 -- | The permanents of a description that died this turn (CR 700.4, CR 608.2i).
 dying :: Noun.Conjunct -> Count
 dying = inHistory (EventShape.MovedBetween (MovedBetween.MkMovedBetween Zone.Battlefield Zone.Graveyard))
-
--- | Whether a conjunct says what entered under whose control, which a number
--- asks of the turn's record and not of what is there still.
-brought :: Noun.Conjunct -> Bool
-brought f = case f of
-  Filter.EnteredThisTurn zone -> Maybe.isJust (EnteredZone.under zone)
-  _ -> False
 
 -- | The objects of a description this turn's record has so moved (CR 608.2i).
 inHistory :: EventShape.EventShape Keyword.Keyword -> Noun.Conjunct -> Count
