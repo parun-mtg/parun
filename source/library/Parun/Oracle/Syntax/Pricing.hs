@@ -338,46 +338,57 @@ plainly s = MkPriced {subject = s, matching = Filter.And [], payer = PlayerRelat
 -- cast that target ~".
 spells :: Grammar Priced
 spells =
-  let phrase = Noun.phrase Noun.Spell Oracle.Filter.Plural
-      casters = Grammar.choice [Grammar.exactly " you cast" PlayerRelation.You, Grammar.exactly " your opponents cast" PlayerRelation.Opponent]
+  let casters = Grammar.choice [Grammar.exactly " you cast" PlayerRelation.You, Grammar.exactly " your opponents cast" PlayerRelation.Opponent]
       whoever = Grammar.choice [casters, Grammar.exactly "" PlayerRelation.AnyPlayer]
-      -- What a spell is besides its name follows who casts it.
-      late f = Foldable.elem f (Foldable.concat origins) || (Noun.isQualifier f && Maybe.isNothing (Noun.rank f))
-      after g =
-        Grammar.partial
-          (\((fs, who), qs) -> Monad.guard (not (Foldable.null qs)) *> Just (Noun.conjunction (fs <> qs), who))
-          (\(f, who) -> let (qs, fs) = List.partition late (Noun.conjuncts f) in Monad.guard (not (Foldable.null qs)) *> Just ((fs, who), qs))
-          (Grammar.both (Grammar.both phrase casters) g)
       described =
         Grammar.choice
-          [ after (Noun.qualifiers Noun.Spell Oracle.Filter.Plural),
-            Grammar.both (Noun.filtered phrase) whoever,
-            Grammar.both several whoever,
-            after origin
+          [ narrowed Oracle.Filter.Plural casters,
+            Grammar.both (Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Plural)) whoever,
+            Grammar.both (several Noun.Spell) whoever
           ]
       make ((f, who), ts) = (plainly CostSubject.Spells) {matching = f, payer = who, targets = ts}
       match p = Just ((matching p, payer p), targets p)
    in Grammar.embed make match (Grammar.both described targeting)
 
+-- | A spell of a description, and who casts it: "Sliver spell you cast", "spells
+-- you cast from your hand with mana value 7 or greater".
+casting :: Oracle.Filter.Number -> Grammar a -> Grammar (Noun.Conjunct, a)
+casting number who = Grammar.choice [narrowed number who, Grammar.both (Noun.filtered (Noun.phrase Noun.Spell number)) who]
+
+-- | 'casting', of what a spell is besides its name, which follows who casts it.
+narrowed :: Oracle.Filter.Number -> Grammar a -> Grammar (Noun.Conjunct, a)
+narrowed number who =
+  let late f = Foldable.elem f (Foldable.concat origins) || (Noun.isQualifier f && Maybe.isNothing (Noun.rank f))
+      qualified = Noun.qualifiers Noun.Spell number
+      placed =
+        Grammar.partial
+          (Just . uncurry (<>))
+          (\qs -> let (from, others) = List.partition (\f -> Foldable.elem f (Foldable.concat origins)) qs in Monad.guard (not (Foldable.null from)) *> Just (from, others))
+          (Grammar.both origin qualified)
+   in Grammar.partial
+        (\((fs, by), qs) -> Monad.guard (not (Foldable.null qs)) *> Just (Noun.conjunction (fs <> qs), by))
+        (\(f, by) -> let (qs, fs) = List.partition late (Noun.conjuncts f) in Monad.guard (not (Foldable.null qs)) *> Just ((fs, by), qs))
+        (Grammar.both (Grammar.both (Noun.phrase Noun.Spell number) who) (Grammar.choice [qualified, placed]))
+
 -- | "Kithkin spells and Soldier spells", "red creature spells and green creature
 -- spells": either description will do.
-several :: Grammar Noun.Conjunct
-several =
+several :: Noun.Kind -> Grammar Noun.Conjunct
+several kind =
   let make fs = Monad.guard (Foldable.length fs > 1) *> Just (Filter.Or fs)
       -- What they share is said of each.
       match f = case List.partition Oracle.Filter.isDisjunction (Noun.conjuncts f) of
         ([Filter.Or fs], shared) | Foldable.length fs > 1 -> Just (fmap (\g -> Noun.conjunction (shared <> Noun.conjuncts g)) fs)
         _ -> Nothing
-   in Grammar.partial make match (Grammar.listed "and" (Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Plural)))
+   in Grammar.partial make match (Grammar.listed "and" (Noun.filtered (Noun.phrase kind Oracle.Filter.Plural)))
 
 -- | Where a spell was cast from (CR 601.2a).
 origin :: Grammar [Noun.Conjunct]
-origin = Grammar.choice (zipWith Grammar.exactly [" from your graveyard", " from exile", " from anywhere other than your hand"] origins)
+origin = Grammar.choice (zipWith Grammar.exactly [" from your graveyard", " from your hand", " from exile", " from anywhere other than your hand"] origins)
 
 origins :: [[Noun.Conjunct]]
 origins =
   let yours zone = [Filter.WasCastFrom (Just zone), Filter.HeldBy Holder.CastFromPile (ControllerRelation.Related PlayerRelation.You)]
-   in [yours Zone.Graveyard, [Filter.WasCastFrom (Just Zone.Exile)], [Filter.Not (Filter.And (yours Zone.Hand))]]
+   in [yours Zone.Graveyard, yours Zone.Hand, [Filter.WasCastFrom (Just Zone.Exile)], [Filter.Not (Filter.And (yours Zone.Hand))]]
 
 -- | "The first creature spell you cast each turn".
 ordinalSpell :: Grammar Priced

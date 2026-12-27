@@ -312,7 +312,7 @@ penalties p =
 -- | Spells as a rule about them names them: "creature spells", "Spider spells
 -- and noncreature spells", "spells".
 spells :: Grammar Noun.Conjunct
-spells = Grammar.choice [Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Plural), Pricing.several]
+spells = Grammar.choice [Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Plural), Pricing.several Noun.Spell]
 
 -- | Cards a player may cast from the zone, or play.
 opened :: InZone.InZone -> Noun.Conjunct -> CastFromZone.CastFromZone

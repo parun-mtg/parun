@@ -244,7 +244,7 @@ adjectiveWords =
       ]
         <> fmap (\s -> (Oracle.Filter.supertype s, Filter.HasSupertype s)) [minBound .. maxBound]
         <> fmap (\s -> (non (Oracle.Filter.supertype s), Filter.Not (Filter.HasSupertype s))) [minBound .. maxBound]
-        <> [(Text.pack "nontoken", Filter.Not Filter.IsToken), (Text.pack "noncommander", Filter.Not Filter.IsCommander)]
+        <> [(Text.pack "nontoken", Filter.Not Filter.IsToken), (Text.pack "noncommander", Filter.Not Filter.IsCommander), (Text.pack "non-outlaw", Filter.Not Oracle.Filter.outlawFilter)]
         <> fmap (\c -> (Oracle.Filter.color c, Filter.HasColor c)) [minBound .. maxBound]
         -- CR 105.2.
         <> [(Text.pack "colorless", colorCount Comparison.Exactly 0), (Text.pack "multicolored", colorCount Comparison.AtLeast 2)]
@@ -312,7 +312,7 @@ nounsSpelled number =
    in Grammar.spelled
         ( fmap (\t -> (Oracle.Filter.cardType number t, Filter.HasCardType t)) [minBound .. maxBound]
             <> fmap (\s -> (inflected (Subtype.subtypeWord s), Filter.HasSubtype s)) [minBound .. maxBound]
-            <> [(inflected (Text.pack "token"), Filter.IsToken), (inflected (Text.pack "commander"), Filter.IsCommander)]
+            <> [(inflected (Text.pack "token"), Filter.IsToken), (inflected (Text.pack "commander"), Filter.IsCommander), (inflected (Text.pack "outlaw"), Oracle.Filter.outlawFilter)]
         )
 
 -- | A noun that is a subtype.
@@ -485,6 +485,8 @@ qualifiers kind number =
           Grammar.exactly (case number of Oracle.Filter.Singular -> " that's not historic"; Oracle.Filter.Plural -> " that aren't historic") (Filter.Not Oracle.Filter.historicFilter),
           Grammar.before (case number of Oracle.Filter.Singular -> " that's "; Oracle.Filter.Plural -> " that are ") colored,
           Grammar.before (case number of Oracle.Filter.Singular -> " that's "; Oracle.Filter.Plural -> " that are ") (eitherOf number),
+          -- CR 105.2.
+          Grammar.before (case number of Oracle.Filter.Singular -> " that's exactly "; Oracle.Filter.Plural -> " that are exactly ") (Grammar.partial (Just . colorCount Comparison.Exactly) (\f -> case f of Filter.Measures (Measures.MkMeasures Measure.ColorCount Comparison.Exactly (Operand.Literal n)) | n > 1 -> Just n; _ -> Nothing) (Grammar.after Number.several " colors")),
           -- A spell's place among the turn's casts.
           Grammar.before " that's the " (Grammar.after (Grammar.embed (Filter.Measures . Measures.MkMeasures Measure.CastOrdinal Comparison.Exactly . Operand.Literal) (\f -> case f of Filter.Measures (Measures.MkMeasures _ _ (Operand.Literal n)) -> Just n; _ -> Nothing) (Grammar.spelled (Foldable.concatMap (\n -> fmap (\w -> (w, n)) (Prose.ordinal n)) [1 .. 10]))) " spell cast this turn")
         ]
