@@ -70,6 +70,12 @@ stop at clocks = case running clocks of
 setAside :: PlayerId.PlayerId -> Clocks -> Clocks
 setAside seat clocks = clocks {left = Map.delete seat (left clocks), aside = Map.restrictKeys (left clocks) (Set.singleton seat) <> aside clocks}
 
+-- | The seat timed again as someone new plays it, in a game that gives each
+-- person so many minutes, if timed: the time set aside for it, else all of
+-- those.
+takeUp :: Maybe Natural.Type.Natural -> PlayerId.PlayerId -> Clocks -> Clocks
+takeUp minutes seat clocks = clocks {left = Foldable.fold [left clocks, Map.restrictKeys (aside clocks) (Set.singleton seat), left (starting minutes (Set.singleton seat))], aside = Map.delete seat (aside clocks)}
+
 -- | A seat's exchange, `ask`, on its clock where it has one: started as the
 -- seat is asked, read and changed through `clocks` and `change`, at the
 -- times `now` tells, stopped once it answers; `within` gives up waiting at

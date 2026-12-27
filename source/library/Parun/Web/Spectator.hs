@@ -108,9 +108,9 @@ moved seat shown depth' clocks' state =
 shownFrom :: Viewpoint.Viewpoint -> Ending.Seen -> Spectator -> Spectator
 shownFrom level' seen' state = state {level = level', seen = seen'}
 
--- | This change of who plays a seat logged.
+-- | This change of who plays a seat logged, the seats called as until then.
 noted :: Change.Change -> Spectator -> Spectator
-noted change state = state {seen = Ending.note change Nothing (seen state)}
+noted change state = state {seen = Ending.note (names state) change Nothing (seen state)}
 
 -- | The table with the seat chosen at its foot (Board.turned).
 table :: Spectator -> Maybe PlayerView.PlayerView

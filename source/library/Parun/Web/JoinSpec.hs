@@ -113,6 +113,14 @@ spec s =
               "Ready on"
               (fmap (Text.isInfixOf (Text.pack "disabled") . Html.toText) (filter (\b -> Html.content b == Text.pack "Ready") (Html.elements (Text.pack "button") (Join.view back))))
               [False]
+          Spec.it s "says to one who joins a game under way that they play it from where it stands, bringing no deck, and names their seat as the host does where they give no name" $ do
+            let under = Join.new Route.MkUnderWay
+                noah = (place "Player 2" Nothing False) {Link.yours = True, Link.who = Just (Text.pack "Noah")}
+                joined = under {Join.connected = True, Join.places = [place "Player 1" Nothing False, noah]}
+                says shown = Text.isInfixOf (Text.pack shown) . Html.toText . Join.view
+            Spec.assertEqWith s "the reply code, at once" (Join.canReply under, says "you play from where it stands, with the deck your seat has." under) (True, True)
+            Spec.assertEqWith s "once connected, no Ready" (says "You play from your seat's next question." joined, says ">Ready<" joined) (True, False)
+            Spec.assertEqWith s "the name the seat has, then theirs" (fmap (fmap (fmap Name.text) . Join.seatNames) [joined, joined {Join.yourName = Name.listed (Text.pack "Zoe")}]) (fmap (fmap (fmap Text.pack)) [[Nothing, Just "Noah"], [Nothing, Just "Zoe"]])
           Spec.it s "names each seat as the game will, marking a bot's" $ do
             let shown = Html.toText (Join.view (Join.new Route.MkGathering) {Join.connected = True, Join.places = [place "Player 1" (Just True) False, place "You" (Just False) False, place "Player 3" Nothing True, place "Player 4" Nothing False]})
                 slot who = Text.pack ("<span class=\"slot-title\">" <> who <> "</span>")

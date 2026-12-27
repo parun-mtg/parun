@@ -356,7 +356,7 @@ asking asked =
 -- it is a bot's, its search waiting on `breathe` at each step and timed by
 -- `clock` (Search.search), its answers taken from `stored` and given to
 -- `kept` (Game.remembered); the goldfish, if it is the goldfish's
--- (Game.goldfish); otherwise `send`, a prompt pending as the seat becomes a
+-- (Game.goldfish), its answers kept and taken likewise; otherwise `send`, a prompt pending as the seat becomes a
 -- bot's ('untilBots') answered by the bot. RemoteSeatSpec's seat handed over
 -- is the proof.
 answerer :: (Monad m) => Registry.Registry m -> Protocol.Exchange m -> m (Maybe R.Reply) -> (R.Reply -> m ()) -> m (Map.Map PlayerId.PlayerId Search.Memory) -> Search.Aim m -> m () -> Search.Clock m -> m PlayOptions.PlayOptions -> Search.Prior -> Natural.Type.Natural -> Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)
@@ -367,7 +367,7 @@ answerer registry send stored kept memories aim breathe clock playing prior n =
         options <- Game.underneath playing
         Answerer.unwrap (maybe (other options) searching (Map.lookup n (PlayOptions.bots options))) asked
       person = Game.wired registry (orBot (const Game.unanswered)) (untilBots playing send)
-   in orBot (\options -> if Set.member n (PlayOptions.goldfish options) then Game.goldfish registry else person)
+   in orBot (\options -> if Set.member n (PlayOptions.goldfish options) then Game.remembered stored kept (Game.goldfish registry) else person)
 
 -- | `send` until the seat asked is a bot's, `playing` reading the options as
 -- they stand, its input then ended: a request it is asked again, a reply of

@@ -45,6 +45,7 @@ import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Key as Key.Type
 import qualified Parun.Types.LegalityTable as LegalityTable
+import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.Observer as Observer
 import qualified Parun.Types.Persona as Persona
 import qualified Parun.Types.PlayOptions as PlayOptions
@@ -71,6 +72,7 @@ import qualified Parun.Web.Name as Name
 import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Screen as Screen
 import qualified Parun.Web.Seat as Seat
+import qualified Parun.Web.Seating as Seating
 import qualified Parun.Web.Side as Side
 import qualified Parun.Web.Spectator as Spectator
 
@@ -92,17 +94,15 @@ data Start
     MkBranched Scenario.Type.Scenario Natural.Type.Natural
 
 -- | A game from `start` on the page, each seat called by its entry in
--- `names` (Web.Name.naming), a guest told only listed names (Web.Name.wired),
+-- the seating the `others` keep (Web.Seating.naming), a guest told only listed
+-- names (Web.Seating.wiredNaming),
 -- shuffled by `seed`: every request line
 -- of the host's seat, where `hosted` has it play one, answered there
 -- (Parun.Web.Question), else the page the spectator's screen at the level it
--- has (onlooking), each other level chosen there given to `announce`, at the auto-pass
+-- has (onlooking), each other level chosen there announced to the `others`, at the auto-pass
 -- level kept in `levelRef`, and left with the level last chosen there; each
--- seat in `remotes` answered by its own exchange (Parun.Web.Link.remote),
--- given what the host sent that seat before the request pending, the time
--- banks (Web.Clock.banks) as they read and what that seat conceding does,
--- and heard over the channel its entry in `heeds` numbers while another
--- seat decides, that entry reading whether it conceded, each
+-- seat another browser plays, as the seating the `others` keep then says,
+-- answered and heard over its link's channel (Others), each
 -- in `locals` on the page as the host's is, handed the screen first
 -- (Web.Question.handOff) unless the host plays it too (Link.MkYours),
 -- each in `goldfish` by the goldfish (Game.goldfish), and every other by
@@ -116,9 +116,11 @@ data Start
 -- (Leaving.MkLeaving), else at its next concession question, the page live
 -- while a remote seat decides (awaiting) or the engine works (breathing); leaving
 -- for the home screen through `leave`. A remote seat the host hands over is
--- the lobby's default bot's from then on (BotSettings.defaultBot): `release`
--- lets its channel go and tells the other guests, its time left is set
--- aside, and every other seat a person plays has it logged. The game picks
+-- the lobby's default bot's from then on (BotSettings.defaultBot), a question
+-- it was asked the bot's to answer: its channel is let go, its time left set
+-- aside. A bot's seat is its new player's from its next question, over their
+-- link, with the time set aside for it, if any (Web.Clock.takeUp). Everyone
+-- has each change logged. The game picks
 -- up after the steps in `stored`, each reply made again (Protocol.resumed)
 -- and each bot's given back to it (Game.remembered), each seat handed over
 -- again, its clocks as the last step left them, the
@@ -135,28 +137,24 @@ data Start
 -- loses to a reload: how it came out, or why it could not start, taking
 -- no seat's side where another person plays at this screen
 -- (Link.MkHandedOver); and a spectator's, from what it was shown from its
--- viewpoint, taking no side (Link.withheld). `attach` is given, as the game
--- is ready to play, what logs a change told of meanwhile to everyone here,
--- the screen drawn again, and the time banks as they read.
-game :: (Stack.HasCallStack) => Browser.Page Screen.Event -> Registry.Registry Identity.Identity -> [Either Text.Text Card.Card] -> IO (Either Text.Text LegalityTable.LegalityTable) -> IORef.IORef Web.Question.Level -> Map.Map Int (Difficulty.Difficulty, Persona.Persona) -> Start -> [Maybe Name.Name] -> Maybe Natural.Type.Natural -> Link.Host -> Set.Set PlayerId.PlayerId -> Map.Map PlayerId.PlayerId (IO Ending.Seen -> IO Link.Banks -> IO (Maybe (Either Text.Text R.Reply)) -> IO () -> Protocol.Exchange IO) -> Map.Map PlayerId.PlayerId (Int, IO Bool) -> (PlayerId.PlayerId -> IO ()) -> (Change.Change -> IO ()) -> Map.Map PlayerId.PlayerId Link.Sitting -> Key.Type.Key -> [(Link.Step, Link.Banks)] -> Maybe Web.Clock.Kept -> (Link.Step -> Link.Banks -> IO ()) -> IO () -> (Web.Clock.Kept -> IO ()) -> (PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Link.Banks -> IO ()) -> ((PlayerId.PlayerId -> Ending.Ending) -> (Viewpoint.Viewpoint -> Ending.Seen -> Ending.Ending) -> IO ()) -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> ((Change.Change -> IO ()) -> IO Link.Banks -> IO ()) -> IO (Either [Text.Text] Ending.Played)
-game page registry cards table levelRef bots start names clock hosted goldfish remotes heeds release announce locals seed stored running kept retract keepRunning decides tell leave attach = do
-  let handedBefore = do
-        (Link.MkHanded seat _, _) <- stored
-        pure seat
-      host = Link.hostSeat hosted
+-- viewpoint, taking no side (Link.withheld). The `others` are given, as the
+-- game is ready to play, what they may do to it (Running).
+game :: (Stack.HasCallStack) => Browser.Page Screen.Event -> Registry.Registry Identity.Identity -> [Either Text.Text Card.Card] -> IO (Either Text.Text LegalityTable.LegalityTable) -> IORef.IORef Web.Question.Level -> Map.Map Int (Difficulty.Difficulty, Persona.Persona) -> Start -> Maybe Natural.Type.Natural -> Link.Host -> Set.Set PlayerId.PlayerId -> Others -> Map.Map PlayerId.PlayerId Link.Sitting -> Key.Type.Key -> [(Link.Step, Link.Banks)] -> Maybe Web.Clock.Kept -> (Link.Step -> Link.Banks -> IO ()) -> IO () -> (Web.Clock.Kept -> IO ()) -> (PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Link.Banks -> IO ()) -> ((PlayerId.PlayerId -> Ending.Ending) -> (Viewpoint.Viewpoint -> Ending.Seen -> Ending.Ending) -> IO ()) -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> IO (Either [Text.Text] Ending.Played)
+game page registry cards table levelRef bots start clock hosted goldfish others locals seed stored running kept retract keepRunning decides tell leave = do
+  begun <- IORef.readIORef (seating others)
+  let host = Link.hostSeat hosted
       -- The seats this page plays.
       here = Maybe.maybeToList host <> Map.keys locals
-      people = Map.keysSet remotes <> Set.fromList here
-      called = Name.naming names
-      calledFor seat = if Map.member seat remotes then Name.wiredNaming names else called
+      people = Seating.people begun
+      seatedNow = IORef.readIORef (seating others)
       count = case start of
         MkDealt _ seats -> Natural.length seats
         MkBranched scenario _ -> Natural.length (Scenario.seatsOf scenario)
-      options = (Lobby.playOptions bots count host (people <> goldfish)) {PlayOptions.goldfish = Set.map ((+ 1) . PlayerId.unwrap) goldfish}
-  seatRef <- IORef.newIORef . (\s -> s {Seat.yours = Seat.yours s <> Map.keysSet (Map.filter (== Link.MkYours) locals), Seat.handed = Foldable.elem Link.MkHandedOver locals, Seat.hosting = True, Seat.clocks = Web.Clock.resumed (Web.Clock.starting clock people) (fmap snd stored) handedBefore running}) . Seat.newSeat called host Ending.unseen =<< IORef.readIORef levelRef
+      started = (Lobby.playOptions bots count host (people <> goldfish)) {PlayOptions.goldfish = Set.map ((+ 1) . PlayerId.unwrap) goldfish}
+  seatRef <- IORef.newIORef . (\s -> s {Seat.yours = Seat.yours s <> Map.keysSet (Map.filter (== Link.MkYours) locals), Seat.handed = Foldable.elem Link.MkHandedOver locals, Seat.hosting = True, Seat.clocks = Web.Clock.resumed (Web.Clock.starting clock people) (fmap snd stored) (Set.toList (Link.botsAfter (fmap fst stored))) running}) . Seat.newSeat (Seating.naming begun) host Ending.unseen =<< IORef.readIORef levelRef
   -- The table as the host watches it, where it plays no seat, and the seat
   -- deciding there, with the game then and its depth.
-  watchRef <- IORef.newIORef (fmap (\level -> Spectator.new called level True Ending.unseen) (Link.hostSees hosted))
+  watchRef <- IORef.newIORef (fmap (\level -> Spectator.new (Seating.naming begun) level True Ending.unseen) (Link.hostSees hosted))
   latestRef <- IORef.newIORef Nothing
   keepingLevel levelRef seatRef . Exception.handle (\Abandoned.MkAbandonedGame -> pure (Right Ending.MkAbandoned)) $ do
     -- The game's format, and how it is played from there: its outcome and
@@ -179,11 +177,8 @@ game page registry cards table levelRef bots start names clock hosted goldfish r
       Left problems -> pure (Left problems)
       Right ((_, played), pooled) -> do
         storedRef <- IORef.newIORef (fmap fst stored)
-        -- The seats handed to a bot, by number (PlayOptions.bots), each with
-        -- how it plays.
-        takenRef <- IORef.newIORef Map.empty
         -- What each guest's seat was sent.
-        guestsRef <- IORef.newIORef (Map.mapWithKey (\seat _ -> Link.opening (foldMap (pure . Change.MkHostSees) (Link.hostSees hosted)) (Just seat)) remotes)
+        guestsRef <- IORef.newIORef (Map.mapWithKey (\seat _ -> Link.opening (Seating.wiredNaming begun) (foldMap (pure . Change.MkHostSees) (Link.hostSees hosted)) (Just seat)) (Seating.remote begun))
         breathRef <- IORef.newIORef . Breath.new =<< Clock.getMonotonicTime
         -- The seat that conceded where that decided the game.
         concededRef <- IORef.newIORef Nothing
@@ -215,40 +210,92 @@ game page registry cards table levelRef bots start names clock hosted goldfish r
             -- next reply stored handed over again first.
             playing = do
               handed <- IORef.atomicModifyIORef' storedRef $ \left -> let (seats, rest) = Link.handovers left in (rest, seats)
-              Foldable.traverse_ (uncurry takeOver) handed
-              taken <- IORef.readIORef takenRef
-              pure options {PlayOptions.bots = taken <> PlayOptions.bots options}
-            -- A seat a bot's from now on, a concession it had yet to make
-            -- forgotten.
-            takeOver seat how = do
-              let change = Change.MkBotSeated seat
-              IORef.modifyIORef' takenRef (Map.insert (PlayerId.unwrap seat + 1) (BotSettings.botPlay how))
+              Foldable.for_ handed $ \(seat, taker) -> do
+                link <- case taker of
+                  Link.MkBot _ -> pure Nothing
+                  Link.MkPerson _ -> Just <$> downLink others
+                takeOver False seat taker link
+              Seating.options started <$> seatedNow
+            -- Each seat waiting to be handed over so, as the question after
+            -- comes, none left to make again: the one before was its bot's
+            -- to answer to the end.
+            arriving = do
+              left <- IORef.readIORef storedRef
+              Monad.when (Foldable.null left) $ do
+                due <- Seating.waiting <$> seatedNow
+                Foldable.for_ due (\(seat, taker, link) -> takeOver True seat taker link)
+            -- A seat another's from now on, over this link if a person's: at
+            -- once, or where the game is being made again, or its bot is
+            -- deciding, once the next question comes (arriving).
+            hand seat taker link = do
+              left <- IORef.readIORef storedRef
+              asked <- pendingSeat
+              now <- seatedNow
+              if not (Foldable.null left) || Seating.deciding asked seat now
+                then IORef.modifyIORef' (seating others) (\s -> s {Seating.waiting = Seating.waiting s <> [(seat, taker, link)]})
+                else takeOver True seat taker link
+            pendingSeat = fmap (Question.seat . Request.question) <$> IORef.readIORef pendingRef
+            -- A seat's change of hands, told where it is made and not made
+            -- again (`live`): a question its player was asked charged until
+            -- then, a concession the seat had yet to make forgotten, the
+            -- change kept, then everyone told, the player gone and the one
+            -- come last.
+            takeOver live seat taker link = do
+              before <- seatedNow
+              latest <- IORef.readIORef latestRef
+              now <- banks
+              at <- Clock.getMonotonicTime
+              asked <- pendingSeat
+              let person = case taker of
+                    Link.MkBot _ -> Nothing
+                    Link.MkPerson name -> Just name
+                  change = maybe (Change.MkBotSeated seat) (Change.MkPlayerSeated seat . (>>= Name.onWire)) person
+                  wired = Seating.wiredNaming before
+                  stands = fmap (\(s, gs, depth) -> (s, gs, depth, now)) latest
+              present' <- present others
+              Monad.when (asked == Just seat) $ IORef.modifyIORef' seatRef (\s -> s {Seat.clocks = Web.Clock.stop at (Seat.clocks s)})
               IORef.modifyIORef' leftRef (Map.delete seat)
-              IORef.modifyIORef' seatRef $ \s -> s {Seat.clocks = Web.Clock.setAside seat (Seat.clocks s)}
+              IORef.modifyIORef' seatRef $ \s -> s {Seat.clocks = maybe (Web.Clock.setAside seat) (const (Web.Clock.takeUp clock seat)) person (Seat.clocks s)}
+              Monad.when live (keepStep (Link.MkHanded seat taker))
+              seen <- Map.findWithDefault Ending.unseen seat <$> IORef.readIORef guestsRef
               noted change
-              release seat
+              let after = Seating.handed seat taker link before
+                  called = Seating.naming after
+              -- The one come last reads it in the log they start with.
+              Monad.when (live && Maybe.isJust person) (announce others wired change)
+              IORef.writeIORef (seating others) after
+              IORef.modifyIORef' seatRef (\s -> s {Seat.names = called})
+              IORef.modifyIORef' watchRef (fmap (\w -> w {Spectator.names = called}))
+              case person of
+                Nothing -> do
+                  IORef.modifyIORef' guestsRef (Map.delete seat)
+                  Monad.when live $ do
+                    Foldable.for_ (Map.lookup seat (Seating.remote before)) $ \n -> dismiss others n (Link.removed (Just seat) seen) (asked == Just seat)
+                    announce others wired change
+                    Monad.when (asked == Just seat) (IORef.modifyIORef' breathRef (Breath.ask seat True at))
+                Just _ -> do
+                  let joined = Ending.note wired change (Just seat) (Link.joining wired present' (Viewpoint.Seat seat) stands)
+                  IORef.modifyIORef' guestsRef (Map.insert seat joined)
+                  Monad.when live (Foldable.for_ link (\n -> welcome others seat n joined))
             -- A change logged for each seat here, the host watching, and
             -- each guest.
             noted change = do
+              wired <- Seating.wiredNaming <$> seatedNow
               IORef.modifyIORef' seatRef (\s -> Foldable.foldr (Seat.note change) s here)
               IORef.modifyIORef' watchRef (fmap (Spectator.noted change))
-              IORef.modifyIORef' guestsRef (Map.mapWithKey (Ending.note change . Just))
-            -- A remote seat handed over as its question is pending, charged
-            -- until then.
-            handOver seat = do
-              at <- Clock.getMonotonicTime
-              IORef.modifyIORef' seatRef (\s -> s {Seat.clocks = Web.Clock.stop at (Seat.clocks s)})
-              takeOver seat BotSettings.defaultBot
-              keepStep (Link.MkHanded seat BotSettings.defaultBot)
-              IORef.modifyIORef' breathRef (Breath.ask seat True at)
+              IORef.modifyIORef' guestsRef (Map.mapWithKey (Ending.note wired change . Just))
+            -- A remote seat handed over from the screen its connection
+            -- dropping shows (Rejoin), unless it was meanwhile.
+            handOver seat n = do
+              now <- seatedNow
+              Monad.when (Map.lookup seat (Seating.remote now) == Just n) (takeOver True seat (Link.MkBot BotSettings.defaultBot) Nothing)
             -- A seat conceding where that decides the game ends it at once.
             concedeAs :: PlayerId.PlayerId -> IO a
             concedeAs seat = IORef.writeIORef concededRef (Just seat) >> Exception.Extra.throw (Conceded.MkConceded (PlayerId.unwrap seat))
             -- A game dealt here asks a seat leaving at a priority its
             -- concession question again (Command.rewinding), and each
             -- asked after it, the replies kept since, its own among them,
-            -- taken back for those made then ('departing'); a goldfish's
-            -- are never kept.
+            -- taken back for those made then ('departing').
             rewinds = case start of
               MkDealt {} -> True
               MkBranched {} -> False
@@ -258,7 +305,7 @@ game page registry cards table levelRef bots start names clock hosted goldfish r
               IORef.modifyIORef' seatRef (\s -> s {Seat.clocks = Web.Clock.stop at (Seat.clocks s)})
               leaves seat
               (run, _) <- IORef.readIORef runRef
-              Monad.replicateM_ (Foldable.length (filter (\x -> Set.notMember x goldfish) (dropWhile (/= seat) run))) retract
+              Monad.replicateM_ (Foldable.length (dropWhile (/= seat) run)) retract
               Exception.Extra.throw (Leaving.MkLeaving (PlayerId.unwrap seat))
             -- A seat conceding while `request` is pending leaves at once
             -- where that decides the game or the game rewinds at a
@@ -278,9 +325,9 @@ game page registry cards table levelRef bots start names clock hosted goldfish r
                 left <- maybe (pure False) (\x -> concedeAt x seat) pending
                 Monad.unless left (leaves seat)
             -- Each guest heard while another seat decides.
-            hearingGuests play = Foldable.foldr (\(seat, (n, heard)) -> Browser.hearing page n (heard >>= \said -> Monad.when said (concedeHeard seat))) play (Map.toList heeds)
-            -- Each guest's own exchange reads its channel.
-            deafTo seat = maybe id (Browser.deaf page . fst) (Map.lookup seat heeds)
+            hearingGuests = Browser.hearing page $ do
+              now <- Seating.remote <$> seatedNow
+              pure (Map.fromList (fmap (\(seat, n) -> (n, heeds others n >>= \said -> Monad.when said (concedeHeard seat))) (Map.toList now)))
             -- The request each prompt makes, the concession questions
             -- asked just before it, its depth, and the seats left a game
             -- since ended.
@@ -291,6 +338,7 @@ game page registry cards table levelRef bots start names clock hosted goldfish r
                     IORef.modifyIORef' runRef (Command.concessionRun asked)
                     IORef.writeIORef depthRef (Protocol.depthOf asked)
                     IORef.modifyIORef' leftRef (Map.filter (<= Protocol.depthOf asked))
+                    arriving
                     -- The page given its turn at every prompt, whoever
                     -- answers it, judged against this one.
                     breathe,
@@ -304,6 +352,7 @@ game page registry cards table levelRef bots start names clock hosted goldfish r
             -- heard at once, is asked it over no channel.
             departing live request = do
               left <- IORef.readIORef leftRef
+              remotes <- Seating.remote <$> seatedNow
               let question = Request.question request
                   seat = Question.seat question
                   concession = Question.kind question == Text.pack "Concede"
@@ -318,23 +367,35 @@ game page registry cards table levelRef bots start names clock hosted goldfish r
             -- question leaves at once where it can, else at its next
             -- concession question, its pass read.
             remoteConceded request seat = Nothing <$ (concedeAt request seat >>= \left -> Monad.unless left (leaves seat))
-            elsewhere = Map.mapWithKey (\seat ask -> timed seat (\request -> deafTo seat (waitingPage (const [seat]) >>= \shown -> awaiting page shown (Link.seeing (sentTo seat) (ask (Map.findWithDefault Ending.unseen seat <$> IORef.readIORef guestsRef) banks (remoteConceded request seat) (handOver seat)) request)))) remotes
-            sentTo seat shown = IORef.modifyIORef' guestsRef (Map.adjust (Ending.see (calledFor seat) shown) seat)
+            -- Who answers is read at each request: the seat's exchange over
+            -- the link it has then, which reads its channel, else the page.
+            answered request = do
+              let seat = Question.seat (Request.question request)
+              now <- seatedNow
+              maybe (onPage request) (\n -> elsewhere seat n request) (Map.lookup seat (Seating.remote now))
+            elsewhere seat n = timed seat (\request -> Browser.deaf page n (waitingPage (const [seat]) >>= \shown -> awaiting page shown (Link.seeing (sentTo seat) (remote others seat n (Map.findWithDefault Ending.unseen seat <$> IORef.readIORef guestsRef) banks (remoteConceded request seat) (handOver seat n)) request)))
+            -- Kept only for a seat still its guest's.
+            sentTo seat shown = do
+              wired <- Seating.wiredNaming <$> seatedNow
+              IORef.modifyIORef' guestsRef (Map.adjust (Ending.see wired shown) seat)
             next = IORef.atomicModifyIORef' storedRef $ \left -> let (reply, rest) = Link.nextReply left in (rest, reply)
             -- What a seat sees as its reply is made again, and what a
             -- seat this page plays was asked.
-            replayed request
-              | Map.member (Question.seat (Request.question request)) remotes = Foldable.for_ (Request.view request) (sentTo (Question.seat (Request.question request)))
-              | otherwise = do
+            replayed request = do
+              let seat = Question.seat (Request.question request)
+              remotes <- Seating.remote <$> seatedNow
+              if Map.member seat remotes
+                then Foldable.for_ (Request.view request) (sentTo seat)
+                else do
                   Foldable.for_ (Request.view request) $ IORef.modifyIORef' seatRef . Seat.witness
                   IORef.modifyIORef' seatRef (Seat.keepAsked request)
             -- Each seat this page plays sees the game move on while
             -- another browser's seat decides (awaiting).
             movedOn seat gs depth = do
-              taken <- IORef.readIORef takenRef
+              now <- Seating.options started <$> seatedNow
               IORef.writeIORef latestRef (Just (seat, gs, depth))
               lookAgain
-              moving seatRef breathRef here (\s -> Map.member (PlayerId.unwrap s + 1) (taken <> PlayOptions.bots options)) seat gs depth
+              moving seatRef breathRef here (\s -> Map.member (PlayerId.unwrap s + 1) (PlayOptions.bots now)) seat gs depth
               banks >>= decides seat gs depth
             -- The table the host watches as the last decision left it, at its
             -- level (CR 400.2).
@@ -348,30 +409,41 @@ game page registry cards table levelRef bots start names clock hosted goldfish r
             -- from there.
             relevelled level = do
               latest <- IORef.readIORef latestRef
+              called <- Seating.naming <$> seatedNow
+              wired <- Seating.wiredNaming <$> seatedNow
               Foldable.for_ latest $ \(_, gs, _) -> IORef.modifyIORef' watchRef (fmap (\w -> w {Spectator.seen = Ending.caughtUp called (PlayerView.Engine.viewFor level gs) (Spectator.seen w)}))
               lookAgain
               let change = Change.MkHostSees level
-              IORef.modifyIORef' guestsRef (Map.mapWithKey (Ending.note change . Just))
-              announce change
+              IORef.modifyIORef' guestsRef (Map.mapWithKey (Ending.note wired change . Just))
+              announce others wired change
             -- The page while it is asked nothing: the table the host watches,
             -- else the board its seat sees.
             waitingPage deciders = maybe (watcher lookUp page seatRef leave concedeHeard deciders) (const (onlooking lookUp page watched relevelled leave)) <$> IORef.readIORef watchRef
             -- Its clocks are those this page keeps.
             watched = (IORef.modifyIORef' watchRef . fmap, (\s -> fmap (\w -> w {Spectator.clocks = Seat.clocks s})) <$> IORef.readIORef seatRef <*> IORef.readIORef watchRef)
             breathe = breathing page waitingPage (Maybe.isNothing host) breathRef
-        attach (\change -> noted change >> Browser.tapping page (Screen.MkQuestion Web.Question.MkPrintedTexts)) banks
-        (outcome, scenario) <- hearingGuests (played (Protocol.resumed next replayed keep (departing (Protocol.bySeat elsewhere onPage))) next keep [Link.deciding movedOn, watchPending] breathe playing pooled)
+        attach
+          others
+          MkRunning
+            { logs = \change -> noted change >> Browser.tapping page (Screen.MkQuestion Web.Question.MkPrintedTexts),
+              banksNow = banks,
+              hands = \seat taker link -> hand seat taker link >> Browser.tapping page (Screen.MkQuestion Web.Question.MkPrintedTexts)
+            }
+        (outcome, scenario) <- hearingGuests (played (Protocol.resumed next replayed keep (departing answered)) next keep [Link.deciding movedOn, watchPending] breathe playing pooled)
         finished <- IORef.readIORef seatRef
         watching <- IORef.readIORef watchRef
         sent <- IORef.readIORef guestsRef
         conceded <- IORef.readIORef concededRef
-        let -- A seat out of time, or conceding where that decides the
+        final <- seatedNow
+        let called = Seating.naming final
+            calledFor seat = if Map.member seat (Seating.remote final) then Seating.wiredNaming final else called
+            -- A seat out of time, or conceding where that decides the
             -- game, ends it as it left.
             early = Monad.mplus (fmap (\seat -> (seat, Text.pack "ran out of time")) (Web.Clock.out (Seat.clocks finished))) (fmap (\seat -> (seat, Text.pack "conceded")) conceded)
             leaving naming reader = fmap (\(seat, why) -> Ending.leftEarly naming count why seat reader) early
             said naming reader = maybe (either (\reason -> [Text.pack "The game stopped: " <> stopped reason <> Text.pack "."]) (\(result, gs) -> Wording.result naming reader result : Wording.departures naming reader gs) outcome) snd (leaving naming reader)
             -- A remote seat's exchange ends only when its channel closes.
-            stopped reason = if not (Map.null remotes) && reason == Text.pack "end of input" then Text.pack "a player's connection closed" else reason
+            stopped reason = if not (Map.null (Seating.remote final)) && reason == Text.pack "end of input" then Text.pack "a player's connection closed" else reason
             -- Told to `reader`, or to no seat in particular, from what
             -- `viewpoint` was shown.
             endingOf naming reader = Link.ending naming (maybe (Ending.verdictOf reader outcome) fst (leaving naming reader)) (said naming reader) scenario
@@ -380,10 +452,49 @@ game page registry cards table levelRef bots start names clock hosted goldfish r
             -- Another person plays at this screen, so its ending takes
             -- no seat's side.
             shared = Foldable.elem Link.MkHandedOver locals
-        tell endingFor (\viewpoint -> Link.withheld . endingOf (Name.wiredNaming names) Nothing viewpoint False outcome)
+        tell endingFor (\viewpoint -> Link.withheld . endingOf (Seating.wiredNaming final) Nothing viewpoint False outcome)
         pure . Right . Ending.MkFinished $ case (watching, host) of
           (Nothing, Just seat) -> endingAs (if shared then Nothing else Just seat) seat
           _ -> endingOf called Nothing (maybe Viewpoint.Public Spectator.level watching) False outcome (maybe Ending.unseen Spectator.seen watching)
+
+-- | The seats a game's host page does not play, as Parun.Browser.Shell keeps
+-- them and its spectators: who plays each seat now, over which link.
+data Others = MkOthers
+  { seating :: IORef.IORef Seating.Seating,
+    -- | A guest's seat's exchange over the link of this number
+    -- (Parun.Web.Link.remote): given what the host sent that seat before the
+    -- request pending, the time banks (Web.Clock.banks) as they read, what
+    -- that seat conceding does and what handing it to a bot does.
+    remote :: PlayerId.PlayerId -> Int -> IO Ending.Seen -> IO Link.Banks -> IO (Maybe (Either Text.Text R.Reply)) -> IO () -> Protocol.Exchange IO,
+    -- | What the guest of this link says while another seat decides, read:
+    -- whether they conceded.
+    heeds :: Int -> IO Bool,
+    -- | Who watches now and what they see.
+    present :: IO [Change.Change],
+    -- | A number for a link to a guest whose connection is down.
+    downLink :: IO Int,
+    -- | Tells the guest of this link this ending and lets it go, their
+    -- question pending given up where one is.
+    dismiss :: Int -> Ending.Ending -> Bool -> IO (),
+    -- | Has the player come to this seat over this link play it, their log
+    -- starting so.
+    welcome :: PlayerId.PlayerId -> Int -> Ending.Seen -> IO (),
+    -- | Tells every guest and spectator of a change, the seats called so
+    -- until then.
+    announce :: Naming.Naming -> Change.Change -> IO (),
+    attach :: Running -> IO ()
+  }
+
+-- | What may be done to a game under way from outside it.
+data Running = MkRunning
+  { -- | Logs a change told of meanwhile to everyone here.
+    logs :: Change.Change -> IO (),
+    -- | The time banks as they read.
+    banksNow :: IO Link.Banks,
+    -- | Has someone else play this seat from now on, over this link if a
+    -- person.
+    hands :: PlayerId.PlayerId -> Link.Taker -> Maybe Int -> IO ()
+  }
 
 -- | The game come to `seat`'s decision, as it then is at this depth
 -- (Link.deciding): each of `mine`, the seats this page plays, sees it stand

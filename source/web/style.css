@@ -2125,6 +2125,20 @@ main.lobby.new-game.play-on {
   margin-bottom: 16px;
 }
 
+.table-seats .seat-actions {
+  margin: 0 16px 16px;
+}
+
+main.lobby .table-seats .confirm {
+  padding: 0 16px 16px;
+  gap: 8px;
+  text-align: start;
+}
+
+main.lobby .table-seats .confirm .choices {
+  justify-content: flex-start;
+}
+
 /* Whether the host plays or watches, and what it sees (Lobby.hostView). */
 .lobby-host {
   display: flex;

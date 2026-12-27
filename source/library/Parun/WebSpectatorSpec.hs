@@ -78,7 +78,7 @@ spec s registry = Spec.describe s "WebSpectator" $ do
 
   Spec.it s "logs a seat handed to a bot, under no seat" $ do
     let change = Change.MkBotSeated S.bob
-    Spec.assertEq s (Foldable.elem (Log.MkChanged change) (Ending.loggedFor Nothing (Spectator.seen (Spectator.noted change watching)))) True
+    Spec.assertEq s (Foldable.elem (Log.MkChanged (Change.sentence Wording.unnamed change)) (Ending.loggedFor Nothing (Spectator.seen (Spectator.noted change watching)))) True
 
   Spec.it s "titles the foot seat's hand by how many cards it holds, though it is shown none" $ do
     let holding = shown {PlayerView.seats = fmap (\seat -> seat {SeatView.handSize = 7}) (PlayerView.seats shown)}
@@ -99,7 +99,7 @@ spec s registry = Spec.describe s "WebSpectator" $ do
     -- page.js says by this whether the game waits for a player who leaves.
     Spec.assertEqWith s "marked the host's" (fmap (has "class=\"game spectating hosting\"") [own, watching]) [True, False]
     Spec.assertEqWith s "chosen, by the host alone" (fmap (Spectator.level . update (Spectator.MkLevel Viewpoint.EverySeat)) [own, watching]) [Viewpoint.EverySeat, Viewpoint.Public]
-    Spec.assertBool s (Foldable.elem (Log.MkChanged (Change.MkHostSees Viewpoint.EverySeat)) (Ending.loggedFor Nothing (Spectator.seen (Spectator.noted (Change.MkHostSees Viewpoint.EverySeat) watching)))) "logged for another who watches"
+    Spec.assertBool s (Foldable.elem (Log.MkChanged (Change.sentence Wording.unnamed (Change.MkHostSees Viewpoint.EverySeat))) (Ending.loggedFor Nothing (Spectator.seen (Spectator.noted (Change.MkHostSees Viewpoint.EverySeat) watching)))) "logged for another who watches"
 
   Spec.it s "shows every seat's hand card by card, both open in a game of two, to a page that sees them, and none to one that sees public information" $ do
     gs <- PlayerViewSpec.started s registry

@@ -4490,6 +4490,8 @@ library
     Parun.Web.ScenarioSpec
     Parun.Web.Screen
     Parun.Web.Seat
+    Parun.Web.Seating
+    Parun.Web.SeatingSpec
     Parun.Web.SeatSpec
     Parun.Web.Side
     Parun.Web.Spectator

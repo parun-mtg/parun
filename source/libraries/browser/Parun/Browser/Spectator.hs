@@ -29,19 +29,21 @@ import qualified Parun.Web.Screen as Screen
 import qualified Parun.Web.Spectator as Spectator
 
 -- | The game watched over `channel` to the host, each seat called as
--- `called` names it, shown at this level, a card tapped showing its text through `lookUp`, the
+-- `called` names the match-up's, shown at this level, a card tapped showing its text through `lookUp`, the
 -- home screen through `leave`, the log starting from what the host says has
 -- been `seen`, each change of who plays a seat logged and kept in
 -- `placesRef`, the match-up, and shown another level once the host says so;
 -- how it came out. Once the channel closes the
 -- game is over for this page: only a new link from the host watches again.
-play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Link.Channel IO -> Naming.Naming -> Viewpoint.Viewpoint -> Ending.Seen -> IORef.IORef [Link.Place] -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
+play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Link.Channel IO -> ([Link.Place] -> Naming.Naming) -> Viewpoint.Viewpoint -> Ending.Seen -> IORef.IORef [Link.Place] -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
 play page lookUp channel called level seen placesRef leave = Exception.handle (\Abandoned.MkAbandonedGame -> pure Ending.MkAbandoned) $ do
-  stateRef <- IORef.newIORef (Spectator.new called level False seen)
+  naming <- called <$> IORef.readIORef placesRef
+  stateRef <- IORef.newIORef (Spectator.new naming level False seen)
   let (draw, tap) = Hotseat.onlooking lookUp page (IORef.modifyIORef' stateRef, Just <$> IORef.readIORef stateRef) (const (pure ())) leave
       noted changes = Foldable.for_ changes $ \change -> do
         IORef.modifyIORef' placesRef (Link.changedBy change)
-        IORef.modifyIORef' stateRef (Spectator.noted change)
+        now <- called <$> IORef.readIORef placesRef
+        IORef.modifyIORef' stateRef ((\w -> w {Spectator.names = now}) . Spectator.noted change)
       loop = do
         draw
         heard <- Browser.meanwhile page tap (Link.receive channel)

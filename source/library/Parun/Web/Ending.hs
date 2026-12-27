@@ -185,9 +185,9 @@ see naming shown seen =
    in MkSeen moved (Map.alter (Just . flip Log.appended unread . Maybe.fromMaybe Seq.empty) (PlayerView.viewer shown) (logged seen)) (sampled (PlayerView.turn shown) now (sampledLives seen))
 
 -- | What was seen, with this change of who plays a seat logged for `seat`,
--- or for one watching with no seat.
-note :: Change.Change -> Maybe PlayerId.PlayerId -> Seen -> Seen
-note change seat seen = seen {logged = Map.insert seat (loggedFor seat seen |> Log.MkChanged change) (logged seen)}
+-- or for one watching with no seat, the seats called as `naming` names them.
+note :: Naming.Naming -> Change.Change -> Maybe PlayerId.PlayerId -> Seen -> Seen
+note naming change seat seen = seen {logged = Map.insert seat (loggedFor seat seen |> Log.MkChanged (Change.sentence naming change)) (logged seen)}
 
 -- | The entries a seat, or one watching with no seat, has read so far,
 -- oldest first.
