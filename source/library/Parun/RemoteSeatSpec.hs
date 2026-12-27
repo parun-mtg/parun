@@ -81,11 +81,13 @@ import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Clock as Clock
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Html as Html
+import qualified Parun.Web.Level as Level
 import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Lobby as Lobby
 import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Question as Question.Web
 import qualified Parun.Web.Rejoin as Rejoin
+import qualified Parun.Web.Spectator as Spectator
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "RemoteSeat" $ do
@@ -132,13 +134,34 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
     matchup <- cut 7 <$> BotSpec.bears s registry
     wholeGame s (matchup <> pure (S.carol, snd (NonEmpty.head matchup))) [S.bob, S.carol]
 
+  Spec.it s "a whole game of two guests whose host plays no seat: every request goes to a guest over its own channel, and none to the host's page" $ do
+    matchup <- cut 7 <$> BotSpec.bears s registry
+    wholeGame s matchup [S.alice, S.bob]
+
+  Spec.it s "a whole game of two bots with the host watching: no request is written to its page, which sees both hands at each decision, and the game reaches a result" $ do
+    matchup <- cut 8 <$> BotSpec.bears s registry
+    let options = Lobby.playOptions (Map.fromList (fmap (\i -> (i, (Difficulty.MkEasy, Persona.MkBalanced))) [0, 1])) 2 Nothing Set.empty
+        onPage request = State.modify' (\(w, seen', asked') -> (w, seen', request : asked')) >> pure (Just (Right (answer request)))
+        level = Viewpoint.Everything
+        handsIn = fmap (\seat -> (SeatView.player seat, List.genericLength (SeatView.hand seat) == SeatView.handSize seat)) . PlayerView.seats
+        decides seat gs depth = State.modify' $ \(w, seen', asked') ->
+          let next = Spectator.moved seat (PlayerView.Engine.viewFor level gs) depth Clock.none w
+           in (next, foldMap (Set.fromList . handsIn) (Spectator.board next) <> seen', asked')
+    (outcome, (watched, sawHands, onItsPage)) <- State.runStateT (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [Link.deciding decides] (Map.fromList (fmap (\n -> (Command.idOf n, Command.answerer (S.fixtureRegistry []) onPage (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried (pure options) Search.known n)) [1, 2])) (S.seeded 1) Map.empty Nothing matchup) (Spectator.new Wording.unnamed level True Ending.unseen, Set.empty, [])
+    Spec.assertBool s (case outcome of Right (Result.Won _, _) -> True; _ -> False) ("finished: " <> show (fmap fst outcome))
+    Spec.assertEqWith s "nothing asked of the page" (fmap (Question.seat . Request.question) onItsPage) []
+    Spec.assertEqWith s "a bot in each seat" (Map.keys (PlayOptions.bots options)) [1, 2]
+    Spec.assertEqWith s "both hands, whole, at every decision" sawHands (Set.fromList [(S.alice, True), (S.bob, True)])
+    let ending = Link.ending Wording.unnamed Ending.MkDrawn [] Text.empty level False outcome (Spectator.seen watched)
+    Spec.assertBool s (Seq.length (Ending.witnessed ending) > Seq.length (Ending.loggedFor Nothing (Spectator.seen watched))) "the ending's log runs on past the last decision"
+
   Spec.it s "a whole game with a guest and a spectator at each level: each is told exactly its own level's view at every decision, whatever it says changes nothing, and it is told the ending with no side taken" $ do
     -- Two cards past an opening hand, so there is a library to hide and a
     -- draw to log.
     matchup <- cut 9 <$> BotSpec.bears s registry
     -- Each answers, concedes and says it is ready at each decision.
     let saying' = cycle [Link.MkAnswer (R.Text (Text.pack "Concedes")), Link.MkConcede, Link.MkReady True []]
-        levels = fmap fst Link.levels
+        levels = fmap fst Level.levels
     (alone, _) <- State.runStateT (hosted [S.bob] matchup) unwired
     (outcome, wire) <- State.runStateT (hosted [S.bob] matchup) unwired {onlookers = Map.fromList (fmap (\level -> (level, onlooking (Just saying'))) levels)}
     Spec.assertEqWith s "the game ends as it does with nobody watching" outcome alone
@@ -255,7 +278,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
 
   Spec.it s "a whole game on the clocks: each seat charged only while it decides, and the game stopping as Player 2's runs out, lost to Player 1" $ do
     matchup <- cut 7 <$> BotSpec.bears s registry
-    let options = Lobby.playOptions Map.empty 2 S.alice (Set.singleton S.bob)
+    let options = Lobby.playOptions Map.empty 2 (Just S.alice) (Set.singleton S.bob)
         seatOf = Question.seat . Request.question
         -- Player 2 takes half a minute over each decision, Player 1 none.
         onScreen request = do
@@ -273,7 +296,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
   Spec.it s "CR 104.3a / 800.4 a whole game of three on the clocks: Player 2's running out at its priority takes it out of the game, which plays on to a result" $ do
     matchup <- cut 7 <$> BotSpec.bears s registry
     let decks = NonEmpty.toList matchup <> [(S.carol, snd (NonEmpty.head matchup))]
-        options = Lobby.playOptions Map.empty 3 S.alice (Set.fromList [S.bob, S.carol])
+        options = Lobby.playOptions Map.empty 3 (Just S.alice) (Set.fromList [S.bob, S.carol])
         seatOf = Question.seat . Request.question
         -- Player 2 takes half a minute over each priority, the others none;
         -- a seat out of time answers its concession question, asked again
@@ -302,7 +325,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
     -- A second round of turns: Player 3 concedes past turn 1.
     matchup <- cut 8 <$> BotSpec.bears s registry
     let decks = NonEmpty.toList matchup <> [(S.carol, snd (NonEmpty.head matchup))]
-        options = Lobby.playOptions Map.empty 3 S.alice (Set.fromList [S.bob, S.carol])
+        options = Lobby.playOptions Map.empty 3 (Just S.alice) (Set.fromList [S.bob, S.carol])
         seatOf = Question.seat . Request.question
         kindOf = Text.unpack . Question.kind . Request.question
         turnOf = maybe 0 PlayerView.turn . Request.view
@@ -418,7 +441,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
   Spec.it s "the match-up a game's guests are told again names every seat and none of its decks, each deck chosen, the bot's drawn, and coloured" $ do
     let seat name = (Text.pack name, Text.pack "20 Forest\n")
         seats = seat "sets/a/one" :| [(Text.pack "sets/a/two", Text.pack "Name: Kamahl's Temper\n20 Forest\n"), seat "sets/a/three"]
-        rematched = Lobby.rematch seats (Map.singleton 1 1) Set.empty Map.empty Map.empty
+        rematched = Lobby.rematch Nothing seats (Map.singleton 1 1) Set.empty Map.empty Map.empty
         -- Decks this browser holds are coloured by name, a guest's by its list.
         named name = Map.findWithDefault Set.empty name (Map.fromList [(Text.pack "sets/a/one", Set.singleton Color.White), (Text.pack "sets/a/two", Set.singleton Color.Blue), (Text.pack "sets/a/three", Set.singleton Color.Black)])
         listed contents = if contents == Text.pack "20 Forest\n" then Set.singleton Color.Green else Set.empty
@@ -528,7 +551,7 @@ wholeGame s matchup guests = do
         Monad.guard (Foldable.notElem pid guests)
         pure pid
       askedOf which = Map.findWithDefault [] which (asked wire)
-  Spec.assertBool s (not (Foldable.null (askedOf hostPage)) && Foldable.all ((\x -> Foldable.elem x host) . fst) (askedOf hostPage)) "the host's page answers only its own seat"
+  Spec.assertBool s (Foldable.null (askedOf hostPage) == Foldable.null host && Foldable.all ((\x -> Foldable.elem x host) . fst) (askedOf hostPage)) "the host's page answers only its own seat, if any"
   Foldable.for_ guests $ \g -> do
     Spec.assertBool s (not (Foldable.null (askedOf (Just g))) && Foldable.all ((== g) . fst) (askedOf (Just g))) ("guest " <> show g <> "'s page answers only its own seat")
     Spec.assertEqWith s ("guest " <> show g <> " is sent only its own seat's view") (ListUtils.nubOrd (Maybe.mapMaybe snd (askedOf (Just g)))) [g]
@@ -555,7 +578,7 @@ wholeGame s matchup guests = do
 onOneScreen :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Either Text.Text (Result.Result, GameState.GameState), [Request.Request], PlayOptions.PlayOptions)
 onOneScreen s registry = do
   matchup <- cut 7 <$> BotSpec.bears s registry
-  let options = Lobby.playOptions (Map.singleton 0 (Difficulty.MkEasy, Persona.MkBalanced)) 2 S.alice (Set.singleton S.bob)
+  let options = Lobby.playOptions (Map.singleton 0 (Difficulty.MkEasy, Persona.MkBalanced)) 2 (Just S.alice) (Set.singleton S.bob)
       onScreen request = State.modify' (request :) >> pure (Just (Right (answer request)))
   (outcome, requests) <- State.runStateT (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\n -> (Command.idOf n, Command.answerer (S.fixtureRegistry []) onScreen (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried (pure options) Search.known n)) [1, 2])) (S.seeded 1) Map.empty Nothing matchup) []
   pure (outcome, reverse requests, options)
@@ -627,7 +650,7 @@ hosted guests matchup =
   let decides seat gs depth = do
         let owing viewpoint = if viewpoint == Viewpoint.Seat seat then Nothing else Just (seat, (PlayerView.Engine.viewFor viewpoint gs) {PlayerView.priority = Nothing}, depth)
             owe viewpoint due = if take 1 due == [owing viewpoint] then due else owing viewpoint : due
-            viewpoints = fmap Viewpoint.Seat guests <> fmap fst Link.levels
+            viewpoints = fmap Viewpoint.Seat guests <> fmap fst Level.levels
         State.modify' (\w -> w {deciders = seat : deciders w, owed = Foldable.foldr (\v -> Map.alter (Just . owe v . Maybe.fromMaybe []) v) (owed w) viewpoints})
         levels <- State.gets (Map.keys . onlookers)
         there <- Monad.filterM (Link.stillThere . spectator) levels
@@ -708,7 +731,7 @@ handedTable stumbles concedes start matchup =
         change (\t -> t {toMake = rest})
         Foldable.for_ handed $ \(seat, how) -> takeOver seat how >> record (Link.MkHanded seat how) Map.empty
         bots <- table taken
-        pure (Lobby.playOptions Map.empty 3 S.alice (Set.fromList [S.bob, S.carol])) {PlayOptions.bots = bots}
+        pure (Lobby.playOptions Map.empty 3 (Just S.alice) (Set.fromList [S.bob, S.carol])) {PlayOptions.bots = bots}
       -- Bob's priority with more to do than pass.
       busy request = seatOf request == S.bob && Question.Web.atPriority request && (case Question.offer (Request.question request) of R.Array (_ : _ : _) -> True; _ -> False)
       channelOf g =
@@ -760,7 +783,7 @@ sameAgain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> NonEmpty.NonEmpty
 sameAgain s matchup outcome whole counts = do
   let steps = fmap fst (made whole)
       handedAt = Foldable.length (takeWhile (not . isHanded) steps)
-      game stepped = Link.MkSaved (Generator.key (S.seeded 1)) (Link.MkLobby (Link.MkDealt (pure (Text.pack "one", Text.empty)) [] [] Map.empty GameSettings.plain Nothing)) Map.empty stepped Nothing
+      game stepped = Link.MkSaved (Generator.key (S.seeded 1)) (Link.MkLobby (Link.MkDealt (pure (Text.pack "one", Text.empty)) Nothing [] [] Map.empty GameSettings.plain Nothing)) Map.empty stepped Nothing
       after k = List.dropWhile (\(n, _, _) -> n < k) . prompts
   Spec.assertBool s (Foldable.length steps > handedAt + 1) "setup: the seat is handed over, and the bot answers"
   Foldable.for_ (fmap (handedAt +) counts) $ \k -> do

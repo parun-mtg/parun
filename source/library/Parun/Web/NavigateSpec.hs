@@ -28,7 +28,7 @@ spec s = Spec.describe s "Parun.Web.Navigate" $ do
       branch = Link.playedOn cast 3 (PlayerId.MkPlayerId 1)
       kept origin = Link.MkSaved (Key.Type.UnsafeKey (Seq.fromList [1, 2, 3, 4, 5, 6, 7, 8])) origin Map.empty [] Nothing
       dealt :: Link.Origin
-      dealt = Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(deck, Text.pack "20 Forest\n")]) [] [] Map.empty GameSettings.plain Nothing)
+      dealt = Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(deck, Text.pack "20 Forest\n")]) Nothing [] [] Map.empty GameSettings.plain Nothing)
 
   Spec.describe s "nextOf" $ do
     Spec.it s "plays a replay on from its lobby, the host at the first seat" $ do
@@ -60,7 +60,7 @@ spec s = Spec.describe s "Parun.Web.Navigate" $ do
 
   Spec.describe s "routeOf" $ do
     Spec.it s "names a match-up's lobby and a game resumed by the screens they reload into" $ do
-      Spec.assertEqWith s "match-up" (Navigate.routeOf (Navigate.MkToMatchup (NonEmpty.fromList [deck]))) Route.MkPlay
+      Spec.assertEqWith s "match-up" (Navigate.routeOf (Navigate.MkToMatchup Nothing (NonEmpty.fromList [deck]))) Route.MkPlay
       Spec.assertEqWith s "paused" (Navigate.routeOf Navigate.MkToPaused) Route.MkHome
 
     Spec.it s "names the join screen by its own stage" $ do
@@ -89,7 +89,7 @@ spec s = Spec.describe s "Parun.Web.Navigate" $ do
   Spec.describe s "matchup" $ do
     Spec.it s "seats your deck, then each bot's, inviting no one" $ do
       let shown :: Lobby.Lobby
-          shown = Navigate.matchup (NonEmpty.fromList [deck, Text.pack "Bot one", Text.pack "Bot two"])
+          shown = Navigate.matchup Nothing (NonEmpty.fromList [deck, Text.pack "Bot one", Text.pack "Bot two"])
       Spec.assertEqWith s "yours" (Lobby.mine shown) (Just deck)
       Spec.assertEqWith s "theirs" (Lobby.theirs shown) [Just (Text.pack "Bot one"), Just (Text.pack "Bot two")]
       Spec.assertEqWith s "invites" (Map.keys (Lobby.invites shown)) []
@@ -106,7 +106,7 @@ spec s = Spec.describe s "Parun.Web.Navigate" $ do
           (Home.MkBrowseCards, Navigate.MkToCards Nothing),
           (Home.MkReplays, Navigate.MkToReplays),
           (Home.MkWatch cast, Navigate.MkToReplay cast 0),
-          (Home.MkPlayAgain decks, Navigate.MkToMatchup decks)
+          (Home.MkPlayAgain decks, Navigate.MkToMatchup Nothing decks)
         ]
         $ \(choice, next) -> Spec.assertEqWith s (show choice) (Navigate.afterHome (Home.MkGo choice)) next
 

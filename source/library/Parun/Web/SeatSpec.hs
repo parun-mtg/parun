@@ -39,7 +39,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Seat" $ do
   let you = PlayerId.MkPlayerId 0
       them = PlayerId.MkPlayerId 1
-      fresh = Seat.newSeat Wording.unnamed you Ending.unseen Web.Question.MkStandard
+      fresh = Seat.newSeat Wording.unnamed (Just you) Ending.unseen Web.Question.MkStandard
       -- The view logs a heading for its turn, unread by a new seat.
       shown = PlayerViewSpec.testView
       -- An object only the board shows.
@@ -60,7 +60,7 @@ spec s = Spec.describe s "Parun.Web.Seat" $ do
       Spec.assertEqWith s "current" (Seat.current fresh) Nothing
 
     Spec.it s "counts what was seen already as read" $ do
-      let rejoined = Seat.newSeat Wording.unnamed you (Ending.see Wording.unnamed shown Ending.unseen) Web.Question.MkStandard
+      let rejoined = Seat.newSeat Wording.unnamed (Just you) (Ending.see Wording.unnamed shown Ending.unseen) Web.Question.MkStandard
       Spec.assertEqWith s "logged" (Seq.length (Seat.loggedFor you rejoined)) 1
       Spec.assertEqWith s "fresh" (Seat.freshOf you rejoined) 0
 
@@ -73,7 +73,7 @@ spec s = Spec.describe s "Parun.Web.Seat" $ do
 
     Spec.it s "tells what it logs by the seats' names" $ do
       let lost = shown {PlayerView.witnessed = PlayerView.witnessed shown <> [LoggedEvent.MkLoggedEvent EventGroup.first (GameEvent.LostTheGame them)]}
-          named = Seat.newSeat (Naming.MkNaming (Map.singleton them (Text.pack "Maya"))) you Ending.unseen Web.Question.MkStandard
+          named = Seat.newSeat (Naming.MkNaming (Map.singleton them (Text.pack "Maya"))) (Just you) Ending.unseen Web.Question.MkStandard
       Spec.assertBool s (Foldable.elem (Log.MkEvent Log.MkMajor (Text.pack "Maya loses the game.")) (Seat.loggedFor you (Seat.witness lost named))) "by name"
 
   Spec.describe s "current" $ do

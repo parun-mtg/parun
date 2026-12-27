@@ -57,6 +57,7 @@ spec s =
                     Link.MkAnswer (R.Object [(Text.pack "action", R.Text (Text.pack "Pass"))]),
                     Link.MkConcede,
                     Link.MkChanged (Change.MkBotSeated (PlayerId.MkPlayerId 2)),
+                    Link.MkChanged (Change.MkHostSees Viewpoint.EverySeat),
                     Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) (Ending.note (Change.MkBotSeated (PlayerId.MkPlayerId 2)) (Just (PlayerId.MkPlayerId 1)) Ending.unseen),
                     Link.MkEnd (Ending.MkEnding Ending.MkLost [Text.pack "Player 1 wins."] (Text.pack "{}\n") (Seq.fromList [Log.MkTurn 1 (PlayerId.MkPlayerId 0), Log.MkMana (PlayerId.MkPlayerId 0) [Text.pack "Forest", Text.pack "Forest"], Log.MkEvent Log.MkMajor (Text.pack "Player 1 casts Grizzly Bears."), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")]) (Just (PlayerId.MkPlayerId 1)) False [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (4, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, -2)])]),
                     Link.MkEnd (Ending.MkEnding Ending.MkWon [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 2)) False []),
@@ -119,7 +120,7 @@ spec s =
         Spec.describe s "saved" $ do
           Spec.it s "reads back a kept game, each bot's level and style by its slot, its options, its clock, a reply added as a line with the time banks then" $ do
             let game :: Link.Saved
-                game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "sets/a/one", Text.pack "Format: constructed\n24 Forest\n"), (Text.pack "Bot", Text.pack "20 Island\n"), (Text.pack "Here", Text.pack "20 Swamp\n"), (Text.pack "Yours", Text.pack "20 Plains\n")]) [Name.chosen (Text.pack "Morgan"), Name.listed (Text.pack "Lucas"), Nothing, Nothing] [0] (Map.fromList [(1, Link.MkHandedOver), (2, Link.MkYours)]) GameSettings.plain {GameSettings.ante = True, GameSettings.attackOption = Just AttackOption.Leftward} (Just 20))) (Map.fromList [(0, (Difficulty.MkEasy, Persona.MkAggro)), (3, (Difficulty.MkHard, Persona.MkControl))]) [(Link.MkReplied (R.Text (Text.pack "Keep")), Map.fromList [(PlayerId.MkPlayerId 0, 1195.5), (PlayerId.MkPlayerId 2, 1200)])] Nothing
+                game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "sets/a/one", Text.pack "Format: constructed\n24 Forest\n"), (Text.pack "Bot", Text.pack "20 Island\n"), (Text.pack "Here", Text.pack "20 Swamp\n"), (Text.pack "Yours", Text.pack "20 Plains\n")]) Nothing [Name.chosen (Text.pack "Morgan"), Name.listed (Text.pack "Lucas"), Nothing, Nothing] [0] (Map.fromList [(1, Link.MkHandedOver), (2, Link.MkYours)]) GameSettings.plain {GameSettings.ante = True, GameSettings.attackOption = Just AttackOption.Leftward} (Just 20))) (Map.fromList [(0, (Difficulty.MkEasy, Persona.MkAggro)), (3, (Difficulty.MkHard, Persona.MkControl))]) [(Link.MkReplied (R.Text (Text.pack "Keep")), Map.fromList [(PlayerId.MkPlayerId 0, 1195.5), (PlayerId.MkPlayerId 2, 1200)])] Nothing
                 more :: (Link.Step, Link.Banks)
                 more = (Link.MkReplied (R.Object [(Text.pack "action", R.Text (Text.pack "Pass"))]), Map.fromList [(PlayerId.MkPlayerId 0, 1195.5), (PlayerId.MkPlayerId 2, 1187.25)])
                 build = Text.pack "b"
@@ -129,14 +130,25 @@ spec s =
             let build = Text.pack "b"
                 more = (Link.MkReplied (R.Text (Text.pack "Pass")), Map.empty)
                 fillings = Map.fromList [(PlayerId.MkPlayerId 0, Link.MkFilledByBot Difficulty.MkEasy Persona.MkControl), (PlayerId.MkPlayerId 2, Link.MkFilledHere Link.MkHandedOver), (PlayerId.MkPlayerId 3, Link.MkFilledHere Link.MkYours), (PlayerId.MkPlayerId 4, Link.MkFilledByGoldfish), (PlayerId.MkPlayerId 5, Link.MkFilledByInvite)]
-            Foldable.for_ [Link.MkReplayed (Link.MkPlayedOn (Replay.MkScenario (Text.pack "rules/601 cast")) 7 (PlayerId.MkPlayerId 1) fillings [Nothing, Name.listed (Text.pack "Maya"), Name.chosen (Text.pack "Jo")] (Just 10)), Link.MkReplayed (Link.playedOn (Replay.MkPlayed (Text.pack "abc")) 0 (PlayerId.MkPlayerId 0))] $ \begun -> do
+            Foldable.for_ [Link.MkReplayed (Link.MkPlayedOn (Replay.MkScenario (Text.pack "rules/601 cast")) 7 (Link.MkPlaying (PlayerId.MkPlayerId 1)) fillings [Nothing, Name.listed (Text.pack "Maya"), Name.chosen (Text.pack "Jo")] (Just 10)), Link.MkReplayed (Link.playedOn (Replay.MkPlayed (Text.pack "abc")) 0 (PlayerId.MkPlayerId 0))] $ \begun -> do
               let game = Link.MkSaved key begun (Map.fromList [(0, (Difficulty.MkHard, Persona.MkAggro))]) [(Link.MkReplied (R.Text (Text.pack "Keep")), Map.empty)] Nothing
               Spec.assertEq s (Link.unsaved build (Link.saved build game <> Text.pack "\n" <> Link.savedStep more)) (Right game {Link.steps = Link.steps game <> [more]})
+
+          Spec.it s "reads back a kept game whose host has no seat, and the level it watches at, dealt or played on" $ do
+            let build = Text.pack "b"
+            Foldable.for_ [Viewpoint.Public, Viewpoint.EverySeat, Viewpoint.Everything] $ \level ->
+              Foldable.for_
+                [ Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n"), (Text.pack "two", Text.pack "20 Island\n")]) (Just level) [] [0] Map.empty GameSettings.plain Nothing),
+                  Link.MkReplayed (Link.MkPlayedOn (Replay.MkScenario (Text.pack "rules/601 cast")) 7 (Link.MkWatching level) Map.empty [] Nothing)
+                ]
+                $ \begun -> do
+                  let game = Link.MkSaved key begun Map.empty [(Link.MkReplied (R.Text (Text.pack "Keep")), Map.empty)] Nothing
+                  Spec.assertEq s (Link.unsaved build (Link.saved build game)) (Right game)
 
           Spec.it s "reads back a seat handed to a bot, in its place between the replies" $ do
             let build = Text.pack "b"
                 game :: Link.Saved
-                game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n")]) [] [0] Map.empty GameSettings.plain Nothing)) Map.empty [(Link.MkReplied (R.Text (Text.pack "Keep")), Map.empty), handover, (Link.MkReplied R.Null, Map.empty)] Nothing
+                game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n")]) Nothing [] [0] Map.empty GameSettings.plain Nothing)) Map.empty [(Link.MkReplied (R.Text (Text.pack "Keep")), Map.empty), handover, (Link.MkReplied R.Null, Map.empty)] Nothing
                 handover :: (Link.Step, Link.Banks)
                 handover = (Link.MkHanded (PlayerId.MkPlayerId 1) (Difficulty.MkHard, Persona.MkBalanced), Map.singleton (PlayerId.MkPlayerId 1) 12.5)
             Spec.assertEq s (Link.unsaved build (Link.saved build game)) (Right game)
@@ -153,13 +165,26 @@ spec s =
             Spec.assertEqWith s "the change" changes [Change.MkBotSeated (PlayerId.MkPlayerId 1)]
             Spec.assertEqWith s "none the next time" (Link.changesTo after (Foldable.foldr Link.changedBy before changes)) []
 
+          Spec.it s "a game's log opens on what the host sees, for each seat and a spectator, where the host watches" $ do
+            let read' seat host = Foldable.toList (Ending.loggedFor seat (Link.opening host seat))
+            Foldable.for_ [Nothing, Just (PlayerId.MkPlayerId 1)] $ \seat ->
+              Spec.assertEq s (fmap (read' seat) [Nothing, Just Viewpoint.Public]) [[], [Log.MkChanged (Change.MkHostSees Viewpoint.Public)]]
+
+          Spec.it s "reads a change off its line as news, and no other line, a guest's question given up for each of those" $ do
+            let build = Text.pack "b"
+                change = Change.MkHostSees Viewpoint.EverySeat
+                others = [Link.MkMatchup [] [], Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) Ending.unseen, Link.MkConcede]
+            Spec.assertEqWith s "the change" (Link.newsIn build (Link.encode build (Link.MkChanged change))) (Just change)
+            Spec.assertEqWith s "no other" (fmap (Link.newsIn build . Link.encode build) others) [Nothing, Nothing, Nothing]
+            Spec.assertEqWith s "nor another build's" (Link.newsIn (Text.pack "new") (Link.encode build (Link.MkChanged change))) Nothing
+
           Spec.it s "fills each seat invited by the default bot once uninvited, keeping every other" $ do
-            let game = Link.MkPlayedOn (Replay.MkScenario (Text.pack "rules/601 cast")) 7 (PlayerId.MkPlayerId 0) (Map.fromList [(PlayerId.MkPlayerId 1, Link.MkFilledByInvite), (PlayerId.MkPlayerId 2, Link.MkFilledByGoldfish)]) [] Nothing
+            let game = Link.MkPlayedOn (Replay.MkScenario (Text.pack "rules/601 cast")) 7 (Link.MkPlaying (PlayerId.MkPlayerId 0)) (Map.fromList [(PlayerId.MkPlayerId 1, Link.MkFilledByInvite), (PlayerId.MkPlayerId 2, Link.MkFilledByGoldfish)]) [] Nothing
             Spec.assertEq s (fmap (Link.fillingAt (Link.uninvited game) . PlayerId.MkPlayerId) [1, 2]) [Link.defaultFilling, Link.MkFilledByGoldfish]
 
           Spec.it s "reads back the clock running as the page was left, stamped or not, as the last line" $ do
             let game :: Link.Saved
-                game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n")]) [] [] Map.empty GameSettings.plain (Just 5))) Map.empty [(Link.MkReplied (R.Text (Text.pack "Keep")), Map.fromList [(PlayerId.MkPlayerId 0, 300)])] Nothing
+                game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n")]) Nothing [] [] Map.empty GameSettings.plain (Just 5))) Map.empty [(Link.MkReplied (R.Text (Text.pack "Keep")), Map.fromList [(PlayerId.MkPlayerId 0, 300)])] Nothing
                 build = Text.pack "b"
                 stamped = Clock.MkKept (PlayerId.MkPlayerId 0) 299.5 1000000 (Just 1012500)
             Foldable.for_ [stamped, stamped {Clock.leftAt = Nothing}] $ \ran ->
@@ -169,5 +194,5 @@ spec s =
 
           Spec.it s "refuses a game another build played" $ do
             let game :: Link.Saved
-                game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n")]) [] [] Map.empty GameSettings.plain Nothing)) Map.empty [] Nothing
+                game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n")]) Nothing [] [] Map.empty GameSettings.plain Nothing)) Map.empty [] Nothing
             Spec.assertBool s (either (Text.isInfixOf (Text.pack "another build")) (const False) (Link.unsaved (Text.pack "new") (Link.saved (Text.pack "old") game))) "refused"
