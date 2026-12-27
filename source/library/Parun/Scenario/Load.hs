@@ -1,6 +1,7 @@
 {-# LANGUAGE Safe #-}
 
--- Reads scenarios from disk: data/scenarios, and any file a caller names.
+-- Reads scenarios from disk: data/scenarios, and any file a caller names; and
+-- the puzzles of data/puzzles.
 module Parun.Scenario.Load where
 
 import qualified Control.Monad as Monad
@@ -10,18 +11,24 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
+import qualified Parun.Codec.Puzzle as Puzzle
 import qualified Parun.Codec.Scenario as Scenario
 import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.DataRoot as DataRoot
+import qualified Parun.Types.Puzzle as Puzzle.Type
 import qualified Parun.Types.Scenario as Scenario.Type
 
 -- | The scenarios beneath a data directory, as Parun.Registry.rootIn finds
 -- its cards.
 rootIn :: DataRoot.DataRoot -> FilePath
 rootIn dataRoot = DataRoot.unwrap dataRoot <> "/scenarios"
+
+-- | The puzzles beneath a data directory, a listing 'listRoot' gives.
+puzzlesIn :: DataRoot.DataRoot -> FilePath
+puzzlesIn dataRoot = DataRoot.unwrap dataRoot <> "/puzzles"
 
 -- | A data directory's scenario-manifest.json, the scenarios worth looking
 -- at in the web client's replay (Parun.Browser.Replay), by theme.
@@ -46,6 +53,10 @@ parseTitles = decodeWith (Common.textMap id Right Common.text)
 -- | Decoded as UTF-8 explicitly, for Parun.Registry.parseCard's reason.
 parse :: ByteString.ByteString -> Either Text.Text Scenario.Type.Scenario
 parse = decodeWith Scenario.codec
+
+-- | A puzzle's file, as 'parse' reads a scenario's.
+parsePuzzle :: ByteString.ByteString -> Either Text.Text Puzzle.Type.Puzzle
+parsePuzzle = decodeWith Puzzle.codec
 
 -- | A file's bytes as UTF-8 JSON, decoded by the codec.
 decodeWith :: Codec.Codec a -> ByteString.ByteString -> Either Text.Text a

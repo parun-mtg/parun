@@ -27,6 +27,7 @@ import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Monarch as Monarch
+import qualified Parun.Engine.Offered as Offered
 import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Resolve.Effect as Resolve
@@ -38,7 +39,6 @@ import qualified Parun.Play.Bot as Bot
 import qualified Parun.Play.Chance as Chance
 import qualified Parun.Registry as Registry
 import qualified Parun.ReplaySpec as ReplaySpec
-import qualified Parun.Scenario as Scenario
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Answerer as Answerer
@@ -844,7 +844,7 @@ watching =
         let prompt = Asked.prompt asked
          in case Driver.deciderOf prompt of
               Nothing -> pure ()
-              Just _ -> Trans.lift (State.modify' (<> [MkAnswered (Scenario.withinOffer prompt answer) (declares prompt answer)]))
+              Just _ -> Trans.lift (State.modify' (<> [MkAnswered (Offered.withinOffer prompt answer) (declares prompt answer)]))
     }
 
 declares :: Prompt.Prompt r -> r -> Bool

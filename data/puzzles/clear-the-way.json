@@ -1,0 +1,44 @@
+{
+  "description": "Clear the Way",
+  "goal": { "WinBy": 1 },
+  "brief": "Your opponent has no cards in hand.",
+  "note": "Shock the Skeletons before blockers are declared. Bob either lets them die or regenerates them, which taps them (CR 701.19a): an untapped Skeletons is gone either way, and the Spider alone can't block a creature with menace (CR 702.111b), so the Brute deals 3 and Lightning Bolt the last 3. Regenerating early, before the Shock or in response to it, only makes the shield that taps them. Bob has one black mana and nothing else to do with it. The other lines are one short: both spells at Bob deal 5 and leave two blockers for the Brute; Bolt on the Skeletons leaves the Brute's 3 and Shock's 2; both spells on the Spider leave 3; a spell held until the Brute is blocked is too late, since it stays blocked (CR 509.1h).",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "turn": 1,
+    "seats": [
+      {
+        "name": "alice",
+        "life": 4,
+        "battlefield": [
+          { "card": "Boggart Brute", "label": "brute", "ready": true },
+          { "card": "Mountain", "label": "m1", "ready": true },
+          { "card": "Mountain", "label": "m2", "ready": true }
+        ],
+        "hand": [
+          { "card": "Shock", "label": "shock" },
+          { "card": "Lightning Bolt", "label": "bolt" }
+        ],
+        "library": [{ "card": "Mountain" }, { "card": "Mountain" }, { "card": "Mountain" }]
+      },
+      {
+        "name": "bob",
+        "life": 6,
+        "battlefield": [
+          { "card": "Drudge Skeletons", "label": "skeletons", "ready": true },
+          { "card": "Giant Spider", "label": "spider", "ready": true },
+          { "card": "Swamp", "label": "swamp", "ready": true }
+        ],
+        "library": [{ "card": "Swamp" }, { "card": "Swamp" }, { "card": "Swamp" }]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$shock", "targets": ["$skeletons"], "mana": ["$m1", null] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "Activate": { "object": "$skeletons", "mana": ["$swamp"] } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$brute"] } },
+    { "turn": 1, "step": "PostcombatMain", "player": "alice", "do": { "Cast": { "object": "$bolt", "targets": ["$bob"], "mana": ["$m2"] } } }
+  ]
+}

@@ -9,6 +9,7 @@ module Parun.Browser.Replay where
 
 import qualified Control.Exception as Exception
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.ByteString as ByteString
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
@@ -28,6 +29,7 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
 import qualified Parun.Scenario.Load as Load
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Puzzle as Puzzle
 import qualified Parun.Types.Scenario as Scenario.Type
 import qualified Parun.Types.Stop as Stop
 import qualified Parun.Types.Viewpoint as Viewpoint
@@ -61,6 +63,17 @@ decode name = do
   (_, decoded) <- Load.loadFile (root <> "/" <> Text.unpack name <> ".json")
   pure (either (Left . Text.unpack) Right decoded)
 
+-- | Every puzzle, by its name (a file name beneath data/puzzles, less its
+-- extension), or why one does not decode, once the decks have arrived.
+puzzles :: IO (Either Text.Text [(Text.Text, Puzzle.Puzzle)])
+puzzles = do
+  let root = Load.puzzlesIn Browser.dataRoot
+      named path decoded =
+        let name = Web.Scenario.nameOf root path
+         in Bifunctor.bimap (\problem -> Text.pack "The puzzle " <> name <> Text.pack " does not decode: " <> problem) ((,) name) decoded
+  paths <- Load.listRoot root
+  sequenceA <$> traverse (\path -> named path . Load.parsePuzzle <$> ByteString.readFile path) paths
+
 -- | Where the replay was left for.
 data Exit
   = MkToList
@@ -78,12 +91,12 @@ data Exit
 -- position a turn begins is kept once reached, and the log each seat read
 -- through it once read, for the log of every later position
 -- (Web.Replay.earlier); so is what each run keeps for the next to resume
--- from (Scenario.replay).
+-- from (Scenario.replay). A puzzle's (`solution`) is not played on from.
 -- While no tap waits, the runs go on ahead a few positions at a time, so a
 -- later position is kept before it is asked for; a step's taps
 -- queued while the engine works add up to one move.
-viewer :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (Natural.Type.Natural -> IO ()) -> Registry.Registry Identity.Identity -> Text.Text -> Maybe History.Game -> Scenario.Type.Scenario -> Natural.Type.Natural -> IO Exit
-viewer page moved registry name played scenario given = do
+viewer :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (Natural.Type.Natural -> IO ()) -> Registry.Registry Identity.Identity -> Text.Text -> Maybe History.Game -> Bool -> Scenario.Type.Scenario -> Natural.Type.Natural -> IO Exit
+viewer page moved registry name played solution scenario given = do
   kept <- IORef.newIORef Map.empty
   logs <- IORef.newIORef Map.empty
   resumable <- IORef.newIORef Scenario.keeping
@@ -157,7 +170,7 @@ viewer page moved registry name played scenario given = do
               board <- Web.Replay.board drawn
               again <- readingOf board (Web.Card.object r) (Web.Card.pinned r)
               pure again {Web.Card.choice = Web.Card.choice r}
-            frame = drawn {Web.Replay.reading = reading, Web.Replay.earlier = earlier, Web.Replay.outcome = outcome, Web.Replay.kept = fmap History.key played}
+            frame = drawn {Web.Replay.reading = reading, Web.Replay.earlier = earlier, Web.Replay.outcome = outcome, Web.Replay.kept = fmap History.key played, Web.Replay.solution = solution}
         Browser.display page . fmap Screen.MkReplay $ Web.Replay.view called frame
         (tapped, value) <- awaiting
         let moveTo target = if target == at then go playing at stop viewing Nothing else reach target >>= \next -> go (playing && target < count) target next viewing Nothing

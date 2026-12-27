@@ -588,6 +588,16 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         bar screen = Text.isInfixOf (Text.pack "<span class=\"seat-chip seat-1\" title=\"The seat this screen shows\">Player 2</span>") (Html.toText (Question.Web.view Wording.unnamed request screen))
     Spec.assertEqWith s "named, not" (bar Question.Web.blank {Question.Web.seatNamed = True}, bar Question.Web.blank) (True, False)
 
+  Spec.it s "a puzzle's goal shows on the turn bar while the seat is asked and while it watches, and no other game's" $ do
+    let request = requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
+        puzzle = Question.Web.blank {Question.Web.goal = Text.pack "Win this turn"}
+        asked = Question.Web.view Wording.unnamed request
+        watched = Question.Web.watching Wording.unnamed (Just S.alice) [S.bob] False request
+        chip = Text.isInfixOf (Text.pack ">Win this turn</span>") . Html.toText
+    Spec.assertEqWith s "asked: a puzzle, another" (chip (asked puzzle), chip (asked Question.Web.blank)) (True, False)
+    Spec.assertEqWith s "watching: a puzzle, another" (fmap chip (watched puzzle), fmap chip (watched Question.Web.blank)) (Just True, Just False)
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "goal-chip") (Html.toText (asked Question.Web.blank)))) "no empty chip"
+
   Spec.it s "a seat named in the lobby is called by its name wherever the screen names it" $ do
     let gs0 = Setup.emptyGame S.bothPlayers
         gs = gs0 {GameState.turn = (GameState.turn gs0) {TurnRegisters.activePlayer = S.bob}, GameState.control = S.turnControl S.alice S.bob}
@@ -3384,7 +3394,8 @@ frameAt stop =
       Replay.failure = Nothing,
       Replay.reading = Nothing,
       Replay.written = Map.empty,
-      Replay.kept = Nothing
+      Replay.kept = Nothing,
+      Replay.solution = False
     }
 
 -- | The turn bar of the replay page at the stop.
@@ -3543,7 +3554,7 @@ playedThrough dataRoot s registry name at kind taps = do
             IORef.writeIORef after (Just (Asked.game asked))
             Exception.Extra.throw PlayedThrough.MkPlayedThrough
           _ -> pure (S.identityAnswer prompt)
-  ended <- Exception.try (Scenario.branch registry at onward scenario)
+  ended <- Exception.try (Scenario.branch registry at (const False) onward scenario)
   done <- IORef.readIORef after
   shown <- IORef.readIORef answered'
   case (ended, done) of

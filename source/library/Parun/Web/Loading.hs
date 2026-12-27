@@ -15,7 +15,7 @@ import qualified Parun.Web.Html as Html
 
 -- | Something a screen waits on.
 data Need
-  = -- | The deck lists and formats.
+  = -- | The deck lists, formats and puzzles.
     MkDecks
   | -- | Every card.
     MkCards

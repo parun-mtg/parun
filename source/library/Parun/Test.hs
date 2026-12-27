@@ -151,6 +151,7 @@ import qualified Parun.ModalSpec
 import qualified Parun.MoveCounterSpec
 import qualified Parun.MulliganSpec
 import qualified Parun.MutateSpec
+import qualified Parun.ObjectIdsSpec
 import qualified Parun.ObjectRestrictionSpec
 import qualified Parun.OracleReadingSpec
 import qualified Parun.OracleSpec
@@ -183,6 +184,7 @@ import qualified Parun.PrintingSpec
 import qualified Parun.ProjectionSpec
 import qualified Parun.ProtocolSpec
 import qualified Parun.PutCounterSpec
+import qualified Parun.PuzzleSpec
 import qualified Parun.RadSpec
 import qualified Parun.RangeOfInfluenceSpec
 import qualified Parun.RecordSpec
@@ -485,6 +487,7 @@ spec s dataRoot reference corpus = do
   Parun.ReversalSpec.spec s registry
   Parun.RingSpec.spec s registry
   Parun.RoomSpec.spec s registry
+  Parun.ObjectIdsSpec.spec s
   Parun.ObjectRestrictionSpec.spec s registry
   Parun.SagaSpec.spec s registry
   Parun.ProtocolSpec.spec s registry
@@ -498,6 +501,8 @@ spec s dataRoot reference corpus = do
   Parun.DecksSpec.spec s dataRoot registry
   Parun.LegalitySpec.spec s dataRoot registry reference
   Parun.ReplySpec.spec s registry
+  Parun.PuzzleSpec.corpusSpec dataRoot s registry
+  Parun.PuzzleSpec.spec s registry
   Parun.ScenarioSpec.corpusSpec dataRoot s registry
   Parun.ScenarioSpec.loadSpec dataRoot s
   Parun.ScenarioSpec.perturbSpec s registry

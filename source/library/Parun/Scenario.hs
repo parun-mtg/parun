@@ -48,7 +48,6 @@ import qualified Parun.Engine.Card as Engine.Card
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Contraption as Contraption
-import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Damage as Event.Damage
@@ -59,20 +58,18 @@ import qualified Parun.Engine.GrandMelee as GrandMelee
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Ledger as Ledger
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.Offered as Offered
 import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
-import qualified Parun.Engine.Resolve.Common as Resolve.Common
 import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Script as Script
 import qualified Parun.Engine.Seating as Seating
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Sticker as Sticker
 import qualified Parun.Engine.StickerSupply as StickerSupply
-import qualified Parun.Engine.Subtype as Engine.Subtype
 import qualified Parun.Engine.Target as Target
-import qualified Parun.Engine.TextWord as Engine.TextWord
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Extra.Int as Int
@@ -115,7 +112,6 @@ import qualified Parun.Types.Concession as Concession
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostOffer as CostOffer
 import qualified Parun.Types.CountIs as CountIs
-import qualified Parun.Types.CounterKindFor as CounterKindFor
 import qualified Parun.Types.CountersAre as CountersAre
 import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageEvent as DamageEvent
@@ -146,7 +142,6 @@ import qualified Parun.Types.Label as Label
 import qualified Parun.Types.LifeIs as LifeIs
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
-import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ManaValueIs as ManaValueIs
@@ -523,20 +518,22 @@ data Branching
 
 -- | The scenario run as `replay` runs it to the stop at `at`, then played on
 -- from that stop, every later question put to `onward`, until the game has a
--- result or a whole game's steps (replayBudget) have passed: the web client's
+-- result, `halting` holds between two whole steps played on, or a whole game's
+-- steps (replayBudget) have passed: the web client's
 -- branch (Parun.Browser.Replay.branch). The stop past the last entry is where
 -- `replay` ends: a board's run at the end of the step its timeline is spent
 -- in, a recording's at the first question past it. A name looked up is
 -- fetched and the question asked again, where `run` starts over, which takes
 -- the same answers to the same question.
-branch :: (Monad m) => Registry.Registry m -> Natural.Type.Natural -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Scenario.Scenario -> m (Either Failure.ScenarioFailure GameState.GameState)
-branch registry at onward scenario =
-  let -- A board's run hands over where `replay` ends it.
-      handOver gs = do
+branch :: (Monad m) => Registry.Registry m -> Natural.Type.Natural -> (GameState.GameState -> Bool) -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Scenario.Scenario -> m (Either Failure.ScenarioFailure GameState.GameState)
+branch registry at halting onward scenario =
+  let -- A board's run hands over where `replay` ends it, and may halt from the next step on.
+      stopping gs = do
         standing <- State.get
         case standing of
           MkScripted rehearsal | Right True <- settled (State.evalStateT (finished gs) rehearsal) -> False <$ State.put MkOnward
-          _ -> pure False
+          MkScripted _ -> pure False
+          MkOnward -> pure (halting gs)
    in do
         staging <- case Scenario.start scenario of
           Start.FromBoard board -> fmap (fmap (\placed' -> (placed', Nothing))) (stage registry board)
@@ -546,7 +543,7 @@ branch registry at onward scenario =
           Right (board, matchup) ->
             let first = (rehearsalOf (Scenario.timeline scenario) board) {reference = Just Map.empty, replaying = Maybe.isJust matchup, stopAt = Just at}
                 dealt = maybe (pure (Staged.state board)) (fmap snd . Engine.runGameAsked (answerBranch registry onward) (Staged.state board) . Setup.newGame (Resolve.performHandAction Engine.playSubgame)) matchup
-             in Except.runExceptT (State.evalStateT (dealt >>= Driver.drive [] (Answerer.MkAnswerer (answerBranch registry onward)) replayBudget handOver) (MkScripted first))
+             in Except.runExceptT (State.evalStateT (dealt >>= Driver.drive [] (Answerer.MkAnswerer (answerBranch registry onward)) replayBudget stopping) (MkScripted first))
 
 -- | A branch's question: answered from the timeline until the stop, then by
 -- `onward`.
@@ -1314,7 +1311,7 @@ answerDedicated decider asked =
           onEntry unscheduled key kind offers (takeForSource gs key source) $ \verb -> case verb of
             Move.AssignDamage assignment -> Just $ do
               chosen <- fmap Map.fromList (traverse (resolveDamage gs key kind offered) (Map.toAscList assignment))
-              Monad.unless (withinOffer prompt chosen) (failWith (Failure.MkUnofferedAnswer key verb kind))
+              Monad.unless (Offered.withinOffer prompt chosen) (failWith (Failure.MkUnofferedAnswer key verb kind))
               pure chosen
             _ -> Nothing
         -- CR 603.3b: every entry named by its source, a repeated source taking
@@ -1483,7 +1480,7 @@ answerGeneric gs key kind index timed prompt =
           -- it means one (Answer.unoffered), and then it must be outside: a script
           -- out of line with its prompt fails either way rather than passing on the
           -- engine's fallback.
-          case (allowed, withinOffer prompt chosen, Answer.unoffered answer) of
+          case (allowed, Offered.withinOffer prompt chosen, Answer.unoffered answer) of
             (False, _, _) -> failWith (Failure.MkUnexpectedActionChoice key verb (kind <> Text.pack ": the rule refuses it") [])
             (True, True, False) -> pure chosen
             (True, False, True) -> pure chosen
@@ -1498,7 +1495,7 @@ answerGeneric gs key kind index timed prompt =
           -- One the runner cannot judge goes to the engine, which must ask the same
           -- prompt again (CR 734.1), as a refused action must: answerPrompt checks
           -- the next prompt, and settle the end of the run.
-          if allowed && withinOffer prompt chosen
+          if allowed && Offered.withinOffer prompt chosen
             then chosen <$ State.modify' (\rehearsal -> rehearsal {refusing = Just (key, verb, kind)})
             else do
               found <- takeAnswer gs (Just (When.player key)) kind
@@ -1514,234 +1511,6 @@ legalAnswer :: GameState.GameState -> Prompt.Type.Prompt r -> r -> Run Bool
 legalAnswer gs prompt chosen = case prompt of
   Prompt.Type.ChooseCardName _ chooser _ restriction _ -> fmap (Interpreter.admitsName gs chooser restriction . snd) (referenced chosen)
   _ -> pure True
-
--- | Whether an answer names only what its prompt offers, for a prompt that
--- offers a list, and stays within its bounds, for one that offers a range. A
--- refused answer naming more is refused already; a taken one must carry
--- Answer.unoffered to reach the engine, which reads it with its own fallback.
---
--- Total over the prompts, so a new one is an arm here. An arm answering True
--- outright is a prompt whose every answer is on offer, or whose answer the
--- engine judges whole; the groups below say which.
-withinOffer :: Prompt.Type.Prompt r -> r -> Bool
-withinOffer prompt chosen = case prompt of
-  Prompt.Type.RandomCard names -> Foldable.elem chosen names
-  Prompt.Type.ChooseConjuredCard _ _ names -> Foldable.elem chosen names
-  Prompt.Type.RandomPlayer players -> Foldable.elem chosen players
-  Prompt.Type.RandomTarget targets -> Foldable.elem chosen targets
-  Prompt.Type.RandomClause clauses -> Foldable.elem chosen clauses
-  Prompt.Type.ChooseOpponent _ _ _ _ players -> Foldable.elem chosen players
-  Prompt.Type.ChoosePlayer _ _ _ players -> Foldable.elem chosen players
-  Prompt.Type.ChooseProliferate _ _ objects players ->
-    Foldable.all (\y -> Foldable.elem y objects) (fst chosen) && Foldable.all (\y -> Foldable.elem y players) (snd chosen)
-  Prompt.Type.ChooseCardInGraveyard _ _ _ cards _ -> Foldable.elem chosen cards
-  Prompt.Type.ChooseCardFromAmong _ _ _ cards -> Foldable.elem chosen cards
-  Prompt.Type.Search _ _ cards _ -> Foldable.all (\y -> Foldable.elem y cards) chosen
-  Prompt.Type.CastWhileSearching _ _ offers -> Foldable.all (\y -> Foldable.elem y offers) chosen
-  Prompt.Type.ChooseTimeTravel _ _ _ objects -> Foldable.all (\y -> Foldable.elem y objects) (Map.keys chosen)
-  Prompt.Type.ChooseSacrifices _ _ _ objects _ _ -> Foldable.all (\y -> Foldable.elem y objects) chosen
-  Prompt.Type.ChooseOfferedCastSpell _ _ offers -> Foldable.elem chosen offers
-  Prompt.Type.RollDie sides -> 1 <= chosen && chosen <= sides
-  Prompt.Type.RandomNumber low high -> low <= chosen && chosen <= high
-  Prompt.Type.ChooseMixedCounterRemoval _ _ _ _ _ bearers -> Map.isSubmapOfBy (Map.isSubmapOfBy (<=)) chosen bearers
-  Prompt.Type.ChoosePlayerCounterRemoval _ _ _ _ _ bearers -> Map.isSubmapOfBy (Map.isSubmapOfBy (<=)) chosen bearers
-  Prompt.Type.ChooseWordSwap _ _ _ _ families newWord -> Engine.TextWord.swappable families newWord chosen
-  Prompt.Type.RandomFirstPlayer players -> Foldable.elem chosen players
-  Prompt.Type.RandomObject objects -> Foldable.elem chosen objects
-  Prompt.Type.RandomStickerSheet slots -> Foldable.elem chosen slots
-  Prompt.Type.ChooseDieResult _ _ _ _ results -> toInteger chosen < toInteger (Foldable.length results)
-  Prompt.Type.ChooseCoinResult _ _ faces _ _ -> Foldable.elem chosen faces
-  Prompt.Type.ChooseDiscard _ _ cards _ _ -> Foldable.all (\y -> Foldable.elem y cards) chosen
-  Prompt.Type.ChooseScry _ _ cards -> Foldable.all (\y -> Foldable.elem y cards) (uncurry (<>) chosen)
-  Prompt.Type.ChooseSurveil _ _ cards -> Foldable.all (\y -> Foldable.elem y cards) (uncurry (<>) chosen)
-  Prompt.Type.ChooseFateseal _ _ _ cards -> Foldable.all (\y -> Foldable.elem y cards) (uncurry (<>) chosen)
-  Prompt.Type.ChooseDefender _ _ players -> Foldable.elem chosen players
-  Prompt.Type.ChooseRingBearer _ _ objects -> Foldable.elem chosen objects
-  Prompt.Type.ChooseBolster _ _ _ objects -> Foldable.elem chosen objects
-  Prompt.Type.ChooseAmass _ _ _ objects -> Foldable.elem chosen objects
-  Prompt.Type.ChooseBlight _ _ _ objects -> Foldable.elem chosen objects
-  Prompt.Type.ChooseBehold _ _ _ objects -> Foldable.elem chosen objects
-  Prompt.Type.ChooseVote _ _ _ choices abstain -> maybe abstain (\y -> Foldable.elem y choices) chosen
-  Prompt.Type.ChooseCounterKind _ _ for kinds -> case for of
-    CounterKindFor.AnotherOnPlayer _ -> Foldable.elem chosen kinds
-    CounterKindFor.MovedBetween _ _ -> Foldable.elem chosen kinds
-    CounterKindFor.EnteringWith _ -> Foldable.elem chosen kinds
-    CounterKindFor.AnotherOn _ -> Foldable.elem chosen kinds
-    CounterKindFor.PlacedOn _ -> Foldable.elem chosen kinds
-    CounterKindFor.CopiedBy _ -> Foldable.elem chosen kinds
-  Prompt.Type.ChooseCounterOrNone _ _ _ _ kinds -> Foldable.all (\y -> Foldable.elem y kinds) chosen
-  Prompt.Type.ChooseDamageSource _ _ _ objects -> Foldable.elem chosen objects
-  Prompt.Type.ChooseCardInHand _ _ _ cards -> Foldable.elem chosen cards
-  Prompt.Type.ChooseAnyNumber _ _ _ _ objects _ _ -> Foldable.all (\y -> Foldable.elem y objects) chosen
-  Prompt.Type.ChooseDungeon _ _ dungeons -> Foldable.elem chosen dungeons
-  Prompt.Type.ChooseSticker _ _ _ offered -> Foldable.elem chosen offered
-  Prompt.Type.ChooseStickerOrNone _ _ _ offered -> Foldable.all (\y -> Foldable.elem y offered) chosen
-  Prompt.Type.ChooseNamePosition _ _ _ positions -> Foldable.elem chosen positions
-  Prompt.Type.ChooseTurnMarker _ _ markers -> Foldable.elem chosen markers
-  Prompt.Type.ChooseCompanion _ _ companions -> Foldable.all (\y -> Foldable.elem y companions) chosen
-  Prompt.Type.ChooseRoom _ _ _ rooms -> Foldable.elem chosen rooms
-  Prompt.Type.ChooseHalf _ _ _ names -> Foldable.elem chosen names
-  Prompt.Type.ChooseWord _ _ _ offered -> Foldable.elem chosen offered
-  Prompt.Type.ChooseLegend _ _ objects _ -> Foldable.elem chosen objects
-  Prompt.Type.ChooseAttackTarget _ _ _ targets -> Foldable.elem chosen targets
-  Prompt.Type.ChooseEnlist _ _ _ objects -> Foldable.all (\y -> Foldable.elem y objects) chosen
-  Prompt.Type.ChooseEncode _ _ _ objects -> Foldable.all (\y -> Foldable.elem y objects) chosen
-  Prompt.Type.ChooseRerolledDie _ _ _ objects -> Foldable.all (\y -> Foldable.elem y objects) chosen
-  Prompt.Type.ChooseSearchZones _ _ places -> Foldable.all (\y -> Set.member y places) chosen
-  Prompt.Type.ChooseX _ _ _ _ least greatest -> case chosen of
-    XDecision.Announces x -> least <= x && Foldable.all (x <=) greatest
-    XDecision.Withdraws -> True
-  Prompt.Type.ChooseLearn _ _ _ modes -> Foldable.all (\y -> Foldable.elem y modes) chosen
-  Prompt.Type.ChooseSplice _ _ _ offers -> Foldable.all (\y -> Foldable.elem y (fmap fst offers)) chosen
-  Prompt.Type.ChooseAssistant _ _ _ players -> Foldable.all (\y -> Foldable.elem y players) chosen
-  Prompt.Type.ChooseRevealOnEntry _ _ _ cards -> Foldable.all (\y -> Foldable.elem y cards) chosen
-  Prompt.Type.ChooseManaType _ _ _ types -> Foldable.elem chosen types
-  Prompt.Type.ChooseCardType _ _ _ types -> Foldable.elem chosen types
-  Prompt.Type.ChooseColor _ _ _ colors -> Foldable.elem chosen colors
-  Prompt.Type.ChooseDesignation _ _ _ sectors -> Foldable.elem chosen sectors
-  Prompt.Type.ChooseProtector _ _ _ players _ -> Foldable.elem chosen players
-  Prompt.Type.ChooseActivePlayer _ _ players -> Foldable.elem chosen players
-  Prompt.Type.ChooseExilesFromGraveyard _ _ _ cards _ -> Foldable.all (\y -> Foldable.elem y cards) chosen
-  Prompt.Type.ChooseMaterials _ _ _ objects _ _ -> Foldable.all (\y -> Foldable.elem y objects) chosen
-  Prompt.Type.ChooseExilesTotalling _ _ _ _ cards _ _ _ -> Foldable.all (\y -> Foldable.elem y (fmap fst cards)) chosen
-  Prompt.Type.ChoosePermanent _ _ _ objects _ _ -> Foldable.elem chosen objects
-  Prompt.Type.ChooseForTotalPower _ _ _ _ objects _ -> Foldable.all (\y -> Foldable.elem y (fmap fst objects)) chosen
-  Prompt.Type.ChooseTaps _ _ _ _ objects _ -> Foldable.all (\y -> Foldable.elem y objects) chosen
-  Prompt.Type.ChooseReturns _ _ _ objects _ -> Foldable.all (\y -> Foldable.elem y objects) chosen
-  Prompt.Type.ChooseExiles _ _ _ objects _ -> Foldable.all (\y -> Foldable.elem y objects) chosen
-  Prompt.Type.ChooseCounterRemoval _ _ _ objects -> Foldable.elem chosen objects
-  Prompt.Type.ChooseCounterRemovalAmong _ _ _ _ bearers -> Map.isSubmapOfBy (<=) chosen bearers
-  Prompt.Type.ChooseCounterRemovalAtLeast _ _ _ _ bearers -> Map.isSubmapOfBy (<=) chosen bearers
-  Prompt.Type.ChooseCounterRemovalUpTo _ _ _ _ bearers -> Map.isSubmapOfBy (<=) chosen bearers
-  Prompt.Type.ChooseDistribution _ _ _ fewest total candidates -> Resolve.Common.distributes fewest total candidates chosen
-  Prompt.Type.ChooseDivision _ _ _ dividing targets -> Target.divides dividing targets chosen
-  Prompt.Type.ChooseAttachment _ _ _ objects -> Foldable.elem chosen objects
-  Prompt.Type.ChoosePlayPermission _ _ _ permissions -> Foldable.elem chosen permissions
-  Prompt.Type.ChooseHeldPermission _ _ _ permissions -> Foldable.elem chosen permissions
-  Prompt.Type.ChooseClause _ _ _ _ _ clauses neither _ -> maybe neither (\y -> Foldable.elem y clauses) chosen
-  Prompt.Type.ChooseModes _ _ _ modes _ -> Foldable.all (\y -> Set.member y modes) chosen
-  Prompt.Type.ChooseManaToSpend _ _ units -> Foldable.elem chosen units
-  Prompt.Type.ChooseManaSpentOnX _ _ _ shares -> Foldable.elem chosen shares
-  Prompt.Type.AnnouncePhyrexianPayment _ _ _ _ payments -> Foldable.elem chosen payments
-  Prompt.Type.AnnounceHybridPayment _ _ _ _ payments -> Foldable.elem chosen payments
-  Prompt.Type.AnnounceHybridHalf _ _ _ _ types -> Foldable.elem chosen types
-  Prompt.Type.ChooseHybridHalf _ _ _ _ symbols -> Foldable.elem chosen symbols
-  Prompt.Type.ChooseReducedCost _ _ _ costs -> Foldable.elem chosen costs
-  Prompt.Type.Bottom _ _ cards _ -> Foldable.all (\y -> Foldable.elem y cards) chosen
-  Prompt.Type.MulliganAction _ _ actions -> Foldable.all (\y -> Foldable.elem y actions) chosen
-  Prompt.Type.OpeningHandAction _ _ actions -> Foldable.all (\y -> Foldable.elem y actions) chosen
-  Prompt.Type.ChooseCost _ _ _ costs _ _ -> Foldable.elem chosen costs
-  Prompt.Type.ChooseManaSource _ _ _ candidates _ -> Foldable.all (\y -> Foldable.elem y candidates) chosen
-  Prompt.Type.ChooseExtraManaSource _ _ candidates -> Foldable.all (\y -> Foldable.elem y candidates) chosen
-  Prompt.Type.ChooseCopyTarget _ _ _ objects -> Foldable.all (\y -> Foldable.elem y objects) chosen
-  Prompt.Type.ChooseManaYield _ _ _ options -> Foldable.elem chosen options
-  Prompt.Type.ChooseLoopMembers _ _ _ howMany members -> Foldable.all (\y -> Foldable.elem y members) chosen && (howMany /= LoopMembers.One || Foldable.length chosen == 1)
-  Prompt.Type.ChoosePile _ _ _ piles _ -> Foldable.elem chosen piles
-  Prompt.Type.ChooseFromOutsideTheGame _ _ cards least most -> Foldable.all (\y -> Foldable.elem y (fmap fst cards)) chosen && least <= List.genericLength chosen && List.genericLength chosen <= most
-  Prompt.Type.DeclareAttackers _ _ attackers -> Foldable.all (\y -> Foldable.elem y attackers) chosen
-  Prompt.Type.DeclareBands _ _ attackers -> Foldable.all (Foldable.all (\y -> Foldable.elem y (fmap fst attackers))) chosen
-  Prompt.Type.DividePiles _ _ creatures _ -> Foldable.all (Foldable.all (\y -> Foldable.elem y creatures)) chosen
-  Prompt.Type.DeclareBlockers _ _ blockers attackers -> Foldable.all (\y -> Foldable.elem y (fmap fst blockers)) (Map.keys chosen) && Foldable.all (Foldable.all (\y -> Foldable.elem y attackers)) chosen
-  Prompt.Type.ChooseTargets _ _ _ offered -> Map.isSubmapOfBy (\picked (_, legal) -> Set.isSubsetOf picked legal) chosen offered
-  Prompt.Type.AnnounceTargets _ _ _ offered -> Foldable.all (\y -> Map.member y offered) (Map.keys chosen)
-  Prompt.Type.AssignCombatDamage _ _ _ offered _ _ power -> Damage.wellFormedAssignment offered power chosen
-  Prompt.Type.ChooseRedistribution _ _ totals -> Foldable.all (\y -> Foldable.elem y (fmap fst totals)) (Map.keys chosen <> Map.elems chosen)
-  Prompt.Type.ChooseDistributedMovedCounters _ _ _ _ _ candidates -> Foldable.all (\y -> Foldable.elem y candidates) (Map.keys chosen)
-  Prompt.Type.ChooseMovedCounters _ _ _ _ available -> Map.isSubmapOfBy (<=) chosen available
-  Prompt.Type.ChooseMovedCountersAtLeastOne _ _ _ _ available -> Map.isSubmapOfBy (<=) chosen available
-  Prompt.Type.ChooseStoredRerolls _ _ _ stored -> Map.isSubmapOfBy (<=) chosen stored
-  -- Indices into the results offered.
-  Prompt.Type.RerollDice _ _ results _ -> Foldable.all (< List.genericLength (NonEmpty.toList results)) chosen
-  -- An index into the list offered.
-  Prompt.Type.ChooseReplacement _ _ entries -> indexInto entries chosen
-  Prompt.Type.ChooseEntryOption _ _ _ options -> indexInto options chosen
-  Prompt.Type.ChooseDelayedTriggerEvent _ _ _ events -> indexInto (NonEmpty.toList events) chosen
-  Prompt.Type.ChooseRollModifier _ _ modifiers -> indexInto (NonEmpty.toList modifiers) chosen
-  -- A permutation of the indices of what is ordered (Parun.Engine.Game.permute).
-  Prompt.Type.OrderTriggers _ _ entries -> permutationOf entries chosen
-  Prompt.Type.OrderTimestamps _ _ objects -> permutationOf objects chosen
-  Prompt.Type.OrderManaActivations _ _ objects -> permutationOf objects chosen
-  Prompt.Type.OrderEntries _ _ objects -> permutationOf objects chosen
-  Prompt.Type.OrderComponentCards _ _ _ printings -> permutationOf printings chosen
-  Prompt.Type.ChooseStickerKeeper _ _ printings -> chosen < Natural.length printings
-  Prompt.Type.ChooseTokenKind _ _ _ kinds -> chosen < Natural.length kinds
-  Prompt.Type.KeepHand _ _ hands -> chosen < Natural.length hands
-  Prompt.Type.OrderCostComponents _ _ components -> permutationOf components chosen
-  Prompt.Type.OrderForEach _ _ _ recipients -> permutationOf recipients chosen
-  Prompt.Type.ArrangeLibraryCards _ _ objects -> permutationOf objects chosen
-  Prompt.Type.ArrangeLibraryArrivals _ _ _ objects -> permutationOf objects chosen
-  Prompt.Type.Shuffle objects -> List.sort chosen == List.sort objects
-  -- A number up to a bound.
-  Prompt.Type.ChooseAssistAmount _ _ _ most -> chosen <= most
-  Prompt.Type.ChoosePaidEnergy _ _ _ most -> chosen <= most
-  Prompt.Type.ChooseNumber _ _ _ least _ most except -> least <= chosen && Foldable.all (chosen <=) most && Set.notMember chosen except
-  -- Every value of the answer's type is on offer: a yes or no, a coin face, a
-  -- side, an end of the library, a decision whose every arm the prompt allows.
-  Prompt.Type.CallCoin {} -> True
-  Prompt.Type.ChooseGuess {} -> True
-  Prompt.Type.FlipCoin -> True
-  Prompt.Type.Concede {} -> True
-  Prompt.Type.ChooseBuyback {} -> True
-  Prompt.Type.ChooseEntwine {} -> True
-  Prompt.Type.ChooseKicker {} -> True
-  Prompt.Type.ChooseExert {} -> True
-  Prompt.Type.ChooseExplore {} -> True
-  Prompt.Type.ChooseDredge {} -> True
-  Prompt.Type.ChooseLandOrNonland {} -> True
-  Prompt.Type.ChooseRiot {} -> True
-  Prompt.Type.ChooseUnleash {} -> True
-  Prompt.Type.ChooseTribute {} -> True
-  Prompt.Type.ChooseRepeat {} -> True
-  Prompt.Type.ChoosePreventionRider {} -> True
-  Prompt.Type.ChoosePrevention {} -> True
-  Prompt.Type.ChooseRedirect {} -> True
-  Prompt.Type.ChooseCombatDamageOption {} -> True
-  Prompt.Type.ChooseSubstitute {} -> True
-  Prompt.Type.ChoosePayLifeOnEntry {} -> True
-  Prompt.Type.ChoosePutExiledOnEntry {} -> True
-  Prompt.Type.ChooseTurnUpAttachment {} -> True
-  Prompt.Type.ChooseCommandZoneOfferFirst {} -> True
-  Prompt.Type.ChooseOptional {} -> True
-  Prompt.Type.ChooseToPay {} -> True
-  Prompt.Type.ChooseForage {} -> True
-  Prompt.Type.ChooseParity {} -> True
-  Prompt.Type.ChooseMutateSide {} -> True
-  Prompt.Type.ChooseLibraryEnd {} -> True
-  Prompt.Type.OfferedCast {} -> True
-  Prompt.Type.OfferedTokenCopy {} -> True
-  Prompt.Type.OfferedMiracleReveal {} -> True
-  Prompt.Type.OfferedExtra {} -> True
-  Prompt.Type.Rethrow {} -> True
-  Prompt.Type.ReverseManaAbilities {} -> True
-  Prompt.Type.PayLifeForMana {} -> True
-  Prompt.Type.ReturnCommander {} -> True
-  Prompt.Type.DeclareMulligan {} -> True
-  -- A subtype of the prompt's family (CR 205.3), of its list where it has one.
-  Prompt.Type.ChooseSubtype _ _ _ family among -> Engine.Subtype.offered family among chosen
-  -- Any card name, an open class the prompt does not list (legalAnswer's
-  -- question).
-  Prompt.Type.ChooseCardName {} -> True
-  -- A distribution or an adjustment rather than a pick from a list, judged
-  -- whole by the engine.
-  Prompt.Type.AllocateDamage {} -> True
-  Prompt.Type.AdjustDieRoll {} -> True
-  Prompt.Type.ArrangeGraveyardCards {} -> True
-  Prompt.Type.ChooseClash {} -> True
-  Prompt.Type.ChooseReadAheadChapter {} -> True
-  -- Never answered by an Answer: a move answers ChooseAction, and the rest are
-  -- the engine's own lookups and its randomness.
-  Prompt.Type.ChooseAction {} -> True
-  Prompt.Type.LookUpCard {} -> True
-  Prompt.Type.ReferenceCards {} -> True
-  Prompt.Type.ReferenceNames {} -> True
-
--- Whether an index answer points into the list offered.
-indexInto :: [a] -> Natural.Type.Natural -> Bool
-indexInto offered i = toInteger i < toInteger (Foldable.length offered)
-
--- Whether an ordering answer is a permutation of the offered list's indices.
-permutationOf :: [a] -> [Natural.Type.Natural] -> Bool
-permutationOf offered order = List.sort order == zipWith const [0 ..] offered
 
 -- | A priority prompt: first the checks at the head of this moment, in timeline
 -- order, then the first move that takes priority, and a pass when there is

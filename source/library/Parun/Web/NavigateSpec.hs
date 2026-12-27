@@ -24,6 +24,7 @@ import qualified Parun.Web.Route as Route
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Navigate" $ do
   let cast = Replay.MkScenario (Text.pack "rules/601 cast")
+      puzzle = Replay.MkPuzzle (Text.pack "by-a-thread")
       deck = Text.pack "saved/Elves"
       branch = Link.playedOn cast 3 (PlayerId.MkPlayerId 1)
       kept origin = Link.MkSaved (Key.Type.UnsafeKey (Seq.fromList [1, 2, 3, 4, 5, 6, 7, 8])) origin Map.empty [] Nothing
@@ -33,6 +34,9 @@ spec s = Spec.describe s "Parun.Web.Navigate" $ do
   Spec.describe s "nextOf" $ do
     Spec.it s "plays a replay on from its lobby, the host at the first seat" $ do
       Spec.assertEq s (Navigate.nextOf (Route.MkReplay Route.MkPlayingOn cast 3)) (Navigate.MkToPlayOn (Link.playedOn cast 3 (PlayerId.MkPlayerId 0)))
+
+    Spec.it s "plays a puzzle at once, with no lobby, from its start whatever the position" $ do
+      Spec.assertEq s (fmap (Navigate.nextOf . Route.MkReplay Route.MkPlayingOn puzzle) [0, 3]) (replicate 2 (Navigate.MkToPlayedOn (Link.playedOn puzzle 0 (PlayerId.MkPlayerId 0))))
 
     Spec.it s "leads a join route, which carries no offer, home" $ do
       Foldable.for_ [Route.MkGathering, Route.MkSeated, Route.MkUnderWay] $ \stage ->
@@ -54,7 +58,9 @@ spec s = Spec.describe s "Parun.Web.Navigate" $ do
               Route.MkReplays,
               Route.MkReplay Route.MkWatching cast 3,
               Route.MkReplay Route.MkPlayingOn cast 3,
-              Route.MkReplay Route.MkWatching (Replay.MkPlayed (Text.pack "17")) 0
+              Route.MkReplay Route.MkWatching (Replay.MkPlayed (Text.pack "17")) 0,
+              Route.MkReplay Route.MkWatching puzzle 2,
+              Route.MkReplay Route.MkPlayingOn puzzle 0
             ]
       Foldable.for_ routes $ \route -> Spec.assertEqWith s (show route) (Navigate.routeOf (Navigate.nextOf route)) route
 
@@ -85,6 +91,12 @@ spec s = Spec.describe s "Parun.Web.Navigate" $ do
       Spec.assertEqWith s "other position" (Navigate.playsOn cast 4 (Link.MkReplayed branch)) False
       Spec.assertEqWith s "other replay" (Navigate.playsOn (Replay.MkPlayed (Text.pack "17")) 3 (Link.MkReplayed branch)) False
       Spec.assertEqWith s "dealt" (Navigate.playsOn cast 3 dealt) False
+      Spec.assertEqWith s "a puzzle, whatever the position" (Navigate.playsOn puzzle 3 (Link.MkReplayed (Link.playedOn puzzle 0 (PlayerId.MkPlayerId 0)))) True
+
+  Spec.describe s "listOf" $ do
+    Spec.it s "goes back from a puzzle to the puzzles, and from another replay to the list that opens first" $ do
+      Spec.assertEq s (fmap Navigate.listOf [puzzle, cast]) [Navigate.MkToReplays (Just Replay.MkPuzzles), Navigate.MkToReplays Nothing]
+      Spec.assertEqWith s "the route" (Navigate.routeOf (Navigate.listOf puzzle)) Route.MkReplays
 
   Spec.describe s "matchup" $ do
     Spec.it s "seats your deck, then each bot's, inviting no one" $ do
@@ -104,7 +116,7 @@ spec s = Spec.describe s "Parun.Web.Navigate" $ do
           (Home.MkEditDeck deck, Navigate.MkToBuilder (Just deck) Navigate.MkToHome),
           (Home.MkBrowseDecks Nothing, Navigate.MkToDecks Nothing),
           (Home.MkBrowseCards, Navigate.MkToCards Nothing),
-          (Home.MkReplays, Navigate.MkToReplays),
+          (Home.MkReplays, Navigate.MkToReplays Nothing),
           (Home.MkWatch cast, Navigate.MkToReplay cast 0),
           (Home.MkPlayAgain decks, Navigate.MkToMatchup Nothing decks)
         ]
@@ -115,7 +127,7 @@ spec s = Spec.describe s "Parun.Web.Navigate" $ do
 
   Spec.describe s "sectionNext" $ do
     Spec.it s "leads each section of the top bar to its screen, nothing chosen" $ do
-      Spec.assertEq s (fmap Navigate.sectionNext [minBound .. maxBound]) [Navigate.MkToHome, Navigate.MkToLobby Nothing, Navigate.MkToDecks Nothing, Navigate.MkToCards Nothing, Navigate.MkToReplays]
+      Spec.assertEq s (fmap Navigate.sectionNext [minBound .. maxBound]) [Navigate.MkToHome, Navigate.MkToLobby Nothing, Navigate.MkToDecks Nothing, Navigate.MkToCards Nothing, Navigate.MkToReplays Nothing]
       Spec.assertEq s (fmap (Navigate.routeOf . Navigate.sectionNext) [Bar.MkHome, Bar.MkPlay, Bar.MkDecks, Bar.MkCards, Bar.MkReplays]) [Route.MkHome, Route.MkPlay, Route.MkDecks Nothing, Route.MkCards Nothing, Route.MkReplays]
 
   Spec.describe s "returnTo" $ do
