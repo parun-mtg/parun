@@ -67,7 +67,7 @@ castable =
           (\(f, cs) -> Just (Noun.conjunction (Noun.conjuncts f <> cs)))
           (\f -> Maybe.listToMaybe (do cs <- places; let { fs = Noun.conjuncts f; rest = filter (\c -> Foldable.notElem c cs) fs }; Monad.guard (Foldable.all (\c -> Foldable.elem c fs) cs); pure (Noun.conjunction rest, cs)))
           (Grammar.both g place)
-   in Grammar.choice [single, plural, from single, from plural, Pricing.several, Grammar.exactly "your commander" yours, Grammar.exactly "kicked spells" kicked, Grammar.exactly "a kicked spell" kicked]
+   in Grammar.choice [single, plural, from single, from plural, Pricing.several Noun.Spell, Grammar.exactly "your commander" yours, Grammar.exactly "kicked spells" kicked, Grammar.exactly "a kicked spell" kicked]
 
 -- | Abilities, one or any number (CR 602.2b), and whose.
 activated :: Grammar ManaRestriction.ManaRestriction
