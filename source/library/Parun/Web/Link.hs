@@ -84,7 +84,7 @@ data Message
   | -- | The game starts, or goes on after a rejoin, the guest playing the
     -- seat whose view it is shown, which has seen this so far (seeing): a page
     -- that reloaded starts its log from it; or a spectator watching, in no
-    -- seat, shown one of the 'levels'.
+    -- seat, shown one of the levels (Parun.Web.Level).
     MkStart Viewpoint.Viewpoint Ending.Seen
   | -- | A request the guest's seat answers, and each timed seat's time left
     -- (Clock.banks).
@@ -396,27 +396,6 @@ withheld ending'
 -- (MkDeciding).
 type Told = (PlayerId.PlayerId, PlayerView.PlayerView, Natural.Type.Natural)
 
--- | What the host may show a spectator (CR 400.2), least first, each with
--- its value in the lobby's menu and its label.
-levels :: [(Viewpoint.Viewpoint, (String, String))]
-levels =
-  [ (Viewpoint.Public, ("public", "Public information")),
-    (Viewpoint.EverySeat, ("hands", "Every player's hand")),
-    (Viewpoint.Everything, ("everything", "Everything"))
-  ]
-
--- | A level's label ('levels'); none for a seat's view.
-levelName :: Viewpoint.Viewpoint -> Text.Text
-levelName level = Text.pack (foldMap snd (List.lookup level levels))
-
--- | What a level holds and leaves out.
-levelNote :: Viewpoint.Viewpoint -> Text.Text
-levelNote level = Text.pack $ case level of
-  Viewpoint.Seat _ -> ""
-  Viewpoint.Public -> "No player's hand, library or face-down cards."
-  Viewpoint.EverySeat -> "Each player's hand, and any other card that player may look at. No library in order."
-  Viewpoint.Everything -> "Includes libraries in order and face-down cards."
-
 -- | What each listener has seen, by its key, once also shown what it was
 -- `told` (telling): a log each, so that none holds what only another was
 -- shown.
@@ -476,14 +455,28 @@ guest local message = case message of
   MkDeciding seat shown depth clocks -> pure (MkWaitingOn seat shown depth clocks)
   _ -> pure MkIgnored
 
+-- | The change, if any, a line from the host tells of: news a guest being
+-- asked logs without giving its question up, as it would for any other line.
+newsIn :: Text.Text -> Text.Text -> Maybe Change.Change
+newsIn build line = case decode build line of
+  Right (MkChanged change) -> Just change
+  _ -> Nothing
+
 -- | The places with these seats a bot's, taken over from their players.
 botted :: Set.Set PlayerId.PlayerId -> [Place] -> [Place]
 botted handed = zipWith (\n p -> if Set.member (PlayerId.MkPlayerId n) handed then p {bot = True, ready = Nothing} else p) [0 ..]
 
--- | The places after a change of who plays a seat.
+-- | The places after a change.
 changedBy :: Change.Change -> [Place] -> [Place]
 changedBy change = case change of
   Change.MkBotSeated seat -> botted (Set.singleton seat)
+  Change.MkHostSees _ -> id
+
+-- | What someone in a game has seen as it starts, from this seat or none:
+-- what the host sees, where it watches, which a rejoining guest, sent the
+-- match-up without its options (remote), reads there.
+opening :: Maybe Viewpoint.Viewpoint -> Maybe PlayerId.PlayerId -> Ending.Seen
+opening watched seat = maybe id (\level -> Ending.note (Change.MkHostSees level) seat) watched Ending.unseen
 
 -- | The changes that make the seats of `before` those of `after`: each a bot
 -- took over.
@@ -538,13 +531,13 @@ data Origin
   deriving (Eq, Show)
 
 -- | A game played on from a replay's position, as its lobby seats it
--- (Parun.Web.Lobby.PlayOn): the seat the host takes, how each other seat
+-- (Parun.Web.Lobby.PlayOn): where the host is, how each seat not the host's
 -- is filled, each seat's name (Parun.Web.Name), if any, and the minutes
 -- each seat a person plays has on its clock (Parun.Web.Clock), if timed.
 data PlayedOn = MkPlayedOn
   { replayed :: Web.Replay.Source,
     position :: Natural.Type.Natural,
-    host :: PlayerId.PlayerId,
+    host :: Host,
     -- | Each seat but the host's; 'defaultFilling' where absent
     -- ('fillingAt').
     fillings :: Map.Map PlayerId.PlayerId Filling,
@@ -557,7 +550,27 @@ data PlayedOn = MkPlayedOn
 -- | A game played on from this position of this replay, the host at this
 -- seat, every other filled by 'defaultFilling', no seat named, untimed.
 playedOn :: Web.Replay.Source -> Natural.Type.Natural -> PlayerId.PlayerId -> PlayedOn
-playedOn source at seat = MkPlayedOn source at seat Map.empty [] Nothing
+playedOn source at seat = MkPlayedOn source at (MkPlaying seat) Map.empty [] Nothing
+
+-- | Where a game's host is.
+data Host
+  = -- | At this seat.
+    MkPlaying PlayerId.PlayerId
+  | -- | At none, watching at this level (Parun.Web.Level).
+    MkWatching Viewpoint.Viewpoint
+  deriving (Eq, Show)
+
+-- | The host's seat, if any.
+hostSeat :: Host -> Maybe PlayerId.PlayerId
+hostSeat at = case at of
+  MkPlaying seat -> Just seat
+  MkWatching _ -> Nothing
+
+-- | The level the host watches at, if it does.
+hostSees :: Host -> Maybe Viewpoint.Viewpoint
+hostSees at = case at of
+  MkPlaying _ -> Nothing
+  MkWatching level -> Just level
 
 -- | How a seat but the host's of a game played on is filled.
 data Filling
@@ -609,13 +622,15 @@ fillingFromToken token = case Text.unpack <$> Text.Extra.splitOn (pure '-') toke
   _ -> Nothing
 
 -- | A game dealt from the lobby: each seat's deck as a label and its list's
--- text (the host's first), each seat's name (Parun.Web.Name), if any, the
--- bots' slots players were invited to, those played on the host's screen
+-- text (the host's first, if it plays), the level the host watches at from
+-- no seat, if it does, each seat's name (Parun.Web.Name), if any, the slots
+-- (Parun.Web.Lobby.placeAt) players were invited to, those played on the host's screen
 -- and how, the options the game is played with (CR 800.2) but its format,
 -- which its lists' headers name, and the minutes each seat a person plays
 -- has on its clock (Parun.Web.Clock), if timed.
 data Dealt = MkDealt
   { seats :: NonEmpty.NonEmpty (Text.Text, Text.Text),
+    watching :: Maybe Viewpoint.Viewpoint,
     names :: [Maybe Name.Name],
     invited :: [Int],
     locals :: Map.Map Int Sitting,
@@ -648,6 +663,7 @@ saved build game =
                 Value.array
                   (fmap (\(i, _) -> Value.integer (toInteger i)) (filter (\(_, how) -> how == sitting) (Map.toList (locals dealt))))
            in [ Value.pair "seats" (Value.array (fmap seat (NonEmpty.toList (seats dealt)))),
+                Value.pair "watching" (Codec.encode (Common.maybe Codec.Viewpoint.codec) (watching dealt)),
                 Value.pair "names" (namesValue (names dealt)),
                 Value.pair "invited" (Value.array (fmap (Value.integer . toInteger) (invited dealt))),
                 Value.pair "locals" (slots MkHandedOver),
@@ -657,7 +673,7 @@ saved build game =
               ]
         MkReplayed game' ->
           [ Value.pair "replay" (Value.text (Route.render (Route.MkReplay Route.MkPlayingOn (replayed game') (position game')))),
-            Value.pair "host" (Codec.encode Codec.PlayerId.codec (host game')),
+            Value.pair "host" (Codec.encode hostCodec (host game')),
             Value.pair "fillings" (Value.array (fmap (\(seat', filling) -> Value.object [Value.pair "seat" (Codec.encode Codec.PlayerId.codec seat'), Value.pair "filling" (Value.text (fillingToken filling))]) (Map.toList (fillings game')))),
             Value.pair "names" (namesValue (seatNames game')),
             Value.pair "clock" (Codec.encode (Common.maybe Common.natural) (minutes game'))
@@ -678,6 +694,18 @@ saved build game =
               <> begun
           )
    in Text.intercalate (Text.pack "\n") (Common.render header : fmap savedStep (steps game) <> foldMap (pure . savedRunning) (running game))
+
+-- | Where the host is, as a saved game keeps it.
+hostCodec :: Codec.Codec Host
+hostCodec =
+  Arm.keyed
+    ( \at -> case at of
+        MkPlaying _ -> "MkPlaying"
+        MkWatching _ -> "MkWatching"
+    )
+    [ Arm.payload "MkPlaying" Codec.PlayerId.codec MkPlaying hostSeat,
+      Arm.payload "MkWatching" Codec.Viewpoint.codec MkWatching hostSees
+    ]
 
 -- | How a bot plays, as a saved game keeps it.
 styleFields :: (Difficulty.Difficulty, Persona.Persona) -> [Pair.Pair Value.Value]
@@ -740,7 +768,7 @@ unsaved build kept =
         route <- Common.asText value
         case Route.parse route of
           Route.MkReplay Route.MkPlayingOn source at -> do
-            seat' <- Common.field "host" header >>= Codec.decode Codec.PlayerId.codec
+            seat' <- Common.field "host" header >>= Codec.decode hostCodec
             filled <- Common.field "fillings" header >>= Common.asArray >>= traverse fillingOf
             called <- namesOf header
             timed <- Common.field "clock" header >>= Codec.decode (Common.maybe Common.natural)
@@ -755,6 +783,7 @@ unsaved build kept =
       dealt header = do
         listed <- Common.field "seats" header >>= Common.asArray >>= traverse seat
         decks <- maybe (Left (Text.pack "no seats")) Right (NonEmpty.nonEmpty listed)
+        level <- Common.field "watching" header >>= Codec.decode (Common.maybe Codec.Viewpoint.codec)
         called <- namesOf header
         let slotsAt name = Common.field name header >>= Common.asArray >>= traverse (Common.asInteger >=> maybe (Left (Text.pack "not a slot")) Right . Integer.toInt)
         slots <- slotsAt "invited"
@@ -762,7 +791,7 @@ unsaved build kept =
         played <- slotsAt "yours"
         options <- Common.field "settings" header >>= Codec.decode Codec.GameSettings.codec
         timed <- Common.field "clock" header >>= Codec.decode (Common.maybe Common.natural)
-        pure (MkLobby (MkDealt decks called slots (Map.fromList (fmap (\i -> (i, MkHandedOver)) handed <> fmap (\i -> (i, MkYours)) played)) options timed))
+        pure (MkLobby (MkDealt decks level called slots (Map.fromList (fmap (\i -> (i, MkHandedOver)) handed <> fmap (\i -> (i, MkYours)) played)) options timed))
       namesOf header = fmap (>>= Name.chosen) <$> (Common.field "names" header >>= Codec.decode (Common.list (Common.maybe Common.text)))
    in case Text.lines kept of
         [] -> Left (Text.pack "no game")

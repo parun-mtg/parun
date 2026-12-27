@@ -220,6 +220,11 @@ seatNames game =
 shared :: Game -> Bool
 shared = Foldable.any ((== MkHere) . who) . seats
 
+-- | Whether the player played none of its seats, watching a game this page
+-- hosted.
+watched :: Game -> Bool
+watched game = not (imported game) && Foldable.all ((/= MkYou) . who) (seats game)
+
 -- | How the game ended for the player, as a word, or who won a shared
 -- screen's game, by its name ('naming'); "Imported" for one imported.
 outcome :: Game -> String

@@ -33,7 +33,7 @@ import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Icon as Icon
-import qualified Parun.Web.Link as Link
+import qualified Parun.Web.Level as Level
 import qualified Parun.Web.Printed as Printed
 import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Seat as Seat
@@ -55,8 +55,11 @@ data Spectator = MkSpectator
     footed :: Maybe PlayerId.PlayerId,
     -- | The card read.
     reading :: Maybe Reading,
-    -- | What the host shows this page (Link.levels), as the host says.
-    level :: Viewpoint.Viewpoint
+    -- | What the host shows this page (Level.levels), as the host says.
+    level :: Viewpoint.Viewpoint,
+    -- | Whether this is the host's own page, watching its game from no seat
+    -- (#13303), which chooses what it is shown.
+    hosting :: Bool
   }
 
 -- | A card read: one of a library, by its name alone, or an object.
@@ -67,14 +70,16 @@ data Event
     MkFoot PlayerId.PlayerId
   | -- | Reads the card of this name, listed in a library.
     MkNamed CardName.CardName
+  | -- | Shows the host's own page this level.
+    MkLevel Viewpoint.Viewpoint
   | -- | Something tapped on the table, its sheet or the menu.
     MkTable Web.Question.Event
   deriving (Eq, Show)
 
 -- | A game about to be watched, shown at `level'`, having `seen'` this much
--- of it.
-new :: Naming.Naming -> Viewpoint.Viewpoint -> Ending.Seen -> Spectator
-new called level' seen' = MkSpectator called Nothing 0 Nothing seen' Clock.none Nothing Nothing level'
+-- of it, by the host itself where `hosts`.
+new :: Naming.Naming -> Viewpoint.Viewpoint -> Bool -> Ending.Seen -> Spectator
+new called level' hosts seen' = MkSpectator called Nothing 0 Nothing seen' Clock.none Nothing Nothing level' hosts
 
 -- | The text of a card the table shows, `pinned` if tapped rather than
 -- previewed (Seat.readingIn), or of one a library or a supplementary deck
@@ -114,6 +119,9 @@ update read' event state =
       pinnedOpen = maybe False Card.pinned (reading state)
    in case event of
         MkFoot seat -> state {footed = Just seat}
+        MkLevel level'
+          | hosting state -> state {level = level'}
+          | otherwise -> state
         MkNamed card -> open (Left card) True
         MkTable (Web.Question.MkRead object) -> open (Right object) True
         MkTable (Web.Question.MkPeek object) | not pinnedOpen -> open (Right object) False
@@ -137,7 +145,8 @@ reread read' state =
 -- | The page: the turn bar, whose menu leaves for the home screen and never
 -- concedes; the table and the foot seat's hand, opening sheets only, each
 -- spell's text as `texts` holds it (Card.written); and beside them what the
--- game waits on, what the host shows this page, the seat to put at the foot,
+-- game waits on, what the host shows this page, which the host's own chooses,
+-- the seat to put at the foot,
 -- the card read and the log.
 view :: Map.Map ObjectId.ObjectId [Text.Text] -> [Clock.Face] -> Spectator -> Html.Html Event
 view texts faces state =
@@ -153,7 +162,7 @@ view texts faces state =
         pure (Card.sheet naming texts b o r [] (MkTable . Web.Question.MkSwitch) (MkTable Web.Question.MkClose))
       seats = List.sort (foldMap (fmap SeatView.player . PlayerView.seats) shown)
       status = maybe "The game is starting\x2026" (Web.Question.waitingOn naming . List.singleton) (deciding state)
-   in Element.el "main" ["game", "spectating"] [] $
+   in Element.el "main" (["game", "spectating"] <> (Monad.guard (hosting state) *> ["hosting"])) [] $
         foldMap (\b -> [Board.turnBar naming [] (Web.Question.subgameChip (depth state) <> Clock.view naming Nothing False faces <> fmap (fmap MkTable) (Web.Question.barControls Nothing)) b]) shown
           <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view naming linked texts b]) shown)]
           <> foldMap (Board.hand naming linked) shown
@@ -161,7 +170,22 @@ view texts faces state =
             (Text.pack "Watching")
             ( foldMap (pure . Web.Question.eyebrow naming) shown
                 <> [Element.el "p" ["waiting"] [] [Icon.loading ["small"], Element.string status]]
-                <> [Element.el "p" ["level-seen"] [] [Element.string "You see: ", Element.el "strong" [] [] [Element.text (Link.levelName (level state))], Element.string ". ", Element.el "span" ["muted"] [] [Element.text (Link.levelNote (level state))]]]
+                <> ( if hosting state
+                       then
+                         [ Element.el "p" ["subhead"] [] [Element.string "You see"],
+                           Element.el
+                             "div"
+                             ["segmented", "seats"]
+                             [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "What you see")]
+                             ( do
+                                 (level', (_, label)) <- Level.levels
+                                 let on = level' == level state
+                                 pure (Element.el "button" (Monad.guard on *> ["on"]) [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if on then "true" else "false")), Element.on "click" (MkLevel level')] [Element.string label])
+                             ),
+                           Element.el "p" ["level-seen", "muted"] [] [Element.text (Level.note (level state)), Element.string " Every player is told."]
+                         ]
+                       else [Element.el "p" ["level-seen"] [] [Element.string "You see: ", Element.el "strong" [] [] [Element.text (Level.name (level state))], Element.string ". ", Element.el "span" ["muted"] [] [Element.text (Level.note (level state))]]]
+                   )
                 <> ( Monad.guard (Foldable.length seats > 1)
                        *> [ Element.el "p" ["subhead"] [] [Element.string "Seat at the foot of the table"],
                             Board.seatPicker "Seat at the foot of the table" MkFoot (shown >>= Board.foot) (fmap (\pid -> (pid, Wording.player naming pid)) seats)

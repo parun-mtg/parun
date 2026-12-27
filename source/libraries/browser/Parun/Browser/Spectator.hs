@@ -7,7 +7,6 @@
 module Parun.Browser.Spectator where
 
 import qualified Control.Exception as Exception
-import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.IORef as IORef
 import qualified Data.Text as Text
@@ -17,17 +16,14 @@ import qualified Parun.Browser.Hotseat as Hotseat
 import qualified Parun.Exceptions.Abandoned as Abandoned
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Extra.Clock as Clock
-import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Viewpoint as Viewpoint
-import qualified Parun.Web.Card as Web.Card
 import qualified Parun.Web.Clock as Web.Clock
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Link as Link
-import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Screen as Screen
 import qualified Parun.Web.Spectator as Spectator
 
@@ -39,33 +35,8 @@ import qualified Parun.Web.Spectator as Spectator
 -- game is over for this page: only a new link from the host watches again.
 play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Link.Channel IO -> Naming.Naming -> Viewpoint.Viewpoint -> Ending.Seen -> IORef.IORef [Link.Place] -> (Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
 play page lookUp channel called level seen placesRef leave = Exception.handle (\Abandoned.MkAbandonedGame -> pure Ending.MkAbandoned) $ do
-  stateRef <- IORef.newIORef (Spectator.new called level seen)
-  let readingOf = (\held -> Spectator.readingOf held lookUp) <$> Browser.printed page
-      draw = do
-        -- The printed texts may have come since the card was read.
-        reading <- readingOf
-        state <- Spectator.reread reading <$> IORef.readIORef stateRef
-        IORef.writeIORef stateRef state
-        at <- Clock.getMonotonicTime
-        (epoch, _) <- Browser.clock
-        Browser.display page (fmap Screen.MkSpectator (Spectator.view (foldMap (Web.Card.written lookUp) (Spectator.board state)) (Web.Clock.faces at epoch (Spectator.clocks state)) state))
-      tap (tapped, _) = do
-        Foldable.for_ (event tapped) $ \e -> case e of
-          Spectator.MkTable Web.Question.MkHome -> do
-            left <- IORef.readIORef stateRef >>= leave . Spectator.board
-            Monad.when (left == Hotseat.MkAbandon) (Exception.Extra.throw Abandoned.MkAbandonedGame)
-          _ -> do
-            Hotseat.askingPrinted page (Screen.MkSpectator . Spectator.MkTable) (tables e)
-            reading <- readingOf
-            IORef.modifyIORef' stateRef (Spectator.update reading e)
-        draw
-      event tapped = case tapped of
-        Screen.MkSpectator e -> Just e
-        _ -> Nothing
-      tables e = case e of
-        Spectator.MkTable t -> [t]
-        Spectator.MkFoot _ -> []
-        Spectator.MkNamed _ -> []
+  stateRef <- IORef.newIORef (Spectator.new called level False seen)
+  let (draw, tap) = Hotseat.onlooking lookUp page (IORef.modifyIORef' stateRef, Just <$> IORef.readIORef stateRef) (const (pure ())) leave
       noted changes = Foldable.for_ changes $ \change -> do
         IORef.modifyIORef' placesRef (Link.changedBy change)
         IORef.modifyIORef' stateRef (Spectator.noted change)

@@ -92,6 +92,16 @@ spec s = Spec.describe s "Parun.Web.History" $ do
       Spec.assertEqWith s "given up" (recorded Ending.MkAbandoned) Nothing
       Spec.assertEqWith s "stopped" (recorded (finished Ending.MkStopped)) Nothing
 
+    Spec.it s "keeps, titles and lists a game the player hosted without a seat, taking no side" $ do
+      let bots = fmap (\seat -> seat {History.who = History.MkBot}) (History.seats game)
+          kept = fst <$> History.recordOf 1795266300000 60 (Text.pack "build") bots Nothing (finished (Ending.MkWonBy (PlayerId.MkPlayerId 1)))
+      Spec.assertEqWith s "kept" (fmap History.verdict kept) (Just (Ending.MkWonBy (PlayerId.MkPlayerId 1)))
+      Spec.assertEqWith s "read back" (fmap (History.decode . History.encode) kept) (fmap Right kept)
+      Spec.assertEqWith s "titled" (fmap History.title kept) (Just (Text.pack "Game between Player 1 and Player 2"))
+      Spec.assertEqWith s "nobody the viewer" (kept >>= History.viewerLabel) Nothing
+      Spec.assertEqWith s "listed" (fmap (\g -> filter (\piece -> not (Text.isInfixOf (Text.pack piece) (Html.toText (History.row g [])))) ["Game between Player 1 and Player 2", "Player 2 won"]) kept) (Just [])
+      Spec.assertEqWith s "watched, as neither one played nor one imported is" (fmap History.watched kept, History.watched game, fmap (\g -> History.watched g {History.imported = True}) kept) (Just True, False, Just False)
+
   Spec.describe s "viewerLabel" $ do
     Spec.it s "names the player's seat as the game's scenario does" $ do
       Spec.assertEqWith s "the host" (History.viewerLabel game) (Just (Text.pack "player1"))
