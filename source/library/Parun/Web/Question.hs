@@ -2246,27 +2246,52 @@ passedAt naming shown offer taken = case taken >>= Protocol.field "during" >>= s
   Just at | Maybe.isJust (Protocol.field "upTo" offer) -> Text.pack "in " <> at <> foldMap (const (Text.pack " " <> stackAt shown taken)) (taken >>= Protocol.field "top")
   _ -> stackAt shown taken
 
--- | The steps of a pass a shortcut repeats (CR 733.2a), each in words; where
--- all are passes, with where each is (`passedAt`), which is all that tells them
--- apart, those at one place in passing to a later step together.
+-- | The steps of a pass a shortcut repeats (CR 733.2a), each in words with
+-- what is chosen before the next; where all are passes, with where each is
+-- (`passedAt`), which is all that tells them apart, those at one place in
+-- passing to a later step together.
 shortcutSteps :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> [Text.Text]
 shortcutSteps naming shown offer =
-  let worded taken =
-        let seat = foldMap (Wording.subject naming (PlayerView.viewer shown)) (Protocol.field "player" taken >>= Offer.playerOf)
-            phrase = stepPhrase (Just naming) shown taken
-         in seat <> Text.pack " " <> (if seat == Text.pack "You" then phrase else Wording.thirdPerson phrase)
+  let seated pid phrase =
+        let seat = Wording.subject naming (PlayerView.viewer shown) pid
+         in (if seat == Text.pack "You" then (,) (Text.pack "you") phrase else (,) seat (Wording.thirdPerson phrase))
+      acting taken = fmap (\pid -> seated pid (stepPhrase (Just naming) shown taken)) (Protocol.field "player" taken >>= Offer.playerOf)
+      worded taken =
+        let actor = Protocol.field "player" taken >>= Offer.playerOf
+            acts = foldMap (\(seat, does) -> Offer.capitalised seat <> Text.pack " " <> does) (acting taken) <> (if allPass steps then Text.pack " " <> place taken else Text.empty)
+            next (pid, phrase) = let (seat, does) = seated pid phrase in Text.pack ", then " <> (if Just pid == actor then Text.empty else seat <> Text.pack " ") <> does
+         in acts <> foldMap next (stepChoices (Just naming) shown taken)
       steps = Foldable.fold (Protocol.field "steps" offer >>= Protocol.arrayOf)
       place = passedAt naming shown offer . Just
-      together taken = foldMap (Offer.capitalised . place) (take 1 taken) <> Text.pack ", " <> Text.intercalate (Text.pack ", then ") (fmap (lowered . worded) taken)
-      -- "You" within a sentence; a seat's name stands as it is.
-      lowered text = maybe text (Text.pack "you " <>) (Text.stripPrefix (Text.pack "You ") text)
+      together taken = foldMap (Offer.capitalised . place) (take 1 taken) <> Text.pack ", " <> Text.intercalate (Text.pack ", then ") (fmap (foldMap (\(seat, does) -> seat <> Text.pack " " <> does) . acting) taken)
    in case Protocol.field "upTo" offer of
         Just _ | allPass steps -> fmap together (List.groupBy (\one other -> place one == place other) steps)
-        _ -> fmap (\taken -> worded taken <> (if allPass steps then Text.pack " " <> place taken else Text.empty)) steps
+        _ -> fmap worded steps
 
 -- | What a step of a pass does, as a verb phrase.
 stepPhrase :: Maybe Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
 stepPhrase naming shown taken = if isPass taken then Text.pack "pass" else Offer.actionPhrase naming shown taken
+
+-- | Who chose what in a step besides what its player did with priority, as
+-- verb phrases: an optional effect by whose ability resolved.
+stepChoices :: Maybe Naming.Naming -> PlayerView.PlayerView -> R.Reply -> [(PlayerId.PlayerId, Text.Text)]
+stepChoices naming shown taken =
+  let resolving = do
+        Monad.guard (isPass taken)
+        top <- Protocol.field "top" taken
+        Monad.mplus (Protocol.field "name" top >>= Offer.textOf) (fmap (Offer.objectName shown) (Monad.mplus (Protocol.field "spell" top) (Protocol.field "source" top)))
+      effect = maybe (Text.pack "an optional effect") (<> Text.pack "'s optional effect") resolving
+      phrase kind answer = case (Text.unpack kind, fmap Text.unpack (answer >>= Offer.textOf)) of
+        ("ChooseOptional", Just "Exercises") -> Text.pack "use " <> effect
+        ("ChooseOptional", Just "Declines") -> Text.pack "decline " <> effect
+        ("ChooseToPay", Just "Pays") -> Text.pack "pay"
+        ("ChooseToPay", Just "Declines") -> Text.pack "decline to pay"
+        _ -> verbOf kind <> foldMap (\x -> Text.pack ": " <> Offer.chosenName naming shown x) answer
+   in do
+        choice <- Foldable.fold (Protocol.field "choices" taken >>= Protocol.arrayOf)
+        pid <- Foldable.toList (Protocol.field "player" choice >>= Offer.playerOf)
+        kind <- Foldable.toList (Protocol.field "kind" choice >>= Offer.textOf)
+        pure (pid, phrase kind (Protocol.field "answer" choice))
 
 -- | "once", "3 times".
 timesOver :: Natural.Type.Natural -> Text.Text

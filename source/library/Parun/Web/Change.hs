@@ -7,7 +7,6 @@
 -- log keeps (Parun.Web.Log.MkChanged).
 module Parun.Web.Change where
 
-import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
@@ -38,6 +37,7 @@ import qualified Parun.Types.ShortcutStep as ShortcutStep
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.Level as Level
 import qualified Parun.Web.Name as Name
+import qualified Parun.Web.Question as Web.Question
 
 data Change
   = -- | A bot plays this seat from now on, its player gone.
@@ -146,8 +146,7 @@ repeating asked answer held = case Asked.prompt asked of
           offered <- foldMap pure (Protocol.requestFor asked)
           one <- take 1 (List.genericDrop which (Foldable.fold (Protocol.field "passes" (Question.offer (Request.question offered)) >>= Protocol.arrayOf)))
           (step, taken) <- zip (NonEmpty.toList (ShortcutPass.steps pass)) (Foldable.fold (Protocol.field "steps" one >>= Protocol.arrayOf))
-          Monad.guard (ShortcutStep.action step /= Action.Pass)
-          pure (ShortcutStep.player step, Offer.actionPhrase Nothing shown taken)
+          filter (const (ShortcutStep.action step /= Action.Pass)) [(ShortcutStep.player step, Offer.actionPhrase Nothing shown taken)] <> Web.Question.stepChoices Nothing shown taken
     pure (MkRepeated seat did times Nothing)
   Prompt.ReviewShortcut _ by _ _ -> case (held, answer) of
     (Just (MkRepeated seat did times _), Just point) -> Just (MkRepeated seat did times (Just (by, ShortcutPoint.lap point)))

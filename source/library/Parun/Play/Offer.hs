@@ -150,6 +150,22 @@ pileOffered view members = do
     [Just n] -> Just n
     _ -> Nothing
 
+-- | What a shortcut's step says a player chose (Parun.Scenario.Chosen).
+chosenName :: Maybe Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
+chosenName naming view reply = case reply of
+  R.Null -> Text.pack "nothing"
+  R.Array [] -> Text.pack "nothing"
+  R.Array [R.Text tag, pid] | tag == Text.pack "Player" -> maybe (Text.pack "a player") (\known -> playerName known pid) naming
+  R.Array xs -> Text.intercalate (Text.pack ", ") (fmap (chosenName naming view) xs)
+  R.Object _
+    | Just name <- Protocol.field "name" reply >>= textOf -> name
+    | Just to <- Protocol.field "to" reply,
+      Just n <- Protocol.field "amount" reply >>= Protocol.naturalOf ->
+        chosenName naming view to <> Text.pack (" (" <> show n <> ")")
+  _
+    | Maybe.isJust (objectOf reply) -> objectName view reply
+    | otherwise -> maybe (plainName reply) (\known -> optionName known view reply) naming
+
 -- | A word an offer spells an option with: a yes or no as one
 -- (Parun.Types.OptionalDecision), a subtype as printed, a tag joining words
 -- (BuysBack) as words, and anything else, a card's name say, as itself.

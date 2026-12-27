@@ -68,7 +68,9 @@ import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Effect as Oracle.Effect
 import qualified Parun.Oracle.Replacement as Oracle.Replacement
 import qualified Parun.Oracle.Target as Oracle.Target
+import qualified Parun.Scenario.Chosen as Chosen
 import qualified Parun.Scenario.Offer as Offer
+import qualified Parun.Scenario.Prompt as Scenario.Prompt
 import qualified Parun.Scenario.Reply as Reply
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Action as Action
@@ -143,6 +145,7 @@ import qualified Parun.Types.Reply as R
 import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SearchPlace as SearchPlace
+import qualified Parun.Types.ShortcutAnswer as ShortcutAnswer
 import qualified Parun.Types.ShortcutPass as ShortcutPass
 import qualified Parun.Types.ShortcutPoint as ShortcutPoint
 import qualified Parun.Types.ShortcutProposal as ShortcutProposal
@@ -943,7 +946,8 @@ during namer at = fields [("phase", Reply.encode (Reply.viaCodec Codec.Phase.cod
 
 -- | CR 733.2a: a pass's steps: who acts, what they do (Offer.offer), and what
 -- is on top of the stack then, a spell or an ability's source, each with the
--- name of a permanent gone since. A card cast face down goes unnamed (CR
+-- name of a permanent gone since; then who chose what before the next, where
+-- every player sees what they chose. A card cast face down goes unnamed (CR
 -- 708.4), since a seat other than its caster's reads this.
 steps :: Reply.Namer -> GameState.GameState -> NonEmpty.NonEmpty ShortcutStep.ShortcutStep -> R.Reply
 steps namer gs =
@@ -957,10 +961,20 @@ steps namer gs =
       topped top = case top of
         StackTop.Spell oid -> R.Object ((Text.pack "spell", object namer oid) : gone oid)
         StackTop.Ability source -> R.Object (foldMap (\oid -> (Text.pack "source", object namer oid) : gone oid) source)
-      shown (ShortcutStep.MkShortcutStep pid action at top) = case Offer.offer namer gs action of
+      chose oid
+        | Maybe.isJust (Game.zoneOf oid gs) = object namer oid <$ Monad.guard (Visibility.sees Viewpoint.Public oid gs == Visibility.Type.Visible)
+        | otherwise = case gone oid of
+            [] -> Nothing
+            named -> Just (R.Object ((Text.pack "object", object namer oid) : named))
+      choice given =
+        R.Object
+          ( [(Text.pack "player", Reply.encode Reply.player namer (ShortcutAnswer.player given)), (Text.pack "kind", R.Text (Scenario.Prompt.nameOf (ShortcutAnswer.kind given)))]
+              <> foldMap (\x -> [(Text.pack "answer", x)]) (Chosen.chosen namer chose (ShortcutAnswer.response given))
+          )
+      shown (ShortcutStep.MkShortcutStep pid action at top choices) = case Offer.offer namer gs action of
         R.Object pairs ->
           let kept = if secret action then filter ((/= Text.pack "name") . fst) pairs else pairs
-           in R.Object ((Text.pack "player", Reply.encode Reply.player namer pid) : (Text.pack "during", during namer at) : kept <> filter (\(k, _) -> Maybe.isNothing (lookup k kept)) (foldMap gone (take 1 (fst (ObjectIds.action (\oid -> ([oid], oid)) action)))) <> foldMap (\x -> [(Text.pack "top", topped x)]) top)
+           in R.Object ((Text.pack "player", Reply.encode Reply.player namer pid) : (Text.pack "during", during namer at) : kept <> filter (\(k, _) -> Maybe.isNothing (lookup k kept)) (foldMap gone (take 1 (fst (ObjectIds.action (\oid -> ([oid], oid)) action)))) <> foldMap (\x -> [(Text.pack "top", topped x)]) top <> foldMap (\some -> [(Text.pack "choices", R.Array (NonEmpty.toList (fmap choice some)))]) (NonEmpty.nonEmpty choices))
         other -> other
    in R.Array . fmap shown . NonEmpty.toList
 

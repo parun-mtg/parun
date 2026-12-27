@@ -2,11 +2,10 @@
 
 module Parun.Types.PlayedDecision where
 
-import qualified Data.Set as Set
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.Response as Response
+import qualified Parun.Types.ShortcutAnswer as ShortcutAnswer
 import qualified Parun.Types.StackTop as StackTop
 import qualified Parun.Types.StepBegan as StepBegan
 
@@ -23,9 +22,7 @@ data PlayedDecision = MkPlayedDecision
     -- | What was on top of the stack as it began, if anything.
     top :: !(Maybe StackTop.StackTop),
     -- | Every answer given, `action`'s included, in order, less concessions.
-    answers :: ![Response.Response],
-    -- | Each player who answered a question besides that one.
-    asked :: !(Set.Set PlayerId.PlayerId),
+    answers :: ![ShortcutAnswer.ShortcutAnswer],
     -- | The next object id to be handed out as it began (CR 400.7).
     nextObject :: !ObjectId.ObjectId,
     -- | How many events the turn's log held as it began.
