@@ -53,6 +53,7 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AffectedUnless as AffectedUnless
 import qualified Parun.Types.AgainstSlot as AgainstSlot
+import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
@@ -61,6 +62,7 @@ import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
@@ -85,6 +87,7 @@ import qualified Parun.Types.DestroyedPermanents as DestroyedPermanents
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
@@ -95,6 +98,9 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Layout as Layout
+import qualified Parun.Types.LifeDirection as LifeDirection
+import qualified Parun.Types.LifeLoss as LifeLoss
+import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
@@ -130,6 +136,7 @@ import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> [(FilePath, Either Text.Text Card.Card)] -> n ()
@@ -788,8 +795,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Spells you cast cost {X} less to cast.",
         "Spells you cast cost {2} more to cast. This effect can't reduce the mana in that cost to less than one mana.",
         -- A permanent has an "another", and a spell not yet cast has none.
-        "~ costs {2} less to cast if you control another Wizard.",
-        "~ gets +1/+1 as long as you've cast another spell this turn."
+        "~ costs {2} less to cast if you control another Wizard."
       ]
       (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
 
@@ -2312,6 +2318,78 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           ObjectRef.EachMatching (Filter.And fs) <- [MoveToZone.ref m]
           pure (filter (\f -> f == Filter.Not Filter.IsSource || f == Filter.Not (Filter.IsBound (SlotName.MkSlotName (Text.pack "token")))) fs)
     Spec.assertEqWith s "other tokens" exiled [[Filter.Not (Filter.IsBound (SlotName.MkSlotName (Text.pack "token")))]]
+
+  Spec.it s "reads what a player did this turn" $ do
+    Foldable.for_
+      [ "Draw a card for each spell you've cast this turn.",
+        "~ deals X damage to target creature, where X is 2 plus the number of other spells you've cast this turn.",
+        "Draw a card for each other instant and sorcery spell you've cast this turn.",
+        "Target opponent loses life equal to the amount of life they lost this turn.",
+        "You gain life equal to the total amount of life your opponents lost this turn.",
+        "You gain X life, where X is the amount of life you gained this turn.",
+        "You gain X life, where X is the total amount of noncombat damage dealt to your opponents this turn.",
+        "Draw cards equal to the number of cards target opponent discarded this turn.",
+        "Draw cards equal to the number of opponents who were dealt combat damage this turn.",
+        "Draw a card for each opponent you attacked this turn.",
+        "Draw a card for each opponent who lost life this turn.",
+        "Draw a card for each card you've discarded this turn.",
+        "You gain X life, where X is the number of permanents you've sacrificed this turn.",
+        "You gain X life, where X is the number of tokens you created this turn.",
+        "Target player who lost life this turn loses 1 life.",
+        "~ deals 4 damage to target player who attacked this turn.",
+        "~ costs {1} less to cast for each spell your opponents have cast this turn.",
+        "~ costs {1} less to cast for each creature you attacked with this turn.",
+        "Draw a card if you've cast another blue spell this turn."
+      ]
+      (inWording Scope.empty)
+    Foldable.for_
+      [ "~ has hexproof as long as you haven't cast a spell this turn.",
+        "~ has flying as long as an opponent was dealt noncombat damage this turn.",
+        "~ has haste as long as you've discarded a card this turn.",
+        "~ has deathtouch as long as you've surveilled this turn.",
+        "~ has menace as long as you sacrificed a permanent this turn.",
+        "~ has trample as long as you've put one or more +1/+1 counters on a creature this turn.",
+        "~ has vigilance as long as you attacked with three or more Merfolk this turn.",
+        "At the beginning of your end step, if you didn't attack with a creature this turn, sacrifice ~.",
+        "At the beginning of your end step, if an opponent was dealt 3 or more damage this turn, draw a card.",
+        "At the beginning of your end step, if you created a token this turn, draw a card.",
+        "At the beginning of each player's end step, if that player didn't cast a creature spell this turn, you gain 1 life.",
+        "At the beginning of each end step, each opponent loses life equal to the amount of life that player lost this turn."
+      ]
+      (inWording Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)})
+    let effects text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.toLower (Text.pack text))
+          c <- Foldable.concatMap (Foldable.toList . Mode.clauses) (Modal.modes m)
+          Foldable.toList (Clause.effects c)
+        gained text = do
+          Effect.GainLife g <- effects text
+          pure (PlayerQuantity.quantity g)
+        windows text = do
+          Quantity.Count n <- gained text
+          Scope.Type.InHistory (EventShape.SpellCast w) <- [Count.Type.scope n]
+          pure w
+    -- "Other" is than the spell asking, or a copy of it (CR 707.10).
+    Spec.assertEqWith s "other spells" (windows "You gain X life, where X is the number of other spells you've cast this turn.") [CastWindow.OtherThanEvaluated]
+    Spec.assertEqWith s "every spell" (windows "You gain X life, where X is the number of spells you've cast this turn.") [CastWindow.ThisTurn]
+    -- What several lost is added up, and what one of them lost is their own.
+    let lost who = Quantity.LifeChanged (LifeTally.MkLifeTally who LifeDirection.Lost WhichTurn.ThisTurn)
+    Spec.assertEqWith s "added up" (gained "You gain life equal to the total amount of life your opponents lost this turn.") [Quantity.Count Count.Type.MkCount {Count.Type.scope = Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent), Count.Type.filter = Filter.And [], Count.Type.aggregation = Aggregation.Total (lost PlayerRef.Candidate)}]
+    let parted = do
+          Effect.LoseLife l <- effects "Each opponent loses life equal to the amount of life they lost this turn."
+          pure (LifeLoss.quantity l)
+    Spec.assertEqWith s "their own" parted [lost PlayerRef.Candidate]
+
+  -- Card data counts the spells or keeps the player's tally of them.
+  Spec.it s "takes a player's spells this turn by either name" $ do
+    let value = Meaning.object
+        written = Meaning.written . Meaning.settled . Maybe.fromMaybe [] . Meaning.fields
+        tally who extra = written (Meaning.tagged "SpellsCast" (value (("player", who) : extra)))
+        cast f = written (Meaning.tagged "Count" (value [("aggregation", Meaning.tag "Members"), ("filter", f), ("scope", Meaning.tagged "InHistory" (Meaning.tagged "SpellCast" (Value.string "ThisTurn")))]))
+        whose relation = Meaning.tagged "HeldBy" (value [("holder", Value.string "Controller"), ("relation", Value.string relation)])
+        you = Meaning.tagged "InSlot" (Value.string "you")
+    Spec.assertEqWith s "yours" (tally you []) (cast (whose "You"))
+    Spec.assertEqWith s "opponents'" (tally (Meaning.tagged "Relative" (Value.string "Opponent")) []) (cast (whose "Opponent"))
+    Spec.assertBool s (tally you [("turn", Value.string "LastTurn")] /= cast (whose "You")) "another turn's"
 
   -- Card data keeps the number of things done or the things, and asks after either.
   Spec.it s "takes a number of things done for a count of them" $ do

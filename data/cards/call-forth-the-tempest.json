@@ -47,7 +47,6 @@
                   {
                     "type": "DealDamage",
                     "value": {
-                      "damaged": "damaged",
                       "parts": [
                         {
                           "quantity": {
@@ -61,28 +60,17 @@
                                 }
                               },
                               "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HeldBy",
-                                    "value": {
-                                      "holder": "Controller",
-                                      "relation": "You"
-                                    }
-                                  },
-                                  {
-                                    "type": "Not",
-                                    "value": {
-                                      "type": "IsSource"
-                                    }
-                                  }
-                                ]
+                                "type": "HeldBy",
+                                "value": {
+                                  "holder": "Controller",
+                                  "relation": "You"
+                                }
                               },
                               "scope": {
                                 "type": "InHistory",
                                 "value": {
                                   "type": "SpellCast",
-                                  "value": "ThisTurn"
+                                  "value": "OtherThanEvaluated"
                                 }
                               }
                             }

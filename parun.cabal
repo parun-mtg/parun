@@ -2901,6 +2901,7 @@ library
     Parun.Oracle.Syntax.Pricing
     Parun.Oracle.Syntax.Prompting
     Parun.Oracle.Syntax.Quotation
+    Parun.Oracle.Syntax.Record
     Parun.Oracle.Syntax.Reference
     Parun.Oracle.Syntax.Replacement
     Parun.Oracle.Syntax.Restricting

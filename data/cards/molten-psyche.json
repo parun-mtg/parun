@@ -125,42 +125,29 @@
                 },
                 "effects": [
                   {
-                    "type": "ForEach",
+                    "type": "DealDamage",
                     "value": {
-                      "body": [
+                      "parts": [
                         {
-                          "type": "DealDamage",
-                          "value": {
-                            "parts": [
-                              {
-                                "quantity": {
-                                  "type": "CardsDrawn",
-                                  "value": {
-                                    "player": {
-                                      "type": "InSlot",
-                                      "value": "opponent"
-                                    }
-                                  }
-                                },
-                                "ref": {
-                                  "type": "InSlot",
-                                  "value": "opponent"
-                                }
+                          "quantity": {
+                            "type": "CardsDrawn",
+                            "value": {
+                              "player": {
+                                "type": "Candidate"
                               }
-                            ]
+                            }
+                          },
+                          "ref": {
+                            "type": "Players",
+                            "value": {
+                              "players": {
+                                "type": "Relative",
+                                "value": "Opponent"
+                              }
+                            }
                           }
                         }
-                      ],
-                      "ref": {
-                        "type": "Players",
-                        "value": {
-                          "players": {
-                            "type": "Relative",
-                            "value": "Opponent"
-                          }
-                        }
-                      },
-                      "slot": "opponent"
+                      ]
                     }
                   }
                 ]
