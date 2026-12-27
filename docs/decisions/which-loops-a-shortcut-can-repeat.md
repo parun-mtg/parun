@@ -14,7 +14,8 @@
   object has become since (CR 400.7). Where no repeat goes that way, and the
   decisions just before the pass were by the same players and made as many
   objects each, an object they made is read as the one the latest pass made at
-  the same place.
+  the same place. What the other players did and chose is repeated with it, on
+  the same terms.
 - **Rejected**: (a) Allowing a hidden card its player has already seen, such as
   a scry of a known top card: a proposal every player must be able to weigh
   would rest on what one of them knows. (b) Answering a new question with the

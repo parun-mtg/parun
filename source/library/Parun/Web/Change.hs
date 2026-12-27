@@ -52,9 +52,9 @@ data Change
   | -- | A spectator, by its number in the game and its name where that is on
     -- the list (Parun.Web.Name.onList), comes, goes or sees another level.
     MkSpectator Natural.Natural (Maybe Text.Text) Attending
-  | -- | CR 733.2: this player repeated a pass, what they did in it so worded,
-    -- this many times; whoever stopped it, and in which repeat.
-    MkRepeated PlayerId.PlayerId Text.Text Natural.Natural (Maybe (PlayerId.PlayerId, Natural.Natural))
+  | -- | CR 733.2: this player repeated a pass, what each player did in it so
+    -- worded, this many times; whoever stopped it, and in which repeat.
+    MkRepeated PlayerId.PlayerId [(PlayerId.PlayerId, Text.Text)] Natural.Natural (Maybe (PlayerId.PlayerId, Natural.Natural))
   deriving (Eq, Show)
 
 -- | How a spectator watches from now on.
@@ -81,7 +81,7 @@ codec =
       Arm.payload "MkPlayerSeated" (Common.tuple Codec.PlayerId.codec (Common.tuple listed (Common.maybe Common.natural))) (\(seat, (name, was)) -> MkPlayerSeated seat name was) (\change -> case change of MkPlayerSeated seat name was -> Just (seat, (name, was)); _ -> Nothing),
       Arm.payload "MkHostSees" Codec.Viewpoint.codec MkHostSees (\change -> case change of MkHostSees level -> Just level; _ -> Nothing),
       Arm.payload "MkSpectator" (Common.tuple Common.natural (Common.tuple listed attending)) (\(n, (name, how)) -> MkSpectator n name how) (\change -> case change of MkSpectator n name how -> Just (n, (name, how)); _ -> Nothing),
-      Arm.payload "MkRepeated" (Common.tuple (Common.tuple Codec.PlayerId.codec Common.text) (Common.tuple Common.natural (Common.maybe (Common.tuple Codec.PlayerId.codec Common.natural)))) (\((seat, did), (times, stopped)) -> MkRepeated seat did times stopped) (\change -> case change of MkRepeated seat did times stopped -> Just ((seat, did), (times, stopped)); _ -> Nothing)
+      Arm.payload "MkRepeated" (Common.tuple (Common.tuple Codec.PlayerId.codec (Common.list (Common.tuple Codec.PlayerId.codec Common.text))) (Common.tuple Common.natural (Common.maybe (Common.tuple Codec.PlayerId.codec Common.natural)))) (\((seat, did), (times, stopped)) -> MkRepeated seat did times stopped) (\change -> case change of MkRepeated seat did times stopped -> Just ((seat, did), (times, stopped)); _ -> Nothing)
     ]
 
 attending :: Codec.Codec Attending
@@ -123,7 +123,8 @@ sentence naming change = case change of
       MkSees level -> Text.pack " now sees: " <> Level.name level <> Text.pack "."
       MkLeft -> Text.pack " stopped watching."
   MkRepeated seat did times stopped ->
-    let said verb = Wording.player naming seat <> Text.pack verb <> (if times == 1 then Text.pack "once" else Wording.count times "time") <> Text.pack ": " <> did <> Text.pack "."
+    let said verb = Wording.player naming seat <> Text.pack verb <> (if times == 1 then Text.pack "once" else Wording.count times "time") <> Text.pack ": " <> Text.intercalate (Text.pack ", ") (fmap deed did) <> Text.pack "."
+        deed (by, phrase) = if by == seat then phrase else Wording.player naming by <> Text.pack " " <> Wording.thirdPerson phrase
      in case stopped of
           Nothing -> said " repeated this "
           Just (by, lap) -> said " set out to repeat this " <> Text.pack " " <> Wording.player naming by <> Text.pack (" stopped it in repeat " <> show lap <> ".")
@@ -142,8 +143,8 @@ repeating asked answer held = case Asked.prompt asked of
           one <- take 1 (List.genericDrop which (Foldable.fold (Protocol.field "passes" (Question.offer (Request.question offered)) >>= Protocol.arrayOf)))
           (step, taken) <- zip (NonEmpty.toList (ShortcutPass.steps pass)) (Foldable.fold (Protocol.field "steps" one >>= Protocol.arrayOf))
           Monad.guard (ShortcutStep.action step /= Action.Pass)
-          pure (Offer.actionPhrase Nothing shown taken)
-    pure (MkRepeated seat (Text.intercalate (Text.pack ", ") did) times Nothing)
+          pure (ShortcutStep.player step, Offer.actionPhrase Nothing shown taken)
+    pure (MkRepeated seat did times Nothing)
   Prompt.ReviewShortcut _ by _ _ -> case (held, answer) of
     (Just (MkRepeated seat did times _), Just point) -> Just (MkRepeated seat did times (Just (by, ShortcutPoint.lap point)))
     _ -> held
