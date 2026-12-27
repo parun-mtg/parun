@@ -20,6 +20,7 @@ import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Predefined as Predefined
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
+import qualified Parun.Oracle.Syntax.Becoming as Becoming
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
@@ -126,7 +127,7 @@ described quotation number =
       -- "With flying and \"This token can't block.\"", or that in a sentence of
       -- its own.
       tail_ = Grammar.choice [Grammar.before " with " given, Grammar.before (pick (". it has ", ". they have ")) given]
-      given = anyOrder (Grammar.admitting (const (Foldable.any isAbility)) (Static.granted quotation))
+      given = anyOrder (Grammar.admitting (const (Foldable.any isAbility)) (Becoming.granted quotation))
       -- A token keeps no order of its keywords, which a text wanted has.
       anyOrder g =
         g
@@ -157,7 +158,7 @@ bearing card s =
 -- | "An emblem with \"Creatures you control get +1/+1.\"" (CR 114.2).
 emblem :: Grammar [Modification] -> Grammar Card.Card
 emblem quotation =
-  let given = Grammar.before "an emblem with " (Grammar.admitting (const (Foldable.all isAbility)) (Static.granted quotation))
+  let given = Grammar.before "an emblem with " (Grammar.admitting (const (Foldable.all isAbility)) (Becoming.granted quotation))
       bare s = Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = Face.bare (CardName.MkCardName (Scope.title s <> Text.pack " Emblem")) Nothing Nothing Set.empty (TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.empty, TypeLine.subtypes = []}) Nothing Nothing Map.empty :| []}
       within s = s {Scope.bearer = Set.singleton Filter.IsEmblem}
    in Grammar.MkGrammar

@@ -209,7 +209,14 @@ exiling g =
       within zone name named base =
         let whole = Reference.filling name (get zone) set named base
          in whole {Grammar.render = \s e -> if Maybe.isJust (zoned zone e) then Grammar.render whole s e else Grammar.render base s e}
-   in within Zone.Battlefield "returned" back (within Zone.Exile "exiled" away g)
+      lost e after = case zoned Zone.Exile e of
+        Just m | Maybe.isNothing (MoveToZone.slot m), ObjectRef.InSlot slot <- MoveToZone.ref m -> after {Scope.adrift = Just slot}
+        _ -> after
+      both = within Zone.Battlefield "returned" back (within Zone.Exile "exiled" away g)
+   in both
+        { Grammar.parse = \s t -> fmap (\(e, after, rest) -> (e, lost e after, rest)) (Grammar.parse both s t),
+          Grammar.render = \s e -> fmap (fmap (lost e)) (Grammar.render both s e)
+        }
 
 -- | The slot of what was exiled for a later clause to ask after.
 goneSlot :: SlotName.SlotName

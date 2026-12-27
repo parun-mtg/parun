@@ -93,7 +93,7 @@ change quotation mood =
               _ -> ((" get ", [" get an additional ", " also get "]), (" gain ", [" also gain "]))
             opened (literal, others) g = Grammar.choice (Grammar.before literal g : fmap (\other -> Scope.rarely (Grammar.before other g)) others)
             grown = opened gets (Grammar.choice [resizing, increased])
-            keywords = opened gains (Static.granted quotation)
+            keywords = opened gains (Becoming.granted quotation)
          in Grammar.choice
               [ -- What one thing alone is for each of, the words put last.
                 Grammar.only (opened gets (Grammar.choice [resizing, Scope.rarely increased])),
@@ -110,7 +110,7 @@ change quotation mood =
         let (gets, has) = case number of
               Oracle.Filter.Singular -> (" gets ", "has ")
               Oracle.Filter.Plural -> (" get ", "have ")
-            keywords = Grammar.before has (Static.granted quotation)
+            keywords = Grammar.before has (Becoming.granted quotation)
             worded = Grammar.choice [Grammar.before " " keywords, Grammar.embed (uncurry (:)) List.uncons (Grammar.both (Grammar.before gets resizing) (Grammar.before " and " keywords))]
          in Grammar.embed make match (Grammar.both (Reference.subject number) worded)
       lingering :: Grammar ([Effect], Duration.Duration)
@@ -231,7 +231,7 @@ altered quotation mood =
                 Grammar.before (says "has " "have ") (several_ (Grammar.only (Becoming.based Count.amount))),
                 Grammar.before (says "loses " "lose ") (several_ Becoming.losing),
                 Grammar.before (says "gets " "get ") (Grammar.only resized),
-                Grammar.before (says "gains " "gain ") (Grammar.choice [Becoming.shielding, several_ (Grammar.exactly "all creature types" [Modification.AddEverySubtype SubtypeFamily.CreatureType]), several_ (Static.granted quotation)])
+                Grammar.before (says "gains " "gain ") (Grammar.choice [Becoming.shielding, several_ (Grammar.exactly "all creature types" [Modification.AddEverySubtype SubtypeFamily.CreatureType]), several_ (Becoming.granted quotation)])
               ]
       -- Only a spell's colors are changed as it is one.
       spelt = Reference.inSlot (Grammar.choice [Reference.targetSpell, Reference.targetSpellOrPermanent])

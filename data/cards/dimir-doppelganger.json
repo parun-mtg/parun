@@ -38,6 +38,7 @@
                             "type": "InSlot",
                             "value": "copied"
                           },
+                          "slot": "exiled",
                           "zone": "Exile"
                         }
                       },
@@ -53,7 +54,7 @@
                             "type": "OfObject",
                             "value": {
                               "type": "InSlot",
-                              "value": "copied"
+                              "value": "exiled"
                             }
                           },
                           "subject": {

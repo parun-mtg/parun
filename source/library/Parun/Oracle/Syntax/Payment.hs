@@ -260,4 +260,5 @@ spending costs before =
                in if Foldable.elem (Text.pack "creature") nouns
                     then sacrificed {Scope.antecedent = filter (== Target.selfSlot) (Scope.antecedent s), Scope.befallen = [Target.sacrificedSlot], Scope.called = [], Scope.gathered = Nothing, Scope.plural = False, Scope.joint = []}
                     else sacrificed
+          | Syntax.Cost.banishes (Cost.Type.components cost) -> s {Scope.banishing = True}
         _ -> s

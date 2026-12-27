@@ -17,6 +17,7 @@ import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Predefined as Predefined
 import qualified Parun.Oracle.Syntax.Attaching as Attaching
 import qualified Parun.Oracle.Syntax.Control as Control
+import qualified Parun.Oracle.Syntax.Copying as Copying
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
@@ -346,7 +347,8 @@ performed quotation person who =
           Searching.buries person who,
           Grammar.before (if person == Mood.Third then "gets " else "get ") (Reference.forgetting (Grammar.only emblem)),
           Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Grammar.choice [created, hosted])))),
-          Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Minting.duplicate who)))),
+          Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Copying.duplicate quotation who)))),
+          Grammar.choice (Monad.guard (person == Mood.Bare) *> [Grammar.only (Copying.spell quotation who)]),
           Grammar.partial several several (Grammar.listed ", then" g),
           Grammar.partial several several (Grammar.listed "and" g),
           Grammar.partial (Monad.mfilter ((> 2) . Foldable.length) . Just) (Monad.mfilter ((> 2) . Foldable.length) . Just) (Grammar.separated (Grammar.word ", then ") g)

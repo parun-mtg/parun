@@ -92,12 +92,6 @@
                         "value": {
                           "exceptions": [
                             {
-                              "type": "RemoveSupertypes",
-                              "value": [
-                                "Legendary"
-                              ]
-                            },
-                            {
                               "type": "SetPowerToughness",
                               "value": {
                                 "type": "Numbers",
@@ -112,6 +106,12 @@
                                   }
                                 }
                               }
+                            },
+                            {
+                              "type": "RemoveSupertypes",
+                              "value": [
+                                "Legendary"
+                              ]
                             }
                           ],
                           "original": {

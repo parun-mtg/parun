@@ -51,35 +51,6 @@
                   {
                     "effects": [
                       {
-                        "type": "MoveToZone",
-                        "value": {
-                          "ref": {
-                            "type": "ChosenCardInHand",
-                            "value": {
-                              "filter": {
-                                "type": "Or",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Artifact"
-                                  },
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  }
-                                ]
-                              },
-                              "player": {
-                                "type": "Relative",
-                                "value": "You"
-                              }
-                            }
-                          },
-                          "slot": "exiled",
-                          "zone": "Exile"
-                        }
-                      },
-                      {
                         "type": "CreateCopy",
                         "value": {
                           "exceptions": [
@@ -100,12 +71,6 @@
                               }
                             },
                             {
-                              "type": "AddSubtypes",
-                              "value": [
-                                "Golem"
-                              ]
-                            },
-                            {
                               "type": "CardTypes",
                               "value": {
                                 "cardTypes": [
@@ -114,20 +79,57 @@
                                 ],
                                 "mode": "InAddition"
                               }
+                            },
+                            {
+                              "type": "AddSubtypes",
+                              "value": [
+                                "Golem"
+                              ]
                             }
                           ],
                           "original": {
                             "type": "OfObject",
                             "value": {
                               "type": "InSlot",
-                              "value": "exiled"
+                              "value": "thatExiledCard"
                             }
                           }
                         }
                       }
                     ],
-                    "optionality": {
-                      "type": "Optional"
+                    "payGate": {
+                      "branch": "IfPaid",
+                      "cost": {
+                        "components": [
+                          {
+                            "type": "MoveCardsFromHand",
+                            "value": {
+                              "count": {
+                                "type": "Fixed",
+                                "value": 1
+                              },
+                              "whichCards": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Artifact"
+                                  },
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ],
+                        "mana": []
+                      },
+                      "payer": {
+                        "type": "InSlot",
+                        "value": "you"
+                      }
                     }
                   }
                 ]

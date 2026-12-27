@@ -22,6 +22,7 @@ import qualified Parun.Oracle.Syntax.Choosing as Choosing
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Conditional as Conditional
 import qualified Parun.Oracle.Syntax.Control as Control
+import qualified Parun.Oracle.Syntax.Copying as Copying
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Counters as Counters
@@ -51,6 +52,8 @@ import qualified Parun.Oracle.Syntax.Searching as Searching
 import qualified Parun.Oracle.Syntax.Sentence as Sentence
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Syntax.Status as Status
+import qualified Parun.Oracle.Syntax.Time as Time
+import qualified Parun.Oracle.Syntax.Trigger as Trigger
 import qualified Parun.Oracle.Syntax.Voting as Voting
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Card as Card
@@ -157,6 +160,7 @@ statements mood =
     <> (Monad.guard (mood /= Mood.Had) *> [Grammar.only Library.owners])
     <> [ Changing.change quotation mood,
          Changing.altered quotation mood,
+         Grammar.only (Copying.becoming quotation mood),
          players mood
        ]
 
@@ -171,6 +175,8 @@ commands mood =
     Grammar.only Attaching.unattaching,
     Grammar.only KeywordAction.stack,
     Grammar.only KeywordAction.special,
+    Grammar.only (Copying.spell quotation Reference.you),
+    Grammar.only Offer.copying,
     Grammar.only Counters.counters,
     Grammar.only Counters.distributed,
     Grammar.only Counters.uncounting,
@@ -272,7 +278,7 @@ sentence =
           Sentence.overall together,
           Sentence.defining (Reference.apiece (instruction Mood.Stated))
         ],
-      Grammar.only (Sentence.awaiting (Grammar.choice [told, optional]))
+      Grammar.only (Sentence.awaiting (Grammar.choice [Time.then_, Trigger.next_]) (Grammar.choice [told, optional]))
     ]
 
 -- | Instructions said in one breath, each in a wording of its own.
@@ -357,6 +363,11 @@ units place =
       -- What a sentence before looked at is not lent past these.
       settled = Reference.noting (\_ s -> s {Scope.lent = False})
       taking = Sentence.offered (Grammar.only Hand.option)
+      -- "If you do" asks whether the copy was cast, which a clause that also
+      -- exiled the card could not say.
+      casting c = case Sentence.effects c of
+        _ : rest@(_ : _) -> Foldable.any (\x -> case x of Effect.OfferCast o -> OfferCast.copied o; _ -> False) rest
+        _ -> False
       unless = Payment.unless (Sentence.defining (Grammar.chunked (Grammar.word " and ") (instruction Mood.Stated)))
       sooner = Sentence.mandatory (Grammar.chunked (Grammar.word " and ") (instruction Mood.Stated))
    in [ (spanning 1 (Grammar.admitting (\s _ -> not (Scope.lent s)) (Grammar.only plain))) {bare = True},
@@ -387,7 +398,7 @@ units place =
           [ Grammar.mentioning " if " (Grammar.choice [Conditional.trailing told, Conditional.trailing optional]),
             Grammar.mentioning " unless " (Conditional.trailing told)
           ],
-        (spanning 2 (settled (Conditional.done told following))) {branched = True},
+        (spanning 2 (settled (Conditional.done (Grammar.admitting (const (not . casting)) told) following))) {branched = True},
         spanning 1 . settled . Grammar.only . Grammar.choice $
           [ Payment.compelled sentences,
             Payment.spurned sentences

@@ -158,6 +158,11 @@ xSlot = SlotName.MkSlotName (Text.pack "X")
 sacrificedSlot :: SlotName.SlotName
 sacrificedSlot = SlotName.MkSlotName (Text.pack "thatSacrificedPermanent")
 
+-- | The slot the engine binds a card exiled to pay a cost to (CR 400.7j), which
+-- this layer cannot import.
+exiledSlot :: SlotName.SlotName
+exiledSlot = SlotName.MkSlotName (Text.pack "thatExiledCard")
+
 -- | The slot naming the permanent that granted the ability being read (CR
 -- 113.3d), which a granted ability's cost may name.
 grantingSlot :: SlotName.SlotName

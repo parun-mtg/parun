@@ -85,6 +85,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.DiscardSubject as DiscardSubject
 import qualified Parun.Types.DiscardTrigger as DiscardTrigger
 import qualified Parun.Types.DiscardWay as DiscardWay
+import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EntersTrigger as EntersTrigger
@@ -109,6 +110,7 @@ import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.MillTrigger as MillTrigger
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.OwnedZone as OwnedZone
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PermanentActed as PermanentActed
@@ -1513,7 +1515,21 @@ attaching =
 -- | A spell cast with something said of it after its description, or cast or
 -- copied (CR 707.10).
 casting :: Grammar TriggerCondition.TriggerCondition
-casting =
+casting = castingAs False
+
+-- | "You next cast an instant or sorcery spell", of the one time a delayed ability
+-- triggers (CR 603.7b).
+nextCast :: Grammar TriggerCondition.TriggerCondition
+nextCast = castingAs True
+
+-- | "When you next cast an instant or sorcery spell this turn" (CR 603.7b).
+next_ :: Grammar Time.Moment
+next_ =
+  let next = (Onset.Immediately, Just (Duration.UntilUsed Nothing))
+   in Grammar.embed ((,) next) (\(when_, c) -> Monad.guard (when_ == next) *> Just c) (Grammar.before "when " (Grammar.after nextCast " this turn, "))
+
+castingAs :: Bool -> Grammar TriggerCondition.TriggerCondition
+castingAs soonest =
   let everyTurn = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)
       battlefield = Filter.IsInZone Zone.Battlefield
       pile = Filter.HeldBy Holder.CastFromPile (ControllerRelation.Related PlayerRelation.You)
@@ -1590,15 +1606,19 @@ casting =
       plainly = Grammar.partial (\f -> Just (f, ([], (everyTurn, Nothing)))) (\(f, rest) -> Monad.guard (rest == ([], (everyTurn, Nothing))) *> Just f)
       -- "An Equipment spell or a spell that targets ~" says it of the last alone.
       spell = Cost.single Noun.Spell
-   in Grammar.choice
-        [ Grammar.before "you cast " (cast PlayerRelation.You Copies.NoCopies (Grammar.both spell (zoned PlayerRelation.You))),
-          befalling (Grammar.before "an opponent casts " (cast PlayerRelation.Opponent Copies.NoCopies (Grammar.both spell (zoned PlayerRelation.Opponent)))),
-          befalling (Grammar.before "a player casts " (cast PlayerRelation.AnyPlayer Copies.NoCopies (Grammar.both spell (zoned PlayerRelation.AnyPlayer)))),
-          -- CR 702.33d.
-          cast PlayerRelation.You Copies.NoCopies (Grammar.exactly "you cast a kicked spell" (Filter.And [], ([kicked], (everyTurn, Nothing)))),
-          Grammar.before "you cast or copy " (cast PlayerRelation.You Copies.AlsoCopies (plainly spell)),
-          befalling (Grammar.before "an opponent casts or copies " (cast PlayerRelation.Opponent Copies.AlsoCopies (plainly spell)))
-        ]
+      soon = Grammar.before "you next cast " (cast PlayerRelation.You Copies.NoCopies (Grammar.choice [plainly spell, Grammar.both spell (zoned PlayerRelation.You)]))
+   in if soonest
+        then soon
+        else
+          Grammar.choice
+            [ Grammar.before "you cast " (cast PlayerRelation.You Copies.NoCopies (Grammar.both spell (zoned PlayerRelation.You))),
+              befalling (Grammar.before "an opponent casts " (cast PlayerRelation.Opponent Copies.NoCopies (Grammar.both spell (zoned PlayerRelation.Opponent)))),
+              befalling (Grammar.before "a player casts " (cast PlayerRelation.AnyPlayer Copies.NoCopies (Grammar.both spell (zoned PlayerRelation.AnyPlayer)))),
+              -- CR 702.33d.
+              cast PlayerRelation.You Copies.NoCopies (Grammar.exactly "you cast a kicked spell" (Filter.And [], ([kicked], (everyTurn, Nothing)))),
+              Grammar.before "you cast or copy " (cast PlayerRelation.You Copies.AlsoCopies (plainly spell)),
+              befalling (Grammar.before "an opponent casts or copies " (cast PlayerRelation.Opponent Copies.AlsoCopies (plainly spell)))
+            ]
 
 -- | What a player does with no object the words name, and what no one does.
 happening :: Grammar TriggerCondition.TriggerCondition

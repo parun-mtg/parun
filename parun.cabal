@@ -2868,6 +2868,7 @@ library
     Parun.Oracle.Syntax.Condition
     Parun.Oracle.Syntax.Conditional
     Parun.Oracle.Syntax.Control
+    Parun.Oracle.Syntax.Copying
     Parun.Oracle.Syntax.Cost
     Parun.Oracle.Syntax.Count
     Parun.Oracle.Syntax.Counters
