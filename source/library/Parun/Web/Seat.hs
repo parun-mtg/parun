@@ -79,13 +79,13 @@ data Seat = MkSeat
     names :: Naming.Naming
   }
 
--- | The page's state before its first request line, facing the seat it
--- plays and playing only that one, no one else at the screen, no seat
+-- | The page's state before its first request line, facing the seat, if any,
+-- it plays and playing only that one, no one else at the screen, no seat
 -- timed, at that auto-pass level, the seat having read what was `seen` already: a
 -- rejoining guest's game before its page reloaded (Link.MkStart), calling
 -- the seats as `called` names them.
-newSeat :: Naming.Naming -> PlayerId.PlayerId -> Ending.Seen -> Web.Question.Level -> Seat
-newSeat called seat seen initial = MkSeat (Just seat) (Set.singleton seat) False Map.empty initial Map.empty Set.empty Nothing seen (Map.singleton seat (Seq.length (Ending.loggedFor (Just seat) seen))) Map.empty Map.empty Web.Clock.none Nothing called
+newSeat :: Naming.Naming -> Maybe PlayerId.PlayerId -> Ending.Seen -> Web.Question.Level -> Seat
+newSeat called seat seen initial = MkSeat seat (foldMap Set.singleton seat) False Map.empty initial Map.empty Set.empty Nothing seen (foldMap (\one -> Map.singleton one (Seq.length (Ending.loggedFor seat seen))) seat) Map.empty Map.empty Web.Clock.none Nothing called
 
 -- | The entries a seat has read so far, oldest first.
 loggedFor :: PlayerId.PlayerId -> Seat -> Seq.Seq Log.Entry

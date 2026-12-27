@@ -120,10 +120,12 @@ function syncSettings() {
   const playing = root.querySelector("main.game:not(.replay)") !== null;
   leave.hidden = !playing;
   leaveButton.disabled = root.querySelector("[data-home]") === null;
-  // A spectator (Parun.Web.Spectator) holds up no one and has no seat to concede.
+  // A spectator (Parun.Web.Spectator) has no seat to concede, and holds up no
+  // one unless this page hosts the game.
   const watching = root.querySelector("main.spectating") !== null;
-  document.getElementById("leave-waits").hidden = watching;
-  document.getElementById("leave-goes-on").hidden = !watching;
+  const goesOn = root.querySelector("main.spectating:not(.hosting)") !== null;
+  document.getElementById("leave-waits").hidden = goesOn;
+  document.getElementById("leave-goes-on").hidden = !goesOn;
   concede.hidden = !playing || watching;
   concedeButton.disabled = conceding === null;
   document.getElementById("concede-why").hidden = conceding !== null;

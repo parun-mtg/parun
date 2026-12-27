@@ -5,15 +5,18 @@
 -- (Parun.Web.Route).
 module Parun.Web.Navigate where
 
+import qualified Control.Monad as Monad
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.Bar as Bar
 import qualified Parun.Web.Builder as Builder
 import qualified Parun.Web.Decks as Decks
+import qualified Parun.Web.History as History
 import qualified Parun.Web.Home as Home
 import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Lobby as Lobby
@@ -29,8 +32,9 @@ data Next
     MkToDecks (Maybe Text.Text)
   | -- | The Cards screen, on the card of this name if any.
     MkToCards (Maybe Text.Text)
-  | -- | The lobby on these decks: yours, then each bot's.
-    MkToMatchup (NonEmpty.NonEmpty Text.Text)
+  | -- | The lobby on these decks: yours, then each bot's, or each a bot's
+    -- where the host watches, at this level.
+    MkToMatchup (Maybe Viewpoint.Viewpoint) (NonEmpty.NonEmpty Text.Text)
   | -- | The builder, on this deck if any, its Back leading here.
     MkToBuilder (Maybe Text.Text) Next
   | MkToReplays
@@ -85,7 +89,7 @@ routeOf next = case next of
   MkToLobby _ -> Route.MkPlay
   MkToDecks deck -> Route.MkDecks deck
   MkToCards card -> Route.MkCards card
-  MkToMatchup _ -> Route.MkPlay
+  MkToMatchup _ _ -> Route.MkPlay
   MkToBuilder deck _ -> Route.MkBuild deck
   MkToReplays -> Route.MkReplays
   MkToReplay source at -> Route.MkReplay Route.MkWatching source at
@@ -102,10 +106,16 @@ routeOf next = case next of
 playingOnRoute :: Link.PlayedOn -> Route.Route
 playingOnRoute game = Route.MkReplay Route.MkPlayingOn (Link.replayed game) (Link.position game)
 
--- | A new lobby on these decks: yours, then each bot's. Only an invited
--- slot reads its deck's list (Lobby.rematch), and none is.
-matchup :: NonEmpty.NonEmpty Text.Text -> Lobby.Lobby
-matchup decks = Lobby.rematch (fmap (\name -> (name, Text.empty)) decks) Map.empty Set.empty Map.empty Map.empty
+-- | A new lobby on these decks: yours, then each bot's, or each a bot's
+-- where the host watches at `level`. Only an invited slot reads its
+-- deck's list (Lobby.rematch), and none is.
+matchup :: Maybe Viewpoint.Viewpoint -> NonEmpty.NonEmpty Text.Text -> Lobby.Lobby
+matchup level decks = Lobby.rematch level (fmap (\name -> (name, Text.empty)) decks) Map.empty Set.empty Map.empty Map.empty
+
+-- | Playing a finished game again: its decks' lobby, if this browser holds
+-- them all, the host watching at everything again where it played no seat.
+playAgain :: History.Game -> Maybe Next
+playAgain game = MkToMatchup (Viewpoint.Everything <$ Monad.guard (History.watched game)) <$> (traverse History.deckName (History.seats game) >>= NonEmpty.nonEmpty)
 
 -- | Where the home screen leads.
 afterHome :: Home.Outcome -> Next
@@ -117,7 +127,7 @@ afterHome outcome = case outcome of
   Home.MkGo Home.MkBrowseCards -> MkToCards Nothing
   Home.MkGo Home.MkReplays -> MkToReplays
   Home.MkGo (Home.MkWatch source) -> MkToReplay source 0
-  Home.MkGo (Home.MkPlayAgain decks) -> MkToMatchup decks
+  Home.MkGo (Home.MkPlayAgain decks) -> MkToMatchup Nothing decks
   _ -> MkToHome
 
 -- | Where a section of the top bar leads.

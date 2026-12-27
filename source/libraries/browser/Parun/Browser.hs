@@ -59,7 +59,7 @@ data Page msg = MkPage
     tapped :: IORef.IORef (Maybe ((msg, Text.Text) -> IO ())),
     held :: IORef.IORef Bool,
     due :: IORef.IORef (Maybe Double),
-    heeded :: IORef.IORef (Maybe Int),
+    heeded :: IORef.IORef (Maybe (Int, Text.Text -> IO Bool)),
     texts :: IORef.IORef Printed.Texts,
     texting :: IORef.IORef (Maybe msg, Maybe Bool),
     hearers :: IORef.IORef (Map.Map Int (IO ()))
@@ -452,12 +452,17 @@ within page deadline action = do
   Exception.finally (Exception.handle (\Expired.MkExpired -> pure Nothing) (fmap Just action)) (disarmJs timer >> IORef.writeIORef (due page) before)
 
 -- | Runs `action`, Nothing once data channel `n` says something while it
--- waits on the page (waitOn), what it said kept for its next read; not
--- while a game is set aside (aside).
-heeding :: Page msg -> Int -> IO a -> IO (Maybe a)
-heeding page n action = do
-  before <- IORef.atomicModifyIORef' (heeded page) (\h -> (Just n, h))
+-- waits on the page (waitOn), what it said kept for its next read, but a
+-- line `skim` reads there and then, which `action` goes on past; not while a
+-- game is set aside (aside).
+heeding :: Page msg -> Int -> (Text.Text -> IO Bool) -> IO a -> IO (Maybe a)
+heeding page n skim action = do
+  before <- IORef.atomicModifyIORef' (heeded page) (\h -> (Just (n, skim), h))
   Exception.finally (Exception.handle (\Interrupted.MkInterrupted -> pure Nothing) (fmap Just action)) (IORef.writeIORef (heeded page) before)
+
+-- | Has the page's screen take this event, as though tapped.
+tapping :: Page msg -> msg -> IO ()
+tapping page event = IORef.atomicModifyIORef' (taken page) (\events -> (events |> (event, Text.empty), ()))
 
 -- | Runs `action`, `hear` run to read what data channel `n` says each time
 -- it says something while the page waits (hearNow), but where `action` is
@@ -490,7 +495,7 @@ hearNow page = do
 -- | Waits as 'wait' does, giving up (Expired) where the deadline 'within'
 -- set has passed, before or after, and (Interrupted) where the data
 -- channel 'heeding' names said something, each channel heard (hearing)
--- read meanwhile.
+-- read meanwhile; not waiting where a line was only skimmed.
 waitOn :: (Stack.HasCallStack) => Page msg -> IO ()
 waitOn page =
   let expire = do
@@ -500,11 +505,19 @@ waitOn page =
         hearNow page
         heed <- IORef.readIORef (heeded page)
         holding <- IORef.readIORef (held page)
-        Foldable.for_ heed $ \n -> Monad.unless holding $ do
-          gather page
-          said' <- Foldable.any ((== n) . link) <$> IORef.readIORef (heard page)
-          Monad.when said' (Exception.Extra.throw Interrupted.MkInterrupted)
-   in expire >> wait >> expire
+        maybe (pure False) (skimmed False) (Monad.guard (not holding) *> heed)
+      -- Whether a line was, those first said read until one is not.
+      skimmed before (n, skim) = do
+        gather page
+        first <- Foldable.find ((== n) . link) <$> IORef.readIORef (heard page)
+        case first of
+          Nothing -> pure before
+          Just linked -> do
+            done <- if kind linked == Text.pack "message" then skim (said linked) else pure False
+            Monad.unless done (Exception.Extra.throw Interrupted.MkInterrupted)
+            Monad.void (takeLinkedWith page ((== n) . link))
+            skimmed True (n, skim)
+   in expire >>= \read' -> Monad.unless read' (wait >> Monad.void expire)
 
 -- | Waits until 'wake' is called: the waiting thread is suspended, and the
 -- page goes on. The import's result is a thunk, forced here.

@@ -34,9 +34,10 @@ import qualified Parun.Web.Screen as Screen
 import qualified Parun.Web.Seat as Seat
 
 -- | The game as seat `seat`, over `channel`, data channel `link`, to the
--- host, each seat called as `called` names it: each request answered on the page at the auto-pass level kept in
--- `levelRef`, given up should the host say anything first (the game ended
--- as the seat's time ran out, say), a card tapped showing its text through
+-- host of this `build`, each seat called as `called` names it: each request
+-- answered on the page at the auto-pass level kept in `levelRef`, given up
+-- should the host say anything first but a change (the game ended as the
+-- seat's time ran out, say), a card tapped showing its text through
 -- `lookUp`, the home screen through `leave`, a concession sent to the host
 -- at once, whether the seat is asked or not, the log starting from what the
 -- host says the seat has `seen`, the clocks running as the host last said,
@@ -44,9 +45,9 @@ import qualified Parun.Web.Seat as Seat
 -- how it came out. Once the channel closes, `rejoin` connects it anew, and
 -- the game goes on as the host asks again; it stops where `rejoin` does not
 -- connect.
-play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Web.Question.Level -> Link.Channel IO -> Int -> IO Bool -> Naming.Naming -> PlayerId.PlayerId -> Ending.Seen -> IORef.IORef [Link.Place] -> (Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
-play page lookUp levelRef channel link rejoin called seat seen placesRef leave = do
-  seatRef <- IORef.newIORef . Seat.newSeat called seat seen =<< IORef.readIORef levelRef
+play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Web.Question.Level -> Text.Text -> Link.Channel IO -> Int -> IO Bool -> Naming.Naming -> PlayerId.PlayerId -> Ending.Seen -> IORef.IORef [Link.Place] -> (Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
+play page lookUp levelRef build channel link rejoin called seat seen placesRef leave = do
+  seatRef <- IORef.newIORef . Seat.newSeat called (Just seat) seen =<< IORef.readIORef levelRef
   Hotseat.keepingLevel levelRef seatRef . Exception.handle (\Abandoned.MkAbandonedGame -> pure Ending.MkAbandoned) $ do
     -- The seat the host last said decides, until the guest's own is asked.
     decidingRef <- IORef.newIORef Nothing
@@ -59,10 +60,15 @@ play page lookUp levelRef channel link rejoin called seat seen placesRef leave =
         -- The clocks as the host says they read, the seat's own running
         -- until it answers.
         clocked deciding banks = Clock.getMonotonicTime >>= \at -> IORef.modifyIORef' seatRef (\s -> s {Seat.clocks = Web.Clock.heard at deciding banks})
+        -- A change logged, on a question's screen at once, the question going
+        -- on (Link.newsIn).
+        news line = case Link.newsIn build line of
+          Nothing -> pure False
+          Just change -> True <$ (noted [change] >> Browser.tapping page (Screen.MkQuestion Web.Question.MkPrintedTexts))
         local banks request = do
           IORef.writeIORef decidingRef Nothing
           clocked seat banks
-          answered <- Browser.heeding page link (Hotseat.exchange lookUp page seatRef leave conceded request)
+          answered <- Browser.heeding page link news (Hotseat.exchange lookUp page seatRef leave conceded request)
           at <- Clock.getMonotonicTime
           IORef.modifyIORef' seatRef (\s -> s {Seat.clocks = Web.Clock.stop at (Seat.clocks s)})
           pure (Monad.join answered)
@@ -79,7 +85,7 @@ play page lookUp levelRef channel link rejoin called seat seen placesRef leave =
           IORef.modifyIORef' seatRef (Seat.note change seat)
         loop = do
           deciding <- IORef.readIORef decidingRef
-          heard <- Hotseat.awaiting lookUp page seatRef leave concede (\state -> maybe (others state) pure deciding) (Link.receive channel)
+          heard <- Hotseat.awaiting page (Hotseat.watcher lookUp page seatRef leave concede (\state -> maybe (others state) pure deciding)) (Link.receive channel)
           case heard of
             Nothing -> do
               back <- rejoin

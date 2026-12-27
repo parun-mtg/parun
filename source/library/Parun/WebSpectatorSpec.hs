@@ -33,6 +33,7 @@ import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Clock as Clock
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Html as Html
+import qualified Parun.Web.Level as Level
 import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Printed as Printed
 import qualified Parun.Web.Question as Web.Question
@@ -41,7 +42,7 @@ import qualified Parun.Web.Spectator as Spectator
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "WebSpectator" $ do
   let shown = PlayerView.Engine.viewFor Viewpoint.Public S.threePlayerGame
-      fresh = Spectator.new Wording.unnamed Viewpoint.Public Ending.unseen
+      fresh = Spectator.new Wording.unnamed Viewpoint.Public False Ending.unseen
       watching = Spectator.moved S.bob shown 0 Clock.none fresh
       reading _ which pinned = Just (Card.MkReading which [] pinned Nothing)
       update = Spectator.update reading
@@ -84,12 +85,25 @@ spec s registry = Spec.describe s "WebSpectator" $ do
     Spec.assertBool s (has "Hand \x00b7 7" (Spectator.moved S.bob holding 0 Clock.none fresh)) "seven"
 
   Spec.it s "says what the host shows this page, and what that leaves out" $ do
-    let at level = Spectator.moved S.bob shown 0 Clock.none (Spectator.new Wording.unnamed level Ending.unseen)
+    let at level = Spectator.moved S.bob shown 0 Clock.none (Spectator.new Wording.unnamed level False Ending.unseen)
     Spec.assertEqWith s "each level's name and note" (fmap (\(level, words') -> filter (\text -> not (has text (at level))) words') [(Viewpoint.Public, ["Public information", "No player's hand"]), (Viewpoint.EverySeat, ["Every player's hand", "No library in order"]), (Viewpoint.Everything, ["Everything", "Includes libraries in order"])]) [[], [], []]
+
+  Spec.it s "offers the host's own page each level, the one it is at pressed, and no other page any" $ do
+    let own = Spectator.moved S.bob shown 0 Clock.none (Spectator.new Wording.unnamed Viewpoint.Public True Ending.unseen)
+        tapped label state = Html.labelled (Text.pack "button") (Text.pack label) (drawn state) >>= \path -> Html.handler (Text.pack "click") path (drawn state)
+        pressed state = fmap Html.spoken (filter (Text.isInfixOf (Text.pack "aria-pressed=\"true\"") . Html.toText) (Html.elements (Text.pack "button") (drawn state)))
+        names = fmap (snd . snd) Level.levels
+    Spec.assertEqWith s "each a tap" (fmap (\label -> tapped label own) names) (fmap (Just . Spectator.MkLevel . fst) Level.levels)
+    Spec.assertEqWith s "none to a spectator" (fmap (\label -> tapped label watching) names) [Nothing, Nothing, Nothing]
+    Spec.assertBool s (Foldable.elem (Text.pack "Public information") (pressed own)) "the level it is at"
+    -- page.js says by this whether the game waits for a player who leaves.
+    Spec.assertEqWith s "marked the host's" (fmap (has "class=\"game spectating hosting\"") [own, watching]) [True, False]
+    Spec.assertEqWith s "chosen, by the host alone" (fmap (Spectator.level . update (Spectator.MkLevel Viewpoint.EverySeat)) [own, watching]) [Viewpoint.EverySeat, Viewpoint.Public]
+    Spec.assertBool s (Foldable.elem (Log.MkChanged (Change.MkHostSees Viewpoint.EverySeat)) (Ending.loggedFor Nothing (Spectator.seen (Spectator.noted (Change.MkHostSees Viewpoint.EverySeat) watching)))) "logged for another who watches"
 
   Spec.it s "shows every seat's hand card by card, both open in a game of two, to a page that sees them, and none to one that sees public information" $ do
     gs <- PlayerViewSpec.started s registry
-    let page level = Html.toText (drawn (Spectator.moved S.alice (PlayerView.Engine.viewFor level gs) 0 Clock.none (Spectator.new Wording.unnamed level Ending.unseen)))
+    let page level = Html.toText (drawn (Spectator.moved S.alice (PlayerView.Engine.viewFor level gs) 0 Clock.none (Spectator.new Wording.unnamed level False Ending.unseen)))
         handOf pid = Game.zoneMembers Zone.Hand pid gs
         tiles level pid = filter (\oid -> Text.isInfixOf (Text.pack ("data-object=\"" <> show (ObjectId.unwrap oid) <> "\"")) (page level)) (handOf pid)
         opened level = Text.count (Text.pack " open=\"") (page level)
@@ -100,13 +114,13 @@ spec s registry = Spec.describe s "WebSpectator" $ do
     Spec.assertEqWith s "the other's open without a tap" (fmap opened [Viewpoint.EverySeat, Viewpoint.Public]) [1, 0]
     let board = PlayerView.Engine.viewFor Viewpoint.EverySeat gs
         three = board {PlayerView.seats = PlayerView.seats board <> fmap (\seat -> seat {SeatView.player = S.carol}) (take 1 (PlayerView.seats board))}
-    Spec.assertEqWith s "closed among three, to leave the battlefields room" (Text.count (Text.pack " open=\"") (Html.toText (drawn (Spectator.moved S.alice three 0 Clock.none (Spectator.new Wording.unnamed Viewpoint.EverySeat Ending.unseen))))) 0
+    Spec.assertEqWith s "closed among three, to leave the battlefields room" (Text.count (Text.pack " open=\"") (Html.toText (drawn (Spectator.moved S.alice three 0 Clock.none (Spectator.new Wording.unnamed Viewpoint.EverySeat False Ending.unseen))))) 0
 
   Spec.it s "lists each library in order, opened from its count, and reads a card tapped there by its name, only where the page sees everything" $ do
     begun <- PlayerViewSpec.started s registry
     land' <- S.printingOf s registry "Barkchannel Pathway"
     let (_, gs) = S.addObjectIn Zone.Library land' S.alice begun
-        page level = Spectator.moved S.alice (PlayerView.Engine.viewFor level gs) 0 Clock.none (Spectator.new Wording.unnamed level Ending.unseen)
+        page level = Spectator.moved S.alice (PlayerView.Engine.viewFor level gs) 0 Clock.none (Spectator.new Wording.unnamed level False Ending.unseen)
         listed level = fmap Html.spoken (filter (Text.isPrefixOf (Text.pack "<button class=\"named-card\"") . Html.toText) (Html.elements (Text.pack "button") (drawn (page level))))
         libraryOf pid = zipWith (\n oid -> Text.pack (show n) <> foldMap CardName.unwrap (Projection.namesOf oid gs)) [1 :: Int ..] (Game.zoneMembers Zone.Library pid gs)
         pathway = CardName.MkCardName (Text.pack "Barkchannel Pathway")
@@ -128,6 +142,6 @@ spec s registry = Spec.describe s "WebSpectator" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (oid, g1) = S.addObjectIn Zone.Exile piker S.alice begun
         gs = g1 {GameState.objects = Map.adjust (\o -> o {Object.exiledFaceDown = True}) oid (GameState.objects g1)}
-        page level = update (Spectator.MkTable (Web.Question.MkRead oid)) (Spectator.moved S.alice (PlayerView.Engine.viewFor level gs) 0 Clock.none (Spectator.new Wording.unnamed level Ending.unseen))
+        page level = update (Spectator.MkTable (Web.Question.MkRead oid)) (Spectator.moved S.alice (PlayerView.Engine.viewFor level gs) 0 Clock.none (Spectator.new Wording.unnamed level False Ending.unseen))
     Spec.assertEqWith s "named" (fmap (has "Goblin Piker" . page) [Viewpoint.Everything, Viewpoint.EverySeat]) [True, False]
     Spec.assertEqWith s "on its sheet" (fmap (\text -> has text (page Viewpoint.Everything)) ["Face down: Goblin Piker", "you may look at it"]) [True, False]

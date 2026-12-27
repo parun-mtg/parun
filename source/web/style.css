@@ -2101,6 +2101,19 @@ main.lobby.new-game.play-on {
   color: var(--muted);
 }
 
+/* Whether the host plays or watches, and what it sees (Lobby.hostView). */
+.lobby-host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em;
+  margin-bottom: 0.75em;
+}
+
+.lobby-host .level-note {
+  flex-basis: 100%;
+}
+
 /* The screen a host's link opens (Parun.Web.Join). */
 .lobby-top {
   display: flex;
@@ -4056,6 +4069,8 @@ details.pile.phased .card {
   border: 1px solid var(--control);
   border-radius: var(--radius);
   overflow: hidden;
+  /* A short sheet scrolls rather than flatten it. */
+  flex-shrink: 0;
 }
 
 #app .segmented button {
