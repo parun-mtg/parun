@@ -45,10 +45,19 @@
                 "attacker": "You",
                 "attackers": {
                   "filter": {
-                    "type": "EnteredThisTurn",
-                    "value": {
-                      "to": "Battlefield"
-                    }
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      },
+                      {
+                        "type": "EnteredThisTurn",
+                        "value": {
+                          "to": "Battlefield"
+                        }
+                      }
+                    ]
                   },
                   "floor": 1
                 }

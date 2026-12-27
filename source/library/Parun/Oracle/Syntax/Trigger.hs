@@ -21,6 +21,7 @@ import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Past as Past
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Time as Time
@@ -540,6 +541,10 @@ recurring =
       turning = (TriggerCondition.TurnedFaceUp . TurnedFaceUpTrigger.matching . Noun.conjunction . List.delete Filter.IsFaceDown . Noun.conjuncts, \c -> case c of TriggerCondition.TurnedFaceUp t | ActingPermanent.Matching f <- TurnedFaceUpTrigger.permanent t, t == TurnedFaceUpTrigger.matching f -> Just f; _ -> Nothing)
       dying = (TriggerCondition.Leaves . LeavesTrigger.dies . LeavingPermanent.Matching, \c -> case c of TriggerCondition.Leaves t | LeavingPermanent.Matching f <- LeavesTrigger.permanent t -> Just f; _ -> Nothing)
       leaving = (\f -> TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = LeavingPermanent.Matching f}, snd dying)
+      -- "That creature" is then what the source is attached to, named last.
+      harmed = Reference.noting $ \c s -> case snd dying c of
+        Just f | Foldable.elem (Past.damaged Nothing (Just Filter.IsHostOfSource) False) (Noun.conjuncts f) -> s {Scope.antecedent = Target.hostSlot : Scope.antecedent s, Scope.befallen = [Target.hostSlot]}
+        _ -> s
       -- CR 702.171b.
       saddled = TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = Filter.And [Filter.IsSource, Filter.HasDesignation Designation.Saddled]})
    in Grammar.choice
@@ -607,7 +612,7 @@ recurring =
           under (uncurry (permanent Target.becameSlot "enters") entering),
           uncurry (apart "enters" enters) entering,
           uncurry (permanent Target.becameSlot "is turned face up") turning,
-          departing Trigger.departedPermanent $ uncurry (permanent Target.becameSlot "dies") (fmap (\match c -> Monad.mfilter aboutCreatures (match c)) dying),
+          harmed . departing Trigger.departedPermanent $ uncurry (permanent Target.becameSlot "dies") (fmap (\match c -> Monad.mfilter aboutCreatures (match c)) dying),
           departing Trigger.departedPermanent $ uncurry (apart "dies" (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))) dying,
           departing Trigger.departedPermanent $ uncurry (permanent Target.becameSlot "is put into a graveyard from the battlefield") dying,
           attacking $

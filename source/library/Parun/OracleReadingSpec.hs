@@ -55,6 +55,7 @@ import qualified Parun.Types.AffectedUnless as AffectedUnless
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card
@@ -2245,6 +2246,72 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     let quoting = "arget creature gains \"whenever ~ deals combat damage to a player, copy the exiled card. You may cast the copy without paying its mana cost\" until end of turn."
     Spec.assertEqWith s "exiled by the source" (Foldable.length (effects ('T' : quoting))) 1
     Spec.assertEqWith s "exiled outside the quotation" (Foldable.length (effects ("Exile target card from a graveyard. If a creature card is exiled this way, t" <> quoting))) 0
+
+  Spec.it s "reads what an object did earlier in the turn" $ do
+    Foldable.for_
+      [ "Destroy target creature that was dealt damage this turn.",
+        "Destroy all creatures that were dealt damage this turn.",
+        "Untap all creatures that attacked this turn.",
+        "Destroy target creature that attacked or blocked this turn.",
+        "Destroy all creatures that didn't attack this turn.",
+        "Gain control of target creature that attacked you this turn.",
+        "Destroy target creature that dealt damage to you this turn.",
+        "Put a +1/+1 counter on each creature you control that entered this turn.",
+        "Destroy target planeswalker that was activated this turn.",
+        "~ deals 1 damage to any target that was dealt damage this turn.",
+        "Exile target creature card from a graveyard that was put there this turn.",
+        "You gain X life, where X is the number of creatures that died under your control this turn.",
+        "You gain 1 life for each creature put into your graveyard from the battlefield this turn.",
+        "You gain X life, where X is the number of creatures that entered the battlefield under your control this turn.",
+        "Choose target creature. If that creature wasn't dealt damage this turn, you draw two cards."
+      ]
+      (inWording Scope.empty)
+    Foldable.for_
+      [ "Whenever ~ attacks, return up to one target creature that crewed it this turn to its owner's hand.",
+        "Whenever ~ attacks, target creature that saddled it this turn gains flying until end of turn.",
+        "At the beginning of your end step, if ~ didn't attack this turn, sacrifice it.",
+        "At the beginning of your end step, if ~ was dealt damage this turn, put a +1/+1 counter on it.",
+        "Whenever a creature you control deals combat damage to a player, if that creature entered this turn, draw a card.",
+        "~ can't attack if it attacked during your last turn.",
+        "~ has hexproof as long as you had another creature enter the battlefield under your control this turn."
+      ]
+      (inWording Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)})
+    let modals scope text = do
+          a <- Ability.parse scope (Text.toLower (Text.pack text))
+          case a of
+            Ability.Spell m -> [m]
+            Ability.Triggered t -> [TriggeredAbility.modal t]
+            _ -> []
+        clauses = Foldable.concatMap (Foldable.toList . Mode.clauses) . Modal.modes
+        effects = Foldable.concatMap (Foldable.toList . Clause.effects) . clauses
+        gained text = do
+          Effect.GainLife g <- foldMap effects (modals Scope.empty text)
+          Quantity.Count n <- [PlayerQuantity.quantity g]
+          pure (Count.Type.scope n)
+        inRecord scope = case scope of
+          Scope.Type.InHistory _ -> True
+          _ -> False
+    -- What entered is counted though it has left since.
+    Spec.assertEqWith s "under your control" (fmap inRecord (gained "You gain X life, where X is the number of creatures that entered the battlefield under your control this turn.")) [True]
+    -- CR 603.7: asked as the delayed ability resolves, not as it is armed.
+    let armed = foldMap clauses (modals Scope.empty "Choose target creature. At the beginning of the next end step, destroy that creature if it attacked this turn.")
+        later = do
+          Effect.ArmDelayedTrigger a <- Foldable.concatMap (Foldable.toList . Clause.effects) armed
+          Just (GrantedAbility.Triggered t) <- [ArmDelayedTrigger.ability a]
+          fmap (Maybe.isJust . Clause.condition) (clauses (TriggeredAbility.modal t))
+    Spec.assertEqWith s "asked at once" (filter (Maybe.isJust . Clause.condition) armed) []
+    Spec.assertEqWith s "asked then" later [True]
+    -- The creature named last is the one the Aura enchants, which dealt it.
+    let onto = do
+          Effect.PutCounters c <- foldMap effects (modals Scope.empty {Scope.permanent = True, Scope.host = [Text.pack "enchanted creature"]} "Whenever a creature dealt damage by enchanted creature this turn dies, put a +1/+1 counter on that creature.")
+          pure (PutCounters.ref c)
+    Spec.assertEqWith s "what dealt the damage" onto [ObjectRef.InSlot Target.hostSlot]
+    -- "Other" is than the token just made, not than the source.
+    let exiled = do
+          Effect.MoveToZone m <- foldMap effects (modals Scope.empty {Scope.permanent = True} "When ~ enters, create a 1/1 white Soldier creature token. Then exile all other tokens you control.")
+          ObjectRef.EachMatching (Filter.And fs) <- [MoveToZone.ref m]
+          pure (filter (\f -> f == Filter.Not Filter.IsSource || f == Filter.Not (Filter.IsBound (SlotName.MkSlotName (Text.pack "token")))) fs)
+    Spec.assertEqWith s "other tokens" exiled [[Filter.Not (Filter.IsBound (SlotName.MkSlotName (Text.pack "token")))]]
 
   -- Card data keeps the number of things done or the things, and asks after either.
   Spec.it s "takes a number of things done for a count of them" $ do

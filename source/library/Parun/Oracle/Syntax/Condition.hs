@@ -19,6 +19,7 @@ import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Past as Past
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Syntax.Scope
 import qualified Parun.Oracle.Target as Target
@@ -28,6 +29,7 @@ import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AttackWindow as AttackWindow
+import qualified Parun.Types.AttackedDuring as AttackedDuring
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.CardType as CardType
@@ -35,6 +37,7 @@ import qualified Parun.Types.CastFrom as CastFrom
 import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorWording as ColorWording
+import qualified Parun.Types.CombatPart as CombatPart
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
@@ -44,6 +47,7 @@ import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostPortion as CostPortion
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.CrownHeld as CrownHeld
 import qualified Parun.Types.CrownMoment as CrownMoment
@@ -390,13 +394,13 @@ anySome kind =
           Grammar.both (Grammar.after quantifier " ") (Noun.filtered (Grammar.choice [Grammar.before "other " (Reference.other phrase), phrase]))
         ]
 
-inHistory :: EventShape.EventShape Keyword.Keyword -> Noun.Conjunct -> Count.Count
-inHistory shape f = Count.Type.MkCount (Scope.InHistory shape) f Aggregation.Members
-
 -- | What happened this turn (CR 608.2i), or in the game.
 happened :: Grammar Condition.Condition
 happened =
   let yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+      theirs = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)
+      landfall :: ((Comparison.Comparison, Integer), Noun.Conjunct)
+      landfall = ((Comparison.AtLeast, 1), Filter.HasCardType CardType.Land)
       arrivedIn zone = EventShape.CardArrivedIn CardArrivedIn.MkCardArrivedIn {CardArrivedIn.to = zone, CardArrivedIn.excluding = Set.empty, CardArrivedIn.turn = WhichTurn.ThisTurn}
       leftFrom = EventShape.MovedFrom
       died = Count.dying
@@ -406,23 +410,29 @@ happened =
       gained = changed LifeDirection.Gained Reference.you WhichTurn.ThisTurn
       lost = changed LifeDirection.Lost Reference.you WhichTurn.ThisTurn
       -- CR 702.185c.
-      void = Condition.Any [least 1 (Quantity.Count (inHistory (leftFrom Zone.Battlefield) (Filter.Not (Filter.HasCardType CardType.Land)))), least 1 (Quantity.SpellsCastUsingThisTurn KeywordFamily.Warp)]
+      void = Condition.Any [least 1 (Quantity.Count (Count.inHistory (leftFrom Zone.Battlefield) (Filter.Not (Filter.HasCardType CardType.Land)))), least 1 (Quantity.SpellsCastUsingThisTurn KeywordFamily.Warp)]
       resolved = Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (SlotName.MkSlotName (Text.pack "thisAbility")) (Quantity.TimesHappened (TimesHappened.MkTimesHappened (Happening.ToAbility AbilityAct.Resolved) WhichTurn.ThisTurn)))
       nth = Grammar.spelled (Foldable.concatMap (\n -> fmap (\w -> (w, n)) (Prose.ordinal n)) [1 .. 10])
-      stormed = Quantity.Count ((inHistory (EventShape.AttackerDeclared AttackWindow.ThisCombat) yours) {Count.Type.aggregation = Aggregation.Total (Quantity.Measure Measure.Power)})
+      stormed = Quantity.Count ((Count.inHistory (EventShape.AttackerDeclared AttackWindow.ThisCombat) yours) {Count.Type.aggregation = Aggregation.Total (Quantity.Measure Measure.Power)})
    in Grammar.choice
-        [ tallying (inHistory (arrivedIn Zone.Battlefield)) [yours] (Grammar.closed (anySome Noun.Permanent) " entered the battlefield under your control this turn"),
-          Grammar.exactly "you had a land enter the battlefield under your control this turn" (least 1 (Quantity.Count (inHistory (arrivedIn Zone.Battlefield) (Filter.And [Filter.HasCardType CardType.Land, yours])))),
-          tallying (inHistory (leftFrom Zone.Battlefield)) [yours] (Grammar.closed (anySome Noun.Permanent) " left the battlefield under your control this turn"),
-          tallying (inHistory (leftFrom Zone.Battlefield)) [yours] (Grammar.closed (anySome Noun.Permanent) " you controlled left the battlefield this turn"),
-          tallying (inHistory (leftFrom Zone.Battlefield)) [] (Grammar.closed (anySome Noun.Permanent) " left the battlefield this turn"),
-          tallying (inHistory (leftFrom Zone.Graveyard)) [owned] (Grammar.closed (anySome Noun.Card) " left your graveyard this turn"),
+        [ tallying (Count.inHistory (arrivedIn Zone.Battlefield)) [yours] (Grammar.closed (anySome Noun.Permanent) " entered the battlefield under your control this turn"),
+          Grammar.exactly "you had a land enter the battlefield under your control this turn" (least 1 (Quantity.Count (Count.inHistory (arrivedIn Zone.Battlefield) (Filter.And [Filter.HasCardType CardType.Land, yours])))),
+          tallying (Count.inHistory (arrivedIn Zone.Battlefield)) [theirs] (Grammar.closed (anySome Noun.Permanent) " entered the battlefield under an opponent's control this turn"),
+          -- "Another" is than the source.
+          tallying (Count.inHistory (arrivedIn Zone.Battlefield)) [yours] (Grammar.before "you had " (Grammar.closed (Grammar.admitting (const (/= landfall)) (anySome Noun.Permanent)) " enter the battlefield under your control this turn")),
+          tallying (Count.inHistory (leftFrom Zone.Battlefield)) [yours] (Grammar.closed (anySome Noun.Permanent) " left the battlefield under your control this turn"),
+          tallying died [theirs] (Grammar.closed (anySome Noun.Permanent) " died under an opponent's control this turn"),
+          tallying died [owned] (Grammar.closed (anySome Noun.Permanent) " was put into your graveyard from the battlefield this turn"),
+          tallying died [] (Grammar.closed (anySome Noun.Permanent) " was put into a graveyard from the battlefield this turn"),
+          tallying (Count.inHistory (leftFrom Zone.Battlefield)) [yours] (Grammar.closed (anySome Noun.Permanent) " you controlled left the battlefield this turn"),
+          tallying (Count.inHistory (leftFrom Zone.Battlefield)) [] (Grammar.closed (anySome Noun.Permanent) " left the battlefield this turn"),
+          tallying (Count.inHistory (leftFrom Zone.Graveyard)) [owned] (Grammar.closed (anySome Noun.Card) " left your graveyard this turn"),
           tallying died [yours] (Grammar.closed (anySome Noun.Permanent) " died under your control this turn"),
           tallying died [yours] (Grammar.closed (anySome Noun.Permanent) " you controlled died this turn"),
           tallying died [] (Grammar.closed (Grammar.admitting (const ((/= (Comparison.AtLeast, 1)) . fst)) (anySome Noun.Permanent)) " died this turn"),
           Grammar.exactly "a nonland permanent left the battlefield this turn or a spell was warped this turn" void,
           -- CR 700.11.
-          Grammar.exactly "you descended this turn" (least 1 (Quantity.Count (inHistory (arrivedIn Zone.Graveyard) (Filter.And [Filter.IsCard, permanentCard, owned])))),
+          Grammar.exactly "you descended this turn" (least 1 (Quantity.Count (Count.inHistory (arrivedIn Zone.Graveyard) (Filter.And [Filter.IsCard, permanentCard, owned])))),
           reached gained (Grammar.before "you gained " (Grammar.closed Grammar.digits " or more life this turn")),
           Grammar.exactly "you lost life this turn" (least 1 lost),
           Grammar.exactly "you lost life last turn" (least 1 (changed LifeDirection.Lost Reference.you WhichTurn.LastTurn)),
@@ -478,7 +488,28 @@ standing ofSource sourceStatus =
           (Grammar.admitting (const (\f -> case f of Filter.HasCardType _ -> True; Filter.HasSubtype _ -> True; _ -> False)) (Cost.articled Noun.Permanent))
       typedOf = Grammar.choice (fmap (\subject -> about subject typed) [named " is ", itself "it's "])
       entered = least 1 Quantity.EnteredThisTurn
-      attackedThisTurn = sourced (Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing Nothing Nothing))
+      before = least 1 (Quantity.DeclaredDuring AttackedDuring.TheirLastTurn (Set.singleton CombatPart.Attacker) Reference.you)
+      absent = compares Quantity.EnteredThisTurn Comparison.Exactly 0
+      -- What the source did this turn, its arrival being a number of its own.
+      past =
+        Grammar.embed
+          (\f -> case f of Filter.Not g -> compares (Quantity.Count (ofSource g)) Comparison.Exactly 0; _ -> sourced f)
+          ( \c -> case c of
+              Condition.Compares (Compares.MkCompares (Quantity.Count n) comparison (Quantity.Literal k)) -> do
+                f <- Monad.mfilter Past.isPast (sourceStatus n)
+                case (comparison, k) of
+                  (Comparison.AtLeast, 1) -> Just f
+                  (Comparison.Exactly, 0) -> Just (Filter.Not f)
+                  _ -> Nothing
+              _ -> Nothing
+          )
+          (Grammar.admitting (const (not . arrival)) (Past.did Oracle.Filter.Singular))
+      arrival f = case f of
+        Filter.Not g -> arrival g
+        Filter.EnteredThisTurn _ -> True
+        _ -> False
+      -- CR 122.6a.
+      loaded who = sourced . Filter.CountersMovedThisTurn (CounterMotion.Put who)
       manaValues = Quantity.Count ((Count.members Zone.Graveyard Reference.you (Filter.And [])) {Count.Type.aggregation = Aggregation.Distinct DistinctOf.ManaValues})
       singly :: Grammar Noun.Conjunct -> Grammar ((Comparison.Comparison, Integer), Noun.Conjunct)
       singly = Grammar.partial (\f -> Just ((Comparison.Exactly, 1), f)) (\(n, f) -> Monad.guard (n == (Comparison.Exactly, 1)) *> Just f)
@@ -516,7 +547,15 @@ standing ofSource sourceStatus =
           attached "enchanted" Subtype.Aura,
           Grammar.partial (const (Just (sourced hosted))) (\c -> Monad.guard (c == sourced hosted) *> Just ()) (being "attached to a creature"),
           typedOf,
-          Grammar.partial (const (Just attackedThisTurn)) (\c -> Monad.guard (c == attackedThisTurn) *> Just ()) (Grammar.choice [named " attacked this turn", itself "it attacked this turn"]),
+          Grammar.choice (fmap (\subject -> about subject past) [named " ", itself "it "]),
+          Grammar.exactly (Reference.self <> " didn't enter this turn") absent,
+          Grammar.partial (const (Just before)) (\c -> Monad.guard (c == before) *> Just ()) (Grammar.choice [named " attacked during your last turn", itself "it attacked during your last turn"]),
+          Syntax.Scope.rarely (Grammar.exactly (Reference.self <> " didn't enter the battlefield this turn") absent),
+          Grammar.exactly ("you've put one or more +1/+1 counters on " <> Reference.self <> " this turn") (loaded PlayerRelation.You (Just CounterKind.PlusOnePlusOne)),
+          Grammar.exactly ("you put a counter on " <> Reference.self <> " this turn") (loaded PlayerRelation.You Nothing),
+          Grammar.exactly ("a counter was put on " <> Reference.self <> " this turn") (loaded PlayerRelation.AnyPlayer Nothing),
+          -- CR 509.1h.
+          Grammar.partial (const (Just (least 1 Quantity.WasBlockedThisTurn))) (\c -> Monad.guard (c == least 1 Quantity.WasBlockedThisTurn) *> Just ()) (Grammar.choice [named " was blocked this turn", itself "it was blocked this turn"]),
           -- CR 103.1.
           Grammar.exactly "you weren't the starting player" (compares (Quantity.IsStartingPlayer Reference.you) Comparison.Exactly 0),
           Grammar.embed
@@ -567,10 +606,26 @@ ofNamed =
       yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
       controlled :: Grammar SlotName.SlotName -> Grammar (SlotName.SlotName, Noun.Conjunct)
       controlled = Grammar.partial (\slot -> Just (slot, yours)) (\(slot, f) -> Monad.guard (f == yours) *> Just slot)
+      -- What it did this turn, whatever became of it since.
+      did =
+        Grammar.embed
+          (\(slot, f) -> case f of Filter.EnteredThisTurn _ -> arrived slot; _ -> then_ slot f)
+          ( \c -> case c of
+              Condition.Compares (Compares.MkCompares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot _)) _ _) | c == arrived slot -> Just (slot, Past.entered Nothing)
+              _ -> Monad.mfilter (Past.isPast . snd) (past c)
+          )
+          (Grammar.admitting (const (not . partly . snd)) (Grammar.both (another (Grammar.after those " ")) (Past.did Oracle.Filter.Singular)))
+      arrived slot = least 1 (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot Quantity.EnteredThisTurn))
+      -- The number says only that it entered.
+      partly f = case f of
+        Filter.Not (Filter.EnteredThisTurn _) -> True
+        Filter.EnteredThisTurn _ -> f /= Past.entered Nothing
+        _ -> False
       those = Reference.lastKnown $ Grammar.choice [Reference.pronoun "it", Reference.thatCalled (const (fmap Text.pack ["permanent", "creature", "artifact", "land", "enchantment"]))]
       described verb subject = Grammar.both (another (Grammar.after subject verb)) quality
    in Grammar.choice
         [ Grammar.embed (uncurry now) present (Grammar.admitting (\s _ -> not (aSpell s)) standing_),
+          did,
           Grammar.embed (uncurry then_) past (Grammar.choice [described " was " (Reference.lastKnown (Reference.pronoun "it")), controlled (Grammar.before "you controlled " (another those))]),
           (Grammar.embed (uncurry then_) past standing_) {Grammar.parse = \s t -> Monad.guard (aSpell s || Syntax.Scope.lax s) *> Grammar.parse (Grammar.embed (uncurry then_) past standing_) s t}
         ]
@@ -661,7 +716,7 @@ paid =
       phase p = Condition.During (DuringPhase.MkDuringPhase (PhaseSelector.Step p) (TurnScope.PlayersTurn Reference.you))
       -- CR 207.2c's addendum.
       yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
-      addendum = Condition.All [least 1 (Quantity.Count (inHistory (EventShape.SpellCast CastWindow.ThisTurn) (Filter.And [Filter.IsSource, yours]))), Condition.Any [phase Phase.PrecombatMain, phase Phase.PostcombatMain]]
+      addendum = Condition.All [least 1 (Quantity.Count (Count.inHistory (EventShape.SpellCast CastWindow.ThisTurn) (Filter.And [Filter.IsSource, yours]))), Condition.Any [phase Phase.PrecombatMain, phase Phase.PostcombatMain]]
       onStack from = least 1 (Quantity.Count (Count.members Zone.Stack Count.anyone (Filter.And [Filter.IsSource, Filter.WasCastFrom (Just from)])))
       asSpell = Grammar.admitting (\s _ -> not (Syntax.Scope.permanent s))
       -- The one teamwork ability it has (CR 702.194b).

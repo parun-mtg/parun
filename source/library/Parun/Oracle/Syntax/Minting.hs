@@ -47,4 +47,4 @@ minting =
         Effect.Create c -> Create.quantity c == Quantity.Literal 1 && Foldable.null (Create.also c)
         Effect.CreateCopy c -> CreateCopy.quantity c == Quantity.Literal 1
         _ -> True
-   in Reference.filling "token" get set (\slot e s -> s {Scope.antecedent = [slot], Scope.called = [Text.pack "token"], Scope.gathered = Nothing, Scope.plural = not (single e)})
+   in Reference.noting (\_ s -> s {Scope.minted = True}) . Reference.filling "token" get set (\slot e s -> s {Scope.antecedent = [slot], Scope.called = [Text.pack "token"], Scope.gathered = Nothing, Scope.plural = not (single e)})

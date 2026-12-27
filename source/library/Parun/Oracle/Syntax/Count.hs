@@ -26,6 +26,7 @@ import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.BoundReading as BoundReading
+import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Devotion as Devotion
@@ -201,6 +202,15 @@ counting number =
             (Text.pack (plural "color" "colors"), DistinctOf.Colors),
             (Text.pack (plural "creature type" "creature types"), DistinctOf.CreatureTypes)
           ]
+      mine holder = Filter.HeldBy holder (ControllerRelation.Related PlayerRelation.You)
+      -- What the turn's record has, whatever is left of it: whose it was is
+      -- said by the words after.
+      past final make literal =
+        counted $
+          Grammar.partial
+            (\f -> Just (make (Noun.conjunction (Noun.conjuncts f <> final))))
+            (\c -> let fs = Noun.conjuncts (Count.filter c); rest = filter (\f -> Foldable.notElem f final) fs in Monad.guard (Foldable.all (\f -> Foldable.elem f fs) final && make (Count.filter c) == c) *> Just (Noun.conjunction rest))
+            (Grammar.after (dead number) literal)
    in Grammar.choice
         [ counted (objects number),
           aggregated Aggregation.Distinct (\a -> case a of Aggregation.Distinct d -> Just d; _ -> Nothing) (Grammar.both (Grammar.after kinds " among ") (objects Oracle.Filter.Plural)),
@@ -208,6 +218,11 @@ counting number =
           aggregated (const Aggregation.DistinctNames) (\a -> Monad.guard (a == Aggregation.DistinctNames)) (Grammar.both (Grammar.word "differently named ") (objects number)),
           -- CR 700.4.
           counted (Grammar.embed dying (Just . Count.filter) (Grammar.after (dead number) " that died this turn")),
+          past [mine Holder.Controller] dying " that died under your control this turn",
+          past [mine Holder.Owner] dying " put into your graveyard from the battlefield this turn",
+          past [] dying (plural " that was" " that were" <> " put into " <> plural "a graveyard" "graveyards" <> " from the battlefield this turn"),
+          past [mine Holder.Controller] (inHistory (EventShape.MovedFrom Zone.Battlefield)) " that left the battlefield under your control this turn",
+          past [mine Holder.Controller] (inHistory (EventShape.CardArrivedIn CardArrivedIn.MkCardArrivedIn {CardArrivedIn.to = Zone.Battlefield, CardArrivedIn.excluding = Set.empty, CardArrivedIn.turn = WhichTurn.ThisTurn})) " that entered the battlefield under your control this turn",
           -- CR 700.8a.
           -- CR 102.2.
           Grammar.exactly (plural "opponent" "opponents" <> " you have") opponents,
@@ -347,7 +362,11 @@ voted noun =
 
 -- | The permanents of a description that died this turn (CR 700.4, CR 608.2i).
 dying :: Noun.Conjunct -> Count
-dying f = Count.MkCount {Count.scope = Scope.Type.InHistory (EventShape.MovedBetween (MovedBetween.MkMovedBetween Zone.Battlefield Zone.Graveyard)), Count.filter = f, Count.aggregation = Aggregation.Members}
+dying = inHistory (EventShape.MovedBetween (MovedBetween.MkMovedBetween Zone.Battlefield Zone.Graveyard))
+
+-- | The objects of a description this turn's record has so moved (CR 608.2i).
+inHistory :: EventShape.EventShape Keyword.Keyword -> Noun.Conjunct -> Count
+inHistory shape f = Count.MkCount {Count.scope = Scope.Type.InHistory shape, Count.filter = f, Count.aggregation = Aggregation.Members}
 
 -- | What a description of the dead says, but for whose they were, which is said
 -- in the past tense: "creature you controlled".

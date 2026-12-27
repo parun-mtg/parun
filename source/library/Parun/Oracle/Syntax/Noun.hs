@@ -20,6 +20,7 @@ import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Past as Past
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
@@ -193,6 +194,7 @@ coherent kind as ns qs =
         Filter.Or _ -> hues f || Maybe.isJust (eitherHeld f)
         -- "Artifact and creature spells of the chosen color", as above.
         _ | isChosen f -> kind /= Permanent
+        _ | Past.isPast f -> True
         _ -> f == Filter.Or [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing]
       measures f = case f of
         Filter.Measures _ -> True
@@ -432,7 +434,7 @@ isQualifier f = case f of
   Filter.HeldByBound Holder.Controller _ -> True
   Filter.HasCounters {} -> True
   Filter.HasCountersOfAnyKind -> True
-  _ | isAttached f -> True
+  _ | isAttached f || Past.isPast f -> True
   Filter.HasName _ -> True
   Filter.Not (Filter.HasName _) -> True
   Filter.Not (Filter.HasAbility Nothing) -> True
@@ -485,7 +487,7 @@ qualifiers kind number =
           -- A spell's place among the turn's casts.
           Grammar.before " that's the " (Grammar.after (Grammar.embed (Filter.Measures . Measures.MkMeasures Measure.CastOrdinal Comparison.Exactly . Operand.Literal) (\f -> case f of Filter.Measures (Measures.MkMeasures _ _ (Operand.Literal n)) -> Just n; _ -> Nothing) (Grammar.spelled (Foldable.concatMap (\n -> fmap (\w -> (w, n)) (Prose.ordinal n)) [1 .. 10]))) " spell cast this turn")
         ]
-      more = Grammar.choice (held <> described <> [chosen, unchosen number, namesake] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]))
+      more = Grammar.choice (held <> described <> [chosen, unchosen number, namesake] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> [Past.clause number]))
       cons = Grammar.partial (Just . uncurry (:)) List.uncons
       -- "Without flying or islandwalk", neither of them.
       lacking =
@@ -543,14 +545,16 @@ namesake =
 -- said after it: " that was put there from the battlefield this turn".
 putThere :: Oracle.Filter.Number -> Grammar.Grammar s (Maybe Conjunct)
 putThere number =
-  let verb = case number of
-        Oracle.Filter.Singular -> " that was put there from "
-        Oracle.Filter.Plural -> " that were put there from "
+  let put = case number of
+        Oracle.Filter.Singular -> " that was put there "
+        Oracle.Filter.Plural -> " that were put there "
+      verb = put <> "from "
       entered from = Just (Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.from = from, EnteredZone.to = Zone.Graveyard, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False})
    in Grammar.choice
         [ Grammar.exactly "" Nothing,
           Grammar.exactly (verb <> "the battlefield this turn") (entered (Set.singleton Zone.Battlefield)),
           Grammar.exactly (verb <> "anywhere this turn") (entered Set.empty),
+          Grammar.exactly (put <> "this turn") (entered Set.empty),
           Grammar.exactly (verb <> "your library this turn") (entered (Set.singleton Zone.Library))
         ]
 
