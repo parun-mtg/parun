@@ -429,8 +429,8 @@ putBack context = do
 -- offer.
 --
 -- An action of no object's, paying life for mana (CR 116.2c) or putting a
--- companion into hand (CR 702.139c), or repeating a pass (CR 733.2a), is not implemented: every action the
--- protocol has names a card (#10207). Passing on through combat (@until@'s
+-- companion into hand (CR 702.139c), or proposing a shortcut (CR 733.2a), is
+-- not implemented: every action the protocol has names a card (#10207). Passing on through combat (@until@'s
 -- throughCombat) is not implemented either: the seat is still asked to declare
 -- attackers (#10207).
 action :: Context -> Maybe Ask
