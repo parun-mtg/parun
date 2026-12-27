@@ -134,7 +134,7 @@ standard =
             (MkEndStep, MkCanAct, MkCanAct)
           ],
       showing = MkAffecting,
-      holds = True,
+      holds = False,
       paysMana = False,
       asksFirst = False
     }
@@ -156,7 +156,7 @@ auto =
             (MkEndStep, MkNever, MkNever)
           ],
       showing = MkNothing,
-      holds = True,
+      holds = False,
       paysMana = True,
       asksFirst = False
     }

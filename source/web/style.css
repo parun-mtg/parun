@@ -2558,26 +2558,63 @@ main.game {
   background: var(--raised);
 }
 
-.auto-pass > .segmented {
+.auto-pass > .stops {
   position: absolute;
   z-index: 55;
   top: calc(100% + 6px);
   right: 0;
+  display: flex;
   flex-direction: column;
-  flex-wrap: nowrap;
-  min-width: 10em;
+  width: max-content;
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+  overflow: hidden;
   background: var(--surface);
   box-shadow: var(--sheet-shadow);
 }
 
-#app .auto-pass > .segmented button {
+.auto-pass .segmented {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  border: 0;
+  border-bottom: 1px solid var(--control);
+  border-radius: 0;
+}
+
+#app .auto-pass .segmented button {
   border-right: 0;
   border-bottom: 1px solid var(--control);
   text-align: left;
 }
 
-#app .auto-pass > .segmented button:last-child {
+#app .auto-pass .segmented button:last-child {
   border-bottom: 0;
+}
+
+/* A setting on or off: its label, then a track the thumb crosses. */
+#app .auto-pass .switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 0;
+  border-radius: 0;
+}
+
+.auto-pass .switch::after {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+  width: 36px;
+  height: 20px;
+  border: 1px solid var(--control);
+  border-radius: 999px;
+  background: radial-gradient(circle at 9px 50%, var(--muted) 6px, transparent 7px);
+}
+
+.auto-pass .switch[aria-checked="true"]::after {
+  border-color: var(--act);
+  background: radial-gradient(circle at 25px 50%, var(--on-act) 6px, transparent 7px) var(--act);
 }
 
 #app .turn-bar .settings-button {
