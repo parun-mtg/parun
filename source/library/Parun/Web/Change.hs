@@ -25,8 +25,8 @@ data Change
     MkBotSeated PlayerId.PlayerId
   | -- | Someone new plays this seat from now on, a bot's until then, under
     -- this name where it is on the list (Parun.Web.Name.onList), else the one
-    -- the seat had.
-    MkPlayerSeated PlayerId.PlayerId (Maybe Text.Text)
+    -- the seat had; the spectator of this number until then, if one.
+    MkPlayerSeated PlayerId.PlayerId (Maybe Text.Text) (Maybe Natural.Natural)
   | -- | The host, watching from no seat, sees the game at this level from now
     -- on (Parun.Web.Level).
     MkHostSees Viewpoint.Viewpoint
@@ -50,12 +50,12 @@ codec =
   Arm.keyed
     ( \change -> case change of
         MkBotSeated _ -> "MkBotSeated"
-        MkPlayerSeated _ _ -> "MkPlayerSeated"
+        MkPlayerSeated {} -> "MkPlayerSeated"
         MkHostSees _ -> "MkHostSees"
         MkSpectator {} -> "MkSpectator"
     )
     [ Arm.payload "MkBotSeated" Codec.PlayerId.codec MkBotSeated (\change -> case change of MkBotSeated seat -> Just seat; _ -> Nothing),
-      Arm.payload "MkPlayerSeated" (Common.tuple Codec.PlayerId.codec listed) (uncurry MkPlayerSeated) (\change -> case change of MkPlayerSeated seat name -> Just (seat, name); _ -> Nothing),
+      Arm.payload "MkPlayerSeated" (Common.tuple Codec.PlayerId.codec (Common.tuple listed (Common.maybe Common.natural))) (\(seat, (name, was)) -> MkPlayerSeated seat name was) (\change -> case change of MkPlayerSeated seat name was -> Just (seat, (name, was)); _ -> Nothing),
       Arm.payload "MkHostSees" Codec.Viewpoint.codec MkHostSees (\change -> case change of MkHostSees level -> Just level; _ -> Nothing),
       Arm.payload "MkSpectator" (Common.tuple Common.natural (Common.tuple listed attending)) (\(n, (name, how)) -> MkSpectator n name how) (\change -> case change of MkSpectator n name how -> Just (n, (name, how)); _ -> Nothing)
     ]
@@ -91,7 +91,7 @@ spectator n name =
 sentence :: Naming.Naming -> Change -> Text.Text
 sentence naming change = case change of
   MkBotSeated seat -> Text.pack "A bot now plays " <> Wording.player naming seat <> Text.pack "'s seat."
-  MkPlayerSeated seat name -> Maybe.fromMaybe (Text.pack "Someone new") name <> Text.pack " now plays " <> Wording.player naming seat <> Text.pack "'s seat."
+  MkPlayerSeated seat name was -> maybe (Maybe.fromMaybe (Text.pack "Someone new") name) (\n -> spectator n name) was <> Text.pack " now plays " <> Wording.player naming seat <> Text.pack "'s seat."
   MkHostSees level -> Text.pack "The host is watching and sees: " <> Level.name level <> Text.pack "."
   MkSpectator n name how ->
     spectator n name <> case how of

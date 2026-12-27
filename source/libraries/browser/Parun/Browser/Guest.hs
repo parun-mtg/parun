@@ -104,5 +104,6 @@ play page lookUp levelRef build channel link rejoin called seat seen placesRef l
                 Link.MkSeating places -> IORef.readIORef placesRef >>= noted . Link.changesTo places >> loop
                 -- A spectator's.
                 Link.MkShown _ _ -> loop
+                Link.MkOffered _ -> loop
                 Link.MkIgnored -> loop
     Ending.MkFinished <$> loop

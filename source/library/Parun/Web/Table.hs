@@ -4,7 +4,8 @@
 -- host opens from the game's menu: every seat and who plays it, a guest's or
 -- the host's own to give to a bot and a bot's to invite a player to; and the
 -- spectators, each to invite, show another level, or remove, as the lobby has
--- them (Parun.Web.Lobby). It says what to do about each ('Ask') and
+-- them (Parun.Web.Lobby). A bot's seat may be offered to a spectator who has
+-- only ever been shown public information, who says yes or no. It says what to do about each ('Ask') and
 -- knows of no channel: Parun.Browser.Shell does it.
 module Parun.Web.Table where
 
@@ -45,6 +46,14 @@ data Table = MkTable
     -- | Each bot's seat a player is invited to, with their invite, until they
     -- connect.
     offers :: Map.Map PlayerId.PlayerId Lobby.Invite,
+    -- | Each bot's seat offered to a spectator, by their link's number, until
+    -- they answer; none of 'offers', and one a spectator at most.
+    proposed :: Map.Map PlayerId.PlayerId Int,
+    -- | The spectator who last said no to each seat.
+    declined :: Map.Map PlayerId.PlayerId Int,
+    -- | Every link number ever shown more than public information in this game
+    -- ('unspoiled').
+    spoiled :: Set.Set Int,
     -- | The seat, a guest's or the host's own, the host is asked whether to
     -- give to a bot.
     asking :: Maybe PlayerId.PlayerId,
@@ -67,7 +76,9 @@ data Event
     MkKeeps
   | -- | Invites a player to this seat.
     MkOffersSeat PlayerId.PlayerId
-  | -- | Takes that invite back.
+  | -- | Offers this seat to the spectator of this link number.
+    MkProposesSeat PlayerId.PlayerId Int
+  | -- | Takes that invite, or offer, back.
     MkWithdraws PlayerId.PlayerId
   | -- | Back to the game.
     MkClose
@@ -89,7 +100,10 @@ data Ask
     MkAdmits Int
   | -- | Tells every player and spectator of this, one not let in yet aside.
     MkTells Change.Change
-  | -- | Has the one just connected play this seat, under this name, if any.
+  | -- | Tells one watching that this seat is offered them, or none any longer.
+    MkProposes Int (Maybe PlayerId.PlayerId)
+  | -- | Has the one just connected, or watching until now, play this seat,
+    -- under this name, if any.
     MkSits Int PlayerId.PlayerId (Maybe Name.Name)
   | -- | Has a bot play this seat.
     MkGives PlayerId.PlayerId
@@ -112,7 +126,17 @@ data Holder
 -- | A game's spectators as it starts, those the lobby invited, `next` the
 -- number its next invite would take.
 new :: Int -> Map.Map Int Lobby.Invite -> Table
-new next invited = MkTable invited (Map.fromList (zip (Map.keys invited) [1 ..])) Map.empty Nothing Set.empty next
+new next invited = noting (MkTable invited (Map.fromList (zip (Map.keys invited) [1 ..])) Map.empty Map.empty Map.empty Set.empty Nothing Set.empty next)
+
+-- | The table with each spectator who now sees more than public information
+-- noted as having.
+noting :: Table -> Table
+noting table = table {spoiled = spoiled table <> Map.keysSet (Map.filter (/= Viewpoint.Public) (watching table))}
+
+-- | Whether the one of this link number watches and has seen nothing but
+-- public information, so that they may play a seat (CR 400.2).
+unspoiled :: Int -> Table -> Bool
+unspoiled n table = Map.lookup n (watching table) == Just Viewpoint.Public && Set.notMember n (spoiled table)
 
 -- | A spectator's number and name, as a change told of them has them
 -- (Change.MkSpectator): only a name on the list.
@@ -146,8 +170,11 @@ update event typed table = case event of
     | otherwise -> (table, [])
   MkKeeps -> (table {asking = Nothing}, [])
   MkOffersSeat seat
-    | Map.member seat (offers table) || Set.member seat (out table) -> (table, [])
+    | taken seat table -> (table, [])
     | otherwise -> (table {offers = Map.insert seat (Lobby.newInvite (nextLink table)) (offers table), nextLink = nextLink table + 1}, [MkOffers (nextLink table) Route.MkUnderWay])
+  MkProposesSeat seat n
+    | taken seat table || Foldable.elem n (proposed table) || not (unspoiled n table) -> (table, [])
+    | otherwise -> (table {proposed = Map.insert seat n (proposed table), declined = Map.delete seat (declined table)}, [MkProposes n (Just seat)])
   MkWithdraws seat -> withdrawn (Set.singleton seat) table
   MkClose -> (table {asking = Nothing}, [])
 
@@ -155,11 +182,21 @@ update event typed table = case event of
 seatAt :: Int -> PlayerId.PlayerId
 seatAt = PlayerId.MkPlayerId . Int.toNaturalSaturating
 
--- | The table with the invites to these seats taken back.
+-- | Whether a player is invited to this seat, or a spectator offered it, or
+-- it is out of the game.
+taken :: PlayerId.PlayerId -> Table -> Bool
+taken seat table = Map.member seat (offers table) || Map.member seat (proposed table) || Set.member seat (out table)
+
+-- | The table with the invites to these seats, and offers of them, taken back.
 withdrawn :: Set.Set PlayerId.PlayerId -> Table -> (Table, [Ask])
 withdrawn seats table =
   let (gone, kept) = Map.partitionWithKey (\seat _ -> Set.member seat seats) (offers table)
-   in (table {offers = kept}, fmap (MkCloses . Lobby.linkNumber) (Map.elems gone))
+      (over, standing) = Map.partitionWithKey (\seat _ -> Set.member seat seats) (proposed table)
+   in (table {offers = kept, proposed = standing}, fmap (MkCloses . Lobby.linkNumber) (Map.elems gone) <> fmap (\n -> MkProposes n Nothing) (Map.elems over))
+
+-- | The table with no seat offered to the one of this link number.
+unoffered :: Int -> Table -> Table
+unoffered n table = table {proposed = Map.filter (/= n) (proposed table)}
 
 -- | The table once these seats have left the game, no invite to one standing.
 departed :: Set.Set PlayerId.PlayerId -> Table -> (Table, [Ask])
@@ -181,10 +218,13 @@ onlooked event typed table =
           Just before <- [Map.lookup n (watching table)]
           Just level <- [Lobby.sees <$> Map.lookup n after]
           Monad.guard (level /= before)
-          [MkShows n before, MkTells (attends n table (Change.MkSees level))]
+          (MkProposes n Nothing <$ Monad.guard (level /= Viewpoint.Public && Foldable.elem n (proposed table)))
+            <> [MkShows n before, MkTells (attends n table (Change.MkSees level))]
         Lobby.MkConnect (Lobby.MkSpectator n) -> foldMap (\invite -> [MkConnects n (Text.strip (Lobby.replyCode invite))]) (Map.lookup n (spectators table))
         _ -> []
-   in (table {spectators = after, numbers = named, nextLink = next}, asks)
+      -- An offer ends as they go or see more.
+      standing = Map.filter (\n -> maybe False ((== Viewpoint.Public) . Lobby.sees) (Map.lookup n after)) (proposed table)
+   in (noting table {spectators = after, numbers = named, proposed = standing, nextLink = next}, asks)
 
 -- | The seat the one of this link number is invited to, if any.
 seatOffered :: Int -> Table -> Maybe PlayerId.PlayerId
@@ -201,7 +241,9 @@ offered n url = adjust n (\invite -> invite {Lobby.link = Just url})
 
 -- | The table once the page of this one said this: its first Hello lets
 -- them watch, or play the seat they were invited to, under the name it
--- gives; whatever a spectator says after changes nothing.
+-- gives; what a spectator says after changes nothing, but their answer to the
+-- seat offered them as it stands: yes makes them its player, no spectator any
+-- longer.
 heard :: Int -> Link.Message -> Table -> (Table, [Ask])
 heard n message table = case (message, Map.lookup n (spectators table)) of
   (Link.MkHello name _, Nothing)
@@ -209,14 +251,20 @@ heard n message table = case (message, Map.lookup n (spectators table)) of
   (Link.MkHello name _, Just invite)
     | not (Lobby.connected invite) ->
         let after = adjust n (\i -> i {Lobby.connected = True, Lobby.guestName = name >>= Name.listed, Lobby.inviteProblem = Nothing}) table
-         in (after, [MkTells (attends n after (Change.MkWatches (Lobby.sees invite))), MkAdmits n])
+         in (noting after, [MkTells (attends n after (Change.MkWatches (Lobby.sees invite))), MkAdmits n])
+  (Link.MkTakes seat yes, Just invite)
+    | Map.lookup seat (proposed table) == Just n ->
+        let after = unoffered n table
+         in if yes && unspoiled n table
+              then (after {spectators = Map.delete n (spectators table)}, [MkSits n seat (Lobby.guestName invite)])
+              else (after {declined = Map.insert seat n (declined after)}, [])
   _ -> (table, [])
 
 -- | The table once this one's channel closed, or said what does not
 -- read, saying why: a new link to send, under the same number.
 dropped :: Int -> Text.Text -> Table -> (Table, [Ask])
 dropped n why table = case Map.lookup n (spectators table) of
-  Just invite -> (adjust n (Lobby.renewed why) table, MkOffers n Route.MkSpectating : (Monad.guard (Lobby.connected invite) *> [MkTells (attends n table Change.MkLeft)]))
+  Just invite -> (unoffered n (adjust n (Lobby.renewed why) table), MkOffers n Route.MkSpectating : (Monad.guard (Lobby.connected invite) *> [MkTells (attends n table Change.MkLeft)]))
   Nothing
     | Maybe.isJust (seatOffered n table) -> (adjust n (Lobby.renewed why) table, [MkOffers n Route.MkUnderWay])
     | otherwise -> (table, [])
@@ -255,7 +303,7 @@ view naming seats table =
               MkGuest True -> (numbered seat, "Playing from another browser")
               MkGuest False -> (numbered seat, "Playing from another browser, their connection down")
               MkBot -> (Icon.icon [] Icon.MkBot, "A bot")
-              MkArriving -> (Icon.icon [] Icon.MkBot, "A bot, until it answers the question it was asked: then the player you invited")
+              MkArriving -> (Icon.icon [] Icon.MkBot, "A bot, until it answers the question it was asked: then the player who takes it over")
             place = Natural.Extra.toIntSaturating (PlayerId.unwrap seat)
             gone = Set.member seat (out table)
             offer = Map.lookup seat (offers table)
@@ -268,7 +316,11 @@ view naming seats table =
               _ | gone || asking table == Just seat -> []
               MkGuest _ -> gives
               MkBot -> case offer of
-                Nothing -> [Element.button ["offer-seat"] (MkOffersSeat seat) [Element.string "Invite a player"]]
+                Nothing
+                  | Map.member seat (proposed table) -> [Element.button ["withdraw-seat"] (MkWithdraws seat) [Element.string "Take the offer back"]]
+                  | otherwise ->
+                      Element.button ["offer-seat"] (MkOffersSeat seat) [Element.string "Invite a player"]
+                        : fmap (\n -> Element.button ["propose-seat"] (MkProposesSeat seat n) [Element.text (Text.pack "Offer it to " <> watcher n)]) (filter (\n -> unspoiled n table && Foldable.notElem n (proposed table)) (Map.keys (spectators table)))
                 Just _ -> [Element.button ["withdraw-seat"] (MkWithdraws seat) [Element.string "Take the invite back"]]
               MkYou sole -> Monad.guard sole *> gives
               MkHere -> []
@@ -296,14 +348,26 @@ view naming seats table =
                         Element.el "span" ["seat-note", "muted"] [] [Element.string (if gone then "Out of the game" else plays)]
                       ]
                   ]
+                  <> foldMap (\t -> [Element.el "p" ["seat-offered", "muted"] [] [Element.text t]]) (Monad.guard (holder == MkBot && not gone) *> answered seat)
                   <> foldMap (fmap (fmap MkInvites) . Lobby.inviteSteps (Lobby.MkPlayer place)) offer
                   <> confirming
                   <> (Monad.guard (not (Foldable.null acts)) *> [Element.el "div" ["seat-actions"] [] acts])
             )
       numbered seat = Element.string (show (PlayerId.unwrap seat + 1))
+      watcher n = uncurry Change.spectator (called n table)
+      -- What became of offering this seat.
+      answered seat = case (Map.lookup seat (proposed table), Map.lookup seat (declined table)) of
+        (Just n, _) -> Just (Text.pack "Offered to " <> watcher n <> Text.pack ". The bot plays on until they take it.")
+        (_, Just n) -> Just (watcher n <> Text.pack " said no thanks.")
+        _ -> Nothing
       labels = do
         (n, invite) <- Map.toList (spectators table)
-        pure (uncurry Change.spectator (called n table), (n, invite))
+        pure (watcher n, (n, invite))
+      -- Whether a seat may be offered them, said before they are shown more.
+      may n
+        | Set.member n (spoiled table) = Just "Can't be offered a seat: they have seen more than public information."
+        | unspoiled n table = Just (if Foldable.elem n (proposed table) then "Showing them more takes back the seat you offered, and they can't be offered one again." else "Once you show them more, they can't be offered a seat in this game.")
+        | otherwise = Nothing
    in Element.el
         "main"
         ["lobby", "table-screen"]
@@ -312,5 +376,5 @@ view naming seats table =
           Element.el "p" ["muted"] [] [Element.string "The game waits while this is open, any clock still running. Every player is told who plays each seat, who watches and what they see."],
           Element.el "span" ["eyebrow"] [Element.attr "id" (Text.pack "table-seats")] [Element.string "Seats"],
           Element.keyed "div" ["table-seats"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-labelledby" (Text.pack "table-seats")] (fmap row seats),
-          fmap MkInvites (Lobby.spectatorsView labels)
+          fmap MkInvites (Lobby.spectatorsView may labels)
         ]

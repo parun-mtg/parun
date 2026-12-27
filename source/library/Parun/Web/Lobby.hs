@@ -1799,7 +1799,7 @@ playOnView lobby table =
           Element.el "span" ["eyebrow"] [] [Element.string "At the table"]
         ]
           <> List.intersperse (Element.el "span" ["eyebrow", "versus"] [] [Element.string "versus"]) (zipWith seat [0 ..] (places table))
-          <> [ spectatorsView (labelled lobby),
+          <> [ spectatorsView (const Nothing) (labelled lobby),
                Element.el "fieldset" ["game-options"] [] [Element.el "legend" ["eyebrow"] [] [Element.string "Game options"], clockMenu lobby],
                startView lobby
              ]
@@ -1946,7 +1946,7 @@ seatsView lobby =
                        ]
                    )
              )
-          <> [spectatorsView (labelled lobby), optionsView lobby, startView lobby]
+          <> [spectatorsView (const Nothing) (labelled lobby), optionsView lobby, startView lobby]
 
 -- | Each spectator's label, in link-number order: their name, else their number
 -- among them, counting from one.
@@ -1957,11 +1957,11 @@ spectatorLabels lobby = Name.labels (zipWith (\n invite -> (Text.pack ("Spectato
 labelled :: Lobby -> [(Text.Text, (Int, Invite))]
 labelled lobby = zip (spectatorLabels lobby) (Map.toList (spectators lobby))
 
--- | The spectators invited, each by the label given,
--- how to connect them and the way to uninvite them; and the way to invite
--- another. None is waited on.
-spectatorsView :: [(Text.Text, (Int, Invite))] -> Html.Html Event
-spectatorsView invited =
+-- | The spectators invited, each by the label given, what `noted` says of the
+-- one of a link number, how to connect them and the way to uninvite them; and
+-- the way to invite another. None is waited on.
+spectatorsView :: (Int -> Maybe String) -> [(Text.Text, (Int, Invite))] -> Html.Html Event
+spectatorsView noted invited =
   let spectator (label, (n, invite)) =
         ( Text.pack (show n),
           Element.el
@@ -1977,6 +1977,7 @@ spectatorsView invited =
                   ]
               ]
               <> levelMenu ("sees-" <> show n) (MkSees n) "Sees" (sees invite)
+              <> foldMap (\t -> [Element.el "p" ["level-note", "muted"] [] [Element.string t]]) (noted n)
               <> inviteSteps (MkSpectator n) invite
               <> [Element.el "div" ["seat-actions"] [] [Element.el "button" ["quiet", "drop-seat"] [Element.attr "type" (Text.pack "button"), Element.on "click" (MkDropSpectator n), Element.attr "aria-label" (Text.pack "Remove " <> label)] [Element.string "Remove"]]]
         )

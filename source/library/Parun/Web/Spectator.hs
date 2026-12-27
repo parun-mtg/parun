@@ -60,7 +60,9 @@ data Spectator = MkSpectator
     level :: Viewpoint.Viewpoint,
     -- | Whether this is the host's own page, watching its game from no seat
     -- (#13303), which chooses what it is shown.
-    hosting :: Bool
+    hosting :: Bool,
+    -- | The seat the host offers this page, if any, and whether it said yes.
+    offered :: Maybe (PlayerId.PlayerId, Bool)
   }
 
 -- | A card read: one of a library, by its name alone, or an object.
@@ -73,6 +75,9 @@ data Event
     MkNamed CardName.CardName
   | -- | Shows the host's own page this level.
     MkLevel Viewpoint.Viewpoint
+  | -- | Takes the seat offered, or not: Parun.Browser.Spectator tells the
+    -- host.
+    MkAnswers Bool
   | -- | Something tapped on the table, its sheet or the menu.
     MkTable Web.Question.Event
   deriving (Eq, Show)
@@ -80,7 +85,7 @@ data Event
 -- | A game about to be watched, shown at `level'`, having `seen'` this much
 -- of it, by the host itself where `hosts`.
 new :: Naming.Naming -> Viewpoint.Viewpoint -> Bool -> Ending.Seen -> Spectator
-new called level' hosts seen' = MkSpectator called Nothing 0 Nothing seen' Clock.none Nothing Nothing level' hosts
+new called level' hosts seen' = MkSpectator called Nothing 0 Nothing seen' Clock.none Nothing Nothing level' hosts Nothing
 
 -- | The host's own page once a bot plays this seat, its until then: watching
 -- at everything, the table still from there, its log going on.
@@ -116,6 +121,14 @@ moved seat shown depth' clocks' state =
 shownFrom :: Viewpoint.Viewpoint -> Ending.Seen -> Spectator -> Spectator
 shownFrom level' seen' state = state {level = level', seen = seen'}
 
+-- | Offered this seat from now on, or none.
+offering :: Maybe PlayerId.PlayerId -> Spectator -> Spectator
+offering seat state = state {offered = fmap (\s -> (s, False)) seat}
+
+-- | The seat this answers the offer of, one not answered yet.
+answering :: Spectator -> Maybe PlayerId.PlayerId
+answering state = fst <$> Monad.mfilter (not . snd) (offered state)
+
 -- | This change of who plays a seat logged, the seats called as until then.
 noted :: Change.Change -> Spectator -> Spectator
 noted change state = state {seen = Ending.note (names state) change Nothing (seen state)}
@@ -134,6 +147,7 @@ update read' event state =
         MkLevel level'
           | hosting state -> state {level = level'}
           | otherwise -> state
+        MkAnswers yes -> state {offered = Monad.guard yes *> fmap (True <$) (offered state)}
         MkNamed card -> open (Left card) True
         MkTable (Web.Question.MkRead object) -> open (Right object) True
         MkTable (Web.Question.MkPeek object) | not pinnedOpen -> open (Right object) False
@@ -154,10 +168,23 @@ reread read' state =
         pure again {Card.choice = Card.choice r}
     }
 
+-- | The seat the host offers, and the way to take it or not; once taken, what
+-- it waits on.
+offerView :: Naming.Naming -> (PlayerId.PlayerId, Bool) -> Html.Html Event
+offerView naming (seat, yes) =
+  let theirs = Element.el "strong" [] [] [Element.text (Wording.player naming seat <> Text.pack "'s seat")]
+   in Element.el "div" ["seat-offer"] [Element.attr "role" (Text.pack "alert")] $
+        if yes
+          then [Element.el "p" [] [] [Element.string "You take ", theirs, Element.string " as soon as its bot has decided what it was asked."]]
+          else
+            [ Element.el "p" [] [] [Element.string "The host offers you ", theirs, Element.string ". A bot plays it until you take it."],
+              Element.el "div" ["choices"] [] [Element.button ["primary", "take-seat"] (MkAnswers True) [Element.string "Take it"], Element.button ["refuse-seat"] (MkAnswers False) [Element.string "No thanks"]]
+            ]
+
 -- | The page: the turn bar, whose menu leaves for the home screen and never
 -- concedes; the table and the foot seat's hand, opening sheets only, each
 -- spell's text as `texts` holds it (Card.written); and beside them what the
--- game waits on, what the host shows this page, which the host's own chooses,
+-- game waits on, the seat the host offers it, what the host shows this page, which the host's own chooses,
 -- the seat to put at the foot,
 -- the card read and the log.
 view :: Map.Map ObjectId.ObjectId [Text.Text] -> [Clock.Face] -> Spectator -> Html.Html Event
@@ -180,7 +207,8 @@ view texts faces state =
           <> foldMap (Board.hand naming linked) shown
           <> Web.Question.side
             (Text.pack "Watching")
-            ( foldMap (pure . Web.Question.eyebrow naming) shown
+            ( foldMap (pure . offerView naming) (offered state)
+                <> foldMap (pure . Web.Question.eyebrow naming) shown
                 <> [Element.el "p" ["waiting"] [] [Icon.loading ["small"], Element.string status]]
                 <> ( if hosting state
                        then
