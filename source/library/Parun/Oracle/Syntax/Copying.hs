@@ -411,6 +411,21 @@ spell quotation who =
           )
    in Grammar.embed make match (Grammar.before "copy " (Grammar.both (Grammar.both onStack times) (Grammar.both except choosing)))
 
+-- | "As a copy of ~", which others enter as with no choice (CR 614.1d).
+alike :: AsCopy.AsCopy Ability Effect
+alike =
+  AsCopy.MkAsCopy
+    { AsCopy.eligible = Filter.IsSource,
+      AsCopy.amount = Nothing,
+      AsCopy.clauses = [],
+      AsCopy.tapped = False,
+      AsCopy.whenYouDo = Seq.empty,
+      AsCopy.among = CopyDomain.InZone Zone.Battlefield,
+      AsCopy.duration = Nothing,
+      AsCopy.recipient = CopyRecipient.ThisObject,
+      AsCopy.optional = False
+    }
+
 -- | "You may have ~ enter tapped as a copy of any creature on the battlefield,
 -- except it has haste" (CR 707.5).
 entry :: Grammar [Modification] -> Grammar (AsCopy.AsCopy Ability Effect)

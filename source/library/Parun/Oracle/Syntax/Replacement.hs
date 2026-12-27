@@ -25,6 +25,7 @@ import qualified Parun.Oracle.Syntax.Prevention as Prevention
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Static as Static
+import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Syntax.Token as Token
 import qualified Parun.Oracle.Syntax.Trigger as Trigger
 import qualified Parun.Oracle.Target as Target
@@ -543,7 +544,8 @@ paying timed =
 -- | A replacement effect an instruction creates for the turn (CR 614.3).
 lasting :: Saying -> Grammar Effect
 lasting saying =
-  let make uses r = Effect.Replace Replace.MkReplace {Replace.duration = Duration.UntilEndOfTurn, Replace.uses = uses, Replace.origin = ReplacementOrigin.Other, Replace.condition = Nothing, Replace.effect = r}
+  let make = lasts Duration.UntilEndOfTurn
+      lasts duration uses r = Effect.Replace Replace.MkReplace {Replace.duration = duration, Replace.uses = uses, Replace.origin = ReplacementOrigin.Other, Replace.condition = Nothing, Replace.effect = r}
       match e = case e of
         Effect.Replace r -> Just (Replace.effect r)
         _ -> Nothing
@@ -556,13 +558,17 @@ lasting saying =
       turn, untimed :: Timed
       turn = Grammar.exactly " this turn" Nothing
       untimed = Grammar.exactly "" Nothing
+      arriving = Grammar.embed (\(duration, r) -> lasts duration Uses.Unlimited (PrintedReplacement.effect r)) (\e -> case e of Effect.Replace r -> Just (Replace.duration r, printed Set.empty (Nothing, Replace.effect r)); _ -> Nothing)
       -- "The next time you would draw a card this turn".
       nextDraw :: Grammar Replacement
       nextDraw = Grammar.embed (\rewrite -> ReplacementEffect.DrawR DrawR.MkDrawR {DrawR.whose = ControllerRelation.Related PlayerRelation.You, DrawR.exceptFirstInDrawStep = False, DrawR.firstEachTurn = False, DrawR.sourceKeyword = Nothing, DrawR.sourceFilter = Nothing, DrawR.rewrite = rewrite}) (\r -> case r of ReplacementEffect.DrawR d -> Just (DrawR.rewrite d); _ -> Nothing) (Grammar.before "the next time you would draw a card this turn, " (undrawn saying))
    in Grammar.choice
         [ Grammar.embed (make Uses.Unlimited) match (ungated (replaced saying turn)),
           Grammar.embed (make Uses.Unlimited) match (Grammar.before "until end of turn, " (Grammar.choice [ungated (replaced saying untimed), floored])),
-          Grammar.embed (make Uses.Once) match nextDraw
+          Grammar.embed (make Uses.Once) match nextDraw,
+          -- "Permanents enter tapped this turn" (CR 611.2c).
+          arriving (Grammar.partial (Just . (,) Duration.UntilEndOfTurn) (\(duration, r) -> Monad.guard (duration == Duration.UntilEndOfTurn) *> Just r) (Grammar.after Static.arrival " this turn")),
+          arriving (Grammar.both Time.leading Static.arrival)
         ]
 
 -- | "Damage can't be prevented", "combat damage that would be dealt by creatures

@@ -26,7 +26,6 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Chooser as Chooser
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
-import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryAttack as EntryAttack
@@ -204,19 +203,11 @@ riding mine_ number_ =
       on = case number_ of
         Oracle.Filter.Singular -> [" on it"]
         Oracle.Filter.Plural -> [" on each of them", " on them"]
-      tallies = Grammar.listed "and" (Grammar.choice [Cost.tallied, additional])
+      tallies = Grammar.listed "and" (Grammar.choice [Cost.tallied, Cost.further])
       countered = Grammar.choice (Grammar.exactly "" [] : fmap (Grammar.before " with " . Grammar.after tallies) on)
       -- CR 303.4i, CR 301.5: what an Aura or an Equipment enters attached to.
       attached = Grammar.choice [Grammar.exactly "" Nothing, Grammar.partial (Just . Just) id (Grammar.before " attached to " (Grammar.choice [Reference.that, Reference.targetPermanent Oracle.Filter.Singular]))]
    in Grammar.embed make match (Grammar.both (Grammar.both (Grammar.both status controlled) countered) attached)
-
--- | "An additional +1/+1 counter", besides those it enters with anyway.
-additional :: Grammar (Quantity.Quantity, CounterKind.CounterKind Keyword.Keyword)
-additional =
-  Grammar.choice
-    [ Grammar.partial (\kind -> Just (Quantity.Literal 1, kind)) (\(n, kind) -> Monad.guard (n == Quantity.Literal 1) *> Just kind) (Grammar.before "an additional " (Grammar.after Cost.counterKind " counter")),
-      Grammar.both (Grammar.after Number.manifold " additional ") (Grammar.after Cost.counterKind " counters")
-    ]
 
 moving :: Taken -> Zone.Zone -> LibraryPlacement.LibraryPlacement -> Riders -> Effect
 moving taken zone placement riders =

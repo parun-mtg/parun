@@ -519,6 +519,27 @@ unsourced q = case q of
   Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner@(Quantity.TimesHappened _)) | slot == Target.selfSlot -> inner
   _ -> q
 
+-- | The source's own number where a bare one is that of what is entering (CR
+-- 614.12), as a sum over the source alone.
+besideEntrant :: Quantity.Quantity -> Quantity.Quantity
+besideEntrant q = case q of
+  Quantity.Measure _ -> ofSource q
+  Quantity.ObjectCounters _ -> ofSource q
+  Quantity.Arithmetic a -> Quantity.Arithmetic (fmap besideEntrant a)
+  _ -> q
+
+-- | 'besideEntrant' undone, for no bare number of what is entering.
+fromBesideEntrant :: Quantity.Quantity -> Maybe Quantity.Quantity
+fromBesideEntrant q = case q of
+  Quantity.Measure _ -> Nothing
+  Quantity.ObjectCounters _ -> Nothing
+  Quantity.Count c | Aggregation.Total inner <- Count.aggregation c, q == ofSource inner -> Just inner
+  Quantity.Arithmetic a -> fmap Quantity.Arithmetic (traverse fromBesideEntrant a)
+  _ -> Just q
+
+ofSource :: Quantity.Quantity -> Quantity.Quantity
+ofSource q = Quantity.Count (members Zone.Battlefield anyone Filter.IsSource) {Count.aggregation = Aggregation.Total q}
+
 -- | A change to power or toughness, which a power below zero does not turn
 -- around (CR 107.1b).
 floored :: Quantity.Quantity -> Quantity.Quantity
@@ -564,7 +585,11 @@ unfloored q = case q of
 
 -- | So many for each thing counted: "2 life for each creature you control".
 perEach :: Grammar (Quantity.Quantity, a) -> Grammar (Quantity.Quantity, a)
-perEach g =
+perEach = perEachOf (counting Oracle.Filter.Singular)
+
+-- | 'perEach', given what is counted.
+perEachOf :: Grammar Quantity.Quantity -> Grammar (Quantity.Quantity, a) -> Grammar (Quantity.Quantity, a)
+perEachOf each g =
   Grammar.mentioning " for each " $
     Grammar.partial
       ( \((n, a), q) -> case n of
@@ -576,7 +601,7 @@ perEach g =
           Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal k) n)) | k > 1 -> Just ((Quantity.Literal k, a), n)
           _ -> Just ((Quantity.Literal 1, a), q)
       )
-      (Grammar.both g (Grammar.before " for each " (counting Oracle.Filter.Singular)))
+      (Grammar.both g (Grammar.before " for each " each))
 
 -- | A printed change to power and toughness, so many times over: "+1/+0 for each
 -- artifact you control".
