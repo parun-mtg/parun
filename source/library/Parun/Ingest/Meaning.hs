@@ -160,7 +160,8 @@ renamed names v = case v of
   _ -> Maybe.maybe v Value.string (textOf v >>= \t -> lookup t names)
 
 -- | An ability with permanents bound only for a player to gain control of them, no
--- other words reading the slot, as those gained.
+-- other words reading the slot, as those gained; and with a pick made only for
+-- the instruction after it as that instruction's own.
 seized :: Value.Value -> Value.Value
 seized whole =
   let named = strings whole
@@ -180,8 +181,34 @@ seized whole =
             lookup "ref" fs == Just (tagged "InSlot" (Value.string slot)),
             once slot ->
               tagged "GainControl" (object (("ref", objects) : filter ((/= "ref") . fst) fs)) : taking rest
+        chosen : done : rest
+          | tagOf chosen == Just "ChoosePermanents",
+            Just choice <- fields chosen >>= lookup "value" >>= fields,
+            Just slot <- lookup "slot" choice >>= textOf,
+            Just picks <- lookup "permanents" choice,
+            Foldable.length choice == 2 + Foldable.length (lookup "act" choice),
+            -- What the instruction could not be done to is not offered for it
+            -- either way (CR 608.2d).
+            fmap written (lookup "act" choice) == fmap written (act done),
+            once slot,
+            Just folded <- doneTo done slot (tagged "ChosenPermanents" picks) ->
+              folded : taking rest
         v : rest -> v : taking rest
         [] -> []
+      act v = do
+        fs <- fields v >>= lookup "value" >>= fields
+        case tagOf v of
+          Just "PutCounters" -> fmap (\kind -> object [("PutCounter", kind)]) (lookup "kind" fs)
+          Just "MoveToZone" | lookup "zone" fs == Just (Value.string "Exile") -> Just (Value.string "Exile")
+          _ -> Nothing
+      doneTo v slot picks = do
+        t <- tagOf v
+        value <- fields v >>= lookup "value"
+        let held = tagged "InSlot" (Value.string slot)
+        case fields value of
+          _ | t == "Untap" -> Monad.guard (value == held) *> Just (tagged t picks)
+          Just fs | Foldable.elem t ["MoveToZone", "PutCounters", "Tap"] -> Monad.guard (lookup "ref" fs == Just held) *> Just (tagged t (object (("ref", picks) : filter ((/= "ref") . fst) fs)))
+          _ -> Nothing
    in within whole
 
 -- | An ability with the slots its own instructions put cards in named by their
@@ -195,7 +222,7 @@ slotted value =
       every = within value
       slotOf v = do
         t <- tagOf v
-        Monad.guard (Foldable.elem t ["LookAt", "Reveal", "MoveToZone", "Create", "CreateCopy", "OfferCast", "ShuffleIntoLibrary", "Cloak", "Mill", "Clash", "FlipCoin", "RollDie", "BindObjects"])
+        Monad.guard (Foldable.elem t ["LookAt", "Reveal", "MoveToZone", "Create", "CreateCopy", "OfferCast", "ShuffleIntoLibrary", "Cloak", "Mill", "Clash", "FlipCoin", "RollDie", "BindObjects", "ChoosePermanents"])
         slot <- fields v >>= lookup "value" >>= fields >>= lookup "slot"
         Monad.guard (Foldable.notElem slot (fmap (Value.string . Text.unpack . SlotName.unwrap) [Target.selfSlot, Target.becameSlot, Target.youSlot, Target.xSlot]))
         Just (t, slot)
@@ -531,6 +558,21 @@ unheld v =
         Just vs -> settled [("type", Value.string "And"), ("value", Value.array (List.delete mine vs))]
         Nothing -> v
 
+-- | Whether the first of some instructions is done to any number picked for it,
+-- none among them, and the rest so many times as it was done: ones you may follow
+-- are then the same as ones you must.
+unbound :: [Value.Value] -> Bool
+unbound vs = case vs of
+  [] -> False
+  v : rest ->
+    let inner = fields v >>= lookup "value" >>= fields
+        picks = do
+          ref <- inner >>= lookup "ref"
+          Monad.guard (tagOf ref == Just "ChosenPermanents")
+          fields ref >>= lookup "value" >>= fields >>= lookup "count"
+        tallied = inner >>= (lookup "tapped" Monad.>=> textOf)
+     in picks == Just (tag "UpTo") && Foldable.all (\e -> Foldable.any (\slot -> Foldable.elem slot (strings e)) tallied) rest
+
 -- | Clauses in a row holding nothing but effects as one clause, where no clause
 -- looks back at one by its place.
 joined :: (String, Value.Value) -> (String, Value.Value)
@@ -539,11 +581,14 @@ joined (name, v) = case v of
     | name == "clauses",
       Just clauses <- traverse fields vs,
       Foldable.all (Foldable.all ((\key -> Foldable.elem key ["effects", "condition", "optionality"]) . fst)) clauses ->
-        let run cs = case List.span ((== ["effects"]) . fmap fst) cs of
+        let told c = case c of
+              [("effects", es), ("optionality", may)] | may == tag "Optional", unbound (elements es) -> [("effects", es)]
+              _ -> c
+            run cs = case List.span ((== ["effects"]) . fmap fst) cs of
               ([], []) -> []
               ([], c : rest) -> object c : run rest
               (plain, rest) -> object [("effects", Value.array (Foldable.concatMap (Foldable.concatMap (elements . snd)) plain))] : run rest
-         in (name, Value.array (run clauses))
+         in (name, Value.array (run (fmap told clauses)))
   _ -> (name, v)
 
 elements :: Value.Value -> [Value.Value]

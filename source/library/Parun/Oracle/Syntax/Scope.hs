@@ -12,12 +12,14 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TargetSlot as TargetSlot
@@ -218,7 +220,8 @@ data Scope = MkScope
     -- triggered.
     much :: Maybe Quantity.Quantity,
     -- | What an instruction or a cost before is asked the number of: "card
-    -- discarded", in both numbers, which "this way" follows.
+    -- discarded", in both numbers, which "this way" follows. What is not
+    -- counted, life, has no plural.
     tallies :: [((Text.Text, Text.Text), Quantity.Quantity)],
     -- | What X is where the event that triggered says so and nothing later does:
     -- the X of the spell it cast (CR 107.3e).
@@ -288,6 +291,7 @@ heeding q s =
   let slot = case q of
         Quantity.InSlot name -> Set.singleton name
         Quantity.BoundCount name -> Set.singleton name
+        Quantity.Count c | Scope.Type.OverBound _ name <- Count.scope c -> Set.singleton name
         _ -> Set.empty
    in s {unread = Set.difference (unread s) slot}
 

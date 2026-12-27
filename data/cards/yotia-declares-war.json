@@ -18,20 +18,8 @@
                           "parts": [
                             {
                               "quantity": {
-                                "type": "Count",
-                                "value": {
-                                  "aggregation": {
-                                    "type": "Members"
-                                  },
-                                  "filter": {
-                                    "type": "IsBound",
-                                    "value": "tapped"
-                                  },
-                                  "scope": {
-                                    "type": "OverBound",
-                                    "value": "tapped"
-                                  }
-                                }
+                                "type": "BoundCount",
+                                "value": "tapped"
                               },
                               "ref": {
                                 "type": "InSlot",

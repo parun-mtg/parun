@@ -7,11 +7,11 @@ module Parun.Oracle.Syntax.Attaching where
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
-import qualified Data.Set as Set
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
+import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
@@ -19,8 +19,6 @@ import qualified Parun.Types.AttachAll as AttachAll
 import qualified Parun.Types.AttachBound as AttachBound
 import qualified Parun.Types.AttachTarget as AttachTarget
 import qualified Parun.Types.Card as Card
-import qualified Parun.Types.CardSelection as CardSelection
-import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -28,7 +26,6 @@ import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
-import qualified Parun.Types.Zone as Zone
 
 type Effect = Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 
@@ -94,32 +91,16 @@ hosts = Grammar.choice [Reference.again inPassing (Reference.pronoun "it"), Refe
 -- 608.2d).
 several :: Grammar ObjectRef.ObjectRef
 several =
-  let make (n, f) =
-        ObjectRef.ChosenPermanents
-          ChosenPermanents.MkChosenPermanents
-            { ChosenPermanents.filter = f,
-              ChosenPermanents.chooser = Reference.you,
-              ChosenPermanents.count = n,
-              ChosenPermanents.total = Nothing,
-              ChosenPermanents.zone = Zone.Battlefield,
-              ChosenPermanents.ownZones = Set.empty,
-              ChosenPermanents.selection = CardSelection.ByChoice,
-              ChosenPermanents.differentIn = Set.empty
-            }
-      match r = case r of
-        ObjectRef.ChosenPermanents c -> Just (ChosenPermanents.count c, ChosenPermanents.filter c)
-        _ -> Nothing
-      counted n = Grammar.partial (Just . (,) n) (\(m, f) -> Monad.guard (m == n) *> Just f)
-      described = Noun.filtered . Noun.phrase Noun.Permanent
+  let described = Noun.filtered . Noun.phrase Noun.Permanent
    in Grammar.choice
         [ Reference.inSlot (Reference.targetPermanent Oracle.Filter.Plural),
           Reference.inSlot (Reference.pronouns "them"),
           Reference.every "all " Oracle.Filter.Plural,
-          Grammar.embed make match $
+          Picking.picking $
             Grammar.choice
-              [ counted HowMany.one (Cost.articled Noun.Permanent),
-                counted (HowMany.UpTo (Just (Quantity.Literal 1))) (Grammar.before "up to one " (described Oracle.Filter.Singular)),
-                counted (HowMany.UpTo Nothing) (Grammar.before "any number of " (described Oracle.Filter.Plural))
+              [ Picking.numbering HowMany.one (Cost.articled Noun.Permanent),
+                Picking.numbering (HowMany.UpTo (Just (Quantity.Literal 1))) (Grammar.before "up to one " (described Oracle.Filter.Singular)),
+                Picking.numbering (HowMany.UpTo Nothing) (Grammar.before "any number of " (described Oracle.Filter.Plural))
               ]
         ]
 

@@ -11,7 +11,6 @@ import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
-import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
@@ -21,12 +20,12 @@ import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Noun as Noun
+import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Compares as Compares
@@ -116,10 +115,9 @@ meldedSlot = SlotName.MkSlotName (Text.pack "melded")
 -- | "Exile them", of the pair just asked for.
 exiling :: Grammar Effect
 exiling =
-  let make f = case Move.moving Zone.Exile Nothing LibraryPlacement.defaultValue (ObjectRef.AllOf (ObjectRef.ChosenPermanents (chosen f) :| [ObjectRef.EachMatching Filter.IsSource])) of
+  let make f = case Move.moving Zone.Exile Nothing LibraryPlacement.defaultValue (ObjectRef.AllOf (ObjectRef.ChosenPermanents (Picking.pick HowMany.one f) :| [ObjectRef.EachMatching Filter.IsSource])) of
         Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = Just meldedSlot}
         e -> e
-      chosen f = ChosenPermanents.MkChosenPermanents {ChosenPermanents.filter = f, ChosenPermanents.chooser = Reference.you, ChosenPermanents.count = HowMany.Exactly (Quantity.Literal 1), ChosenPermanents.total = Nothing, ChosenPermanents.zone = Zone.Battlefield, ChosenPermanents.ownZones = Set.empty, ChosenPermanents.selection = CardSelection.ByChoice, ChosenPermanents.differentIn = Set.empty}
       match e = case e of
         Effect.MoveToZone m | ObjectRef.AllOf (ObjectRef.ChosenPermanents c :| _) <- MoveToZone.ref m, make (ChosenPermanents.filter c) == e -> Just (ChosenPermanents.filter c)
         _ -> Nothing

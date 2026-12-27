@@ -63,6 +63,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
+import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.Compares as Compares
@@ -103,6 +104,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
+import qualified Parun.Types.PickedAct as PickedAct
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -2164,6 +2166,60 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   Spec.it s "reads a spell's own cast trigger apart from the spell" $ do
     let sorcery = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just (Text.pack "When you cast this spell, if a creature died this turn, copy it.\nDraw a card.")) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Sorcery) []) Nothing Nothing Map.empty
     Spec.assertEqWith s "passages" (Foldable.length (Oracle.passages sorcery)) 2
+
+  -- CR 608.2d: nothing is targeted, and the pick is an effect of its own only
+  -- where later words name what was picked.
+  Spec.it s "reads a permanent picked as an instruction is carried out" $ do
+    Foldable.for_
+      [ "Return a land you control to its owner's hand.",
+        "Return another creature you control to its owner's hand.",
+        "Return two creatures you control to their owner's hand.",
+        "Return up to two lands you control to their owner's hand.",
+        "Return any number of Plains you control to their owner's hand. You gain 1 life for each Plains returned this way.",
+        "Exile a land you control.",
+        "Exile any number of creatures you control until ~ leaves the battlefield.",
+        "Untap a creature you control.",
+        "Put a +1/+1 counter on a creature you control.",
+        "Put a +1/+1 counter on a creature you control. It gains double strike until end of turn.",
+        "Tap any number of untapped creatures you control. You gain 4 life for each creature tapped this way.",
+        "Tap any number of untapped creatures you control. You gain that much life."
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
+    let effects text = do
+          Ability.Spell m <- Ability.parse Scope.empty {Scope.permanent = True} (Text.toLower (Text.pack text))
+          pure (Foldable.concatMap (Foldable.concatMap (Foldable.toList . Clause.effects) . Mode.clauses) (Modal.modes m))
+        picks text = do
+          Effect.ChoosePermanents c <- Foldable.concat (effects text)
+          pure (ChoosePermanents.act c)
+    Spec.assertEqWith s "unnamed after" (picks "Put a +1/+1 counter on a creature you control.") []
+    Spec.assertEqWith s "named after" (picks "Put a +1/+1 counter on a creature you control. It gains double strike until end of turn.") [Just (PickedAct.PutCounter CounterKind.PlusOnePlusOne)]
+    Spec.assertEqWith s "moved, which is another object" (effects "~ gains haste until end of turn. Exile a land you control. It gains flying until end of turn.") []
+
+  -- What an effect says cannot be done to a permanent is not offered (CR 608.2d),
+  -- so a pick that does not say what it is for is another thing.
+  Spec.it s "takes a pick and what is done to it for one instruction" $ do
+    let value = Meaning.object
+        slot = Meaning.tagged "InSlot" (Value.string "chosen")
+        picks = value [("filter", Meaning.tagged "HasCardType" (Value.string "Land"))]
+        apart act zone = Value.array [Meaning.tagged "ChoosePermanents" (value (act <> [("permanents", picks), ("slot", Value.string "chosen")])), Meaning.tagged "MoveToZone" (value [("ref", slot), ("zone", Value.string zone)])]
+        within zone = Value.array [Meaning.tagged "MoveToZone" (value [("ref", Meaning.tagged "ChosenPermanents" picks), ("zone", Value.string zone)])]
+        same a b = Meaning.written (Meaning.seized a) == Meaning.written b
+        exile = [("act", Value.string "Exile")]
+    Spec.assertBool s (same (apart [] "Hand") (within "Hand")) "returned"
+    Spec.assertBool s (same (apart exile "Exile") (within "Exile")) "exiled"
+    Spec.assertBool s (not (same (apart [] "Exile") (within "Exile"))) "exiled, but not picked for it"
+    Spec.assertBool s (not (same (Value.array [apart [] "Hand", slot]) (Value.array [within "Hand", slot]))) "named after"
+
+  -- "You may" pick any number asks nothing that picking none does not answer,
+  -- unless something is done whatever the number.
+  Spec.it s "takes any number you may pick for any number" $ do
+    let upTo = Meaning.object [("count", Meaning.tag "UpTo")]
+        tap picks = Meaning.tagged "Tap" (Meaning.object [("ref", Meaning.tagged "ChosenPermanents" picks), ("tapped", Value.string "tapped")])
+        gain = Meaning.tagged "GainLife"
+        tally = Meaning.tagged "BoundCount" (Value.string "tapped")
+    Spec.assertBool s (Meaning.unbound [tap upTo, gain tally]) "for each"
+    Spec.assertBool s (not (Meaning.unbound [tap upTo, gain (Meaning.tagged "Literal" (Value.integer 1))])) "whatever the number"
+    Spec.assertBool s (not (Meaning.unbound [tap (Meaning.object []), gain tally])) "one"
 
   -- CR 713.1a, CR 713.1b: the text names the melded permanent, and what it is
   -- comes from the record or the card data.

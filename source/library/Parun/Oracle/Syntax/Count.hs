@@ -210,7 +210,7 @@ counting number =
           -- CR 102.2.
           Grammar.exactly (plural "opponent" "opponents" <> " you have") opponents,
           voted (plural " vote" " votes"),
-          thisWay (\(one, many) -> Monad.guard (one /= many) *> [plural one many]),
+          thisWay (\(one, many) -> Monad.guard (not (Foldable.null many)) *> [plural one many]),
           blocking number,
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) Chance.wins,
           counters (plural " counter on " " counters on "),
@@ -353,7 +353,7 @@ term =
           (\q -> case q of Quantity.Devotion (Devotion.MkDevotion _ (DevotionColors.Listed cs)) -> Just (Set.toAscList cs); _ -> Nothing)
           (Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound])))
    in Grammar.choice
-        [ thisWay (\(one, several) -> Monad.guard (one == several) *> ["the " <> one]),
+        [ thisWay (\(one, several) -> Monad.guard (Foldable.null several) *> ["the " <> one]),
           Grammar.before "the number of " (counting Oracle.Filter.Plural),
           characteristic,
           discovered,
