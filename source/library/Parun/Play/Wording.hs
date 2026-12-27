@@ -1147,6 +1147,23 @@ ruled naming view change =
         RuleChange.MustBlock attacker -> by "must block" attacker
         RuleChange.MustBeBlocked blocker -> if Maybe.isNothing blocker then say ["must be blocked"] else by "must be blocked by" blocker
 
+-- | The next occurrence of a step in one of these seats' turns, to the view's
+-- reader: "the next upkeep", "your next end step".
+stepOf :: Naming.Naming -> PlayerView.PlayerView -> StepOfSeats.StepOfSeats -> [Text.Text]
+stepOf naming view at =
+  let reader = PlayerView.viewer view
+      seats = StepOfSeats.seats at
+      step = phase (StepOfSeats.step at)
+   in if Set.isSubsetOf (Set.fromList (fmap SeatView.player (PlayerView.seats view))) seats
+        then [Text.pack "the next", step]
+        else case Set.toList seats of
+          [pid] -> [possessive naming reader pid, Text.pack "next", step]
+          several -> [Text.pack "the next", step, Text.pack "of", listing (fmap (objective naming reader) several)]
+
+-- | When a delayed trigger waiting for a step triggers (CR 603.7b).
+nextStep :: Naming.Naming -> PlayerView.PlayerView -> StepOfSeats.StepOfSeats -> Text.Text
+nextStep naming view at = Text.unwords (Text.pack "at" : stepOf naming view at)
+
 -- | How long a stored effect on the object `oid` lasts (CR 611.2a), to the
 -- view's reader. A condition, event or price is not spelled out.
 lasting :: Naming.Naming -> PlayerView.PlayerView -> ObjectId.ObjectId -> Expiry.Expiry -> Text.Text
@@ -1158,10 +1175,6 @@ lasting naming view oid expiry =
       -- The turn an AfterTurn names, unless it is under way already.
       begun after = PlayerView.turn view > AfterTurn.turn after && Foldable.all (== PlayerView.active view) (AfterTurn.player after)
       turnOf after = [maybe "the" whose (AfterTurn.player after), "next turn"]
-      stepOf seats
-        | Set.isSubsetOf (Set.fromList (fmap SeatView.player (PlayerView.seats view))) seats = \step -> ["the next", step]
-        | [pid] <- Set.toList seats = \step -> [whose pid, "next", step]
-        | otherwise = \step -> ["the next", step, "of", Text.unpack (listing (fmap (objective naming reader) (Set.toList seats)))]
    in case expiry of
         Expiry.AtCleanup -> say ["until end of turn"]
         Expiry.Never -> say ["for the rest of the game"]
@@ -1170,7 +1183,7 @@ lasting naming view oid expiry =
           WhileLimit.Unlimited -> say ["for as long as its condition holds"]
           WhileLimit.UntilEndOfTurn -> say ["until end of turn, for as long as its condition holds"]
         Expiry.AtTurnOf pid -> say ["until", whose pid, "next turn"]
-        Expiry.AtStepOf at -> say ((if Maybe.isJust (StepOfSeats.endsAfter at) then "until the end of" else "until") : stepOf (StepOfSeats.seats at) (Text.unpack (phase (StepOfSeats.step at))))
+        Expiry.AtStepOf at -> say ((if Maybe.isJust (StepOfSeats.endsAfter at) then "until the end of" else "until") : fmap Text.unpack (stepOf naming view at))
         Expiry.AtStepOfControllerOf at -> say ["until", controllerOf (StepOfControllerOf.object at), "next", Text.unpack (phase (StepOfControllerOf.phase at))]
         Expiry.AtEndOfTurnOf after -> say (if begun after then ["until end of turn"] else "until the end of" : turnOf after)
         Expiry.DuringTurnOf after -> say (if begun after then ["until end of turn"] else "during" : turnOf after)

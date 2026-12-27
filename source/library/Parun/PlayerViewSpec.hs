@@ -75,6 +75,7 @@ import qualified Parun.Types.Board as Board
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Casting as Casting
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Choices as Choices
@@ -89,6 +90,7 @@ import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.DiscardCause as DiscardCause
@@ -110,6 +112,7 @@ import qualified Parun.Types.GameExit as GameExit
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Generator as Generator
+import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LeftTheGame as LeftTheGame
@@ -159,10 +162,14 @@ import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.Status as Status
+import qualified Parun.Types.StepBegan as StepBegan
+import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Taking as Taking
 import qualified Parun.Types.Timed as Timed
 import qualified Parun.Types.Timestamp as Timestamp
+import qualified Parun.Types.TriggerCondition as TriggerCondition
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Undoing as Undoing
 import qualified Parun.Types.Viewpoint as Viewpoint
@@ -1083,6 +1090,82 @@ spec s registry = Spec.describe s "PlayerView" $ do
         gs = S.runPure S.identityAnswer (primedMain placed) (S.cast S.alice spell >> Engine.priorityLoop)
     Spec.assertEqWith s "alice's" (affectedLines S.alice gs spared) [Text.pack "Affected by Promise of Loyalty: can't attack you or your planeswalkers (for as long as its condition holds)"]
     Spec.assertEqWith s "bob's" (affectedLines S.bob gs spared) [Text.pack "Affected by Promise of Loyalty: can't attack Player 1 or Player 1's planeswalkers (for as long as its condition holds)"]
+  -- CR 603.7c: the entry is on "it", the returned creature.
+  Spec.it s "CR 603.7 a creature Balduvian Atrocity returned says a delayed trigger waits on it, until it triggers" $ do
+    swamp <- S.printingOf s registry "Swamp"
+    mountain <- S.printingOf s registry "Mountain"
+    atrocity <- S.printingOf s registry "Balduvian Atrocity"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (_, g1) = S.addObjectIn Zone.Graveyard piker S.alice (S.landsFor mountain S.alice 1 (S.landsFor swamp S.alice 3 (Setup.emptyGame S.bothPlayers)))
+        (spell, placed) = S.addHandCard atrocity S.alice g1
+        gs = S.runPure kicking (primedMain placed) (S.cast S.alice spell >> Engine.priorityLoop)
+    returned <- permanentNamed s gs "Goblin Piker"
+    source <- permanentNamed s gs "Balduvian Atrocity"
+    Foldable.for_ [S.alice, S.bob] $ \pid -> do
+      Spec.assertEqWith s (seatWords pid <> "the creature") (delayedLines pid gs returned) [Text.pack "Delayed trigger from Balduvian Atrocity (at the next end step)"]
+      Spec.assertEqWith s (seatWords pid <> "the Atrocity") (delayedLines pid gs source) []
+    Spec.assertEqWith s "once it triggers" (delayedLines S.alice (atEndStep gs) returned) []
+    -- The same row waiting for nothing, as one is while its creator resolves.
+    let reflexive row = row {DelayedTrigger.ability = (DelayedTrigger.ability row) {TriggeredAbility.condition = TriggerCondition.Reflexive}}
+        stored = GameState.stored gs
+        doctored = gs {GameState.stored = stored {StoredEffects.delayedTriggers = fmap reflexive (StoredEffects.delayedTriggers stored)}}
+    Spec.assertEqWith s "CR 603.12 a reflexive one" (delayedLines S.alice doctored returned) []
+  Spec.it s "CR 603.7 both of Salt Road Skirmish's Warriors have the line, and no other permanent" $ do
+    swamp <- S.printingOf s registry "Swamp"
+    skirmish <- S.printingOf s registry "Salt Road Skirmish"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (victim, g1) = S.addPermanent piker S.bob (S.landsFor swamp S.alice 4 (Setup.emptyGame S.bothPlayers))
+        (_, g2) = S.addPermanent piker S.alice g1
+        (spell, placed) = S.addHandCard skirmish S.alice g2
+        gs = resolvingAt victim placed spell
+        board = PlayerView.Type.battlefield (PlayerView.viewFor (Viewpoint.Seat S.bob) gs)
+        waited = filter (not . Foldable.null . delayedLines S.bob gs . ObjectView.object) board
+    Spec.assertEqWith s "the Warriors" (fmap (delayedLines S.bob gs . ObjectView.object) waited) (replicate 2 [Text.pack "Delayed trigger from Salt Road Skirmish (at the next end step)"])
+    Spec.assertBool s (Foldable.all (Wording.isA CardType.Creature) waited && Foldable.length board == 7) "beside four lands and a Piker"
+  -- CR 109.5: "your next end step" is alice's, though the creature was bob's.
+  Spec.it s "CR 603.7 a creature Come Back Wrong returned says whose end step it waits for" $ do
+    swamp <- S.printingOf s registry "Swamp"
+    wrong <- S.printingOf s registry "Come Back Wrong"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (victim, g1) = S.addPermanent piker S.bob (S.landsFor swamp S.alice 3 (Setup.emptyGame S.bothPlayers))
+        (spell, placed) = S.addHandCard wrong S.alice g1
+        gs = resolvingAt victim placed spell
+    returned <- permanentNamed s gs "Goblin Piker"
+    Spec.assertEqWith s "alice's" (delayedLines S.alice gs returned) [Text.pack "Delayed trigger from Come Back Wrong (at your next end step)"]
+    Spec.assertEqWith s "bob's" (delayedLines S.bob gs returned) [Text.pack "Delayed trigger from Come Back Wrong (at Player 1's next end step)"]
+  Spec.it s "CR 603.7 a creature Graceful Reprieve named says a delayed trigger waits, for no step" $ do
+    plains <- S.printingOf s registry "Plains"
+    reprieve <- S.printingOf s registry "Graceful Reprieve"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (target, g1) = S.addPermanent piker S.bob (S.landsFor plains S.alice 2 (Setup.emptyGame S.bothPlayers))
+        (twin, g2) = S.addPermanent piker S.bob g1
+        (spell, placed) = S.addHandCard reprieve S.alice g2
+        gs = resolvingAt target placed spell
+    Spec.assertEqWith s "the target" (delayedLines S.bob gs target) [Text.pack "Delayed trigger from Graceful Reprieve"]
+    Spec.assertEqWith s "its twin" (delayedLines S.bob gs twin) []
+  -- "The end step on your next turn" is not the next end step.
+  Spec.it s "CR 603.7 Kav Landseeker's Lander says a delayed trigger waits, not that the next end step is it" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    kav <- S.printingOf s registry "Kav Landseeker"
+    let (spell, placed) = S.addHandCard kav S.alice (S.landsFor mountain S.alice 4 (Setup.emptyGame S.bothPlayers))
+        gs = S.runPure S.identityAnswer (primedMain placed) (S.cast S.alice spell >> Engine.priorityLoop)
+    lander <- permanentNamed s gs "Lander Token"
+    Spec.assertEqWith s "the Lander" (delayedLines S.alice gs lander) [Text.pack "Delayed trigger from Kav Landseeker"]
+  -- CR 406.3: Necropotence's card is exiled face down, and nobody may look.
+  Spec.it s "CR 406.3 a card exiled face down lists no delayed trigger waiting on it, to either seat" $ do
+    island <- S.printingOf s registry "Island"
+    necropotence <- S.printingOf s registry "Necropotence"
+    card <- S.cardOf s registry "Necropotence"
+    ability <- maybe (Spec.assertFailure s "Necropotence has no activated ability") pure (Maybe.listToMaybe (Foldable.concatMap Face.activatedAbilities (NonEmpty.toList (Card.faces card))))
+    let (source, g1) = S.addPermanent necropotence S.alice (Setup.emptyGame S.bothPlayers)
+        (_, placed) = S.addObjectIn Zone.Library island S.alice g1
+        gs = S.runPure S.identityAnswer (primedMain placed) (Activate.activateAbility S.alice source ability >> Engine.Stack.resolveTop)
+    Spec.assertEqWith s "an ability waits" (Foldable.length (StoredEffects.delayedTriggers (GameState.stored gs))) 1
+    case Set.toList (GameState.exile gs) of
+      [exiled] -> Foldable.for_ [S.alice, S.bob] $ \pid -> do
+        Spec.assertBool s (Map.member exiled (Wording.objects (PlayerView.viewFor (Viewpoint.Seat pid) gs))) (seatWords pid <> "the card is in view")
+        Spec.assertEqWith s (seatWords pid <> "no line") (delayedLines pid gs exiled) []
+      _ -> Spec.assertFailure s "one card should be exiled"
   -- CR 702.57a / 602.2a: Steeling Stance's forecast ability shows its card only
   -- until it leaves the stack, and the card stays in alice's hand.
   Spec.it s "CR 400.2 a source in a hand is named, and its object told, only to the seat that sees it" $ do
@@ -2391,6 +2474,28 @@ affectedLines :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -
 affectedLines pid gs oid =
   let view = PlayerView.viewFor (Viewpoint.Seat pid) gs
    in filter (Text.isPrefixOf (Text.pack "Affected by")) (foldMap (Web.Card.status Wording.unnamed Map.empty view) (Map.lookup oid (Wording.objects view)))
+
+-- The lines on `oid`'s sheet for the delayed triggers waiting on it.
+delayedLines :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> [Text.Text]
+delayedLines pid gs oid =
+  let view = PlayerView.viewFor (Viewpoint.Seat pid) gs
+   in filter (Text.isPrefixOf (Text.pack "Delayed trigger")) (foldMap (Web.Card.status Wording.unnamed Map.empty view) (Map.lookup oid (Wording.objects view)))
+
+-- The one permanent of this name.
+permanentNamed :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> GameState.GameState -> String -> m ObjectId.ObjectId
+permanentNamed s gs name = case filter ((== Set.singleton (CardName.MkCardName (Text.pack name))) . (\oid -> Projection.namesOf oid gs)) (fmap ObjectView.object (PlayerView.Type.battlefield (PlayerView.viewFor (Viewpoint.Seat S.alice) gs))) of
+  [oid] -> pure oid
+  oids -> Spec.assertFailure s (show (Foldable.length oids) <> " permanents are named " <> name)
+
+-- Kicks what can be kicked, once.
+kicking :: Prompt.Prompt r -> r
+kicking p = case p of
+  Prompt.ChooseKicker {} -> KickerDecision.Pays 1
+  _ -> S.identityAnswer p
+
+-- Alice's end step begun, with what triggers put on the stack (CR 603.3).
+atEndStep :: GameState.GameState -> GameState.GameState
+atEndStep gs = S.runPure S.identityAnswer (S.withEvents [GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Ending EndingStep.EndStep) S.alice)] gs) Engine.settleForPriority
 
 -- Alice's `spell` cast in her main phase aimed at `target`, and resolved.
 resolvingAt :: ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
