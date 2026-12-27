@@ -11,7 +11,9 @@
   library, draws, mills, reveals, looks at a card or uncovers a choice made in
   secret is not predictable, whoever it shows the card to; nor is one with a
   coin, a die, a shuffle or any other random result. An answer names what its
-  object has become since (CR 400.7).
+  object has become since (CR 400.7). Where no repeat goes that way, and the
+  pass just before it was played alike, an object that one made is instead the
+  one the latest pass made at the same place.
 - **Rejected**: (a) Allowing a hidden card its player has already seen, such as
   a scry of a known top card: a proposal every player must be able to weigh
   would rest on what one of them knows. (b) Answering a new question with the
@@ -19,10 +21,15 @@
   Kiki-Jiki, Mirror Breaker and Felidar Guardian ask nothing for the first
   target, the only one, and ask for every later one, so their loop is offered
   from its second pass. (c) Trying the choice CR 733.2a calls conditional: a
-  pass that goes otherwise in its fifth repeat is offered for four.
-- **Site**: `Parun.Engine.Shortcut.passes`, `lap` and `unpredictable`; proved
-  by the scenarios
+  pass that goes otherwise in its fifth repeat is offered for four. (d) Leaving
+  a loop that uses up what its last pass made to a start that avoids it: Warren
+  Soultrader beside Chatterfang, Squirrel General is one action long, so none
+  does. (e) Reading by place from one pass: nothing yet shows that what it used
+  up was a pass's making.
+- **Site**: `Parun.Engine.Shortcut.passes`, `lap`, `passBefore` and
+  `unpredictable`; proved by the scenarios
   shortcut/cr-733-2a-a-pass-that-mills-is-not-repeated,
-  shortcut/cr-733-2a-a-pass-that-looks-at-a-hidden-card-is-not-repeated and
-  shortcut/cr-733-2a-a-pass-that-would-ask-something-new-is-not-offered-until-it-repeats.
-- **Issue**: #878.
+  shortcut/cr-733-2a-a-pass-that-looks-at-a-hidden-card-is-not-repeated,
+  shortcut/cr-733-2a-a-pass-that-would-ask-something-new-is-not-offered-until-it-repeats and
+  shortcut/cr-733-2a-a-repeated-pass-uses-up-what-the-last-one-made.
+- **Issue**: #878, #16284.
