@@ -1154,6 +1154,7 @@ guestsOver shell started matchup watching resumed host = do
           Table.MkGives seat -> Hotseat.hands running seat (Link.MkBot BotSettings.defaultBot) Nothing
           Table.MkShows _ _ -> pure ()
           Table.MkAdmits _ -> pure ()
+          Table.MkProposes _ _ -> pure ()
       -- Those invited to a seat who do not play it yet let go.
       letGo = do
         offered <- Map.elems . Table.offers . Onlookers.table <$> IORef.readIORef watchers
@@ -1173,6 +1174,7 @@ guestsOver shell started matchup watching resumed host = do
                 closed <- Set.member n <$> IORef.readIORef down
                 if closed then pure False else (== Just Link.MkConcede) <$> Link.receive (channelOf n),
               Hotseat.present = Onlookers.present <$> IORef.readIORef watchers,
+              Hotseat.formerly = \n -> Onlookers.formerly n <$> IORef.readIORef watchers,
               Hotseat.downLink = do
                 before <- IORef.readIORef watchers
                 let n = Table.nextLink (Onlookers.table before)
@@ -1376,9 +1378,11 @@ joinGame shell stage offer =
                 naming seated = Name.naming (Join.seatNames current {Join.places = seated})
                 -- Only the host's page leads to the table's screen.
                 leave _ board = IORef.readIORef placesRef >>= \seated -> leaveFor shell (naming seated) chosen (Join.labels current {Join.places = seated}) board
-            played <- case viewpoint of
-              Viewpoint.Seat pid -> Guest.play (page shell) lookUp (level shell) (build shell) hostChannel n (fmap (== Rejoin.MkBack) (rejoin shell n Rejoin.guest)) naming pid seen placesRef leave
-              _ -> Browser.Spectator.play (page shell) lookUp hostChannel naming viewpoint seen placesRef leave
+                playing pid from = Guest.play (page shell) lookUp (level shell) (build shell) hostChannel n (fmap (== Rejoin.MkBack) (rejoin shell n Rejoin.guest)) naming pid from placesRef leave
+            -- A spectator who took a seat plays it from there on.
+            (joined, played) <- case viewpoint of
+              Viewpoint.Seat pid -> (,) current <$> playing pid seen
+              _ -> Browser.Spectator.play (page shell) lookUp hostChannel naming viewpoint seen placesRef leave >>= either (fmap ((,) current {Join.stage = Route.MkUnderWay}) . uncurry playing) (pure . (,) current)
             case played of
               Ending.MkAbandoned -> Browser.linkClose n >> IORef.readIORef chosen
               Ending.MkFinished ending -> do
@@ -1391,7 +1395,7 @@ joinGame shell stage offer =
                       | Link.bot place = History.MkSeat History.MkBot deck Nothing (Link.colours place) called
                       | otherwise = History.MkSeat History.MkPerson deck Nothing (Link.colours place) called
                 kept <- remember shell (fmap placed (zip seated (zip (Join.labels current {Join.places = seated}) (Join.seatNames current {Join.places = seated})))) format played
-                let back = Join.rematched current
+                let back = Join.rematched joined
                     ended closed = do
                       Browser.display (page shell) (endingScreen (naming seated) kept ending)
                       woke <- await shell

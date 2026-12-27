@@ -247,10 +247,11 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
               now <- banks
               at <- Clock.getMonotonicTime
               asked <- pendingSeat
+              was <- maybe (pure Nothing) (formerly others) (Monad.guard live *> link)
               let person = case taker of
                     Link.MkBot _ -> Nothing
                     Link.MkPerson name -> Just name
-                  change = maybe (Change.MkBotSeated seat) (Change.MkPlayerSeated seat . (>>= Name.onWire)) person
+                  change = maybe (Change.MkBotSeated seat) (\name -> Change.MkPlayerSeated seat (name >>= Name.onWire) (fst <$> was)) person
                   wired = Seating.wiredNaming before
                   stands = fmap (\(s, gs, depth) -> (s, gs, depth, now)) latest
               present' <- present others
@@ -276,7 +277,7 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
                     Monad.when (asked == Just seat) (IORef.modifyIORef' breathRef (Breath.ask seat True at))
                   Monad.when (Set.member seat (Seating.here before)) (unseated seat)
                 Just _ -> do
-                  let joined = Ending.note wired change (Just seat) (Link.joining wired present' (Viewpoint.Seat seat) stands)
+                  let joined = Ending.note wired change (Just seat) (maybe (Link.joining wired present' (Viewpoint.Seat seat) stands) (Link.seated wired seat stands . snd) was)
                   IORef.modifyIORef' guestsRef (Map.insert seat joined)
                   Monad.when live (Foldable.for_ link (\n -> welcome others seat n joined))
             -- The host watching from now on, its seat a bot's: everyone is
@@ -490,6 +491,9 @@ data Others = MkOthers
     heeds :: Int -> IO Bool,
     -- | Who watches now and what they see.
     present :: IO [Change.Change],
+    -- | Who the one of this link number was among the spectators, and what
+    -- they have seen, where they took the seat offered them.
+    formerly :: Int -> IO (Maybe (Natural.Type.Natural, Ending.Seen)),
     -- | A number for a link to a guest whose connection is down.
     downLink :: IO Int,
     -- | Tells the guest of this link this ending and lets it go, their

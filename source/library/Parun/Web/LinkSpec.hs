@@ -58,7 +58,10 @@ spec s =
                     Link.MkAnswer (R.Object [(Text.pack "action", R.Text (Text.pack "Pass"))]),
                     Link.MkConcede,
                     Link.MkChanged (Change.MkBotSeated (PlayerId.MkPlayerId 2)),
-                    Link.MkChanged (Change.MkPlayerSeated (PlayerId.MkPlayerId 2) (Just (Text.pack "Zoe"))),
+                    Link.MkChanged (Change.MkPlayerSeated (PlayerId.MkPlayerId 2) (Just (Text.pack "Zoe")) (Just 3)),
+                    Link.MkOffer (Just (PlayerId.MkPlayerId 1)),
+                    Link.MkOffer Nothing,
+                    Link.MkTakes (PlayerId.MkPlayerId 1) True,
                     Link.MkChanged (Change.MkHostSees Viewpoint.EverySeat),
                     Link.MkChanged (Change.MkSpectator 2 (Just (Text.pack "Zoe")) (Change.MkWatches Viewpoint.Public)),
                     Link.MkChanged (Change.MkSpectator 1 Nothing (Change.MkSees Viewpoint.Everything)),
@@ -179,7 +182,7 @@ spec s =
                 before = [seat Nothing False, seat (Just "Noah") True, seat (Just "Noah") True, seat (Just "Noah") False, seat (Just "Noah") False]
                 after = [seat Nothing False, seat (Just "Zoe") False, seat (Just "Noah") False, seat (Just "Zoe") False, seat (Just "Zoe") True]
                 changes = Link.changesTo after before
-                seated n name = Change.MkPlayerSeated (PlayerId.MkPlayerId n) (Just (Text.pack name))
+                seated n name = Change.MkPlayerSeated (PlayerId.MkPlayerId n) (Just (Text.pack name)) Nothing
             Spec.assertEqWith s "the changes" changes [seated 1 "Zoe", seated 2 "Noah", seated 3 "Zoe", seated 4 "Zoe", Change.MkBotSeated (PlayerId.MkPlayerId 4)]
             Spec.assertEqWith s "none the next time" (Link.changesTo after (Foldable.foldl' (flip Link.changedBy) before changes)) []
 
