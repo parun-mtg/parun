@@ -16,6 +16,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Syntax.Casting as Casting
+import qualified Parun.Oracle.Syntax.Causing as Causing
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Effect as Effect
@@ -255,6 +256,7 @@ unqualified =
       own (\a -> case a of Defining p t -> Just (p, t); _ -> Nothing) (uncurry Defining) Static.characteristic,
       own (\a -> case a of Rule r -> Just r; _ -> Nothing) Rule (Grammar.choice [Static.governing, Replacement.unpreventable]),
       own ruled ruling Casting.rules,
+      own ruled ruling Causing.rules,
       Grammar.exactly (Reference.self <> " can't be countered.") (Uncounterable Nothing),
       Grammar.exactly (Reference.self <> " can be your commander.") Commanding,
       Grammar.embed Additional (\a -> case a of Additional c -> Just c; _ -> Nothing) (Grammar.after (Reference.supposing (\s -> s {Scope.known = Scope.Announced}) Cost.additional) "."),

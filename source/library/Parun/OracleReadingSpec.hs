@@ -58,6 +58,7 @@ import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
+import qualified Parun.Types.BearersTrigger as BearersTrigger
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card
@@ -90,8 +91,10 @@ import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntriesTrigger as EntriesTrigger
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
+import qualified Parun.Types.EntryTriggering as EntryTriggering
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
@@ -122,9 +125,11 @@ import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PickedAct as PickedAct
+import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
@@ -145,6 +150,7 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
+import qualified Parun.Types.TriggeringMove as TriggeringMove
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.WithCounters as WithCounters
@@ -2422,6 +2428,37 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       [counted (Quantity.Count (Count.members Zone.Battlefield Count.anyone Filter.IsSource) {Count.Type.aggregation = Aggregation.Total (Quantity.Measure Measure.Power)})]
     -- Even where the source was "it" before.
     Spec.assertEqWith s "its power" (Foldable.length (Ability.parse Scope.empty {Scope.permanent = True, Scope.antecedent = [Target.selfSlot]} (Text.pack "creatures you control enter with x additional +1/+1 counters on them, where x is its power."))) 0
+
+  Spec.it s "reads how often abilities trigger" $ do
+    Foldable.for_
+      [ "If a creature entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.",
+        "If a legendary permanent or an artifact entering or leaving the battlefield causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.",
+        "If a creature you control dealing combat damage to a player causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.",
+        "If you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.",
+        "If you gaining life causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.",
+        "If a triggered ability of another Wizard you control triggers, that ability triggers an additional time.",
+        "If a triggered ability of a Shaman or another Wizard you control triggers, that ability triggers an additional time.",
+        "If a triggered ability of another Shrine you control triggers while you control six or more Shrines, that ability triggers an additional time.",
+        "As long as it's your turn, if a triggered ability of a creature you control triggers, that ability triggers an additional time.",
+        "Creatures entering or dying don't cause abilities to trigger.",
+        "Permanents entering don't cause abilities of permanents your opponents control to trigger."
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
+    let ruled text = do
+          a <- Ability.parse Scope.empty {Scope.permanent = True} (Text.toLower (Text.pack text))
+          fmap (\r -> (PlayerStaticAbility.scope r, PlayerStaticAbility.effect r)) (Maybe.fromMaybe [] (Ability.ruled a))
+        yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+        placed = Filter.IsInZone Zone.Battlefield
+        caused relation bearers triggering move = (PlayerScope.Related relation, PlayerEffect.EntriesTrigger EntriesTrigger.MkEntriesTrigger {EntriesTrigger.entrants = Filter.HasCardType CardType.Creature, EntriesTrigger.bearers = bearers, EntriesTrigger.move = move, EntriesTrigger.triggering = triggering})
+    -- Two rules of one sentence, for everyone.
+    Spec.assertEqWith s "none" (ruled "Creatures entering or dying don't cause abilities to trigger.") (fmap (caused PlayerRelation.AnyPlayer (Filter.And []) EntryTriggering.NoTrigger) [TriggeringMove.Entering, TriggeringMove.Dying])
+    -- CR 109.5: "you" in a rule for each opponent is that opponent.
+    Spec.assertEqWith s "theirs" (ruled "Creatures entering don't cause abilities of permanents your opponents control to trigger.") [caused PlayerRelation.Opponent (Filter.And [placed, yours]) EntryTriggering.NoTrigger TriggeringMove.Entering]
+    -- CR 603.2d.
+    Spec.assertEqWith s "again" (ruled "If a creature dying causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.") [caused PlayerRelation.You (Filter.And [placed, yours]) EntryTriggering.AnAdditionalTime TriggeringMove.Dying]
+    -- Whose they are is whom the rule is for.
+    Spec.assertEqWith s "of a kind" (ruled "If a triggered ability of a Shaman you control triggers, that ability triggers an additional time.") [(PlayerScope.Related PlayerRelation.You, PlayerEffect.BearersTrigger BearersTrigger.MkBearersTrigger {BearersTrigger.bearers = Filter.And [placed, Filter.HasSubtype Subtype.Shaman], BearersTrigger.abilities = Nothing, BearersTrigger.triggering = EntryTriggering.AnAdditionalTime})]
+    Spec.assertEqWith s "of anyone's" (Foldable.length (ruled "If a triggered ability of a creature triggers, that ability triggers an additional time.")) 0
 
   Spec.it s "reads what a player did this turn" $ do
     Foldable.for_
