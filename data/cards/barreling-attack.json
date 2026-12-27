@@ -35,7 +35,7 @@
                                     "type": "BlockersBeyond",
                                     "value": 0
                                   },
-                                  "slot": "thatAttackingCreature"
+                                  "slot": "target"
                                 }
                               },
                               "toughness": {
@@ -45,14 +45,14 @@
                                     "type": "BlockersBeyond",
                                     "value": 0
                                   },
-                                  "slot": "thatAttackingCreature"
+                                  "slot": "target"
                                 }
                               }
                             }
                           },
                           "ref": {
                             "type": "InSlot",
-                            "value": "thatAttackingCreature"
+                            "value": "target"
                           }
                         }
                       }

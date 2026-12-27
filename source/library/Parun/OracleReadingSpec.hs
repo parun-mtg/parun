@@ -86,6 +86,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.DestroyedPermanents as DestroyedPermanents
 import qualified Parun.Types.Draw as Draw
+import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EventShape as EventShape
@@ -99,6 +100,8 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Layout as Layout
+import qualified Parun.Types.LeavesTrigger as LeavesTrigger
+import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeTally as LifeTally
@@ -2319,6 +2322,46 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           ObjectRef.EachMatching (Filter.And fs) <- [MoveToZone.ref m]
           pure (filter (\f -> f == Filter.Not Filter.IsSource || f == Filter.Not (Filter.IsBound (SlotName.MkSlotName (Text.pack "token")))) fs)
     Spec.assertEqWith s "other tokens" exiled [[Filter.Not (Filter.IsBound (SlotName.MkSlotName (Text.pack "token")))]]
+
+  Spec.it s "reads an event watched for a turn" $ do
+    Foldable.for_
+      [ "Whenever a creature dies this turn, you gain 1 life.",
+        "Target creature gets +2/+0 until end of turn. When that creature dies this turn, draw a card.",
+        "When target creature dies this turn, return that card to the battlefield under its owner's control.",
+        "Until end of turn, whenever you cast an instant or sorcery spell, copy it.",
+        "Until your next turn, whenever a creature becomes tapped, destroy it.",
+        "Whenever target creature deals damage this turn, you gain that much life.",
+        "Target creature you control gains trample until end of turn. Whenever that creature deals combat damage to a player this turn, draw that many cards.",
+        "Whenever a creature you control enters this turn, put a +1/+1 counter on it and it gains haste until end of turn.",
+        "Target creature gains trample until end of turn. Whenever that creature is dealt damage this turn, draw a card."
+      ]
+      (inWording Scope.empty)
+    let armed text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.toLower (Text.pack text))
+          c <- Foldable.concatMap (Foldable.toList . Mode.clauses) (Modal.modes m)
+          Effect.ArmDelayedTrigger a <- Foldable.toList (Clause.effects c)
+          Just (GrantedAbility.Triggered t) <- [ArmDelayedTrigger.ability a]
+          pure (ArmDelayedTrigger.duration a, t)
+        done text = do
+          (_, t) <- armed text
+          c <- Foldable.concatMap (Foldable.toList . Mode.clauses) (Modal.modes (TriggeredAbility.modal t))
+          Foldable.toList (Clause.effects c)
+    -- CR 603.7b.
+    Spec.assertEqWith s "for how long" (fmap fst (Foldable.concatMap armed ["Whenever a creature dies this turn, you gain 1 life.", "Until end of turn, whenever a creature dies, you gain 1 life.", "Whenever a creature dies this combat, you gain 1 life.", "Until your next turn, whenever a creature dies, you gain 1 life."])) (fmap Just [Duration.UntilEndOfTurn, Duration.UntilEndOfTurn, Duration.UntilEndOfCombat, Duration.UntilNextTurnOf (PlayerRef.Relative PlayerRelation.You)])
+    -- CR 603.7c: the creature named before, and not each creature.
+    let leaving = do
+          (_, t) <- armed "Target creature gets +2/+0 until end of turn. When that creature dies this turn, draw a card."
+          TriggerCondition.Leaves l <- [TriggeredAbility.condition t]
+          pure (LeavesTrigger.permanent l)
+    Spec.assertEqWith s "the one named" leaving [LeavingPermanent.Bound (SlotName.MkSlotName (Text.pack "target"))]
+    -- What died is the card it became; what dealt damage is still itself.
+    let moved text = do
+          Effect.MoveToZone m <- done text
+          pure (MoveToZone.ref m)
+    Spec.assertEqWith s "the card" (moved "When target creature dies this turn, return that card to its owner's hand.") [ObjectRef.InSlot Target.becameSlot]
+    Spec.assertEqWith s "itself" (moved "Whenever target creature deals damage this turn, return it to its owner's hand.") [ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))]
+    -- Damage of any kind, by one named before and by no description of others.
+    Spec.assertEqWith s "a description" (Foldable.length (armed "Whenever a creature deals damage this turn, you gain 1 life.")) 0
 
   Spec.it s "reads what a player did this turn" $ do
     Foldable.for_
