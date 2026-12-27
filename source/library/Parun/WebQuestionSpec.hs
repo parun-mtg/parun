@@ -1877,6 +1877,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
 
   Spec.it s "CR 733.2a a shortcut's steps say what each player chose, but not what another player can't see" $ do
     loop <- ShortcutSpec.gond s registry S.bothPlayers >>= ShortcutSpec.champion s registry
+    three <- ShortcutSpec.gond s registry S.threePlayers >>= ShortcutSpec.champion s registry
     trader <- ShortcutSpec.soultrader s registry False
     bolt <- S.printingOf s registry "Lightning Bolt"
     let proposing combo hand = ShortcutSpec.playing combo Map.empty (ShortcutSpec.planned hand [0])
@@ -1901,15 +1902,20 @@ spec s registry = Spec.describe s "WebQuestion" $ do
             _ -> Nothing
         chose offer = Protocol.field "passes" offer >>= Protocol.arrayOf >>= Maybe.listToMaybe >>= Protocol.field "steps" >>= Protocol.arrayOf >>= Maybe.listToMaybe >>= Protocol.field "choices"
         told gs = fmap (chose . Question.offer . Request.question) . choosing gs
+        chosen oid = Protocol.encodeAnswer (Prompt.ChoosePermanent (Decider.MkDecider S.alice) S.alice oid (NonEmpty.singleton oid) Seq.empty Nothing) oid
         entry more = Just (Just (R.Array [R.Object ([(Text.pack "player", R.Text (Text.pack "0")), (Text.pack "kind", R.Text (Text.pack "ChoosePermanent"))] <> more)]))
+        -- The Grizzly Bears the first pass sacrifices, and the game once it has.
+        sacrificed = (,) <$> fmap ShortcutSpec.gameOf (proposing trader 1) <*> Maybe.listToMaybe (drop 2 (Map.keys (GameState.objects (ShortcutSpec.board trader))))
         (held, holding) = S.addHandCard bolt S.alice (ShortcutSpec.board loop)
         (shown, standing') = S.addPermanent bolt S.alice (ShortcutSpec.board loop)
     Spec.assertEqWith s "to who reviews it" (says "You pass, then use Auriok Champion's optional effect" reviewed) (Just True)
     Spec.assertEqWith s "to who proposes it" (says "Player 2 passes, then uses Auriok Champion's optional effect" (proposing loop 1 >>= standingRequest)) (Just True)
+    Spec.assertEqWith s "whoever passed last" (says "Player 3 passes, then Player 2 uses Auriok Champion's optional effect" (proposing three 1 >>= standingRequest)) (Just True)
     Spec.assertEqWith s "an object by name" (says "You activate Warren Soultrader, then choose sacrifices: Squirrel" (proposing trader 2 >>= standingRequest)) (Just True)
     Spec.assertEqWith s "in the log" (logged (proposing loop 1)) (Just (Text.pack "Player 1 repeated this 3 times: activate Grizzly Bears, Player 2 uses Auriok Champion's optional effect."))
     Spec.assertEqWith s "CR 400.2 a card in hand only by the choice's kind" (told holding held) (entry [])
-    Spec.assertEqWith s "a permanent by itself" (told standing' shown) (entry [(Text.pack "answer", Protocol.encodeAnswer (Prompt.ChoosePermanent (Decider.MkDecider S.alice) S.alice shown (NonEmpty.singleton shown) Seq.empty Nothing) shown)])
+    Spec.assertEqWith s "a permanent gone since, by the name it had" (sacrificed >>= uncurry told) (sacrificed >>= \(_, oid) -> entry [(Text.pack "answer", R.Object [(Text.pack "object", chosen oid), (Text.pack "name", R.Text (Text.pack "Grizzly Bears"))])])
+    Spec.assertEqWith s "a permanent by itself" (told standing' shown) (entry [(Text.pack "answer", chosen shown)])
 
   Spec.it s "CR 733.2 the log tells a shortcut in one line, in place of all it did" $ do
     loop <- ShortcutSpec.gond s registry S.bothPlayers >>= ShortcutSpec.lightning s registry S.bob
