@@ -1726,6 +1726,52 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "nor any other step" (Question.Web.automatic Question.Web.MkStandard (priority S.alice (fought (Phase.Combat CombatStep.CombatDamage) blocked))) (Just (R.Number 0))
     Spec.assertEqWith s "auto passes it" (Question.Web.automatic Question.Web.MkAutoPass (priority S.alice blocking)) (Just (R.Number 0))
 
+  Spec.it s "CR 508.2 / 509.2 auto stops once attackers or blockers are declared in a combat the seat is in, when it can act" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    embercleave <- S.printingOf s registry "Embercleave"
+    viper <- S.printingOf s registry "Ambush Viper"
+    mountain <- S.printingOf s registry "Mountain"
+    forest <- S.printingOf s registry "Forest"
+    jace <- S.printingOf s registry "Jace Beleren"
+    siege <- S.printingOf s registry "Invasion of Zendikar"
+    -- Each seat but carol's with a flash card and the mana for it.
+    let (attacker, b1) = S.addPermanent bears S.alice (Setup.emptyGame S.threePlayers)
+        (blocker, b2) = S.addPermanent bears S.bob b1
+        (_, b3) = S.addHandCard embercleave S.alice (S.landsFor mountain S.alice 6 b2)
+        (_, b4) = S.addHandCard viper S.bob (S.landsFor forest S.bob 2 b3)
+        (_, b5) = S.addHandCard viper S.carol (S.landsFor forest S.carol 2 b4)
+        (walker, b6) = S.addPermanent jace S.bob b5
+        (battle, b7) = S.addPermanent siege S.alice b6
+        board = b7 {GameState.objects = Map.adjust (\o -> o {Object.protector = Just S.bob}) battle (GameState.objects b7)}
+        fought step targets blocks =
+          board
+            { GameState.turn =
+                (GameState.turn board)
+                  { TurnRegisters.phase = Phase.Combat step,
+                    TurnRegisters.combat = (TurnRegisters.combat (GameState.turn board)) {Combat.attackers = targets, Combat.blockers = blocks}
+                  }
+            }
+        at = Map.singleton attacker
+        atBob = at (AttackTarget.OfPlayer S.bob)
+        blocked = Map.singleton attacker (Set.singleton blocker)
+        request decider seat gs = requestFor gs (Prompt.ChooseAction (Decider.MkDecider decider) seat (Engine.Action.legalActions seat gs))
+        auto seat = Question.Web.automatic Question.Web.MkAutoPass . request seat seat
+        -- A pass the seat could do something besides.
+        passed seat gs = (Offer.onlyPass (Question.offer (Request.question (request seat seat gs))), auto seat gs)
+        passes = (Nothing, Just (R.Number 0))
+        asks = (Nothing, Nothing)
+    Spec.assertEqWith s "Embercleave on an unblocked attacker" (passed S.alice (fought CombatStep.DeclareBlockers atBob Map.empty)) asks
+    Spec.assertEqWith s "and on a blocked one" (passed S.alice (fought CombatStep.DeclareBlockers atBob blocked)) asks
+    Spec.assertEqWith s "a flash blocker for the player attacked" (passed S.bob (fought CombatStep.DeclareAttackers atBob Map.empty)) asks
+    Spec.assertEqWith s "whose planeswalker is" (passed S.bob (fought CombatStep.DeclareAttackers (at (AttackTarget.OfPlaneswalker walker)) Map.empty)) asks
+    Spec.assertEqWith s "CR 310.9b or who protects the battle that is" (passed S.bob (fought CombatStep.DeclareAttackers (at (AttackTarget.OfBattle battle)) Map.empty)) asks
+    Spec.assertEqWith s "the blocking player, another attacked" (passed S.bob (fought CombatStep.DeclareBlockers (at (AttackTarget.OfPlayer S.carol)) blocked)) asks
+    Spec.assertEqWith s "CR 724.1 the seat choosing for the player attacked" (Question.Web.automatic Question.Web.MkAutoPass (request S.carol S.bob (fought CombatStep.DeclareAttackers atBob Map.empty) {GameState.control = S.turnControl S.carol S.bob})) Nothing
+    Spec.assertEqWith s "combat damage passes" (passed S.alice (fought CombatStep.CombatDamage atBob Map.empty)) passes
+    Spec.assertEqWith s "no attackers passes" (passed S.alice (fought CombatStep.DeclareAttackers Map.empty Map.empty)) passes
+    Spec.assertEqWith s "a seat out of the combat passes" (passed S.carol (fought CombatStep.DeclareAttackers atBob Map.empty)) passes
+    Spec.assertEqWith s "a lone pass passes" (Question.Web.automatic Question.Web.MkAutoPass (requestFor (fought CombatStep.DeclareBlockers atBob Map.empty) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass]))) (Just (R.Number 0))
+
   Spec.it s "CR 302.6 a tile says summoning sick where it can matter: its controller's turn, or a {T} ability" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     elves <- S.printingOf s registry "Llanowar Elves"
