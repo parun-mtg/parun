@@ -146,70 +146,34 @@
                   {
                     "type": "ExchangeControl",
                     "value": {
-                      "type": "BetweenSlots",
-                      "value": {
-                        "first": "first",
-                        "second": "second"
-                      }
+                      "type": "WithinSlot",
+                      "value": "target"
                     }
                   }
                 ]
               }
             ],
             "targetSlots": {
-              "first": {
+              "target": {
+                "count": {
+                  "type": "Printed",
+                  "value": {
+                    "least": 2,
+                    "most": 2
+                  }
+                },
                 "filter": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
-                      "type": "Not",
-                      "value": {
-                        "type": "HeldBy",
-                        "value": {
-                          "holder": "Controller",
-                          "relation": "You"
-                        }
-                      }
+                  "type": "Not",
+                  "value": {
+                    "type": "HeldBy",
+                    "value": {
+                      "holder": "Controller",
+                      "relation": "You"
                     }
-                  ]
+                  }
                 },
                 "pool": {
-                  "type": "Permanents"
-                }
-              },
-              "second": {
-                "filter": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
-                      "type": "Not",
-                      "value": {
-                        "type": "HeldBy",
-                        "value": {
-                          "holder": "Controller",
-                          "relation": "You"
-                        }
-                      }
-                    },
-                    {
-                      "type": "Not",
-                      "value": {
-                        "type": "IsBound",
-                        "value": "first"
-                      }
-                    }
-                  ]
-                },
-                "pool": {
-                  "type": "Permanents"
+                  "type": "Creatures"
                 }
               }
             }

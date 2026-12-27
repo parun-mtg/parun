@@ -31,6 +31,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardsFromHand as CardsFromHand
 import qualified Parun.Types.ChosenCounters as ChosenCounters
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ComputedLife as ComputedLife
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAmount as CostAmount
@@ -542,6 +543,8 @@ component =
             Grammar.before "Sacrifice " (Grammar.embed granted (\c -> case c of CostComponent.Sacrifice s | Filter.IsBound slot <- Sacrifice.whichPermanents s -> Just slot; _ -> Nothing) Reference.granting),
             Grammar.before "Unattach " (Grammar.embed (CostComponent.Unattach . Filter.IsBound) (\c -> case c of CostComponent.Unattach (Filter.IsBound slot) -> Just slot; _ -> Nothing) Reference.granting),
             Grammar.embed CostComponent.PayLife (\c -> case c of CostComponent.PayLife a -> Just a; _ -> Nothing) (Grammar.before "Pay " (Grammar.after amount " life")),
+            -- CR 903.4.
+            Grammar.exactly "Pay life equal to the number of colors in your commanders' color identity" (CostComponent.PayComputedLife ComputedLife.CommanderColorCount),
             Grammar.embed CostComponent.PayEnergy (\c -> case c of CostComponent.PayEnergy a -> Just a; _ -> Nothing) (Grammar.before "Pay " energy),
             Grammar.embed (discarding CardSelection.ByChoice) discarded (Grammar.before "Discard " (numbered Noun.Card "")),
             Grammar.embed (discarding CardSelection.AtRandom) discarded (Grammar.before "Discard " (numbered Noun.Card " at random")),

@@ -182,7 +182,7 @@ equippingOnly =
         -- CR 702.6e's variant, no quality.
         [Filter.HasCardType CardType.Planeswalker] -> Nothing
         fs -> Just (Noun.conjunction fs)
-      host = Grammar.choice [Grammar.exactly "commander" Filter.IsCommander, Grammar.partial confined Just described]
+      host = Grammar.partial confined Just described
    in priced (Grammar.before "equip " host) (\f c -> Keyword.Type.Equip Equip.MkEquip {Equip.cost = c, Equip.costChoices = [], Equip.definedX = Nothing, Equip.quality = Just f, Equip.target = EquipTarget.Creature, Equip.timesEachTurn = Nothing})
 
 -- | "Basic landcycling {1}" (CR 702.29e).
