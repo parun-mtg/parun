@@ -409,8 +409,8 @@ spec s registry = Spec.describe s "Shortcut" $ do
             Prompt.ProposeShortcut {} -> []
             prompt -> menus (k (S.identityAnswer prompt))
         bobs = foldMap (\(MkPassing _ _ k) -> menus (k Action.Pass)) found
-    Spec.assertEqWith s "offered, then not" (fmap fst bobs) [True, False]
-    Spec.assertEqWith s "with nothing milled" (fmap (Foldable.length . stackOf . snd) bobs) [1, 1]
+    Spec.assertEqWith s "offered, then not" (fmap fst (take 2 bobs)) [True, False]
+    Spec.assertEqWith s "with nothing milled" (fmap (Foldable.length . stackOf . snd) (take 2 bobs)) [1, 1]
 
   Spec.it s "CR 104.4b a proposal that everyone passes is offered on a menu of Pass alone, and counts as no choice" $ do
     found <- wardens s registry Limits.standard

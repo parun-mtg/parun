@@ -539,31 +539,14 @@ passing deciding pid now =
    in do
         walked <- NonEmpty.nonEmpty (take longest (List.unfoldr step now))
         let (_, _, final) = NonEmpty.last walked
-            -- What is on top later may not exist yet, so a player is shown
-            -- what it was, if anything, as the shortcut is proposed.
-            sources = began (Seq.drop (Seq.length (logOf (game now))) (logOf (game final)))
-            known oid = let was = sources oid in if Maybe.isJust (Game.lookupObject was (game now)) then Just was else Nothing
-            named top = case top of
-              StackTop.Spell oid -> StackTop.Spell (Maybe.fromMaybe oid (known oid))
-              StackTop.Ability source -> StackTop.Ability (source >>= known)
-            shown (decision, _, _) = decision {PlayedDecision.top = fmap named (PlayedDecision.top decision)}
         pure
           ( MkPass
-              { decisions = fmap shown walked,
+              { decisions = fmap (\(decision, _, _) -> decision) walked,
                 placed = nextObject (game now),
                 laps = NonEmpty.singleton MkLap {moments = fmap (\(_, at, _) -> at) walked, end = final}
               },
             Foldable.null (stackOf final)
           )
-
--- | The object that became `oid`, following each move `events` log back:
--- `became` the other way.
-began :: Seq.Seq LoggedEvent.LoggedEvent -> ObjectId.ObjectId -> ObjectId.ObjectId
-began events oid =
-  let follow entry current = case LoggedEvent.event entry of
-        GameEvent.Moved moved | ZoneChange.object (Moved.change moved) == current -> ZoneChange.departed (Moved.change moved)
-        _ -> current
-   in Foldable.foldr follow oid events
 
 -- Proposing -------------------------------------------------------------------
 
