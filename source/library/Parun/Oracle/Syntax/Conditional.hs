@@ -19,6 +19,7 @@ import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Dealing as Dealing
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Hand as Hand
+import qualified Parun.Oracle.Syntax.Melding as Melding
 import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Pile as Pile
@@ -89,6 +90,7 @@ asking place =
             Chance.outcome,
             Voting.prevailing,
             Dealing.harmed,
+            Melding.paired,
             general place
           ]
    in governed (Grammar.before "if " (Grammar.after (naming what) ", "))

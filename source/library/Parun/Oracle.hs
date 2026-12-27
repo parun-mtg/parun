@@ -39,6 +39,7 @@ import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Chance as Chance
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
+import qualified Parun.Oracle.Syntax.Melding as Melding
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -222,6 +223,7 @@ scopeOf face =
    in Scope.empty
         { Scope.title = CardName.unwrap (Face.name face),
           Scope.choices = Set.unions (chosen <> agenda),
+          Scope.melded = Maybe.listToMaybe (Melding.results face),
           Scope.above = printedAbove,
           Scope.offers = offered,
           Scope.extra = Maybe.listToMaybe optional,
@@ -247,21 +249,22 @@ passages = passagesBy Normalise.selfReferences
 -- "Exile target creature", on Exile -- is taken for that word where the text
 -- reads no other way (CR 201.5).
 readings :: Face.Face Card.Card -> [(Text.Text, [Ability.Ability])]
-readings = fmap fst . stopping
+readings = fmap fst . stopping Nothing
 
 -- | 'readings', each with what is left of the passage where it stops if it has
--- none.
-stopping :: Face.Face Card.Card -> [((Text.Text, [Ability.Ability]), Text.Text)]
-stopping face =
-  let scope = scopeOf face
+-- none, given what the text melds a pair into where the face does not hold it.
+stopping :: Maybe Card.Card -> Face.Face Card.Card -> [((Text.Text, [Ability.Ability]), Text.Text)]
+stopping melded face =
+  let own = scopeOf face
+      scope = own {Scope.melded = Monad.mplus (Scope.melded own) melded}
       reading passage = let (found, rest) = Ability.stopping scope passage in ((passage, found), rest)
       others = fmap (\by -> passagesBy by face) [Normalise.fullReferences, \_ t -> Normalise.nounReferences t]
       settle (passage, candidates) = Maybe.fromMaybe (reading passage) (Foldable.find (not . Foldable.null . snd . fst) (fmap reading (ListUtils.nubOrd (passage : candidates))))
-      aligned = filter ((== Foldable.length own) . Foldable.length) others
-      own = passages face
+      aligned = filter ((== Foldable.length printed) . Foldable.length) others
+      printed = passages face
       -- What the box beside a station symbol makes of it, which no text says.
       boxed = Ability.boxedBy (Section.boxOf (Foldable.fold (Face.oracleText face)) (Face.staticAbilities face))
-   in fmap (Bifunctor.first (fmap (fmap boxed)) . settle) (zip own (List.transpose aligned <> repeat []))
+   in fmap (Bifunctor.first (fmap (fmap boxed)) . settle) (zip printed (List.transpose aligned <> repeat []))
 
 -- | How the wordings of what a text is read as stand to the text, the nearest
 -- first, modulo 'Normalise.normalise' and the headings 'passages' drops.
