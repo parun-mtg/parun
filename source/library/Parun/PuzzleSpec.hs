@@ -3,7 +3,8 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Scenario.Puzzle, the goal a puzzle's game stops at
--- (Parun.Play.Command.branch), and every puzzle under data/puzzles: its
+-- (Parun.Play.Command.branch), how the web client tells both
+-- (Parun.Web.Puzzle), and every puzzle under data/puzzles: its
 -- solution meets its goal, and neither passing nor playing everything does.
 module Parun.PuzzleSpec where
 
@@ -28,6 +29,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Game as Game
 import qualified Parun.Play.Search as Search
+import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
 import qualified Parun.Scenario.Load as Load
@@ -49,6 +51,8 @@ import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Scenario as Scenario.Type
 import qualified Parun.Types.Start as Start
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Web.Ending as Ending
+import qualified Parun.Web.Puzzle as Web.Puzzle
 
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> n ()
 spec s registry = Spec.describe s "Parun.Scenario.Puzzle" $ do
@@ -67,6 +71,20 @@ spec s registry = Spec.describe s "Parun.Scenario.Puzzle" $ do
     Spec.assertEqWith s "with no result: before, on and past the turn" (judged (Goal.SurviveTo 3) [(2, Nothing), (3, Nothing), (4, Nothing)]) [Nothing, Just True, Just True]
     Spec.assertEqWith s "a win before the turn" (judged (Goal.SurviveTo 3) [(2, won)]) [Just True]
     Spec.assertEqWith s "a loss and a draw, before the turn and on it" (judged (Goal.SurviveTo 3) [(2, lost), (2, drawn), (3, lost), (3, drawn)]) (replicate 4 (Just False))
+
+  Spec.it s "a goal is said as this turn's only where it is the board's" $ do
+    puzzle <- decoded s attackFirst
+    let said goal = Web.Puzzle.goal puzzle {Puzzle.Type.goal = goal}
+    Spec.assertEq s (fmap said [Goal.WinBy 1, Goal.WinBy 2, Goal.SurviveTo 3]) (fmap Text.pack ["Win this turn", "Win by the end of turn 2", "Survive until turn 3 begins"])
+
+  Spec.it s "a puzzle's ending is the judge's, for the game's result or else the turn that settled it" $ do
+    let ended goal turn result = Web.Puzzle.ended Wording.unnamed goal (result, at turn result)
+        told verdict = Just . (,) verdict . fmap Text.pack
+    Spec.assertEqWith s "won" (ended (Goal.WinBy 2) 2 won) (told Ending.MkWon ["You win."])
+    Spec.assertEqWith s "lost" (ended (Goal.SurviveTo 3) 2 lost) (told Ending.MkLost ["Player 2 wins."])
+    Spec.assertEqWith s "too late" (ended (Goal.WinBy 2) 3 Nothing) (told Ending.MkLost ["Turn 2 ended, and you hadn't won."])
+    Spec.assertEqWith s "survived" (ended (Goal.SurviveTo 3) 3 Nothing) (told Ending.MkWon ["You survived until turn 3."])
+    Spec.assertEqWith s "undecided" (ended (Goal.SurviveTo 3) 2 Nothing) Nothing
 
   Spec.it s "a game played on stops once its goal is decided, with no result, and with no goal plays on" $ do
     puzzle <- decoded s attackFirst

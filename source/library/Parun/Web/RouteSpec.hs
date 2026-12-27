@@ -28,7 +28,9 @@ spec s = Spec.describe s "Parun.Web.Route" $ do
           Route.MkReplay Route.MkWatching (Web.Replay.MkScenario (Text.pack "cards/lightning-bolt")) 3,
           Route.MkReplay Route.MkPlayingOn (Web.Replay.MkScenario (Text.pack "a&b=c")) 4,
           Route.MkReplay Route.MkWatching (Web.Replay.MkPlayed (Text.pack "1795364751000")) 12,
-          Route.MkReplay Route.MkPlayingOn (Web.Replay.MkPlayed (Text.pack "1795364751000")) 1
+          Route.MkReplay Route.MkPlayingOn (Web.Replay.MkPlayed (Text.pack "1795364751000")) 1,
+          Route.MkReplay Route.MkWatching (Web.Replay.MkPuzzle (Text.pack "by-a-thread")) 2,
+          Route.MkReplay Route.MkPlayingOn (Web.Replay.MkPuzzle (Text.pack "by-a-thread")) 0
         ]
 
   Spec.describe s "render" $ do
@@ -40,6 +42,9 @@ spec s = Spec.describe s "Parun.Web.Route" $ do
 
     Spec.it s "names a game played on from a position by branch" $ do
       Spec.assertEq s (Route.render (Route.MkReplay Route.MkPlayingOn (Web.Replay.MkPlayed (Text.pack "17")) 2)) (Text.pack "?game=17&at=2&branch")
+
+    Spec.it s "names a puzzle by its name" $ do
+      Spec.assertEq s (Route.render (Route.MkReplay Route.MkPlayingOn (Web.Replay.MkPuzzle (Text.pack "by-a-thread")) 0)) (Text.pack "?puzzle=by-a-thread&at=0&branch")
 
     Spec.it s "names the Cards screen by cards, and the card on it" $ do
       Spec.assertEq s (fmap (Route.render . Route.MkCards) [Nothing, Just (Text.pack "Shock")]) (fmap Text.pack ["?cards", "?cards=Shock"])

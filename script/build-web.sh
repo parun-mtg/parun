@@ -28,7 +28,7 @@ version=$(awk '$1 == "version:" { print $2 }' parun.cabal)
 commit=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
 sed -i "s|@VERSION@|$version|; s|@COMMIT@|$commit|" "$out/index.html"
 # The data directory the engine mounts, reproducibly packed in chunks, each
-# merged into /data as it arrives (engine.js): the decks and formats; the
+# merged into /data as it arrives (engine.js): the decks, formats and puzzles; the
 # cards as four bundles (Parun.Registry.bundlePaths) of equal count, in path
 # order; the rules data; and the scenarios with their titles, fetched only
 # for a replay; and the printed texts, fetched only for a card's sheet.
@@ -38,8 +38,8 @@ bundle_cards
 for k in 0 1 2 3; do
   pack "cards-$k" -C "$staging" "cards-$k.bundle"
 done
-minified decks formats legalities.json printings.json sticker-sheets printed-texts.json scenario-manifest.json scenarios
-pack decks -C "$staging/data" decks formats
+minified decks formats puzzles legalities.json printings.json sticker-sheets printed-texts.json scenario-manifest.json scenarios
+pack decks -C "$staging/data" --exclude=README.md decks formats puzzles
 pack rules -C "$staging/data" legalities.json printings.json sticker-sheets
 pack printed -C "$staging/data" printed-texts.json
 # Each scenario's description by its name (Parun.Scenario.Load.titlesPath),

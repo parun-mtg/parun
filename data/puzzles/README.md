@@ -19,6 +19,9 @@ the two extra keys. It does not judge the goal; `Parun.PuzzleSpec` does, and
 checks that neither passing nor casting and attacking with everything meets it
 against the default bot.
 
+The web client lists them on its Replays screen's Puzzles tab;
+`?puzzle=NAME&at=0&branch` plays one, and without `branch` shows its solution.
+
 ## Writing one
 
 - An original board, from real cards already in `data/cards/`: none synthetic,

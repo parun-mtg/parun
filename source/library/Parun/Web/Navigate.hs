@@ -11,6 +11,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
+import qualified Parun.Scenario.Puzzle as Puzzle
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.Bar as Bar
@@ -37,7 +38,8 @@ data Next
     MkToMatchup (Maybe Viewpoint.Viewpoint) (NonEmpty.NonEmpty Text.Text)
   | -- | The builder, on this deck if any, its Back leading here.
     MkToBuilder (Maybe Text.Text) Next
-  | MkToReplays
+  | -- | The replays screen, on this list if any, else the one it opens on.
+    MkToReplays (Maybe Replay.Shelf)
   | -- | This replay, at this position.
     MkToReplay Replay.Source Natural.Natural
   | -- | The lobby of a game played on from a replay's position, seated so
@@ -57,14 +59,21 @@ data Next
     MkToPaused
   deriving (Eq, Show)
 
+-- | The position a replay is played on from, `at` asked for: a puzzle's is
+-- always its start.
+playedFrom :: Replay.Source -> Natural.Natural -> Natural.Natural
+playedFrom source at = case source of
+  Replay.MkPuzzle _ -> 0
+  _ -> at
+
 -- | Whether a kept game is played on from this position of this replay.
 playsOn :: Replay.Source -> Natural.Natural -> Link.Origin -> Bool
 playsOn source at begun = case begun of
-  Link.MkReplayed game -> Link.replayed game == source && Link.position game == at
+  Link.MkReplayed game -> Link.replayed game == source && Link.position game == playedFrom source at
   Link.MkLobby _ -> False
 
 -- | Where a route leads: a replay played on, to its lobby, the host at the
--- first seat.
+-- first seat; a puzzle played, straight to its game (solving).
 nextOf :: Route.Route -> Next
 nextOf route = case route of
   Route.MkHome -> MkToHome
@@ -75,9 +84,21 @@ nextOf route = case route of
   Route.MkDecks deck -> MkToDecks deck
   Route.MkCards card -> MkToCards card
   Route.MkBuild deck -> MkToBuilder deck MkToHome
-  Route.MkReplays -> MkToReplays
+  Route.MkReplays -> MkToReplays Nothing
   Route.MkReplay Route.MkWatching source at -> MkToReplay source at
+  Route.MkReplay Route.MkPlayingOn (Replay.MkPuzzle name) _ -> solving name
   Route.MkReplay Route.MkPlayingOn source at -> MkToPlayOn (Link.playedOn source at (PlayerId.MkPlayerId 0))
+
+-- | A puzzle played from its start, its solver the host, every other seat
+-- the default bot's (Link.defaultFilling).
+solving :: Text.Text -> Next
+solving name = MkToPlayedOn (Link.playedOn (Replay.MkPuzzle name) 0 Puzzle.solver)
+
+-- | Where leaving a replay for its list leads.
+listOf :: Replay.Source -> Next
+listOf source = case source of
+  Replay.MkPuzzle _ -> MkToReplays (Just Replay.MkPuzzles)
+  _ -> MkToReplays Nothing
 
 -- | The route naming where a screen leads: a game's, the screen it is
 -- reloaded into (the lobby, else the home screen, which picks up a game
@@ -91,7 +112,7 @@ routeOf next = case next of
   MkToCards card -> Route.MkCards card
   MkToMatchup _ _ -> Route.MkPlay
   MkToBuilder deck _ -> Route.MkBuild deck
-  MkToReplays -> Route.MkReplays
+  MkToReplays _ -> Route.MkReplays
   MkToReplay source at -> Route.MkReplay Route.MkWatching source at
   MkToPlayOn game -> playingOnRoute game
   MkToPlayedOn game -> playingOnRoute game
@@ -125,7 +146,7 @@ afterHome outcome = case outcome of
   Home.MkGo (Home.MkEditDeck name) -> MkToBuilder (Just name) MkToHome
   Home.MkGo (Home.MkBrowseDecks deck) -> MkToDecks deck
   Home.MkGo Home.MkBrowseCards -> MkToCards Nothing
-  Home.MkGo Home.MkReplays -> MkToReplays
+  Home.MkGo Home.MkReplays -> MkToReplays Nothing
   Home.MkGo (Home.MkWatch source) -> MkToReplay source 0
   Home.MkGo (Home.MkPlayAgain decks) -> MkToMatchup Nothing decks
   _ -> MkToHome
@@ -137,7 +158,7 @@ sectionNext section = case section of
   Bar.MkPlay -> MkToLobby Nothing
   Bar.MkDecks -> MkToDecks Nothing
   Bar.MkCards -> MkToCards Nothing
-  Bar.MkReplays -> MkToReplays
+  Bar.MkReplays -> MkToReplays Nothing
 
 -- | Where leaving the builder for `next` leads: the Decks screen on the
 -- deck it saved, where it leads there at all.

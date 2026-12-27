@@ -44,6 +44,7 @@ import qualified Parun.Play.Key as Key
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
+import qualified Parun.Scenario.Puzzle as Puzzle
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
@@ -56,6 +57,7 @@ import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.Persona as Persona
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
+import qualified Parun.Types.Puzzle as Puzzle.Type
 import qualified Parun.Types.Scenario as Scenario.Type
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.Bar as Bar
@@ -78,6 +80,7 @@ import qualified Parun.Web.Lobby as Lobby
 import qualified Parun.Web.Name as Name
 import qualified Parun.Web.Navigate as Navigate
 import qualified Parun.Web.Onlookers as Onlookers
+import qualified Parun.Web.Puzzle as Web.Puzzle
 import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Rejoin as Rejoin
 import qualified Parun.Web.Replay as Web.Replay
@@ -136,6 +139,8 @@ data Loaded = MkLoaded
     -- | The manifest's themes (or why it does not decode), the description
     -- of each scenario it names, and every scenario's name, once listed.
     scenarioList :: Maybe (Either Text.Text (Map.Map Text.Text [Text.Text]), Map.Map Text.Text Text.Text, [Text.Text]),
+    -- | Every puzzle by name, or why one does not decode, once listed.
+    puzzleList :: Maybe (Either Text.Text [(Text.Text, Puzzle.Type.Puzzle)]),
     -- | The card search's index, once built, and whether the builder or the
     -- Cards screen has asked for it.
     cardIndex :: Maybe (Seq.Seq CardIndex.Entry),
@@ -183,7 +188,7 @@ start = do
   -- A summary that does not read, or a game past the cap, is forgotten.
   (games, gone) <- History.loaded <$> Browser.playedGames
   Foldable.traverse_ Browser.forgetPlayed gone
-  shell <- MkShell <$> Browser.mount <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing [] Map.empty [] Nothing Nothing Nothing False Nothing Map.empty Map.empty [] Nothing Nothing Map.empty Map.empty Map.empty Map.empty) <*> IORef.newIORef chosen <*> pure built <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named
+  shell <- MkShell <$> Browser.mount <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing [] Map.empty [] Nothing Nothing Nothing Nothing False Nothing Map.empty Map.empty [] Nothing Nothing Map.empty Map.empty Map.empty Map.empty) <*> IORef.newIORef chosen <*> pure built <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named
   Exception.catch (opening built >>= \next -> Browser.locate Browser.MkReplace (Route.render (Navigate.routeOf next)) >> follow shell next) $ \problem ->
     Browser.display (page shell) $ message ["The page stopped on an error:", Exception.displayException (problem :: Exception.SomeException)]
 
@@ -206,7 +211,7 @@ opening build' = do
   case (offered, route) of
     (Just code, Route.MkJoin stage) | not (Foldable.null code) -> pure (Navigate.MkToJoin stage (Text.pack code))
     (Just code, _) | not (Foldable.null code) -> pure (Navigate.MkToJoin Route.MkGathering (Text.pack code))
-    (_, Route.MkReplays) -> pure Navigate.MkToReplays
+    (_, Route.MkReplays) -> pure (Navigate.MkToReplays Nothing)
     (_, Route.MkReplay Route.MkWatching source at) -> pure (Navigate.MkToReplay source at)
     _
       | Text.null kept -> pure (Navigate.nextOf route)
@@ -229,7 +234,7 @@ follow shell next =
     Navigate.MkToMatchup level' decks -> lobby shell (Navigate.matchup level' decks) [] Nothing >>= follow shell
     Navigate.MkToAbandoned shown event -> lobby shell shown [] (Just event) >>= follow shell
     Navigate.MkToBuilder deck back -> builder shell deck back >>= follow shell
-    Navigate.MkToReplays -> replays shell >>= follow shell
+    Navigate.MkToReplays shelf -> replays shell shelf >>= follow shell
     Navigate.MkToReplay source at -> replay shell source at >>= follow shell
     Navigate.MkToPlayOn game -> playOnLobby shell game False >>= follow shell
     Navigate.MkToPlayedOn game -> playOnFrom shell game Map.empty (Table.new 0 Map.empty) Nothing >>= follow shell
@@ -1022,7 +1027,7 @@ play shell seats host names settings clock invited here watching resuming = do
                         back <- Foldable.foldlM (\l i -> reinvite (Lobby.MkPlayer i) connectionClosed l) (Lobby.rematch watched seats (far <> asked) handed came sitting' (Table.nextLink still, Table.spectators still)) lost
                         lobby shell back (reverse said) Nothing
                   MkTapped (Screen.MkEnding Ending.MkNewGame) _ -> closeAll guests >> pure Navigate.MkToHome
-                  MkTapped (Screen.MkEnding Ending.MkWatchReplay) _ -> closeAll guests >> pure (maybe Navigate.MkToReplays Navigate.replayOf kept)
+                  MkTapped (Screen.MkEnding Ending.MkWatchReplay) _ -> closeAll guests >> pure (maybe (Navigate.MkToReplays Nothing) Navigate.replayOf kept)
                   MkHeard heard' -> go (heard' : said)
                   _ -> go said
           go []
@@ -1409,7 +1414,7 @@ joinGame shell stage offer =
                         MkTapped (Screen.MkEnding Ending.MkRematch) _
                           | closed -> go (lost hostClosed back)
                           | otherwise -> go back
-                        MkTapped (Screen.MkEnding Ending.MkWatchReplay) _ -> Browser.linkClose n >> pure (maybe Navigate.MkToReplays Navigate.replayOf kept)
+                        MkTapped (Screen.MkEnding Ending.MkWatchReplay) _ -> Browser.linkClose n >> pure (maybe (Navigate.MkToReplays Nothing) Navigate.replayOf kept)
                         MkTapped (Screen.MkEnding Ending.MkNewGame) _ -> Browser.linkClose n >> pure Navigate.MkToHome
                         _ -> ended closed
                 -- A game stopped on a dropped connection left it closed.
@@ -1436,7 +1441,7 @@ leaveFor shell called chosen played board =
           Home.MkGo _ -> visit (Navigate.afterHome outcome)
           _ -> pure Hotseat.MkResume
       visit next = case next of
-        Navigate.MkToReplays -> located next >> replays shell >>= visit
+        Navigate.MkToReplays shelf -> located next >> replays shell shelf >>= visit
         Navigate.MkToReplay source at -> located next >> replay shell source at >>= visit
         Navigate.MkToMatchup level' decks -> located next >> lobby shell (Navigate.matchup level' decks) {Lobby.paused = True} [] Nothing >>= visit
         Navigate.MkToBuilder deck back -> located next >> builder shell deck back >>= visit
@@ -1445,9 +1450,25 @@ leaveFor shell called chosen played board =
         Navigate.MkToCards card -> located next >> cardsScreen shell card >>= visit
         Navigate.MkToLobby deck -> located next >> lobbyHolding shell deck >>= \shown -> lobby shell shown {Lobby.paused = True} [] Nothing >>= visit
         Navigate.MkToAbandoned _ _ -> IORef.writeIORef chosen next >> pure Hotseat.MkAbandon
+        -- A puzzle, with no lobby to ask in.
+        Navigate.MkToPlayedOn game -> do
+          abandon <- abandons shell
+          if abandon then IORef.writeIORef chosen next >> pure Hotseat.MkAbandon else visit (Navigate.listOf (Link.replayed game))
         Navigate.MkToPaused -> pure Hotseat.MkResume
         _ -> go paused
    in Browser.aside (page shell) (go paused)
+
+-- | Whether to give up the game in progress for a puzzle, asked.
+abandons :: (Stack.HasCallStack) => Shell -> IO Bool
+abandons shell = do
+  Browser.display (page shell) . fmap Screen.MkReplay $ Web.Replay.abandoning
+  let go = do
+        woke <- await shell
+        case woke of
+          MkTapped (Screen.MkReplay Web.Replay.MkBranch) _ -> pure True
+          MkTapped (Screen.MkReplay Web.Replay.MkBack) _ -> pure False
+          _ -> go
+  go
 
 -- | Where the menu of a game this page hosts leads: the home screen
 -- (leaveFor), or who is at the table (Parun.Web.Table), whose seats' holders
@@ -1473,29 +1494,35 @@ leaveHosting shell guests chosen played holders away board =
         Web.Question.MkHome -> seatingNow guests >>= \seating -> leaveFor shell (Seating.naming seating) chosen played board
         Web.Question.MkTable -> Browser.aside (page shell) go
 
--- | The replays screen, the scenarios fetched first, until a replay is
--- opened and left for a game or the home screen: the games finished here,
--- each to watch, play again, download or delete, deleting asked about first.
-replays :: (Stack.HasCallStack) => Shell -> IO Navigate.Next
-replays shell = do
-  need shell Loading.MkScenarios
+-- | The replays screen, opened on this list if any, until a replay is
+-- opened and left for a game or the home screen, or a puzzle played: the
+-- games finished here, each to watch, play again, download or delete,
+-- deleting asked about first; the scenarios, fetched once shown; and the
+-- puzzles.
+replays :: (Stack.HasCallStack) => Shell -> Maybe Web.Replay.Shelf -> IO Navigate.Next
+replays shell wanted = do
   let go shown = do
+        -- What the list shown is read from, which the others don't wait on.
+        Foldable.for_ (Web.Replay.needs (Web.Replay.shelf shown)) (need shell)
         now <- IORef.readIORef (loaded shell)
         listed <- case scenarioList now of
           Just known -> pure (Just known)
           Nothing
             | Just problem <- Loading.problemFor Loading.MkScenarios (loading now) -> pure (Just (Left problem, Map.empty, []))
-            | Loading.ready Loading.MkScenarios (loading now) -> do
+            -- Tens of thousands of names, so listed only to be shown.
+            | Web.Replay.shelf shown == Web.Replay.MkScenarios,
+              Loading.ready Loading.MkScenarios (loading now) -> do
                 known <- Replay.listing
                 IORef.modifyIORef' (loaded shell) $ \l -> l {scenarioList = Just known}
                 pure (Just known)
             | otherwise -> pure Nothing
+        puzzles <- puzzlesRead shell
         let watching = watchingFrom shown
             watchingFrom back source = do
               located (Navigate.MkToReplay source 0)
               next <- replay shell source 0
               case next of
-                Navigate.MkToReplays -> located next >> go back
+                Navigate.MkToReplays _ -> located next >> go back
                 _ -> pure next
             imported file = do
               result <- importFile shell file
@@ -1505,14 +1532,17 @@ replays shell = do
         case listed of
           Just (Left problem, _, []) | Web.Replay.shelf shown == Web.Replay.MkScenarios -> notice shell [problem]
           Just (Left problem, _, _) | Web.Replay.shelf shown == Web.Replay.MkScenarios -> notice shell [Text.pack "The scenario manifest does not decode:", problem]
+          _ | Just (Left problem) <- puzzles, Web.Replay.shelf shown == Web.Replay.MkPuzzles -> notice shell [problem]
           _ -> do
-            Browser.display (page shell) . framed Bar.MkReplays . fmap Screen.MkReplay $ Web.Replay.picker shown (fmap (\(themes, described, names) -> (Either.fromRight Map.empty themes, described, names)) listed)
+            Browser.display (page shell) . framed Bar.MkReplays . fmap Screen.MkReplay $ Web.Replay.picker shown (fmap (\(themes, described, names) -> (Either.fromRight Map.empty themes, described, names)) listed) (fmap (Either.fromRight []) puzzles)
             woke <- await shell
             case woke of
               MkTapped (Screen.MkNav section) _
                 | section /= Bar.MkReplays -> pure (Navigate.sectionNext section)
               MkTapped (Screen.MkReplay (Web.Replay.MkOpen name)) _ -> watching (Web.Replay.MkScenario name)
               MkTapped (Screen.MkReplay (Web.Replay.MkWatch k)) _ -> watching (Web.Replay.MkPlayed k)
+              MkTapped (Screen.MkReplay (Web.Replay.MkSolve name)) _ -> pure (Navigate.solving name)
+              MkTapped (Screen.MkReplay (Web.Replay.MkSolution name)) _ -> watching (Web.Replay.MkPuzzle name)
               MkTapped (Screen.MkReplay Web.Replay.MkImport) _ -> imported (Web.Replay.pasted shown)
               MkTapped (Screen.MkReplay Web.Replay.MkImportFile) file -> imported file
               MkTapped (Screen.MkReplay (Web.Replay.MkPlayAgain k)) _
@@ -1526,16 +1556,31 @@ replays shell = do
                 go (Web.Replay.forgot shown)
               MkTapped (Screen.MkReplay event) value -> go (Web.Replay.listed event value shown)
               _ -> go shown
-  go . Web.Replay.listing =<< IORef.readIORef (finished shell)
+  go . (\shown -> maybe shown (\shelf -> shown {Web.Replay.shelf = shelf}) wanted) . Web.Replay.listing =<< IORef.readIORef (finished shell)
+
+-- | Every puzzle, read once the decks have arrived with them, or why not;
+-- Nothing until then.
+puzzlesRead :: Shell -> IO (Maybe (Either Text.Text [(Text.Text, Puzzle.Type.Puzzle)]))
+puzzlesRead shell = do
+  now <- IORef.readIORef (loaded shell)
+  case puzzleList now of
+    Just known -> pure (Just known)
+    Nothing
+      | Just problem <- Loading.problemFor Loading.MkDecks (loading now) -> pure (Just (Left problem))
+      | Loading.ready Loading.MkDecks (loading now) -> do
+          known <- Replay.puzzles
+          IORef.modifyIORef' (loaded shell) (\l -> l {puzzleList = Just known})
+          pure (Just known)
+      | otherwise -> pure Nothing
 
 -- | The replay, once it and the cards have loaded, from this position until
 -- the page leaves it.
 replay :: (Stack.HasCallStack) => Shell -> Web.Replay.Source -> Natural.Type.Natural -> IO Navigate.Next
-replay shell source at = opened shell source $ \reg title seen scenario -> do
+replay shell source at = opened shell source $ \reg title seen puzzle scenario -> do
   let moved = Browser.locate Browser.MkReplace . Route.render . Navigate.routeOf . Navigate.MkToReplay source
-  exit <- Replay.viewer (page shell) moved reg title seen scenario at
+  exit <- Replay.viewer (page shell) moved reg title seen (Maybe.isJust puzzle) scenario at
   pure $ case exit of
-    Replay.MkToList -> Navigate.MkToReplays
+    Replay.MkToList -> Navigate.listOf source
     Replay.MkPlayOn from seat -> Navigate.MkToPlayOn (Link.playedOn source from seat)
 
 -- | The lobby of a game played on from a replay's position (Lobby.PlayOn),
@@ -1545,7 +1590,7 @@ replay shell source at = opened shell source $ \reg title seen scenario -> do
 -- (Lobby.abandons), so each seat invited is the default bot's; where it
 -- leads.
 playOnLobby :: (Stack.HasCallStack) => Shell -> Link.PlayedOn -> Bool -> IO Navigate.Next
-playOnLobby shell game paused = opened shell (Link.replayed game) $ \_ _ played scenario -> do
+playOnLobby shell game paused = opened shell (Link.replayed game) $ \_ _ played _ scenario -> do
   let shown = (Lobby.playingOnFrom (if paused then Link.uninvited game else game) (Web.Scenario.placesOf played scenario)) {Lobby.paused = paused}
   Foldable.for_ (Map.toList (Lobby.invites shown)) (\(i, invite) -> Browser.linkHost (Lobby.linkNumber invite) (Lobby.inviteStage shown (Lobby.MkPlayer i)))
   lobby shell shown [] Nothing
@@ -1562,12 +1607,14 @@ playOnLobby shell game paused = opened shell (Link.replayed game) $ \_ _ played 
 -- it is over (Link.saved), for a reload to pick up, every guest then asked to rejoin; it keeps how each
 -- seat is filled, so it keeps no lobby bots.
 playOnFrom :: (Stack.HasCallStack) => Shell -> Link.PlayedOn -> Map.Map PlayerId.PlayerId Int -> Table.Table -> Maybe Link.Saved -> IO Navigate.Next
-playOnFrom shell game invited watching resuming = opened shell (Link.replayed game) $ \reg _ played scenario -> do
+playOnFrom shell game invited watching resuming = opened shell (Link.replayed game) $ \reg _ played puzzle described -> do
   chosen <- IORef.newIORef Navigate.MkToHome
   key <- maybe Key.fresh (pure . Link.seed) resuming
   Monad.when (Maybe.isNothing resuming) . Browser.keepGame $ Link.saved (build shell) (Link.MkSaved key (Link.MkReplayed game) Map.empty [] Nothing)
   parsed <- foldMap LazyMap.elems . cards <$> IORef.readIORef (loaded shell)
   let host = Link.host game
+      -- A puzzle's board, without its solution.
+      scenario = maybe described Puzzle.played puzzle
       seats = filter ((/= Link.hostSeat host) . Just) (zipWith const (fmap PlayerId.MkPlayerId [0 ..]) (Scenario.seatsOf scenario))
       filled = fmap (\pid -> (pid, Link.fillingAt game pid)) seats
       locals =
@@ -1605,26 +1652,27 @@ playOnFrom shell game invited watching resuming = opened shell (Link.replayed ga
       watching
       (Maybe.isJust resuming)
       (Link.hostSees host)
-  ended <- hearingSpectators shell guests $ Hotseat.game (page shell) reg parsed (tableOf shell) (level shell) bots (Hotseat.MkBranched scenario (Link.position game)) (Link.minutes game) host goldfish (elsewhere guests) locals key (foldMap Link.steps resuming) (resuming >>= Link.running) (\step clocks -> Browser.keepStep (Link.savedStep (step, clocks))) Browser.retractReply (Browser.keepRunning . Link.savedRunning) (decides guests) (tellAll guests) (leaveHosting shell guests chosen (foldMap (fmap History.deck . History.seats) played) (Table.holders (Natural.length (Scenario.seatsOf scenario)) locals))
+  ended <- hearingSpectators shell guests $ Hotseat.game (page shell) reg parsed (tableOf shell) (level shell) bots (Hotseat.MkBranched scenario (Link.position game) puzzle) (Link.minutes game) host goldfish (elsewhere guests) locals key (foldMap Link.steps resuming) (resuming >>= Link.running) (\step clocks -> Browser.keepStep (Link.savedStep (step, clocks))) Browser.retractReply (Browser.keepRunning . Link.savedRunning) (decides guests) (tellAll guests) (leaveHosting shell guests chosen (foldMap (fmap History.deck . History.seats) played) (Table.holders (Natural.length (Scenario.seatsOf scenario)) locals))
   Browser.forgetGame
   final <- seatingNow guests
   sees <- levelNow guests
   let -- Seated again as its seats are held now.
       again = (Link.withGuests (Seating.newcomers seated final) (Link.withBots (Set.difference (Map.keysSet seated) (Map.keysSet (Seating.remote final))) game)) {Link.seatNames = Seating.names final, Link.host = maybe host Link.MkWatching (Monad.mplus (Link.hostSees host) sees)}
-      over said' = do
+      over verdict said' = do
         let said = foldMap (Maybe.maybeToList . History.drift (build shell)) played <> said'
             go = do
-              Browser.display (page shell) . fmap Screen.MkReplay $ Web.Replay.ended said
+              Browser.display (page shell) . fmap Screen.MkReplay $ if Maybe.isJust puzzle then Web.Replay.puzzled verdict said else Web.Replay.ended said
               woke <- await shell
               case woke of
                 MkTapped (Screen.MkReplay Web.Replay.MkResumeReplay) _ -> closeAll guests >> pure (Navigate.MkToReplay (Link.replayed game) (Link.position game))
-                MkTapped (Screen.MkReplay Web.Replay.MkBranch) _ -> closeAll guests >> pure (Navigate.MkToPlayOn again)
+                MkTapped (Screen.MkReplay Web.Replay.MkBranch) _ -> closeAll guests >> pure (if Maybe.isJust puzzle then Navigate.MkToPlayedOn again else Navigate.MkToPlayOn again)
+                MkTapped (Screen.MkReplay Web.Replay.MkBack) _ -> closeAll guests >> pure (Navigate.listOf (Link.replayed game))
                 _ -> go
         go
   case ended of
     Right Ending.MkAbandoned -> stoppedFor guests [Text.pack "The host gave the game up."] >> IORef.readIORef chosen
-    Right (Ending.MkFinished ending) -> over (Ending.said ending)
-    Left problems -> stoppedFor guests problems >> over problems
+    Right (Ending.MkFinished ending) -> over (Ending.verdict ending) (Ending.said ending)
+    Left problems -> stoppedFor guests problems >> over Ending.MkStopped problems
 
 -- | The registry and the replay, its title, the game finished here it is,
 -- if it is one, and its scenario, handed on once loaded, a message shown
@@ -1633,14 +1681,16 @@ playOnFrom shell game invited watching resuming = opened shell (Link.replayed ga
 -- game finished here is titled by its format and players (History.title),
 -- waits on no scenarios, and is described by a note where another build
 -- played it (History.drift); how it ended waits for the replay's end
--- (Replay.viewer); one imported keeps its file's description.
-opened :: (Stack.HasCallStack) => Shell -> Web.Replay.Source -> (Registry.Registry Identity.Identity -> Text.Text -> Maybe History.Game -> Scenario.Type.Scenario -> IO Navigate.Next) -> IO Navigate.Next
+-- (Replay.viewer); one imported keeps its file's description. A puzzle is
+-- handed on too, its solution as written the scenario, described by its goal.
+opened :: (Stack.HasCallStack) => Shell -> Web.Replay.Source -> (Registry.Registry Identity.Identity -> Text.Text -> Maybe History.Game -> Maybe Puzzle.Type.Puzzle -> Scenario.Type.Scenario -> IO Navigate.Next) -> IO Navigate.Next
 opened shell source continue = do
   Browser.display (page shell) (message ["Loading the cards\x2026"])
   let needs =
-        [Loading.MkCards, Loading.MkRules] <> do
-          Web.Replay.MkScenario _ <- [source]
-          pure Loading.MkScenarios
+        [Loading.MkCards, Loading.MkRules] <> case source of
+          Web.Replay.MkScenario _ -> Web.Replay.needs Web.Replay.MkScenarios
+          Web.Replay.MkPlayed _ -> Web.Replay.needs Web.Replay.MkYourGames
+          Web.Replay.MkPuzzle _ -> Web.Replay.needs Web.Replay.MkPuzzles
   built <- untilBuilt shell (loadingScreen shell) needs $ do
     now <- IORef.readIORef (loaded shell)
     pure (if Foldable.all (\x -> Loading.ready x (loading now)) needs then registry now else Nothing)
@@ -1649,7 +1699,15 @@ opened shell source continue = do
     Right reg -> case source of
       Web.Replay.MkScenario name -> do
         decoded <- Replay.decode name
-        either (\problem -> notice shell [Text.pack ("The scenario " <> Text.unpack name <> " does not decode:"), Text.pack problem]) (\scenario -> let (title, rules) = Web.Replay.titled name (Scenario.Type.description scenario) in continue reg title Nothing scenario {Scenario.Type.description = rules}) decoded
+        either (\problem -> notice shell [Text.pack ("The scenario " <> Text.unpack name <> " does not decode:"), Text.pack problem]) (\scenario -> let (title, rules) = Web.Replay.titled name (Scenario.Type.description scenario) in continue reg title Nothing Nothing scenario {Scenario.Type.description = rules}) decoded
+      Web.Replay.MkPuzzle name -> do
+        listed <- puzzlesRead shell
+        case fmap (lookup name) <$> listed of
+          Just (Left problem) -> notice shell [problem]
+          Just (Right (Just puzzle)) ->
+            let scenario = Puzzle.Type.scenario puzzle
+             in continue reg (Scenario.Type.description scenario) Nothing (Just puzzle) scenario {Scenario.Type.description = Web.Puzzle.goal puzzle}
+          _ -> notice shell [Text.pack "There is no puzzle called " <> name <> Text.pack "."]
       Web.Replay.MkPlayed k -> do
         game <- Foldable.find ((== k) . History.key) <$> IORef.readIORef (finished shell)
         file <- Browser.playedScenario k
@@ -1657,8 +1715,8 @@ opened shell source continue = do
           (Nothing, _) -> notice shell [Text.pack "That game is no longer kept here."]
           (_, Left problem) -> notice shell [Text.pack "The game kept does not decode:", problem]
           (Just g, Right scenario)
-            | History.imported g -> continue reg (History.title g) (Just g) scenario
-            | otherwise -> continue reg (History.title g) (Just g) scenario {Scenario.Type.description = Maybe.fromMaybe Text.empty (History.drift (build shell) g)}
+            | History.imported g -> continue reg (History.title g) (Just g) Nothing scenario
+            | otherwise -> continue reg (History.title g) (Just g) Nothing scenario {Scenario.Type.description = Maybe.fromMaybe Text.empty (History.drift (build shell) g)}
 
 -- | Why a game could not be played, until the player goes home.
 notice :: (Stack.HasCallStack) => Shell -> [Text.Text] -> IO Navigate.Next
