@@ -1952,7 +1952,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "the log, accepted and stopped" (fmap (changed False) [Nothing, Just (ShortcutPoint.MkShortcutPoint 1 3)]) (fmap (Just . Text.pack) ["Player 1 had everyone pass.", "Player 1 set out to have everyone pass. Player 2 stopped it."])
 
   Spec.it s "CR 733.2a a shortcut's steps say what a choice by number picked, and how a cost was paid" $ do
-    ordered <- ShortcutSpec.gond s registry S.bothPlayers >>= ShortcutSpec.warden s registry
+    ordered <- ShortcutSpec.gond s registry S.bothPlayers >>= ShortcutSpec.ordering s registry "Soul Warden"
     modal <- ShortcutSpec.kiki s registry "Deceiver Exarch"
     paying <- ShortcutSpec.soultrader s registry True
     bears <- S.printingOf s registry "Grizzly Bears"
