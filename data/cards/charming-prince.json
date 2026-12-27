@@ -33,11 +33,6 @@
                             "type": "InSlot",
                             "value": "exiled"
                           },
-                          "riders": {
-                            "under": {
-                              "type": "Owner"
-                            }
-                          },
                           "zone": "Battlefield"
                         }
                       }

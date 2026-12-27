@@ -52,12 +52,14 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AffectedUnless as AffectedUnless
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
+import qualified Parun.Types.BearersTrigger as BearersTrigger
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card
@@ -75,6 +77,8 @@ import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyOriginal as CopyOriginal
+import qualified Parun.Types.Cost as Cost.Type
+import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Counterability as Counterability
@@ -90,8 +94,10 @@ import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntriesTrigger as EntriesTrigger
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
+import qualified Parun.Types.EntryTriggering as EntryTriggering
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
@@ -109,6 +115,8 @@ import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeTally as LifeTally
+import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
@@ -122,9 +130,11 @@ import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PickedAct as PickedAct
+import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
@@ -145,6 +155,7 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
+import qualified Parun.Types.TriggeringMove as TriggeringMove
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.WithCounters as WithCounters
@@ -2422,6 +2433,80 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       [counted (Quantity.Count (Count.members Zone.Battlefield Count.anyone Filter.IsSource) {Count.Type.aggregation = Aggregation.Total (Quantity.Measure Measure.Power)})]
     -- Even where the source was "it" before.
     Spec.assertEqWith s "its power" (Foldable.length (Ability.parse Scope.empty {Scope.permanent = True, Scope.antecedent = [Target.selfSlot]} (Text.pack "creatures you control enter with x additional +1/+1 counters on them, where x is its power."))) 0
+
+  Spec.it s "reads how often abilities trigger" $ do
+    Foldable.for_
+      [ "If a creature entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.",
+        "If a legendary permanent or an artifact entering or leaving the battlefield causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.",
+        "If a creature you control dealing combat damage to a player causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.",
+        "If you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.",
+        "If you gaining life causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.",
+        "If a triggered ability of another Wizard you control triggers, that ability triggers an additional time.",
+        "If a triggered ability of a Shaman or another Wizard you control triggers, that ability triggers an additional time.",
+        "If a triggered ability of another Shrine you control triggers while you control six or more Shrines, that ability triggers an additional time.",
+        "As long as it's your turn, if a triggered ability of a creature you control triggers, that ability triggers an additional time.",
+        "Creatures entering or dying don't cause abilities to trigger.",
+        "Permanents entering don't cause abilities of permanents your opponents control to trigger."
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
+    let ruled text = do
+          a <- Ability.parse Scope.empty {Scope.permanent = True} (Text.toLower (Text.pack text))
+          fmap (\r -> (PlayerStaticAbility.scope r, PlayerStaticAbility.effect r)) (Maybe.fromMaybe [] (Ability.ruled a))
+        yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+        placed = Filter.IsInZone Zone.Battlefield
+        caused relation bearers triggering move = (PlayerScope.Related relation, PlayerEffect.EntriesTrigger EntriesTrigger.MkEntriesTrigger {EntriesTrigger.entrants = Filter.HasCardType CardType.Creature, EntriesTrigger.bearers = bearers, EntriesTrigger.move = move, EntriesTrigger.triggering = triggering})
+    -- Two rules of one sentence, for everyone.
+    Spec.assertEqWith s "none" (ruled "Creatures entering or dying don't cause abilities to trigger.") (fmap (caused PlayerRelation.AnyPlayer (Filter.And []) EntryTriggering.NoTrigger) [TriggeringMove.Entering, TriggeringMove.Dying])
+    -- CR 109.5: "you" in a rule for each opponent is that opponent.
+    Spec.assertEqWith s "theirs" (ruled "Creatures entering don't cause abilities of permanents your opponents control to trigger.") [caused PlayerRelation.Opponent (Filter.And [placed, yours]) EntryTriggering.NoTrigger TriggeringMove.Entering]
+    -- CR 603.2d.
+    Spec.assertEqWith s "again" (ruled "If a creature dying causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.") [caused PlayerRelation.You (Filter.And [placed, yours]) EntryTriggering.AnAdditionalTime TriggeringMove.Dying]
+    -- Whose they are is whom the rule is for.
+    Spec.assertEqWith s "of a kind" (ruled "If a triggered ability of a Shaman you control triggers, that ability triggers an additional time.") [(PlayerScope.Related PlayerRelation.You, PlayerEffect.BearersTrigger BearersTrigger.MkBearersTrigger {BearersTrigger.bearers = Filter.And [placed, Filter.HasSubtype Subtype.Shaman], BearersTrigger.abilities = Nothing, BearersTrigger.triggering = EntryTriggering.AnAdditionalTime})]
+    Spec.assertEqWith s "of anyone's" (Foldable.length (ruled "If a triggered ability of a creature triggers, that ability triggers an additional time.")) 0
+
+  Spec.it s "reads about commanders" $ do
+    Foldable.for_
+      [ "Commander creatures you own have \"{2}, Sacrifice an artifact: Draw a card.\"",
+        "Commander creatures you own get +3/+3 and have flying.",
+        "Commanders you control have indestructible.",
+        "Destroy all noncommander creatures.",
+        "{T}: Add one mana of any color in your commander's color identity.",
+        "{3}, {T}, Pay life equal to the number of colors in your commanders' color identity: Draw a card.",
+        "When ~ enters, put a +1/+1 counter on it for each time you've cast your commander from the command zone this game.",
+        "When ~ enters, put your commander into your hand from the command zone.",
+        "Whenever your commander enters, you become the monarch.",
+        "Whenever you attack with your commander, draw a card.",
+        "When you cast your commander, return ~ from your graveyard to the battlefield.",
+        "Whenever ~ attacks a player, if no opponent has more life than that player, draw a card.",
+        "Flashback {8}. ~ costs {X} less to cast this way, where X is the greatest mana value of a commander you own on the battlefield or in the command zone."
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
+    let heard text = Ability.parse Scope.empty {Scope.permanent = True} (Text.toLower (Text.pack text))
+        owned = Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)
+        affected text = do
+          Ability.Static x <- heard text
+          fmap StaticAbility.affected (Static.changes x)
+    -- CR 108.3: owning isn't controlling.
+    Spec.assertEqWith s "owned" (affected "Commander creatures you own have flying.") [Affected.Matching (Filter.And [Filter.IsCommander, Filter.HasCardType CardType.Creature, owned])]
+    -- CR 903.3d: the zones a commander is asked for in.
+    Spec.assertEqWith
+      s
+      "zones"
+      (do Ability.Costing r <- heard "~ costs {X} less to cast, where X is the greatest mana value of a commander you own on the battlefield or in the command zone."; Quantity.Count c <- [CostReduction.perEach r]; [Count.Type.filter c])
+      [Filter.And [Filter.IsCommander, owned, Filter.Or [Filter.IsInZone Zone.Battlefield, Filter.IsInZone Zone.Command]]]
+    -- CR 702.34a: only the flashback cost is less.
+    Spec.assertEqWith
+      s
+      "this way"
+      (do Ability.Joined [_, Ability.Costing r] <- heard "Flashback {8}. ~ costs {X} less to cast this way, where X is your life total."; Maybe.maybeToList (CostReduction.condition r))
+      [Condition.Compares (Compares.MkCompares (Quantity.CastUsing (KeywordDesignator.OfKeyword (Keyword.Flashback (Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 8]), Cost.Type.components = []})))) Comparison.AtLeast (Quantity.Literal 1))]
+    -- An opponent with as much life is no bar.
+    Spec.assertEqWith
+      s
+      "no more life"
+      (do Ability.Triggered t <- heard "Whenever ~ attacks a player, if no opponent has more life than that player, draw a card."; Condition.Compares c <- Maybe.maybeToList (TriggeredAbility.intervening t); [Compares.comparison c])
+      [Comparison.AtLeast]
 
   Spec.it s "reads what a player did this turn" $ do
     Foldable.for_

@@ -26,6 +26,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.DurationEvent as DurationEvent
+import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EventExpiry as EventExpiry
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Expiry as Expiry
@@ -49,6 +50,7 @@ import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.ReplacedEvent as ReplacedEvent
 import qualified Parun.Types.RuleChange as RuleChange
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.StackedAbility as StackedAbility
@@ -146,7 +148,7 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
 
   -- The view's reader is seat 0, and turn 3 is seat 1's.
   Spec.describe s "affected" $ do
-    let entry source layers = AffectedBy.MkAffectedBy source (Just (CardName.MkCardName (Text.pack "Giant Growth"))) (Set.fromList layers) Set.empty
+    let entry source layers = AffectedBy.MkAffectedBy source (Just (CardName.MkCardName (Text.pack "Giant Growth"))) (Set.fromList layers) Set.empty Set.empty
         seated = view {PlayerView.seats = fmap (\pid -> SeatViewSpec.testSeat {SeatView.player = pid}) [you, them, PlayerId.MkPlayerId 2]}
         lines' entries = Web.Card.affected (Naming.MkNaming Map.empty) seated ObjectViewSpec.hidden {ObjectView.object = permanent, ObjectView.affectedBy = Seq.fromList entries}
         lasts expiry said = Spec.assertEqWith s (show expiry) (lines' [entry (Just spell) [Layer.Copy] (Just expiry)]) [Text.pack ("Affected by Giant Growth: copy (" <> said <> ")")]
@@ -209,11 +211,26 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
       says [aimed (AimedPlayers.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer)) [AttackTargetKind.OfPlaneswalker, AttackTargetKind.OfBattle] (Just Filter.IsSource)] "can't attack certain planeswalkers or certain battles"
       says [RuleChange.MustAttack Nothing] "must attack"
       says [RuleChange.MustBeBlocked Nothing, RuleChange.MustBlock Nothing] "must block, must be blocked"
+      says [RuleChange.Replaced ReplacedEvent.Damage] "damage to it is replaced or prevented"
+      says [RuleChange.Replaced ReplacedEvent.Destruction] "its destruction is replaced"
+      says [RuleChange.Replaced ReplacedEvent.TappedForMana] "the mana it makes is replaced"
+      says [RuleChange.Replaced (ReplacedEvent.ZoneChange Nothing)] "its change of zone is replaced"
+      says [RuleChange.Replaced (ReplacedEvent.ZoneChange (Just Zone.Graveyard))] "its move to a graveyard is replaced"
+      says [RuleChange.Replaced (ReplacedEvent.ZoneChange (Just Zone.Exile))] "its move to exile is replaced"
       Spec.assertEqWith s "after a layer" (lines' [(ruled [RuleChange.MustAttack Nothing]) {AffectedBy.layers = Set.singleton Layer.Control}]) [Text.pack "Affected by Giant Growth: control, must attack"]
       Spec.assertEqWith s "joined" (lines' [ruled [RuleChange.MustAttack Nothing], ruled [RuleChange.MustBlock Nothing]]) [Text.pack "Affected by Giant Growth: must attack, must block"]
+    Spec.it s "CR 603.7 says a delayed trigger on a line of its own, and the step it waits for" $ do
+      let waiting = (entry (Just spell) [] Nothing) {AffectedBy.triggers = Set.singleton Nothing}
+          at seats = waiting {AffectedBy.triggers = Set.singleton (Just (StepOfSeats.MkStepOfSeats (Phase.Ending EndingStep.EndStep) (Set.fromList seats) Nothing))}
+      Spec.assertEqWith s "any player's" (lines' [at [you, them, PlayerId.MkPlayerId 2]]) [Text.pack "Delayed trigger from Giant Growth (at the next end step)"]
+      Spec.assertEqWith s "the reader's" (lines' [at [you]]) [Text.pack "Delayed trigger from Giant Growth (at your next end step)"]
+      Spec.assertEqWith s "another's" (lines' [at [them]]) [Text.pack "Delayed trigger from Giant Growth (at Player 2's next end step)"]
+      Spec.assertEqWith s "no step" (lines' [waiting]) [Text.pack "Delayed trigger from Giant Growth"]
+      Spec.assertEqWith s "beside a layer" (lines' [waiting {AffectedBy.layers = Set.singleton Layer.Control}]) [Text.pack "Affected by Giant Growth: control", Text.pack "Delayed trigger from Giant Growth"]
+      Spec.assertEqWith s "joined" (lines' [waiting, at [you]]) [Text.pack "Delayed trigger from Giant Growth", Text.pack "Delayed trigger from Giant Growth (at your next end step)"]
     Spec.it s "joins one source's effects that last alike, and never two hidden sources'" $ do
       let perpetual = Expiry.Perpetual . EventGroup.MkEventGroup
-          hidden layers = AffectedBy.MkAffectedBy Nothing Nothing (Set.fromList layers) Set.empty Nothing
+          hidden layers = AffectedBy.MkAffectedBy Nothing Nothing (Set.fromList layers) Set.empty Set.empty Nothing
       Spec.assertEqWith s "one ability twice" (lines' [entry (Just spell) [Layer.ModifyPT] (Just (perpetual 7)), entry (Just spell) [Layer.Color] (Just (perpetual 9))]) [Text.pack "Affected by Giant Growth: color, power and toughness (perpetually)"]
       Spec.assertEqWith s "two cards of a name" (lines' [entry (Just spell) [Layer.Color] Nothing, entry (Just cast) [Layer.Color] Nothing]) (replicate 2 (Text.pack "Affected by Giant Growth: color"))
       Spec.assertEqWith s "two hidden cards" (lines' [hidden [Layer.Color], hidden [Layer.Color]]) (replicate 2 (Text.pack "Affected by a hidden card: color"))

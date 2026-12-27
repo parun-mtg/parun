@@ -44,6 +44,7 @@ import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.MovedBetween as MovedBetween
+import qualified Parun.Types.PlayerRecord as PlayerRecord
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Plus as Plus
@@ -232,6 +233,8 @@ counting number =
           counters (plural " counter on " " counters on "),
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) manaFrom,
           kicked (plural "time " "times "),
+          -- CR 903.8.
+          Grammar.choice (fmap (\whose -> Grammar.exactly (plural "time" "times" <> " you've cast " <> whose <> " commander from the command zone this game") (Quantity.Recorded PlayerRecord.CommanderCasts Reference.you)) ["your", "a"]),
           counted (shown number),
           Grammar.exactly (plural "creature" "creatures" <> " in your party") (Quantity.PartySize Reference.you)
         ]
@@ -427,6 +430,7 @@ term =
           aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the greatest " (Grammar.after measure " among ")) many),
           aggregated Aggregation.Total (\a -> case a of Aggregation.Total q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the total " (Grammar.after measure " of ")) many),
           foremost,
+          Grammar.exactly "the greatest mana value of a commander you own on the battlefield or in the command zone" commanded,
           Grammar.exactly "your life total" (Quantity.LifeTotal Reference.you),
           -- CR 702.140d.
           Grammar.exactly ("the number of times " <> Reference.self <> " has mutated") (Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Mutated WhichTurn.ThisGame)),
@@ -434,6 +438,16 @@ term =
           Grammar.before "your devotion to " devoted,
           Chance.result
         ]
+
+-- | Of your commanders, wherever they can be seen (CR 903.3).
+commanded :: Quantity.Quantity
+commanded =
+  Quantity.Count
+    Count.MkCount
+      { Count.scope = Scope.Type.Anywhere,
+        Count.filter = Noun.conjunction (Noun.conjuncts Noun.commander <> [Filter.Or [Filter.IsInZone Zone.Battlefield, Filter.IsInZone Zone.Command]]),
+        Count.aggregation = Aggregation.Greatest (Quantity.Measure Measure.ManaValue)
+      }
 
 -- | "That card's mana value", of the card others were turned over to find.
 discovered :: Grammar Quantity.Quantity
