@@ -173,7 +173,9 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
 
   Foldable.for_ Spec.parts $ \(part, within) -> Spec.describe s part $ do
     let -- Each case reads this, so it is read once.
-        whole = fmap (\card -> (card, fmap (\face -> (Reflexive.inlinedFace face, Oracle.readings face)) (Foldable.toList (Card.faces card)))) (filter (within . slug) cards)
+        whole = fmap (\card -> (card, fmap (\face -> (Reflexive.inlinedFace face, forced (Oracle.readings face))) (Foldable.toList (Card.faces card)))) (filter (within . slug) cards)
+        -- Every reading found at once: one left unlooked for keeps all the parser tried.
+        forced passages = Foldable.foldr (\(_, found) rest -> seq (Foldable.length found) rest) passages passages
         faces = do
           (card, each) <- whole
           (face, passages) <- each
