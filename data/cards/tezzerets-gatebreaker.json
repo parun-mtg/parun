@@ -52,8 +52,8 @@
                             ]
                           },
                           "blockers": {
-                            "type": "HasCardType",
-                            "value": "Creature"
+                            "type": "And",
+                            "value": []
                           },
                           "duration": {
                             "type": "UntilEndOfTurn"

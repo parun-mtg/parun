@@ -39,6 +39,37 @@ type Effect = Effect.Effect Card.Card Ability
 
 type Grammar = Grammar.Grammar Scope.Scope
 
+-- | "Until end of turn, you don't lose this mana as steps and phases end" (CR
+-- 500.5), after what adds it.
+lasting :: Grammar [Effect] -> Grammar [Effect]
+lasting g =
+  let marks e = case e of
+        Effect.AddMana a -> [ManaAddition.retention a]
+        _ -> []
+      marked r e = case e of
+        Effect.AddMana a -> Effect.AddMana a {ManaAddition.retention = r}
+        _ -> e
+      kept =
+        Grammar.choice
+          [ Grammar.exactly ". until end of turn, you don't lose this mana as steps and phases end" ManaRetention.UntilEndOfTurn,
+            Grammar.exactly ". until end of combat, you don't lose this mana as steps end" ManaRetention.UntilEndOfCombat
+          ]
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
+            now@(es, after, rest) <- Grammar.parse g s t
+            pure now <> do
+              Monad.guard (not (Foldable.null (Foldable.concatMap marks es)))
+              (r, final, end) <- Grammar.parse kept after rest
+              pure (fmap (marked r) es, final, end),
+          Grammar.render = \s es -> case ListUtils.nubOrd (Foldable.concatMap marks es) of
+            [r] | r /= ManaRetention.Ordinary -> do
+              (t1, s1) <- Grammar.render g s (fmap (marked ManaRetention.Ordinary) es)
+              (t2, s2) <- Grammar.render kept s1 r
+              pure (t1 <> t2, s2)
+            _ -> Grammar.render g s es
+        }
+
 -- | Instructions, and what the mana they add may be spent on: "Add {R}. Spend
 -- this mana only to cast creature spells" (CR 106.6).
 earmarking :: Grammar [Effect] -> Grammar [Effect]

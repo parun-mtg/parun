@@ -14,6 +14,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Int as Int
+import qualified Parun.Oracle.Syntax.Attaching as Attaching
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Chance as Chance
 import qualified Parun.Oracle.Syntax.Changing as Changing
@@ -117,6 +118,10 @@ stated =
     Grammar.only Restricting.unprevented,
     Grammar.only Dealing.shieldless,
     Grammar.only Restricting.prohibited,
+    Restricting.peaceful,
+    Grammar.only Restricting.dormant,
+    Grammar.only Restricting.asleep,
+    Grammar.only Restricting.barred,
     Grammar.only Restricting.unblockable,
     Grammar.only Restricting.undefending,
     Grammar.only Restricting.harmless,
@@ -162,6 +167,8 @@ commands mood =
     Grammar.only Doubling.exchange,
     Grammar.only (Move.exiling (Grammar.choice [Move.move, Return.move (if mood == Mood.Offered then Pile.Offered else Pile.Told)])),
     Grammar.only Status.status,
+    Grammar.only Attaching.attaching,
+    Grammar.only Attaching.unattaching,
     Grammar.only KeywordAction.stack,
     Grammar.only KeywordAction.special,
     Grammar.only Counters.counters,
@@ -245,17 +252,20 @@ data Unit = MkUnit
     -- | Whether it is a line of a table of results, which all to the end or the
     -- next line is part of (CR 706.3a).
     lined :: Bool,
+    -- | Whether its last sentence is what is done "if you do", which the rest of
+    -- its paragraph is part of (CR 608.2c).
+    branched :: Bool,
     grammar :: Grammar [Clause.Clause Card.Card Ability]
   }
 
 -- | So many clauses, which others may follow.
 spanning :: Int -> Grammar [Clause.Clause Card.Card Ability] -> Unit
-spanning n g = MkUnit {size = n, bare = False, closing = False, lined = False, grammar = g}
+spanning n g = MkUnit {size = n, bare = False, closing = False, lined = False, branched = False, grammar = g}
 
 -- | One instruction or more in one sentence.
 sentence :: Grammar [Effect]
 sentence =
-  Reference.wanting . Grammar.distinct . Mana.earmarking . Choosing.demanded . Grammar.choice $
+  Reference.wanting . Grammar.distinct . Mana.lasting . Mana.earmarking . Choosing.demanded . Grammar.choice $
     [ Sentence.postponing . Grammar.choice $
         [ Sentence.defining together,
           Changing.retaining (Sentence.defining together),
@@ -353,7 +363,8 @@ units place =
         spanning 1 (settled (Grammar.only optional)),
         spanning 1 (settled (Grammar.only permitted)),
         spanning 1 (Grammar.only shared),
-        spanning 2 (accepted place),
+        spanning 2 (settled (Status.turning place)),
+        (spanning 2 (accepted place)) {branched = True},
         spanning 2 . settled . Grammar.choice $
           [ Conditional.instead False sentence,
             Conditional.otherwise_ False place sentence
@@ -376,20 +387,20 @@ units place =
           [ Grammar.mentioning " if " (Grammar.choice [Conditional.trailing told, Conditional.trailing optional]),
             Grammar.mentioning " unless " (Conditional.trailing told)
           ],
-        spanning 2 (settled (Conditional.done told following)),
+        (spanning 2 (settled (Conditional.done told following))) {branched = True},
         spanning 1 . settled . Grammar.only . Grammar.choice $
           [ Payment.compelled sentences,
             Payment.spurned sentences
           ],
         spanning 2 (settled (Payment.either_ place sentence)),
-        spanning 2 (settled (Sentence.two (asking optional) following)),
+        (spanning 2 (settled (Sentence.two (asking optional) following))) {branched = True},
         spanning 2 (settled (Sentence.two Offer.freely (Offer.declined place sentences))),
         (spanning 1 (settled (Grammar.only (Conditional.lining (Grammar.choice [plain, optional]))))) {lined = True},
         (spanning 2 (settled (Conditional.liningBoth (Sentence.two optional (Grammar.choice [following, Grammar.before ". " plain]))))) {lined = True},
-        spanning 2 (Sentence.two taking following),
+        (spanning 2 (Sentence.two taking following)) {branched = True},
         -- "You may choose a card from it. If you do, ... If you don't, ..."
         spanning 3 (Grammar.embed (uncurry (:)) List.uncons (Grammar.both taking (Sentence.two following (Conditional.refusing place (Grammar.before ". if you don't, " sentences))))),
-        spanning 1 (Grammar.only (Payment.gated branching)),
+        (spanning 1 (Grammar.only (Payment.gated branching))) {branched = True},
         (spanning 1 . Grammar.only . Grammar.choice $ [Prompting.reflexive modal, Prompting.prompted sentence modal]) {closing = True},
         (spanning 2 (Prompting.vanished modal)) {closing = True},
         spanning 2 (Conditional.exhumed sentence),
@@ -404,7 +415,7 @@ units place =
 -- | A mode's clauses and the period closing them (CR 608.2c).
 clauses :: Grammar [Clause.Clause Card.Card Ability]
 clauses =
-  let from place after line = Grammar.choice (fmap (unit place) (filter (\u -> not (maybe False bare after && bare u) && lined u == line && (line || not (maybe False lined after))) (units place)))
+  let from place after line = Grammar.choice (fmap (unit place) (filter (\u -> not (maybe False (\b -> bare b || branched b) after && bare u) && lined u == line && (line || not (maybe False lined after))) (units place)))
       -- What one clause may or may not have done, no other may speak of.
       sealed u = if bare u then grammar u else Sentence.sealing (grammar u)
       unit place u =
@@ -420,6 +431,8 @@ clauses =
         Grammar.choice
           [ Grammar.exactly "." [],
             next (Grammar.choice (fmap Reference.apart [". ", ". then "])) (from place (Just u) False),
+            -- What is done "if you do" ends with its paragraph.
+            if branched u then next (Reference.apart ".\n") (from place (Just u {branched = False}) False) else Grammar.choice [],
             -- A line of a table is printed as one.
             next (Grammar.choice [Reference.apart ".\n", Scope.rarely (Reference.apart ". ")]) (from place (Just u) True),
             -- "Scry 3, then you may reveal the top card of your library".

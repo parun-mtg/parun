@@ -466,6 +466,7 @@ standing ofSource sourceStatus =
       status = Grammar.exactly "" ()
       sourced f = least 1 (Quantity.Count (ofSource f))
       attached literal subtype = Grammar.partial (const (Just (sourced (Filter.HasAttached (Filter.HasSubtype subtype))))) (\c -> Monad.guard (c == sourced (Filter.HasAttached (Filter.HasSubtype subtype))) *> Just ()) (being literal)
+      hosted = Filter.AttachedTo (Filter.HasCardType CardType.Creature)
       -- "~ is an enchantment".
       typed =
         Grammar.embed
@@ -510,6 +511,7 @@ standing ofSource sourceStatus =
           compared manaValues (Grammar.before "there are " (Grammar.closed quantifier " mana values among cards in your graveyard")),
           attached "equipped" Subtype.Equipment,
           attached "enchanted" Subtype.Aura,
+          Grammar.partial (const (Just (sourced hosted))) (\c -> Monad.guard (c == sourced hosted) *> Just ()) (being "attached to a creature"),
           typedOf,
           Grammar.partial (const (Just attackedThisTurn)) (\c -> Monad.guard (c == attackedThisTurn) *> Just ()) (Grammar.choice [named " attacked this turn", itself "it attacked this turn"]),
           -- CR 103.1.

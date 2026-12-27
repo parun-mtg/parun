@@ -51,6 +51,7 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AffectedUnless as AffectedUnless
 import qualified Parun.Types.AgainstSlot as AgainstSlot
+import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card
@@ -88,6 +89,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
@@ -1224,6 +1226,115 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "You control enchanted creature."
       ]
       (inWording Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Enchantment), Scope.host = fmap Text.pack ["enchanted creature", "enchanted land"]})
+
+  Spec.it s "reads what can't be done for a time" $
+    Foldable.for_
+      [ "Target creature can't attack this turn.",
+        "Target creature can't attack or block this turn.",
+        "Creatures without flying can't block this turn.",
+        "Creatures you control can't be blocked this turn.",
+        "Target creature can't block ~ this turn.",
+        "{T}: Tap target creature. It doesn't untap during its controller's next untap step.",
+        "Whenever ~ blocks a creature, tap that creature. That creature doesn't untap during its controller's next untap step.",
+        "Whenever ~ deals combat damage to a creature, tap that creature and it doesn't untap during its controller's next untap step.",
+        "Tap all creatures target player controls. Those creatures don't untap during their controller's next untap step.",
+        "Lands you control don't untap during your next untap step.",
+        "{T}: Add {G}{G}. ~ doesn't untap during your next untap step.",
+        "You may tap or untap target creature.",
+        "You may tap or untap target artifact or creature.",
+        "Players can't gain life this turn.",
+        "Your opponents can't cast spells this turn.",
+        "Target player can't cast creature spells this turn.",
+        "Until your next turn, your opponents can't cast instant spells.",
+        "Add {R}{R}. Until end of turn, you don't lose this mana as steps and phases end."
+      ]
+      (inWording Scope.empty)
+
+  Spec.it s "reads what can't be done at all" $
+    Foldable.for_
+      [ "Players can't gain life.",
+        "Your opponents can't cast spells during your turn.",
+        "Players can't cast more than one spell each turn.",
+        "Your opponents can't cast more than one noncreature spell each turn.",
+        "Players can't search libraries.",
+        "You can't lose the game and your opponents can't win the game.",
+        "You don't lose unspent green mana as steps and phases end.",
+        "You don't lose the game for having 0 or less life.",
+        "Creature spells you control can't be countered.",
+        "Untap all creatures you control during each other player's untap step.",
+        "~ can't be the target of blue or black spells.",
+        "~ can't be the target of spells or abilities your opponents control.",
+        "~ can't be the target of nongreen spells or abilities from nongreen sources.",
+        "Creatures can't be the targets of spells.",
+        "~ can't block or be blocked by non-Spirit creatures.",
+        "~ gets +1/+1 for each Equipment attached to it.",
+        "Other creatures you control get +1/+1 for each Aura attached to ~."
+      ]
+      (inWording Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Enchantment), Scope.host = [Text.pack "enchanted creature"]})
+
+  -- CR 701.3, CR 303.4i.
+  Spec.it s "reads what is attached to what" $ do
+    Foldable.for_
+      [ "When ~ enters, attach it to target creature you control.",
+        "When ~ enters, create a 1/1 white Soldier creature token, then attach ~ to it.",
+        "Attach target Equipment you control to target creature you control.",
+        "When ~ enters, you may attach any number of Auras and Equipment you control to it.",
+        "Whenever ~ attacks, attach an Equipment you control to it.",
+        "Create a Monster Role token attached to target creature you control.",
+        "Destroy target Aura attached to a creature.",
+        "Destroy target Aura attached to a creature you control."
+      ]
+      (inWording Scope.empty)
+    -- What was named before is still "it".
+    let effects t = foldMap (\a -> case a of Ability.Triggered x -> Foldable.concatMap (Foldable.toList . Clause.effects) (foldMap (Foldable.toList . Mode.clauses) (Modal.modes (TriggeredAbility.modal x))); _ -> []) (Ability.parse Scope.empty (Text.pack t))
+    Spec.assertEqWith s "the token" (filter (\e -> case e of Effect.Attach _ -> True; _ -> False) (effects "when ~ enters, create a 1/1 white soldier creature token, then attach ~ to it.")) [Effect.Attach (SlotName.MkSlotName (Text.pack "token"))]
+
+  -- What "it" is there is what the sentence changes.
+  Spec.it s "reads \"attached to it\" as of what is changed" $
+    Foldable.for_
+      [ ("~ gets +1/+1 for each aura attached to it.", Anchor.Source),
+        ("each creature you control gets +1/+1 for each aura attached to it.", Anchor.Evaluated)
+      ]
+      ( \(text, anchor) ->
+          Spec.assertEqWith
+            s
+            text
+            ( do
+                reading <- Ability.parse Scope.empty (Text.pack text)
+                change <- case reading of Ability.Static x -> Static.changes x; _ -> []
+                modification <- Foldable.toList (StaticAbility.modifications change)
+                case modification of
+                  Modification.ModifyPowerToughness c | Quantity.Count n <- ModifyPowerToughness.power c -> [Count.Type.filter n]
+                  _ -> []
+            )
+            [Filter.And [Filter.HasSubtype Subtype.Aura, Filter.IsAttachedTo anchor]]
+      )
+
+  -- CR 608.2c.
+  Spec.it s "reads what is done \"if you do\" to the end of its paragraph" $ do
+    let clauses mode = fmap (Foldable.length . Clause.effects) (Foldable.toList (Mode.clauses mode))
+        sizes t = foldMap (\a -> case a of Ability.Spell x -> fmap clauses (Foldable.toList (Modal.modes x)); _ -> []) (Ability.parse Scope.empty (Text.pack t))
+    Spec.assertEqWith s "the same paragraph" (sizes "you may discard a card. if you do, draw two cards. you gain 1 life.") [[2]]
+    Spec.assertEqWith s "the next paragraph" (sizes "you may discard a card. if you do, draw two cards.\nyou gain 1 life.") [[1, 1]]
+
+  Spec.it s "reads nothing forbidden or attached that would be another" $
+    Foldable.for_
+      [ -- How long it is so for is not said.
+        "target creature can't attack or block.",
+        "target player can't cast spells.",
+        -- Whose untap step it is, is whose they are.
+        "creatures your opponents control don't untap during your next untap step.",
+        "attach ~ to ~.",
+        -- Nothing is attached to what no words say.
+        "attach target equipment you control to it.",
+        -- Another than its host (Crown of the Ages).
+        "attach target aura attached to a creature to another creature.",
+        -- "It" is the Equipment, which no slot holds (Unexpected Request).
+        "gain control of target creature until end of turn. you may attach an equipment you control to that creature. if you do, unattach it.",
+        -- A token for each card of a melded creature (Not Dead After All).
+        "when ~ dies, return it to the battlefield, then create a wicked role token attached to it."
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.pack text)) [])
 
   Spec.it s "reads no change of an object that says too little" $
     Foldable.for_

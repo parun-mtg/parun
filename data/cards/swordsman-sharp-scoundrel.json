@@ -63,16 +63,10 @@
                   {
                     "effects": [
                       {
-                        "type": "AttachAll",
+                        "type": "AttachBound",
                         "value": {
-                          "destination": {
-                            "type": "IsBound",
-                            "value": "creature"
-                          },
-                          "subjects": {
-                            "type": "InSlot",
-                            "value": "equipment"
-                          }
+                          "destination": "creature",
+                          "subject": "equipment"
                         }
                       }
                     ]

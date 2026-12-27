@@ -29,30 +29,19 @@
             "type": "CantBeCountered",
             "value": {
               "countered": {
-                "type": "And",
+                "type": "Or",
                 "value": [
                   {
-                    "type": "Or",
-                    "value": [
-                      {
-                        "type": "HasCardType",
-                        "value": "Instant"
-                      },
-                      {
-                        "type": "HasCardType",
-                        "value": "Sorcery"
-                      },
-                      {
-                        "type": "HasSubtype",
-                        "value": "Dragon"
-                      }
-                    ]
+                    "type": "HasCardType",
+                    "value": "Instant"
                   },
                   {
-                    "type": "Not",
-                    "value": {
-                      "type": "IsAbility"
-                    }
+                    "type": "HasCardType",
+                    "value": "Sorcery"
+                  },
+                  {
+                    "type": "HasSubtype",
+                    "value": "Dragon"
                   }
                 ]
               }

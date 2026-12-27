@@ -9,7 +9,9 @@ import qualified Data.Foldable as Foldable
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Dealing as Dealing
+import qualified Parun.Oracle.Syntax.Forbidding as Forbidding
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Prevention as Prevention
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -20,15 +22,23 @@ import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CombatDamageAmount as CombatDamageAmount
+import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.DoesNotUntapNext as DoesNotUntapNext
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ForbidAttack as ForbidAttack
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
+import qualified Parun.Types.NextWindow as NextWindow
+import qualified Parun.Types.NextWindowOf as NextWindowOf
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerEffect as PlayerEffect
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Prohibit as Prohibit
@@ -56,25 +66,23 @@ unprevented =
 -- until end of turn and can't be blocked this turn".
 elided :: Grammar Effect
 elided =
-  let -- Not the source, where creatures have been named since.
-      slot = Grammar.admitting (\s _ -> Scope.trailing s && Foldable.null (Scope.gathered s)) (Grammar.choice [Reference.pronoun "", Reference.pronouns ""])
-   in Grammar.choice [unblocked slot "can't be blocked", undefended slot "can attack this turn as though it didn't have defender", Dealing.dealing (Grammar.after slot "deals ")]
+  Grammar.choice [unblocked unsaid "can't be blocked", undefended unsaid "can attack this turn as though it didn't have defender", Dealing.dealing (Grammar.after unsaid "deals ")]
 
 -- | "Target creature can't block this turn", "it doesn't untap during its
--- controller's untap step for as long as ~ remains tapped".
+-- controller's untap step for as long as ~ remains tapped", and the same of
+-- whatever is so for that long: "creatures without flying can't block this turn"
+-- (CR 611.2c).
 prohibited :: Grammar Effect
 prohibited =
-  let one = Reference.inSlot (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular])
-      many = Reference.inSlot (Grammar.choice [Reference.targetPermanent Oracle.Filter.Plural, Reference.pronouns "they", Reference.pronouns "those creatures"])
-      block = Grammar.before " can't block" (Grammar.choice [Grammar.exactly " this turn" Duration.UntilEndOfTurn, Grammar.admitting (const (/= Duration.UntilEndOfTurn)) Time.trailing])
+  let block = Grammar.before " can't block" bounded
       -- The next untap step alone is worded otherwise, so this lasts longer.
       untap words_ = Grammar.before words_ Time.lingering
       said what = Grammar.partial (\(r, d) -> Just (r, (what, d))) (\(r, (w, d)) -> Monad.guard (w == what) *> Just (r, d))
    in Grammar.embed
-        (\(r, (what, d)) -> Effect.Prohibit Prohibit.MkProhibit {Prohibit.what = what, Prohibit.duration = d, Prohibit.affected = RestrictedCreatures.Named r})
-        (\e -> case e of Effect.Prohibit p | RestrictedCreatures.Named r <- Prohibit.affected p -> Just (r, (Prohibit.what p, Prohibit.duration p)); _ -> Nothing)
+        (\(r, (what, d)) -> Effect.Prohibit Prohibit.MkProhibit {Prohibit.what = what, Prohibit.duration = d, Prohibit.affected = r})
+        (\e -> case e of Effect.Prohibit p -> Just (Prohibit.affected p, (Prohibit.what p, Prohibit.duration p)); _ -> Nothing)
         ( Grammar.choice
-            [ said Prohibition.Block (Grammar.both (Grammar.choice [one, many]) block),
+            [ said Prohibition.Block (Grammar.both (Grammar.choice [one, many, alike]) block),
               -- CR 701.19c.
               said Prohibition.Regenerate (Grammar.both (Grammar.choice [one, many]) (Grammar.exactly " can't be regenerated this turn" Duration.UntilEndOfTurn)),
               said (Prohibition.Untap UntapScope.UntapStep) (Grammar.both one (untap " doesn't untap during its controller's untap step")),
@@ -82,11 +90,137 @@ prohibited =
             ]
         )
 
+type Restricted = RestrictedCreatures.RestrictedCreatures ObjectRef.ObjectRef
+
+-- | The objects a restriction is on, by name, one and several.
+one, many :: Grammar Restricted
+one = named (Grammar.choice [Reference.inSlot (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular]), Reference.jointly])
+many = named (Grammar.choice [Reference.inSlot (Grammar.choice [Reference.targetPermanent Oracle.Filter.Plural, Reference.pronouns "they", Reference.pronouns "those creatures"]), Reference.gathered ["they", "those creatures"]])
+
+named :: Grammar ObjectRef.ObjectRef -> Grammar Restricted
+named = Grammar.embed RestrictedCreatures.Named (\r -> case r of RestrictedCreatures.Named ref -> Just ref; _ -> Nothing)
+
+-- | Whatever a description is of for as long as the restriction lasts (CR
+-- 611.2c).
+alike :: Grammar Restricted
+alike = Grammar.embed RestrictedCreatures.Matching (\r -> case r of RestrictedCreatures.Matching f -> Just f; _ -> Nothing) (Grammar.choice [described "", Scope.rarely (each "each ")])
+
+-- | The filter of permanents a description is of, in the plural and singular.
+described, each :: String -> Grammar (Filter.Filter Keyword.Keyword)
+described determiner = filtered (Reference.every determiner Oracle.Filter.Plural)
+each determiner = filtered (Reference.every determiner Oracle.Filter.Singular)
+
+filtered :: Grammar ObjectRef.ObjectRef -> Grammar (Filter.Filter Keyword.Keyword)
+filtered = Grammar.partial (\r -> case r of ObjectRef.EachMatching f -> Just f; _ -> Nothing) (Just . ObjectRef.EachMatching)
+
+-- | How long a restriction lasts, whose turn "this turn" is.
+bounded :: Grammar Duration.Duration
+bounded = Grammar.choice [Grammar.exactly " this turn" Duration.UntilEndOfTurn, Grammar.exactly " this combat" Duration.UntilEndOfCombat, Grammar.admitting (const (/= Duration.UntilEndOfTurn)) Time.trailing]
+
+-- | "Target creature can't attack this turn" (CR 508.1c), or block either.
+peaceful :: Grammar [Effect]
+peaceful =
+  let attack (r, d) = Effect.ForbidAttack ForbidAttack.MkForbidAttack {ForbidAttack.duration = d, ForbidAttack.affected = r, ForbidAttack.aimedAt = Nothing}
+      block (r, d) = Effect.Prohibit Prohibit.MkProhibit {Prohibit.what = Prohibition.Block, Prohibit.duration = d, Prohibit.affected = r}
+      match es = case es of
+        Effect.ForbidAttack f : _ -> Just (ForbidAttack.affected f, ForbidAttack.duration f)
+        _ -> Nothing
+      who = Grammar.choice [one, many, alike]
+   in Grammar.choice
+        [ Grammar.embed (pure . attack) match (Grammar.both who (Grammar.before " can't attack" bounded)),
+          Grammar.embed (\x -> [attack x, block x]) match (Grammar.both who (Grammar.before " can't attack or block" bounded))
+        ]
+
+-- | "It doesn't untap during its controller's next untap step" (CR 502.3).
+dormant :: Grammar Effect
+dormant =
+  let match e = case e of
+        Effect.DoesNotUntapNext d -> Just (DoesNotUntapNext.ref d, DoesNotUntapNext.steps d)
+        _ -> Nothing
+      single = Grammar.choice [Reference.inSlot (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular, Scope.rarely (Reference.pronouns "each of those creatures")]), Reference.jointly, Reference.hosting, Reference.every "each " Oracle.Filter.Singular]
+      several = Grammar.choice [Reference.inSlot (Grammar.choice [Reference.pronouns "those creatures", Reference.pronouns "they", Reference.pronouns "those permanents", Reference.targetPermanent Oracle.Filter.Plural]), Reference.gathered ["those creatures", "they", "those permanents"]]
+      steps opening final =
+        Grammar.choice
+          [ Grammar.exactly (opening <> " next untap " <> final) 1,
+            Grammar.exactly (opening <> " next two untap steps") 2
+          ]
+   in Grammar.embed (Effect.DoesNotUntapNext . uncurry DoesNotUntapNext.MkDoesNotUntapNext) match $
+        Grammar.choice
+          [ Grammar.both single (Grammar.before " doesn't untap during " (steps "its controller's" "step")),
+            Grammar.both several (Grammar.before " don't untap during " (Grammar.choice [steps "their controllers'" "steps", steps "their controller's" "step"]))
+          ]
+
+-- | "Lands you control don't untap during your next untap step": whatever is so
+-- as that step comes (CR 611.2c).
+asleep :: Grammar Effect
+asleep =
+  let make ((f, scope), player) = Effect.Prohibit Prohibit.MkProhibit {Prohibit.what = Prohibition.Untap scope, Prohibit.duration = Duration.DuringNextOf NextWindowOf.MkNextWindowOf {NextWindowOf.window = NextWindow.UntapStep, NextWindowOf.player = player}, Prohibit.affected = RestrictedCreatures.Matching f}
+      match e = case e of
+        Effect.Prohibit p
+          | RestrictedCreatures.Matching f <- Prohibit.affected p,
+            Prohibition.Untap scope <- Prohibit.what p,
+            Duration.DuringNextOf w <- Prohibit.duration p ->
+              Just ((f, scope), NextWindowOf.player w)
+        _ -> Nothing
+      scoped scope = Grammar.partial (\(f, who) -> Just ((f, scope), who)) (\((f, x), who) -> Monad.guard (x == scope) *> Just (f, who))
+      itself :: Grammar (Filter.Filter Keyword.Keyword)
+      itself = Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just Filter.IsSource) (\f -> Monad.guard (f == Filter.IsSource) *> Just Target.selfSlot) (Grammar.choice [Grammar.after (Reference.again Reference.source (Reference.pronoun "it")) " ", unsaid])
+      yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+      your :: Grammar PlayerRef.PlayerRef
+      your = Grammar.exactly "your" Reference.you
+      holds f = Foldable.elem yours (Noun.conjuncts f)
+      whose = Grammar.embed PlayerRef.InSlot (\p -> case p of PlayerRef.InSlot slot -> Just slot; _ -> Nothing)
+      -- Whose they are is whose step it is.
+      agrees (f, who) = case who of
+        PlayerRef.InSlot slot -> Foldable.elem (Filter.HeldByBound Holder.Controller slot) (Noun.conjuncts f)
+        _ -> holds f
+   in Grammar.embed make match . Grammar.choice $
+        [ scoped UntapScope.UntapStep (Grammar.both itself (Grammar.before "doesn't untap during " (Grammar.after your " next untap step"))),
+          scoped UntapScope.UntapStep . Grammar.admitting (const agrees) $
+            Grammar.both (described "") (Grammar.before " don't untap during " (Grammar.after (Grammar.choice [your, whose (Reference.they "their"), whose (Reference.possessed Reference.thatPlayer)]) " next untap step")),
+          -- Every untap of theirs in it, whoever controls them.
+          scoped UntapScope.WholeUntapStep (Grammar.both (described "") (Grammar.before " don't untap during " (Grammar.after (whose (Reference.possessed Reference.targetPlayer)) " next untap step")))
+        ]
+
+-- | The object named last, left unsaid. Not the source, where creatures have
+-- been named since.
+unsaid :: Grammar SlotName.SlotName
+unsaid = Grammar.admitting (\s _ -> Scope.trailing s && Foldable.null (Scope.gathered s)) (Grammar.choice [Reference.pronoun "", Reference.pronouns ""])
+
+-- | "Target player can't cast spells this turn", "until your next turn, players
+-- can't gain life" (CR 611.2).
+barred :: Grammar Effect
+barred =
+  let make (d, (who, e)) = Effect.AffectPlayers AffectPlayers.MkAffectPlayers {AffectPlayers.duration = d, AffectPlayers.players = who, AffectPlayers.effect = e}
+      match e = case e of
+        Effect.AffectPlayers a -> Just (AffectPlayers.duration a, (AffectPlayers.players a, AffectPlayers.effect a))
+        _ -> Nothing
+      swapped = Grammar.partial (\(a, d) -> Just (d, a)) (\(d, a) -> Just (a, d))
+      scoped :: Grammar PlayerRelation.PlayerRelation -> Grammar (AffectedPlayers.AffectedPlayers PlayerRef.PlayerRef)
+      scoped = Grammar.embed (AffectedPlayers.Scoped . PlayerScope.Related) (\p -> case p of AffectedPlayers.Scoped (PlayerScope.Related relation) -> Just relation; _ -> Nothing)
+      person :: Grammar (AffectedPlayers.AffectedPlayers PlayerRef.PlayerRef)
+      person = Grammar.embed (AffectedPlayers.Named . PlayerRef.InSlot) (\p -> case p of AffectedPlayers.Named (PlayerRef.InSlot slot) -> Just slot; _ -> Nothing) (Grammar.choice [Reference.targetPlayer, Reference.thatPlayer, Reference.defender])
+      related = Grammar.partial (\(relation, e) -> Just (AffectedPlayers.Scoped (PlayerScope.Related relation), e)) (\(p, e) -> case p of AffectedPlayers.Scoped (PlayerScope.Related relation) -> Just (relation, e); _ -> Nothing)
+      said = Grammar.choice [Grammar.both (Grammar.after (Grammar.choice [scoped Forbidding.whoever, person]) " ") Forbidding.act, related (Forbidding.uncounterable "can't be countered")]
+   in Grammar.embed make match (Grammar.choice [swapped (Grammar.both said bounded), Grammar.both Time.leading said])
+
 -- | "Target creature can't be blocked this turn except by Walls" (CR 509.1b).
 unblockable :: Grammar Effect
 unblockable =
-  let named = [Reference.again Reference.source (Reference.pronoun "it"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular, Reference.targetPermanent Oracle.Filter.Plural, Reference.pronouns "they"]
-   in unblocked (Grammar.choice named) " can't be blocked"
+  let whom = [Reference.again Reference.source (Reference.pronoun "it"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular, Reference.targetPermanent Oracle.Filter.Plural, Reference.pronouns "they"]
+      host = Grammar.partial (\r -> Monad.guard (r == ObjectRef.EachMatching Filter.IsHostOfSource) *> Just Filter.IsHostOfSource) (\f -> Monad.guard (f == Filter.IsHostOfSource) *> Just (ObjectRef.EachMatching f)) Reference.hosting
+   in Grammar.choice [unblocked (Grammar.choice whom) " can't be blocked", unhindered (described "") " can't be blocked", unhindered host " can't be blocked", evading]
+
+-- | "Target creature can't block ~ this turn" (CR 509.1b).
+evading :: Grammar Effect
+evading =
+  let make f = Effect.ForbidBeingBlocked ForbidBeingBlocked.MkForbidBeingBlocked {ForbidBeingBlocked.duration = Duration.UntilEndOfTurn, ForbidBeingBlocked.affected = Filter.IsSource, ForbidBeingBlocked.blockers = f, ForbidBeingBlocked.allowed = 0}
+      match e = case e of
+        Effect.ForbidBeingBlocked f -> Just (ForbidBeingBlocked.blockers f)
+        _ -> Nothing
+      single :: Grammar (Filter.Filter Keyword.Keyword)
+      single = Grammar.embed Filter.IsBound (\f -> case f of Filter.IsBound slot -> Just slot; _ -> Nothing) (Grammar.choice [Reference.that, Reference.targetPermanent Oracle.Filter.Singular])
+   in Grammar.embed make match (Grammar.after (Grammar.choice [single, Static.combatants]) (" can't block " <> Reference.self <> " this turn"))
 
 -- | "~ assigns no combat damage this turn" (CR 510.1a).
 harmless :: Grammar Effect
@@ -125,11 +259,17 @@ allowed =
 
 -- | That whoever the words before name can't be blocked, in the words given.
 unblocked :: Grammar SlotName.SlotName -> String -> Grammar Effect
-unblocked who literal =
-  let make (slot, f) = Effect.ForbidBeingBlocked ForbidBeingBlocked.MkForbidBeingBlocked {ForbidBeingBlocked.duration = Duration.UntilEndOfTurn, ForbidBeingBlocked.affected = Filter.IsBound slot, ForbidBeingBlocked.blockers = f, ForbidBeingBlocked.allowed = 0}
+unblocked who =
+  unhindered (Grammar.embed Filter.IsBound (\f -> case f of Filter.IsBound slot -> Just slot; _ -> Nothing) who)
+
+-- | That whatever the description before is of can't be blocked, likewise.
+unhindered :: Grammar (Filter.Filter Keyword.Keyword) -> String -> Grammar Effect
+unhindered who literal =
+  let make (whom, (f, d)) = Effect.ForbidBeingBlocked ForbidBeingBlocked.MkForbidBeingBlocked {ForbidBeingBlocked.duration = d, ForbidBeingBlocked.affected = whom, ForbidBeingBlocked.blockers = f, ForbidBeingBlocked.allowed = 0}
       match e = case e of
-        Effect.ForbidBeingBlocked f | Filter.IsBound slot <- ForbidBeingBlocked.affected f, ForbidBeingBlocked.allowed f == 0 -> Just (slot, ForbidBeingBlocked.blockers f)
+        Effect.ForbidBeingBlocked f | ForbidBeingBlocked.allowed f == 0 -> Just (ForbidBeingBlocked.affected f, (ForbidBeingBlocked.blockers f, ForbidBeingBlocked.duration f))
         _ -> Nothing
+      now = Grammar.choice [Grammar.exactly " this turn" Duration.UntilEndOfTurn, Grammar.exactly " this combat" Duration.UntilEndOfCombat]
       excepting = Grammar.admitting (const (\f -> case f of Filter.Not _ -> True; _ -> False)) Static.blockers
    in Grammar.embed make match $
-        Grammar.both who (Grammar.choice [Grammar.before literal (Grammar.after Static.blockers " this turn"), Grammar.before (literal <> " this turn") excepting])
+        Grammar.both who (Grammar.before literal (Grammar.choice [Grammar.both Static.blockers now, Grammar.partial (\(d, f) -> Just (f, d)) (\(f, d) -> Just (d, f)) (Grammar.both now excepting)]))

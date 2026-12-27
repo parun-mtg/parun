@@ -118,15 +118,10 @@
                   {
                     "effects": [
                       {
-                        "type": "AttachAll",
+                        "type": "AttachBound",
                         "value": {
-                          "destination": {
-                            "type": "IsSource"
-                          },
-                          "subjects": {
-                            "type": "InSlot",
-                            "value": "equipment"
-                          }
+                          "destination": "self",
+                          "subject": "equipment"
                         }
                       }
                     ]

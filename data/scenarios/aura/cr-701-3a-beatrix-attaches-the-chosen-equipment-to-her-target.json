@@ -87,6 +87,17 @@
     {
       "do": {
         "Answer": {
+          "prompt": "ChooseOptional",
+          "with": "Exercises"
+        }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
           "prompt": "ChooseAnyNumberOfPermanents",
           "with": [
             "$split",

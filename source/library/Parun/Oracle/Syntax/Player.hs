@@ -15,6 +15,7 @@ import qualified Data.Text as Text
 import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Predefined as Predefined
+import qualified Parun.Oracle.Syntax.Attaching as Attaching
 import qualified Parun.Oracle.Syntax.Control as Control
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
@@ -57,6 +58,7 @@ import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryAttack as EntryAttack
 import qualified Parun.Types.EntryCounter as EntryCounter
+import qualified Parun.Types.EntryHost as EntryHost
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.ExtraTurnPlacement as ExtraTurnPlacement
 import qualified Parun.Types.Filter as Filter
@@ -161,7 +163,8 @@ action person who =
          in Grammar.before (unspaced "investigate" "investigates") $
               clues (Grammar.choice [Grammar.exactly "" (Quantity.Literal 1), Grammar.before " " times, Grammar.before " for each " (Count.counting Oracle.Filter.Singular), Grammar.before " once for each " (Count.counting Oracle.Filter.Singular)])
       unspaced base third = if person == Mood.Third then third else base
-      manifests = Grammar.exactly (verb "manifest" "manifests" <> "dread") (Effect.ManifestDread ManifestDread.MkManifestDread {ManifestDread.player = who, ManifestDread.quantity = Quantity.Literal 1, ManifestDread.slot = Nothing})
+      -- What was manifested is a creature (CR 701.40a).
+      manifests = Reference.filling "manifested" (\e -> case e of Effect.ManifestDread m -> ManifestDread.slot m; _ -> Nothing) (\slot e -> case e of Effect.ManifestDread m -> Effect.ManifestDread m {ManifestDread.slot = slot}; _ -> e) (\slot _ s -> s {Scope.antecedent = [slot], Scope.called = [], Scope.gathered = Nothing, Scope.plural = False}) $ Grammar.exactly (verb "manifest" "manifests" <> "dread") (Effect.ManifestDread ManifestDread.MkManifestDread {ManifestDread.player = who, ManifestDread.quantity = Quantity.Literal 1, ManifestDread.slot = Nothing})
       discovers = Grammar.embed (\n -> Effect.Discover Discover.MkDiscover {Discover.player = who, Discover.quantity = n, Discover.slot = Nothing}) (\e -> case e of Effect.Discover d -> Just (Discover.quantity d); _ -> Nothing) (Grammar.before (verb "discover" "discovers") Number.amount)
       -- CR 701.53a.
       incubates =
@@ -281,9 +284,14 @@ tallied person who =
         _ -> []
       -- A slot only where later words ask for the number.
       asking name phrases kind g =
-        let whole = Reference.filling name (\e -> if kind e then get e else Just (SlotName.MkSlotName Text.empty)) set noted g
+        let whole = Reference.noting uncounted (Reference.filling name (\e -> if kind e then get e else Just (SlotName.MkSlotName Text.empty)) set noted g)
             asks t = Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) (phrases :: [String])
          in g {Grammar.parse = \s t -> Grammar.parse (if asks t then whole else g) s t, Grammar.render = \s e -> if kind e && Maybe.isJust (get e) then Grammar.render whole s e else Grammar.render g s e}
+      -- "That many" is of these, and not of what came before them.
+      uncounted e s = case e of
+        Effect.LoseLife _ -> s
+        _ | Maybe.isNothing (get e) -> s {Scope.much = Nothing}
+        _ -> s
       losing e = case e of
         Effect.LoseLife _ -> True
         _ -> False
@@ -307,6 +315,13 @@ performed quotation person who =
           make
           (\e -> case e of Effect.Create c -> Just ((EntryRiders.tapped (Create.riders c), EntryRiders.attacking (Create.riders c)), fmap (\part -> (CreatePart.quantity part, CreatePart.card part)) (Create.parts c)); _ -> Nothing)
           (Grammar.choice [forEach charging, Grammar.partial (\(tapped, ks) -> Just ((tapped, Nothing), ks)) (\((tapped, attacking), ks) -> Monad.guard (Maybe.isNothing attacking) *> Just (tapped, ks)) minted, charging])
+      -- "A Royal Role token attached to target creature" (CR 303.4i).
+      hosted =
+        Grammar.partial
+          (\(e, slot) -> case e of Effect.Create c | Foldable.null (Create.also c), Create.quantity c == Quantity.Literal 1 -> Just (Effect.Create (attachedTo (Just (EntryHost.Specified slot)) c)); _ -> Nothing)
+          (\e -> case e of Effect.Create c | Just (EntryHost.Specified slot) <- EntryRiders.attachedTo (Create.riders c) -> Just (Effect.Create (attachedTo Nothing c), slot); _ -> Nothing)
+          (Grammar.mentioning " attached to " (Grammar.both created Attaching.entering))
+      attachedTo host c = c {Create.riders = (Create.riders c) {EntryRiders.attachedTo = host}}
       -- CR 508.4.
       charging =
         Grammar.mentioning "tapped and attacking" $
@@ -330,7 +345,7 @@ performed quotation person who =
           Grammar.embed (uncurry (:)) List.uncons (Grammar.both (if person == Mood.Third then Pile.turns who else Grammar.choice []) (Grammar.before ", then " Pile.puts)),
           Searching.buries person who,
           Grammar.before (if person == Mood.Third then "gets " else "get ") (Reference.forgetting (Grammar.only emblem)),
-          Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting created))),
+          Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Grammar.choice [created, hosted])))),
           Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Minting.duplicate who)))),
           Grammar.partial several several (Grammar.listed ", then" g),
           Grammar.partial several several (Grammar.listed "and" g),

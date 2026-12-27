@@ -24,6 +24,7 @@ import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AbilityTrait as AbilityTrait
+import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.CardName as CardName
@@ -431,6 +432,7 @@ isQualifier f = case f of
   Filter.HeldByBound Holder.Controller _ -> True
   Filter.HasCounters {} -> True
   Filter.HasCountersOfAnyKind -> True
+  _ | isAttached f -> True
   Filter.HasName _ -> True
   Filter.Not (Filter.HasName _) -> True
   Filter.Not (Filter.HasAbility Nothing) -> True
@@ -483,7 +485,7 @@ qualifiers kind number =
           -- A spell's place among the turn's casts.
           Grammar.before " that's the " (Grammar.after (Grammar.embed (Filter.Measures . Measures.MkMeasures Measure.CastOrdinal Comparison.Exactly . Operand.Literal) (\f -> case f of Filter.Measures (Measures.MkMeasures _ _ (Operand.Literal n)) -> Just n; _ -> Nothing) (Grammar.spelled (Foldable.concatMap (\n -> fmap (\w -> (w, n)) (Prose.ordinal n)) [1 .. 10]))) " spell cast this turn")
         ]
-      more = Grammar.choice (held <> described <> [chosen, unchosen number, namesake])
+      more = Grammar.choice (held <> described <> [chosen, unchosen number, namesake] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]))
       cons = Grammar.partial (Just . uncurry (:)) List.uncons
       -- "Without flying or islandwalk", neither of them.
       lacking =
@@ -496,6 +498,38 @@ qualifiers kind number =
           cons (Grammar.both more (qualifiers kind number)),
           Grammar.partial (const (Just [])) (\qs -> if Foldable.null qs then Just () else Nothing) (Grammar.word "")
         ]
+
+-- | Whether a description says what its objects are attached to, so where they
+-- are.
+isAttached :: Conjunct -> Bool
+isAttached f = case f of
+  Filter.IsAttachedTo _ -> True
+  Filter.AttachedTo _ -> True
+  _ -> False
+
+-- | " attached to it": what an Aura or an Equipment enchants or equips (CR
+-- 303.4b, CR 301.5a). "It" is the source or the object named last, or else what
+-- a static ability changes.
+attached :: Grammar.Grammar Scope.Scope Conjunct
+attached =
+  let last_ s = Foldable.find (/= Target.selfSlot) (Scope.antecedent s <> Scope.befallen s)
+      bound = Filter.IsAttachedTo . Anchor.Bound Nothing
+      it s = case Scope.antecedent s of
+        [] -> [Filter.IsAttachedTo Anchor.Evaluated]
+        slot : _ | slot == Target.selfSlot -> [Filter.IsAttachedTo Anchor.Source]
+        slot : _ -> [bound slot]
+      named s =
+        Grammar.choice $
+          fmap (Grammar.exactly " attached to it") (Monad.guard (not (Scope.plural s)) *> it s)
+            <> [Grammar.exactly " attached to ~" (Filter.IsAttachedTo Anchor.Source)]
+            <> foldMap (\slot -> [Grammar.exactly " attached to that creature" (bound slot)]) (last_ s)
+            <> foldMap (\slot -> [Grammar.exactly " attached to that player" (bound slot), Grammar.exactly " attached to them" (bound slot)]) (Scope.person s)
+            <> (hosts_ >>= \(w, t) -> let typed = Filter.HasCardType t in [unheld (Grammar.exactly (" attached to " <> w) (Filter.AttachedTo typed)), Grammar.exactly (" attached to " <> w <> " you control") (Filter.AttachedTo (conjunction [typed, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]))])
+      hosts_ = [("a creature", CardType.Creature), ("creatures", CardType.Creature), ("a land", CardType.Land)]
+      -- "You control" is of the host: "target Aura attached to a creature you
+      -- control" (Miracle Worker).
+      unheld g = g {Grammar.parse = \s -> Attempt.among (filter (\(_, _, rest) -> not (Text.isPrefixOf (Text.pack " you control") rest))) . Grammar.parse g s}
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" attached to "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s f -> Grammar.render (named s) s f}
 
 -- | " named ~", by the source's own name, which in a quoted ability is that of
 -- what grants it (CR 201.5a).

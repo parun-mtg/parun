@@ -76,14 +76,14 @@
                           "type": "And",
                           "value": [
                             {
-                              "type": "HasSubtype",
-                              "value": "Equipment"
+                              "type": "IsBound",
+                              "value": "target"
                             },
                             {
-                              "type": "AttachedTo",
+                              "type": "HasAttached",
                               "value": {
-                                "type": "IsBound",
-                                "value": "target"
+                                "type": "HasSubtype",
+                                "value": "Equipment"
                               }
                             }
                           ]

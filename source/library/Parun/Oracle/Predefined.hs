@@ -16,6 +16,11 @@ import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Activator as Activator
+import qualified Parun.Types.Affected as Affected
+import qualified Parun.Types.Aggregation as Aggregation
+import qualified Parun.Types.AttackTrigger as AttackTrigger
+import qualified Parun.Types.AttackerTrigger as AttackerTrigger
+import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
@@ -23,11 +28,15 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorSpread as ColorSpread
+import qualified Parun.Types.Compares as Compares
+import qualified Parun.Types.Comparison as Comparison
+import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.Count as Count
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.Draw as Draw
@@ -40,10 +49,16 @@ import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Layout as Layout
+import qualified Parun.Types.LeavesTrigger as LeavesTrigger
+import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.LifeLoss as LifeLoss
+import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaProduction as ManaProduction
@@ -52,13 +67,18 @@ import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
+import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Piling as Piling
@@ -69,24 +89,30 @@ import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
+import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.Toughness as Toughness
+import qualified Parun.Types.TriggerCondition as TriggerCondition
+import qualified Parun.Types.TriggerLimit as TriggerLimit
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.Ward as Ward
 import qualified Parun.Types.Zone as Zone
 
 type Effect = Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 
 type Ability = ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 
--- | The predefined tokens some card creates by name, but for the Roles, each
--- under its name.
+-- | The predefined tokens some card creates by name, each under its name.
 tokens :: [(Text.Text, Card.Card)]
 tokens =
   let sacrificed = [CostComponent.TapThis, CostComponent.SacrificeThis]
@@ -108,6 +134,55 @@ tokens =
         named CardType.Artifact Subtype.Vibranium [Keyword.Indestructible] [ability 0 [CostComponent.TapThis] [[notForSpells]]],
         (Text.pack "Walker", walker)
       ]
+        <> roles
+
+-- | The Roles (CR 111.10j and those after it), whose names say what they are.
+roles :: [(Text.Text, Card.Card)]
+roles =
+  let line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Enchantment, TypeLine.subtypes = [Subtype.Aura, Subtype.Role]}
+      enchanted = Affected.Matching (Filter.And [Filter.HasCardType CardType.Creature, Filter.HasAttached Filter.IsSource])
+      role name modifications =
+        ( Text.pack (name <> " Role"),
+          (Face.bare (CardName.MkCardName (Text.pack name)) Nothing Nothing Set.empty line Nothing Nothing Map.empty)
+            { Face.Type.enchant = [TargetSlot.required Pool.Creatures Nothing],
+              Face.Type.staticAbilities = [StaticAbility.MkStaticAbility {StaticAbility.affected = enchanted, StaticAbility.condition = Nothing, StaticAbility.functionsFrom = Set.empty, StaticAbility.lingers = Nothing, StaticAbility.name = Nothing, StaticAbility.characteristicDefining = False, StaticAbility.modifications = modifications}]
+            }
+        )
+      gets n = Modification.ModifyPowerToughness ModifyPowerToughness.MkModifyPowerToughness {ModifyPowerToughness.power = n, ModifyPowerToughness.toughness = n}
+      one = Quantity.Literal 1
+      enchantments = Quantity.Count (counting (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.And [Filter.HasCardType CardType.Enchantment, yours]))
+      counting scope f = Count.MkCount {Count.scope = scope, Count.filter = f, Count.aggregation = Aggregation.Members}
+      warded = Keyword.Ward Ward.MkWard {Ward.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]), Cost.components = []} :| [], Ward.perEach = Nothing}
+      attacking condition effect = Modification.GainAbility (GrantedAbility.Triggered (whenever (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)) condition effect))
+      -- "If its toughness is 3 or less", as it last was if it has left.
+      small = Condition.Compares Compares.MkCompares {Compares.measured = Quantity.Count (counting (Scope.OverBound BoundReading.AsBound Target.selfSlot) (Filter.Measures (Measures.MkMeasures Measure.Toughness Comparison.AtMost (Operand.Literal 3)))), Compares.comparison = Comparison.AtLeast, Compares.threshold = one}
+      ended = whenever (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) Nothing (Effect.LoseLife LifeLoss.MkLifeLoss {LifeLoss.player = PlayerRef.Relative PlayerRelation.Opponent, LifeLoss.quantity = one, LifeLoss.cause = LifeLossCause.ByEffect, LifeLoss.tally = Nothing})
+      token (name, f) = (name, card Layout.Normal (f :| []))
+   in fmap
+        token
+        [ role "Cursed" (Modification.SetBasePowerToughness SetBasePowerToughness.MkSetBasePowerToughness {SetBasePowerToughness.power = Just one, SetBasePowerToughness.toughness = Just one} :| []),
+          role "Monster" (gets one :| [Modification.GainKeyword Keyword.Trample]),
+          role "Royal" (gets one :| [Modification.GainKeyword warded]),
+          role "Sorcerer" (gets one :| [attacking Nothing (Effect.Scry (PlayerQuantity.MkPlayerQuantity you one))]),
+          role "Virtuous" (gets enchantments :| []),
+          fmap (\f -> f {Face.Type.triggeredAbilities = [ended]}) (role "Wicked" (gets one :| [])),
+          role "Young Hero" (attacking (Just small) (counter Target.selfSlot) :| [])
+        ]
+
+-- | A triggered ability of one instruction.
+whenever :: TriggerCondition.TriggerCondition -> Maybe Condition.Condition -> Effect -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+whenever condition intervening effect =
+  TriggeredAbility.MkTriggeredAbility
+    { TriggeredAbility.condition = condition,
+      TriggeredAbility.modal = instructions [[effect]],
+      TriggeredAbility.intervening = intervening,
+      TriggeredAbility.checked = InterveningCheck.OnTriggerAndResolution,
+      TriggeredAbility.name = Nothing,
+      TriggeredAbility.limit = TriggerLimit.Unlimited,
+      TriggeredAbility.functionsFrom = Set.empty,
+      TriggeredAbility.keyword = Nothing,
+      TriggeredAbility.fixed = []
+    }
 
 -- | CR 111.10d's Walker.
 walker :: Card.Card
@@ -142,22 +217,27 @@ face kind subtype keywords abilities =
 -- each list of effects.
 ability :: Natural.Natural -> [CostComponent.CostComponent Keyword.Keyword] -> [[Effect]] -> Ability
 ability generic components clauses =
+  ActivatedAbility.MkActivatedAbility
+    { ActivatedAbility.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost (Monad.guard (generic > 0) *> [ManaSymbol.Generic generic])), Cost.components = components},
+      ActivatedAbility.costChoices = [],
+      ActivatedAbility.maximumX = [],
+      ActivatedAbility.definedX = Nothing,
+      ActivatedAbility.modal = instructions clauses,
+      ActivatedAbility.restrictions = [],
+      ActivatedAbility.activator = Activator.Related PlayerRelation.You,
+      ActivatedAbility.condition = Nothing,
+      ActivatedAbility.name = Nothing,
+      ActivatedAbility.keyword = Nothing,
+      ActivatedAbility.copyability = Copyability.Copyable,
+      ActivatedAbility.chosenPlayer = Nothing
+    }
+
+-- | A clause for each list of effects, with no targets.
+instructions :: [[Effect]] -> Modal.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card)
+instructions clauses =
   let clause effects = Clause.MkClause {Clause.ifTaken = Nothing, Clause.condition = Nothing, Clause.orElse = Nothing, Clause.optionality = Optionality.Mandatory, Clause.payGate = Nothing, Clause.simultaneous = False, Clause.effects = Seq.fromList effects}
       mode = Mode.MkMode {Mode.clauses = Seq.fromList (fmap clause clauses), Mode.targetSlots = Map.empty}
-   in ActivatedAbility.MkActivatedAbility
-        { ActivatedAbility.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost (Monad.guard (generic > 0) *> [ManaSymbol.Generic generic])), Cost.components = components},
-          ActivatedAbility.costChoices = [],
-          ActivatedAbility.maximumX = [],
-          ActivatedAbility.definedX = Nothing,
-          ActivatedAbility.modal = Modal.MkModal {Modal.modes = Seq.singleton mode, Modal.selection = ModeSelection.ChooseExactly 1, Modal.memory = ModeMemory.NoMemory, Modal.shared = Seq.empty},
-          ActivatedAbility.restrictions = [],
-          ActivatedAbility.activator = Activator.Related PlayerRelation.You,
-          ActivatedAbility.condition = Nothing,
-          ActivatedAbility.name = Nothing,
-          ActivatedAbility.keyword = Nothing,
-          ActivatedAbility.copyability = Copyability.Copyable,
-          ActivatedAbility.chosenPlayer = Nothing
-        }
+   in Modal.MkModal {Modal.modes = Seq.singleton mode, Modal.selection = ModeSelection.ChooseExactly 1, Modal.memory = ModeMemory.NoMemory, Modal.shared = Seq.empty}
 
 -- | The ability with one target creature.
 targeting :: Maybe (Filter.Filter Keyword.Keyword) -> Ability -> Ability
@@ -238,13 +318,17 @@ fetch =
         Search.total = Nothing,
         Search.sharing = Nothing
       }
-grow =
+grow = counter target
+
+-- | A +1/+1 counter put on what a slot holds.
+counter :: SlotName.SlotName -> Effect
+counter slot =
   Effect.PutCounters
     PutCounters.MkPutCounters
       { PutCounters.kind = CounterKind.PlusOnePlusOne,
         PutCounters.alternatives = [],
         PutCounters.quantity = Quantity.Literal 1,
-        PutCounters.ref = ObjectRef.InSlot target,
+        PutCounters.ref = ObjectRef.InSlot slot,
         PutCounters.totalAtMost = Nothing,
         PutCounters.slot = Nothing,
         PutCounters.putter = Nothing,

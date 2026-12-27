@@ -2656,8 +2656,10 @@ attachBound resolving source controller legal (AttachBound.MkAttachBound subject
 -- destination is the resolving controller's to choose (CR 608.2d), through
 -- Prompt.ChoosePermanent's posture -- no one mover is THE subject a
 -- Prompt.ChooseAttachment would name -- and asked even when nothing moves,
--- since the instruction still makes the choice. None admitted: nothing moves
--- (CR 609.3). A mover that cannot go there stays put (CR 701.3b, CR 303.4j),
+-- since the instruction still makes the choice, but never offering what no mover
+-- could go to where there is one it could, an impossible choice (CR 608.2d;
+-- cr-301-5c-nahiri-the-lithomancer-equips-one-of-two-kor-and-is-offered-no-food
+-- proves it). None admitted: nothing moves (CR 609.3). A mover that cannot go there stays put (CR 701.3b, CR 303.4j),
 -- which Event.attach applies. The destinations are Common.groupDestinations',
 -- Fumble's "another creature" one in range.
 attachAll :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> AttachAll.AttachAll -> Game.Type.Game ()
@@ -2666,7 +2668,10 @@ attachAll resolving source controller legal chosen (AttachAll.MkAttachAll ref fi
   let attachable oid = Common.groupAttaches legal resolving source controller filter_ [oid]
   movers <- Common.askingObjects (Common.Possible State.get attachable) Nothing resolving source controller legal chosen ref
   gs <- State.get
-  destination <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who source pool Seq.empty Nothing) controller (Common.groupDestinations legal resolving source controller filter_ movers gs)
+  let hosts = Common.groupDestinations legal resolving source controller filter_ movers gs
+      takes host = Foldable.any (\mover -> Maybe.isJust (Attach.attachmentFor mover (Recipient.ToObject host) gs)) movers
+      able = filter takes hosts
+  destination <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who source pool Seq.empty Nothing) controller (if Foldable.null able then hosts else able)
   -- Proposed as a bare ToObject; Event.attach re-tags it per mover, as
   -- AttachTarget's arm says.
   Foldable.for_ destination (\host -> Common.attachTogether (fmap (\mover -> (mover, Recipient.ToObject host)) movers))

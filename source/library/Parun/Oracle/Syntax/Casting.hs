@@ -20,6 +20,7 @@ import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
+import qualified Parun.Oracle.Syntax.Forbidding as Forbidding
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
@@ -52,6 +53,7 @@ import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FlashPermission as FlashPermission
 import qualified Parun.Types.FreeCast as FreeCast
+import qualified Parun.Types.GameOutcome as GameOutcome
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -415,12 +417,19 @@ rules =
             of_ PlayerRelation.You (looked (Grammar.choice [Grammar.before "you may look at the top card of your library any time, and you may " played, Scope.rarely (Grammar.before "you may look at the top card of your library any time and you may " played)]))
           ]
       opening = Grammar.choice [Pricing.turns, Grammar.before "as long as " Condition.condition]
-   in Grammar.embed make match $
-        Grammar.choice
-          [ Grammar.both (Grammar.exactly "" Nothing) said,
-            Grammar.both (just (Grammar.after opening ", ")) said,
-            swapped (Grammar.both said (just (Grammar.before " as long as " Condition.condition)))
-          ]
+      -- What they can't do is a rule by itself but for the condition.
+      forbidden = Grammar.partial (\(who, e) -> Just (who, [e])) (\(who, es) -> case es of [e] -> Just (who, e); _ -> Nothing) (Grammar.both (Grammar.after Forbidding.whoever " ") Forbidding.act)
+   in Grammar.choice
+        [ Grammar.embed make match $
+            Grammar.choice
+              [ Grammar.both (Grammar.exactly "" Nothing) said,
+                Grammar.both (just (Grammar.after opening ", ")) said,
+                Grammar.both (just (Grammar.before "as long as " (Grammar.after Condition.condition ", "))) forbidden,
+                swapped (Grammar.both (Grammar.choice [said, forbidden]) (just (Grammar.before " as long as " Condition.condition)))
+              ],
+          -- CR 104.2b, CR 104.3.
+          Grammar.exactly "you can't lose the game and your opponents can't win the game" [Static.binding PlayerRelation.You (PlayerEffect.Precluded GameOutcome.Lose), Static.binding PlayerRelation.Opponent (PlayerEffect.Precluded GameOutcome.Win)]
+        ]
 
 -- | What an instruction lets you do for the rest of the turn (CR 611.2a): "you
 -- may play an additional land this turn".

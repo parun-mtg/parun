@@ -117,30 +117,14 @@
                           "slot": "put",
                           "zone": "Battlefield"
                         }
+                      },
+                      {
+                        "type": "Attach",
+                        "value": "put"
                       }
                     ],
                     "optionality": {
                       "type": "Optional"
-                    }
-                  },
-                  {
-                    "effects": [
-                      {
-                        "type": "AttachTarget",
-                        "value": {
-                          "filter": {
-                            "type": "IsBound",
-                            "value": "put"
-                          },
-                          "slot": "self"
-                        }
-                      }
-                    ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
                     }
                   }
                 ]

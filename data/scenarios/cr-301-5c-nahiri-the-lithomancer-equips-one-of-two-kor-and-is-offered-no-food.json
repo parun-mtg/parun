@@ -124,15 +124,24 @@
       }
     },
     {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseOptional",
+          "with": "Exercises"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1,
       "do": {
         "Answer": {
-          "prompt": "ChooseAnyNumberOfPermanents",
-          "with": [
-            "$splitter"
-          ]
+          "prompt": "ChoosePermanent",
+          "with": "$splitter"
         }
       }
     },
@@ -144,9 +153,10 @@
         "View": {
           "of": "Prompt",
           "is": {
-            "kind": "ChooseAttachment",
+            "kind": "ChoosePermanent",
             "offer": {
-              "source": "$splitter",
+              "source": "$nahiri",
+              "earlier": [],
               "options": [
                 "Kor Soldier Token",
                 "Kor Soldier Token#2"
@@ -162,7 +172,7 @@
       "turn": 1,
       "do": {
         "Answer": {
-          "prompt": "ChooseAttachment",
+          "prompt": "ChoosePermanent",
           "with": "Kor Soldier Token#2"
         }
       }

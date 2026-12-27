@@ -56,7 +56,7 @@
                             {
                               "type": "IsAttachedTo",
                               "value": {
-                                "type": "Evaluated"
+                                "type": "Source"
                               }
                             }
                           ]
