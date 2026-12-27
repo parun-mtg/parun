@@ -1772,6 +1772,53 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "a seat out of the combat passes" (passed S.carol (fought CombatStep.DeclareAttackers atBob Map.empty)) passes
     Spec.assertEqWith s "a lone pass passes" (Question.Web.automatic Question.Web.MkAutoPass (requestFor (fought CombatStep.DeclareBlockers atBob Map.empty) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass]))) (Just (R.Number 0))
 
+  Spec.it s "CR 115.1 standard stops at something on the stack aimed at the seat, and auto passes it" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    bolt <- S.printingOf s registry "Lightning Bolt"
+    counterspell <- S.printingOf s registry "Counterspell"
+    growth <- S.printingOf s registry "Giant Growth"
+    mountain <- S.printingOf s registry "Mountain"
+    island <- S.printingOf s registry "Island"
+    forest <- S.printingOf s registry "Forest"
+    sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
+    sorcerersCard <- S.cardOf s registry "Prodigal Sorcerer"
+    ping <- maybe (Spec.assertFailure s "Prodigal Sorcerer has no activated ability") pure (Maybe.listToMaybe (foldMap Face.activatedAbilities (Card.Type.faces sorcerersCard)))
+    let (hers, b1) = S.addPermanent bears S.alice (Setup.emptyGame S.threePlayers)
+        (his, b2) = S.addPermanent bears S.bob b1
+        (pinger, b3) = S.addPermanent sorcerer S.bob b2
+        board = Foldable.foldl' (\gs (land, pid) -> S.landsFor land pid 3 gs) b3 ((,) <$> [mountain, island, forest] <*> [S.alice, S.bob])
+        aiming wanted p = case p of
+          Prompt.ChooseTargets _ _ _ offer -> fmap (Set.filter wanted . snd) offer
+          _ -> S.identityAnswer p
+        casting pid printing wanted gs =
+          let (card, held) = S.addHandCard printing pid gs
+           in S.runPure (aiming wanted) held (S.cast pid card)
+        atPlayer pid = (== Just pid) . Recipient.playerOf
+        atObject oid = (== Just oid) . Recipient.objectOf
+        top gs = Maybe.listToMaybe (TurnRegisters.stack (GameState.turn gs))
+        atTop gs = (== top gs) . Recipient.objectOf
+        lonePass decider pid gs = requestFor gs (Prompt.ChooseAction (Decider.MkDecider decider) pid [Action.Pass])
+        asked level gs = Question.Web.automatic level (lonePass S.alice S.alice gs)
+        standard = asked Question.Web.MkStandard
+        passed = Just (R.Number 0)
+        aimedTargets gs = fmap ObjectView.targets (foldMap PlayerView.Type.stack (Request.view (lonePass S.alice S.alice gs)))
+        atAlice = casting S.bob bolt (atPlayer S.alice) board
+        atBob = casting S.alice bolt (atPlayer S.bob) board
+        hisSpell = casting S.bob bolt (atPlayer S.bob) board
+    Spec.assertEqWith s "the Bolt targets alice" (aimedTargets atAlice) [[Recipient.ToPlayer S.alice]]
+    Spec.assertEqWith s "a Bolt at her" (standard atAlice) Nothing
+    Spec.assertEqWith s "a Bolt at her creature" (standard (casting S.bob bolt (atObject hers) board)) Nothing
+    Spec.assertEqWith s "a Counterspell at her spell" (standard (casting S.bob counterspell (atTop atBob) atBob)) Nothing
+    Spec.assertEqWith s "an ability at her" (standard (S.runPure (aiming (atPlayer S.alice)) board (Activate.activateAbility S.bob pinger ping))) Nothing
+    Spec.assertEqWith s "a Bolt at her under her own spell" (standard (casting S.alice growth (atObject hers) atAlice)) Nothing
+    Spec.assertEqWith s "CR 724.1 a Bolt at bob, whose choices carol makes" (Question.Web.automatic Question.Web.MkStandard (lonePass S.carol S.bob atBob {GameState.control = S.turnControl S.carol S.bob})) Nothing
+    Spec.assertEqWith s "auto passes a Bolt at her" (asked Question.Web.MkAutoPass atAlice) passed
+    Spec.assertEqWith s "her own spell at bob passes" (standard atBob) passed
+    Spec.assertEqWith s "her own spell at her creature passes" (standard (casting S.alice growth (atObject hers) board)) passed
+    Spec.assertEqWith s "bob's spell at his own creature passes" (standard (casting S.bob growth (atObject his) board)) passed
+    Spec.assertEqWith s "bob's Counterspell at his own spell passes" (standard (casting S.bob counterspell (atTop hisSpell) hisSpell)) passed
+    Spec.assertEqWith s "an empty stack passes" (standard board) passed
+
   Spec.it s "CR 302.6 a tile says summoning sick where it can matter: its controller's turn, or a {T} ability" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     elves <- S.printingOf s registry "Llanowar Elves"
