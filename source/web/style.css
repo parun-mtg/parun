@@ -4257,6 +4257,14 @@ details.pile.phased .card {
   grid-column: 1 / -1;
 }
 
+/* A pass a shortcut repeats, a line for each step (Question.stepList). */
+.pass-steps {
+  margin: 0;
+  padding-left: 1.6em;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
 /* How far to pass (Question.Until): quiet, after the passes. */
 .until {
   display: flex;

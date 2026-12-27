@@ -4265,6 +4265,7 @@ library
     Parun.Types.StackedAbility
     Parun.Types.StackObjectKind
     Parun.Types.StackPlacement
+    Parun.Types.StackTop
     Parun.Types.Staged
     Parun.Types.Start
     Parun.Types.StartingLifeTotal

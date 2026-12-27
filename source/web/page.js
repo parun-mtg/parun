@@ -314,8 +314,20 @@ document.addEventListener("visibilitychange", () => {
 // event made on it, so the engine finds the element it was made on (Parun.Web.Wire.eventAt).
 let shownVersion = 0;
 
-// The page no longer busy: no button left pending.
+// Whether a line typed ("change") waits for its answer, and whether a button
+// tapped since does too, as one tapped straight from the box it was typed in:
+// the engine answers each in turn, so the first answer leaves the button busy.
+let typedWaits = false;
+let tapWaits = false;
+
+// An event answered: the page no longer busy, with no button left pending,
+// unless a tap still waits.
 function idle() {
+  typedWaits = false;
+  if (tapWaits) {
+    tapWaits = false;
+    return;
+  }
   document.body.classList.remove("busy");
   for (const pending of root.querySelectorAll('button[aria-busy="true"]')) pending.removeAttribute("aria-busy");
 }
@@ -860,7 +872,9 @@ for (const type of events) {
     // button that answers (data-pending) pending: style.css words it, so the
     // view the engine diffs against (Parun.Browser.render) stays the page's.
     const tapped = type === "click" ? event.target.closest("button") : null;
+    if (type === "change") typedWaits = true;
     if (tapped) {
+      tapWaits = typedWaits;
       document.body.classList.add("busy");
       if (tapped.hasAttribute("data-pending")) tapped.setAttribute("aria-busy", "true");
     }

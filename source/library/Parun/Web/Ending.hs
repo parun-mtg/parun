@@ -14,6 +14,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.PlayerId as Codec.PlayerId
@@ -156,13 +157,16 @@ data Seen = MkSeen
     -- | The entries each has read so far, oldest first.
     logged :: Map.Map (Maybe PlayerId.PlayerId) (Seq.Seq Log.Entry),
     -- | Each seat's life whenever it or the turn changed (sampled).
-    sampledLives :: Seq.Seq (Natural.Natural, [(PlayerId.PlayerId, Integer)])
+    sampledLives :: Seq.Seq (Natural.Natural, [(PlayerId.PlayerId, Integer)]),
+    -- | Those whose log tells the news to come next in the line it ends on, a
+    -- shortcut's (Change.MkRepeated); never sent, that news coming first.
+    summed :: Set.Set (Maybe PlayerId.PlayerId)
   }
   deriving (Eq, Show)
 
 -- | Nothing seen yet.
 unseen :: Seen
-unseen = MkSeen Map.empty Map.empty Seq.empty
+unseen = MkSeen Map.empty Map.empty Seq.empty Set.empty
 
 -- | What someone who starts watching at this view has seen, `seen` holding
 -- what their log opens with: the turn before it still to read (Log.late).
@@ -183,20 +187,24 @@ caughtUp naming shown seen = seen {marks = marks (see naming shown seen)}
 moved :: Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> Seen -> Seen
 moved from to seen =
   let goes seat = if seat == from then to else seat
-   in seen {marks = Map.mapKeys (Bifunctor.first goes) (marks seen), logged = Map.mapKeys goes (logged seen)}
+   in seen {marks = Map.mapKeys (Bifunctor.first goes) (marks seen), logged = Map.mapKeys goes (logged seen), summed = Set.map goes (summed seen)}
 
 -- | What was seen, with the entries of the view its seat has not read yet
--- logged for that seat, and each seat's life sampled.
+-- logged for that seat, unless its log sums them up already, and each seat's
+-- life sampled. A view read again is no news, though its turn is told again.
 see :: Naming.Naming -> PlayerView.PlayerView -> Seen -> Seen
 see naming shown seen =
   let (marks', unread) = Log.unseen naming (marks seen) shown
-      now = fmap (\seat -> (SeatView.player seat, SeatView.life seat)) (PlayerView.seats shown)
-   in MkSeen marks' (Map.alter (Just . flip Log.appended unread . Maybe.fromMaybe Seq.empty) (PlayerView.viewer shown) (logged seen)) (sampled (PlayerView.turn shown) now (sampledLives seen))
+      now = fmap (\s -> (SeatView.player s, SeatView.life s)) (PlayerView.seats shown)
+      seat = PlayerView.viewer shown
+      news = if Set.member seat (summed seen) then [] else unread
+   in MkSeen marks' (Map.alter (Just . flip Log.appended news . Maybe.fromMaybe Seq.empty) seat (logged seen)) (sampled (PlayerView.turn shown) now (sampledLives seen)) (if Foldable.all Log.isTurn unread then summed seen else Set.delete seat (summed seen))
 
 -- | What was seen, with this change of who plays a seat logged for `seat`,
 -- or for one watching with no seat, the seats called as `naming` names them;
 -- what the host sees only where it last read otherwise, since a guest is told
--- it again as they rejoin.
+-- it again as they rejoin. A shortcut's line stands for all it did, which
+-- the next view brings.
 note :: Naming.Naming -> Change.Change -> Maybe PlayerId.PlayerId -> Seen -> Seen
 note naming change seat seen =
   let entry = Log.MkChanged . Change.sentence naming
@@ -204,7 +212,10 @@ note naming change seat seen =
       -- What the host sees at each level, as the log says it.
       levels = fmap (entry . Change.MkHostSees . fst) Level.levels
       again = Foldable.elem (entry change) levels && Foldable.find (\e -> Foldable.elem e levels) (Seq.reverse read') == Just (entry change)
-   in if again then seen else seen {logged = Map.insert seat (read' |> entry change) (logged seen)}
+      sums = case change of
+        Change.MkRepeated {} -> Set.insert seat
+        _ -> id
+   in if again then seen else seen {logged = Map.insert seat (read' |> entry change) (logged seen), summed = sums (summed seen)}
 
 -- | The entries a seat, or one watching with no seat, has read so far,
 -- oldest first.

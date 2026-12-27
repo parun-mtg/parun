@@ -119,6 +119,23 @@ spec s registry = Spec.describe s "WebManabrew" $ do
           ask <- askOf [] asked
           Just (either (Just . Wire.message) (const Nothing) (Ask.respond ask (Value.object [Value.pair "type" (Value.string "pass")])))
     Spec.assertEqWith s "refused, and why" passed (Just (Just (Text.pack "you may not pass here")))
+  Spec.it s "CR 733.2a a repeat is proposed by its pass, then its count, or not at all" $ do
+    loop <- ShortcutSpec.gond s registry S.bothPlayers
+    let picking indices = Value.object [Value.pair "type" (Value.string "selectionDecision"), Value.pair "chosenIndices" (Value.array (fmap Value.integer indices))]
+        counting n = Value.object [Value.pair "type" (Value.string "numberDecision"), Value.pair "chosenNumber" (Value.integer n)]
+        proposing outputs = do
+          ShortcutSpec.MkStanding _ asked <- ShortcutSpec.playing loop Map.empty (ShortcutSpec.planned 1 [0])
+          ask <- askOf [] asked
+          let go current remaining = case remaining of
+                [] -> Nothing
+                output' : rest -> case Ask.respond current output' of
+                  Right (Ask.MkNext next) -> go next rest
+                  Right (Ask.MkAnswer _ reply) -> Just reply
+                  Left _ -> Nothing
+          go ask outputs
+    Spec.assertEqWith s "the one pass, seven times" (proposing [picking [0], counting 7]) (Just (R.Array [R.Number 0, R.Number 7]))
+    Spec.assertEqWith s "past the most" (proposing [picking [0], counting 101]) Nothing
+    Spec.assertEqWith s "never mind" (proposing [picking [1]]) (Just R.Null)
   Spec.it s "CR 104.3a a player concedes while another is asked, and the other wins" $ do
     match <- begun s registry (Just S.alice) burn
     let directive = Value.object [Value.pair "type" (Value.string "concede")]

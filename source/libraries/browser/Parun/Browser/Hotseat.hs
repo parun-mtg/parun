@@ -206,6 +206,8 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
         -- The depth of the game the last prompt was asked in.
         depthRef <- IORef.newIORef 0
         runRef <- IORef.newIORef ([], False)
+        -- The shortcut being proposed or reviewed (Change.repeating).
+        shortcutRef <- IORef.newIORef Nothing
         let lookUp = Identity.runIdentity . Interpreter.chosenCard registry
             -- Each seat a person plays on its clock, if timed, kept as
             -- it starts for a reload to charge.
@@ -366,6 +368,20 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
                     breathe,
                   Observer.after = \_ _ -> pure ()
                 }
+            -- A shortcut told of once its terms are settled, ahead of the
+            -- decision it leaves the game at, whose view its line sums up;
+            -- not told again where the game is being made again.
+            watchShortcut =
+              Observer.MkObserver
+                { Observer.before = \asked -> Monad.unless (Change.settling asked) . Game.underneath $ do
+                    taken <- IORef.atomicModifyIORef' shortcutRef ((,) Nothing)
+                    Foldable.for_ taken $ \change -> do
+                      wired <- Seating.wiredNaming <$> seatedNow
+                      left <- IORef.readIORef storedRef
+                      noted change
+                      Monad.when (Foldable.null left) (announce others wired change),
+                  Observer.after = \asked answer -> Game.underneath (IORef.modifyIORef' shortcutRef (Change.repeating asked answer))
+                }
             -- Out of time in a game of three or more or a subgame,
             -- likewise.
             expire seat request = Monad.when (rewinds && Web.Question.atPriority request && not (Web.Question.decisive request)) (leaveNow seat)
@@ -426,6 +442,8 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
               IORef.writeIORef latestRef (Just (seat, gs, depth))
               lookAgain
               moving seatRef breathRef (Set.toList (Seating.here seats)) (\s -> Map.member (PlayerId.unwrap s + 1) (PlayOptions.bots (Seating.options started seats))) seat gs depth
+              wired <- Seating.wiredNaming <$> seatedNow
+              IORef.modifyIORef' guestsRef (Map.mapWithKey (\guest seen -> if Set.member (Just guest) (Ending.summed seen) then Ending.see wired (PlayerView.Engine.viewFor (Viewpoint.Seat guest) gs) seen else seen))
               banks >>= decides seat gs depth
             -- The table the host watches as the last decision left it, at its
             -- level (CR 400.2).
@@ -461,7 +479,7 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
               banksNow = banks,
               hands = \seat taker link -> hand seat taker link >> Browser.tapping page (Screen.MkQuestion Web.Question.MkPrintedTexts)
             }
-        (reached, scenario) <- hearingGuests (played (Protocol.resumed next replayed keep (departing answered)) next keep [Link.deciding movedOn, watchPending] breathe playing pooled)
+        (reached, scenario) <- hearingGuests (played (Protocol.resumed next replayed keep (departing answered)) next keep [watchShortcut, Link.deciding movedOn, watchPending] breathe playing pooled)
         finished <- IORef.readIORef seatRef
         watching <- IORef.readIORef watchRef
         sent <- IORef.readIORef guestsRef
@@ -619,8 +637,11 @@ exchange lookUp page seatRef leave concede request =
             Web.Question.MkConceded -> do
               left <- concedeAtOnce seatRef concede asked
               -- Not left at once: passes, conceding at its next concession
-              -- question.
-              pure (if left then Nothing else fmap R.Number (Web.Question.passIndex pending))
+              -- question; one that may not pass (CR 733.2c) acts first.
+              case Web.Question.passIndex pending of
+                _ | left -> pure Nothing
+                Nothing -> asking pending {Request.problem = Just (Text.pack "You will concede once you have done something here.")} picked Nothing focus typed
+                Just i -> pure (Just (R.Number i))
             -- A pick made from the card's sheet leaves the sheet open.
             Web.Question.MkPicking now -> do
               case e of

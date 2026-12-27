@@ -76,6 +76,7 @@ import qualified Parun.Web.Mana as Mana
 import qualified Parun.Web.Side as Side
 import qualified Parun.Web.Stops as Stops
 import qualified Parun.Web.StopsMenu as StopsMenu
+import qualified Text.Read as Read
 
 -- | What a tap or a typed line does to the answer under way.
 data Event
@@ -287,6 +288,14 @@ initial request =
            in fmap (\(r, _) -> Maybe.fromMaybe 0 (lookup r hinted)) lethal
         Nothing -> []
    in case (Text.unpack (Question.kind question), damageOf request) of
+        -- The pass just tried, as often as it goes; else the newest, once.
+        ("ProposeShortcut", _) ->
+          let tried :: [(Natural.Type.Natural, R.Reply)]
+              tried = zip [0 ..] (Foldable.fold (Protocol.field "passes" offer >>= Protocol.arrayOf))
+              short pass = Protocol.field "exhausted" pass == Just (R.Boolean True)
+           in case Foldable.find (short . snd) tried of
+                Just (i, pass) -> Set.fromList [(0, i), (1, Maybe.fromMaybe 1 (Protocol.field "most" pass >>= Protocol.naturalOf))]
+                Nothing -> Set.fromList [(0, 0), (1, 1)]
         ("AssignCombatDamage", Just (lethal, total))
           -- A trampler's, or an offer sending no hint: lethal to each in turn, the rest to the last.
           | Foldable.any ((> 0) . snd) lethal || Foldable.all (== 0) hint ->
@@ -444,7 +453,7 @@ replaced old new screen =
 -- the card being read and the log.
 view :: Naming.Naming -> Request.Request -> Screen -> Html.Html Event
 view naming request screen =
-  table naming request screen (MkLevel <$> StopsMenu.view (level screen)) (barControls (hosts screen) (if decisive request then Just MkConcede else MkConcede <$ passIndex request)) (cues naming request (selected screen) (focus screen)) $
+  table naming request screen (MkLevel <$> StopsMenu.view (level screen)) (barControls (hosts screen) (MkConcede <$ Monad.guard (decisive request || atPriority request || Maybe.isJust (passIndex request)))) (cues naming request (selected screen) (focus screen)) $
     foldMap (pure . eyebrow naming) (Request.view request)
       <> turnBegun naming (viewerOf request) screen
       <> changed screen
@@ -624,7 +633,7 @@ logView naming board viewer screen =
       total = Seq.length (logged screen)
       unread = Seq.length (Seq.filter (not . Log.isTurn) (Seq.drop (total - newest) (logged screen)))
       -- The newest entries link their cards; older ones stay plain text.
-      listed limit = Log.grouped naming viewer (\j -> if j < 60 then linksOf board else Nothing) (>= total - newest) (Seq.take limit (Log.newestFirst entries))
+      listed shownMost = Log.grouped naming viewer (\j -> if j < 60 then linksOf board else Nothing) (>= total - newest) (Seq.take shownMost (Log.newestFirst entries))
    in do
         Monad.guard (total > 0)
         List.singleton
@@ -1003,93 +1012,108 @@ atPriority request = Question.kind (Request.question request) == Text.pack "Choo
 
 -- | What an event does, the options picked so far being `picked`.
 step :: Naming.Naming -> Request.Request -> Set.Set (Natural.Type.Natural, Natural.Type.Natural) -> Event -> Text.Text -> Outcome
-step naming request picked event typed = case event of
-  MkAnswer reply -> MkReplied reply
-  MkToggle g i
-    -- An item placed is taken out again, those after it moving up.
-    | Just _ <- ordering naming request ->
-        let placed = fmap snd (Set.toAscList picked)
-         in MkPicking . Set.fromList . zip [0 ..] $ if Foldable.elem i placed then filter (/= i) placed else placed <> [i]
-    -- A card put where it is taken out again; put in the other pile, it
-    -- moves there, last.
-    | Just _ <- piles request ->
-        let placed = fmap (\(k, j) -> (mod k 2, j)) (Set.toAscList picked)
-            others = filter ((/= i) . snd) placed
-            kept = if Foldable.elem (g, i) placed then others else others <> [(g, i)]
-         in MkPicking $
-              Set.fromList
-                ( do
-                    (n, (p, j)) <- zip [0 ..] kept
-                    pure (n * 2 + p, j)
-                )
-    | Set.member (g, i) picked -> MkPicking $ Set.delete (g, i) picked
-    | Just True <- exclusive <$> (picker naming request >>= \chooser -> Maybe.listToMaybe (List.genericDrop g (groups chooser))) -> MkPicking . Set.insert (g, i) $ Set.filter ((/= g) . fst) picked
-    | otherwise -> MkPicking $ Set.insert (g, i) picked
-  -- What is not placed follows what is, in the order offered: an ordering's
-  -- items last, a pile's cards on top below those placed there.
-  MkSubmit
-    | Just (_, items) <- ordering naming request ->
-        let placed = fmap snd (Set.toAscList picked)
-         in MkReplied . R.Array . fmap (R.Number . toInteger) $ placed <> filter (\x -> Foldable.notElem x placed) [0 .. Natural.length items - 1]
-    | Just (_, from) <- piles request ->
-        let placed = Set.toAscList picked
-            rest = filter (\j -> Foldable.notElem j (fmap snd placed)) [0 .. Natural.length from - 1]
-            pile js = R.Array (fmap (List.genericIndex from) js)
-         in MkReplied $
-              R.Array
-                [ pile
-                    (fmap snd (filter (\(k, _) -> odd k) placed)),
-                  pile
-                    ( ( do
-                          (k, j) <- placed
-                          Monad.guard (even k)
-                          pure j
+step naming request picked event typed =
+  let kind = Question.kind (Request.question request)
+      repeating = Request.view request >>= \shown -> repeatables naming shown request
+      review = Request.view request >>= \shown -> reviewing naming shown request
+      within offered top = case Read.readMaybe (Text.unpack (Text.strip typed)) of
+        Just n | offered n -> MkPicking (Set.insert (1, n) (Set.filter ((/= 1) . fst) picked))
+        _ -> MkRefused (Text.pack ("Type a number from 1 to " <> show top <> "."))
+   in case event of
+        MkAnswer reply -> MkReplied reply
+        MkToggle g i
+          -- One pass stays picked, its count within its own most.
+          | Just passes <- repeating ->
+              let next = Set.insert (g, i) (Set.filter ((/= g) . fst) picked)
+               in MkPicking (maybe next (\(which, _, times) -> Set.fromList [(0, which), (1, times)]) (proposed passes next))
+          | kind == Text.pack "ReviewShortcut" -> MkPicking (if Set.member (g, i) picked then Set.delete (g, i) picked else Set.insert (g, i) (Set.filter ((/= g) . fst) picked))
+          -- An item placed is taken out again, those after it moving up.
+          | Just _ <- ordering naming request ->
+              let placed = fmap snd (Set.toAscList picked)
+               in MkPicking . Set.fromList . zip [0 ..] $ if Foldable.elem i placed then filter (/= i) placed else placed <> [i]
+          -- A card put where it is taken out again; put in the other pile, it
+          -- moves there, last.
+          | Just _ <- piles request ->
+              let placed = fmap (\(k, j) -> (mod k 2, j)) (Set.toAscList picked)
+                  others = filter ((/= i) . snd) placed
+                  kept = if Foldable.elem (g, i) placed then others else others <> [(g, i)]
+               in MkPicking $
+                    Set.fromList
+                      ( do
+                          (n, (p, j)) <- zip [0 ..] kept
+                          pure (n * 2 + p, j)
                       )
-                        <> rest
+          | Set.member (g, i) picked -> MkPicking $ Set.delete (g, i) picked
+          | Just True <- exclusive <$> (picker naming request >>= \chooser -> Maybe.listToMaybe (List.genericDrop g (groups chooser))) -> MkPicking . Set.insert (g, i) $ Set.filter ((/= g) . fst) picked
+          | otherwise -> MkPicking $ Set.insert (g, i) picked
+        -- What is not placed follows what is, in the order offered: an ordering's
+        -- items last, a pile's cards on top below those placed there.
+        MkSubmit
+          | Just passes <- repeating -> maybe (MkPicking picked) (\(which, _, times) -> MkReplied (R.Array [R.Number (toInteger which), R.Number (toInteger times)])) (proposed passes picked)
+          | Just (_, items) <- ordering naming request ->
+              let placed = fmap snd (Set.toAscList picked)
+               in MkReplied . R.Array . fmap (R.Number . toInteger) $ placed <> filter (\x -> Foldable.notElem x placed) [0 .. Natural.length items - 1]
+          | Just (_, from) <- piles request ->
+              let placed = Set.toAscList picked
+                  rest = filter (\j -> Foldable.notElem j (fmap snd placed)) [0 .. Natural.length from - 1]
+                  pile js = R.Array (fmap (List.genericIndex from) js)
+               in MkReplied $
+                    R.Array
+                      [ pile
+                          (fmap snd (filter (\(k, _) -> odd k) placed)),
+                        pile
+                          ( ( do
+                                (k, j) <- placed
+                                Monad.guard (even k)
+                                pure j
+                            )
+                              <> rest
+                          )
+                      ]
+        MkSubmit -> case picker naming request of
+          Just chooser ->
+            let chosen = do
+                  (g, group) <- zip [0 ..] (groups chooser)
+                  pure
+                    ( do
+                        (i, (reply, _)) <- zip [0 ..] (options group)
+                        Monad.guard (Set.member (g, i) picked)
+                        pure reply
                     )
-                ]
-  MkSubmit -> case picker naming request of
-    Just chooser ->
-      let chosen = do
-            (g, group) <- zip [0 ..] (groups chooser)
-            pure
-              ( do
-                  (i, (reply, _)) <- zip [0 ..] (options group)
-                  Monad.guard (Set.member (g, i) picked)
-                  pure reply
-              )
-          wrong = fmap (Bifunctor.second Natural.length) (filter (\(group, picks) -> Natural.length picks < least group || Natural.length picks > most group) (zip (groups chooser) chosen))
-       in case wrong of
-            -- The heading states the question; a lone group's refusal says
-            -- only what is wrong with the picks.
-            (group, count) : _
-              | [_] <- groups chooser -> MkRefused (Text.pack (misPicked group count))
-              | otherwise -> MkRefused $ title group <> Text.pack (": pick " <> bounds group <> ".")
-            [] -> either MkRefused MkReplied $ finish chooser chosen
-    Nothing -> MkPicking picked
-  MkTyped
-    | Question.kind (Request.question request) == Text.pack "ChooseCardName" ->
-        if Text.null (Text.strip typed) then MkRefused (Text.pack "Type the name of a card.") else MkReplied . R.Text $ Text.strip typed
-  MkTyped -> either (MkRefused . (Text.pack "That reply does not read: " <>)) MkReplied $ Common.parse typed >>= Codec.Reply.fromValue
-  MkReady -> MkPicking picked
-  -- The page leaves the game before the step (Parun.Browser.Hotseat).
-  MkAway _ -> MkPicking picked
-  MkClear -> MkPicking Set.empty
-  MkRead _ -> MkPicking picked
-  MkClose -> MkPicking picked
-  MkSwitch _ -> MkPicking picked
-  MkPrintedTexts -> MkPicking picked
-  MkFocus _ -> MkPicking picked
-  MkPeek _ -> MkPicking picked
-  MkUnpeek -> MkPicking picked
-  MkLevel _ -> MkPicking picked
-  MkConcede
-    | decisive request || atPriority request -> MkConceded
-    | otherwise -> maybe (MkRefused $ Text.pack "Concede when you have priority.") (MkReplied . R.Number) $ passIndex request
-  -- The seat keeps what is typed (query).
-  MkFilter -> MkPicking picked
-  MkSkip _ -> maybe (MkRefused $ Text.pack "There is no pass to make.") (MkReplied . R.Number) $ passIndex request
-  MkAuto -> maybe (MkRefused $ Text.pack "Auto can't pay the rest of this cost. Choose a source.") MkReplied $ auto request
+                wrong = fmap (Bifunctor.second Natural.length) (filter (\(group, picks) -> Natural.length picks < least group || Natural.length picks > most group) (zip (groups chooser) chosen))
+             in case wrong of
+                  -- The heading states the question; a lone group's refusal says
+                  -- only what is wrong with the picks.
+                  (group, count) : _
+                    | [_] <- groups chooser -> MkRefused (Text.pack (misPicked group count))
+                    | otherwise -> MkRefused $ title group <> Text.pack (": pick " <> bounds group <> ".")
+                  [] -> either MkRefused MkReplied $ finish chooser chosen
+          Nothing -> MkPicking picked
+        MkTyped
+          | Just (_, pass, _) <- repeating >>= \passes -> proposed passes picked -> within (\n -> 1 <= n && n <= limit pass) (limit pass)
+          | Just asked <- review -> within (\n -> Map.member n (stops asked)) (maybe 0 fst (Map.lookupMax (stops asked)))
+          | Question.kind (Request.question request) == Text.pack "ChooseCardName" ->
+              if Text.null (Text.strip typed) then MkRefused (Text.pack "Type the name of a card.") else MkReplied . R.Text $ Text.strip typed
+        MkTyped -> either (MkRefused . (Text.pack "That reply does not read: " <>)) MkReplied $ Common.parse typed >>= Codec.Reply.fromValue
+        MkReady -> MkPicking picked
+        -- The page leaves the game before the step (Parun.Browser.Hotseat).
+        MkAway _ -> MkPicking picked
+        MkClear -> MkPicking Set.empty
+        MkRead _ -> MkPicking picked
+        MkClose -> MkPicking picked
+        MkSwitch _ -> MkPicking picked
+        MkPrintedTexts -> MkPicking picked
+        MkFocus _ -> MkPicking picked
+        MkPeek _ -> MkPicking picked
+        MkUnpeek -> MkPicking picked
+        MkLevel _ -> MkPicking picked
+        MkConcede
+          | decisive request || atPriority request -> MkConceded
+          | otherwise -> maybe (MkRefused $ Text.pack "Concede when you have priority.") (MkReplied . R.Number) $ passIndex request
+        -- The seat keeps what is typed (query).
+        MkFilter -> MkPicking picked
+        MkSkip _ -> maybe (MkRefused $ Text.pack "There is no pass to make.") (MkReplied . R.Number) $ passIndex request
+        MkAuto -> maybe (MkRefused $ Text.pack "Auto can't pay the rest of this cost. Choose a source.") MkReplied $ auto request
 
 -- | What is wrong with a group's count of picks, outside its bounds: too
 -- few ("Pick 1 first.", "Pick at least 2 first.") or too many ("Pick only
@@ -1523,6 +1547,16 @@ form naming request texts picked focused typed =
       fits (g, group) = let n = Natural.length (filter ((== g) . fst) (Set.toList picked)) in least group <= n && n <= most group
       makes yields = if Foldable.null yields then Text.empty else Text.pack " (makes " <> Text.intercalate (Text.pack " or ") (fmap (foldMap (\m -> Text.pack "{" <> Wording.manaType m <> Text.pack "}")) yields) <> Text.pack ")"
       heading t = Html.element (Text.pack "h2") [] (Mana.rich $ Text.pack t)
+      -- A heading scrolled into view as it arrives (page.js's data-reveal):
+      -- on a phone the sheet may stand scrolled to the last question's buttons.
+      revealed t = Element.keyed "div" [] [] [(t, Html.element (Text.pack "h2") [Element.attr "data-reveal" Text.empty] (Mana.rich t))]
+      -- The steps of a pass, numbered.
+      stepList = Element.el "ol" ["pass-steps"] [] . fmap (Element.el "li" [] [] . Mana.rich)
+      -- A number from 1 to `greatest`, group 1's pick, stepped or, past a
+      -- segmented bar's length, typed.
+      numbered label spoken n greatest previous next =
+        Element.el "div" ["amount-row"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack label)] [Element.el "span" ["amount-label"] [] [Element.string label], stepper 1 spoken [] [Element.string (show n)] previous next]
+          : (Monad.guard (greatest > Int.toNaturalSaturating segmentedPast) *> [numberInput])
    in case Text.unpack (Question.kind question) of
         "PlayOrDraw" ->
           heading "Play first or draw?" : do
@@ -1533,6 +1567,32 @@ form naming request texts picked focused typed =
         "DeclareMulligan" ->
           heading ("Keep this hand, or mulligan?" <> foldMap (\n -> " A mulligan puts " <> Text.unpack (Wording.count n "card") <> " on the bottom.") (Protocol.field "bottom" offer >>= Protocol.naturalOf))
             : [primary (MkAnswer . R.Text $ Text.pack "Keep") (Text.pack "Keep"), button (MkAnswer . R.Text $ Text.pack "Mulligan") (Text.pack "Mulligan")]
+        "ProposeShortcut"
+          | Just shown <- Request.view request,
+            Just passes <- repeatables naming shown request,
+            Just (which, pass, times) <- proposed passes picked ->
+              revealed (Text.pack "Repeat what you just did?")
+                : (Monad.guard (Foldable.length passes > 1) *> [Element.el "div" ["actions"] [] (fmap (\(i, one) -> pressable [] [] (pressedIf (i == which)) (MkToggle 0 i) (Mana.rich (called one))) (zip [0 ..] passes))])
+                  <> [stepList (taking pass)]
+                  <> (Monad.guard (exhausted pass) *> [nudge (onlySo pass)])
+                  <> numbered "Times" (Text.pack "times") times (limit pass) (Monad.guard (times > 1) *> Just (times - 1)) (Monad.guard (times < limit pass) *> Just (times + 1))
+                  <> [Element.el "div" ["passes"] [] [primary MkSubmit (Text.pack "Propose"), button (MkAnswer R.Null) (Text.pack "Never mind")]]
+        "ReviewShortcut"
+          | Just shown <- Request.view request,
+            Just review <- reviewing naming shown request ->
+              let accept = primary (MkAnswer (R.Number 0)) (Text.pack "Accept")
+               in case stopping review picked of
+                    Just (lap, places)
+                      | Set.member (0, 0) picked ->
+                          revealed (Text.pack "Stop it where?")
+                            : numbered "Repeat" (Text.pack "repeat") lap (repeats review) (fst <$> Map.lookupLT lap (stops review)) (fst <$> Map.lookupGT lap (stops review))
+                              <> [ Element.el "div" ["actions"] [] (fmap (\(reply, label) -> button (MkAnswer reply) (Offer.capitalised label)) places),
+                                   Element.el "div" ["passes"] [] [button (MkToggle 0 0) (Text.pack "Back")]
+                                 ]
+                    found ->
+                      revealed (proposal review)
+                        : stepList (along review)
+                        : [Element.el "div" ["passes"] [] (accept : (Monad.guard (Maybe.isJust found) *> [button (MkToggle 0 0) (Text.pack "Stop it\x2026")]))]
         "ChooseManaToSpend"
           | Just units <- Protocol.arrayOf offer,
             Just shownUnits <- traverse (Offer.decoded Codec.ManaUnit.codec) units ->
@@ -1542,8 +1602,8 @@ form naming request texts picked focused typed =
             Just options' <- Protocol.arrayOf offer ->
               let (passes, others) = List.partition (isPass . snd) (Offer.distinct shown options')
                   -- A mana ability is in its permanent's sheet, not the list.
-                  -- Proposing a shortcut (CR 733.2a) is not implemented (#9337).
-                  rest = filter (\(_, option) -> not (isManaAbility option || actionOf option == Just (Text.pack "RepeatPass"))) others
+                  -- Repeating a pass (CR 733.2a) belongs to no object, so it sits by Pass.
+                  (repeating, rest) = List.partition ((== Just (Text.pack "RepeatPass")) . actionOf . snd) (filter (not . isManaAbility . snd) others)
                   controlled = Question.for question
                   yours = Stops.ownTurn request shown
                   settled = Foldable.null (PlayerView.stack shown)
@@ -1555,7 +1615,7 @@ form naming request texts picked focused typed =
                       <> [(Phase.Ending EndingStep.EndStep, if yours then "Pass to end step" else "Pass to their end step")]
                   prompt
                     -- CR 733.2c.
-                    | Foldable.null passes = "You stopped the shortcut here, so do something other than pass."
+                    | Foldable.null passes = "You stopped the repeat, so do something other than pass."
                     | not settled = "Respond, or pass to let the top of the stack resolve."
                     -- CR 509: a stop here shows the blocks (Stops.blocksShown).
                     | PlayerView.phase shown == Phase.Combat CombatStep.DeclareBlockers, not (Map.null (PlayerView.blockers shown)) = "Blocks are declared. Respond, or pass to go on to combat damage."
@@ -1586,6 +1646,7 @@ form naming request texts picked focused typed =
                       <> actionGroup "Still yours after you pass" kept
                       <> [ Element.el "div" ["passes"] [] $
                              fmap (\(i, option) -> pendingAs (pendingFor option) (primary (MkAnswer $ R.Number i) (Text.pack (if settled then "Pass" else "Pass and resolve")))) passes
+                               <> fmap (\(i, _) -> button (MkAnswer $ R.Number i) (Text.pack "Repeat\x2026")) repeating
                                <> (Monad.guard (settled && not (Foldable.null passes)) *> [shortcut ["turn"] "E" (MkSkip (MkTurns (if yours then MkThisTurn turn else MkOwnTurn))) (Text.pack (if yours then "End turn" else "Pass to my turn"))])
                          ]
                       <> do
@@ -1882,10 +1943,6 @@ form naming request texts picked focused typed =
                       <> do
                         Just withdrawal <- [Question.withdraw question]
                         pure (cancel withdrawal)
-        "ProposeShortcut"
-          | Just shown <- Request.view request,
-            Just (asked, choices) <- proposing naming shown request ->
-              heading (Text.unpack asked) : [Element.el "div" ["actions"] [] (fmap (\(reply, label) -> button (MkAnswer reply) label) choices)]
         -- One of several yields, shares, costs or places, answered by its index.
         kind
           | Just shown <- Request.view request,
@@ -2151,23 +2208,105 @@ shortcutSteps :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> [Text.Text
 shortcutSteps naming shown offer =
   let worded taken =
         let seat = foldMap (Wording.subject naming (PlayerView.viewer shown)) (Protocol.field "player" taken >>= Offer.playerOf)
-            phrase = if isPass taken then Text.pack "pass" else Offer.actionPhrase (Just naming) shown taken
+            phrase = stepPhrase (Just naming) shown taken
          in seat <> Text.pack " " <> (if seat == Text.pack "You" then phrase else Wording.thirdPerson phrase)
    in foldMap (fmap worded) (Protocol.field "steps" offer >>= Protocol.arrayOf)
 
--- | A shortcut's proposal (CR 733.2a): its heading, and each answer offered
--- with its label: each pass once or as often as it may be, or none.
---
--- Any count between is not implemented (#9337).
-proposing :: Naming.Naming -> PlayerView.PlayerView -> Request.Request -> Maybe (Text.Text, [(R.Reply, Text.Text)])
-proposing naming shown request = do
+-- | What a step of a pass does, as a verb phrase.
+stepPhrase :: Maybe Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
+stepPhrase naming shown taken = if isPass taken then Text.pack "pass" else Offer.actionPhrase naming shown taken
+
+-- | "once", "3 times".
+timesOver :: Natural.Type.Natural -> Text.Text
+timesOver n = if n == 1 then Text.pack "once" else Wording.count n "time"
+
+-- | A pass of a loop its player may repeat (CR 733.2a).
+data Repeatable = MkRepeatable
+  { -- | What tells it from the others: its first step, and how many it has.
+    called :: Text.Text,
+    -- | Each step in words.
+    taking :: [Text.Text],
+    -- | The most times it may be repeated.
+    limit :: Natural.Type.Natural,
+    -- | Whether it was tried, and stops repeating there.
+    exhausted :: Bool
+  }
+
+-- | The passes a proposal's player may repeat, newest first.
+repeatables :: Naming.Naming -> PlayerView.PlayerView -> Request.Request -> Maybe [Repeatable]
+repeatables naming shown request = do
+  Monad.guard (Question.kind (Request.question request) == Text.pack "ProposeShortcut")
   passes <- Protocol.field "passes" (Question.offer (Request.question request)) >>= Protocol.arrayOf
-  offered <- Traversable.for (zip [0 ..] passes) $ \(i, pass) -> do
-    limit <- Protocol.field "most" pass >>= Protocol.naturalOf
-    let labelled times = (R.Array [R.Number i, R.Number (toInteger times)], Text.pack "Repeat " <> times' times <> Text.pack ": " <> Text.intercalate (Text.pack ", ") (shortcutSteps naming shown pass))
-        times' n = if n == 1 then Text.pack "once" else Wording.count n "time"
-    pure (fmap labelled (if limit > 1 then [1, limit] else [1]))
-  pure (Text.pack "Choose what to repeat, and how many times.", Foldable.concat offered <> [(R.Null, Text.pack "Never mind")])
+  Traversable.for passes $ \pass -> do
+    first : rest <- Protocol.field "steps" pass >>= Protocol.arrayOf
+    bound <- Protocol.field "most" pass >>= Protocol.naturalOf
+    pure
+      MkRepeatable
+        { called = Offer.capitalised (stepPhrase (Just naming) shown first) <> Text.pack " (" <> Wording.count (Natural.length rest + 1) "step" <> Text.pack ")",
+          taking = shortcutSteps naming shown pass,
+          limit = bound,
+          exhausted = Protocol.field "exhausted" pass == Just (R.Boolean True)
+        }
+
+-- | Why a pass can't be repeated more often, once tried.
+onlySo :: Repeatable -> Text.Text
+onlySo pass = Text.pack "This can only be repeated " <> timesOver (limit pass) <> Text.pack "."
+
+-- | The pass of a proposal picked, by its place, and how many times: picks
+-- of groups 0 and 1, the newest and once where nothing is.
+proposed :: [Repeatable] -> Set.Set (Natural.Type.Natural, Natural.Type.Natural) -> Maybe (Natural.Type.Natural, Repeatable, Natural.Type.Natural)
+proposed passes picked = do
+  let pickOf g = fmap snd (Foldable.find ((== g) . fst) picked)
+      which = Maybe.fromMaybe 0 (pickOf 0)
+  pass <- Maybe.listToMaybe (List.genericDrop which passes)
+  pure (which, pass, max 1 (min (limit pass) (Maybe.fromMaybe 1 (pickOf 1))))
+
+-- | Where a shortcut may be stopped (CR 733.2b): each repeat, counted from
+-- one, with the answers that stop it there, by what is on the stack then.
+data Review = MkReview
+  { -- | Who proposes what, and who has stopped it already.
+    proposal :: Text.Text,
+    -- | Each step of the pass in words.
+    along :: [Text.Text],
+    repeats :: Natural.Type.Natural,
+    stops :: Map.Map Natural.Type.Natural [(R.Reply, Text.Text)]
+  }
+
+reviewing :: Naming.Naming -> PlayerView.PlayerView -> Request.Request -> Maybe Review
+reviewing naming shown request = do
+  let offer = Question.offer (Request.question request)
+  Monad.guard (Question.kind (Request.question request) == Text.pack "ReviewShortcut")
+  times <- Protocol.field "times" offer >>= Protocol.naturalOf
+  steps <- Protocol.field "steps" offer >>= Protocol.arrayOf
+  entries <- Protocol.field "entries" offer >>= Protocol.arrayOf
+  let placeOf entry = (,) <$> (Protocol.field "repeat" entry >>= Protocol.naturalOf) <*> (Protocol.field "step" entry >>= Protocol.naturalOf)
+      onStack n = case Maybe.listToMaybe (List.genericDrop n steps) >>= Protocol.field "top" of
+        Nothing -> Text.pack "with nothing on the stack"
+        Just top ->
+          let named key = fmap (\object -> Maybe.fromMaybe (Offer.objectName shown object) (Protocol.field "name" top >>= Offer.textOf)) (Protocol.field key top)
+           in Text.pack "with " <> Maybe.fromMaybe (maybe (Text.pack "an ability") (<> Text.pack "'s ability") (named "source")) (named "spell") <> Text.pack " on the stack"
+      -- Two chances with the same on the stack, told apart by their steps.
+      worded places (i, n) =
+        let label = onStack n
+            alike = Foldable.length (filter ((== label) . onStack . snd) places) > 1
+         in (R.Number i, label <> (if alike then Text.pack (", after step " <> show n) else Text.empty))
+      proposer = foldMap (Offer.playerName naming) (Protocol.field "proposer" offer)
+      already at = do
+        (lap, n) <- placeOf at
+        pure (Text.pack " " <> foldMap (Offer.playerName naming) (Protocol.field "player" at) <> Text.pack (" would stop it in repeat " <> show lap <> ", ") <> onStack n <> Text.pack ".")
+  placed <- traverse (\(i, entry) -> fmap (\(lap, n) -> (lap, [(i, n)])) (placeOf entry)) (filter ((/= R.Null) . snd) (zip [0 ..] entries))
+  pure
+    MkReview
+      { proposal = proposer <> Text.pack " wants to repeat this " <> timesOver times <> Text.pack "." <> Foldable.fold (Protocol.field "stopped" offer >>= already),
+        along = shortcutSteps naming shown offer,
+        repeats = times,
+        stops = fmap (\places -> fmap (worded places) places) (Map.fromListWith (flip (<>)) placed)
+      }
+
+-- | The repeat to stop picked, of those offered: group 1's pick, the first
+-- where nothing is.
+stopping :: Review -> Set.Set (Natural.Type.Natural, Natural.Type.Natural) -> Maybe (Natural.Type.Natural, [(R.Reply, Text.Text)])
+stopping review picked = Monad.mplus (Foldable.find ((== 1) . fst) picked >>= \(_, lap) -> fmap ((,) lap) (Map.lookup lap (stops review))) (Map.lookupMin (stops review))
 
 -- | A question answered by the index of one of its options: the mana a
 -- source makes (CR 106.3), the mana spent on X (CR 107.3), or how to pay a
@@ -2194,19 +2333,10 @@ indexed naming shown request =
               prototyped = foldMap (fmap (\told -> if told == R.Boolean True then Text.pack ", prototyped" else Text.empty)) (Protocol.field "prototyped" offer >>= Protocol.arrayOf) <> repeat Text.empty
               named cost keyword granter framed = Offer.candidateName self cost <> foldMap (\k -> Text.pack " (" <> Wording.spaced (Text.pack (Codec.Keyword.tagOf k)) <> Foldable.fold granter <> framed <> Text.pack ")") keyword
           Just (Text.pack "Choose how to pay for " <> self <> Text.pack ".", List.zipWith4 named costs keywords granters prototyped)
-        -- CR 733.2b: a place to stop a shortcut follows a step of a repeat.
         "ReviewShortcut" -> do
-          times <- Protocol.field "times" offer >>= Protocol.naturalOf
-          entries <- Protocol.field "entries" offer >>= Protocol.arrayOf
-          let steps = shortcutSteps naming shown offer
-              proposer = foldMap (Offer.playerName naming) (Protocol.field "proposer" offer)
-              placed entry = do
-                lap <- Protocol.field "repeat" entry >>= Protocol.naturalOf
-                before <- Protocol.field "step" entry >>= Protocol.naturalOf >>= Natural.toInt
-                Just (Text.pack ("in repeat " <> show lap) <> foldMap (\taken -> Text.pack (", after step " <> show before <> " (") <> taken <> Text.pack ")") (Maybe.listToMaybe (reverse (take before steps))))
-              stopped = foldMap (\at -> Text.pack " " <> foldMap (Offer.playerName naming) (Protocol.field "player" at) <> Text.pack " would stop it " <> Foldable.fold (placed at) <> Text.pack ".") (Protocol.field "stopped" offer)
-          labels <- traverse (\entry -> if entry == R.Null then Just (Text.pack "Accept") else fmap (Text.pack "Stop it " <>) (placed entry)) entries
-          Just (proposer <> Text.pack " proposes to repeat this " <> Wording.count times "more time" <> Text.pack ": " <> Text.intercalate (Text.pack ", ") steps <> Text.pack "." <> stopped, labels)
+          review <- reviewing naming shown request
+          let labelled (lap, places) = fmap (\(_, label) -> Text.pack ("Stop it in repeat " <> show lap <> ", ") <> label) places
+          Just (proposal review <> Text.pack " " <> Text.intercalate (Text.pack ", ") (along review) <> Text.pack ".", Text.pack "Accept" : Foldable.concatMap labelled (Map.toAscList (stops review)))
         _ -> Nothing
 
 -- | Card options in a stated order and the line saying it: as the seat's

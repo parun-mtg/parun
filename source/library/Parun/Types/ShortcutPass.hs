@@ -10,6 +10,8 @@ import qualified Parun.Types.ShortcutStep as ShortcutStep
 data ShortcutPass = MkShortcutPass
   { steps :: NonEmpty.NonEmpty ShortcutStep.ShortcutStep,
     -- | The most times one proposal may repeat it.
-    most :: Natural.Natural
+    most :: Natural.Natural,
+    -- | Whether it was tried, and stops repeating there.
+    exhausted :: Bool
   }
   deriving (Eq, Ord, Show)
