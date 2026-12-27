@@ -284,7 +284,7 @@ sentence =
           Sentence.defining (Reference.apiece (instruction Mood.Stated))
         ],
       Grammar.only (Doing.severally together),
-      Grammar.only (Sentence.awaiting (Grammar.choice [Time.then_, Trigger.next_]) (Grammar.choice [told, optional]))
+      Grammar.only (Sentence.awaiting (Grammar.choice [Time.then_, Trigger.next_]) (Grammar.choice [told, optional, Conditional.trailing told]))
     ]
 
 -- | Instructions said in one breath, each in a wording of its own.
@@ -401,8 +401,8 @@ units place =
             Offer.provided
           ],
         spanning 1 . settled . Grammar.only . Grammar.choice $
-          [ Grammar.mentioning " if " (Grammar.choice [Conditional.trailing told, Conditional.trailing optional]),
-            Grammar.mentioning " unless " (Conditional.trailing told)
+          [ Grammar.mentioning " if " (Grammar.choice [Conditional.trailing (Sentence.present told), Conditional.trailing optional]),
+            Grammar.mentioning " unless " (Conditional.trailing (Sentence.present told))
           ],
         (spanning 2 (settled (Conditional.done (Grammar.admitting (const (not . casting)) told) following))) {branched = True},
         spanning 1 . settled . Grammar.only . Grammar.choice $

@@ -20,6 +20,7 @@ import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Past as Past
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
@@ -401,15 +402,20 @@ other g =
         (bound@(_ : _), itself@(_ : _))
           | not (Scope.lax s) -> if Foldable.any (\f -> Foldable.elem f (Scope.kindred s)) fs then bound else itself
         (bound, itself) -> bound <> itself
+      -- "Then exile all other Nightmare tokens you control".
+      sound s fs f = f /= Filter.Not Filter.IsSource || not (Scope.minted s && Foldable.elem Filter.IsToken fs)
+      heard f s = case f of
+        Filter.Not (Filter.IsBound slot) | Foldable.elem (Text.pack "token") (Scope.called s) -> reading slot s
+        _ -> s
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> do
             (fs, after, rest) <- Grammar.parse g s t
-            isOther <- Attempt.each (chosen s fs)
-            pure (isOther : fs, after, rest),
+            isOther <- Attempt.each (filter (sound s fs) (chosen s fs))
+            pure (isOther : fs, heard isOther after, rest),
           Grammar.render = \s fs -> do
-            isOther <- filter (\f -> Foldable.elem f fs) (uncurry (<>) (others s))
-            Grammar.render g s (List.delete isOther fs)
+            isOther <- filter (\f -> Foldable.elem f fs && sound s fs f) (uncurry (<>) (others s))
+            fmap (fmap (heard isOther)) (Grammar.render g s (List.delete isOther fs))
         }
 
 -- | "Creature you control other than ~".
@@ -582,6 +588,7 @@ targetDamaged =
           [ Grammar.exactly "target opponent or planeswalker" (TargetSlot.required Pool.AnyTarget (Just opponentOrPlaneswalker)),
             Grammar.exactly "any target chosen at random" (TargetSlot.required Pool.AnyTarget Nothing) {TargetSlot.selection = CardSelection.AtRandom},
             Grammar.exactly "any target" (TargetSlot.required Pool.AnyTarget Nothing),
+            Grammar.exactly "any target that was dealt damage this turn" (TargetSlot.required Pool.AnyTarget (Just (Past.damaged Nothing Nothing False))),
             Grammar.exactly "target player or planeswalker" (TargetSlot.required Pool.PlayersAndPlaneswalkers Nothing)
           ]
       )

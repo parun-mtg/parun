@@ -240,6 +240,11 @@ postponing g =
             _ -> Grammar.render g s es
         }
 
+-- | A clause that arms no delayed ability: an "if" after one is asked by it, as
+-- it resolves (CR 603.7).
+present :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+present = Grammar.admitting (const (Foldable.all (Maybe.isNothing . Reflexive.delayed) . Clause.effects))
+
 -- | "At the beginning of the next end step, return that card to the battlefield":
 -- a delayed ability of one sentence (CR 603.7), whose targets are its own. Given
 -- the words for when.

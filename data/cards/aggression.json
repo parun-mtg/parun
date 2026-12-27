@@ -96,7 +96,7 @@
                     "condition": {
                       "type": "Compares",
                       "value": {
-                        "comparison": "Exactly",
+                        "comparison": "AtLeast",
                         "measured": {
                           "type": "Count",
                           "value": {
@@ -104,9 +104,12 @@
                               "type": "Members"
                             },
                             "filter": {
-                              "type": "DeclaredThisTurn",
+                              "type": "Not",
                               "value": {
-                                "type": "Attacked"
+                                "type": "DeclaredThisTurn",
+                                "value": {
+                                  "type": "Attacked"
+                                }
                               }
                             },
                             "scope": {
@@ -117,7 +120,7 @@
                         },
                         "threshold": {
                           "type": "Literal",
-                          "value": 0
+                          "value": 1
                         }
                       }
                     },
