@@ -2522,8 +2522,8 @@ main.game {
   font-weight: 700;
 }
 
-/* The auto-pass level, a menu at the bar's far end (Parun.Web.Question's
-   autoPass), labelled as the stops it sets. */
+/* The seat's stops, a menu at the bar's far end (Parun.Web.StopsMenu),
+   scrolling within the screen. */
 .auto-pass {
   position: relative;
   display: flex;
@@ -2566,14 +2566,17 @@ main.game {
   display: flex;
   flex-direction: column;
   width: max-content;
+  max-height: calc(100dvh - 66px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   border: 1px solid var(--control);
   border-radius: var(--radius);
-  overflow: hidden;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
   background: var(--surface);
   box-shadow: var(--sheet-shadow);
 }
 
 .auto-pass .segmented {
+  display: flex;
   flex-direction: column;
   flex-wrap: nowrap;
   border: 0;
@@ -2594,6 +2597,7 @@ main.game {
 /* A setting on or off: its label, then a track the thumb crosses. */
 #app .auto-pass .switch {
   display: flex;
+  width: 100%;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -2615,6 +2619,99 @@ main.game {
 .auto-pass .switch[aria-checked="true"]::after {
   border-color: var(--act);
   background: radial-gradient(circle at 25px 50%, var(--on-act) 6px, transparent 7px) var(--act);
+}
+
+/* The settings under the presets: the grid of stops, then the rest. */
+.auto-pass .customize > :is(summary, .note, .label) {
+  margin: 0;
+  padding: 0 1.1rem;
+}
+
+.auto-pass .customize > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  border-top: 1px solid var(--control);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.auto-pass .customize > summary::after {
+  content: "\25BE";
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.auto-pass .customize[open] > summary::after {
+  content: "\25B4";
+}
+
+/* As wide as its text's note may be, not as the note on one line. */
+.auto-pass .customize > .note {
+  width: 0;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding-block: 8px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.auto-pass .customize > .label {
+  padding-block: 8px;
+  border-top: 1px solid var(--control);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.auto-pass .customize > .segmented {
+  border-top: 1px solid var(--control);
+}
+
+#app .auto-pass .customize > .switch + .switch {
+  border-top: 1px solid var(--control);
+}
+
+.auto-pass .grid {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.auto-pass .grid th {
+  padding: 8px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.auto-pass .grid tbody th {
+  padding-left: 1.1rem;
+  font-weight: 400;
+}
+
+.auto-pass .grid tbody :is(th, td) {
+  border-top: 1px solid var(--line);
+}
+
+.auto-pass .grid td {
+  padding: 0;
+}
+
+.auto-pass .grid tbody td {
+  border-left: 1px solid var(--line);
+}
+
+#app .auto-pass .grid button {
+  width: 100%;
+  min-width: 112px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 0;
+  font-size: 13px;
+}
+
+#app .auto-pass .grid button.never {
+  color: var(--muted);
+  font-weight: 400;
 }
 
 #app .turn-bar .settings-button {
@@ -2652,6 +2749,18 @@ main.game {
   /* The stops menu says only its level; its label says what it is. */
   .auto-pass > summary > .k {
     display: none;
+  }
+
+  /* The menu spans the bar, under the button's row. */
+  .auto-pass {
+    position: static;
+  }
+
+  .auto-pass > .stops {
+    top: calc(58px + env(safe-area-inset-top));
+    left: 8px;
+    right: 8px;
+    width: auto;
   }
 
   .phases li {

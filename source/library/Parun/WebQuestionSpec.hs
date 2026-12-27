@@ -1848,19 +1848,6 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "bob himself" (auto S.bob) Nothing
     Spec.assertEqWith s "but not alice's own priority there" (Question.Web.automatic Stops.auto (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass, Action.Play land Nothing]))) (Just (R.Number 0))
 
-  Spec.it s "the turn bar's menu presses the preset chosen, and says Custom, none pressed, for any other stops" $ do
-    let page setting = Question.Web.view Wording.unnamed (requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) Question.Web.blank {Question.Web.level = setting}
-        buttons setting = do
-          Html.MkElement node <- Html.elements (Text.pack "button") (page setting)
-          value <- Maybe.maybeToList (Html.propertyOf (Text.pack "data-level") node)
-          pressed <- Maybe.maybeToList (Html.propertyOf (Text.pack "aria-pressed") node)
-          pure (Text.unpack value, Just (Text.unpack pressed))
-        labels setting = fmap (Text.unpack . Html.content) (Html.elements (Text.pack "summary") (page setting))
-    Spec.assertEqWith s "standard" (buttons Stops.standard) [("full", Just "false"), ("standard", Just "true"), ("auto", Just "false")]
-    Spec.assertEqWith s "custom" (buttons Stops.standard {Stops.paysMana = True}) [("full", Just "false"), ("standard", Just "false"), ("auto", Just "false")]
-    Spec.assertBool s (Foldable.elem "Stops: Standard" (labels Stops.standard)) "named"
-    Spec.assertBool s (Foldable.elem "Stops: Custom" (labels Stops.standard {Stops.paysMana = True})) "custom named"
-
   Spec.it s "CR 117.3c the seat's own spell or ability on top of the stack is passed unless it holds priority" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     growth <- S.printingOf s registry "Giant Growth"

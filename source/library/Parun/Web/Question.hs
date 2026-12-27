@@ -75,6 +75,7 @@ import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Mana as Mana
 import qualified Parun.Web.Side as Side
 import qualified Parun.Web.Stops as Stops
+import qualified Parun.Web.StopsMenu as StopsMenu
 
 -- | What a tap or a typed line does to the answer under way.
 data Event
@@ -441,7 +442,7 @@ replaced old new screen =
 -- the card being read and the log.
 view :: Naming.Naming -> Request.Request -> Screen -> Html.Html Event
 view naming request screen =
-  table naming request screen (autoPass (level screen)) (barControls (hosts screen) (if decisive request then Just MkConcede else MkConcede <$ passIndex request)) (cues naming request (selected screen) (focus screen)) $
+  table naming request screen (MkLevel <$> StopsMenu.view (level screen)) (barControls (hosts screen) (if decisive request then Just MkConcede else MkConcede <$ passIndex request)) (cues naming request (selected screen) (focus screen)) $
     foldMap (pure . eyebrow naming) (Request.view request)
       <> turnBegun naming (viewerOf request) screen
       <> changed screen
@@ -525,7 +526,7 @@ watching naming facing deciding conceded request screen = do
           | Just (PlayerView.active b) /= PlayerView.viewer b -> Text.unpack (Wording.player naming (PlayerView.active b)) <> " is taking their turn\x2026"
         _ -> "Moving on\x2026"
       shown = request {Request.view = fmap (\b -> b {PlayerView.priority = Nothing}) (Request.view request), Request.question = (Request.question request) {Question.offer = R.Null}}
-  pure . table naming shown screen (autoPass (level screen)) (barControls (hosts screen) (if conceded || left then Nothing else Just MkConcede)) (Board.MkMarks (reader [] . ObjectView.object) (const Nothing) (const Nothing)) $
+  pure . table naming shown screen (MkLevel <$> StopsMenu.view (level screen)) (barControls (hosts screen) (if conceded || left then Nothing else Just MkConcede)) (Board.MkMarks (reader [] . ObjectView.object) (const Nothing) (const Nothing)) $
     foldMap (pure . eyebrow naming) (Request.view request) <> changed screen <> [Element.el "p" ["waiting"] [] [Icon.loading ["small"], Element.string status]]
 
 -- | What the game waits on while these seats decide, or the other
@@ -546,35 +547,6 @@ seatChip naming named board = do
 subgameChip :: Natural.Type.Natural -> [Html.Html msg]
 subgameChip depth =
   Monad.guard (depth > 0) *> [Element.el "span" ["subgame"] [Element.attr "title" (Text.pack "A subgame: the main game waits until it ends (CR 730)")] [Element.string (if depth == 1 then "Subgame" else "Subgame, " <> show depth <> " deep")]]
-
--- | The auto-pass settings, at the end of the turn bar's phases: the presets
--- in a disclosure, which says Custom, none pressed, for any other stops, over
--- a switch for whether the seat holds priority (CR 117.3c). Each button's
--- data-level is the settings it leaves, which page.js keeps.
-autoPass :: Stops.Stops -> Html.Html Event
-autoPass current =
-  let label = maybe (Text.pack "Custom") Stops.label (Stops.presetOf current)
-      choice preset =
-        let on = Stops.stops preset == current
-         in pressable (Monad.guard on *> ["on"]) [Element.attr "data-level" (Stops.stored (Stops.stops preset))] (pressedIf on) (MkLevel (Stops.stops preset)) [Element.text (Stops.label preset)]
-      held = current {Stops.holds = not (Stops.holds current)}
-   in Element.el
-        "details"
-        ["auto-pass"]
-        []
-        [ Element.el "summary" [] [Element.attr "title" (Text.pack "Automatic passing"), Element.attr "aria-label" (Text.pack "Automatic passing: " <> label)] [Element.el "span" ["k"] [] [Element.string "Stops: "], Element.text label],
-          Element.el
-            "div"
-            ["stops"]
-            []
-            [ Element.el "div" ["segmented"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Automatic passing")] (fmap choice Stops.presets),
-              Element.el
-                "button"
-                ["switch"]
-                [Element.attr "type" (Text.pack "button"), Element.attr "role" (Text.pack "switch"), Element.attr "aria-checked" (Text.pack (pressedIf (Stops.holds current))), Element.attr "data-level" (Stops.stored held), Element.on "click" (MkLevel held)]
-                [Element.string "Hold priority after I cast"]
-            ]
-        ]
 
 -- | The turn bar's controls: the menu button, whose menu (page.js) leaves
 -- the game for the home screen, or for the table's where the page `hosting`
