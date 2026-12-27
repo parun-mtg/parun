@@ -7569,6 +7569,11 @@ noValueWhere admits = if admits Layer.CharacteristicPT then noValuePT else id
 projectFrom :: [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 projectFrom cands oid gs = noValuePT (projectWith (const True) cands oid gs)
 
+-- projectFrom beside CR 613.6's decisions from the same fold: by gEffect, whether
+-- each static ability's effect applied to `oid`, one never asked having no key.
+projectFromDeciding :: [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> (PC.ProjectedCharacteristics, Map.Map (ObjectId.ObjectId, Natural.Type.Natural) Bool)
+projectFromDeciding cands oid gs = Bifunctor.first noValuePT (projectDeciding (const True) cands oid gs)
+
 -- CR 613.1: a projection bounded to the layers BEFORE `bound` -- what a Count
 -- sees while layer `bound` is being applied.
 projectUpTo :: Layer.Layer -> [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics

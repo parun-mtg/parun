@@ -38,6 +38,7 @@ import qualified Parun.Codec.ActiveReplacementSpec
 import qualified Parun.Codec.ActiveRuleWaiverSpec
 import qualified Parun.Codec.ActorSpec
 import qualified Parun.Codec.AffectPlayersSpec
+import qualified Parun.Codec.AffectedBySpec
 import qualified Parun.Codec.AffectedPlayersSpec
 import qualified Parun.Codec.AffectedSpec
 import qualified Parun.Codec.AffectedUnlessSpec
@@ -174,6 +175,7 @@ spec s = do
   Parun.Codec.AloneAmongSpec.spec s
   Parun.Codec.AloneUnlessSpec.spec s
   Parun.Codec.AffectPlayersSpec.spec s
+  Parun.Codec.AffectedBySpec.spec s
   Parun.Codec.AfterObjectTurnSpec.spec s
   Parun.Codec.AfterTurnSpec.spec s
   Parun.Codec.AgainSpec.spec s

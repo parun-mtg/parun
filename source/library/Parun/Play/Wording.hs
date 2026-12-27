@@ -34,6 +34,8 @@ import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.AfterObjectTurn as AfterObjectTurn
+import qualified Parun.Types.AfterTurn as AfterTurn
 import qualified Parun.Types.Announced as Announced
 import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.AttackTarget as AttackTarget
@@ -80,6 +82,7 @@ import qualified Parun.Types.EndedGame as EndedGame
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Enlisted as Enlisted
 import qualified Parun.Types.Expended as Expended
+import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Exploited as Exploited
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameEvent as GameEvent
@@ -118,8 +121,10 @@ import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.ObjectView as ObjectView
+import qualified Parun.Types.PaidExpiry as PaidExpiry
 import qualified Parun.Types.PermanentWasSacrificed as PermanentWasSacrificed
 import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlanarDieFace as PlanarDieFace
 import qualified Parun.Types.PlanarDieRolled as PlanarDieRolled
 import qualified Parun.Types.Player as Player
@@ -146,6 +151,8 @@ import qualified Parun.Types.SpellWasCopied as SpellWasCopied
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.Status as Status
+import qualified Parun.Types.StepOfControllerOf as StepOfControllerOf
+import qualified Parun.Types.StepOfSeats as StepOfSeats
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.StickerPut as StickerPut
 import qualified Parun.Types.Subtype as Subtype
@@ -160,6 +167,8 @@ import qualified Parun.Types.Undoing as Undoing
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
 import qualified Parun.Types.VoteFinished as VoteFinished
 import qualified Parun.Types.Voted as Voted
+import qualified Parun.Types.While as While
+import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
@@ -1089,6 +1098,48 @@ phase p = Text.pack $ case p of
   Phase.Ending step -> case step of
     EndingStep.EndStep -> "end step"
     EndingStep.Cleanup -> "cleanup step"
+
+-- | How long a stored effect on the object `oid` lasts (CR 611.2a), to the
+-- view's reader. A condition, event or price is not spelled out.
+lasting :: Naming.Naming -> PlayerView.PlayerView -> ObjectId.ObjectId -> Expiry.Expiry -> Text.Text
+lasting naming view oid expiry =
+  let reader = PlayerView.viewer view
+      say = Text.unwords . fmap Text.pack
+      whose = Text.unpack . possessive naming reader
+      controllerOf x = if x == oid then "its controller's" else Text.unpack (named view x) <> "'s controller's"
+      -- The turn an AfterTurn names, unless it is under way already.
+      begun after = PlayerView.turn view > AfterTurn.turn after && Foldable.all (== PlayerView.active view) (AfterTurn.player after)
+      turnOf after = [maybe "the" whose (AfterTurn.player after), "next turn"]
+      stepOf seats
+        | Set.isSubsetOf (Set.fromList (fmap SeatView.player (PlayerView.seats view))) seats = \step -> ["the next", step]
+        | [pid] <- Set.toList seats = \step -> [whose pid, "next", step]
+        | otherwise = \step -> ["the next", step, "of", Text.unpack (listing (fmap (objective naming reader) (Set.toList seats)))]
+   in case expiry of
+        Expiry.AtCleanup -> say ["until end of turn"]
+        Expiry.Never -> say ["for the rest of the game"]
+        Expiry.Perpetual _ -> say ["perpetually"]
+        Expiry.While while -> case While.limit while of
+          WhileLimit.Unlimited -> say ["for as long as its condition holds"]
+          WhileLimit.UntilEndOfTurn -> say ["until end of turn, for as long as its condition holds"]
+        Expiry.AtTurnOf pid -> say ["until", whose pid, "next turn"]
+        Expiry.AtStepOf at -> say ((if Maybe.isJust (StepOfSeats.endsAfter at) then "until the end of" else "until") : stepOf (StepOfSeats.seats at) (Text.unpack (phase (StepOfSeats.step at))))
+        Expiry.AtStepOfControllerOf at -> say ["until", controllerOf (StepOfControllerOf.object at), "next", Text.unpack (phase (StepOfControllerOf.phase at))]
+        Expiry.AtEndOfTurnOf after -> say (if begun after then ["until end of turn"] else "until the end of" : turnOf after)
+        Expiry.DuringTurnOf after -> say (if begun after then ["until end of turn"] else "during" : turnOf after)
+        Expiry.DuringUntapStepOf pid -> say ["during", whose pid, "next untap step"]
+        Expiry.DuringTurnOfControllerOf after -> say ["during", controllerOf (AfterObjectTurn.object after), "next turn"]
+        Expiry.DuringCombatPhaseOfControllerOf x -> say ["during", controllerOf x, "next combat phase"]
+        Expiry.DuringExtraTurn _ -> say ["during that extra turn"]
+        Expiry.DuringAddedCombatPhase _ -> say ["during that extra combat phase"]
+        Expiry.AtEndOf selector -> case selector of
+          PhaseSelector.Step step -> say ["until the end of the", Text.unpack (phase step)]
+          PhaseSelector.BeginningPhase -> say ["until the end of the beginning phase"]
+          PhaseSelector.CombatPhase -> say ["until end of combat"]
+          PhaseSelector.EndingPhase -> say ["until the end of the ending phase"]
+        Expiry.AtEndOfCombatOn after -> say ("until end of combat" : if begun after then [] else "on" : turnOf after)
+        Expiry.WhenPaid paid -> say ["until", Text.unpack (objective naming reader (PaidExpiry.player paid)), Text.unpack (conjugated reader (PaidExpiry.player paid) "pays to end it")]
+        Expiry.WhenUsed _ -> say ["until it is used or the turn ends"]
+        Expiry.OnEvent _ -> say ["until its event happens"]
 
 count :: Natural.Natural -> String -> Text.Text
 count n noun = Text.pack (show n <> " " <> noun <> if n == 1 then "" else "s")

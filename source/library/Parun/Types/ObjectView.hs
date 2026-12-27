@@ -7,6 +7,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityView as AbilityView
+import qualified Parun.Types.AffectedBy as AffectedBy
 import qualified Parun.Types.AwaitedEvent as AwaitedEvent
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.ClassLevel as ClassLevel
@@ -86,6 +87,8 @@ data ObjectView = MkObjectView
     chosen :: ObjectChoices.ObjectChoices,
     -- | Its relations to other objects (Parun.Engine.PlayerView.objectLinks), carried on this end only, a pairing on both; a seat inverts the rest for the other.
     links :: Seq.Seq ObjectLink.ObjectLink,
+    -- | CR 611: the sources whose continuous effects apply to it (Parun.Engine.PlayerView.affectedBy), oldest effect first (CR 613.7), empty unless the seat sees its characteristics.
+    affectedBy :: Seq.Seq AffectedBy.AffectedBy,
     -- | CR 610.3 / 610.4: the event naming no object that returns it or phases it in.
     awaiting :: Maybe AwaitedEvent.AwaitedEvent,
     -- | CR 607.2n: the name of the cards it was exiled with before the game.

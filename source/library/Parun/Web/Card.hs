@@ -34,6 +34,7 @@ import qualified Parun.Scenario.PromptOffer as PromptOffer
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.AffectedBy as AffectedBy
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.AwaitedEvent as AwaitedEvent
 import qualified Parun.Types.Card as Card
@@ -51,6 +52,7 @@ import qualified Parun.Types.Defense as Defense
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.ManaCost as ManaCost
@@ -556,6 +558,45 @@ linked view o =
         | otherwise = Wording.nameOf view d
    in fmap (\link -> dependentWords (isPhasedOut view o) link (Wording.named view (linkEnd link))) (Foldable.toList (ObjectView.links o))
         <> Maybe.mapMaybe (\(link, ds) -> holderWords (Foldable.any (isPhasedOut view) ds) link (fmap dependentName ds)) (linkedFrom view (ObjectView.object o))
+
+-- | What affects the object (CR 611), a line for each source and what the
+-- reader is told of how long it lasts: the kinds of change, by layer (CR
+-- 613.1). An effect its own ability left says so.
+affected :: Naming.Naming -> PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]
+affected naming view o =
+  let own source = source == Just (ObjectView.object o)
+      worded entry = (AffectedBy.source entry, fmap (Wording.lasting naming view (ObjectView.object o)) (AffectedBy.expiry entry))
+      -- Two effects of one known source that last alike are one line; two
+      -- hidden sources may be two cards.
+      alike a b = Maybe.isJust (AffectedBy.source a) && worded a == worded b
+      gathered = Foldable.foldl' joined [] (ObjectView.affectedBy o)
+      joined entries entry = case break (alike entry) entries of
+        (before, same : after) -> before <> (same {AffectedBy.layers = Set.union (AffectedBy.layers same) (AffectedBy.layers entry)} : after)
+        (before, []) -> before <> [entry]
+      sourced entry
+        | own (AffectedBy.source entry) = Text.pack "its own ability"
+        | Just name <- AffectedBy.name entry = CardName.unwrap name
+        | Just source <- AffectedBy.source entry = Maybe.fromMaybe (Text.pack "a face-down card") (Wording.knownName view source)
+        | otherwise = Text.pack "a hidden card"
+      kinds = Text.intercalate (Text.pack ", ") . fmap Text.pack . ListUtils.nubOrd . fmap layerWord . Set.toAscList . AffectedBy.layers
+      line entry = Text.pack "Affected by " <> sourced entry <> Text.pack ": " <> kinds entry <> foldMap (\words' -> Text.pack " (" <> words' <> Text.pack ")") (snd (worded entry))
+   in fmap line gathered
+
+-- | The kind of change made in a layer (CR 613.1), each sublayer of the
+-- seventh alike.
+layerWord :: Layer.Layer -> String
+layerWord layer = case layer of
+  Layer.Copy -> "copy"
+  Layer.Control -> "control"
+  Layer.Text -> "text"
+  Layer.Type -> "type"
+  Layer.Color -> "color"
+  Layer.Ability -> "abilities"
+  Layer.CharacteristicPT -> "power and toughness"
+  Layer.SetPT -> "power and toughness"
+  Layer.ModifyPT -> "power and toughness"
+  Layer.SwitchPT -> "power and toughness"
+  Layer.Rules -> "rules"
 
 -- | The objects linked to `oid` either way, which the board marks while
 -- `oid`'s sheet is open or previewed.
@@ -1261,7 +1302,7 @@ heldBack source = do
 
 -- | What the tile cannot fit: tapped, the band it attacks in (CR 702.22c), its designations and choices spelled
 -- out, what it is attached to, the face-down pile it is in (CR 406.4), its
--- links (linked), the event that brings it back (awaited), what it was exiled
+-- links (linked), what affects it (affected), the event that brings it back (awaited), what it was exiled
 -- with before the game (CR 607.2n), what an ability says, the modes and X chosen
 -- for a spell or ability and what it targets, divided how, and the card behind a face-down one.
 status :: Naming.Naming -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]
@@ -1291,6 +1332,7 @@ status naming texts view o =
     <> fmap (\r -> Text.pack "Attached to " <> Wording.recipientName naming view r) (Maybe.maybeToList (ObjectView.attachedTo o))
     <> fmap (\n -> Text.pack "In " <> Wording.faceDownPile n) (Maybe.maybeToList (ObjectView.faceDownPile o))
     <> fmap snd (linked view o)
+    <> affected naming view o
     <> awaited naming view o
     <> fmap (\name -> Text.pack "Exiled before the game with cards named " <> CardName.unwrap name) (Maybe.maybeToList (ObjectView.exiledBeforeGame o))
     <> quoted texts view o

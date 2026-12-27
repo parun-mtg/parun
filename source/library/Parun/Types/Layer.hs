@@ -11,7 +11,6 @@ module Parun.Types.Layer where
 -- fold by Projection.copiableCharacteristics, and a CDA's P/T is applied by
 -- Projection.applyCharacteristicPT off the object's own partial rather than
 -- gathered as a continuous effect.
--- No Enum/Bounded -- nothing enumerates layers or asks for bounds.
 data Layer
   = Copy -- 613.1a, layer 1
   | Control -- 613.1b, layer 2
@@ -24,4 +23,4 @@ data Layer
   | ModifyPT -- layer 7c
   | SwitchPT -- layer 7d
   | Rules -- 613.11, after objects' characteristics
-  deriving (Eq, Ord, Show)
+  deriving (Bounded, Enum, Eq, Ord, Show)

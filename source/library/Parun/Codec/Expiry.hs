@@ -21,9 +21,9 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.Expiry as Expiry
 
 -- | CR 611.2: the STORED duration, which never appears in card JSON -- a card
--- carries a Duration and Parun.Engine.Expiry.arm turns it into this. The one
--- thing that serialises an Expiry is a DelayedTrigger, since CR 603.7b lets a
--- delayed ability state one.
+-- carries a Duration and Parun.Engine.Expiry.arm turns it into this. Two things
+-- serialise an Expiry: a DelayedTrigger, since CR 603.7b lets a delayed ability
+-- state one, and a seat's view (Parun.Types.AffectedBy).
 codec :: Codec.Codec Expiry.Expiry
 codec =
   Arm.tagged

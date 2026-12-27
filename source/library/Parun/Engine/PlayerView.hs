@@ -7,13 +7,16 @@ module Parun.Engine.PlayerView where
 
 import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Semigroup as Semigroup
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Commander as Commander
@@ -35,6 +38,8 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
+import qualified Parun.Types.ActiveCopy as ActiveCopy
+import qualified Parun.Types.AffectedBy as AffectedBy
 import qualified Parun.Types.AwaitedEvent as AwaitedEvent
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
@@ -44,6 +49,7 @@ import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
+import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.EndedGame as EndedGame
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Face as Face
@@ -55,6 +61,7 @@ import qualified Parun.Types.HandSight as HandSight
 import qualified Parun.Types.History as History
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
@@ -344,6 +351,7 @@ asLastSeen owner oid c =
       ObjectView.ventureRoom = Nothing,
       ObjectView.chosen = ObjectChoices.empty,
       ObjectView.links = Seq.empty,
+      ObjectView.affectedBy = Seq.empty,
       ObjectView.awaiting = Nothing,
       ObjectView.exiledBeforeGame = Nothing,
       ObjectView.commanderTax = Nothing,
@@ -365,7 +373,8 @@ asLastSeen owner oid c =
 -- 601.2b-d / 602.2b / 603.3c-d announce to every seat;
 -- and what the object has chosen (CR 607.2d), for a seat that sees it, less a
 -- secret choice to all but its chooser and whoever controls them (CR 724.4);
--- its links to other objects (objectLinks), the event it waits for
+-- its links to other objects (objectLinks), what affects it (affectedBy), for a
+-- seat that sees its characteristics, the event it waits for
 -- (awaitedEvent) and what it was exiled with before the game (CR 607.2n), for
 -- every seat; and, for every seat, a commander's tax (CR 903.8) and a face-down
 -- exiled card's pile (CR 406.4).
@@ -373,7 +382,7 @@ objectView :: Viewpoint.Viewpoint -> GameState.GameState -> ObjectId.ObjectId ->
 objectView viewpoint gs oid = do
   object <- Game.lookupObject oid gs
   let seen = Visibility.sees viewpoint oid gs == Visibility.Type.Visible
-      public = Facing.isFaceDown (Object.facing object) && (Game.zoneOf oid gs == Just Zone.Battlefield || Game.zoneOf oid gs == Just Zone.Stack)
+      public = publiclyFaceDown gs oid object
       faceDown = Facing.isFaceDown (Object.facing object) || Object.exiledFaceDown object
       -- A Killer Among Us's ruling: the acquisitions whose choice was made in
       -- secret by a player this viewpoint is not privy to.
@@ -389,9 +398,10 @@ objectView viewpoint gs oid = do
         PlayerChoice.Targeted _ _ -> False
       chosen :: Chosen.Chosen a -> Map.Map Acquisition.Acquisition a
       chosen field = if public || seen then Map.withoutKeys (Game.choicesIn field (Object.chosen object)) secrets else Map.empty
-      shown = public || (seen && not faceDown)
+      shown = showsCharacteristics viewpoint gs oid object
       gathered = Projection.gather gs
-      projected = Projection.withRulesTextStrip oid gs (Projection.projectFrom gathered oid gs)
+      (folded, decided) = Projection.projectFromDeciding gathered oid gs
+      projected = Projection.withRulesTextStrip oid gs folded
       -- CR 208.3: a noncreature permanent has no power or toughness, so the
       -- numbers it would have as a creature are its copiable values' (CR
       -- 707.2), a face-down one's being CR 708.2's.
@@ -490,12 +500,82 @@ objectView viewpoint gs oid = do
               ObjectChoices.objects = chosen Chosen.Objects
             },
         ObjectView.links = objectLinks gs oid,
+        ObjectView.affectedBy = if shown then affectedBy viewpoint gs gathered (projected, decided) oid else Seq.empty,
         ObjectView.awaiting = awaitedEvent gs oid,
         -- CR 607.2n / 406.3: every such card was exiled face up, for every seat.
         ObjectView.exiledBeforeGame = Map.lookup oid (GameState.exiledBeforeGame gs),
         ObjectView.commanderTax = let owner = Object.owner object in Cost.commanderTax (Cost.asSpellProjected owner oid gs) owner oid gs,
         ObjectView.faceDownPile = Exile.pileOf oid gs >>= \pile -> Map.lookup pile (Exile.pileNumbers gs)
       }
+
+-- | CR 708.2: whether an object is face down where every seat sees the
+-- characteristics that gives it.
+publiclyFaceDown :: GameState.GameState -> ObjectId.ObjectId -> Object.Object -> Bool
+publiclyFaceDown gs oid object = Facing.isFaceDown (Object.facing object) && Foldable.elem (Game.zoneOf oid gs) [Just Zone.Battlefield, Just Zone.Stack]
+
+-- | Whether `viewpoint` sees an object's characteristics as projected, a
+-- face-down permanent's or spell's being public (CR 708.2) and any other
+-- face-down card's being none (CR 406.3a).
+showsCharacteristics :: Viewpoint.Viewpoint -> GameState.GameState -> ObjectId.ObjectId -> Object.Object -> Bool
+showsCharacteristics viewpoint gs oid object =
+  publiclyFaceDown gs oid object
+    || (Visibility.sees viewpoint oid gs == Visibility.Type.Visible && not (Facing.isFaceDown (Object.facing object) || Object.exiledFaceDown object))
+
+-- | CR 611: the sources whose continuous effects apply to `oid`, one entry for
+-- each source and duration, oldest first (CR 613.7), given the board's gathered
+-- effects and the fold of `oid` over them. What an effect does is never read,
+-- only its layer (CR 613.1).
+--
+-- Left out: its own static abilities, and those of what is attached to it,
+-- which its text and `attachedTo` show; and the gathered parts neither a static
+-- ability nor a stored effect has (Projection.gEffect): counters, stickers,
+-- designations, bestow, cipher and the keywords a spell was cast with.
+affectedBy :: Viewpoint.Viewpoint -> GameState.GameState -> [Projection.Gathered] -> (ProjectedCharacteristics.ProjectedCharacteristics, Map.Map (ObjectId.ObjectId, Natural.Type.Natural) Bool) -> ObjectId.ObjectId -> Seq.Seq AffectedBy.AffectedBy
+affectedBy viewpoint gs gathered (projected, decided) oid =
+  let statics = do
+        part <- gathered
+        key@(source, _) <- Maybe.maybeToList (Projection.gEffect part)
+        Monad.guard (Map.findWithDefault False key decided && source /= oid && Game.hostOf source gs /= Just oid)
+        pure ((source, Nothing), (Projection.gTimestamp part, Set.singleton (Projection.gLayer part)))
+      grants = Projection.View.controlGrants gs
+      stored = do
+        row <- StoredEffects.continuousEffects (GameState.stored gs)
+        Monad.guard (Projection.affectsUnder grants (ContinuousEffect.source row) oid (ContinuousEffect.affected row) projected gs)
+        let layers = foldMap (Set.singleton . Projection.layer) (Projection.grantedDefiningParts (ContinuousEffect.modification row))
+        pure ((ContinuousEffect.source row, Just (ContinuousEffect.expiry row)), (ContinuousEffect.timestamp row, layers))
+      -- CR 613.7: the latest copy effect is the one layer 1a leaves. One
+      -- following an attachment is that Aura's or Equipment's static ability.
+      copied = do
+        row <- Maybe.maybeToList (Game.latestStoredCopy oid gs)
+        case ActiveCopy.covers row of
+          CopyCoverage.These _ -> [((ActiveCopy.source row, Just (ActiveCopy.expiry row)), (ActiveCopy.timestamp row, Set.singleton Layer.Copy))]
+          CopyCoverage.SourceHost _ -> []
+          CopyCoverage.Attachment _ -> []
+      entry ((source, expiry), (_, layers)) =
+        AffectedBy.MkAffectedBy
+          { AffectedBy.source = knownSource viewpoint gs source,
+            AffectedBy.name = sourceName viewpoint gs gathered source,
+            AffectedBy.layers = layers,
+            AffectedBy.expiry = expiry
+          }
+   in Seq.fromList (fmap entry (List.sortOn (fst . snd) (Map.toList (Map.fromListWith (<>) (fmap (fmap (Bifunctor.first Semigroup.Min)) (statics <> stored <> copied))))))
+
+-- | The name of an effect's source: as this viewpoint sees it, or for one that
+-- has left, as it last was (CR 113.7a), an ability having revealed its card (CR
+-- 602.2a). Of several names (CR 612.7), one of its copiable ones.
+sourceName :: Viewpoint.Viewpoint -> GameState.GameState -> [Projection.Gathered] -> ObjectId.ObjectId -> Maybe CardName.CardName
+sourceName viewpoint gs gathered source =
+  let oneOf now copiable =
+        let names = ProjectedCharacteristics.names now
+            own = Set.intersection names (ProjectedCharacteristics.names copiable)
+         in Set.lookupMin (if Set.null own then names else own)
+   in case Game.lookupObject source gs of
+        Just object -> do
+          Monad.guard (showsCharacteristics viewpoint gs source object)
+          oneOf (Projection.projectFrom gathered source gs) (Projection.View.copiableCharacteristics source gs)
+        Nothing -> do
+          known <- Game.lastKnownOf source gs
+          oneOf (LastKnown.characteristics known) (LastKnown.copiable known)
 
 -- | An object's name by its own values, a copy's or a conjured duplicate's
 -- (Game.copyStampOf), or else its card's face.
@@ -603,29 +683,33 @@ printedAs gs card = maybe Seq.empty Seq.singleton $ do
   identity <- Printing.identity printing
   pure (PrintedCard.MkPrintedCard (Face.name (NonEmpty.head (Card.faces (Printing.card printing)))) identity)
 
+-- | An ability's or effect's source, but for one in a hidden zone `viewpoint`
+-- does not see (CR 400.2).
+knownSource :: Viewpoint.Viewpoint -> GameState.GameState -> ObjectId.ObjectId -> Maybe ObjectId.ObjectId
+knownSource viewpoint gs source = case Game.zoneOf source gs of
+  Just zone | Game.isHiddenZone zone && Visibility.sees viewpoint source gs /= Visibility.Type.Visible -> Nothing
+  _ -> Just source
+
 -- | CR 113.7a / 602.2a: an ability on the stack by its source, where `viewpoint`
 -- may know that object: one in a public zone, one it sees in a hidden zone, or
 -- one that has left, which a seat can name only by what it witnessed; and
 -- which ability it is, which the stack shows every seat (CR 400.2).
 abilityView :: Viewpoint.Viewpoint -> GameState.GameState -> ObjectId.ObjectId -> Maybe AbilityView.AbilityView
 abilityView viewpoint gs oid =
-  let known source = case Game.zoneOf source gs of
-        Just zone | Game.isHiddenZone zone && Visibility.sees viewpoint source gs /= Visibility.Type.Visible -> Nothing
-        _ -> Just source
-   in do
-        object <- Game.lookupObject oid gs
-        stacked <-
-          if Object.zone object /= Zone.Stack
-            then Nothing
-            else case Object.source object of
-              Source.OfAbility a -> Just (StackedAbility.Activated (ActivatedAbilitySource.ability a))
-              Source.OfTrigger t -> Just (StackedAbility.Triggered (TriggeredAbilitySource.ability t))
-              Source.OfInherentTrigger t -> Just (StackedAbility.Triggered (InherentTriggerSource.ability t))
-              Source.OfCard _ -> Nothing
-              Source.OfMeld _ -> Nothing
-              Source.OfMerge _ -> Nothing
-              Source.OfToken _ -> Nothing
-              Source.OfEmblem _ -> Nothing
-              Source.OfSpellCopy _ -> Nothing
-              Source.OfCardCopy _ -> Nothing
-        pure (AbilityView.MkAbilityView (Game.abilitySourceOf oid gs >>= known) stacked)
+  do
+    object <- Game.lookupObject oid gs
+    stacked <-
+      if Object.zone object /= Zone.Stack
+        then Nothing
+        else case Object.source object of
+          Source.OfAbility a -> Just (StackedAbility.Activated (ActivatedAbilitySource.ability a))
+          Source.OfTrigger t -> Just (StackedAbility.Triggered (TriggeredAbilitySource.ability t))
+          Source.OfInherentTrigger t -> Just (StackedAbility.Triggered (InherentTriggerSource.ability t))
+          Source.OfCard _ -> Nothing
+          Source.OfMeld _ -> Nothing
+          Source.OfMerge _ -> Nothing
+          Source.OfToken _ -> Nothing
+          Source.OfEmblem _ -> Nothing
+          Source.OfSpellCopy _ -> Nothing
+          Source.OfCardCopy _ -> Nothing
+    pure (AbilityView.MkAbilityView (Game.abilitySourceOf oid gs >>= knownSource viewpoint gs) stacked)

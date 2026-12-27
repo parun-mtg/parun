@@ -10,23 +10,43 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ObjectViewSpec as ObjectViewSpec
 import qualified Parun.Codec.PlayerViewSpec as PlayerViewSpec
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
+import qualified Parun.Codec.SeatViewSpec as SeatViewSpec
 import qualified Parun.Codec.TriggeredAbilitySourceSpec as TriggeredAbilitySourceSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityView as AbilityView
+import qualified Parun.Types.AffectedBy as AffectedBy
+import qualified Parun.Types.AfterObjectTurn as AfterObjectTurn
+import qualified Parun.Types.AfterTurn as AfterTurn
 import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.BeginningStep as BeginningStep
+import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.DurationEvent as DurationEvent
+import qualified Parun.Types.EventExpiry as EventExpiry
 import qualified Parun.Types.EventGroup as EventGroup
+import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.ObjectView as ObjectView
+import qualified Parun.Types.PaidExpiry as PaidExpiry
+import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.StackedAbility as StackedAbility
+import qualified Parun.Types.StepOfControllerOf as StepOfControllerOf
+import qualified Parun.Types.StepOfSeats as StepOfSeats
+import qualified Parun.Types.While as While
+import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Web.Attribute as Attribute
@@ -113,6 +133,55 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
       Spec.assertBool s (Text.isInfixOf (Text.pack "class=\"card back") rendered) "the tile is a back"
       Spec.assertBool s (Text.isInfixOf (Text.pack "data-object=\"5\"") rendered) "it names its object"
       Spec.assertBool s (Text.isInfixOf (Text.pack "data-from=\"4\"") rendered) "it names what it was"
+
+  -- The view's reader is seat 0, and turn 3 is seat 1's.
+  Spec.describe s "affected" $ do
+    let entry source layers = AffectedBy.MkAffectedBy source (Just (CardName.MkCardName (Text.pack "Giant Growth"))) (Set.fromList layers)
+        seated = view {PlayerView.seats = fmap (\pid -> SeatViewSpec.testSeat {SeatView.player = pid}) [you, them, PlayerId.MkPlayerId 2]}
+        lines' entries = Web.Card.affected (Naming.MkNaming Map.empty) seated ObjectViewSpec.hidden {ObjectView.object = permanent, ObjectView.affectedBy = Seq.fromList entries}
+        lasts expiry said = Spec.assertEqWith s (show expiry) (lines' [entry (Just spell) [Layer.Copy] (Just expiry)]) [Text.pack ("Affected by Giant Growth: copy (" <> said <> ")")]
+        after = AfterTurn.MkAfterTurn
+        condition = Condition.All []
+        while = Expiry.While . While.MkWhile you condition Nothing
+        atUpkeep seats = Expiry.AtStepOf . StepOfSeats.MkStepOfSeats (Phase.Beginning BeginningStep.Upkeep) (Set.fromList seats)
+    Spec.it s "CR 613.1 names each kind of change once, in layer order" $
+      Spec.assertEq
+        s
+        (lines' [entry (Just spell) [minBound .. maxBound] Nothing])
+        [Text.pack "Affected by Giant Growth: copy, control, text, type, color, abilities, power and toughness, rules"]
+    Spec.it s "CR 611.2a says how long an effect lasts, to its reader" $ do
+      lasts Expiry.AtCleanup "until end of turn"
+      lasts Expiry.Never "for the rest of the game"
+      lasts (Expiry.Perpetual EventGroup.first) "perpetually"
+      lasts (while WhileLimit.Unlimited) "for as long as its condition holds"
+      lasts (while WhileLimit.UntilEndOfTurn) "until end of turn, for as long as its condition holds"
+      lasts (Expiry.AtTurnOf you) "until your next turn"
+      lasts (Expiry.AtTurnOf them) "until Player 2's next turn"
+      lasts (atUpkeep [them] Nothing) "until Player 2's next upkeep"
+      lasts (atUpkeep [you, them, PlayerId.MkPlayerId 2] Nothing) "until the next upkeep"
+      lasts (atUpkeep [you, them] Nothing) "until the next upkeep of you and Player 2"
+      lasts (Expiry.AtStepOfControllerOf (StepOfControllerOf.MkStepOfControllerOf (Phase.Beginning BeginningStep.Untap) permanent)) "until its controller's next untap step"
+      lasts (Expiry.AtEndOfTurnOf (after (Just you) 3)) "until the end of your next turn"
+      lasts (Expiry.AtEndOfTurnOf (after Nothing 3)) "until the end of the next turn"
+      lasts (Expiry.AtEndOfTurnOf (after (Just them) 2)) "until end of turn"
+      lasts (Expiry.DuringTurnOf (after (Just them) 3)) "during Player 2's next turn"
+      lasts (Expiry.DuringTurnOf (after (Just them) 1)) "until end of turn"
+      lasts (Expiry.DuringUntapStepOf them) "during Player 2's next untap step"
+      lasts (Expiry.DuringTurnOfControllerOf (AfterObjectTurn.MkAfterObjectTurn permanent 3)) "during its controller's next turn"
+      lasts (Expiry.DuringCombatPhaseOfControllerOf permanent) "during its controller's next combat phase"
+      lasts (Expiry.DuringAddedCombatPhase 1) "during that extra combat phase"
+      lasts (Expiry.AtEndOf PhaseSelector.CombatPhase) "until end of combat"
+      lasts (Expiry.AtEndOfCombatOn (after (Just you) 3)) "until end of combat on your next turn"
+      lasts (Expiry.WhenPaid (PaidExpiry.MkPaidExpiry you (Cost.MkCost Nothing []) cast)) "until you pay to end it"
+      lasts (Expiry.WhenPaid (PaidExpiry.MkPaidExpiry them (Cost.MkCost Nothing []) cast)) "until Player 2 pays to end it"
+      lasts (Expiry.WhenUsed Nothing) "until it is used or the turn ends"
+      lasts (Expiry.OnEvent (EventExpiry.MkEventExpiry you DurationEvent.SourceExiledCard)) "until its event happens"
+    Spec.it s "joins one source's effects that last alike, and never two hidden sources'" $ do
+      let perpetual = Expiry.Perpetual . EventGroup.MkEventGroup
+          hidden layers = AffectedBy.MkAffectedBy Nothing Nothing (Set.fromList layers) Nothing
+      Spec.assertEqWith s "one ability twice" (lines' [entry (Just spell) [Layer.ModifyPT] (Just (perpetual 7)), entry (Just spell) [Layer.Color] (Just (perpetual 9))]) [Text.pack "Affected by Giant Growth: color, power and toughness (perpetually)"]
+      Spec.assertEqWith s "two cards of a name" (lines' [entry (Just spell) [Layer.Color] Nothing, entry (Just cast) [Layer.Color] Nothing]) (replicate 2 (Text.pack "Affected by Giant Growth: color"))
+      Spec.assertEqWith s "two hidden cards" (lines' [hidden [Layer.Color], hidden [Layer.Color]]) (replicate 2 (Text.pack "Affected by a hidden card: color"))
 
   Spec.describe s "artName" $ do
     let quiet = view {PlayerView.witnessed = [], PlayerView.witnessedLastTurn = []}

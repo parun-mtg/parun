@@ -203,6 +203,8 @@ library
     Parun.Codec.ActorSpec
     Parun.Codec.AddPhases
     Parun.Codec.Affected
+    Parun.Codec.AffectedBy
+    Parun.Codec.AffectedBySpec
     Parun.Codec.AffectedPlayers
     Parun.Codec.AffectedPlayersSpec
     Parun.Codec.AffectedSpec
@@ -1320,6 +1322,8 @@ library
     Parun.Codec.LastKnownSpec
     Parun.Codec.LaterPayment
     Parun.Codec.LaterPaymentSpec
+    Parun.Codec.Layer
+    Parun.Codec.LayerSpec
     Parun.Codec.Layout
     Parun.Codec.LayoutSpec
     Parun.Codec.LeavesTrigger
@@ -3101,6 +3105,7 @@ library
     Parun.Types.Actor
     Parun.Types.AddPhases
     Parun.Types.Affected
+    Parun.Types.AffectedBy
     Parun.Types.AffectedPlayers
     Parun.Types.AffectedUnless
     Parun.Types.AffectPlayers

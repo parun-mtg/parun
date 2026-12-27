@@ -25,7 +25,8 @@ import qualified Parun.Types.While as While
 --
 -- The split is what makes a card-only value in GameState unrepresentable: with
 -- one type carrying both, a printed arm leaking into a stored effect would match
--- no sweep and last forever, silently. Only Parun.Engine.Expiry may case on this.
+-- no sweep and last forever, silently. Only Parun.Engine.Expiry may case on this,
+-- a client's wording of it aside (Parun.Play.Wording.lasting).
 data Expiry
   = -- | CR 514.2: "all 'until end of turn' and 'this turn' effects end" during
     -- the cleanup step.
