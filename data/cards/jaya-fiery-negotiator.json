@@ -358,11 +358,8 @@
                                 }
                               },
                               "ref": {
-                                "type": "EachMatching",
-                                "value": {
-                                  "type": "IsBound",
-                                  "value": "target"
-                                }
+                                "type": "InSlot",
+                                "value": "target"
                               }
                             }
                           ]

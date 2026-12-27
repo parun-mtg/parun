@@ -9,17 +9,8 @@
               "actor": {
                 "type": "Matching",
                 "value": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
-                      "type": "HasSubtype",
-                      "value": "Salamander"
-                    }
-                  ]
+                  "type": "HasSubtype",
+                  "value": "Salamander"
                 }
               },
               "kind": "Combat",

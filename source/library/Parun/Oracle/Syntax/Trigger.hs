@@ -539,8 +539,12 @@ recurring =
       entering = (TriggerCondition.Enters . EntersTrigger.matching, \c -> case c of TriggerCondition.Enters t | ActingPermanent.Matching f <- EntersTrigger.permanent t -> Just f; _ -> Nothing)
       -- A "face-down" permanent is face up once the event is looked at.
       turning = (TriggerCondition.TurnedFaceUp . TurnedFaceUpTrigger.matching . Noun.conjunction . List.delete Filter.IsFaceDown . Noun.conjuncts, \c -> case c of TriggerCondition.TurnedFaceUp t | ActingPermanent.Matching f <- TurnedFaceUpTrigger.permanent t, t == TurnedFaceUpTrigger.matching f -> Just f; _ -> Nothing)
-      dying = (TriggerCondition.Leaves . LeavesTrigger.dies . LeavingPermanent.Matching, \c -> case c of TriggerCondition.Leaves t | LeavingPermanent.Matching f <- LeavesTrigger.permanent t -> Just f; _ -> Nothing)
-      leaving = (\f -> TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = LeavingPermanent.Matching f}, snd dying)
+      dying = (TriggerCondition.Leaves . LeavesTrigger.dies . leaver, \c -> case c of TriggerCondition.Leaves t -> left (LeavesTrigger.permanent t); _ -> Nothing)
+      left p = case p of
+        LeavingPermanent.Matching f -> Just f
+        LeavingPermanent.Bound slot -> Just (Filter.IsBound slot)
+        _ -> Nothing
+      leaving = (\f -> TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = leaver f}, snd dying)
       -- "That creature" is then what the source is attached to, named last.
       harmed = Reference.noting $ \c s -> case snd dying c of
         Just f | Foldable.elem (Past.damaged Nothing (Just Filter.IsHostOfSource) False) (Noun.conjuncts f) -> s {Scope.antecedent = Target.hostSlot : Scope.antecedent s, Scope.befallen = [Target.hostSlot]}
@@ -679,6 +683,29 @@ rescoped from to c =
 another :: Grammar Noun.Conjunct
 another = Noun.filtered (Grammar.before (Reference.self <> " or another ") (Noun.phrase Noun.Permanent Oracle.Filter.Singular))
 
+-- | "That creature", "it" or "target creature": one a delayed ability is about,
+-- named before it (CR 603.7c).
+already :: Grammar Noun.Conjunct
+already =
+  Reference.noting (\f s -> Foldable.foldr Reference.reading s (boundIn f)) $
+    Grammar.embed Filter.IsBound boundIn (Grammar.choice [Reference.pronoun "it", Reference.that, Reference.targetPermanent Oracle.Filter.Singular])
+
+boundIn :: Noun.Conjunct -> Maybe SlotName.SlotName
+boundIn f = case f of
+  Filter.IsBound slot -> Just slot
+  _ -> Nothing
+
+-- | What leaves the battlefield, described or named before.
+leaver :: Noun.Conjunct -> LeavingPermanent.LeavingPermanent
+leaver f = maybe (LeavingPermanent.Matching f) LeavingPermanent.Bound (boundIn f)
+
+-- | The scope once an event has befallen what 'already' names, which is still
+-- that where it is still there.
+renamed :: [SlotName.SlotName] -> SlotName.SlotName -> Scope.Scope -> Scope.Scope
+renamed held slot s =
+  let gone = held == [Target.becameSlot]
+   in s {Scope.antecedent = if gone then held else [slot], Scope.befallen = Monad.guard gone *> held, Scope.whom = Nothing}
+
 -- | "~ or equipped creature", the source or what it is attached to.
 hosting :: Grammar Noun.Conjunct
 hosting =
@@ -688,11 +715,17 @@ hosting =
 -- | An event befalling a permanent of a description, which "it" names after it.
 permanent :: SlotName.SlotName -> String -> (Noun.Conjunct -> TriggerCondition.TriggerCondition) -> (TriggerCondition.TriggerCondition -> Maybe Noun.Conjunct) -> Grammar TriggerCondition.TriggerCondition
 permanent slot verb make match =
-  let -- "That player", of a creature an opponent controls.
+  let gone c = case c of
+        TriggerCondition.Leaves _ -> [slot]
+        _ -> []
+      -- "That player", of a creature an opponent controls.
       theirs fs = Monad.guard (Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)) fs) *> Just (PlayerRef.HolderOfBound Holder.Controller Hop.Itself slot)
-   in Reference.noting (\c s -> s {Scope.called = foldMap nounsOf (match c), Scope.kindred = filter (not . Foldable.null . nounsOf) (foldMap Noun.conjuncts (match c)), Scope.whom = theirs (foldMap Noun.conjuncts (match c))})
-        . about [slot]
-        $ Grammar.embed make match (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, included, hosting]) (" " <> verb))
+   in Grammar.choice
+        [ Reference.noting (\c s -> s {Scope.called = foldMap nounsOf (match c), Scope.kindred = filter (not . Foldable.null . nounsOf) (foldMap Noun.conjuncts (match c)), Scope.whom = theirs (foldMap Noun.conjuncts (match c))})
+            . about [slot]
+            $ Grammar.embed make match (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, included, hosting]) (" " <> verb)),
+          Reference.noting (\c -> maybe id (renamed (gone c)) (match c Monad.>>= boundIn)) $ Grammar.embed make match (Grammar.after already (" " <> verb))
+        ]
 
 -- | "~ or another creature", of which the source is named whatever it is by then
 -- (CR 700.7).
@@ -736,9 +769,13 @@ damaging =
       each (literal, whom, noted) (word, kind) =
         let verb = "deals " <> word <> literal
             event actor = deals actor kind (Set.fromList whom)
-            -- Only what is on the battlefield deals combat damage (CR 510.1).
-            matching = Monad.guard (kind == Just DamageKind.Combat) *> [permanent Trigger.combatDamager verb (event . ActingPermanent.Matching) (\c -> case c of TriggerCondition.DealsDamage t | ActingPermanent.Matching f <- DamageTrigger.actor t -> Just f; _ -> Nothing)]
-         in amounting (noted (Grammar.choice (own verb (event ActingPermanent.Self) : about [Trigger.combatDamager] (attached verb event) : matching)))
+            known c = case c of
+              TriggerCondition.DealsDamage t | ActingPermanent.Matching f <- DamageTrigger.actor t -> kind == Just DamageKind.Combat || Maybe.isJust (boundIn f)
+              _ -> False
+            -- Only what is on the battlefield deals combat damage (CR 510.1), and one
+            -- named before is known.
+            matching = [permanent Trigger.combatDamager verb (event . ActingPermanent.Matching) (\c -> case c of TriggerCondition.DealsDamage t | ActingPermanent.Matching f <- DamageTrigger.actor t -> Just f; _ -> Nothing)]
+         in amounting (noted (Grammar.choice (own verb (event ActingPermanent.Self) : about [Trigger.combatDamager] (attached verb event) : fmap (Grammar.admitting (const known)) matching)))
    in Grammar.choice (each <$> recipients <*> [("combat damage", Just DamageKind.Combat), ("damage", Nothing)])
 
 -- | "~ is dealt damage", "you're dealt damage" (CR 120).
@@ -786,6 +823,7 @@ aboutCreatures =
   let creature f = case f of
         Filter.HasCardType t -> t == CardType.Creature
         Filter.HasSubtype s -> Maybe.isJust (Subtype.creatureTypeWord s)
+        Filter.IsBound _ -> True
         Filter.Or fs -> Foldable.any creature fs
         Filter.And fs -> Foldable.any creature fs
         _ -> False
@@ -1001,7 +1039,7 @@ befell verbs =
       kinds =
         [ (Verb.Itself, Grammar.partial (const (Just ActingPermanent.Self)) ownself (Grammar.word Reference.self), \v _ s -> s {Scope.antecedent = filter (== Target.becameSlot) (Verb.slots v) <> [Target.selfSlot], Scope.befallen = filter (== Target.becameSlot) (Verb.slots v)}),
           (Verb.Attached, Grammar.partial (const (Just (matching (Filter.HasAttached Filter.IsSource)))) host Reference.host, \v _ s -> s {Scope.antecedent = Verb.slots v, Scope.befallen = Verb.slots v}),
-          (Verb.Described, Grammar.partial (Just . matching) filterOf (Grammar.choice [Cost.articled Noun.Permanent, included, hosting, Grammar.exactly "your commander" commander]), \v a s -> maybe id (described (Verb.slots v)) (filterOf a) s),
+          (Verb.Described, Grammar.partial (Just . matching) filterOf (Grammar.choice [Cost.articled Noun.Permanent, included, hosting, Grammar.exactly "your commander" commander, already]), \v a s -> maybe id (\f -> maybe (described (Verb.slots v) f) (renamed (Verb.slots v)) (boundIn f)) (filterOf a) s),
           (Verb.Damager, Grammar.partial (Just . matching) filterOf damager, \v _ s -> s {Scope.antecedent = Verb.slots v, Scope.befallen = Verb.slots v, Scope.called = [Text.pack "source"]})
         ]
       one (kind, subject, after) =
@@ -1111,19 +1149,20 @@ acting =
             Verb.of_ = kinds,
             Verb.slots = [Target.becameSlot],
             Verb.noted = \s -> s {Scope.departed = Just (if Foldable.elem Target.selfSlot (Scope.antecedent s) then Target.selfSlot else Trigger.departedPermanent), Scope.whom = fmap last_ (Scope.whom s)},
-            Verb.make = \a -> TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = leaver a, LeavesTrigger.destinations = Set.fromList destinations},
+            Verb.make = \a -> TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = goer a, LeavesTrigger.destinations = Set.fromList destinations},
             Verb.match = \c -> case c of
               TriggerCondition.Leaves t -> case LeavesTrigger.permanent t of
                 LeavingPermanent.Self -> Just ActingPermanent.Self
                 LeavingPermanent.Attached -> Just (ActingPermanent.Matching host)
                 LeavingPermanent.Matching f -> Just (ActingPermanent.Matching f)
+                LeavingPermanent.Bound slot -> Just (ActingPermanent.Matching (Filter.IsBound slot))
                 _ -> Nothing
               _ -> Nothing
           }
       host = Filter.HasAttached Filter.IsSource
-      leaver a = case a of
+      goer a = case a of
         ActingPermanent.Self -> LeavingPermanent.Self
-        ActingPermanent.Matching f -> if f == host then LeavingPermanent.Attached else LeavingPermanent.Matching f
+        ActingPermanent.Matching f -> if f == host then LeavingPermanent.Attached else leaver f
       last_ p = case p of
         PlayerRef.HolderOfBound role hop _ -> PlayerRef.HolderOfBound role hop Trigger.departedPermanent
         _ -> p
@@ -1181,7 +1220,7 @@ acting =
       -- be a spell (CR 120.1). Only combat damage says so itself (CR 510.1).
       dealing kinds slotted note words_ kind recipients =
         let onto a = case a of
-              ActingPermanent.Matching f | kinds /= [Verb.Damager], kind /= Just DamageKind.Combat -> ActingPermanent.Matching (Noun.conjunction (Noun.conjuncts f <> [battlefield]))
+              ActingPermanent.Matching f | kinds /= [Verb.Damager], kind /= Just DamageKind.Combat, Maybe.isNothing (boundIn f) -> ActingPermanent.Matching (Noun.conjunction (Noun.conjuncts f <> [battlefield]))
               _ -> a
             off a = case a of
               ActingPermanent.Matching f | kinds /= [Verb.Damager], kind /= Just DamageKind.Combat -> ActingPermanent.Matching (Noun.conjunction (List.delete battlefield (Noun.conjuncts f)))
@@ -1532,6 +1571,19 @@ next_ :: Grammar Time.Moment
 next_ =
   let next = (Onset.Immediately, Just (Duration.UntilUsed Nothing))
    in Grammar.embed ((,) next) (\(when_, c) -> Monad.guard (when_ == next) *> Just c) (Grammar.before "when " (Grammar.after nextCast " this turn, "))
+
+-- | "Whenever a creature dies this turn", "until your next turn, whenever a
+-- creature attacks you": an event watched for so long (CR 603.7b).
+watching :: Grammar Time.Moment
+watching =
+  let event = Grammar.choice [opening "whenever " "when " recurring, opening "when " "whenever " once]
+      lasting duration = Grammar.embed ((,) (Onset.Immediately, Just duration)) (\(when_, c) -> Monad.guard (when_ == (Onset.Immediately, Just duration)) *> Just c)
+   in Grammar.choice
+        [ lasting Duration.UntilEndOfTurn (Grammar.after event " this turn, "),
+          lasting Duration.UntilEndOfTurn (Grammar.before "until end of turn, " (Grammar.after event ", ")),
+          lasting Duration.UntilEndOfCombat (Grammar.after event " this combat, "),
+          lasting (Duration.UntilNextTurnOf (PlayerRef.Relative PlayerRelation.You)) (Grammar.before "until your next turn, " (Grammar.after event ", "))
+        ]
 
 castingAs :: Bool -> Grammar TriggerCondition.TriggerCondition
 castingAs soonest =
