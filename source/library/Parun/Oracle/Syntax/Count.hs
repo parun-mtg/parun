@@ -361,7 +361,7 @@ counters noun =
         ]
 
 -- | "Experience counters you have", "poison counter your opponents have" (CR
--- 122.1f).
+-- 122.1).
 playerCounters :: String -> Grammar Quantity.Quantity
 playerCounters noun =
   let tally who kind = Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally who (Just kind))
