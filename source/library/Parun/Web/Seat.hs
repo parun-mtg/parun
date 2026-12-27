@@ -6,6 +6,7 @@
 module Parun.Web.Seat where
 
 import qualified Control.Exception as Exception
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -119,6 +120,22 @@ keepAsked request state =
 -- seat makes, at this depth (Request.depth).
 stand :: PlayerId.PlayerId -> PlayerView.PlayerView -> Natural.Natural -> Seat -> Seat
 stand seat shown depth state = state {standing = Map.insert seat (shown, depth) (standing state)}
+
+-- | The page's state once a bot plays this seat, which its player had here
+-- until then: nothing the seat had set for itself answers for it any more.
+left :: PlayerId.PlayerId -> Seat -> Seat
+left seat state =
+  state
+    { facing = Monad.mfilter (/= seat) (facing state),
+      yours = Set.delete seat (yours state),
+      paying = Map.delete seat (paying state),
+      skipping = Map.delete seat (skipping state),
+      conceding = Set.delete seat (conceding state),
+      watched = Nothing,
+      latest = Map.delete seat (latest state),
+      standing = Map.delete seat (standing state),
+      onScreen = Nothing
+    }
 
 -- | What the seat the screen faces is shown while another seat decides: the
 -- game as it stands where it moved on since the seat was last asked, asking

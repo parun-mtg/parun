@@ -17,6 +17,7 @@ import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Lobby as Lobby
 import qualified Parun.Web.Name as Name
 import qualified Parun.Web.Route as Route
+import qualified Parun.Web.Seating as Seating
 import qualified Parun.Web.Table as Table
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -26,14 +27,17 @@ spec s = Spec.describe s "Parun.Web.Table" $ do
       lobbied = Table.new 6 (Map.fromList [(1, (Lobby.newInvite 1) {Lobby.link = Just (Text.pack "https://example.test/#offer")}), (4, (Lobby.newInvite 4) {Lobby.connected = True, Lobby.sees = Viewpoint.EverySeat, Lobby.guestName = Name.listed (Text.pack "Zoe")})])
       hello name = Link.MkHello (Just (Text.pack name)) Nothing
       zoe = Change.MkSpectator 2 (Just (Text.pack "Zoe"))
-      seats = Table.holders 5 (Just (PlayerId.MkPlayerId 0)) (Map.fromList [(PlayerId.MkPlayerId 1, Link.MkHandedOver)]) (== PlayerId.MkPlayerId 4) (Map.fromList [(PlayerId.MkPlayerId 2, True), (PlayerId.MkPlayerId 3, False)])
+      -- The host's page playing the first so many of the seats.
+      seated n = Seating.new [] (Set.fromList (fmap PlayerId.MkPlayerId (take n [0 ..]))) Map.empty
+      seats = Table.holders 5 (Map.fromList [(PlayerId.MkPlayerId 1, Link.MkHandedOver)]) (seated 2) {Seating.waiting = [(PlayerId.MkPlayerId 4, Link.MkPerson Nothing, Just 7)]} (Map.fromList [(PlayerId.MkPlayerId 2, True), (PlayerId.MkPlayerId 3, False)])
       text table = Html.toText (Table.view Wording.unnamed seats table)
       missing pieces page = filter (\piece -> not (Text.isInfixOf (Text.pack piece) page)) pieces
 
   Spec.it s "says who plays each seat: the host, another at its screen, a guest there or down, a bot" $ do
-    Spec.assertEqWith s "each" (fmap snd seats) [Table.MkYou, Table.MkHere, Table.MkGuest True, Table.MkGuest False, Table.MkArriving]
-    Spec.assertEqWith s "a watching host has none" (fmap snd (Table.holders 2 Nothing Map.empty (const False) Map.empty)) [Table.MkBot, Table.MkBot]
-    Spec.assertEqWith s "a second seat of the host's" (fmap snd (Table.holders 2 (Just (PlayerId.MkPlayerId 0)) (Map.singleton (PlayerId.MkPlayerId 1) Link.MkYours) (const False) Map.empty)) [Table.MkYou, Table.MkYou]
+    Spec.assertEqWith s "each" (fmap snd seats) [Table.MkYou False, Table.MkHere, Table.MkGuest True, Table.MkGuest False, Table.MkArriving]
+    Spec.assertEqWith s "a watching host has none" (fmap snd (Table.holders 2 Map.empty (seated 0) Map.empty)) [Table.MkBot, Table.MkBot]
+    Spec.assertEqWith s "a second seat of the host's" (fmap snd (Table.holders 2 (Map.singleton (PlayerId.MkPlayerId 1) Link.MkYours) (seated 2) Map.empty)) [Table.MkYou False, Table.MkYou False]
+    Spec.assertEqWith s "the host's alone" (fmap snd (Table.holders 2 Map.empty (seated 1) Map.empty)) [Table.MkYou True, Table.MkBot]
     Spec.assertEqWith s "on the screen" (missing ["Player 5", ">You<", "A player on this screen", "Playing from another browser<", "their connection down", "A bot"] (text lobbied)) []
 
   Spec.it s "lists each spectator, connected or not, with what they see, and the way back to the game" $ do
@@ -75,7 +79,7 @@ spec s = Spec.describe s "Parun.Web.Table" $ do
   Spec.it s "words each change by the spectator's name and number" $ do
     Spec.assertEq s (fmap (Change.sentence Wording.unnamed) [zoe (Change.MkWatches Viewpoint.Public), zoe (Change.MkSees Viewpoint.Everything), Change.MkSpectator 1 Nothing Change.MkLeft]) (fmap Text.pack ["Zoe (Spectator 2) is watching and sees: Public information.", "Zoe (Spectator 2) now sees: Everything.", "Spectator 1 stopped watching."])
 
-  Spec.it s "gives a guest's seat to a bot once the host says so when asked, and no seat of the host's or one out of the game" $ do
+  Spec.it s "gives a guest's seat to a bot once the host says so when asked, and no seat of another at the host's screen or one out of the game" $ do
     let did event = Table.update event Text.empty
         seat = PlayerId.MkPlayerId
         asked = fst (did (Table.MkAsksBot (seat 2)) lobbied)
@@ -90,10 +94,24 @@ spec s = Spec.describe s "Parun.Web.Table" $ do
     Spec.assertEqWith s "the guests' two alone, asked of the one, then none" (fmap offered [lobbied, asked, gone]) [2, 1, 0]
     Spec.assertEqWith s "why" (Text.count (Text.pack "Out of the game") (text gone), Table.asking gone) (2, Nothing)
 
+  Spec.it s "gives the host's own seat to a bot once the host says so when asked, told it is for good, only where no other seat is played on this screen" $ do
+    let host = PlayerId.MkPlayerId 0
+        did event = Table.update event Text.empty
+        drawn n sitting = Table.view Wording.unnamed (Table.holders 3 sitting (seated n) Map.empty)
+        tapped label shown = Html.labelled (Text.pack "button") (Text.pack label) shown >>= \path -> Html.handler (Text.pack "click") path shown
+        mine = "Let a bot play my seat"
+        asked = fst (did (Table.MkAsksBot host) lobbied)
+        beside = Map.singleton (PlayerId.MkPlayerId 1)
+    Spec.assertEqWith s "offered" (tapped mine (drawn 1 Map.empty lobbied)) (Just (Table.MkAsksBot host))
+    Spec.assertEqWith s "not beside another player, or a second seat of the host's, nor to a host who watches" (fmap (tapped mine) [drawn 2 (beside Link.MkHandedOver) lobbied, drawn 2 (beside Link.MkYours) lobbied, drawn 0 Map.empty lobbied]) [Nothing, Nothing, Nothing]
+    Spec.assertEqWith s "says what it does" (missing ["Let a bot play your seat? This can't be undone", "closing it stops the game for everyone"] (Html.toText (drawn 1 Map.empty asked))) []
+    Spec.assertEqWith s "asked, then confirmed or not" (tapped mine (drawn 1 Map.empty asked), tapped "Let a bot play" (drawn 1 Map.empty asked)) (Nothing, Just (Table.MkGivesBot host))
+    Spec.assertEqWith s "given" (did (Table.MkGivesBot host) asked) (lobbied, [Table.MkGives host])
+
   Spec.it s "invites a player to a bot's seat over a link of their own, and has them play it at their page's first word, under a listed name" $ do
     let did event = Table.update event Text.empty
         seat = PlayerId.MkPlayerId 1
-        bots = Table.holders 2 (Just (PlayerId.MkPlayerId 0)) Map.empty (const False) Map.empty
+        bots = Table.holders 2 Map.empty (seated 1) Map.empty
         shown table = Html.toText (Table.view Wording.unnamed bots table)
         (offered, asks) = did (Table.MkOffersSeat seat) lobbied
         linked = Table.offered 6 (Text.pack "https://example.test/#seat") offered

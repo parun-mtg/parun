@@ -94,6 +94,16 @@ spec s = Spec.describe s "Parun.Web.Seat" $ do
     Spec.it s "shows nothing kept for another seat" $ do
       Spec.assertEq s (Seat.current (Seat.stand them board 0 (Seat.keepAsked (asking them (Just shown)) fresh))) Nothing
 
+  Spec.describe s "left" $ do
+    Spec.it s "neither faces a seat given to a bot nor keeps what it had set for itself, but keeps what it saw and the level" $ do
+      let asked = Seat.keepAsked (asking you (Just shown)) fresh
+          busy = (Seat.stand you board 0 (Seat.witness shown asked)) {Seat.paying = Map.singleton you (asking you Nothing), Seat.skipping = Map.singleton you Web.Question.MkStacked, Seat.conceding = Set.singleton you, Seat.level = Web.Question.MkAutoPass, Seat.watched = Just shown, Seat.onScreen = Just (Nothing, Web.Question.blank)}
+          gone = Seat.left you busy
+      Spec.assertEqWith s "faced, played" (Seat.facing gone, Seat.yours gone, Seat.current gone) (Nothing, Set.empty, Nothing)
+      Spec.assertEqWith s "auto's payment, the stop, the concession" (Map.keys (Seat.paying gone), Map.keys (Seat.skipping gone), Set.toList (Seat.conceding gone)) ([], [], [])
+      Spec.assertEqWith s "drawn" (Seat.watched gone, Seat.onScreen gone) (Nothing, Nothing)
+      Spec.assertEqWith s "kept" (Seat.sighted gone, Seat.level gone) (Seat.sighted busy, Web.Question.MkAutoPass)
+
   Spec.describe s "seatNamed" $ do
     Spec.it s "names the seat only where the screen is handed or plays more than one" $ do
       Spec.assertEqWith s "alone" (Seat.seatNamed you fresh) False
