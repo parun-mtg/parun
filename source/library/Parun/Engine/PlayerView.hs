@@ -23,6 +23,7 @@ import qualified Parun.Engine.CombatRestriction as CombatRestriction
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Decide as Decide
+import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
@@ -32,6 +33,7 @@ import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Prepare as Prepare
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
+import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Summoning as Summoning
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Visibility as Visibility
@@ -58,6 +60,7 @@ import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.CopyCoverage as CopyCoverage
+import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.EndedGame as EndedGame
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Expiry as Expiry
@@ -92,6 +95,8 @@ import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.PrintedCard as PrintedCard
 import qualified Parun.Types.Printing as Printing
@@ -108,12 +113,18 @@ import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StackedAbility as StackedAbility
+import qualified Parun.Types.StepBegins as StepBegins
+import qualified Parun.Types.StepOfSeats as StepOfSeats
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.Timestamp as Timestamp
+import qualified Parun.Types.TriggerCondition as TriggerCondition
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.TurnWindow as TurnWindow
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.Zone as Zone
@@ -537,7 +548,8 @@ showsCharacteristics viewpoint gs oid object =
 -- each source and duration, oldest first (CR 613.7), given the board's gathered
 -- effects and the fold of `oid` over them. What an effect does is never read,
 -- only its layer (CR 613.1), or the rule a stored row naming `oid` changes (CR
--- 613.11), its window open or yet to come.
+-- 613.11), its window open or yet to come. A delayed trigger referring to `oid`
+-- (CR 603.7c) is listed with them.
 --
 -- Left out: its own static abilities, and those of what is attached to it,
 -- which its text and `attachedTo` show; and the gathered parts neither a static
@@ -550,31 +562,53 @@ affectedBy viewpoint gs gathered (projected, decided) oid =
         part <- gathered
         key@(source, _) <- Maybe.maybeToList (Projection.gEffect part)
         Monad.guard (Map.findWithDefault False key decided && source /= oid && Game.hostOf source gs /= Just oid)
-        pure ((source, Nothing), (Projection.gTimestamp part, (Set.singleton (Projection.gLayer part), Set.empty)))
+        pure ((source, Nothing), (Projection.gTimestamp part, (Set.singleton (Projection.gLayer part), Set.empty, Set.empty)))
       grants = Projection.View.controlGrants gs
       stored = do
         row <- StoredEffects.continuousEffects (GameState.stored gs)
         Monad.guard (Projection.affectsUnder grants (ContinuousEffect.source row) oid (ContinuousEffect.affected row) projected gs)
         let layers = foldMap (Set.singleton . Projection.layer) (Projection.grantedDefiningParts (ContinuousEffect.modification row))
-        pure ((ContinuousEffect.source row, Just (ContinuousEffect.expiry row)), (ContinuousEffect.timestamp row, (layers, Set.empty)))
+        pure ((ContinuousEffect.source row, Just (ContinuousEffect.expiry row)), (ContinuousEffect.timestamp row, (layers, Set.empty, Set.empty)))
       -- CR 613.7: the latest copy effect is the one layer 1a leaves. One
       -- following an attachment is that Aura's or Equipment's static ability.
       copied = do
         row <- Maybe.maybeToList (Game.latestStoredCopy oid gs)
         case ActiveCopy.covers row of
-          CopyCoverage.These _ -> [((ActiveCopy.source row, Just (ActiveCopy.expiry row)), (ActiveCopy.timestamp row, (Set.singleton Layer.Copy, Set.empty)))]
+          CopyCoverage.These _ -> [((ActiveCopy.source row, Just (ActiveCopy.expiry row)), (ActiveCopy.timestamp row, (Set.singleton Layer.Copy, Set.empty, Set.empty)))]
           CopyCoverage.SourceHost _ -> []
           CopyCoverage.Attachment _ -> []
-      ruled = fmap (\(source, expiry, timestamp, change) -> ((source, Just expiry), (timestamp, (Set.empty, Set.singleton change)))) (ruleChanges gs oid)
-      entry ((source, expiry), (_, (layers, rules))) =
+      ruled = fmap (\(source, expiry, timestamp, change) -> ((source, Just expiry), (timestamp, (Set.empty, Set.singleton change, Set.empty)))) (ruleChanges gs oid)
+      waiting = fmap (\(source, timestamp, at) -> ((source, Nothing), (timestamp, (Set.empty, Set.empty, Set.singleton at)))) (delayedOn gs oid)
+      entry ((source, expiry), (_, (layers, rules, triggers))) =
         AffectedBy.MkAffectedBy
           { AffectedBy.source = knownSource viewpoint gs source,
             AffectedBy.name = sourceName viewpoint gs gathered source,
             AffectedBy.layers = layers,
             AffectedBy.rules = rules,
+            AffectedBy.triggers = triggers,
             AffectedBy.expiry = expiry
           }
-   in Seq.fromList (fmap entry (List.sortOn (fst . snd) (Map.toList (Map.fromListWith (<>) (fmap (fmap (Bifunctor.first Semigroup.Min)) (statics <> stored <> copied <> ruled))))))
+   in Seq.fromList (fmap entry (List.sortOn (fst . snd) (Map.toList (Map.fromListWith (<>) (fmap (fmap (Bifunctor.first Semigroup.Min)) (statics <> stored <> copied <> ruled <> waiting))))))
+
+-- | CR 603.7c: each delayed triggered ability referring to `oid`, by its source
+-- and creation, and the step it triggers at the next beginning of. One waiting
+-- for anything else, or for a step of a turn or player not said plainly, names
+-- no step. A reflexive one (CR 603.12) waits for nothing.
+delayedOn :: GameState.GameState -> ObjectId.ObjectId -> [(ObjectId.ObjectId, Timestamp.Timestamp, Maybe StepOfSeats.StepOfSeats)]
+delayedOn gs oid =
+  let seatsOf controller scope = case scope of
+        TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer) -> Just (Map.keysSet (GameState.players gs))
+        TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You) -> Just (Set.singleton controller)
+        _ -> Nothing
+      stepOf row = case TriggeredAbility.condition (DelayedTrigger.ability row) of
+        TriggerCondition.StepBegins (StepBegins.MkStepBegins phase Nothing scope)
+          | DelayedTrigger.window row == TurnWindow.AnyTurn ->
+              fmap (\seats -> StepOfSeats.MkStepOfSeats phase seats Nothing) (seatsOf (DelayedTrigger.controller row) scope)
+        _ -> Nothing
+   in do
+        row <- Foldable.toList (StoredEffects.delayedTriggers (GameState.stored gs))
+        Monad.guard (not (Trigger.isReflexive row) && Foldable.elem oid (Common.referentsOfBindings (DelayedTrigger.bindings row)))
+        pure (DelayedTrigger.source row, DelayedTrigger.createdAt row, stepOf row)
 
 -- | CR 613.11: each stored row naming `oid`, by its source, expiry and
 -- timestamp, and the rule it changes for it. One whose other object is gone
