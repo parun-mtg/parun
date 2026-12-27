@@ -70,36 +70,30 @@
                   {
                     "effects": [
                       {
-                        "type": "ChoosePermanents",
-                        "value": {
-                          "permanents": {
-                            "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Land"
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "relation": "You"
-                                  }
-                                }
-                              ]
-                            }
-                          },
-                          "slot": "chosen"
-                        }
-                      },
-                      {
                         "type": "MoveToZone",
                         "value": {
                           "ref": {
-                            "type": "InSlot",
-                            "value": "chosen"
+                            "type": "ChosenPermanents",
+                            "value": {
+                              "filter": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Land"
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
                           },
+                          "slot": "returned",
                           "zone": "Hand"
                         }
                       }
@@ -120,20 +114,20 @@
                               "type": "And",
                               "value": [
                                 {
-                                  "type": "HasSubtype",
-                                  "value": "Desert"
-                                },
-                                {
                                   "type": "Not",
                                   "value": {
                                     "type": "IsSource"
                                   }
+                                },
+                                {
+                                  "type": "HasSubtype",
+                                  "value": "Desert"
                                 }
                               ]
                             },
                             "scope": {
-                              "type": "OverBound",
-                              "value": "chosen"
+                              "type": "OverBoundBeforeMove",
+                              "value": "returned"
                             }
                           }
                         },

@@ -56,7 +56,14 @@
                           },
                           "regenerability": "Regenerable"
                         }
-                      },
+                      }
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
+                  },
+                  {
+                    "effects": [
                       {
                         "type": "ForEach",
                         "value": {
@@ -112,10 +119,7 @@
                           "slot": "victim"
                         }
                       }
-                    ],
-                    "optionality": {
-                      "type": "Optional"
-                    }
+                    ]
                   }
                 ],
                 "targetSlots": {

@@ -52,35 +52,52 @@
                           },
                           "regenerability": "Regenerable"
                         }
-                      },
-                      {
-                        "type": "ForEach",
-                        "value": {
-                          "body": [
-                            {
-                              "type": "Draw",
-                              "value": {
-                                "player": {
-                                  "type": "HolderOfBound",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "hop": "Itself",
-                                    "slot": "victim"
-                                  }
-                                },
-                                "quantity": {
-                                  "type": "Literal",
-                                  "value": 1
-                                }
-                              }
+                      }
+                    ]
+                  },
+                  {
+                    "condition": {
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "AtLeast",
+                        "measured": {
+                          "type": "Count",
+                          "value": {
+                            "aggregation": {
+                              "type": "Members"
+                            },
+                            "filter": {
+                              "type": "And",
+                              "value": []
+                            },
+                            "scope": {
+                              "type": "OverBound",
+                              "value": "destroyed"
                             }
-                          ],
-                          "individually": true,
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "destroyed"
+                          }
+                        },
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 1
+                        }
+                      }
+                    },
+                    "effects": [
+                      {
+                        "type": "Draw",
+                        "value": {
+                          "player": {
+                            "type": "HolderOfBound",
+                            "value": {
+                              "holder": "Controller",
+                              "hop": "Itself",
+                              "slot": "target"
+                            }
                           },
-                          "slot": "victim"
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
                         }
                       }
                     ]

@@ -138,7 +138,7 @@ described s r = case r of
 kept :: Grammar Effect -> Grammar Effect
 kept g =
   let named slot h s = s {Scope.deeds = (deed h) {Scope.done = slot} : Scope.deeds s, Scope.filled = Set.insert slot (Scope.filled s)}
-      asked rest h = Foldable.any (\verb -> Text.isInfixOf (verb <> Text.pack " this way") rest) (Scope.participles (deed h))
+      asked rest h = Foldable.any (\verb -> Text.isInfixOf (verb <> Text.pack " this way") (if Scope.carded (deed h) then rest else Text.replace partings Text.empty rest)) (Scope.participles (deed h))
       name h = Text.takeWhile (/= ' ') (Foldable.fold (take 1 (Scope.participles (deed h))))
       fresh s h = take 1 (filter (\n -> Set.notMember n (Scope.filled s)) (fmap SlotName.MkSlotName (name h : fmap (\n -> name h <> Text.pack (show n)) [2 :: Integer ..])))
    in Grammar.MkGrammar
@@ -159,6 +159,10 @@ kept g =
             (t, after) <- ListUtils.nubOrd (Grammar.render g s e <> Grammar.render g s bare)
             pure (t, Foldable.foldr (\h final -> Foldable.foldr (\slot -> named slot h) final (held h)) after (holds after e))
         }
+
+-- | The words 'parting' reads.
+partings :: Text.Text
+partings = Text.pack " exiled this way, its controller"
 
 -- | Targets exiled, each of whose controllers the words after ask: "for each
 -- creature exiled this way, its controller ...". They are held from before they
@@ -185,7 +189,7 @@ parting g =
                   target <- foldMap pure (subject (MoveToZone.ref m))
                   Monad.guard (cards Zone.Exile after (MoveToZone.ref m) == Just False && Foldable.elem target (Scope.targeted after) && Set.notMember slot (Scope.filled after))
                   [([bound (MoveToZone.ref m), Effect.MoveToZone m {MoveToZone.ref = ObjectRef.InSlot slot}], let final = named (MoveToZone.ref m) after in final {Scope.unread = Set.insert slot (Scope.unread final)}, rest)]
-            Attempt.each (if Text.isInfixOf (Text.pack " exiled this way, its controller") rest then loosed else [(es, after, rest)]),
+            Attempt.each (if Text.isInfixOf partings rest then loosed else [(es, after, rest)]),
           Grammar.render = \s es -> case es of
             [Effect.BindObjects b, e]
               | Just m <- exiles e,
@@ -240,12 +244,12 @@ severally g =
       -- A permanent that moved is another object by now, with no controller (CR
       -- 400.7).
       loops s = filter (\d -> Scope.reading d == BoundReading.AsBound && not (Scope.carded d)) (Scope.wrought s)
-      loop slot es =
+      loop each slot es =
         Effect.ForEach
           ForEach.MkForEach
             { ForEach.ref = ObjectRef.InSlot slot,
               ForEach.members = LoopMembers.Every,
-              ForEach.slot = eachSlot,
+              ForEach.slot = each,
               ForEach.body = Seq.fromList es,
               ForEach.individually = Foldable.any inTurn es,
               ForEach.payGate = Nothing,
@@ -257,7 +261,7 @@ severally g =
         Effect.Draw _ -> True
         Effect.Mill _ -> True
         _ -> False
-      inside s = s {Scope.antecedent = [eachSlot], Scope.befallen = [], Scope.called = [], Scope.gathered = Nothing, Scope.plural = False, Scope.unread = Set.insert eachSlot (Scope.unread s)}
+      inside each s = s {Scope.antecedent = [each], Scope.befallen = [], Scope.called = [], Scope.gathered = Nothing, Scope.plural = False, Scope.unread = Set.insert each (Scope.unread s)}
       outside s after = after {Scope.antecedent = Scope.antecedent s, Scope.called = Scope.called s, Scope.gathered = Scope.gathered s, Scope.plural = Scope.plural s}
       -- All that was done, by any word for it.
       noun d = Grammar.partial (\n -> Monad.guard (n == Count.done d (Filter.And [])) *> Just ()) (\() -> Just (Count.done d (Filter.And []))) (Grammar.before "for each " (Grammar.after (Count.wrought Oracle.Filter.Singular) ", "))
@@ -266,15 +270,15 @@ severally g =
           Grammar.parse = \s t -> do
             d <- Attempt.each (loops s)
             ((), s1, t1) <- Grammar.parse (noun d) s t
-            (es, after, rest) <- Grammar.parse g (inside s1) t1
+            (es, after, rest) <- Grammar.parse g (inside eachSlot s1) t1
             Monad.guard (Set.notMember eachSlot (Scope.unread after))
-            pure (loop (Scope.done d) es, outside s1 after, rest),
+            pure (loop eachSlot (Scope.done d) es, outside s1 after, rest),
           Grammar.render = \s e -> case e of
             Effect.ForEach f -> do
               d <- loops s
-              Monad.guard (loop (Scope.done d) (Foldable.toList (ForEach.body f)) == e)
+              Monad.guard (loop (ForEach.slot f) (Scope.done d) (Foldable.toList (ForEach.body f)) == e)
               (t1, s1) <- Grammar.render (noun d) s ()
-              (t2, after) <- Grammar.render g (inside s1) (Foldable.toList (ForEach.body f))
+              (t2, after) <- Grammar.render g (inside (ForEach.slot f) s1) (Foldable.toList (ForEach.body f))
               pure (t1 <> t2, outside s1 after)
             _ -> []
         }

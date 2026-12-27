@@ -260,7 +260,8 @@ awaiting moment g =
 -- graveyard to the battlefield. That creature gains haste".
 continued :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
 continued sentence g =
-  let new s after = Set.difference (Scope.unread after) (Scope.unread s)
+  let -- What was done "this way" is asked of whether or not it was.
+      new s after = Set.difference (Scope.unread after) (Set.union (Scope.unread s) (Set.fromList (fmap Scope.done (Scope.deeds after))))
       also c es = c {Clause.effects = Clause.effects c <> Seq.fromList es}
       next = Grammar.both (Grammar.choice (fmap Reference.apart [". ", ". then "])) sentence
       -- Each sentence speaks of one of them.
