@@ -13,6 +13,8 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.Prohibition as Prohibition
+import qualified Parun.Types.RuleChange as RuleChange
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AffectedBy" $ do
@@ -20,8 +22,14 @@ spec s = Spec.describe s "Parun.Codec.AffectedBy" $ do
     CommonSpec.assertCodec
       s
       AffectedBy.codec
-      (AffectedBy.MkAffectedBy (Just (ObjectId.MkObjectId 3)) (Just (CardName.MkCardName (Text.pack "Act of Treason"))) (Set.fromList [Layer.Control, Layer.Ability]) (Just Expiry.AtCleanup))
+      (AffectedBy.MkAffectedBy (Just (ObjectId.MkObjectId 3)) (Just (CardName.MkCardName (Text.pack "Act of Treason"))) (Set.fromList [Layer.Control, Layer.Ability]) Set.empty (Just Expiry.AtCleanup))
       "{\"source\":3,\"name\":\"Act of Treason\",\"layers\":[\"Control\",\"Ability\"],\"expiry\":{\"type\":\"AtCleanup\"}}"
   Spec.it s "CR 400.2 / 611.3b a static ability's, its source hidden" $
-    CommonSpec.assertCodec s AffectedBy.codec (AffectedBy.MkAffectedBy Nothing Nothing (Set.singleton Layer.ModifyPT) Nothing) "{\"layers\":[\"ModifyPT\"]}"
+    CommonSpec.assertCodec s AffectedBy.codec (AffectedBy.MkAffectedBy Nothing Nothing (Set.singleton Layer.ModifyPT) Set.empty Nothing) "{\"layers\":[\"ModifyPT\"]}"
+  Spec.it s "CR 613.11 one that applies in no layer" $
+    CommonSpec.assertCodec
+      s
+      AffectedBy.codec
+      (AffectedBy.MkAffectedBy (Just (ObjectId.MkObjectId 3)) (Just (CardName.MkCardName (Text.pack "Stun"))) Set.empty (Set.singleton (RuleChange.Prohibited Prohibition.Block)) (Just Expiry.AtCleanup))
+      "{\"source\":3,\"name\":\"Stun\",\"rules\":[{\"type\":\"Prohibited\",\"value\":{\"type\":\"Block\"}}],\"expiry\":{\"type\":\"AtCleanup\"}}"
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AffectedBy.codec

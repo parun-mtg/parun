@@ -72,6 +72,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Action as Action
+import qualified Parun.Types.ActiveObjectProhibition as ActiveObjectProhibition
 import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
 import qualified Parun.Types.Asked as Asked
@@ -104,6 +105,7 @@ import qualified Parun.Types.Dividing as Dividing
 import qualified Parun.Types.Drew as Drew
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EventGroup as EventGroup
+import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
@@ -155,6 +157,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerView as PlayerView.Type
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.PromptKind as PromptKind
@@ -164,6 +167,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
+import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RevealWindow as RevealWindow
 import qualified Parun.Types.Revealed as Revealed
@@ -179,6 +183,7 @@ import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Stop as Stop
+import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TapState as TapState
@@ -1237,6 +1242,19 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (not (has [] enchanted ("data-object=\"" <> token other <> "\""))) "nor its Verdant Haven"
     Spec.assertBool s (has [one, other] enchanted ("data-object=\"" <> token other <> "\"")) "Verdant Havens picked among keep their Forests apart"
     Spec.assertBool s (has [] (S.attach other first enchanted) ("data-object=\"" <> token second <> "\"")) "a bare Forest stands apart from an enchanted one"
+
+  Spec.it s "CR 509.1b a creature that can't block stands apart from its twin" $ do
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (stunned, g1) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
+        (twin, g2) = S.addPermanent piker S.alice g1
+        (timestamp, g3) = Game.freshTimestamp g2
+        row = ActiveObjectProhibition.MkActiveObjectProhibition {ActiveObjectProhibition.source = twin, ActiveObjectProhibition.controller = S.bob, ActiveObjectProhibition.timestamp = timestamp, ActiveObjectProhibition.expiry = Expiry.AtCleanup, ActiveObjectProhibition.what = Prohibition.Block, ActiveObjectProhibition.affected = RestrictedCreatures.Named stunned}
+        ruled = g3 {GameState.stored = (GameState.stored g3) {StoredEffects.objectProhibitions = [row]}}
+        marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing) (const Nothing)
+        page gs = Html.toText (Board.view Wording.unnamed marks Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs))
+        shared gs = Text.isInfixOf (Text.pack ">\x00d7\&2<") (page gs)
+    Spec.assertBool s (shared g3) "alike, they share one tile"
+    Spec.assertBool s (not (shared ruled)) "one that can't block doesn't"
 
   Spec.it s "CR 702.29a a keyword's ability is offered and stacked by its keyword, Irrigated Farmland's \"Cycling {2}\"" $ do
     farmland <- S.printingOf s registry "Irrigated Farmland"

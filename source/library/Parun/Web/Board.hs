@@ -307,7 +307,9 @@ seatArea naming marks board own s =
       looks = Html.toText . Html.without Card.identifying . tileOf
       -- Two printings are two cards to a player (Printing.identity), though
       -- their tiles look the same.
-      seen o = (looks o, ObjectView.printed o, List.sort (fmap (\x -> (looks x, ObjectView.printed x)) (ridersOf o)))
+      -- Two that different effects apply to would show one sheet for both.
+      told o = (looks o, ObjectView.printed o, Card.affected naming board o)
+      seen o = (told o, List.sort (fmap told (ridersOf o)))
       alike a b = not (Foldable.any apart (a : b : ridersOf a <> ridersOf b)) && seen a == seen b
       group objects = case objects of
         [] -> []

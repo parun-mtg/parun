@@ -1014,6 +1014,75 @@ spec s registry = Spec.describe s "PlayerView" $ do
         Spec.assertEqWith s "alice's, face down" (affectedLines S.alice turned attacker) [Text.pack (line "a face-down card (Infantry Veteran)")]
         Spec.assertEqWith s "bob's view names nothing" (fmap AffectedBy.name (affectedOf S.bob turned attacker)) [Nothing]
       _ -> Spec.assertFailure s "one creature should attack"
+  -- CR 509.1b / 613.11: Stun's row names the one creature.
+  Spec.it s "CR 509.1b a creature Stun named can't block, its twin unmarked, until end of turn" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    stun <- S.printingOf s registry "Stun"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (target, g1) = S.addPermanent piker S.bob (S.landsFor mountain S.alice 2 (Setup.emptyGame S.bothPlayers))
+        (twin, g2) = S.addPermanent piker S.bob g1
+        (spell, placed) = S.addHandCard stun S.alice g2
+        gs = resolvingAt target placed spell
+    Foldable.for_ [S.alice, S.bob] $ \pid -> do
+      Spec.assertEqWith s (seatWords pid <> "the target") (affectedLines pid gs target) [Text.pack "Affected by Stun: can't block (until end of turn)"]
+      Spec.assertEqWith s (seatWords pid <> "its twin") (affectedLines pid gs twin) []
+      Spec.assertEqWith s (seatWords pid <> "CR 514.2 gone after cleanup") (affectedLines pid (cleanedUp gs) target) []
+  Spec.it s "CR 508.1c a creature Netter en-Dal named can't attack" $ do
+    (_, target, twin, gs) <- activatedAt s registry "Netter en-Dal" "Plains" 0
+    Spec.assertEqWith s "the target" (affectedLines S.bob gs target) [Text.pack "Affected by Netter en-Dal: can't attack (until end of turn)"]
+    Spec.assertEqWith s "its twin" (affectedLines S.bob gs twin) []
+    Spec.assertEqWith s "CR 514.2 gone after cleanup" (affectedLines S.bob (cleanedUp gs) target) []
+  Spec.it s "CR 508.1d a creature Alluring Siren named must attack her controller, said to each seat" $ do
+    (_, target, twin, gs) <- activatedAt s registry "Alluring Siren" "Island" 0
+    Spec.assertEqWith s "alice's" (affectedLines S.alice gs target) [Text.pack "Affected by Alluring Siren: must attack you (until end of turn)"]
+    Spec.assertEqWith s "bob's" (affectedLines S.bob gs target) [Text.pack "Affected by Alluring Siren: must attack Player 1 (until end of turn)"]
+    Spec.assertEqWith s "its twin" (affectedLines S.bob gs twin) []
+    Spec.assertEqWith s "CR 514.2 gone after cleanup" (affectedLines S.bob (cleanedUp gs) target) []
+  Spec.it s "CR 509.1c a creature Courtly Provocateur named must block, whichever attacker" $ do
+    (_, target, twin, gs) <- activatedAt s registry "Courtly Provocateur" "Island" 1
+    Spec.assertEqWith s "the target" (affectedLines S.bob gs target) [Text.pack "Affected by Courtly Provocateur: must block (until end of turn)"]
+    Spec.assertEqWith s "its twin" (affectedLines S.bob gs twin) []
+    Spec.assertEqWith s "CR 514.2 gone after cleanup" (affectedLines S.bob (cleanedUp gs) target) []
+  -- CR 400.7: once either creature leaves, nothing is asked of the other.
+  Spec.it s "CR 509.1c Burning-Tree Bloodscale and the creature that must block it each say so while both stay" $ do
+    (scale, target, twin, gs) <- activatedAt s registry "Burning-Tree Bloodscale" "Forest" 1
+    Spec.assertEqWith s "the blocker" (affectedLines S.bob gs target) [Text.pack "Affected by Burning-Tree Bloodscale: must block Burning-Tree Bloodscale (until end of turn)"]
+    Spec.assertEqWith s "the attacker" (affectedLines S.bob gs scale) [Text.pack "Affected by its own ability: must be blocked by Goblin Piker (until end of turn)"]
+    Spec.assertEqWith s "its twin" (affectedLines S.bob gs twin) []
+    Spec.assertEqWith s "the blocker, the attacker gone" (affectedLines S.bob (destroying scale gs) target) []
+    Spec.assertEqWith s "the attacker, the blocker gone" (affectedLines S.bob (destroying target gs) scale) []
+    Spec.assertEqWith s "CR 514.2 gone after cleanup" (affectedLines S.bob (cleanedUp gs) target) []
+  -- CR 611.2c: the blockers are a class, so only the attacker is named.
+  Spec.it s "CR 509.1c a creature Bloodscent named must be blocked, and nothing is said of its blockers" $ do
+    forest <- S.printingOf s registry "Forest"
+    scent <- S.printingOf s registry "Bloodscent"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (target, g1) = S.addPermanent piker S.alice (S.landsFor forest S.alice 4 (Setup.emptyGame S.bothPlayers))
+        (blocker, g2) = S.addPermanent piker S.bob g1
+        (spell, placed) = S.addHandCard scent S.alice g2
+        gs = resolvingAt target placed spell
+    Spec.assertEqWith s "the target" (affectedLines S.bob gs target) [Text.pack "Affected by Bloodscent: must be blocked (until end of turn)"]
+    Spec.assertEqWith s "a blocker" (affectedLines S.bob gs blocker) []
+  -- CR 502.3: Sleep's row waits for bob's untap step.
+  Spec.it s "CR 611.2a a creature Sleep named says when it won't untap before that step comes" $ do
+    island <- S.printingOf s registry "Island"
+    sleep <- S.printingOf s registry "Sleep"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (target, g1) = S.addPermanent piker S.bob (S.landsFor island S.alice 4 (Setup.emptyGame S.bothPlayers))
+        (mine, g2) = S.addPermanent piker S.alice g1
+        (spell, placed) = S.addHandCard sleep S.alice g2
+        gs = S.runPure (aimedAt (== Recipient.ToPlayer S.bob)) (primedMain placed) (S.cast S.alice spell >> Engine.priorityLoop)
+    Spec.assertEqWith s "bob's creature, to him" (affectedLines S.bob gs target) [Text.pack "Affected by Sleep: doesn't untap (during your next untap step)"]
+    Spec.assertEqWith s "alice's" (affectedLines S.bob gs mine) []
+  Spec.it s "CR 508.1c a creature Promise of Loyalty spared can't attack its caster or their planeswalkers" $ do
+    plains <- S.printingOf s registry "Plains"
+    promise <- S.printingOf s registry "Promise of Loyalty"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (spared, g1) = S.addPermanent piker S.bob (S.landsFor plains S.alice 5 (Setup.emptyGame S.bothPlayers))
+        (spell, placed) = S.addHandCard promise S.alice g1
+        gs = S.runPure S.identityAnswer (primedMain placed) (S.cast S.alice spell >> Engine.priorityLoop)
+    Spec.assertEqWith s "alice's" (affectedLines S.alice gs spared) [Text.pack "Affected by Promise of Loyalty: can't attack you or your planeswalkers (for as long as its condition holds)"]
+    Spec.assertEqWith s "bob's" (affectedLines S.bob gs spared) [Text.pack "Affected by Promise of Loyalty: can't attack Player 1 or Player 1's planeswalkers (for as long as its condition holds)"]
   -- CR 702.57a / 602.2a: Steeling Stance's forecast ability shows its card only
   -- until it leaves the stack, and the card stays in alice's hand.
   Spec.it s "CR 400.2 a source in a hand is named, and its object told, only to the seat that sees it" $ do
@@ -2326,6 +2395,23 @@ affectedLines pid gs oid =
 -- Alice's `spell` cast in her main phase aimed at `target`, and resolved.
 resolvingAt :: ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 resolvingAt target gs spell = S.runPure (aimedAt ((== Just target) . Recipient.objectOf)) (primedMain gs) (S.cast S.alice spell >> Engine.priorityLoop)
+
+-- Alice's activation of the `n`th activated ability of the card named, aimed at
+-- one of bob's two Goblin Pikers and resolved, with three lands named `land` and
+-- a card in hand to pay for it: the card's permanent, the Piker, its twin, and
+-- the game.
+activatedAt :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> String -> Int -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+activatedAt s registry name landName n = do
+  land <- S.printingOf s registry landName
+  piker <- S.printingOf s registry "Goblin Piker"
+  printing <- S.printingOf s registry name
+  card <- S.cardOf s registry name
+  ability <- maybe (Spec.assertFailure s (name <> " lacks that ability")) pure (Maybe.listToMaybe (drop n (Foldable.concatMap Face.activatedAbilities (NonEmpty.toList (Card.faces card)))))
+  let (source, g1) = S.addPermanent printing S.alice (S.landsFor land S.alice 3 (Setup.emptyGame S.bothPlayers))
+      (target, g2) = S.addPermanent piker S.bob g1
+      (twin, g3) = S.addPermanent piker S.bob g2
+      placed = primedMain (snd (S.addHandCard land S.alice g3))
+  pure (source, target, twin, S.runPure (aimedAt ((== Just target) . Recipient.objectOf)) placed (Activate.activateAbility S.alice source ability >> Engine.Stack.resolveTop))
 
 -- The cleanup step's turn-based actions (CR 514.2).
 cleanedUp :: GameState.GameState -> GameState.GameState
