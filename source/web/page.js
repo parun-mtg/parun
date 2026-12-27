@@ -120,6 +120,7 @@ function syncSettings() {
   const playing = root.querySelector("main.game:not(.replay)") !== null;
   leave.hidden = !playing;
   leaveButton.disabled = root.querySelector("[data-home]") === null;
+  document.getElementById("table-item").hidden = root.querySelector("[data-table]") === null;
   // A spectator (Parun.Web.Spectator) has no seat to concede, and holds up no
   // one unless this page hosts the game.
   const watching = root.querySelector("main.spectating") !== null;
@@ -164,17 +165,21 @@ document.addEventListener("keydown", (event) => {
 });
 // Leaving for the home screen goes through the turn bar's menu button,
 // which carries the game's "home" event while the seat is asked.
-// This event and "concede" come from the menu, outside the view, so carry
-// no version.
+// This event, "table" and "concede" come from the menu, outside the view, so
+// carry no version.
 const leave = settings.querySelector(".leave");
 const leaveButton = document.getElementById("leave-button");
-leaveButton.addEventListener("click", () => {
-  const leaving = root.querySelector("[data-home]");
-  if (leaving === null) return;
-  openSettings(false);
-  document.body.classList.add("busy");
-  engine.postMessage({ type: "home", path: pathOf(leaving), value: "" });
-});
+function goes(button, type) {
+  button.addEventListener("click", () => {
+    const leaving = root.querySelector(`[data-${type}]`);
+    if (leaving === null) return;
+    openSettings(false);
+    document.body.classList.add("busy");
+    engine.postMessage({ type, path: pathOf(leaving), value: "" });
+  });
+}
+goes(leaveButton, "home");
+goes(document.getElementById("table-button"), "table");
 // Conceding asks first, in the menu: the button gives way to the question
 // and its own Concede and Cancel.
 const concede = settings.querySelector(".concede");
@@ -1651,7 +1656,8 @@ async function linkStep(step) {
       if (link) {
         links.delete(seat);
         link.channel?.close();
-        link.connection.close();
+        // Later, so that what was just sent, why the game ended say, arrives.
+        setTimeout(() => link.connection.close(), 5000);
       }
     }
   } catch (problem) {

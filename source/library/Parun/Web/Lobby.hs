@@ -1201,18 +1201,35 @@ updated event typed lobby =
              in invitedFor lobby {playingOn = Just seated, naming = renamed (begun table) (begun seated) (naming lobby)}
         Nothing -> fresh
 
+-- | The option whose value was chosen, among these, each with its value and
+-- its label.
+valuedAs :: Text.Text -> [(a, (String, String))] -> Maybe a
+valuedAs typed among =
+  Maybe.listToMaybe
+    ( do
+        (option, (value, _)) <- among
+        Monad.guard (value == Text.unpack typed)
+        pure option
+    )
+
+-- | The spectators invited, by link number, and the number the next invite
+-- takes, after an event about them: here, and in a game under way
+-- (Parun.Web.Table).
+onlooked :: Event -> Text.Text -> Int -> Map.Map Int Invite -> (Int, Map.Map Int Invite)
+onlooked event typed next among = case event of
+  MkAddSpectator -> (next + 1, Map.insert next (newInvite next) among)
+  MkDropSpectator n -> (next, Map.delete n among)
+  MkSees n -> (next, maybe among (\level -> Map.adjust (\invite -> invite {sees = level}) n among) (valuedAs typed Level.levels))
+  MkReplyCode (MkSpectator n) -> (next, Map.adjust (\invite -> invite {replyCode = typed}) n among)
+  _ -> (next, among)
+
 -- | 'updated' for a new game.
 newGameUpdated :: Event -> Text.Text -> Lobby -> Lobby
 newGameUpdated event typed lobby =
   let optioned f = lobby {options = f (options lobby)}
+      onlooked' = let (next, after) = onlooked event typed (nextLink lobby) (spectators lobby) in lobby {spectators = after, nextLink = next}
       valued :: [(a, (String, String))] -> Maybe a
-      valued among =
-        Maybe.listToMaybe
-          ( do
-              (option, (value, _)) <- among
-              Monad.guard (value == Text.unpack typed)
-              pure option
-          )
+      valued = valuedAs typed
       styled i f
         | seatedAt lobby i = lobby {bots = Map.insert i (f (botAt i (bots lobby))) (bots lobby)}
         | otherwise = lobby
@@ -1273,9 +1290,10 @@ newGameUpdated event typed lobby =
         MkStart -> lobby
         MkOpenBuilder -> lobby
         MkEdit _ -> lobby
-        MkAddSpectator -> lobby {spectators = Map.insert (nextLink lobby) (newInvite (nextLink lobby)) (spectators lobby), nextLink = nextLink lobby + 1}
-        MkDropSpectator n -> lobby {spectators = Map.delete n (spectators lobby)}
-        MkSees n -> maybe lobby (\level -> reinvited (MkSpectator n) (\invite -> invite {sees = level}) lobby) (valued Level.levels)
+        MkAddSpectator -> onlooked'
+        MkDropSpectator _ -> onlooked'
+        MkSees _ -> onlooked'
+        MkReplyCode (MkSpectator _) -> onlooked'
         MkReplyCode invitee -> reinvited invitee (\invite -> invite {replyCode = typed}) lobby
         MkConnect _ -> lobby
         MkReady -> if Maybe.isJust (hostSees lobby) then lobby else lobby {ready = not (ready lobby)}
@@ -1443,11 +1461,11 @@ unready lobby = lobby {ready = False, invites = fmap (\invite -> invite {guestRe
 -- bot's slot in `invited` held by its
 -- player, still connected over the link the game used (its number there),
 -- each in `here` played on this screen as it was, `onlookers` its
--- spectators, and nobody ready; each of them in `handed`, whose seat a bot
+-- spectators, `next` the first link number the game used for none, and nobody ready; each of them in `handed`, whose seat a bot
 -- took over, a bot's with a random deck, since this browser holds no deck of
 -- its player's.
-rematch :: Maybe Viewpoint.Viewpoint -> NonEmpty.NonEmpty (Text.Text, Text.Text) -> Map.Map Int Int -> Set.Set Int -> Map.Map Int Link.Sitting -> Map.Map Int Invite -> Lobby
-rematch level seats invited handed here onlookers =
+rematch :: Maybe Viewpoint.Viewpoint -> NonEmpty.NonEmpty (Text.Text, Text.Text) -> Map.Map Int Int -> Set.Set Int -> Map.Map Int Link.Sitting -> (Int, Map.Map Int Invite) -> Lobby
+rematch level seats invited handed here (next, onlookers) =
   let (yours, rest) = case (level, seats) of
         (Nothing, first :| others) -> (Just first, others)
         (Just _, _) -> (Nothing, NonEmpty.toList seats)
@@ -1466,7 +1484,7 @@ rematch level seats invited handed here onlookers =
                   pure (i, (newInvite n) {connected = True, guestDeck = Just (snd seat)})
               ),
           spectators = onlookers,
-          nextLink = Foldable.foldr (max . (+ 1)) 0 (Foldable.toList invited <> Map.keys onlookers),
+          nextLink = Foldable.foldr (max . (+ 1)) next (Foldable.toList invited <> Map.keys onlookers),
           locals = Map.withoutKeys here (Map.keysSet invited),
           -- Your deck's and each bot's name, as their lists give them, until
           -- the decks are read again.
@@ -1781,7 +1799,7 @@ playOnView lobby table =
           Element.el "span" ["eyebrow"] [] [Element.string "At the table"]
         ]
           <> List.intersperse (Element.el "span" ["eyebrow", "versus"] [] [Element.string "versus"]) (zipWith seat [0 ..] (places table))
-          <> [ spectatorsView lobby,
+          <> [ spectatorsView (labelled lobby),
                Element.el "fieldset" ["game-options"] [] [Element.el "legend" ["eyebrow"] [] [Element.string "Game options"], clockMenu lobby],
                startView lobby
              ]
@@ -1928,18 +1946,22 @@ seatsView lobby =
                        ]
                    )
              )
-          <> [spectatorsView lobby, optionsView lobby, startView lobby]
+          <> [spectatorsView (labelled lobby), optionsView lobby, startView lobby]
 
 -- | Each spectator's label, in link-number order: their name, else their number
 -- among them, counting from one.
 spectatorLabels :: Lobby -> [Text.Text]
 spectatorLabels lobby = Name.labels (zipWith (\n invite -> (Text.pack ("Spectator " <> show n), guestName invite)) [1 :: Int ..] (Map.elems (spectators lobby)))
 
--- | The spectators invited, each by their name or their number among them,
+-- | Each spectator, in link-number order, under its label.
+labelled :: Lobby -> [(Text.Text, (Int, Invite))]
+labelled lobby = zip (spectatorLabels lobby) (Map.toList (spectators lobby))
+
+-- | The spectators invited, each by the label given,
 -- how to connect them and the way to uninvite them; and the way to invite
 -- another. None is waited on.
-spectatorsView :: Lobby -> Html.Html Event
-spectatorsView lobby =
+spectatorsView :: [(Text.Text, (Int, Invite))] -> Html.Html Event
+spectatorsView invited =
   let spectator (label, (n, invite)) =
         ( Text.pack (show n),
           Element.el
@@ -1963,7 +1985,7 @@ spectatorsView lobby =
         ["lobby-spectators"]
         [Element.attr "role" (Text.pack "group"), Element.attr "aria-labelledby" (Text.pack "spectators")]
         [ Element.el "span" ["eyebrow"] [Element.attr "id" (Text.pack "spectators")] [Element.string "Spectators"],
-          Element.keyed "div" ["spectator-list"] [] (fmap spectator (zip (spectatorLabels lobby) (Map.toList (spectators lobby)))),
+          Element.keyed "div" ["spectator-list"] [] (fmap spectator invited),
           Element.el "div" ["seat-choices"] [] [Element.button ["add-spectator"] MkAddSpectator [Element.string "Invite a spectator"]]
         ]
 

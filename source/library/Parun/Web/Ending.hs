@@ -162,6 +162,20 @@ data Seen = MkSeen
 unseen :: Seen
 unseen = MkSeen Map.empty Map.empty Seq.empty
 
+-- | What someone who starts watching at this view has seen, `seen` holding
+-- what their log opens with: the turn before it still to read (Log.late).
+late :: PlayerView.PlayerView -> Seen -> Seen
+late shown seen =
+  let (marks', heading) = Log.late shown
+      viewer' = PlayerView.viewer shown
+   in seen {marks = marks', logged = Map.insert viewer' (loggedFor viewer' seen <> Seq.fromList heading) (logged seen)}
+
+-- | What was seen, with everything this view tells marked read and none of
+-- it logged: how far a log is read counts entries, which a view from another
+-- viewpoint has more or fewer of.
+caughtUp :: Naming.Naming -> PlayerView.PlayerView -> Seen -> Seen
+caughtUp naming shown seen = seen {marks = marks (see naming shown seen)}
+
 -- | What was seen, with the entries of the view its seat has not read yet
 -- logged for that seat, and each seat's life sampled.
 see :: Naming.Naming -> PlayerView.PlayerView -> Seen -> Seen

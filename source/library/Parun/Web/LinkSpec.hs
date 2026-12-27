@@ -58,6 +58,9 @@ spec s =
                     Link.MkConcede,
                     Link.MkChanged (Change.MkBotSeated (PlayerId.MkPlayerId 2)),
                     Link.MkChanged (Change.MkHostSees Viewpoint.EverySeat),
+                    Link.MkChanged (Change.MkSpectator 2 (Just (Text.pack "Zoe")) (Change.MkWatches Viewpoint.Public)),
+                    Link.MkChanged (Change.MkSpectator 1 Nothing (Change.MkSees Viewpoint.Everything)),
+                    Link.MkChanged (Change.MkSpectator 3 Nothing Change.MkLeft),
                     Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) (Ending.note (Change.MkBotSeated (PlayerId.MkPlayerId 2)) (Just (PlayerId.MkPlayerId 1)) Ending.unseen),
                     Link.MkEnd (Ending.MkEnding Ending.MkLost [Text.pack "Player 1 wins."] (Text.pack "{}\n") (Seq.fromList [Log.MkTurn 1 (PlayerId.MkPlayerId 0), Log.MkMana (PlayerId.MkPlayerId 0) [Text.pack "Forest", Text.pack "Forest"], Log.MkEvent Log.MkMajor (Text.pack "Player 1 casts Grizzly Bears."), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")]) (Just (PlayerId.MkPlayerId 1)) False [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (4, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, -2)])]),
                     Link.MkEnd (Ending.MkEnding Ending.MkWon [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 2)) False []),
@@ -168,7 +171,14 @@ spec s =
           Spec.it s "a game's log opens on what the host sees, for each seat and a spectator, where the host watches" $ do
             let read' seat host = Foldable.toList (Ending.loggedFor seat (Link.opening host seat))
             Foldable.for_ [Nothing, Just (PlayerId.MkPlayerId 1)] $ \seat ->
-              Spec.assertEq s (fmap (read' seat) [Nothing, Just Viewpoint.Public]) [[], [Log.MkChanged (Change.MkHostSees Viewpoint.Public)]]
+              Spec.assertEq s (fmap (read' seat) [[], [Change.MkHostSees Viewpoint.Public]]) [[], [Log.MkChanged (Change.MkHostSees Viewpoint.Public)]]
+
+          Spec.it s "carries a spectator's name only where it is on the list, whatever is sent" $ do
+            let build = Text.pack "b"
+                named name = Link.MkChanged (Change.MkSpectator 1 name Change.MkLeft)
+                sent = Link.encode build (named (Just (Text.pack "Zoe")))
+            Spec.assertEqWith s "as sent" (Link.encode build (named (Just (Text.pack "Mallory")))) (Link.encode build (named Nothing))
+            Spec.assertEqWith s "as read" (Link.decode build (Text.replace (Text.pack "Zoe") (Text.pack "Mallory") sent)) (Right (named Nothing))
 
           Spec.it s "reads a change off its line as news, and no other line, a guest's question given up for each of those" $ do
             let build = Text.pack "b"

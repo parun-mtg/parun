@@ -24,6 +24,7 @@ import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.Clock as Web.Clock
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Link as Link
+import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Screen as Screen
 import qualified Parun.Web.Spectator as Spectator
 
@@ -31,9 +32,10 @@ import qualified Parun.Web.Spectator as Spectator
 -- `called` names it, shown at this level, a card tapped showing its text through `lookUp`, the
 -- home screen through `leave`, the log starting from what the host says has
 -- been `seen`, each change of who plays a seat logged and kept in
--- `placesRef`, the match-up; how it came out. Once the channel closes the
+-- `placesRef`, the match-up, and shown another level once the host says so;
+-- how it came out. Once the channel closes the
 -- game is over for this page: only a new link from the host watches again.
-play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Link.Channel IO -> Naming.Naming -> Viewpoint.Viewpoint -> Ending.Seen -> IORef.IORef [Link.Place] -> (Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
+play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Link.Channel IO -> Naming.Naming -> Viewpoint.Viewpoint -> Ending.Seen -> IORef.IORef [Link.Place] -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
 play page lookUp channel called level seen placesRef leave = Exception.handle (\Abandoned.MkAbandonedGame -> pure Ending.MkAbandoned) $ do
   stateRef <- IORef.newIORef (Spectator.new called level False seen)
   let (draw, tap) = Hotseat.onlooking lookUp page (IORef.modifyIORef' stateRef, Just <$> IORef.readIORef stateRef) (const (pure ())) leave
@@ -56,6 +58,7 @@ play page lookUp channel called level seen placesRef leave = Exception.handle (\
               Link.MkEnded ending -> pure ending
               Link.MkNoted change -> noted [change] >> loop
               Link.MkSeating places -> IORef.readIORef placesRef >>= noted . Link.changesTo places >> loop
+              Link.MkShown level' seen' -> IORef.modifyIORef' stateRef (Spectator.shownFrom level' seen') >> loop
               Link.MkReply _ -> loop
               Link.MkIgnored -> loop
   Ending.MkFinished <$> loop

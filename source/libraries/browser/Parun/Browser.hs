@@ -49,8 +49,9 @@ dataRoot = DataRoot.MkDataRoot "/data"
 -- game set aside (aside), when, on the monotonic clock in seconds, waiting
 -- gives up (within), the data channel whose word gives it up (heeding), and
 -- what reads each data channel heard while the page waits (hearing), what
--- it has of the printed texts (printed), and the message that says their
--- chunk came or failed, with whether it came once it has.
+-- it has of the printed texts (printed), the message that says their
+-- chunk came or failed, with whether it came once it has, and the channels
+-- minded for as long as a game lasts, with what takes all they say (minding).
 data Page msg = MkPage
   { shown :: IORef.IORef (Seq.Seq (Wire.Shown msg)),
     taken :: IORef.IORef (Seq.Seq (msg, Text.Text)),
@@ -62,7 +63,8 @@ data Page msg = MkPage
     heeded :: IORef.IORef (Maybe (Int, Text.Text -> IO Bool)),
     texts :: IORef.IORef Printed.Texts,
     texting :: IORef.IORef (Maybe msg, Maybe Bool),
-    hearers :: IORef.IORef (Map.Map Int (IO ()))
+    hearers :: IORef.IORef (Map.Map Int (IO ())),
+    minder :: IORef.IORef (Maybe (Int -> IO Bool, Linked -> IO ()))
   }
 
 -- | What a data channel to another browser said (page.js), by the number
@@ -92,7 +94,7 @@ data Input msg
 -- | A page showing nothing yet, its events listened for.
 mount :: (Eq msg) => IO (Page msg)
 mount = do
-  page <- MkPage <$> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Nothing <*> IORef.newIORef False <*> IORef.newIORef Nothing <*> IORef.newIORef Nothing <*> IORef.newIORef Printed.MkComing <*> IORef.newIORef (Nothing, Nothing) <*> IORef.newIORef Map.empty
+  page <- MkPage <$> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Seq.empty <*> IORef.newIORef Nothing <*> IORef.newIORef False <*> IORef.newIORef Nothing <*> IORef.newIORef Nothing <*> IORef.newIORef Printed.MkComing <*> IORef.newIORef (Nothing, Nothing) <*> IORef.newIORef Map.empty <*> IORef.newIORef Nothing
   listen =<< wrap (dispatch page)
   pure page
 
@@ -479,11 +481,38 @@ deaf page n action = do
   before <- IORef.atomicModifyIORef' (hearers page) (\h -> (Map.delete n h, h))
   Exception.finally action (IORef.writeIORef (hearers page) before)
 
+-- | Runs `action`, everything the data channels `theirs` takes say given to
+-- `hear` in order as the page waits or takes a turn (mindNow), a game set
+-- aside (aside) or not, and nothing else hearing it: each may join or leave
+-- them meanwhile.
+minding :: Page msg -> (Int -> IO Bool) -> (Linked -> IO ()) -> IO a -> IO a
+minding page theirs hear action = do
+  before <- IORef.atomicModifyIORef' (minder page) (\m -> (Just (theirs, hear), m))
+  Exception.finally action (IORef.writeIORef (minder page) before)
+
+-- | What the channels minded said since given to what hears it, without
+-- waiting.
+mindNow :: Page msg -> IO ()
+mindNow page = do
+  minded <- IORef.readIORef (minder page)
+  Foldable.for_ minded $ \(theirs, hear) -> do
+    gather page
+    spoke <- fmap link . Foldable.toList <$> IORef.readIORef (heard page)
+    found <- Foldable.foldlM (\one n -> if Maybe.isJust one then pure one else (\yes -> if yes then Just n else Nothing) <$> theirs n) Nothing spoke
+    said' <- maybe (pure Nothing) (\n -> takeLinkedWith page ((== n) . link)) found
+    Foldable.for_ said' (\linked -> hear linked >> mindNow page)
+
+-- | Whether data channel `n` closed, not read yet: one heard only once a
+-- game set aside is taken up again.
+closing :: Page msg -> Int -> IO Bool
+closing page n = gather page >> Foldable.any (\l -> link l == n && kind l == Text.pack "closed") <$> IORef.readIORef (heard page)
+
 -- | Each data channel heard (hearing) that said a line or closed since,
 -- read by its hearer, without waiting; not while a game is set aside
--- (aside).
+-- (aside). Those minded first (mindNow).
 hearNow :: Page msg -> IO ()
 hearNow page = do
+  mindNow page
   holding <- IORef.readIORef (held page)
   Monad.unless holding $ do
     gather page

@@ -4,6 +4,7 @@
 -- or the host itself (#13303).
 module Parun.Web.Level where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Text as Text
 import qualified Parun.Types.Viewpoint as Viewpoint
@@ -16,6 +17,10 @@ levels =
     (Viewpoint.EverySeat, ("hands", "Every player's hand")),
     (Viewpoint.Everything, ("everything", "Everything"))
   ]
+
+-- | Whether a level shows something this one does not.
+above :: Viewpoint.Viewpoint -> Viewpoint.Viewpoint -> Bool
+above lower level = Foldable.elem level (drop 1 (dropWhile (/= lower) (fmap fst levels)))
 
 -- | A level's label ('levels'); none for a seat's view.
 name :: Viewpoint.Viewpoint -> Text.Text

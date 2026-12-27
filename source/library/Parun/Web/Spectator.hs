@@ -104,6 +104,10 @@ moved seat shown depth' clocks' state =
       footed = Foldable.asum [footed state, Maybe.listToMaybe (List.sort (fmap SeatView.player (PlayerView.seats shown)))]
     }
 
+-- | Shown `level'` from now on, having seen this.
+shownFrom :: Viewpoint.Viewpoint -> Ending.Seen -> Spectator -> Spectator
+shownFrom level' seen' state = state {level = level', seen = seen'}
+
 -- | This change of who plays a seat logged.
 noted :: Change.Change -> Spectator -> Spectator
 noted change state = state {seen = Ending.note change Nothing (seen state)}
@@ -163,7 +167,7 @@ view texts faces state =
       seats = List.sort (foldMap (fmap SeatView.player . PlayerView.seats) shown)
       status = maybe "The game is starting\x2026" (Web.Question.waitingOn naming . List.singleton) (deciding state)
    in Element.el "main" (["game", "spectating"] <> (Monad.guard (hosting state) *> ["hosting"])) [] $
-        foldMap (\b -> [Board.turnBar naming [] (Web.Question.subgameChip (depth state) <> Clock.view naming Nothing False faces <> fmap (fmap MkTable) (Web.Question.barControls Nothing)) b]) shown
+        foldMap (\b -> [Board.turnBar naming [] (Web.Question.subgameChip (depth state) <> Clock.view naming Nothing False faces <> fmap (fmap MkTable) (Web.Question.barControls (hosting state) Nothing)) b]) shown
           <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view naming linked texts b]) shown)]
           <> foldMap (Board.hand naming linked) shown
           <> Web.Question.side

@@ -76,16 +76,19 @@ data Seat = MkSeat
     -- (Web.Question.replaced); none since a hand-off.
     onScreen :: Maybe (Maybe Request.Request, Web.Question.Screen),
     -- | What the page calls each seat (Web.Name.naming).
-    names :: Naming.Naming
+    names :: Naming.Naming,
+    -- | Whether this page hosts the game (Web.Question.hosts).
+    hosting :: Bool
   }
 
 -- | The page's state before its first request line, facing the seat, if any,
 -- it plays and playing only that one, no one else at the screen, no seat
 -- timed, at that auto-pass level, the seat having read what was `seen` already: a
--- rejoining guest's game before its page reloaded (Link.MkStart), calling
+-- rejoining guest's game before its page reloaded (Link.MkStart), hosted
+-- elsewhere, calling
 -- the seats as `called` names them.
 newSeat :: Naming.Naming -> Maybe PlayerId.PlayerId -> Ending.Seen -> Web.Question.Level -> Seat
-newSeat called seat seen initial = MkSeat seat (foldMap Set.singleton seat) False Map.empty initial Map.empty Set.empty Nothing seen (foldMap (\one -> Map.singleton one (Seq.length (Ending.loggedFor seat seen))) seat) Map.empty Map.empty Web.Clock.none Nothing called
+newSeat called seat seen initial = MkSeat seat (foldMap Set.singleton seat) False Map.empty initial Map.empty Set.empty Nothing seen (foldMap (\one -> Map.singleton one (Seq.length (Ending.loggedFor seat seen))) seat) Map.empty Map.empty Web.Clock.none Nothing called False
 
 -- | The entries a seat has read so far, oldest first.
 loggedFor :: PlayerId.PlayerId -> Seat -> Seq.Seq Log.Entry
@@ -164,21 +167,21 @@ switched v state = reread (fmap (\r -> r {Web.Card.choice = Just v}) (onScreen s
 -- | The screen a seat watches the board `shown` with: its log, the level
 -- it plays at, and these clocks.
 watchedScreen :: (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> PlayerId.PlayerId -> Seat -> [Web.Clock.Face] -> PlayerView.PlayerView -> Web.Question.Screen
-watchedScreen lookUp seat state shownClocks shown = Web.Question.blank {Web.Question.logged = loggedFor seat state, Web.Question.fresh = freshOf seat state, Web.Question.level = level state, Web.Question.written = Web.Card.written lookUp shown, Web.Question.seatNamed = seatNamed seat state, Web.Question.clocks = shownClocks}
+watchedScreen lookUp seat state shownClocks shown = Web.Question.blank {Web.Question.logged = loggedFor seat state, Web.Question.fresh = freshOf seat state, Web.Question.level = level state, Web.Question.written = Web.Card.written lookUp shown, Web.Question.seatNamed = seatNamed seat state, Web.Question.clocks = shownClocks, Web.Question.hosts = hosting state}
 
 -- | What a tap made while the board was only watched asks of the page
 -- beyond its state (heed).
 data Heeded
   = -- | This seat conceding at once (Web.Question.MkConcede).
     MkConcedes PlayerId.PlayerId
-  | -- | The home screen (Web.Question.MkHome).
-    MkGoesHome
+  | -- | This screen (Web.Question.MkAway).
+    MkGoes Web.Question.Away
   deriving (Eq, Show)
 
 -- | The taps made while the board was only watched, handled in the order
 -- made: a card tapped read as the board the screen faces shows it
 -- (current), its sheet switched to another view or closed, an auto-pass level kept, the seat the screen
--- faces kept among those conceding, the menu leaving for the home screen.
+-- faces kept among those conceding, the menu leaving for another screen.
 -- Every other tap is dropped, so none answers a question the seat has not
 -- seen. Gives the page's state after, its watched board drawn afresh where
 -- a tap was handled, and what the taps ask beyond it.
@@ -194,6 +197,6 @@ heed texts lookUp events start =
               Web.Question.MkPrintedTexts -> handled state []
               Web.Question.MkLevel l -> handled state {level = l} []
               Web.Question.MkConcede -> handled state {conceding = Foldable.foldr Set.insert (conceding state) (facing state)} (MkConcedes <$> Maybe.maybeToList (facing state))
-              Web.Question.MkHome -> handled state [MkGoesHome]
+              Web.Question.MkAway away -> handled state [MkGoes away]
               _ -> (state, asks)
    in Foldable.foldl' step (start, []) events

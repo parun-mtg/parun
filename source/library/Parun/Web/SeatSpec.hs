@@ -174,9 +174,9 @@ spec s = Spec.describe s "Parun.Web.Seat" $ do
       Spec.assertEqWith s "reopened" (choices [Web.Question.MkRead object, Web.Question.MkSwitch Side.MkOracle, Web.Question.MkClose, Web.Question.MkRead object]) Nothing
 
     Spec.it s "concedes for the seat the screen faces and leaves for home" $ do
-      let (after, asks) = Seat.heed Printed.MkComing lookUp [Web.Question.MkConcede, Web.Question.MkHome] asked
+      let (after, asks) = Seat.heed Printed.MkComing lookUp [Web.Question.MkConcede, Web.Question.MkAway Web.Question.MkHome, Web.Question.MkAway Web.Question.MkTable] asked
       Spec.assertEqWith s "conceding" (Seat.conceding after) (Set.singleton you)
-      Spec.assertEqWith s "asks" asks [Seat.MkConcedes you, Seat.MkGoesHome]
+      Spec.assertEqWith s "asks" asks [Seat.MkConcedes you, Seat.MkGoes Web.Question.MkHome, Seat.MkGoes Web.Question.MkTable]
 
     Spec.it s "drops every other tap, leaving the board as watched" $ do
       let (after, asks) = Seat.heed Printed.MkComing lookUp [Web.Question.MkAnswer (R.Number 0), Web.Question.MkSubmit, Web.Question.MkPeek object] asked {Seat.watched = Just shown}

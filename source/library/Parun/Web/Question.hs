@@ -104,8 +104,8 @@ data Event
     -- (decisive) or the seat has priority (atPriority), else passes now,
     -- and the hotseat answers its next concession question yes.
     MkConcede
-  | -- | Leaves the game for the home screen, to resume it later.
-    MkHome
+  | -- | Leaves the game for this screen, to come back to it later.
+    MkAway Away
   | -- | Lets the page answer this much for the seat.
     MkLevel Level
   | -- | Previews a card's text under a resting pointer.
@@ -118,6 +118,13 @@ data Event
     MkSkip Until
   | -- | Narrows a long choice to the options matching the text typed (combo).
     MkFilter
+  deriving (Eq, Show)
+
+-- | A screen the game's menu leads to, the game set aside meanwhile.
+data Away
+  = MkHome
+  | -- | Who plays and who watches (Parun.Web.Table), on the host's page.
+    MkTable
   deriving (Eq, Show)
 
 -- | Where an answer stands after an event.
@@ -449,13 +456,16 @@ data Screen = MkScreen
     -- | Every timed seat's clock, on the turn bar (Parun.Web.Clock).
     clocks :: [Clock.Face],
     -- | What is typed into a long choice's filter (MkFilter).
-    query :: Text.Text
+    query :: Text.Text,
+    -- | Whether this page hosts the game, so its menu leads to the table's
+    -- screen (MkTable).
+    hosts :: Bool
   }
   deriving (Eq, Show)
 
 -- | A screen with nothing picked, read or logged.
 blank :: Screen
-blank = MkScreen Set.empty Nothing Seq.empty 0 Nothing MkStandard Map.empty False [] Text.empty
+blank = MkScreen Set.empty Nothing Seq.empty 0 Nothing MkStandard Map.empty False [] Text.empty False
 
 -- | A screen carried onto request `new`, which replaces it: the card read
 -- kept while `new`'s board still shows that object (Wording.recalled), and
@@ -477,7 +487,7 @@ replaced old new screen =
 -- the card being read and the log.
 view :: Naming.Naming -> Request.Request -> Screen -> Html.Html Event
 view naming request screen =
-  table naming request screen (autoPass (level screen)) (barControls (if decisive request then Just MkConcede else MkConcede <$ passIndex request)) (cues naming request (selected screen) (focus screen)) $
+  table naming request screen (autoPass (level screen)) (barControls (hosts screen) (if decisive request then Just MkConcede else MkConcede <$ passIndex request)) (cues naming request (selected screen) (focus screen)) $
     foldMap (pure . eyebrow naming) (Request.view request)
       <> turnBegun naming (viewerOf request) screen
       <> changed naming screen
@@ -561,7 +571,7 @@ watching naming facing deciding conceded request screen = do
           | Just (PlayerView.active b) /= PlayerView.viewer b -> Text.unpack (Wording.player naming (PlayerView.active b)) <> " is taking their turn\x2026"
         _ -> "Moving on\x2026"
       shown = request {Request.view = fmap (\b -> b {PlayerView.priority = Nothing}) (Request.view request), Request.question = (Request.question request) {Question.offer = R.Null}}
-  pure . table naming shown screen (autoPass (level screen)) (barControls (if conceded || left then Nothing else Just MkConcede)) (Board.MkMarks (reader [] . ObjectView.object) (const Nothing) (const Nothing)) $
+  pure . table naming shown screen (autoPass (level screen)) (barControls (hosts screen) (if conceded || left then Nothing else Just MkConcede)) (Board.MkMarks (reader [] . ObjectView.object) (const Nothing) (const Nothing)) $
     foldMap (pure . eyebrow naming) (Request.view request) <> changed naming screen <> [Element.el "p" ["waiting"] [] [Icon.loading ["small"], Element.string status]]
 
 -- | What the game waits on while these seats decide, or the other
@@ -600,10 +610,10 @@ autoPass current =
     ]
 
 -- | The turn bar's controls: the menu button, whose menu (page.js) leaves
--- the game for the home screen, and concedes (CR 104.3a) by the event
--- given where the seat may.
-barControls :: Maybe Event -> [Html.Html Event]
-barControls concede = [Bar.settingsButton Icon.MkMenu "Menu" (Just MkHome) concede]
+-- the game for the home screen, or for the table's where the page `hosting`
+-- it asks, and concedes (CR 104.3a) by the event given where the seat may.
+barControls :: Bool -> Maybe Event -> [Html.Html Event]
+barControls hosting concede = [Bar.settingsButton Icon.MkMenu "Menu" (Just (MkAway MkHome)) (MkAway MkTable <$ Monad.guard hosting) concede]
 
 -- | Every tile opens its sheet, by this event, and no seat may be tapped.
 readOnly :: (Event -> msg) -> Board.Marks msg
@@ -986,7 +996,7 @@ handOff naming request =
         "main"
         ["handoff"]
         []
-        [ Element.el "div" ["handoff-bar"] [] [Bar.settingsButton Icon.MkGear "Settings" Nothing Nothing],
+        [ Element.el "div" ["handoff-bar"] [] [Bar.settingsButton Icon.MkGear "Settings" Nothing Nothing Nothing],
           Element.el "p" [] [] [Html.text $ Text.pack "Pass the screen to " <> Wording.player naming seat <> Text.pack " to " <> asking (Question.kind (Request.question request)) <> foldMap (\p -> Text.pack ", deciding for " <> Wording.player naming p) (Question.for (Request.question request)) <> Text.pack "."],
           primary MkReady $ Text.pack "Ready"
         ]
@@ -1115,7 +1125,7 @@ step naming request picked event typed = case event of
   MkTyped -> either (MkRefused . (Text.pack "That reply does not read: " <>)) MkReplied $ Common.parse typed >>= Codec.Reply.fromValue
   MkReady -> MkPicking picked
   -- The page leaves the game before the step (Parun.Browser.Hotseat).
-  MkHome -> MkPicking picked
+  MkAway _ -> MkPicking picked
   MkClear -> MkPicking Set.empty
   MkRead _ -> MkPicking picked
   MkClose -> MkPicking picked

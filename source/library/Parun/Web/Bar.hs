@@ -55,7 +55,7 @@ view current =
               Element.el "span" ["wordmark"] [] [Element.string "Parun"]
             ],
           Element.el "nav" ["sections"] [Element.attr "aria-label" (Text.pack "Sections")] (fmap link [minBound .. maxBound]),
-          settingsButton Icon.MkGear "Settings" Nothing Nothing
+          settingsButton Icon.MkGear "Settings" Nothing Nothing Nothing
         ]
 
 -- | A screen under the bar, its section taps sent as `nav` makes them.
@@ -63,15 +63,16 @@ framed :: (Section -> msg) -> Maybe Section -> Html.Html msg -> Html.Html msg
 framed nav current screen = Element.el "div" ["framed"] [] [fmap nav (view current), screen]
 
 -- | The button page.js opens its settings menu from (index.html's
--- #settings), with this icon and name, carrying the game's Home and
+-- #settings), with this icon and name, carrying the game's Home, Table and
 -- Concede events where given (page.js offers each in the menu).
-settingsButton :: Icon.Icon -> String -> Maybe msg -> Maybe msg -> Html.Html msg
-settingsButton i name home concede =
+settingsButton :: Icon.Icon -> String -> Maybe msg -> Maybe msg -> Maybe msg -> Html.Html msg
+settingsButton i name home table concede =
   Element.el
     "button"
     ["settings-button"]
     ( [Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (Text.pack name), Element.attr "aria-haspopup" (Text.pack "true"), Element.attr "aria-controls" (Text.pack "settings"), Element.attr "data-settings" Text.empty]
         <> foldMap (\event -> [Element.attr "data-home" Text.empty, Element.on "home" event]) home
+        <> foldMap (\event -> [Element.attr "data-table" Text.empty, Element.on "table" event]) table
         <> foldMap (\event -> [Element.attr "data-concede" Text.empty, Element.on "concede" event]) concede
     )
     [Icon.icon [] i]
