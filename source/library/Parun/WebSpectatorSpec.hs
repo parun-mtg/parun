@@ -40,6 +40,7 @@ import qualified Parun.Web.Printed as Printed
 import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Seat as Seat
 import qualified Parun.Web.Spectator as Spectator
+import qualified Parun.Web.Stops as Stops
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "WebSpectator" $ do
@@ -97,7 +98,7 @@ spec s registry = Spec.describe s "WebSpectator" $ do
     gs <- PlayerViewSpec.started s registry
     let from = PlayerView.Engine.viewFor (Viewpoint.Seat S.bob) gs
         -- The game moved on since the seat last read its log.
-        playing = Seat.stand S.bob from 0 (Seat.newSeat Wording.unnamed (Just S.bob) (Ending.note Wording.unnamed (Change.MkBotSeated S.carol) (Just S.bob) Ending.unseen) Web.Question.MkStandard)
+        playing = Seat.stand S.bob from 0 (Seat.newSeat Wording.unnamed (Just S.bob) (Ending.note Wording.unnamed (Change.MkBotSeated S.carol) (Just S.bob) Ending.unseen) Stops.standard)
         read' = Ending.loggedFor (Just S.bob) (Seat.sighted (Seat.witness from playing))
         now = Spectator.unseated S.bob playing
         whole = PlayerView.Engine.viewFor Viewpoint.Everything gs

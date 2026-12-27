@@ -4500,6 +4500,8 @@ library
     Parun.Web.SeatSpec
     Parun.Web.Side
     Parun.Web.Spectator
+    Parun.Web.Stops
+    Parun.Web.StopsSpec
     Parun.Web.Table
     Parun.Web.TableSpec
     Parun.Web.Wire

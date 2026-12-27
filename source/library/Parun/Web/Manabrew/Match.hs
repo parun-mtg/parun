@@ -48,6 +48,7 @@ import qualified Parun.Web.Manabrew.Paused as Paused
 import qualified Parun.Web.Manabrew.View as View
 import qualified Parun.Web.Manabrew.Wire as Wire
 import qualified Parun.Web.Question as Question.Web
+import qualified Parun.Web.Stops as Stops
 
 -- | What a match is played with.
 data Setup = MkSetup
@@ -184,7 +185,7 @@ settle remembered asked =
       paidOn = do
         before <- tapped aimed
         if samePayment before asked then Question.Web.paying (Just before) asked else Nothing
-   in case Question.Web.automatic Question.Web.MkFull asked of
+   in case Question.Web.automatic Stops.full asked of
         -- CR 104.3a: a seat concedes by the directive (concede).
         Just reply -> (Just reply, if kind == "Concede" then remembered else aimed)
         _

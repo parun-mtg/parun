@@ -85,15 +85,16 @@ import qualified Parun.Web.Route as Route
 import qualified Parun.Web.Scenario as Web.Scenario
 import qualified Parun.Web.Screen as Screen
 import qualified Parun.Web.Seating as Seating
+import qualified Parun.Web.Stops as Stops
 import qualified Parun.Web.Table as Table
 import qualified System.Environment as Environment
 
 data Shell = MkShell
   { page :: Browser.Page Screen.Event,
     loaded :: IORef.IORef Loaded,
-    -- | How much the page answers for the player (Web.Question.Level), as
+    -- | How much the page answers for the player (Parun.Web.Stops), as
     -- the last game left it.
-    level :: IORef.IORef Web.Question.Level,
+    level :: IORef.IORef Stops.Stops,
     -- | The build the page runs, which a page it links to must share
     -- (Parun.Web.Link).
     build :: Text.Text,
@@ -176,7 +177,7 @@ data Woke
 -- exception that escapes is shown on the page.
 start :: (Stack.HasCallStack) => IO ()
 start = do
-  chosen <- maybe Web.Question.MkStandard (Maybe.fromMaybe Web.Question.MkStandard . Web.Question.levelNamed) <$> Environment.lookupEnv "parun_level"
+  chosen <- Maybe.fromMaybe Stops.standard . (>>= Stops.readStored . Text.pack) <$> Environment.lookupEnv "parun_level"
   built <- maybe (Text.pack "unknown") Text.pack <$> Environment.lookupEnv "parun_build"
   named <- (>>= Name.chosen . Text.pack) <$> Environment.lookupEnv "parun_name"
   -- A summary that does not read, or a game past the cap, is forgotten.

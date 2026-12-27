@@ -74,6 +74,7 @@ import qualified Parun.Web.Icon as Icon
 import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Mana as Mana
 import qualified Parun.Web.Side as Side
+import qualified Parun.Web.Stops as Stops
 
 -- | What a tap or a typed line does to the answer under way.
 data Event
@@ -106,7 +107,7 @@ data Event
   | -- | Leaves the game for this screen, to come back to it later.
     MkAway Away
   | -- | Lets the page answer this much for the seat.
-    MkLevel Level
+    MkLevel Stops.Stops
   | -- | Previews a card's text under a resting pointer.
     MkPeek ObjectId.ObjectId
   | -- | Ends the preview.
@@ -160,30 +161,6 @@ data Group = MkGroup
     sorting :: Maybe Text.Text
   }
 
--- | How much the seat lets the page answer for it, its own setting: full
--- control asks everything but the indistinguishable; standard passes a
--- priority offering nothing but a pass and mana abilities, but for one
--- showing a block on the seat's side (blocksShown) or something on the
--- stack aimed at the seat (aimedAt); auto passes those and an empty stack
--- outside the seat's main phases, but for the declare attackers and blockers
--- steps of a combat it is in (inCombat), and pays mana automatically.
-data Level
-  = MkFull
-  | MkStandard
-  | MkAutoPass
-  deriving (Bounded, Enum, Eq, Show)
-
--- | A level as the page names it, and as it is stored (page.js).
-levelName :: Level -> (String, String)
-levelName l = case l of
-  MkFull -> ("full", "Full control")
-  MkStandard -> ("standard", "Standard")
-  MkAutoPass -> ("auto", "Auto")
-
--- | A level by its stored name.
-levelNamed :: String -> Maybe Level
-levelNamed name = Foldable.find ((== name) . fst . levelName) [minBound .. maxBound]
-
 -- | How far the seat asked the page to pass for it (MkSkip), its own choice
 -- and binding no other player, so no shortcut is proposed (CR 733.2b's
 -- second example, as one seat's setting).
@@ -205,11 +182,6 @@ data Through
     MkOwnTurn
   deriving (Eq, Show)
 
--- | Whether the turn shown is the seat's own: CR 724.1, a turn the seat
--- controls is played as its own.
-ownTurn :: Request.Request -> PlayerView.PlayerView -> Bool
-ownTurn request shown = Just (PlayerView.active shown) == PlayerView.viewer shown || Question.for (Request.question request) == Just (PlayerView.active shown)
-
 -- | The reply a seat's stop makes for it, and the stop it keeps. Short of a
 -- stop the seat passes a priority with an empty stack; MkTurns keeps
 -- through a response and ends where its bound does; any other ends where it is
@@ -226,7 +198,7 @@ passesFor stop request =
         _ -> False
       ended through shown = case through of
         MkThisTurn turn -> PlayerView.turn shown /= turn
-        MkOwnTurn -> ownTurn request shown
+        MkOwnTurn -> Stops.ownTurn request shown
    in case (stop, Request.view request) of
         (_, Nothing) -> (Nothing, Nothing)
         (MkTurns through, Just shown)
@@ -275,35 +247,21 @@ paying tapped request =
         _ -> auto request
 
 -- | A reply the seat is never asked for: the hotseat never concedes unasked
--- (CR 104.3a), the seat plays first when it chooses, a priority offering nothing but a pass and mana abilities is
--- passed (Offer.onlyPass) but where standard shows a block (blocksShown) or something aimed at the seat (aimedAt),
--- auto passes any other outside the seat's main phases and its combats' declarations (inCombat), and a choice between indistinguishable options is
--- made: identical mana to spend, and all of a creature's combat damage to
--- its one recipient (CR 510.1c).
-automatic :: Level -> Request.Request -> Maybe R.Reply
+-- (CR 104.3a), the seat plays first when it chooses unless its stops ask, a
+-- priority its stops pass is passed (Stops.asks), and a choice between
+-- indistinguishable options is made: identical mana to spend, and all of a
+-- creature's combat damage to its one recipient (CR 510.1c).
+automatic :: Stops.Stops -> Request.Request -> Maybe R.Reply
 automatic setting request =
   let question = Request.question request
       offer = Question.offer question
    in case Text.unpack (Question.kind question) of
         "Concede" -> Just . R.Text $ Text.pack "Continues"
         -- The player is taken to want to play first (CR 103.1), a default of this
-        -- client's rather than the engine's, which full control asks.
-        "PlayOrDraw" | setting /= MkFull -> Just . R.Text $ Text.pack "Play"
-        "ChooseStarter" | setting /= MkFull -> Just . R.Text . Text.pack . show . PlayerId.unwrap $ Question.seat question
-        "ChooseAction"
-          | setting /= MkFull,
-            Just i <- Offer.onlyPass (Question.offer question),
-            not (setting == MkStandard && Foldable.any (\shown -> blocksShown shown || Foldable.any (aimedAt shown) (chosenFor question shown)) (Request.view request)) ->
-              Just (R.Number i)
-          -- Auto passes an empty stack outside the seat's own main phases, but
-          -- what it can do once attackers or blockers are declared (CR 508.2,
-          -- 509.2) in a combat it is in.
-          | setting == MkAutoPass,
-            Just shown <- Request.view request,
-            Foldable.null (PlayerView.stack shown),
-            not (Just (PlayerView.active shown) == PlayerView.viewer shown && Foldable.elem (PlayerView.phase shown) [Phase.PrecombatMain, Phase.PostcombatMain]),
-            not (Foldable.elem (PlayerView.phase shown) [Phase.Combat CombatStep.DeclareAttackers, Phase.Combat CombatStep.DeclareBlockers] && Foldable.any (inCombat shown) (chosenFor question shown)) ->
-              R.Number <$> passIndex request
+        -- client's rather than the engine's, which Stops.asksFirst asks.
+        "PlayOrDraw" | not (Stops.asksFirst setting) -> Just . R.Text $ Text.pack "Play"
+        "ChooseStarter" | not (Stops.asksFirst setting) -> Just . R.Text . Text.pack . show . PlayerId.unwrap $ Question.seat question
+        "ChooseAction" | not (Stops.asks setting request) -> R.Number <$> passIndex request
         "ChooseManaToSpend" | Just (unit : rest) <- Protocol.arrayOf offer, Foldable.all (== unit) rest -> Just unit
         "AssignCombatDamage"
           | Just [recipient] <- Protocol.field "lethal" offer >>= Protocol.arrayOf >>= traverse Protocol.entryOf,
@@ -381,47 +339,6 @@ damageOf request = do
   total <- Protocol.field "total" offer >>= Protocol.naturalOf
   pure (lethal, total)
 
--- | Whether the seat is in the declare blockers step (CR 509) with a block
--- on its side of a combat: a creature of its blocking or blocked, which
--- standard stops at so the seat sees the blocks before damage.
-blocksShown :: PlayerView.PlayerView -> Bool
-blocksShown shown =
-  let ours o = Foldable.any (\pid -> controlledBy (PlayerView.battlefield shown) pid o) (PlayerView.viewer shown)
-   in PlayerView.phase shown == Phase.Combat CombatStep.DeclareBlockers
-        && Foldable.any (\(attacker, blocking) -> ours attacker || Foldable.any ours blocking) (Map.toList (PlayerView.blockers shown))
-
--- | Whether the player is in the combat shown: a creature they control attacks
--- or blocks, or something attacks them, a planeswalker they control or a
--- battle they protect (CR 310.9b).
-inCombat :: PlayerView.PlayerView -> PlayerId.PlayerId -> Bool
-inCombat shown pid =
-  let ours = controlledBy (PlayerView.battlefield shown) pid
-      attacked target = case target of
-        AttackTarget.OfPlayer p -> p == pid
-        AttackTarget.OfPlaneswalker o -> ours o
-        AttackTarget.OfBattle o -> Foldable.any (\v -> ObjectView.object v == o && ObjectView.protector v == Just pid) (PlayerView.battlefield shown)
-   in Foldable.any (\(attacker, target) -> ours attacker || attacked target) (Map.toList (PlayerView.attackers shown))
-        || Foldable.any (Foldable.any ours) (PlayerView.blockers shown)
-
--- | Whether something on the stack another player controls targets (CR 115.1)
--- the player, a permanent they control, or a spell or ability of theirs on
--- the stack, which standard stops at so the seat sees it before it resolves.
-aimedAt :: PlayerView.PlayerView -> PlayerId.PlayerId -> Bool
-aimedAt shown pid =
-  let hits target =
-        Recipient.playerOf target == Just pid
-          || Foldable.any (\o -> controlledBy (PlayerView.battlefield shown) pid o || controlledBy (PlayerView.stack shown) pid o) (Recipient.objectOf target)
-   in Foldable.any (\v -> Foldable.any (/= pid) (ObjectView.controller v) && Foldable.any hits (ObjectView.targets v)) (PlayerView.stack shown)
-
--- | Whether this is one of these objects and the player controls it.
-controlledBy :: [ObjectView.ObjectView] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool
-controlledBy views pid o = Foldable.any (\v -> ObjectView.object v == o && ObjectView.controller v == Just pid) views
-
--- | The player a question's choice is for: the one the seat controls (CR
--- 724.1), else the seat viewing.
-chosenFor :: Question.Question -> PlayerView.PlayerView -> Maybe PlayerId.PlayerId
-chosenFor question shown = Monad.mplus (Question.for question) (PlayerView.viewer shown)
-
 -- | Where a ChooseAction offer's pass sits.
 passIndex :: Request.Request -> Maybe Integer
 passIndex request = do
@@ -483,7 +400,7 @@ data Screen = MkScreen
     fresh :: Natural.Type.Natural,
     -- | The blocker an attacker's tile assigns to when tapped (MkFocus).
     focus :: Maybe Natural.Type.Natural,
-    level :: Level,
+    level :: Stops.Stops,
     -- | The Oracle text of each object the seat sees (Card.written).
     written :: Map.Map ObjectId.ObjectId [Text.Text],
     -- | Whether the screen names the seat it shows, on the turn bar and
@@ -502,7 +419,7 @@ data Screen = MkScreen
 
 -- | A screen with nothing picked, read or logged.
 blank :: Screen
-blank = MkScreen Set.empty Nothing Seq.empty 0 Nothing MkStandard Map.empty False [] Text.empty False
+blank = MkScreen Set.empty Nothing Seq.empty 0 Nothing Stops.standard Map.empty False [] Text.empty False
 
 -- | A screen carried onto request `new`, which replaces it: the card read
 -- kept while `new`'s board still shows that object (Wording.recalled), and
@@ -630,21 +547,21 @@ subgameChip :: Natural.Type.Natural -> [Html.Html msg]
 subgameChip depth =
   Monad.guard (depth > 0) *> [Element.el "span" ["subgame"] [Element.attr "title" (Text.pack "A subgame: the main game waits until it ends (CR 730)")] [Element.string (if depth == 1 then "Subgame" else "Subgame, " <> show depth <> " deep")]]
 
--- | The auto-pass level, at the end of the turn bar's phases: chosen from
--- a disclosure.
-autoPass :: Level -> Html.Html Event
+-- | The auto-pass presets, at the end of the turn bar's phases: chosen from
+-- a disclosure, which says Custom, none pressed, for any other stops.
+autoPass :: Stops.Stops -> Html.Html Event
 autoPass current =
-  Element.el
-    "details"
-    ["auto-pass"]
-    []
-    [ Element.el "summary" [] [Element.attr "title" (Text.pack "Automatic passing"), Element.attr "aria-label" (Text.pack ("Automatic passing: " <> snd (levelName current)))] [Element.el "span" ["k"] [] [Element.string "Stops: "], Element.string (snd (levelName current))],
-      Element.el
-        "div"
-        ["segmented"]
-        [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Automatic passing")]
-        (fmap (\l -> pressable (Monad.guard (l == current) *> ["on"]) [Element.attr "data-level" (Text.pack (fst (levelName l)))] (pressedIf (l == current)) (MkLevel l) [Element.string (snd (levelName l))]) [minBound .. maxBound])
-    ]
+  let label = maybe (Text.pack "Custom") Stops.label (Stops.presetOf current)
+      choice preset =
+        let on = Stops.stops preset == current
+         in pressable (Monad.guard on *> ["on"]) [Element.attr "data-level" (Stops.stored (Stops.stops preset))] (pressedIf on) (MkLevel (Stops.stops preset)) [Element.text (Stops.label preset)]
+   in Element.el
+        "details"
+        ["auto-pass"]
+        []
+        [ Element.el "summary" [] [Element.attr "title" (Text.pack "Automatic passing"), Element.attr "aria-label" (Text.pack "Automatic passing: " <> label)] [Element.el "span" ["k"] [] [Element.string "Stops: "], Element.text label],
+          Element.el "div" ["segmented"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Automatic passing")] (fmap choice Stops.presets)
+        ]
 
 -- | The turn bar's controls: the menu button, whose menu (page.js) leaves
 -- the game for the home screen, or for the table's where the page `hosting`
@@ -1633,7 +1550,7 @@ form naming request texts picked focused typed =
                   -- A mana ability is in its permanent's sheet, not the list.
                   rest = filter (not . isManaAbility . snd) others
                   controlled = Question.for question
-                  yours = ownTurn request shown
+                  yours = Stops.ownTurn request shown
                   settled = Foldable.null (PlayerView.stack shown)
                   turn = PlayerView.turn shown
                   -- Where in this turn the seat may ask to pass to; its own combat
@@ -1643,7 +1560,7 @@ form naming request texts picked focused typed =
                       <> [(Phase.Ending EndingStep.EndStep, if yours then "Pass to end step" else "Pass to their end step")]
                   prompt
                     | not settled = "Respond, or pass to let the top of the stack resolve."
-                    -- CR 509: standard stops here to show the blocks (blocksShown).
+                    -- CR 509: a stop here shows the blocks (Stops.blocksShown).
                     | PlayerView.phase shown == Phase.Combat CombatStep.DeclareBlockers, not (Map.null (PlayerView.blockers shown)) = "Blocks are declared. Respond, or pass to go on to combat damage."
                     | Just p <- controlled, yours = Text.unpack (Wording.player naming p) <> "'s turn, which you control. Play something for them, or pass to move on."
                     | yours = "Your turn. Play something, or pass to move on."

@@ -76,6 +76,7 @@ import qualified Parun.Web.Seat as Seat
 import qualified Parun.Web.Seating as Seating
 import qualified Parun.Web.Side as Side
 import qualified Parun.Web.Spectator as Spectator
+import qualified Parun.Web.Stops as Stops
 
 -- | What the player chose on leaving a game for the home screen.
 data Leave
@@ -141,7 +142,7 @@ data Start
 -- (Link.MkHandedOver); and a spectator's, from what it was shown from its
 -- viewpoint, taking no side (Link.withheld). The `others` are given, as the
 -- game is ready to play, what they may do to it (Running).
-game :: (Stack.HasCallStack) => Browser.Page Screen.Event -> Registry.Registry Identity.Identity -> [Either Text.Text Card.Card] -> IO (Either Text.Text LegalityTable.LegalityTable) -> IORef.IORef Web.Question.Level -> Map.Map Int (Difficulty.Difficulty, Persona.Persona) -> Start -> Maybe Natural.Type.Natural -> Link.Host -> Set.Set PlayerId.PlayerId -> Others -> Map.Map PlayerId.PlayerId Link.Sitting -> Key.Type.Key -> [(Link.Step, Link.Banks)] -> Maybe Web.Clock.Kept -> (Link.Step -> Link.Banks -> IO ()) -> IO () -> (Web.Clock.Kept -> IO ()) -> (PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Link.Banks -> IO ()) -> ((PlayerId.PlayerId -> Ending.Ending) -> (Viewpoint.Viewpoint -> Ending.Seen -> Ending.Ending) -> IO ()) -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> IO (Either [Text.Text] Ending.Played)
+game :: (Stack.HasCallStack) => Browser.Page Screen.Event -> Registry.Registry Identity.Identity -> [Either Text.Text Card.Card] -> IO (Either Text.Text LegalityTable.LegalityTable) -> IORef.IORef Stops.Stops -> Map.Map Int (Difficulty.Difficulty, Persona.Persona) -> Start -> Maybe Natural.Type.Natural -> Link.Host -> Set.Set PlayerId.PlayerId -> Others -> Map.Map PlayerId.PlayerId Link.Sitting -> Key.Type.Key -> [(Link.Step, Link.Banks)] -> Maybe Web.Clock.Kept -> (Link.Step -> Link.Banks -> IO ()) -> IO () -> (Web.Clock.Kept -> IO ()) -> (PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Link.Banks -> IO ()) -> ((PlayerId.PlayerId -> Ending.Ending) -> (Viewpoint.Viewpoint -> Ending.Seen -> Ending.Ending) -> IO ()) -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> IO (Either [Text.Text] Ending.Played)
 game page registry cards table levelRef bots start clock hosted goldfish others locals seed stored running kept retract keepRunning decides tell leave = do
   begun <- IORef.readIORef (seating others)
   let host = Link.hostSeat hosted
@@ -530,7 +531,7 @@ moving seatRef breathRef mine bot seat gs depth = do
   IORef.modifyIORef' breathRef (Breath.ask seat (bot seat) asked)
 
 -- | Runs a game, then keeps the auto-pass level its seat ended on.
-keepingLevel :: IORef.IORef Web.Question.Level -> IORef.IORef Seat.Seat -> IO a -> IO a
+keepingLevel :: IORef.IORef Stops.Stops -> IORef.IORef Seat.Seat -> IO a -> IO a
 keepingLevel levelRef seatRef run = Exception.finally run (IORef.readIORef seatRef >>= IORef.writeIORef levelRef . Seat.level)
 
 -- | One request answered on the page, as values (Protocol.Exchange): a reply the seat is never asked
@@ -624,7 +625,7 @@ exchange lookUp page seatRef leave concede request =
           IORef.modifyIORef' seatRef (Seat.keepAsked request)
           state <- IORef.readIORef seatRef
           let seat = Question.seat $ Request.question request
-              auto = if Map.member seat (Seat.paying state) || Seat.level state == Web.Question.MkAutoPass then Web.Question.paying (Map.lookup seat (Seat.paying state)) request else Nothing
+              auto = if Map.member seat (Seat.paying state) || Stops.paysMana (Seat.level state) then Web.Question.paying (Map.lookup seat (Seat.paying state)) request else Nothing
               kind = Question.kind $ Request.question request
               -- The seat's own stop (Web.Question.passesFor).
               (skipped, kept) = maybe (Nothing, Nothing) (\x -> Web.Question.passesFor x request) (Map.lookup seat (Seat.skipping state))
