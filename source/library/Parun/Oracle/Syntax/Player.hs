@@ -27,6 +27,7 @@ import qualified Parun.Oracle.Syntax.Minting as Minting
 import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Return as Return
@@ -253,7 +254,7 @@ tallied person who =
       sheds, offers :: Grammar Effect
       sheds = Grammar.embed shedding (\e -> case e of Effect.Discard (Discard.AnyNumber d) -> Just (AnyNumberMatching.filter (AnyNumberDiscard.cards d)); _ -> Nothing) (Grammar.before (verb "discard any number of " "discards any number of ") cards)
       mine = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
-      offering f = Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect (ObjectRef.ChosenPermanents ChosenPermanents.MkChosenPermanents {ChosenPermanents.filter = Noun.conjunction (Noun.conjuncts f <> [mine]), ChosenPermanents.chooser = Reference.you, ChosenPermanents.count = HowMany.UpTo Nothing, ChosenPermanents.total = Nothing, ChosenPermanents.zone = Zone.Battlefield, ChosenPermanents.ownZones = Set.empty, ChosenPermanents.selection = CardSelection.ByChoice, ChosenPermanents.differentIn = Set.empty}) Sacrificer.EffectController Nothing Nothing)
+      offering f = Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect (ObjectRef.ChosenPermanents (Picking.pick (HowMany.UpTo Nothing) (Noun.conjunction (Noun.conjuncts f <> [mine])))) Sacrificer.EffectController Nothing Nothing)
       offered e = case e of
         Effect.Sacrifice x | ObjectRef.ChosenPermanents c <- SacrificeEffect.ref x, fs <- Noun.conjuncts (ChosenPermanents.filter c), Foldable.elem mine fs -> Just (Noun.conjunction (List.delete mine fs))
         _ -> Nothing
@@ -277,7 +278,7 @@ tallied person who =
         _ -> e
       noted slot e = case e of
         Effect.Discard _ -> Scope.tallying True ("card discarded", "cards discarded") (Quantity.BoundCount slot)
-        Effect.LoseLife _ -> Scope.tallying False ("life lost", "life lost") (Quantity.InSlot slot)
+        Effect.LoseLife _ -> Scope.tallying False ("life lost", "") (Quantity.InSlot slot)
         _ -> \s -> Foldable.foldr (\names -> Scope.tallying True names (Quantity.InSlot slot)) s (("permanent sacrificed", "permanents sacrificed") : foldMap named (offered e))
       -- "Creature sacrificed this way", of creatures alone.
       named f = case f of

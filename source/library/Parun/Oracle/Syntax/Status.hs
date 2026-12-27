@@ -11,14 +11,13 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
-import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Sentence as Sentence
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
-import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Designate as Designate
@@ -30,19 +29,16 @@ import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.GrantedAbility as GrantedAbility
-import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OrElse as OrElse
-import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.Uses as Uses
-import qualified Parun.Types.Zone as Zone
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
 
@@ -53,45 +49,26 @@ type Grammar = Grammar.Grammar Scope.Scope
 -- | What changes a permanent's status or face (CR 110.5, CR 701.27).
 status :: Grammar Effect
 status =
-  Grammar.choice
-    [ Grammar.embed (Effect.Tap . Tap.plain) (\e -> case e of Effect.Tap t -> Just (Tap.ref t); _ -> Nothing) (Grammar.before "tap " Reference.objects),
-      Grammar.embed Effect.Untap (\e -> case e of Effect.Untap r -> Just r; _ -> Nothing) (Grammar.before "untap " (Grammar.choice [Reference.objects, chosenPermanents])),
-      -- CR 701.35a.
-      Grammar.embed Effect.Detain (\e -> case e of Effect.Detain r -> Just r; _ -> Nothing) (Grammar.before "detain " Reference.objects),
-      -- CR 701.15a.
-      Grammar.embed Effect.Goad (\e -> case e of Effect.Goad r -> Just r; _ -> Nothing) (Grammar.before "goad " Reference.objects),
-      Grammar.embed Effect.Transform (\e -> case e of Effect.Transform r -> Just r; _ -> Nothing) (Grammar.before "transform " (Reference.inSlot (Reference.again Reference.source (Reference.pronoun "it")))),
-      -- CR 701.28a, CR 710.4.
-      Grammar.embed Effect.Convert (\e -> case e of Effect.Convert r -> Just r; _ -> Nothing) (Grammar.before "convert " (Reference.inSlot (Reference.again Reference.source (Reference.pronoun "it")))),
-      Grammar.embed Effect.Flip (\e -> case e of Effect.Flip r -> Just r; _ -> Nothing) (Grammar.before "flip " (Reference.inSlot (Reference.again Reference.source (Reference.pronoun "it")))),
-      -- CR 723.3a.
-      Grammar.embed
-        (\slot -> Effect.Designate Designate.MkDesignate {Designate.designation = Designation.Prepared, Designate.slot = slot, Designate.value = Nothing})
-        (\e -> case e of Effect.Designate d -> Just (Designate.slot d); _ -> Nothing)
-        (Grammar.after (Reference.again Reference.source (Reference.pronoun "it")) " becomes prepared"),
-      Grammar.embed (regenerate . matching) regenerated (Grammar.before "regenerate " (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.targetPermanent Oracle.Filter.Singular])),
-      Grammar.embed regenerateHost (\e -> case e of Effect.ForEach f -> Just (ForEach.ref f); _ -> Nothing) (Grammar.before "regenerate " Reference.host)
-    ]
-
--- | "Up to two lands", which a player picks as this happens (CR 608.2d).
-chosenPermanents :: Grammar ObjectRef.ObjectRef
-chosenPermanents =
-  let make (n, f) =
-        ObjectRef.ChosenPermanents
-          ChosenPermanents.MkChosenPermanents
-            { ChosenPermanents.filter = f,
-              ChosenPermanents.chooser = Reference.you,
-              ChosenPermanents.count = HowMany.UpTo (Just (Quantity.Literal n)),
-              ChosenPermanents.total = Nothing,
-              ChosenPermanents.zone = Zone.Battlefield,
-              ChosenPermanents.ownZones = Set.empty,
-              ChosenPermanents.selection = CardSelection.ByChoice,
-              ChosenPermanents.differentIn = Set.empty
-            }
-      match r = case r of
-        ObjectRef.ChosenPermanents c | HowMany.UpTo (Just (Quantity.Literal n)) <- ChosenPermanents.count c -> Just (n, ChosenPermanents.filter c)
-        _ -> Nothing
-   in Grammar.embed make match (Grammar.both (Grammar.before "up to " (Grammar.after Number.several " ")) (Noun.workedOut (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural))))
+  let picks = Reference.forgetting (Grammar.choice [Picking.one, Picking.several])
+   in Grammar.choice
+        [ Grammar.embed (Effect.Tap . Tap.plain) (\e -> case e of Effect.Tap t -> Just (Tap.ref t); _ -> Nothing) (Grammar.before "tap " (Grammar.choice [Reference.objects, picks])),
+          Grammar.embed Effect.Untap (\e -> case e of Effect.Untap r -> Just r; _ -> Nothing) (Grammar.before "untap " (Grammar.choice [Reference.objects, picks])),
+          -- CR 701.35a.
+          Grammar.embed Effect.Detain (\e -> case e of Effect.Detain r -> Just r; _ -> Nothing) (Grammar.before "detain " Reference.objects),
+          -- CR 701.15a.
+          Grammar.embed Effect.Goad (\e -> case e of Effect.Goad r -> Just r; _ -> Nothing) (Grammar.before "goad " Reference.objects),
+          Grammar.embed Effect.Transform (\e -> case e of Effect.Transform r -> Just r; _ -> Nothing) (Grammar.before "transform " (Reference.inSlot (Reference.again Reference.source (Reference.pronoun "it")))),
+          -- CR 701.28a, CR 710.4.
+          Grammar.embed Effect.Convert (\e -> case e of Effect.Convert r -> Just r; _ -> Nothing) (Grammar.before "convert " (Reference.inSlot (Reference.again Reference.source (Reference.pronoun "it")))),
+          Grammar.embed Effect.Flip (\e -> case e of Effect.Flip r -> Just r; _ -> Nothing) (Grammar.before "flip " (Reference.inSlot (Reference.again Reference.source (Reference.pronoun "it")))),
+          -- CR 723.3a.
+          Grammar.embed
+            (\slot -> Effect.Designate Designate.MkDesignate {Designate.designation = Designation.Prepared, Designate.slot = slot, Designate.value = Nothing})
+            (\e -> case e of Effect.Designate d -> Just (Designate.slot d); _ -> Nothing)
+            (Grammar.after (Reference.again Reference.source (Reference.pronoun "it")) " becomes prepared"),
+          Grammar.embed (regenerate . matching) regenerated (Grammar.before "regenerate " (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.targetPermanent Oracle.Filter.Singular])),
+          Grammar.embed regenerateHost (\e -> case e of Effect.ForEach f -> Just (ForEach.ref f); _ -> Nothing) (Grammar.before "regenerate " Reference.host)
+        ]
 
 -- | The host is named as this resolves, so that the shield stays on it.
 regenerateHost :: ObjectRef.ObjectRef -> Effect

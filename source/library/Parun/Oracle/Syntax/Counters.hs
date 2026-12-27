@@ -13,6 +13,7 @@ import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Sentence as Sentence
@@ -121,7 +122,7 @@ placed =
         Grammar.partial
           (\((n, kind), r) -> Just (n, (kind, r)))
           (\(n, (kind, r)) -> Just ((n, kind), r))
-          (Grammar.both (Grammar.after Syntax.Cost.tallied " on ") Reference.bearer)
+          (Grammar.both (Grammar.after Syntax.Cost.tallied " on ") (Grammar.choice [Reference.bearer, Reference.forgetting Picking.one]))
    in Grammar.embed
         (\(n, (kind, r)) -> PutCountersPart.MkPutCountersPart {PutCountersPart.kind = kind, PutCountersPart.alternatives = [], PutCountersPart.quantity = Count.sourced n, PutCountersPart.ref = r})
         (\part -> Just (Count.unsourced (PutCountersPart.quantity part), (PutCountersPart.kind part, PutCountersPart.ref part)))
