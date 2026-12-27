@@ -26,7 +26,7 @@
                         "value": {
                           "scope": {
                             "type": "InSlot",
-                            "value": "opponent"
+                            "value": "target"
                           },
                           "zone": "Hand"
                         }
@@ -39,9 +39,9 @@
               {
                 "effects": [
                   {
-                    "type": "MoveToZone",
+                    "type": "BindObjects",
                     "value": {
-                      "ref": {
+                      "objects": {
                         "type": "ChosenCardFromAmong",
                         "value": {
                           "filter": {
@@ -54,13 +54,33 @@
                           "slot": "revealed"
                         }
                       },
-                      "slot": "exiled",
-                      "zone": "Exile"
+                      "slot": "chosen"
                     }
                   }
                 ],
                 "optionality": {
                   "type": "Optional"
+                }
+              },
+              {
+                "effects": [
+                  {
+                    "type": "MoveToZone",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "chosen"
+                      },
+                      "slot": "exiled",
+                      "zone": "Exile"
+                    }
+                  }
+                ],
+                "ifTaken": {
+                  "type": "AnyTaken",
+                  "value": [
+                    1
+                  ]
                 }
               },
               {
@@ -117,7 +137,7 @@
               }
             ],
             "targetSlots": {
-              "opponent": {
+              "target": {
                 "filter": {
                   "type": "IsPlayer",
                   "value": "Opponent"

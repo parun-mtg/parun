@@ -2209,7 +2209,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Exile target player's graveyard. You gain 1 life for each creature card exiled this way.",
         "You may exile target card from a graveyard. If a creature card was exiled this way, you gain 2 life.",
         "Mill four cards. You gain 1 life for each land card milled this way.",
-        "Mill four cards. If at least one land card was milled this way, you gain 2 life.",
+        "Mill four cards. If a land card was milled this way, you gain 2 life.",
         "Mill four cards. You gain 1 life for each creature card put into your graveyard this way.",
         "Mill four cards. Put a land card milled this way into your hand.",
         "Discard your hand. You gain 1 life for each card discarded this way.",
@@ -2253,6 +2253,10 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertBool s (same number [destroy [things], gain (count creature)]) "what the instruction says already"
     Spec.assertBool s (not (same number [destroy [things], gain (count both)])) "some of them"
     Spec.assertBool s (not (same number [destroy [("permanents", Meaning.tagged "Died" (Value.string "gone"))], gain (count creature)])) "only those put into a graveyard"
+    -- CR 614.6: the number is of those destroyed, wherever each went.
+    let dead = destroy [("permanents", Meaning.tagged "Died" (Value.string "gone"))]
+        counted = destroy [("permanents", Meaning.tagged "Died" (Value.string "gone")), ("slot", Value.string "number")]
+    Spec.assertBool s (not (same [counted, gain (Meaning.tagged "InSlot" (Value.string "number"))] [dead, gain (count creature)])) "more destroyed than put there"
 
   -- What an effect says cannot be done to a permanent is not offered (CR 608.2d),
   -- so a pick that does not say what it is for is another thing.
