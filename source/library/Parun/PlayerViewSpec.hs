@@ -30,10 +30,12 @@ import qualified Parun.Cards as Cards
 import qualified Parun.Codec.PlayerView as Codec.PlayerView
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Combat as Engine.Combat
+import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
+import qualified Parun.Engine.Event.Damage as Event
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Event.Mint as Mint
@@ -75,6 +77,7 @@ import qualified Parun.Types.Board as Board
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Casting as Casting
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Choices as Choices
@@ -86,9 +89,11 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CreateEmblem as CreateEmblem
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.DamageEvent as DamageEvent
+import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.DiscardCause as DiscardCause
@@ -110,6 +115,7 @@ import qualified Parun.Types.GameExit as GameExit
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Generator as Generator
+import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LeftTheGame as LeftTheGame
@@ -159,10 +165,14 @@ import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.Status as Status
+import qualified Parun.Types.StepBegan as StepBegan
+import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Taking as Taking
 import qualified Parun.Types.Timed as Timed
 import qualified Parun.Types.Timestamp as Timestamp
+import qualified Parun.Types.TriggerCondition as TriggerCondition
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Undoing as Undoing
 import qualified Parun.Types.Viewpoint as Viewpoint
@@ -1083,6 +1093,142 @@ spec s registry = Spec.describe s "PlayerView" $ do
         gs = S.runPure S.identityAnswer (primedMain placed) (S.cast S.alice spell >> Engine.priorityLoop)
     Spec.assertEqWith s "alice's" (affectedLines S.alice gs spared) [Text.pack "Affected by Promise of Loyalty: can't attack you or your planeswalkers (for as long as its condition holds)"]
     Spec.assertEqWith s "bob's" (affectedLines S.bob gs spared) [Text.pack "Affected by Promise of Loyalty: can't attack Player 1 or Player 1's planeswalkers (for as long as its condition holds)"]
+  -- CR 603.7c: the entry is on "it", the returned creature.
+  Spec.it s "CR 603.7 a creature Balduvian Atrocity returned says a delayed trigger waits on it, until it triggers" $ do
+    swamp <- S.printingOf s registry "Swamp"
+    mountain <- S.printingOf s registry "Mountain"
+    atrocity <- S.printingOf s registry "Balduvian Atrocity"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (_, g1) = S.addObjectIn Zone.Graveyard piker S.alice (S.landsFor mountain S.alice 1 (S.landsFor swamp S.alice 3 (Setup.emptyGame S.bothPlayers)))
+        (spell, placed) = S.addHandCard atrocity S.alice g1
+        gs = S.runPure kicking (primedMain placed) (S.cast S.alice spell >> Engine.priorityLoop)
+    returned <- permanentNamed s gs "Goblin Piker"
+    source <- permanentNamed s gs "Balduvian Atrocity"
+    Foldable.for_ [S.alice, S.bob] $ \pid -> do
+      Spec.assertEqWith s (seatWords pid <> "the creature") (delayedLines pid gs returned) [Text.pack "Delayed trigger from Balduvian Atrocity (at the next end step)"]
+      Spec.assertEqWith s (seatWords pid <> "the Atrocity") (delayedLines pid gs source) []
+    Spec.assertEqWith s "once it triggers" (delayedLines S.alice (atEndStep gs) returned) []
+    -- The same row waiting for nothing, as one is while its creator resolves.
+    let reflexive row = row {DelayedTrigger.ability = (DelayedTrigger.ability row) {TriggeredAbility.condition = TriggerCondition.Reflexive}}
+        stored = GameState.stored gs
+        doctored = gs {GameState.stored = stored {StoredEffects.delayedTriggers = fmap reflexive (StoredEffects.delayedTriggers stored)}}
+    Spec.assertEqWith s "CR 603.12 a reflexive one" (delayedLines S.alice doctored returned) []
+  Spec.it s "CR 603.7 both of Salt Road Skirmish's Warriors have the line, and no other permanent" $ do
+    swamp <- S.printingOf s registry "Swamp"
+    skirmish <- S.printingOf s registry "Salt Road Skirmish"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (victim, g1) = S.addPermanent piker S.bob (S.landsFor swamp S.alice 4 (Setup.emptyGame S.bothPlayers))
+        (_, g2) = S.addPermanent piker S.alice g1
+        (spell, placed) = S.addHandCard skirmish S.alice g2
+        gs = resolvingAt victim placed spell
+        board = PlayerView.Type.battlefield (PlayerView.viewFor (Viewpoint.Seat S.bob) gs)
+        waited = filter (not . Foldable.null . delayedLines S.bob gs . ObjectView.object) board
+    Spec.assertEqWith s "the Warriors" (fmap (delayedLines S.bob gs . ObjectView.object) waited) (replicate 2 [Text.pack "Delayed trigger from Salt Road Skirmish (at the next end step)"])
+    Spec.assertBool s (Foldable.all (Wording.isA CardType.Creature) waited && Foldable.length board == 7) "beside four lands and a Piker"
+  -- CR 109.5: "your next end step" is alice's, though the creature was bob's.
+  Spec.it s "CR 603.7 a creature Come Back Wrong returned says whose end step it waits for" $ do
+    swamp <- S.printingOf s registry "Swamp"
+    wrong <- S.printingOf s registry "Come Back Wrong"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (victim, g1) = S.addPermanent piker S.bob (S.landsFor swamp S.alice 3 (Setup.emptyGame S.bothPlayers))
+        (spell, placed) = S.addHandCard wrong S.alice g1
+        gs = resolvingAt victim placed spell
+    returned <- permanentNamed s gs "Goblin Piker"
+    Spec.assertEqWith s "alice's" (delayedLines S.alice gs returned) [Text.pack "Delayed trigger from Come Back Wrong (at your next end step)"]
+    Spec.assertEqWith s "bob's" (delayedLines S.bob gs returned) [Text.pack "Delayed trigger from Come Back Wrong (at Player 1's next end step)"]
+  Spec.it s "CR 603.7 a creature Graceful Reprieve named says a delayed trigger waits, for no step" $ do
+    plains <- S.printingOf s registry "Plains"
+    reprieve <- S.printingOf s registry "Graceful Reprieve"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (target, g1) = S.addPermanent piker S.bob (S.landsFor plains S.alice 2 (Setup.emptyGame S.bothPlayers))
+        (twin, g2) = S.addPermanent piker S.bob g1
+        (spell, placed) = S.addHandCard reprieve S.alice g2
+        gs = resolvingAt target placed spell
+    Spec.assertEqWith s "the target" (delayedLines S.bob gs target) [Text.pack "Delayed trigger from Graceful Reprieve"]
+    Spec.assertEqWith s "its twin" (delayedLines S.bob gs twin) []
+  -- "The end step on your next turn" is not the next end step.
+  Spec.it s "CR 603.7 Kav Landseeker's Lander says a delayed trigger waits, not that the next end step is it" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    kav <- S.printingOf s registry "Kav Landseeker"
+    let (spell, placed) = S.addHandCard kav S.alice (S.landsFor mountain S.alice 4 (Setup.emptyGame S.bothPlayers))
+        gs = S.runPure S.identityAnswer (primedMain placed) (S.cast S.alice spell >> Engine.priorityLoop)
+    lander <- permanentNamed s gs "Lander Token"
+    Spec.assertEqWith s "the Lander" (delayedLines S.alice gs lander) [Text.pack "Delayed trigger from Kav Landseeker"]
+  -- CR 406.3: Necropotence's card is exiled face down, and nobody may look.
+  Spec.it s "CR 406.3 a card exiled face down lists no delayed trigger waiting on it, to either seat" $ do
+    island <- S.printingOf s registry "Island"
+    necropotence <- S.printingOf s registry "Necropotence"
+    card <- S.cardOf s registry "Necropotence"
+    ability <- maybe (Spec.assertFailure s "Necropotence has no activated ability") pure (Maybe.listToMaybe (Foldable.concatMap Face.activatedAbilities (NonEmpty.toList (Card.faces card))))
+    let (source, g1) = S.addPermanent necropotence S.alice (Setup.emptyGame S.bothPlayers)
+        (_, placed) = S.addObjectIn Zone.Library island S.alice g1
+        gs = S.runPure S.identityAnswer (primedMain placed) (Activate.activateAbility S.alice source ability >> Engine.Stack.resolveTop)
+    Spec.assertEqWith s "an ability waits" (Foldable.length (StoredEffects.delayedTriggers (GameState.stored gs))) 1
+    case Set.toList (GameState.exile gs) of
+      [exiled] -> Foldable.for_ [S.alice, S.bob] $ \pid -> do
+        Spec.assertBool s (Map.member exiled (Wording.objects (PlayerView.viewFor (Viewpoint.Seat pid) gs))) (seatWords pid <> "the card is in view")
+        Spec.assertEqWith s (seatWords pid <> "no line") (delayedLines pid gs exiled) []
+      _ -> Spec.assertFailure s "one card should be exiled"
+  Spec.it s "CR 614.1 a creature Magma Spray named says its move to a graveyard is replaced, until cleanup" $ do
+    (target, twin, gs) <- sprayed s registry "Magma Spray" "Mountain" "Hill Giant"
+    Spec.assertEqWith s "the target" (affectedLines S.bob gs target) [Text.pack "Affected by Magma Spray: its move to a graveyard is replaced (until end of turn)"]
+    Spec.assertEqWith s "its twin" (affectedLines S.bob gs twin) []
+    Spec.assertEqWith s "CR 514.2 gone after cleanup" (affectedLines S.bob (cleanedUp gs) target) []
+  Spec.it s "CR 615.1 a creature Mending Hands named says damage to it is prevented, until the shield is used up" $ do
+    (target, twin, gs) <- sprayed s registry "Mending Hands" "Plains" "Hill Giant"
+    let hurt n = S.runPure S.identityAnswer gs (Damage.applyDamage Settle.none [Event.damageEvent gs DamageKind.Noncombat Nothing twin (Recipient.ToCreature target) n])
+        line = [Text.pack "Affected by Mending Hands: damage to it is replaced or prevented (until end of turn)"]
+    Spec.assertEqWith s "the target" (affectedLines S.bob gs target) line
+    Spec.assertEqWith s "its twin" (affectedLines S.bob gs twin) []
+    Spec.assertEqWith s "one of four prevented" (affectedLines S.bob (hurt 1) target) line
+    Spec.assertEqWith s "all four" (affectedLines S.bob (hurt 4) target) []
+  Spec.it s "CR 701.19a a creature Yavimaya Hollow regenerates says its destruction is replaced, once" $ do
+    (hollow, target, twin, gs) <- activatedAt s registry "Yavimaya Hollow" "Forest" 1
+    let saved = destroying target gs
+    Spec.assertEqWith s "the target" (affectedLines S.bob gs target) [Text.pack "Affected by Yavimaya Hollow: its destruction is replaced (until end of turn)"]
+    Spec.assertEqWith s "its twin" (affectedLines S.bob gs twin) []
+    Spec.assertEqWith s "the Hollow" (affectedLines S.bob gs hollow) []
+    Spec.assertBool s (Set.member target (GameState.battlefield saved)) "it regenerated"
+    Spec.assertEqWith s "the shield used up" (affectedLines S.bob saved target) []
+  Spec.it s "CR 614.1a a Plains Quarum Trench Gnomes named says the mana it makes is replaced, with no end" $ do
+    gnomes <- S.printingOf s registry "Quarum Trench Gnomes"
+    plains <- S.printingOf s registry "Plains"
+    card <- S.cardOf s registry "Quarum Trench Gnomes"
+    ability <- maybe (Spec.assertFailure s "the Gnomes have no activated ability") pure (Maybe.listToMaybe (Foldable.concatMap Face.activatedAbilities (NonEmpty.toList (Card.faces card))))
+    let (source, g1) = S.addPermanent gnomes S.alice (Setup.emptyGame S.bothPlayers)
+        (target, g2) = S.addPermanent plains S.bob g1
+        (twin, g3) = S.addPermanent plains S.bob g2
+        gs = S.runPure (aimedAt ((== Just target) . Recipient.objectOf)) (primedMain g3) (Activate.activateAbility S.alice source ability >> Engine.Stack.resolveTop)
+        line = [Text.pack "Affected by Quarum Trench Gnomes: the mana it makes is replaced (for the rest of the game)"]
+    Spec.assertEqWith s "the target" (affectedLines S.bob gs target) line
+    Spec.assertEqWith s "its twin" (affectedLines S.bob gs twin) []
+    Spec.assertEqWith s "after cleanup" (affectedLines S.bob (cleanedUp gs) target) line
+  Spec.it s "CR 614.1a a creature Kill-Suit Cultist named says damage to it is replaced" $ do
+    (_, target, twin, gs) <- activatedAt s registry "Kill-Suit Cultist" "Swamp" 0
+    Spec.assertEqWith s "the target" (affectedLines S.bob gs target) [Text.pack "Affected by Kill-Suit Cultist: damage to it is replaced or prevented (until end of turn)"]
+    Spec.assertEqWith s "its twin" (affectedLines S.bob gs twin) []
+  -- "Regenerate this creature" names no subject: the source is it.
+  Spec.it s "CR 701.19a Clay Statue's own regeneration is on the Statue" $ do
+    (statue, target, _, gs) <- activatedAt s registry "Clay Statue" "Island" 0
+    Spec.assertEqWith s "the Statue" (affectedLines S.bob gs statue) [Text.pack "Affected by its own ability: its destruction is replaced (until end of turn)"]
+    Spec.assertEqWith s "a bystander" (affectedLines S.bob gs target) []
+  -- CR 614.9: the target is where the damage goes, so nothing of it is replaced.
+  Spec.it s "CR 614.9 Nomads en-Kor's damage is replaced, and not that of the creature it is redirected to" $ do
+    nomads <- S.printingOf s registry "Nomads en-Kor"
+    piker <- S.printingOf s registry "Goblin Piker"
+    card <- S.cardOf s registry "Nomads en-Kor"
+    ability <- maybe (Spec.assertFailure s "Nomads en-Kor has no activated ability") pure (Maybe.listToMaybe (Foldable.concatMap Face.activatedAbilities (NonEmpty.toList (Card.faces card))))
+    let (source, g1) = S.addPermanent nomads S.alice (Setup.emptyGame S.bothPlayers)
+        (target, g2) = S.addPermanent piker S.alice g1
+        gs = S.runPure (aimedAt ((== Just target) . Recipient.objectOf)) (primedMain g2) (Activate.activateAbility S.alice source ability >> Engine.Stack.resolveTop)
+    Spec.assertEqWith s "the Nomads" (affectedLines S.bob gs source) [Text.pack "Affected by its own ability: damage to it is replaced or prevented (until end of turn)"]
+    Spec.assertEqWith s "the Piker" (affectedLines S.bob gs target) []
+  -- CR 609.7: the target is the damage's source, so nothing dealt to it is prevented.
+  Spec.it s "CR 615.1 a creature Fend Off named, whose own damage is prevented, says nothing" $ do
+    (target, _, gs) <- sprayed s registry "Fend Off" "Plains" "Hill Giant"
+    Spec.assertEqWith s "a row waits" (Foldable.length (StoredEffects.replacements (GameState.stored gs))) 1
+    Spec.assertEqWith s "no line" (affectedLines S.bob gs target) []
+
   -- CR 702.57a / 602.2a: Steeling Stance's forecast ability shows its card only
   -- until it leaves the stack, and the card stays in alice's hand.
   Spec.it s "CR 400.2 a source in a hand is named, and its object told, only to the seat that sees it" $ do
@@ -2392,9 +2538,43 @@ affectedLines pid gs oid =
   let view = PlayerView.viewFor (Viewpoint.Seat pid) gs
    in filter (Text.isPrefixOf (Text.pack "Affected by")) (foldMap (Web.Card.status Wording.unnamed Map.empty view) (Map.lookup oid (Wording.objects view)))
 
+-- The lines on `oid`'s sheet for the delayed triggers waiting on it.
+delayedLines :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> [Text.Text]
+delayedLines pid gs oid =
+  let view = PlayerView.viewFor (Viewpoint.Seat pid) gs
+   in filter (Text.isPrefixOf (Text.pack "Delayed trigger")) (foldMap (Web.Card.status Wording.unnamed Map.empty view) (Map.lookup oid (Wording.objects view)))
+
+-- The one permanent of this name.
+permanentNamed :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> GameState.GameState -> String -> m ObjectId.ObjectId
+permanentNamed s gs name = case filter ((== Set.singleton (CardName.MkCardName (Text.pack name))) . (\oid -> Projection.namesOf oid gs)) (fmap ObjectView.object (PlayerView.Type.battlefield (PlayerView.viewFor (Viewpoint.Seat S.alice) gs))) of
+  [oid] -> pure oid
+  oids -> Spec.assertFailure s (show (Foldable.length oids) <> " permanents are named " <> name)
+
+-- Kicks what can be kicked, once.
+kicking :: Prompt.Prompt r -> r
+kicking p = case p of
+  Prompt.ChooseKicker {} -> KickerDecision.Pays 1
+  _ -> S.identityAnswer p
+
+-- Alice's end step begun, with what triggers put on the stack (CR 603.3).
+atEndStep :: GameState.GameState -> GameState.GameState
+atEndStep gs = S.runPure S.identityAnswer (S.withEvents [GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Ending EndingStep.EndStep) S.alice)] gs) Engine.settleForPriority
+
 -- Alice's `spell` cast in her main phase aimed at `target`, and resolved.
 resolvingAt :: ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 resolvingAt target gs spell = S.runPure (aimedAt ((== Just target) . Recipient.objectOf)) (primedMain gs) (S.cast S.alice spell >> Engine.priorityLoop)
+
+-- Alice's spell of this name, paid for with two lands, aimed at one of bob's two
+-- creatures of that name and resolved: the target, its twin, and the game.
+sprayed :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> String -> String -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+sprayed s registry name landName creatureName = do
+  land <- S.printingOf s registry landName
+  creature <- S.printingOf s registry creatureName
+  printing <- S.printingOf s registry name
+  let (target, g1) = S.addPermanent creature S.bob (S.landsFor land S.alice 2 (Setup.emptyGame S.bothPlayers))
+      (twin, g2) = S.addPermanent creature S.bob g1
+      (spell, placed) = S.addHandCard printing S.alice g2
+  pure (target, twin, resolvingAt target placed spell)
 
 -- Alice's activation of the `n`th activated ability of the card named, aimed at
 -- one of bob's two Goblin Pikers and resolved, with three lands named `land` and

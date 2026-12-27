@@ -8,6 +8,7 @@ import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.RuleChange as RuleChange
+import qualified Parun.Types.StepOfSeats as StepOfSeats
 
 -- | CR 611: a source whose continuous effects apply to an object a seat sees,
 -- by classification alone: which layers, which rules (CR 613.11) and how long,
@@ -22,7 +23,9 @@ data AffectedBy = MkAffectedBy
     layers :: Set.Set Layer.Layer,
     -- | CR 613.11: what those that apply in no layer make true of it.
     rules :: Set.Set RuleChange.RuleChange,
-    -- | CR 611.2a: how long a stored effect lasts; Nothing for a static ability's (CR 611.3b).
+    -- | CR 603.7: the delayed triggered abilities referring to it, each by the step it triggers at the next beginning of, where it waits for one; never what they do.
+    triggers :: Set.Set (Maybe StepOfSeats.StepOfSeats),
+    -- | CR 611.2a: how long a stored effect lasts; Nothing for a static ability's (CR 611.3b), and unsaid of a delayed trigger.
     expiry :: Maybe Expiry.Expiry
   }
   deriving (Eq, Ord, Show)

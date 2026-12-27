@@ -10,6 +10,7 @@
 -- hand reaches, the prompts as asked, a host's limits and a third player.
 module Parun.ShortcutSpec where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
@@ -225,6 +226,28 @@ monolith s registry = do
         Nothing -> fmap (\(action, _) -> (action, False)) (activation menu)
   pure MkCombo {board = enchanted, going = const next, answering = \_ _ -> Nothing, whole = 0}
 
+-- Warren Soultrader and Chatterfang: each sacrifice makes a Treasure and the
+-- Squirrel the next one takes. With `cracking`, a pass begins by tapping the
+-- last pass's Treasure for mana.
+soultrader :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m Combo
+soultrader s registry cracking = do
+  (oids, gs) <- staged s registry S.bothPlayers ["Warren Soultrader", "Chatterfang, Squirrel General", "Grizzly Bears"]
+  let choosing :: GameState.GameState -> Prompt.Prompt r -> Maybe r
+      choosing _ prompt = case prompt of
+        Prompt.ChooseSacrifices _ _ _ offered _ _ -> Just (Set.fromList (filter (\oid -> Foldable.notElem oid (take 2 oids)) offered))
+        _ -> Nothing
+      sacrifice begins menu = Maybe.listToMaybe $ do
+        action@(Action.Activate oid _) <- menu
+        Monad.guard (Foldable.elem oid (take 1 oids))
+        pure (action, begins)
+      crack menu = Maybe.listToMaybe $ do
+        action@Action.ActivateManaAbility {} <- menu
+        pure (action, True)
+      next menu = case crack menu of
+        Just found | cracking -> Just found
+        _ -> sacrifice (not cracking) menu
+  pure MkCombo {board = gs, going = const next, answering = choosing, whole = 0}
+
 lightning :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> PlayerId.PlayerId -> Combo -> m Combo
 lightning s registry pid combo = do
   bolt <- S.printingOf s registry "Lightning Bolt"
@@ -281,6 +304,8 @@ spec s registry = Spec.describe s "Shortcut" $ do
   reaches "Kiki-Jiki and Felidar Guardian" (kiki s registry) 2 3
   reaches "Presence of Gond and Intruder Alarm, an opponent's Auriok Champion triggering" (gond s registry S.bothPlayers >>= champion s registry) 1 4
   reaches "Basalt Monolith and Power Artifact" (monolith s registry) 1 4
+  reaches "Warren Soultrader and Chatterfang" (soultrader s registry False) 2 4
+  reaches "Warren Soultrader, Chatterfang and each Treasure" (soultrader s registry True) 2 4
 
   Spec.it s "CR 733.2b a shortened shortcut leaves the game exactly as playing by hand to that point does" $ do
     loop <- gond s registry S.bothPlayers >>= lightning s registry S.bob
@@ -326,6 +351,14 @@ spec s registry = Spec.describe s "Shortcut" $ do
         ability = Just . StackTop.Ability . placed
     Spec.assertEqWith s "the Bears' ability, then the Alarm's" (fmap (fmap ShortcutStep.top . NonEmpty.toList . ShortcutPass.steps) (offered loop [0])) (Just [Nothing, ability 0, ability 0, ability 2, ability 2])
     Spec.assertEqWith s "untried, then cut short" (fmap ShortcutPass.exhausted (offered loop [0]), fmap ShortcutPass.exhausted (offered short [9, 0])) (Just False, Just True)
+
+  Spec.it s "a step naming what the last pass made shows what the first repeat uses" $ do
+    loop <- soultrader s registry True
+    let offered = case playing loop Map.empty (planned 2 [0]) of
+          Just (MkStanding _ asked) | Prompt.ProposeShortcut _ _ (pass NonEmpty.:| _) <- Asked.prompt asked -> Just (NonEmpty.head (ShortcutPass.steps pass))
+          _ -> Nothing
+        next = playing loop Map.empty (planned 2 []) >>= menuOf >>= \(_, menu) -> fmap fst (going loop (board loop) menu)
+    Spec.assertEqWith s "the Treasure on the battlefield" (fmap ShortcutStep.action offered) next
 
   Spec.it s "CR 733.2b each other player reviews in turn order, seeing what the last one shortened" $ do
     loop <- gond s registry S.threePlayers >>= lightning s registry S.bob >>= lightning s registry S.carol

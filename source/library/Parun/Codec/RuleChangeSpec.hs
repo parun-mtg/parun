@@ -14,6 +14,7 @@ import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prohibition as Prohibition
+import qualified Parun.Types.ReplacedEvent as ReplacedEvent
 import qualified Parun.Types.RuleChange as RuleChange
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -32,4 +33,6 @@ spec s = Spec.describe s "Parun.Codec.RuleChange" $ do
     trips (RuleChange.MustBlock (Just (ObjectId.MkObjectId 3))) "{\"type\":\"MustBlock\",\"value\":3}"
   Spec.it s "MustBeBlocked" $
     trips (RuleChange.MustBeBlocked Nothing) "{\"type\":\"MustBeBlocked\",\"value\":null}"
+  Spec.it s "Replaced" $
+    trips (RuleChange.Replaced ReplacedEvent.Destruction) "{\"type\":\"Replaced\",\"value\":{\"type\":\"Destruction\"}}"
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RuleChange.codec

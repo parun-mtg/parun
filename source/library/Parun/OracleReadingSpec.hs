@@ -52,6 +52,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AffectedUnless as AffectedUnless
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
@@ -76,6 +77,8 @@ import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyOriginal as CopyOriginal
+import qualified Parun.Types.Cost as Cost.Type
+import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Counterability as Counterability
@@ -112,6 +115,8 @@ import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeTally as LifeTally
+import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
@@ -2459,6 +2464,49 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- Whose they are is whom the rule is for.
     Spec.assertEqWith s "of a kind" (ruled "If a triggered ability of a Shaman you control triggers, that ability triggers an additional time.") [(PlayerScope.Related PlayerRelation.You, PlayerEffect.BearersTrigger BearersTrigger.MkBearersTrigger {BearersTrigger.bearers = Filter.And [placed, Filter.HasSubtype Subtype.Shaman], BearersTrigger.abilities = Nothing, BearersTrigger.triggering = EntryTriggering.AnAdditionalTime})]
     Spec.assertEqWith s "of anyone's" (Foldable.length (ruled "If a triggered ability of a creature triggers, that ability triggers an additional time.")) 0
+
+  Spec.it s "reads about commanders" $ do
+    Foldable.for_
+      [ "Commander creatures you own have \"{2}, Sacrifice an artifact: Draw a card.\"",
+        "Commander creatures you own get +3/+3 and have flying.",
+        "Commanders you control have indestructible.",
+        "Destroy all noncommander creatures.",
+        "{T}: Add one mana of any color in your commander's color identity.",
+        "{3}, {T}, Pay life equal to the number of colors in your commanders' color identity: Draw a card.",
+        "When ~ enters, put a +1/+1 counter on it for each time you've cast your commander from the command zone this game.",
+        "When ~ enters, put your commander into your hand from the command zone.",
+        "Whenever your commander enters, you become the monarch.",
+        "Whenever you attack with your commander, draw a card.",
+        "When you cast your commander, return ~ from your graveyard to the battlefield.",
+        "Whenever ~ attacks a player, if no opponent has more life than that player, draw a card.",
+        "Flashback {8}. ~ costs {X} less to cast this way, where X is the greatest mana value of a commander you own on the battlefield or in the command zone."
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
+    let heard text = Ability.parse Scope.empty {Scope.permanent = True} (Text.toLower (Text.pack text))
+        owned = Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)
+        affected text = do
+          Ability.Static x <- heard text
+          fmap StaticAbility.affected (Static.changes x)
+    -- CR 108.3: owning isn't controlling.
+    Spec.assertEqWith s "owned" (affected "Commander creatures you own have flying.") [Affected.Matching (Filter.And [Filter.IsCommander, Filter.HasCardType CardType.Creature, owned])]
+    -- CR 903.3d: the zones a commander is asked for in.
+    Spec.assertEqWith
+      s
+      "zones"
+      (do Ability.Costing r <- heard "~ costs {X} less to cast, where X is the greatest mana value of a commander you own on the battlefield or in the command zone."; Quantity.Count c <- [CostReduction.perEach r]; [Count.Type.filter c])
+      [Filter.And [Filter.IsCommander, owned, Filter.Or [Filter.IsInZone Zone.Battlefield, Filter.IsInZone Zone.Command]]]
+    -- CR 702.34a: only the flashback cost is less.
+    Spec.assertEqWith
+      s
+      "this way"
+      (do Ability.Joined [_, Ability.Costing r] <- heard "Flashback {8}. ~ costs {X} less to cast this way, where X is your life total."; Maybe.maybeToList (CostReduction.condition r))
+      [Condition.Compares (Compares.MkCompares (Quantity.CastUsing (KeywordDesignator.OfKeyword (Keyword.Flashback (Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 8]), Cost.Type.components = []})))) Comparison.AtLeast (Quantity.Literal 1))]
+    -- An opponent with as much life is no bar.
+    Spec.assertEqWith
+      s
+      "no more life"
+      (do Ability.Triggered t <- heard "Whenever ~ attacks a player, if no opponent has more life than that player, draw a card."; Condition.Compares c <- Maybe.maybeToList (TriggeredAbility.intervening t); [Compares.comparison c])
+      [Comparison.AtLeast]
 
   Spec.it s "reads what a player did this turn" $ do
     Foldable.for_

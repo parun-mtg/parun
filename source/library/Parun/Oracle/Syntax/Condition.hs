@@ -508,6 +508,8 @@ standing ofSource sourceStatus =
       poison = mostOf PlayerRelation.Opponent (Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally PlayerRef.Candidate (Just PlayerCounterKind.Poison)))
       -- The least life among players is the greatest of its negations.
       brought relation k = least (negate k) (mostOf relation (Quantity.Arithmetic (Arithmetic.Negate (Quantity.LifeTotal PlayerRef.Candidate))))
+      -- That player's life is at least the most any opponent has.
+      unbeaten slot = Condition.Compares (Compares.MkCompares (Quantity.LifeTotal (PlayerRef.InSlot slot)) Comparison.AtLeast (mostOf PlayerRelation.Opponent (Quantity.LifeTotal PlayerRef.Candidate)))
       lifeOf relation = Grammar.embed (brought relation) (\c -> case c of Condition.Compares (Compares.MkCompares _ _ (Quantity.Literal k)) -> Just (negate k); _ -> Nothing)
       totalled measure = Quantity.Count ((permanents (Filter.And [Filter.HasCardType CardType.Creature, yours])) {Count.Type.aggregation = Aggregation.Total (Quantity.Measure measure)})
       total literal measure = reached (totalled measure) (Grammar.before ("creatures you control have total " <> literal <> " ") (Grammar.closed Grammar.digits " or greater"))
@@ -581,6 +583,7 @@ standing ofSource sourceStatus =
           lifeOf PlayerRelation.AnyPlayer (Grammar.before "a player has " (Grammar.closed Grammar.digits " or less life")),
           reached (Quantity.Count (players PlayerRelation.Opponent (Filter.And []))) (Grammar.before "you have " (Grammar.closed Number.several " or more opponents")),
           reached (Quantity.LifeTotal Reference.you) (Grammar.before "you have " (Grammar.closed Grammar.digits " or more life")),
+          Grammar.embed unbeaten (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.LifeTotal (PlayerRef.InSlot slot)) _ _) | unbeaten slot == c -> Just slot; _ -> Nothing) (Grammar.before "no opponent has more life than " Reference.thatPlayer),
           total "power" Measure.Power,
           total "toughness" Measure.Toughness,
           Grammar.exactly "you have more cards in hand than each opponent" fuller,
