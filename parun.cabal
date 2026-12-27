@@ -2639,7 +2639,9 @@ library
     Parun.Engine.MoveDuration
     Parun.Engine.Mulligan
     Parun.Engine.NameWords
+    Parun.Engine.ObjectIds
     Parun.Engine.ObjectRestriction
+    Parun.Engine.Offered
     Parun.Engine.Phasing
     Parun.Engine.Plane
     Parun.Engine.Planechase
@@ -2846,6 +2848,7 @@ library
     Parun.MoveCounterSpec
     Parun.MulliganSpec
     Parun.MutateSpec
+    Parun.ObjectIdsSpec
     Parun.ObjectRestrictionSpec
     Parun.Oracle
     Parun.Oracle.Continuous
