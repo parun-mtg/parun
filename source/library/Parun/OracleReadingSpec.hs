@@ -35,6 +35,7 @@ import qualified Parun.Oracle.Predefined as Predefined
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Casting as Casting
+import qualified Parun.Oracle.Syntax.Condition as Syntax.Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
@@ -2378,6 +2379,12 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           Effect.LoseLife l <- effects "Each opponent loses life equal to the amount of life they lost this turn."
           pure (LifeLoss.quantity l)
     Spec.assertEqWith s "their own" parted [lost PlayerRef.Candidate]
+    let compared = do
+          Ability.Triggered t <- Ability.parse Scope.empty {Scope.permanent = True} (Text.pack "at the beginning of your end step, if you didn't attack with a creature this turn, draw a card.")
+          Foldable.toList (TriggeredAbility.intervening t)
+    -- A spell not yet cast has no cast of its own to leave out (CR 601.2f).
+    Spec.assertEqWith s "asked of a cost" (Foldable.length (Ability.parse Scope.empty (Text.pack "~ costs {2} less to cast if you've cast another spell this turn."))) 1
+    Spec.assertEqWith s "never" compared [Syntax.Condition.compares (Quantity.AttackersDeclaredThisTurn Reference.you) Comparison.Exactly 0]
 
   -- Card data counts the spells or keeps the player's tally of them.
   Spec.it s "takes a player's spells this turn by either name" $ do
