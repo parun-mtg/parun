@@ -1867,8 +1867,7 @@ priorityDecisions trail0 handed0 =
 resumePriority :: Game.Type.Game Result.Result
 resumePriority = do
   priorityRounds
-  phase <- State.gets (TurnRegisters.phase . GameState.turn)
-  endStep phase
+  endCurrentStep
   playGame
 
 -- CR 117.3a: a priority round opens with the active player's grant, unless they
@@ -1892,8 +1891,8 @@ openPriorityWindow = do
 -- fresh one where `sharesSnapshot` holds.
 --
 -- Offers a shortcut repeating a pass just played (CR 733.2a), last, where the
--- holder has one, then one passing until the stack is empty, and notes what the decision was for a later one
--- (Parun.Engine.Shortcut).
+-- holder has one, then one passing to a later place, and notes what the
+-- decision was for a later one (Parun.Engine.Shortcut).
 priorityDecision :: Shortcut.Deciding
 priorityDecision handed trail = do
   now <- State.gets (\gs -> Shortcut.MkMoment {Shortcut.game = gs, Shortcut.trail = trail, Shortcut.handed = handed})
@@ -1908,6 +1907,40 @@ recordedDecision now handed trail = do
   ((window, handed'), heard) <- Shortcut.hearing (unrecordedDecision now handed trail)
   after <- State.get
   pure (Shortcut.record before after trail heard window, handed')
+
+-- A decision offering no shortcut, played on past the window it closes to the
+-- next one, whose trail is fresh: closed still where the game ends or restarts
+-- first.
+--
+-- In a Grand Melee (CR 807.4b), whose markers begin its turns, playing on past
+-- a step in a shortcut is not implemented (#16267).
+passingDecision :: Shortcut.Deciding
+passingDecision handed trail = do
+  decided@(window, _) <- recordedDecision Nothing handed trail
+  gs <- State.get
+  case window of
+    PriorityWindow.Closed
+      | Foldable.null (GameState.turnMarkers gs) && Maybe.isNothing (GameState.result gs) && GameState.restartSignal gs == RestartSignal.Playing -> do
+          endCurrentStep
+          maybe (window, Nothing) ((,) (PriorityWindow.Open LoopTrail.empty)) <$> nextWindow
+    _ -> pure decided
+
+-- Play on, as playGame does, until a step opens its priority window, for what
+-- its first decision is handed: Nothing if the game ends first.
+nextWindow :: Game.Type.Game (Maybe Shortcut.Handed)
+nextWindow = do
+  Departure.checkMandatoryLoop
+  ended <- State.gets (Maybe.isJust . GameState.result)
+  if ended
+    then pure Nothing
+    else
+      enterStep >>= \began -> case began of
+        Nothing -> nextWindow
+        Just phase ->
+          startStep phase >>= \started -> case started of
+            Nothing -> pure Nothing
+            Just True -> Just <$> openPriorityWindow
+            Just False -> endCurrentStep >> nextWindow
 
 unrecordedDecision :: Maybe Shortcut.Moment -> Shortcut.Deciding
 unrecordedDecision now handed trail = do
@@ -2041,7 +2074,7 @@ unrecordedDecision now handed trail = do
                           -- CR 733.2a: offered on a menu of Pass alone too,
                           -- being no choice for CR 104.4b.
                           passable = Foldable.any (Shortcut.passable p) now
-                          shown = menu <> (Action.Type.RepeatPass <$ take 1 repeatable) <> (Action.Type.PassUntilEmpty <$ Monad.guard passable)
+                          shown = menu <> (Action.Type.RepeatPass <$ take 1 repeatable) <> (Action.Type.PassAhead <$ Monad.guard passable)
                       answered <-
                         if offersAChoice && narrowedChoice
                           then Game.choose (Prompt.ChooseAction decider p shown)
@@ -2060,7 +2093,7 @@ unrecordedDecision now handed trail = do
                       let chosen
                             | Foldable.elem answered menu = answered
                             | answered == Action.Type.RepeatPass && not (Foldable.null repeatable) = answered
-                            | answered == Action.Type.PassUntilEmpty && passable = answered
+                            | answered == Action.Type.PassAhead && passable = answered
                             | mustAct = Maybe.fromMaybe Action.Type.Pass (Maybe.listToMaybe menu)
                             | otherwise = Action.Type.Pass
                           refusing completion = not (Set.null refusedCompletions) && Set.member (Fragmented.choiceKey here chosen, Fragmented.completionKey here completion) refusedCompletions
@@ -2077,8 +2110,8 @@ unrecordedDecision now handed trail = do
                         Action.Type.RepeatPass -> case (now, NonEmpty.nonEmpty repeatable) of
                           (Just moment, Just offered) -> Shortcut.propose p offered moment
                           _ -> pure (PriorityWindow.Open trail, Nothing)
-                        Action.Type.PassUntilEmpty -> case now of
-                          Just moment -> Shortcut.proposePassing (recordedDecision Nothing) p moment
+                        Action.Type.PassAhead -> case now of
+                          Just moment -> Shortcut.proposePassing passingDecision p moment
                           Nothing -> pure (PriorityWindow.Open trail, Nothing)
                         Action.Type.Pass -> do
                           -- modify' over `State.put gs {...}`: `gs` predates
@@ -3222,14 +3255,18 @@ endPhase ending = do
 -- 614.1b check reads as a guard rather than as a nesting level: the step's
 -- start, its priority window if it grants one, then its end.
 runStepThatBegan :: Phase.Phase -> Game.Type.Game ()
-runStepThatBegan phase = startStep phase >>= finishBegunStep phase
+runStepThatBegan phase = startStep phase >>= finishBegunStep
 
 -- A begun step's priority window, if it grants one, then its end: nothing if
--- the game ended as it began (startStep's Nothing).
-finishBegunStep :: Phase.Phase -> Maybe Bool -> Game.Type.Game ()
-finishBegunStep phase started = Foldable.for_ started $ \grants -> do
+-- the game ended as it began (startStep's Nothing). The step ended is the
+-- current one, which a shortcut may have made a later one (CR 733.2a).
+finishBegunStep :: Maybe Bool -> Game.Type.Game ()
+finishBegunStep started = Foldable.for_ started $ \grants -> do
   Monad.when grants priorityLoop
-  endStep phase
+  endCurrentStep
+
+endCurrentStep :: Game.Type.Game ()
+endCurrentStep = State.gets (TurnRegisters.phase . GameState.turn) >>= endStep
 
 -- | The rest of the game from a combat declaration: the step's turn-based
 -- action run again, the step finished, and play on to a result. A search bot
@@ -3242,7 +3279,7 @@ resumeTurnBasedAction :: Game.Type.Game Result.Result
 resumeTurnBasedAction = do
   phase <- State.gets (TurnRegisters.phase . GameState.turn)
   runTurnBasedActions phase
-  afterTurnBasedActions phase >>= finishBegunStep phase
+  afterTurnBasedActions phase >>= finishBegunStep
   playGame
 
 -- Everything a step does before its priority window: Nothing if the game ended

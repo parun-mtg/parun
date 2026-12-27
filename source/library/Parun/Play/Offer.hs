@@ -421,7 +421,7 @@ manaSource reply = do
 onlyPass :: R.Reply -> Maybe Integer
 onlyPass offer = do
   kinds <- Protocol.arrayOf offer >>= traverse (Protocol.field "action" >=> textOf)
-  Monad.guard (Foldable.all (\x -> Foldable.elem x [Text.pack "Pass", Text.pack "ActivateManaAbility", Text.pack "PassUntilEmpty"]) kinds)
+  Monad.guard (Foldable.all (\x -> Foldable.elem x [Text.pack "Pass", Text.pack "ActivateManaAbility", Text.pack "PassAhead"]) kinds)
   fmap toInteger (List.elemIndex (Text.pack "Pass") kinds)
 
 -- | CR 601.2g: the next source auto taps, and the colors it is tapped for

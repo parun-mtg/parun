@@ -14,9 +14,11 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
@@ -34,9 +36,12 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.Asked as Asked
+import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Decider as Decider
+import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Limits as Limits
@@ -44,6 +49,8 @@ import qualified Parun.Types.LoopTrail as LoopTrail
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
+import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Program as Program
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
@@ -60,6 +67,8 @@ import qualified Parun.Types.ShortcutRepeat as ShortcutRepeat
 import qualified Parun.Types.ShortcutStep as ShortcutStep
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.StackTop as StackTop
+import qualified Parun.Types.StepBegan as StepBegan
+import qualified Parun.Types.TurnMarker as TurnMarker
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
@@ -283,6 +292,49 @@ triggered s registry limits names = do
 -- A menu, the game it is asked in, and what follows an answer.
 data Passing = MkPassing GameState.GameState [Action.Action] (Action.Action -> Program.Program (Asked.Asked GameState.GameState) ((), GameState.GameState))
 
+-- Alice's turn from her precombat main phase, then the next, with this creature
+-- of hers attacking once and three cards in each library.
+turns :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> m GameState.GameState
+turns s registry names = do
+  (_, gs) <- staged s registry S.bothPlayers names
+  island <- S.printingOf s registry "Island"
+  let stocked = Foldable.foldl' (\now pid -> snd (S.addLibraryCard island pid now)) gs ([S.alice, S.bob] <> [S.alice, S.bob] <> [S.alice, S.bob])
+  pure stocked {GameState.turn = (GameState.turn stocked) {TurnRegisters.remaining = S.phasesAfter S.precombatMain}}
+
+-- The game at each question at priority, playing on from a board, everybody
+-- passing; or from Alice's first in the first step given, everybody passing to
+-- the other as one proposal, accepted.
+unfolding :: Maybe (StepBegan.StepBegan, StepBegan.StepBegan) -> GameState.GameState -> [GameState.GameState]
+unfolding plan0 gs0 =
+  let go :: Maybe (StepBegan.StepBegan, StepBegan.StepBegan) -> Program.Program (Asked.Asked GameState.GameState) a -> [GameState.GameState]
+      go plan program = case program of
+        Program.Return _ -> []
+        Program.Then asked k -> case Asked.prompt asked of
+          Prompt.ChooseAction _ pid menu
+            | Just (from, _) <- plan, pid == S.alice, inStep (Asked.game asked) == from, Foldable.elem Action.PassAhead menu -> go plan (k Action.PassAhead)
+            | otherwise -> Asked.game asked : go plan (k Action.Pass)
+          Prompt.ProposeShortcut _ _ offered -> case List.findIndex (\pass -> ShortcutPass.upTo pass == fmap snd plan && not (ShortcutPass.exhausted pass)) (NonEmpty.toList offered) of
+            Just which -> go Nothing (k (Just (ShortcutRepeat.MkShortcutRepeat (Int.toNaturalSaturating which) 1)))
+            Nothing -> []
+          Prompt.DeclareAttackers _ _ able -> go plan (k able)
+          prompt -> go plan (k (S.identityAnswer prompt))
+   in go plan0 (programOf gs0 Engine.playGame)
+
+-- Everyone passing as Alice is offered it at the first question at priority.
+ahead :: Game.Type.Game a -> GameState.GameState -> Maybe (GameState.GameState, NonEmpty.NonEmpty ShortcutPass.ShortcutPass)
+ahead from gs0 =
+  let go :: Program.Program (Asked.Asked GameState.GameState) a -> Maybe (GameState.GameState, NonEmpty.NonEmpty ShortcutPass.ShortcutPass)
+      go program = case program of
+        Program.Return _ -> Nothing
+        Program.Then asked k -> case Asked.prompt asked of
+          Prompt.ChooseAction {} -> go (k Action.PassAhead)
+          Prompt.ProposeShortcut _ _ offered -> Just (Asked.game asked, offered)
+          prompt -> go (k (S.identityAnswer prompt))
+   in go (programOf gs0 from)
+
+inStep :: GameState.GameState -> StepBegan.StepBegan
+inStep gs = StepBegan.MkStepBegan (TurnRegisters.phase (GameState.turn gs)) (TurnRegisters.activePlayer (GameState.turn gs))
+
 stackOf :: GameState.GameState -> [ObjectId.ObjectId]
 stackOf = TurnRegisters.stack . GameState.turn
 
@@ -374,7 +426,7 @@ spec s registry = Spec.describe s "Shortcut" $ do
               | Foldable.null (TurnRegisters.stack (GameState.turn (Asked.game asked))), Just (action, _) <- activation menu -> nth n (k action)
               | otherwise -> nth n (k Action.Pass)
             prompt -> nth n (k (S.identityAnswer prompt))
-    Spec.assertEqWith s "Bob is to act, and may not pass, nor propose to" (fmap (Bifunctor.second (Foldable.any (\action -> action == Action.Pass || action == Action.PassUntilEmpty))) (stopped >>= menuOf)) (Just (S.bob, False))
+    Spec.assertEqWith s "Bob is to act, and may not pass, nor propose to" (fmap (Bifunctor.second (Foldable.any (\action -> action == Action.Pass || action == Action.PassAhead))) (stopped >>= menuOf)) (Just (S.bob, False))
     Spec.assertBool s (fmap gameOf stopped == nth 5 (programOf (board loop) Engine.priorityRounds)) "the same game state"
 
   Spec.it s "a proposal is capped at the host's repeat limit, and none is offered at zero" $ do
@@ -431,19 +483,72 @@ spec s registry = Spec.describe s "Shortcut" $ do
 
   Spec.it s "CR 733.2a everyone passing leaves the game exactly as passing by hand does" $ do
     found <- wardens s registry Limits.standard
-    let shortened = fmap (passed 0 Action.PassUntilEmpty) found
+    let shortened = fmap (passed 0 Action.PassAhead) found
         steps = foldMap (foldMap (fmap (\step -> (ShortcutStep.player step, ShortcutStep.action step)) . NonEmpty.toList . ShortcutPass.steps) . fst) shortened
     Spec.assertBool s (fmap snd shortened == fmap (snd . passed 3 Action.Pass) found) "the same game state"
     Spec.assertEqWith s "with the stack empty" (fmap (stackOf . snd) shortened) (Just [])
     Spec.assertEqWith s "two passes for each trigger" steps [(S.alice, Action.Pass), (S.bob, Action.Pass), (S.alice, Action.Pass), (S.bob, Action.Pass)]
     Spec.assertEqWith s "done once, and going all the way" (fmap (fmap (\pass -> (ShortcutPass.most pass, ShortcutPass.exhausted pass)) . fst) shortened) (Just [(1, False)])
 
+  Spec.it s "CR 733.2a everyone passing to a later step leaves the game, and all that follows, exactly as passing by hand does" $ do
+    attacking <- turns s registry ["Grizzly Bears"]
+    quiet <- turns s registry []
+    let alices step = StepBegan.MkStepBegan step S.alice
+        bobs step = StepBegan.MkStepBegan step S.bob
+        -- What follows the first time the step is reached, a whole turn of it.
+        after to = take 30 . dropWhile ((/= to) . inStep)
+        same start from to = let manual = after to (unfolding Nothing start) in Foldable.length manual == 30 && after to (unfolding (Just (from, to)) start) == manual
+        fewer start from to = Foldable.length (takeWhile ((/= to) . inStep) (unfolding (Just (from, to)) start)) < Foldable.length (takeWhile ((/= to) . inStep) (unfolding Nothing start))
+        check what start from to = do
+          Spec.assertBool s (fewer start from to) (what <> ": as one proposal")
+          Spec.assertBool s (same start from to) (what <> ": the same games")
+    check "to the end of combat, the attacker still in it" attacking (alices (Phase.Combat CombatStep.DeclareAttackers)) (alices (Phase.Combat CombatStep.EndOfCombat))
+    check "across the turn, after combat" attacking (alices Phase.PostcombatMain) (bobs (Phase.Beginning BeginningStep.Upkeep))
+    check "past combat, with nothing to attack" quiet (alices Phase.PrecombatMain) (alices (Phase.Ending EndingStep.EndStep))
+
+  Spec.it s "CR 733.2a everyone may pass to each later step up to where something but a pass comes next, and as far as that" $ do
+    attacking <- turns s registry ["Grizzly Bears"]
+    quiet <- turns s registry []
+    let ends = fmap (fmap (\pass -> (ShortcutPass.upTo pass, ShortcutPass.exhausted pass)) . NonEmpty.toList . snd) . ahead Engine.playGame
+        alices step = Just (StepBegan.MkStepBegan step S.alice)
+        combat = Phase.Combat CombatStep.BeginningOfCombat
+        upkeep = Just (StepBegan.MkStepBegan (Phase.Beginning BeginningStep.Upkeep) S.bob)
+    Spec.assertEqWith s "up to declaring attackers" (ends attacking) (Just [(alices combat, False), (alices combat, True)])
+    Spec.assertEqWith s "up to Bob's draw" (ends quiet) (Just (fmap (\step -> (alices step, False)) [combat, Phase.Combat CombatStep.DeclareAttackers, Phase.Combat CombatStep.EndOfCombat, Phase.PostcombatMain, Phase.Ending EndingStep.EndStep] <> [(upkeep, False), (upkeep, True)]))
+    -- CR 500.11: with no upkeep, Bob's draw comes before anyone has priority.
+    hub <- turns s registry ["Eon Hub"]
+    Spec.assertEqWith s "up to a draw in a turn nobody has had priority in" (fmap (drop 4) (ends hub)) (Just (fmap ((,) (alices (Phase.Ending EndingStep.EndStep))) [False, True]))
+    -- Nobody draws, so nothing but the step coming round again ends it.
+    skipping <- turns s registry ["Dragon Appeasement"]
+    appeasement <- S.printingOf s registry "Dragon Appeasement"
+    let round' = ends (snd (S.addPermanent appeasement S.bob skipping))
+    Spec.assertEqWith s "round to the same step, and no further" (fmap (fmap fst . take 1 . reverse) round') (Just [alices Phase.PrecombatMain])
+    Spec.assertEqWith s "having no farther place to go" (fmap (Foldable.any snd) round') (Just False)
+    -- Two damage a turn: Alice would die in her second upkeep from now.
+    vortex <- S.printingOf s registry "Sulfuric Vortex"
+    let burning = snd (S.addPermanent vortex S.bob (snd (S.addPermanent appeasement S.bob skipping)))
+        dying = burning {GameState.players = Map.adjust (\player -> player {Player.life = 3}) S.alice (GameState.players burning)}
+    Spec.assertEqWith s "not going round again to where the game ends" (fmap (fmap fst . take 1 . reverse) (ends dying)) (Just [alices Phase.PrecombatMain])
+    -- As Relentless Assault adds them (CR 500.8).
+    let twice = quiet {GameState.turn = (GameState.turn quiet) {TurnRegisters.remaining = Seq.fromList [combat, Phase.PostcombatMain] <> S.phasesAfter S.precombatMain}}
+    Spec.assertEqWith s "the first of each name" (fmap (Foldable.length . filter (== (alices combat, False))) (ends twice)) (Just 1)
+
+  Spec.it s "CR 807.4b in a Grand Melee everyone may pass until the stack is empty, and to no later step" $ do
+    found <- wardens s registry Limits.standard
+    let marker = TurnMarker.MkTurnMarker {TurnMarker.number = 1, TurnMarker.holder = S.alice, TurnMarker.underWay = True, TurnMarker.owesTurn = False, TurnMarker.removals = 0, TurnMarker.lapsed = False}
+        offered marked = do
+          MkPassing gs _ _ <- found
+          (_, places) <- ahead Engine.priorityRounds gs {GameState.turnMarkers = marked}
+          pure (fmap ShortcutPass.upTo (NonEmpty.toList places))
+    Spec.assertEqWith s "a later step elsewhere" (fmap (Foldable.any Maybe.isJust) (offered [])) (Just True)
+    Spec.assertEqWith s "only the stack empty" (offered [marker]) (Just [Nothing])
+
   Spec.it s "everyone passes no more often than the host lets a pass repeat" $ do
     once <- wardens s registry Limits.standard {Limits.repeats = 1}
     never <- wardens s registry Limits.standard {Limits.repeats = 0}
-    let ended = fmap (passed 0 Action.PassUntilEmpty) once
+    let ended = fmap (passed 0 Action.PassAhead) once
     Spec.assertEqWith s "one trigger left, and said so" (fmap (Bifunctor.bimap (fmap ShortcutPass.exhausted) (Foldable.length . stackOf)) ended) (Just ([True], 1))
-    Spec.assertEqWith s "no limit, no offer" (fmap (\(MkPassing _ menu _) -> Foldable.elem Action.PassUntilEmpty menu) never) (Just False)
+    Spec.assertEqWith s "no limit, no offer" (fmap (\(MkPassing _ menu _) -> Foldable.elem Action.PassAhead menu) never) (Just False)
 
   Spec.it s "CR 733.2a a player whose own pass would show a hidden card is asked again, without the offer" $ do
     found <- triggered s registry Limits.standard ["Altar of the Brood"]
@@ -454,7 +559,7 @@ spec s registry = Spec.describe s "Shortcut" $ do
           Program.Then asked k -> case Asked.prompt asked of
             Prompt.ChooseAction _ pid menu
               | pid /= S.bob -> menus (k Action.Pass)
-              | Foldable.elem Action.PassUntilEmpty menu -> (True, Asked.game asked) : menus (k Action.PassUntilEmpty)
+              | Foldable.elem Action.PassAhead menu -> (True, Asked.game asked) : menus (k Action.PassAhead)
               | otherwise -> [(False, Asked.game asked)]
             Prompt.ProposeShortcut {} -> []
             prompt -> menus (k (S.identityAnswer prompt))
@@ -465,8 +570,8 @@ spec s registry = Spec.describe s "Shortcut" $ do
   Spec.it s "CR 104.4b a proposal that everyone passes is offered on a menu of Pass alone, and counts as no choice" $ do
     found <- wardens s registry Limits.standard
     let tally = Bookkeeping.sinceQuestion . GameState.bookkeeping
-    Spec.assertEqWith s "the menu" (fmap (\(MkPassing _ menu _) -> filter (\action -> action == Action.Pass || action == Action.PassUntilEmpty) menu) found) (Just [Action.Pass, Action.PassUntilEmpty])
-    Spec.assertBool s (fmap (tally . snd . passed 0 Action.PassUntilEmpty) found == fmap (tally . snd . passed 3 Action.Pass) found) "the same tally of mandatory actions"
+    Spec.assertEqWith s "the menu" (fmap (\(MkPassing _ menu _) -> filter (\action -> action == Action.Pass || action == Action.PassAhead) menu) found) (Just [Action.Pass, Action.PassAhead])
+    Spec.assertBool s (fmap (tally . snd . passed 0 Action.PassAhead) found == fmap (tally . snd . passed 3 Action.Pass) found) "the same tally of mandatory actions"
 
   Spec.it s "CR 733.2b each other player reviews in turn order, seeing what the last one shortened" $ do
     loop <- gond s registry S.threePlayers >>= lightning s registry S.bob >>= lightning s registry S.carol
@@ -545,7 +650,7 @@ spec s registry = Spec.describe s "Shortcut" $ do
              in case prompt of
                   -- Everyone passing once, where a repeat's proposal follows.
                   Prompt.ChooseAction _ pid menu
-                    | not proposed, pid == S.alice, Foldable.elem Action.PassUntilEmpty menu -> answered Action.PassUntilEmpty proposed
+                    | not proposed, pid == S.alice, not (Foldable.null (stackOf (Asked.game asked))), Foldable.elem Action.PassAhead menu -> answered Action.PassAhead proposed
                     | proposed || pid /= S.alice || not (Foldable.null (TurnRegisters.stack (GameState.turn (Asked.game asked)))) -> answered Action.Pass proposed
                     | Foldable.elem Action.RepeatPass menu -> answered Action.RepeatPass proposed
                     | otherwise -> answered (maybe Action.Pass fst (activation menu)) proposed
@@ -559,7 +664,7 @@ spec s registry = Spec.describe s "Shortcut" $ do
         window = programOf (board loop) Engine.priorityRounds
         given = kept False window
         replayed = again given window
-        proposal times = Protocol.encodeAnswer (Prompt.ProposeShortcut (Decider.MkDecider S.alice) S.alice (NonEmpty.singleton (ShortcutPass.MkShortcutPass (NonEmpty.singleton (ShortcutStep.MkShortcutStep S.alice Action.Pass Nothing [])) times False))) (Just (ShortcutRepeat.MkShortcutRepeat 0 times))
+        proposal times = Protocol.encodeAnswer (Prompt.ProposeShortcut (Decider.MkDecider S.alice) S.alice (NonEmpty.singleton (ShortcutPass.MkShortcutPass (NonEmpty.singleton (ShortcutStep.MkShortcutStep S.alice Action.Pass (StepBegan.MkStepBegan Phase.PrecombatMain S.alice) Nothing [])) Nothing times False))) (Just (ShortcutRepeat.MkShortcutRepeat 0 times))
     Spec.assertEqWith s "everyone passing, then three repeats" (filter (\reply -> Foldable.elem reply (fmap proposal [1, 3])) given) (fmap proposal [1, 3])
     -- Two of the board's three, and four tokens.
     Spec.assertEqWith s "objects at the end" (fmap (Map.size . GameState.objects) replayed) (Just (Map.size (GameState.objects (board loop)) + 4))

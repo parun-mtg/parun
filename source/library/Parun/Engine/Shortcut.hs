@@ -2,7 +2,7 @@
 {-# LANGUAGE Safe #-}
 
 -- | CR 733.2: a shortcut that repeats a pass of a loop just played, or one that
--- passes priority until the stack is empty (`passing`). Each
+-- passes priority up to a later place (`passing`). Each
 -- decision at priority is recorded as it is made; a player whose latest pass
 -- would repeat may propose repeating it, and each other player may shorten
 -- that. The repeats are `Parun.Engine.Engine.priorityDecision` run on the
@@ -16,6 +16,7 @@ module Parun.Engine.Shortcut where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.Functor.Identity as Identity
@@ -45,12 +46,14 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GraveyardArrangement as GraveyardArrangement
+import qualified Parun.Types.History as History
 import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoopTrail as LoopTrail
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PastTurn as PastTurn
 import qualified Parun.Types.PlayedDecision as PlayedDecision
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
@@ -68,6 +71,7 @@ import qualified Parun.Types.ShortcutProposal as ShortcutProposal
 import qualified Parun.Types.ShortcutRepeat as ShortcutRepeat
 import qualified Parun.Types.ShortcutStep as ShortcutStep
 import qualified Parun.Types.StackTop as StackTop
+import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
@@ -146,16 +150,8 @@ record before after was heard window = case (window, TurnRegisters.priority (Gam
         let played = Maybe.fromMaybe Seq.empty $ do
               chosen <- action heard
               Monad.guard (repeatable heard && not (reversed holder))
-              Monad.guard (not (Foldable.any (unpredictable . LoggedEvent.event) (Seq.drop (Seq.length (logOf before)) (logOf after))))
-              let decision =
-                    PlayedDecision.MkPlayedDecision
-                      { PlayedDecision.holder = holder,
-                        PlayedDecision.action = chosen,
-                        PlayedDecision.top = topOf before,
-                        PlayedDecision.answers = answers heard,
-                        PlayedDecision.nextObject = nextObject before,
-                        PlayedDecision.logged = Seq.length (logOf before)
-                      }
+              Monad.guard (predictable before after)
+              let decision = decidedAt before holder chosen (answers heard)
               pure (seq decision (LoopTrail.played was |> decision))
             -- CR 734.1: a reversed action never happened. A mana ability of it
             -- can stand, so it is no pass to repeat either.
@@ -169,6 +165,33 @@ record before after was heard window = case (window, TurnRegisters.priority (Gam
          in seq played (PriorityWindow.Open left {LoopTrail.played = played, LoopTrail.stopping = stopping, LoopTrail.impassable = False})
   _ -> window
 
+-- | A decision made at `before`: who had priority, what they chose and every
+-- answer given.
+decidedAt :: GameState.GameState -> PlayerId.PlayerId -> Action.Action -> [ShortcutAnswer.ShortcutAnswer] -> PlayedDecision.PlayedDecision
+decidedAt before holder chosen given =
+  PlayedDecision.MkPlayedDecision
+    { PlayedDecision.holder = holder,
+      PlayedDecision.action = chosen,
+      PlayedDecision.during = stepOf before,
+      PlayedDecision.top = topOf before,
+      PlayedDecision.answers = given,
+      PlayedDecision.nextObject = nextObject before,
+      PlayedDecision.logged = Seq.length (logOf before)
+    }
+
+-- | The step a game is in, and whose turn.
+stepOf :: GameState.GameState -> StepBegan.StepBegan
+stepOf gs = StepBegan.MkStepBegan (TurnRegisters.phase (GameState.turn gs)) (TurnRegisters.activePlayer (GameState.turn gs))
+
+-- | Whether nothing between two states of a game was `unpredictable`, in the
+-- logs of any turns ended between them too.
+predictable :: GameState.GameState -> GameState.GameState -> Bool
+predictable before after =
+  let turnsOf = History.pastTurns . GameState.history
+      ended = Seq.drop (Seq.length (turnsOf before)) (turnsOf after)
+      heard = foldMap PastTurn.events ended <> logOf after
+   in not (Foldable.any (unpredictable . LoggedEvent.event) (Seq.drop (Seq.length (logOf before)) heard))
+
 -- | The answers of a decision besides what its player did with priority.
 choicesOf :: PlayedDecision.PlayedDecision -> [ShortcutAnswer.ShortcutAnswer]
 choicesOf decision =
@@ -177,7 +200,7 @@ choicesOf decision =
 
 -- | Whether an action proposes a shortcut, which is no game choice itself.
 proposes :: Action.Action -> Bool
-proposes chosen = chosen == Action.RepeatPass || chosen == Action.PassUntilEmpty
+proposes chosen = chosen == Action.RepeatPass || chosen == Action.PassAhead
 
 -- | Whether CR 734.1 reversed the action `pid` took on `before` -- noted in
 -- Bookkeeping.undone -- with no mana ability it activated kept.
@@ -364,6 +387,8 @@ data Pass = MkPass
   { decisions :: NonEmpty.NonEmpty PlayedDecision.PlayedDecision,
     -- | The first object id an answer names by its place (`renamed`).
     placed :: ObjectId.ObjectId,
+    -- | The step it ends in, if a later one.
+    upTo :: Maybe StepBegan.StepBegan,
     laps :: NonEmpty.NonEmpty Lap
   }
 
@@ -376,8 +401,9 @@ starts = 10
 -- newest start first (CR 733.2a). A pass runs from an earlier action of theirs
 -- up to now, whatever the others chose in it.
 --
--- A sequence nobody has played yet is not implemented (#16287); nor is one that
--- leaves its step (#16286).
+-- A sequence nobody has played yet is not implemented (#16287).
+--
+-- A loop that leaves its step is not implemented (#16305).
 --
 -- In a Grand Melee turn running beside another (CR 807.4b), a shortcut is not
 -- implemented (#16267): the other stacks' decisions fall between its steps.
@@ -394,7 +420,7 @@ passes deciding pid actions now =
             repeating from = do
               Monad.guard (Foldable.elem (Identity.runIdentity (ObjectIds.action (Identity.Identity . renamed from first (game now)) (PlayedDecision.action first))) actions)
               repeated <- NonEmpty.nonEmpty (List.unfoldr (lap deciding pid from pass) now)
-              pure MkPass {decisions = pass, placed = from, laps = repeated}
+              pure MkPass {decisions = pass, placed = from, upTo = Nothing, laps = repeated}
         take 1 (Maybe.mapMaybe repeating (PlayedDecision.nextObject first : Maybe.maybeToList (passBefore (nextObject (game now)) earlier pass)))
 
 -- | The host's limit on the repeats one shortcut makes.
@@ -517,48 +543,76 @@ answering deciding rename given at =
 
 -- Passing ---------------------------------------------------------------------
 
--- | Whether `pid`, with priority, may propose that every player passes until
--- the stack is empty (CR 733.2a). How far that goes is not worked out here,
--- this being read at every grant: one that goes nowhere is `impassable` once
+-- | Whether `pid`, with priority, may propose that every player passes up to a
+-- later place (CR 733.2a). How far that goes is not worked out here, this
+-- being read at every grant: one that goes nowhere is `impassable` once
 -- proposed.
 --
--- In a Grand Melee turn running beside another (CR 807.4b), a shortcut is not
--- implemented (#16267).
+-- In a Grand Melee (CR 807.4b), a shortcut is not implemented while a turn
+-- runs beside another, nor one that leaves its step (#16267).
 passable :: PlayerId.PlayerId -> Moment -> Bool
 passable pid now =
-  not (Foldable.null (TurnRegisters.stack (GameState.turn (game now))))
+  (Foldable.null (GameState.turnMarkers (game now)) || not (Foldable.null (stackOf now)))
     && not (LoopTrail.impassable (trail now))
     && LoopTrail.stopping (trail now) /= Just (pid, Action.Pass)
     && Map.null (GameState.parkedTurns (game now))
     && mostRepeats (game now) > 0
 
--- | Every player passing from `now`, for as long as something is on the stack,
--- as a pass played once, and whether that empties it. It ends sooner at the
--- last place a player has priority before anything but a pass is asked, a
--- hidden card or a random result is shown or the game ends, or once each
--- player has passed as often as the host lets a pass repeat. Nothing where the
--- first pass is one of those.
-passing :: Deciding -> PlayerId.PlayerId -> Moment -> Maybe (Pass, Bool)
+stackOf :: Moment -> [ObjectId.ObjectId]
+stackOf = TurnRegisters.stack . GameState.turn . game
+
+-- | Every player passing from `now`, as passes played once, one to each place
+-- it may end, nearest first, with whether it is where the passing has to end: the
+-- stack empty, if anything is on it; and each later step a player has priority
+-- in, as it begins, the first of each name; and in a later step, where the
+-- passing ends. That is the last place a player has priority before anything
+-- but a pass is asked, a hidden card or a random result is shown or the game
+-- ends; the step `now` is in, come round again; or once each player has passed
+-- as often as the host lets a pass repeat. With the stack never empty and no
+-- later step reached, it is the one place offered
+-- (docs/decisions/what-a-proposer-learns-from-where-a-shortcut-ends.md).
+passing :: Deciding -> PlayerId.PlayerId -> Moment -> [(Pass, Bool)]
 passing deciding pid now =
-  let stackOf = TurnRegisters.stack . GameState.turn . game
+  let turnOf = TurnRegisters.turnNumber . GameState.turn . game
+      home at = stepOf (game at) == stepOf (game now) && turnOf at > turnOf now
       step at = do
-        Monad.guard (not (Foldable.null (stackOf at)))
-        (decision, turning, next) <- turned deciding pid id [Response.ChoseAction Action.Pass] at
-        Monad.guard (goesOn next && Maybe.isJust (TurnRegisters.priority (GameState.turn (game next))))
-        let left = kept next
-        seq left (pure ((decision, turning, left), next))
+        Monad.guard (not (home at))
+        holder <- TurnRegisters.priority (GameState.turn (game at))
+        (next, other) <- answering deciding id [Response.ChoseAction Action.Pass] at
+        Monad.guard (predictable (game at) (game next) && goesOn next && Maybe.isJust (TurnRegisters.priority (GameState.turn (game next))))
+        let decision = decidedAt (game at) holder Action.Pass [ShortcutAnswer.MkShortcutAnswer holder PromptKind.ChooseAction (Response.ChoseAction Action.Pass)]
+            here = kept at
+            there = kept next
+            turning = MkTurning {began = here, instead = if holder == pid then Nothing else other, chose = Set.empty}
+        seq decision (seq here (seq there (pure ((decision, turning, there), next))))
       longest = Natural.toIntSaturating (mostRepeats (game now) * Natural.length (Game.stillPlaying (game now)))
-   in do
-        walked <- NonEmpty.nonEmpty (take longest (List.unfoldr step now))
-        let (_, _, final) = NonEmpty.last walked
+      walked = take longest (List.unfoldr step now)
+      -- A window left has a fresh trail, and any other pass is noted on it.
+      left at = Seq.null (LoopTrail.played (trail at))
+      within = takeWhile (\(_, _, at) -> not (left at)) walked
+      emptied = List.findIndex (\(_, _, at) -> Foldable.null (stackOf at)) within
+      later = ListUtils.nubOrdOn snd (Maybe.mapMaybe (\(i, (_, _, at)) -> if left at then Just (i, stepOf (game at)) else Nothing) (zip [0 ..] walked))
+      ending (i, reached, short) = do
+        taken <- NonEmpty.nonEmpty (take (i + 1) walked)
+        let (_, _, final) = NonEmpty.last taken
         pure
           ( MkPass
-              { decisions = fmap (\(decision, _, _) -> decision) walked,
+              { decisions = fmap (\(decision, _, _) -> decision) taken,
                 placed = nextObject (game now),
-                laps = NonEmpty.singleton MkLap {turnings = fmap (\(_, turning, _) -> turning) walked, end = final}
+                upTo = reached,
+                laps = NonEmpty.singleton MkLap {turnings = fmap (\(_, turning, _) -> turning) taken, end = final}
               },
-            Foldable.null (stackOf final)
+            short
           )
+      ends = case (stackOf now, emptied) of
+        (_ : _, Just i) -> [(i, Nothing, False)]
+        (_ : _, Nothing) | Foldable.null later -> [(Foldable.length walked - 1, Nothing, True)]
+        _ -> []
+      farthest = do
+        (i, _, at) <- fmap (\(_, turning, at) -> (Foldable.length walked - 1, turning, at)) (Maybe.maybeToList (snd <$> List.unsnoc walked))
+        Monad.guard (not (Foldable.null later) && not (left at))
+        pure (i, Just (stepOf (game at)), True)
+   in Maybe.mapMaybe ending (ends <> fmap (\(i, reached) -> (i, Just reached, False)) later <> farthest)
 
 -- Proposing -------------------------------------------------------------------
 
@@ -571,7 +625,7 @@ propose :: PlayerId.PlayerId -> NonEmpty.NonEmpty Pass -> Moment -> Game.Type.Ga
 propose pid offered now =
   let gs = game now
       asking limits = do
-        answer <- Game.choose (Prompt.ProposeShortcut (Decide.deciderFor pid gs) pid (fmap (\(pass, most) -> ShortcutPass.MkShortcutPass (stepsOf gs pass) most (most < mostRepeats gs)) limits))
+        answer <- Game.choose (Prompt.ProposeShortcut (Decide.deciderFor pid gs) pid (fmap (\(pass, most) -> shortcutPass gs pass most (most < mostRepeats gs)) limits))
         case answer of
           Just (ShortcutRepeat.MkShortcutRepeat which times)
             | Just (pass, most) <- lookup which (zip [0 ..] (NonEmpty.toList limits)),
@@ -587,21 +641,31 @@ propose pid offered now =
           _ -> adopt now
    in asking (fmap (\pass -> (pass, mostRepeats gs)) offered)
 
--- | CR 733.2a: ask `pid` whether to propose that every player passes from `now`
--- (`passing`), telling them where that leads and, with no reason given, whether
--- it stops short of an empty stack
+-- | CR 733.2a: ask `pid` to which of these places to propose that every
+-- player passes from `now` (`passing`), telling them where that leads and, with
+-- no reason given, whether it can go no further
 -- (docs/decisions/what-a-proposer-learns-from-where-a-shortcut-ends.md); then
 -- have each other player review it. Taken back, or where it goes nowhere, `pid`
 -- is asked for an action again.
 proposePassing :: Deciding -> PlayerId.PlayerId -> Moment -> Game.Type.Game (PriorityWindow.PriorityWindow, Handed)
-proposePassing deciding pid now = case passing deciding pid now of
+proposePassing deciding pid now = case NonEmpty.nonEmpty (passing deciding pid now) of
   Nothing -> adopt now {trail = (trail now) {LoopTrail.impassable = True}}
-  Just (pass, empties) -> do
+  Just offered -> do
     let gs = game now
-    answer <- Game.choose (Prompt.ProposeShortcut (Decide.deciderFor pid gs) pid (NonEmpty.singleton (ShortcutPass.MkShortcutPass (stepsOf gs pass) 1 (not empties))))
-    if answer == Just (ShortcutRepeat.MkShortcutRepeat 0 1)
-      then reviewed pid pass (NonEmpty.toList (laps pass)) now
-      else adopt now
+    answer <- Game.choose (Prompt.ProposeShortcut (Decide.deciderFor pid gs) pid (fmap (\(pass, short) -> shortcutPass gs pass 1 short) offered))
+    case answer of
+      Just (ShortcutRepeat.MkShortcutRepeat which 1) | Just (pass, _) <- lookup which (zip [0 ..] (NonEmpty.toList offered)) -> reviewed pid pass (NonEmpty.toList (laps pass)) now
+      _ -> adopt now
+
+-- | A pass as its proposer is offered it, up to this many times.
+shortcutPass :: GameState.GameState -> Pass -> Natural.Type.Natural -> Bool -> ShortcutPass.ShortcutPass
+shortcutPass gs pass most short =
+  ShortcutPass.MkShortcutPass
+    { ShortcutPass.steps = stepsOf gs pass,
+      ShortcutPass.upTo = upTo pass,
+      ShortcutPass.most = most,
+      ShortcutPass.exhausted = short
+    }
 
 -- | A pass as a player is shown it: each object as it is now, or as the pass
 -- named it where it has left the game since; one the pass before made, as the
@@ -620,6 +684,7 @@ stepsOf gs pass =
         ShortcutStep.MkShortcutStep
           { ShortcutStep.player = PlayedDecision.holder decision,
             ShortcutStep.action = Identity.runIdentity (ObjectIds.action (Identity.Identity . current) (PlayedDecision.action decision)),
+            ShortcutStep.during = PlayedDecision.during decision,
             ShortcutStep.top = fmap topped (PlayedDecision.top decision),
             ShortcutStep.choices = fmap (\given -> given {ShortcutAnswer.response = Identity.runIdentity (ObjectIds.response (Identity.Identity . current) (ShortcutAnswer.response given))}) (choicesOf decision)
           }
@@ -653,6 +718,7 @@ reviewed pid pass agreed now =
               ShortcutProposal.MkShortcutProposal
                 { ShortcutProposal.proposer = pid,
                   ShortcutProposal.steps = stepsOf gs pass,
+                  ShortcutProposal.upTo = upTo pass,
                   ShortcutProposal.times = Natural.length agreed,
                   ShortcutProposal.stopped = stopped
                 }

@@ -1272,7 +1272,7 @@ options = filter $ \action -> case action of
   Action.PayLifeForMana {} -> False
   -- CR 733.2a: a shortcut only does what the bot can choose itself.
   Action.RepeatPass -> False
-  Action.PassUntilEmpty -> False
+  Action.PassAhead -> False
   _ -> True
 
 -- | The first candidate a fewest group of `pid`'s mana sources paying

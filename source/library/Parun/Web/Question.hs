@@ -26,6 +26,7 @@ import qualified Parun.Codec.Keyword as Codec.Keyword
 import qualified Parun.Codec.ManaCost as Codec.ManaCost
 import qualified Parun.Codec.ManaType as Codec.ManaType
 import qualified Parun.Codec.ManaUnit as Codec.ManaUnit
+import qualified Parun.Codec.Phase as Codec.Phase
 import qualified Parun.Codec.Reply as Codec.Reply
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Integer as Integer
@@ -1571,7 +1572,7 @@ form naming request texts picked focused typed =
           | Just shown <- Request.view request,
             Just passes <- repeatables naming shown request,
             Just (which, pass, times) <- proposed passes picked ->
-              revealed (Text.pack (if bare pass then "Propose that everyone passes?" else "Repeat what you just did?"))
+              revealed (if bare pass then Text.pack "Propose that everyone passes" <> reaching pass <> Text.pack "?" else Text.pack "Repeat what you just did?")
                 : (Monad.guard (Foldable.length passes > 1) *> [Element.el "div" ["actions"] [] (fmap (\(i, one) -> pressable [] [] (pressedIf (i == which)) (MkToggle 0 i) (Mana.rich (called one))) (zip [0 ..] passes))])
                   <> [stepList (taking pass)]
                   <> (Monad.guard (exhausted pass) *> [nudge (onlySo pass)])
@@ -2207,7 +2208,7 @@ headingOf naming shown request =
 proposalLabel :: R.Reply -> Maybe Text.Text
 proposalLabel option = case fmap Text.unpack (actionOf option) of
   Just "RepeatPass" -> Just (Text.pack "Repeat\x2026")
-  Just "PassUntilEmpty" -> Just (Text.pack "Everyone passes\x2026")
+  Just "PassAhead" -> Just (Text.pack "Everyone passes\x2026")
   _ -> Nothing
 
 -- | Whether a shortcut's steps are every player passing.
@@ -2222,21 +2223,50 @@ stackAt shown taken = case taken >>= Protocol.field "top" of
     let named key = fmap (\object -> Maybe.fromMaybe (Offer.objectName shown object) (Protocol.field "name" top >>= Offer.textOf)) (Protocol.field key top)
      in Text.pack "with " <> Maybe.fromMaybe (maybe (Text.pack "an ability") (<> Text.pack "'s ability") (named "source")) (named "spell") <> Text.pack " on the stack"
 
+-- | A step the offer names (Parun.Scenario.PromptOffer.during), and whose:
+-- "your end step".
+stepNamed :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Maybe Text.Text
+stepNamed naming shown at = do
+  pid <- Protocol.field "player" at >>= Offer.playerOf
+  phase <- Protocol.field "phase" at >>= Offer.decoded Codec.Phase.codec
+  pure (Wording.possessive naming (PlayerView.viewer shown) pid <> Text.pack " " <> Wording.phase phase)
+
+-- | " to your end step", where a shortcut's offer has it end in a later step.
+-- One that ends where passing can go no further says so.
+passingTo :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
+passingTo naming shown offer =
+  let farthest = Protocol.field "exhausted" offer == Just (R.Boolean True)
+   in foldMap (Text.pack (if farthest then " as far as possible, to " else " to ") <>) (Protocol.field "upTo" offer >>= stepNamed naming shown)
+
+-- | The place a step of everyone passing is at: what is on the stack, or in
+-- passing to a later step, the step it is in and what is on the stack, if
+-- anything.
+passedAt :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Maybe R.Reply -> Text.Text
+passedAt naming shown offer taken = case taken >>= Protocol.field "during" >>= stepNamed naming shown of
+  Just at | Maybe.isJust (Protocol.field "upTo" offer) -> Text.pack "in " <> at <> foldMap (const (Text.pack " " <> stackAt shown taken)) (taken >>= Protocol.field "top")
+  _ -> stackAt shown taken
+
 -- | The steps of a pass a shortcut repeats (CR 733.2a), each in words with
--- what is chosen before the next; where all are passes, with what is on the
--- stack, which is all that tells them apart.
+-- what is chosen before the next; where all are passes, with where each is
+-- (`passedAt`), which is all that tells them apart, those at one place in
+-- passing to a later step together.
 shortcutSteps :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> [Text.Text]
 shortcutSteps naming shown offer =
   let seated pid phrase =
         let seat = Wording.subject naming (PlayerView.viewer shown) pid
          in (if seat == Text.pack "You" then (,) (Text.pack "you") phrase else (,) seat (Wording.thirdPerson phrase))
+      acting taken = fmap (\pid -> seated pid (stepPhrase (Just naming) shown taken)) (Protocol.field "player" taken >>= Offer.playerOf)
       worded taken =
         let actor = Protocol.field "player" taken >>= Offer.playerOf
-            acts = foldMap (\pid -> let (seat, phrase) = seated pid (stepPhrase (Just naming) shown taken) in Offer.capitalised seat <> Text.pack " " <> phrase) actor <> (if allPass steps then Text.pack " " <> stackAt shown (Just taken) else Text.empty)
+            acts = foldMap (\(seat, does) -> Offer.capitalised seat <> Text.pack " " <> does) (acting taken) <> (if allPass steps then Text.pack " " <> place taken else Text.empty)
             next (pid, phrase) = let (seat, does) = seated pid phrase in Text.pack ", then " <> (if Just pid == actor then Text.empty else seat <> Text.pack " ") <> does
          in acts <> foldMap next (stepChoices (Just naming) shown taken)
       steps = Foldable.fold (Protocol.field "steps" offer >>= Protocol.arrayOf)
-   in fmap worded steps
+      place = passedAt naming shown offer . Just
+      together taken = foldMap (Offer.capitalised . place) (take 1 taken) <> Text.pack ", " <> Text.intercalate (Text.pack ", then ") (fmap (foldMap (\(seat, does) -> seat <> Text.pack " " <> does) . acting) taken)
+   in case Protocol.field "upTo" offer of
+        Just _ | allPass steps -> fmap together (List.groupBy (\one other -> place one == place other) steps)
+        _ -> fmap worded steps
 
 -- | What a step of a pass does, as a verb phrase.
 stepPhrase :: Maybe Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
@@ -2269,8 +2299,11 @@ timesOver n = if n == 1 then Text.pack "once" else Wording.count n "time"
 
 -- | A pass of a loop its player may repeat (CR 733.2a).
 data Repeatable = MkRepeatable
-  { -- | What tells it from the others: its first step, and how many it has.
+  { -- | What tells it from the others: its first step, and how many it has; of
+    -- every player passing, where it ends.
     called :: Text.Text,
+    -- | " to your end step", where it ends in a later step (`passingTo`).
+    reaching :: Text.Text,
     -- | Each step in words.
     taking :: [Text.Text],
     -- | The most times it may be repeated.
@@ -2291,7 +2324,12 @@ repeatables naming shown request = do
     bound <- Protocol.field "most" pass >>= Protocol.naturalOf
     pure
       MkRepeatable
-        { called = Offer.capitalised (stepPhrase (Just naming) shown first) <> Text.pack " (" <> Wording.count (Natural.length rest + 1) "step" <> Text.pack ")",
+        { called = case passingTo naming shown pass of
+            reached
+              | not (Text.null reached) -> Offer.capitalised (Text.strip reached)
+              | allPass (first : rest) -> Text.pack "Until the stack is empty"
+              | otherwise -> Offer.capitalised (stepPhrase (Just naming) shown first) <> Text.pack " (" <> Wording.count (Natural.length rest + 1) "step" <> Text.pack ")",
+          reaching = passingTo naming shown pass,
           taking = shortcutSteps naming shown pass,
           limit = bound,
           exhausted = Protocol.field "exhausted" pass == Just (R.Boolean True),
@@ -2302,7 +2340,7 @@ repeatables naming shown request = do
 -- stops short.
 onlySo :: Repeatable -> Text.Text
 onlySo pass
-  | bare pass = Text.pack "This stops before the stack is empty."
+  | bare pass = Text.pack (if Text.null (reaching pass) then "This stops before the stack is empty." else "This is as far as one proposal can go.")
   | otherwise = Text.pack "This can only be repeated " <> timesOver (limit pass) <> Text.pack "."
 
 -- | The pass of a proposal picked, by its place, and how many times: picks
@@ -2335,7 +2373,7 @@ reviewing naming shown request = do
   steps <- Protocol.field "steps" offer >>= Protocol.arrayOf
   entries <- Protocol.field "entries" offer >>= Protocol.arrayOf
   let placeOf entry = (,) <$> (Protocol.field "repeat" entry >>= Protocol.naturalOf) <*> (Protocol.field "step" entry >>= Protocol.naturalOf)
-      onStack n = stackAt shown (Maybe.listToMaybe (List.genericDrop n steps))
+      onStack n = passedAt naming shown offer (Maybe.listToMaybe (List.genericDrop n steps))
       -- Two chances with the same on the stack, told apart by their steps.
       worded places (i, n) =
         let label = onStack n
@@ -2348,7 +2386,7 @@ reviewing naming shown request = do
   placed <- traverse (\(i, entry) -> fmap (\(lap, n) -> (lap, [(i, n)])) (placeOf entry)) (filter ((/= R.Null) . snd) (zip [0 ..] entries))
   pure
     MkReview
-      { proposal = proposer <> (if allPass steps then Text.pack " wants everyone to pass." else Text.pack " wants to repeat this " <> timesOver times <> Text.pack ".") <> Foldable.fold (Protocol.field "stopped" offer >>= already),
+      { proposal = proposer <> (if allPass steps then Text.pack " wants everyone to pass" <> passingTo naming shown offer <> Text.pack "." else Text.pack " wants to repeat this " <> timesOver times <> Text.pack ".") <> Foldable.fold (Protocol.field "stopped" offer >>= already),
         along = shortcutSteps naming shown offer,
         repeats = times,
         onlyPasses = allPass steps,
