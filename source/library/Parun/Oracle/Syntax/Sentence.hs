@@ -188,7 +188,7 @@ against first second =
 -- where the cards looked at are is as before it.
 undone :: Grammar a -> Grammar b -> Grammar (a, b)
 undone first second =
-  let before_ s after = after {Scope.pile = Scope.pile s, Scope.antecedent = if Foldable.null (Scope.antecedent s) then Scope.antecedent after else Scope.antecedent s, Scope.called = if Foldable.null (Scope.antecedent s) then Scope.called after else Scope.called s, Scope.plural = if Foldable.null (Scope.antecedent s) then Scope.plural after else Scope.plural s}
+  let before_ s after = after {Scope.pile = Scope.pile s, Scope.exiled = Scope.exiled s, Scope.adrift = Scope.adrift s, Scope.antecedent = if Foldable.null (Scope.antecedent s) then Scope.antecedent after else Scope.antecedent s, Scope.called = if Foldable.null (Scope.antecedent s) then Scope.called after else Scope.called s, Scope.plural = if Foldable.null (Scope.antecedent s) then Scope.plural after else Scope.plural s}
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens first,
           Grammar.parse = \s t -> do

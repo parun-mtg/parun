@@ -171,29 +171,6 @@
                   {
                     "effects": [
                       {
-                        "type": "BindAmount",
-                        "value": {
-                          "quantity": {
-                            "type": "Quotient",
-                            "value": {
-                              "divisor": {
-                                "type": "Literal",
-                                "value": 2
-                              },
-                              "quantity": {
-                                "type": "LifeTotal",
-                                "value": {
-                                  "type": "Relative",
-                                  "value": "You"
-                                }
-                              },
-                              "rounding": "Up"
-                            }
-                          },
-                          "slot": "half"
-                        }
-                      },
-                      {
                         "type": "Create",
                         "value": {
                           "card": {
@@ -263,8 +240,21 @@
                           "parts": [
                             {
                               "quantity": {
-                                "type": "InSlot",
-                                "value": "half"
+                                "type": "Quotient",
+                                "value": {
+                                  "divisor": {
+                                    "type": "Literal",
+                                    "value": 2
+                                  },
+                                  "quantity": {
+                                    "type": "LifeTotal",
+                                    "value": {
+                                      "type": "Relative",
+                                      "value": "You"
+                                    }
+                                  },
+                                  "rounding": "Up"
+                                }
                               },
                               "ref": {
                                 "type": "Players",

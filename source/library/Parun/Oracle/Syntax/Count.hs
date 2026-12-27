@@ -12,9 +12,10 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Oracle.Cost as Oracle.Cost
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Chance as Chance
-import qualified Parun.Oracle.Syntax.Cost as Cost
+import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
@@ -44,6 +45,7 @@ import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.MovedBetween as MovedBetween
+import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
 import qualified Parun.Types.PlayerRecord as PlayerRecord
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -231,6 +233,7 @@ counting number =
           blocking number,
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) Chance.wins,
           counters (plural " counter on " " counters on "),
+          playerCounters (plural " counter" " counters"),
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) manaFrom,
           kicked (plural "time " "times "),
           -- CR 903.8.
@@ -345,7 +348,28 @@ counters noun =
         Quantity.ObjectCounters kind -> Just (kind, Target.selfSlot)
         Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.ObjectCounters kind)) -> Just (kind, slot)
         _ -> Nothing
-   in Grammar.embed make match (Grammar.both (Grammar.after Cost.counterKind noun) (Grammar.choice [itself, Reference.granting]))
+      -- Of whatever kind.
+      every = Grammar.exactly (drop 1 noun) ()
+      makeAny ((), slot) = if slot == Target.selfSlot then Quantity.ObjectCountersOfAnyKind else Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot Quantity.ObjectCountersOfAnyKind)
+      matchAny q = case q of
+        Quantity.ObjectCountersOfAnyKind -> Just ((), Target.selfSlot)
+        Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot Quantity.ObjectCountersOfAnyKind) -> Just ((), slot)
+        _ -> Nothing
+   in Grammar.choice
+        [ Grammar.embed make match (Grammar.both (Grammar.after CounterWord.counterKind noun) (Grammar.choice [itself, Reference.granting])),
+          Grammar.embed makeAny matchAny (Grammar.both every (Reference.preferring itself (Reference.pronoun "it")))
+        ]
+
+-- | "Experience counters you have", "poison counter your opponents have" (CR
+-- 122.1).
+playerCounters :: String -> Grammar Quantity.Quantity
+playerCounters noun =
+  let tally who kind = Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally who (Just kind))
+      together kind = Quantity.Count (Count.MkCount {Count.scope = Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent), Count.filter = Filter.And [], Count.aggregation = Aggregation.Total (tally PlayerRef.Candidate kind)})
+      each kind =
+        let word_ = Text.unpack (Oracle.Cost.playerCounterWord kind) <> noun
+         in [Grammar.exactly (word_ <> " you have") (tally Reference.you kind), Grammar.exactly (word_ <> " your opponents have") (together kind)]
+   in Grammar.choice (Foldable.concatMap each [minBound .. maxBound])
 
 -- | "Nonland card revealed this way" (CR 701.20a).
 shown :: Oracle.Filter.Number -> Grammar Count
@@ -529,6 +553,7 @@ unsourced :: Quantity.Quantity -> Quantity.Quantity
 unsourced q = case q of
   Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner@(Quantity.Measure _)) | slot == Target.selfSlot -> inner
   Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner@(Quantity.ObjectCounters _)) | slot == Target.selfSlot -> inner
+  Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner@Quantity.ObjectCountersOfAnyKind) | slot == Target.selfSlot -> inner
   Quantity.Arithmetic a -> Quantity.Arithmetic (fmap unsourced a)
   Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner@(Quantity.TimesHappened _)) | slot == Target.selfSlot -> inner
   _ -> q
@@ -539,6 +564,7 @@ besideEntrant :: Quantity.Quantity -> Quantity.Quantity
 besideEntrant q = case q of
   Quantity.Measure _ -> ofSource q
   Quantity.ObjectCounters _ -> ofSource q
+  Quantity.ObjectCountersOfAnyKind -> ofSource q
   Quantity.Arithmetic a -> Quantity.Arithmetic (fmap besideEntrant a)
   _ -> q
 
@@ -547,6 +573,7 @@ fromBesideEntrant :: Quantity.Quantity -> Maybe Quantity.Quantity
 fromBesideEntrant q = case q of
   Quantity.Measure _ -> Nothing
   Quantity.ObjectCounters _ -> Nothing
+  Quantity.ObjectCountersOfAnyKind -> Nothing
   Quantity.Count c | Aggregation.Total inner <- Count.aggregation c, q == ofSource inner -> Just inner
   Quantity.Arithmetic a -> fmap Quantity.Arithmetic (traverse fromBesideEntrant a)
   _ -> Just q
@@ -563,6 +590,7 @@ floored = nonNegative . owned
 owned :: Quantity.Quantity -> Quantity.Quantity
 owned q = case q of
   Quantity.ObjectCounters _ -> Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Target.selfSlot q)
+  Quantity.ObjectCountersOfAnyKind -> Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Target.selfSlot q)
   Quantity.Arithmetic a -> Quantity.Arithmetic (fmap owned a)
   _ -> sourced q
 

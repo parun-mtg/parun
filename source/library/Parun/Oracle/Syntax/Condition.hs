@@ -16,6 +16,7 @@ import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
+import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
@@ -146,7 +147,7 @@ laden held kindOf =
   Grammar.embed
     (\(((comparison, k), kind), _) -> compares (held kind) comparison k)
     (\c -> case c of Condition.Compares (Compares.MkCompares q comparison (Quantity.Literal k)) -> fmap (\kind -> (((comparison, k), kind), Target.selfSlot)) (kindOf q); _ -> Nothing)
-    (Grammar.before "there are " (Grammar.both (Grammar.after (Grammar.both (Grammar.after quantifier " ") Cost.counterKind) " counters on ") Reference.source))
+    (Grammar.before "there are " (Grammar.both (Grammar.after (Grammar.both (Grammar.after CounterWord.quantifier " ") CounterWord.counterKind) " counters on ") Reference.source))
 
 -- | "Its power is 4 or greater" as the source's own number.
 bare :: Grammar Condition.Condition
@@ -231,7 +232,7 @@ stated ofSource sourceStatus =
       many kind =
         let phrase = Noun.phrase kind Oracle.Filter.Plural
             whole = Noun.filtered (Grammar.choice [Grammar.before "other " (Reference.other phrase), phrase])
-         in Grammar.both (Grammar.after quantifier " ") whole
+         in Grammar.both (Grammar.after CounterWord.quantifier " ") whole
       yours = Grammar.choice [one Noun.Permanent, many Noun.Permanent]
       status =
         Grammar.embed
@@ -304,7 +305,7 @@ stated ofSource sourceStatus =
           -- CR 723.3a.
           Grammar.partial (const (Just unprepared)) (\c -> Monad.guard (c == unprepared) *> Just Target.selfSlot) (Grammar.after Reference.source " isn't prepared"),
           reaching total (Grammar.before "creatures you control have total power " (Grammar.after Grammar.digits " or greater")),
-          coven (Grammar.before "you control " (Grammar.after quantifier " creatures with different powers")),
+          coven (Grammar.before "you control " (Grammar.after CounterWord.quantifier " creatures with different powers")),
           -- CR 102.4.
           holding permanents (controlling PlayerRelation.YourTeam (Grammar.before "your team controls " (one Noun.Permanent))),
           -- "It" is the source after this.
@@ -317,15 +318,15 @@ stated ofSource sourceStatus =
           Grammar.exactly "your life total is less than or equal to half your starting life total" halfLife,
           holding permanents (controlling PlayerRelation.You (Grammar.before "you control " yours)),
           holding permanents (controlling PlayerRelation.Opponent (Grammar.before "an opponent controls " (one Noun.Permanent))),
-          holding (const hand) (cardsInHand (Grammar.before "you have " (Grammar.after quantifier " cards in hand"))),
+          holding (const hand) (cardsInHand (Grammar.before "you have " (Grammar.after CounterWord.quantifier " cards in hand"))),
           holding graveyard (Grammar.before "there are " (Grammar.after (many Noun.Card) " in your graveyard")),
           holding graveyard (Grammar.before "there is " (Grammar.after (one Noun.Card) " in your graveyard")),
           holding permanents (Grammar.before "there are " (Grammar.after (many Noun.Permanent) " on the battlefield")),
           holding permanents (Grammar.after (many Noun.Permanent) " are on the battlefield"),
           holding permanents (Grammar.before "there is " (Grammar.after (one Noun.Permanent) " on the battlefield")),
           holding casts (controlling PlayerRelation.You (Grammar.before "you've cast " (Grammar.after cast " this turn"))),
-          drawn (Grammar.before "you've drawn " (Grammar.after quantifier " cards this turn")),
-          delirium (Grammar.before "there are " (Grammar.after quantifier " card types among cards in your graveyard")),
+          drawn (Grammar.before "you've drawn " (Grammar.after CounterWord.quantifier " cards this turn")),
+          delirium (Grammar.before "there are " (Grammar.after CounterWord.quantifier " card types among cards in your graveyard")),
           -- CR 700.4, CR 608.2i.
           holding Count.dying (Grammar.after (Grammar.partial (\f -> Just ((Comparison.AtLeast, 1), f)) (\(n, f) -> Monad.guard (n == (Comparison.AtLeast, 1) && not (Foldable.any Noun.isHeld (Noun.conjuncts f))) *> Just f) (Cost.articled Noun.Permanent)) " died this turn"),
           holding sacrificed (controlling PlayerRelation.You (Grammar.before "you've sacrificed " (Grammar.after (one Noun.Permanent) " this turn"))),
@@ -394,7 +395,7 @@ anySome kind =
    in Grammar.choice
         [ one (Cost.articled kind),
           Syntax.Scope.rarely (one (Grammar.before "at least one " (Noun.filtered (Noun.phrase kind Oracle.Filter.Singular)))),
-          Grammar.both (Grammar.after quantifier " ") (Noun.filtered (Grammar.choice [Grammar.before "other " (Reference.other phrase), phrase]))
+          Grammar.both (Grammar.after CounterWord.quantifier " ") (Noun.filtered (Grammar.choice [Grammar.before "other " (Reference.other phrase), phrase]))
         ]
 
 -- | What happened this turn (CR 608.2i), or in the game.
@@ -477,6 +478,7 @@ happened =
           reached (mostOf PlayerRelation.Opponent (changed LifeDirection.Lost PlayerRef.Candidate WhichTurn.ThisTurn)) (Grammar.before "an opponent lost " (Grammar.closed Grammar.digits " or more life this turn")),
           reached gained (Grammar.before "you gained " (Grammar.closed Grammar.digits " or more life this turn")),
           Grammar.exactly "you lost life this turn" (least 1 lost),
+          Grammar.exactly "you've lost life this turn" (least 1 lost),
           Grammar.exactly "you lost life last turn" (least 1 (changed LifeDirection.Lost Reference.you WhichTurn.LastTurn)),
           Grammar.exactly "you gained or lost life this turn" (Condition.Any [least 1 gained, least 1 lost]),
           Grammar.exactly "an opponent lost life this turn" (least 1 (mostOf PlayerRelation.Opponent (changed LifeDirection.Lost PlayerRef.Candidate WhichTurn.ThisTurn))),
@@ -568,7 +570,7 @@ standing ofSource sourceStatus =
           Grammar.exactly "you have a full party" (least 4 (Quantity.PartySize Reference.you)),
           Grammar.exactly "you control a commander" (least 1 (Quantity.Count (permanents (Filter.And [Filter.IsCommander, yours])))),
           tallying permanents [yours] (singly (Grammar.before "you control exactly one " (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Singular)))),
-          tallying permanents [theirs] (Grammar.before "your opponents control " (Grammar.both (Grammar.closed quantifier " ") (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)))),
+          tallying permanents [theirs] (Grammar.before "your opponents control " (Grammar.both (Grammar.closed CounterWord.quantifier " ") (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)))),
           Grammar.embed
             (anOpponent . Filter.Controls (ControlMargin.MoreThanYou 1))
             (ofOpponent Monad.>=> \f -> case f of Filter.Controls _ g -> Just g; _ -> Nothing)
@@ -587,7 +589,7 @@ standing ofSource sourceStatus =
           total "power" Measure.Power,
           total "toughness" Measure.Toughness,
           Grammar.exactly "you have more cards in hand than each opponent" fuller,
-          compared manaValues (Grammar.before "there are " (Grammar.closed quantifier " mana values among cards in your graveyard")),
+          compared manaValues (Grammar.before "there are " (Grammar.closed CounterWord.quantifier " mana values among cards in your graveyard")),
           attached "equipped" Subtype.Equipment,
           attached "enchanted" Subtype.Aura,
           Grammar.partial (const (Just (sourced hosted))) (\c -> Monad.guard (c == sourced hosted) *> Just ()) (being "attached to a creature"),
@@ -610,7 +612,7 @@ standing ofSource sourceStatus =
           Grammar.exactly (Reference.self <> " entered this turn") entered,
           Grammar.partial (const (Just entered)) (\c -> Monad.guard (c == entered) *> Just ()) (itself "it entered this turn"),
           Grammar.exactly "it's neither day nor night" (compares facing Comparison.AtMost 0),
-          bearing
+          bearing False
         ]
 
 -- | "You cast it from your hand", which what enters reads otherwise (CR 400.7d).
@@ -668,8 +670,13 @@ ofNamed =
         _ -> False
       those = Reference.lastKnown $ Grammar.choice [Reference.pronoun "it", Reference.thatCalled (const (fmap Text.pack ["permanent", "creature", "artifact", "land", "enchantment"]))]
       described verb subject = Grammar.both (another (Grammar.after subject verb)) quality
+      -- "It has three or more +1/+1 counters on it".
+      counted c = case c of
+        Condition.Compares (Compares.MkCompares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot q)) _ _) -> slot /= Target.selfSlot && (case q of Quantity.ObjectCounters _ -> True; Quantity.ObjectCountersOfAnyKind -> True; _ -> False)
+        _ -> False
    in Grammar.choice
-        [ Grammar.embed (uncurry now) present (Grammar.admitting (\s _ -> not (aSpell s)) standing_),
+        [ Grammar.admitting (const counted) (bearing True),
+          Grammar.embed (uncurry now) present (Grammar.admitting (\s _ -> not (aSpell s)) standing_),
           did,
           Grammar.embed (uncurry then_) past (Grammar.choice [described " was " (Reference.lastKnown (Reference.pronoun "it")), controlled (Grammar.before "you controlled " (another those))]),
           (Grammar.embed (uncurry then_) past standing_) {Grammar.parse = \s t -> Monad.guard (aSpell s || Syntax.Scope.lax s) *> Grammar.parse (Grammar.embed (uncurry then_) past standing_) s t}
@@ -678,8 +685,8 @@ ofNamed =
 -- | The counters on the source or the object named last (CR 122.1): "it has a
 -- +1/+1 counter on it", "there are no depletion counters on ~", "it had counters
 -- on it".
-bearing :: Grammar Condition.Condition
-bearing =
+bearing :: Bool -> Grammar Condition.Condition
+bearing existing =
   let on q slot = if slot == Target.selfSlot then q else Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot q)
       off q = case q of
         Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot n) -> (n, slot)
@@ -688,8 +695,8 @@ bearing =
       match c = case c of
         Condition.Compares (Compares.MkCompares q comparison (Quantity.Literal k)) -> let (n, slot) = off q in Just (slot, (n, (comparison, k)))
         _ -> Nothing
-      kinds = Grammar.embed Quantity.ObjectCounters (\q -> case q of Quantity.ObjectCounters k -> Just k; _ -> Nothing) Cost.counterKind
-      many = Grammar.partial (\(n, q) -> Just (q, n)) (\(q, n) -> Just (n, q)) (Grammar.both (Grammar.closed quantifier " ") (Grammar.closed kinds " counters"))
+      kinds = Grammar.embed Quantity.ObjectCounters (\q -> case q of Quantity.ObjectCounters k -> Just k; _ -> Nothing) CounterWord.counterKind
+      many = Grammar.partial (\(n, q) -> Just (q, n)) (\(q, n) -> Just (n, q)) (Grammar.both (Grammar.closed CounterWord.quantifier " ") (Grammar.choice [Grammar.closed kinds " counters", Grammar.exactly "counters" Quantity.ObjectCountersOfAnyKind]))
       single :: Grammar (Quantity.Quantity, (Comparison.Comparison, Integer))
       single =
         Grammar.partial
@@ -701,15 +708,15 @@ bearing =
       ones = Grammar.partial (\q -> Just (q, (Comparison.AtLeast, 1))) (\(q, n) -> Monad.guard (n == (Comparison.AtLeast, 1)) *> Just q) (Grammar.before "one or more " (Grammar.closed kinds " counters"))
       amounts = Grammar.choice [single, many, ones, anyKind]
       it = Reference.lastKnown (Reference.pronoun "it")
-      self = Grammar.exactly Reference.self Target.selfSlot
+      self = Reference.noting (\slot s -> s {Syntax.Scope.antecedent = slot : filter (/= slot) (Syntax.Scope.antecedent s), Syntax.Scope.plural = False}) (Grammar.exactly Reference.self Target.selfSlot)
       flipped = Grammar.partial (\(a, b) -> Just (b, a)) (\(b, a) -> Just (a, b))
-   in Grammar.embed make match $
-        Grammar.choice
-          [ Grammar.both (Grammar.closed self " has ") (Grammar.closed amounts " on it"),
-            Grammar.both (Grammar.closed it " has ") (Grammar.closed amounts " on it"),
-            Grammar.both (Grammar.closed it " had ") (Grammar.closed amounts " on it"),
-            flipped (Grammar.both (Grammar.before "there are " (Grammar.closed many " on ")) self)
-          ]
+   in Grammar.embed make match . Grammar.choice $
+        [ Grammar.both (Grammar.closed self " has ") (Grammar.closed amounts " on it"),
+          Grammar.both (Grammar.closed it " has ") (Grammar.closed amounts " on it"),
+          Grammar.both (Grammar.closed it " had ") (Grammar.closed amounts " on it"),
+          Grammar.both (Grammar.closed (Grammar.choice [Reference.that, Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it")]) " has ") (Grammar.closed amounts " on it")
+        ]
+          <> (Monad.guard existing *> [flipped (Grammar.both (Grammar.before "there are " (Grammar.closed many " on ")) (Grammar.choice [self, it]))])
 
 -- | A condition of how the source, or the spell it was, was cast and paid for (CR
 -- 607.2i, CR 400.7d), which nothing changes once it is cast.
@@ -843,22 +850,11 @@ declaring =
           (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) -> without yours (Count.Type.filter n); _ -> Nothing)
           (Grammar.before "you control more " (Grammar.after many (" than " <> literal)))
    in Grammar.choice
-        [ theirs (Grammar.before "defending player controls " (Grammar.choice [one, Grammar.both (Grammar.after quantifier " ") many])),
+        [ theirs (Grammar.before "defending player controls " (Grammar.choice [one, Grammar.both (Grammar.after CounterWord.quantifier " ") many])),
           outnumbering PlayerRole.Defending "defending player",
           outnumbering PlayerRole.Active "attacking player",
           -- What a rule on blocking it asks, when it attacks already (CR 506.5).
           Grammar.exactly "it's attacking alone" (compares (count (Filter.IsAttacking Nothing)) Comparison.AtMost 1)
-        ]
-
--- | "Seven or more", "two or fewer", "no".
-quantifier :: Grammar.Grammar s (Comparison.Comparison, Integer)
-quantifier =
-  let bounded comparison words_ = Grammar.partial (\n -> Just (comparison, n)) (\(c, n) -> Monad.guard (c == comparison) *> Just n) (Grammar.after Number.several words_)
-   in Grammar.choice
-        [ bounded Comparison.AtLeast " or more",
-          Grammar.partial (\n -> Just (Comparison.AtMost, n)) (\(c, n) -> Monad.guard (c == Comparison.AtMost) *> Just n) (Grammar.spelled (fmap (\n -> (Prose.cardinal n <> Text.pack " or fewer", n)) [1 .. 20])),
-          Grammar.exactly "no" (Comparison.Exactly, 0),
-          Grammar.partial (\n -> Just (Comparison.AtLeast, n)) (\(c, n) -> Monad.guard (c == Comparison.AtLeast) *> Just n) (Grammar.before "at least " Number.several)
         ]
 
 -- | What "unless" says of a rule applying while the condition fails: that
@@ -902,6 +898,7 @@ neverNegative q = case q of
   Quantity.WasAttacking _ -> True
   Quantity.WasToken -> True
   Quantity.ObjectCounters _ -> True
+  Quantity.ObjectCountersOfAnyKind -> True
   Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot _ n) -> neverNegative n
   _ -> False
 

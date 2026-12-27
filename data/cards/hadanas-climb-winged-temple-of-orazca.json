@@ -71,31 +71,15 @@
                       "value": {
                         "comparison": "AtLeast",
                         "measured": {
-                          "type": "Count",
+                          "type": "AgainstSlot",
                           "value": {
-                            "aggregation": {
-                              "type": "Total",
+                            "quantity": {
+                              "type": "ObjectCounters",
                               "value": {
-                                "type": "ObjectCounters",
-                                "value": {
-                                  "type": "PlusOnePlusOne"
-                                }
+                                "type": "PlusOnePlusOne"
                               }
                             },
-                            "filter": {
-                              "type": "IsBound",
-                              "value": "target"
-                            },
-                            "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "AnyPlayer"
-                                },
-                                "zone": "Battlefield"
-                              }
-                            }
+                            "slot": "target"
                           }
                         },
                         "threshold": {
