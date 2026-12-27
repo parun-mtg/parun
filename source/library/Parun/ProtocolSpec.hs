@@ -40,6 +40,7 @@ import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Leave as Event
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Offered as Offered
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Resolve.Effect as Resolve
@@ -50,7 +51,6 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Registry as Registry
-import qualified Parun.Scenario as Scenario
 import qualified Parun.Scenario.Offer as Offer
 import qualified Parun.Scenario.Prompt as Scenario.Prompt
 import qualified Parun.Scenario.PromptOffer as PromptOffer
@@ -377,13 +377,18 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "CR 305.6 the basic land types" (options basic) (Right [Subtype.Forest, Subtype.Island, Subtype.Mountain, Subtype.Plains, Subtype.Swamp])
     Spec.assertEqWith s "CR 205.3m every creature type" (fmap Set.fromList (options creature)) (Right Engine.Subtype.everyCreatureType)
     Spec.assertEqWith s "CR 205.3j every planeswalker type" (fmap Set.fromList (options walker)) (Right (Set.fromList (filter Engine.Subtype.isPlaneswalkerType [minBound ..])))
-    Spec.assertBool s (either (const False) (Foldable.all (Scenario.withinOffer creature)) (options creature)) "every creature type within the offer"
-    Spec.assertBool s (not (Foldable.any (Scenario.withinOffer creature) [Subtype.Clamfolk, Subtype.Die])) "CR 205.3m no un-set creature type within the offer"
-    Spec.assertBool s (not (Foldable.any (Scenario.withinOffer (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.CreatureType) (NewWord.Another Set.empty))) [(TextWord.SubtypeWord Subtype.Elf, TextWord.SubtypeWord Subtype.Clamfolk), (TextWord.SubtypeWord Subtype.Die, TextWord.SubtypeWord Subtype.Elf)])) "CR 612.2 nor a word a creature-type swap may name"
-    Spec.assertEqWith s "CR 612.2 a swap to the one word a card names, any creature type replaced" (fmap (Scenario.withinOffer (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.CreatureType) (NewWord.Exactly (TextWord.SubtypeWord Subtype.Vampire)))) [(TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Vampire), (TextWord.SubtypeWord Subtype.Vampire, TextWord.SubtypeWord Subtype.Vampire), (TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Elf), (TextWord.SubtypeWord Subtype.Island, TextWord.SubtypeWord Subtype.Vampire)]) [True, True, False, False]
+    Spec.assertBool s (either (const False) (Foldable.all (Offered.withinOffer creature)) (options creature)) "every creature type within the offer"
+    Spec.assertBool s (not (Foldable.any (Offered.withinOffer creature) [Subtype.Clamfolk, Subtype.Die])) "CR 205.3m no un-set creature type within the offer"
+    Spec.assertBool s (not (Foldable.any (Offered.withinOffer (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.CreatureType) (NewWord.Another Set.empty))) [(TextWord.SubtypeWord Subtype.Elf, TextWord.SubtypeWord Subtype.Clamfolk), (TextWord.SubtypeWord Subtype.Die, TextWord.SubtypeWord Subtype.Elf)])) "CR 612.2 nor a word a creature-type swap may name"
+    Spec.assertEqWith s "CR 612.2 a swap to the one word a card names, any creature type replaced" (fmap (Offered.withinOffer (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.CreatureType) (NewWord.Exactly (TextWord.SubtypeWord Subtype.Vampire)))) [(TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Vampire), (TextWord.SubtypeWord Subtype.Vampire, TextWord.SubtypeWord Subtype.Vampire), (TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Elf), (TextWord.SubtypeWord Subtype.Island, TextWord.SubtypeWord Subtype.Vampire)]) [True, True, False, False]
     Spec.assertEqWith s "CR 614.12a only the creature types a card lists" (options listed) (Right [Subtype.Kithkin, Subtype.Treefolk])
-    Spec.assertBool s (not (Scenario.withinOffer listed Subtype.Goblin)) "a creature type off the list is outside the offer"
+    Spec.assertBool s (not (Offered.withinOffer listed Subtype.Goblin)) "a creature type off the list is outside the offer"
     Spec.assertEqWith s "CR 612.2 a swap's families and forbidden words, beside its source and slot" (fmap (\key -> field key swap) ["source", "slot", "families", "forbidden"]) [Just (PromptOffer.object Protocol.namer o7), Just (R.Text (Text.pack "target")), Just (R.Array [R.Text (Text.pack "BasicLandType"), R.Text (Text.pack "Color")]), Just (Reply.encode (Reply.list Reply.textWord) Protocol.namer [TextWord.ColorWord Color.Black])]
+
+  Spec.it s "CR 117.1 only an action on the menu is within a priority prompt's offer" $ do
+    let (o7, o9) = (ObjectId.MkObjectId 7, ObjectId.MkObjectId 9)
+        menu = Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass, Action.ActivateManaAbility o7]
+    Spec.assertEqWith s "each action on it, and no other" (fmap (Offered.withinOffer menu) [Action.Pass, Action.ActivateManaAbility o7, Action.ActivateManaAbility o9, Action.Suspend o7]) [True, True, False, False]
 
   Spec.it s "CR 608.2h a departed option is named beside the options by last known information, where it left a public zone" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -426,7 +431,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "attack targets" (listed "options" (Prompt.ChooseAttackTarget alice S.alice o7 (AttackTarget.OfPlayer S.bob :| [AttackTarget.OfPlaneswalker o9]))) (Right (Just (PromptOffer.object Protocol.namer o7), [AttackTarget.OfPlayer S.bob, AttackTarget.OfPlaneswalker o9]))
     Spec.assertEqWith s "no source" (listed "players" (Prompt.ChooseActivePlayer alice S.alice (S.bob :| [S.alice]))) (Right (Nothing, [S.bob, S.alice]))
     Spec.assertEqWith s "turn markers" (listed "options" (Prompt.ChooseTurnMarker alice S.alice (2 :| [1]))) (Right (Nothing, [2, 1]))
-    Spec.assertBool s (Foldable.all (Scenario.withinOffer hand) [o9, o11]) "every option within the offer"
+    Spec.assertBool s (Foldable.all (Offered.withinOffer hand) [o9, o11]) "every option within the offer"
     -- CR 101.4b: what earlier choosers took.
     let graveyard = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseCardInGraveyard alice S.alice o7 (o9 :| []) (Seq.singleton (S.bob, o11)))
     Spec.assertEqWith s "earlier" (field "earlier" graveyard) (Just (R.Array [R.Array [R.Text (Text.pack "1"), PromptOffer.object Protocol.namer o11]]))
@@ -455,7 +460,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "component cards by name, beside their zone" (fmap (\key -> field key (offerOf cards)) ["zone", "order"]) [Just (R.Text (Text.pack "Graveyard")), Just (R.Array (replicate 2 (R.Text (Text.pack "Hill Giant"))))]
     Spec.assertEqWith s "cost components, beside their source" (field "source" (offerOf cost), fmap (traverse (either (const Nothing) Just . Codec.decode (Codec.CostComponent.codec Codec.Keyword.codec) . Codec.Reply.toValue)) (field "order" (offerOf cost) >>= arrayOf)) (Just (PromptOffer.object Protocol.namer o7), Just (Just components))
     Spec.assertEqWith s "recipients, beside their source" (field "source" (offerOf each), field "order" (offerOf each)) (Just (PromptOffer.object Protocol.namer o7), Just (Reply.encode (Reply.list Reply.recipient) Protocol.namer [Recipient.ToCreature o9, Recipient.ToPlayer S.bob]))
-    Spec.assertBool s (Foldable.all (Scenario.withinOffer arrivals) [[0, 1], [1, 0]] && not (Scenario.withinOffer arrivals [0, 0])) "each permutation within the offer, and only those"
+    Spec.assertBool s (Foldable.all (Offered.withinOffer arrivals) [[0, 1], [1, 0]] && not (Offered.withinOffer arrivals [0, 0])) "each permutation within the offer, and only those"
 
   Spec.it s "a prompt answered by one of a fixed set offers each value as the answer that picks it, beside what it decides about" $ do
     let o7 = ObjectId.MkObjectId 7
@@ -478,7 +483,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "CR 901.3a the planar die by its face" (spelled "result" (Prompt.Rethrow alice S.alice ((Nothing, chaos) :| []) 0 Nothing)) (Just (R.Text (Text.pack "Chaos")))
     Spec.assertEqWith s "CR 901.3a and in an offer over several dice" (spelled "results" (Prompt.RerollDice alice S.alice (chaos :| []) Nothing)) faces
     Spec.assertEqWith s "CR 901.3a and in an adjustment's" (spelled "results" (Prompt.AdjustDieRoll alice S.alice (Left PlanarDieFace.Chaos :| []) 1 Nothing)) faces
-    Spec.assertBool s (Foldable.all (Scenario.withinOffer dredge) [OptionalDecision.Exercises, OptionalDecision.Declines]) "every option within the offer"
+    Spec.assertBool s (Foldable.all (Offered.withinOffer dredge) [OptionalDecision.Exercises, OptionalDecision.Declines]) "every option within the offer"
 
   Spec.it s "a prompt answered by a set offers each candidate as an element of the answer, within its bounds" $ do
     let o7 = ObjectId.MkObjectId 7
@@ -516,7 +521,7 @@ spec s registry = Spec.describe s "Protocol" $ do
           let offer = PromptOffer.offerOf Protocol.namer gs prompt
           options <- maybe (Left (Text.pack "no options")) Right (field "options" offer >>= arrayOf)
           answers <- traverse (Protocol.decodeAnswer prompt) options
-          if Foldable.all (Scenario.withinOffer prompt) answers then Right (answers, field "entries" offer) else Left (Text.pack "an option outside the offer")
+          if Foldable.all (Offered.withinOffer prompt) answers then Right (answers, field "entries" offer) else Left (Text.pack "an option outside the offer")
         entries = Just . R.Array
         came who face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = who, DieResult.sides = 12, DieResult.result = face, DieResult.reading = RollReading.NaturalResult}
         carried who face = R.Object [(Text.pack "thrower", Reply.encode Reply.player Protocol.namer who), (Text.pack "events", R.Array [Reply.encode (Reply.viaCodec Codec.GameEvent.codec) Protocol.namer (came who face)])]
@@ -583,7 +588,7 @@ spec s registry = Spec.describe s "Protocol" $ do
           )
       )
     Spec.assertEqWith s "beside the results, unclamped, and the amount" (fmap (\key -> field key (PromptOffer.offerOf Protocol.namer gs adjust)) ["results", "amount", "cost"]) [Just (R.Array [R.Number 4, R.Number (-1)]), Just (R.Number 2), Nothing]
-    Spec.assertBool s (Foldable.all (Scenario.withinOffer (Prompt.ChooseAssistAmount alice S.alice o7 3)) [0, 3] && not (Scenario.withinOffer (Prompt.ChooseAssistAmount alice S.alice o7 3) 4)) "the bounds are the offer's"
+    Spec.assertBool s (Foldable.all (Offered.withinOffer (Prompt.ChooseAssistAmount alice S.alice o7 3)) [0, 3] && not (Offered.withinOffer (Prompt.ChooseAssistAmount alice S.alice o7 3) 4)) "the bounds are the offer's"
 
   Spec.it s "CR 700.2a a modal spell's legal modes are each named by its Oracle text" $ do
     charm <- S.printingOf s registry "Ebony Charm"

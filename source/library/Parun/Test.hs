@@ -151,6 +151,7 @@ import qualified Parun.ModalSpec
 import qualified Parun.MoveCounterSpec
 import qualified Parun.MulliganSpec
 import qualified Parun.MutateSpec
+import qualified Parun.ObjectIdsSpec
 import qualified Parun.ObjectRestrictionSpec
 import qualified Parun.OracleReadingSpec
 import qualified Parun.OracleSpec
@@ -485,6 +486,7 @@ spec s dataRoot reference corpus = do
   Parun.ReversalSpec.spec s registry
   Parun.RingSpec.spec s registry
   Parun.RoomSpec.spec s registry
+  Parun.ObjectIdsSpec.spec s
   Parun.ObjectRestrictionSpec.spec s registry
   Parun.SagaSpec.spec s registry
   Parun.ProtocolSpec.spec s registry

@@ -26,6 +26,7 @@ import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Offered as Offered
 import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Projection.View as Projection.View
 import qualified Parun.Extra.Integer as Integer
@@ -33,7 +34,6 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Play.Wording as Wording
-import qualified Parun.Scenario as Scenario
 import qualified Parun.Scenario.Prompt as Scenario.Prompt
 import qualified Parun.Scenario.PromptOffer as PromptOffer
 import qualified Parun.Scenario.Reply as Reply
@@ -91,7 +91,7 @@ over judge send fallback = Answerer.MkAnswerer $ \asked -> case requestFor asked
 -- ProtocolSpec's Novijen Sages case is the proof.
 onOffer :: R.Reply -> Prompt.Prompt r -> r -> Either Text.Text r
 onOffer offer prompt answer
-  | not (Scenario.withinOffer prompt answer) = Left (Text.pack "not an answer the prompt offers")
+  | not (Offered.withinOffer prompt answer) = Left (Text.pack "not an answer the prompt offers")
   | Just caps <- field "amounts" offer,
     not (maybe False (amountsFit offer) (amountsIn caps (encodeAnswer prompt answer))) =
       Left (Text.pack "amounts outside the bounds the prompt states")

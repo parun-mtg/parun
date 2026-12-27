@@ -35,6 +35,7 @@ import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Engine.Game
 import qualified Parun.Engine.Mana as Engine.Mana
 import qualified Parun.Engine.Modal as Engine.Modal
+import qualified Parun.Engine.ObjectIds as ObjectIds
 import qualified Parun.Engine.PlayerEffect as Engine.PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
@@ -908,40 +909,16 @@ edgeOf viewer gs mover move =
         _ -> ([Nothing], oid)
    in case move of
         Acted action ->
-          let (named, shown) = objectsIn hide action
+          let (named, shown) = ObjectIds.action hide action
            in MkEdge mover (Acted shown) named
         Aimed action line ->
-          let (named, shown) = objectsIn hide action
+          let (named, shown) = ObjectIds.action hide action
            in MkEdge mover (Aimed shown line) named
         _ -> MkEdge mover move []
 
 -- | Where an 'Edge' names an object its searcher cannot see.
 unseenSlot :: ObjectId.ObjectId
 unseenSlot = ObjectId.MkObjectId 0
-
--- | Each object an action names, in order, through `f`.
-objectsIn :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> Action.Action -> f Action.Action
-objectsIn f action = case action of
-  Action.Pass -> pure action
-  Action.Play oid face -> (\x -> Action.Play x face) <$> f oid
-  Action.Cast oid face facing -> (\o -> Action.Cast o face facing) <$> f oid
-  Action.Activate oid ability -> (\x -> Action.Activate x ability) <$> f oid
-  Action.ActivateManaAbility oid -> Action.ActivateManaAbility <$> f oid
-  Action.TurnFaceUp oid procedure -> (\x -> Action.TurnFaceUp x procedure) <$> f oid
-  Action.TurnConspiracyFaceUp oid -> Action.TurnConspiracyFaceUp <$> f oid
-  Action.Unlock oid door -> (\x -> Action.Unlock x door) <$> f oid
-  Action.DiscardFromHand oid -> Action.DiscardFromHand <$> f oid
-  Action.Ignore oid ability -> (\x -> Action.Ignore x ability) <$> f oid
-  Action.Plot oid cost -> (\x -> Action.Plot x cost) <$> f oid
-  Action.Foretell oid -> Action.Foretell <$> f oid
-  Action.Suspend oid -> Action.Suspend <$> f oid
-  Action.PutCompanionIntoHand -> pure action
-  Action.EndEffect paid ended -> Action.EndEffect <$> f paid <*> f ended
-  Action.MakeLaterPayment oid stamp -> (\x -> Action.MakeLaterPayment x stamp) <$> f oid
-  Action.PerformAsASorcery oid -> Action.PerformAsASorcery <$> f oid
-  Action.PayLifeForMana {} -> pure action
-  Action.RollPlanarDie -> pure action
-  Action.RerollShownDie die modifier -> Action.RerollShownDie <$> f die <*> f modifier
 
 -- | The tree's root and the lowest and highest rewards backed up through it,
 -- whose spread scales its exploration ('select').
@@ -1179,7 +1156,7 @@ plausibility prior memory viewer plays gs world =
       let hiddenNow = Set.fromList (unseen memory viewer gs pid)
           hiddenThen = unseen memory viewer past pid
           shared = filter (\x -> Set.member x hiddenNow) hiddenThen
-          named = filter (\x -> Foldable.elem x hiddenThen) (fst (objectsIn (\oid -> ([oid], oid)) action))
+          named = filter (\x -> Foldable.elem x hiddenThen) (fst (ObjectIds.action (\oid -> ([oid], oid)) action))
           heldThen = Map.findWithDefault mempty pid (GameState.hand past)
       if not (Foldable.any (\x -> Foldable.elem x heldThen) shared)
         then pure 1

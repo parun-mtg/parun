@@ -35,6 +35,7 @@ import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Game as Engine.Game
 import qualified Parun.Engine.Modal as Engine.Modal
+import qualified Parun.Engine.ObjectIds as ObjectIds
 import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
@@ -894,7 +895,7 @@ fewerBears s registry seed taken kept =
         Spec.assertEqWith s "every weight, no play watched" (fmap fst unweighed) (1 <$ candidates)
         Monad.when kept $ do
           Spec.assertBool s (Foldable.all ((> 0) . fst) weighed) ("every world weighed above 0: " <> show (fmap (fromRational . fst) weighed :: [Double]))
-          let unoffered = fmap (\(pid, past, action) -> (pid, past, Identity.runIdentity (Search.objectsIn (const (pure Search.unseenSlot)) action))) plays
+          let unoffered = fmap (\(pid, past, action) -> (pid, past, Identity.runIdentity (ObjectIds.action (const (pure Search.unseenSlot)) action))) plays
           never <- traverse (\(world, n) -> played (Search.plausibility Search.known Search.blank viewer unoffered gs world) n) (zip candidates [1 ..])
           Spec.assertEqWith s "every weight, each play's action naming an object its menu does not offer" never (0 <$ candidates)
         Spec.assertBool s (mean weighed < mean unweighed) ("the Grizzly Bears held, weighed by the play (" <> show (fromRational (mean weighed) :: Double) <> ") fewer than not (" <> show (fromRational (mean unweighed) :: Double) <> ")")
