@@ -56,23 +56,27 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
   let registry = Registry.registryOver (Registry.rootIn dataRoot) corpus :: Registry.Registry IO
 
   Foldable.for_ Spec.parts $ \(part, within) -> Spec.describe s part $ do
-    let -- Two cases read these, so each card is rendered once.
-        (rendered, others) = List.partition (Maybe.isJust . snd) (fmap (\card -> (card, Reading.rendering card)) (filter (within . slug) (Maybe.mapMaybe Registry.referenceCard corpus)))
+    let -- Two cases read these, so each card is rendered once: its slug and, if it
+        -- renders, how its faces disagree with their text. Evaluated together, so
+        -- that a case asking only whether it renders does not keep its wordings.
+        judged = fmap judge (filter (within . slug) (Maybe.mapMaybe Registry.referenceCard corpus))
+        judge card = case Reading.rendering card of
+          Nothing -> (slug card, Nothing)
+          Just worded -> let found = disagreements card worded in seq (Foldable.length found) (slug card, Just found)
+        disagreements card worded = do
+          (face, (name, each)) <- zip (NonEmpty.toList (Card.faces card)) (NonEmpty.toList worded)
+          let text = Face.oracleText face
+          Monad.guard (maybe True (\t -> not (Oracle.wordedAs name t each)) text)
+          pure (slug card, fmap (Normalise.normalise name) text, fmap (Normalise.normalise name) (Oracle.renderFace (Reading.asRead (Oracle.readings face) face)))
         slug = Text.unpack . Slug.unwrap . Registry.filedAs
 
     -- The invariant the renderer exists for: each face of a card it renders
     -- says what the face's Oracle text says, in one of the wordings Oracle uses
     -- for it.
     Spec.it s "each card that renders says what its Oracle text says" $ do
-      let disagreements =
-            do
-              (card, Just worded) <- rendered
-              (face, (name, each)) <- zip (NonEmpty.toList (Card.faces card)) (NonEmpty.toList worded)
-              let text = Face.oracleText face
-              Monad.guard (maybe True (\t -> not (Oracle.wordedAs name t each)) text)
-              pure (slug card, fmap (Normalise.normalise name) text, fmap (Normalise.normalise name) (Oracle.renderFace (Reading.asRead (Oracle.readings face) face)))
+      let rendered = Maybe.mapMaybe snd judged
       Spec.assertBool s (not (Foldable.null rendered)) "no card renders"
-      Spec.assertEq s disagreements []
+      Spec.assertEq s (Foldable.concat rendered) []
 
     -- The check above passes over a card that does not render, so each card
     -- that does not has an empty marker, data/oracle-unrendered/SLUG.txt, one
@@ -86,8 +90,8 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
       let root = Registry.rootIn dataRoot
       markers <- Directory.listDirectory (root <> "/../oracle-unrendered")
       let listed = Set.fromList (filter within (fmap ((\name -> Text.unpack (Maybe.fromMaybe name (Text.stripSuffix (Text.pack ".txt") name))) . Text.pack) markers))
-      let unrendered = Set.fromList (fmap (slug . fst) others)
-          pool = Set.union unrendered (Set.fromList (fmap (slug . fst) rendered))
+      let unrendered = Set.fromList (fmap fst (filter (Maybe.isNothing . snd) judged))
+          pool = Set.fromList (fmap fst judged)
       Spec.assertEqWith s "listed, but is no pool card (run `parun oracle`)" (Set.toList (Set.difference listed pool)) []
       Spec.assertEqWith s "does not render, but unlisted (run `parun oracle`)" (Set.toList (Set.difference unrendered listed)) []
 

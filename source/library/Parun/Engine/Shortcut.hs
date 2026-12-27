@@ -184,7 +184,10 @@ logOf = TurnRegisters.events . GameState.turn
 topOf :: GameState.GameState -> Maybe StackTop.StackTop
 topOf gs = do
   oid <- Maybe.listToMaybe (TurnRegisters.stack (GameState.turn gs))
-  pure (if Game.isAbility oid gs then StackTop.Ability (Game.abilitySourceOf oid gs) else StackTop.Spell oid)
+  -- Forced, as a thunk of it would hold the state.
+  if Game.isAbility oid gs
+    then let source = Game.abilitySourceOf oid gs in seq source (Just (StackTop.Ability source))
+    else Just (StackTop.Spell oid)
 
 nextObject :: GameState.GameState -> ObjectId.ObjectId
 nextObject = Bookkeeping.nextObjectId . GameState.bookkeeping
@@ -331,14 +334,16 @@ data Moment = MkMoment
 data Turning = MkTurning
   { -- | Where the game stood as it began.
     began :: Moment,
-    -- | What its player did with priority, where they could have done anything
-    -- else.
+    -- | What its player did with priority, where that isn't the proposer and
+    -- they could have done anything else.
     instead :: Maybe Action.Action,
     -- | Who answered a question besides that one.
     chose :: Set.Set PlayerId.PlayerId
   }
 
 -- | One repeat of a pass: each of its decisions, and where it leaves the game.
+-- Its moments are kept without what they are handed, a projection of the whole
+-- board apiece; the next repeat is played from what `lap` answers beside it.
 data Lap = MkLap
   { turnings :: NonEmpty.NonEmpty Turning,
     end :: Moment
@@ -380,7 +385,7 @@ passes deciding pid actions now =
         let earlier = Seq.take start played
             repeating from = do
               Monad.guard (Foldable.elem (Identity.runIdentity (ObjectIds.action (Identity.Identity . renamed from first (game now)) (PlayedDecision.action first))) actions)
-              repeated <- NonEmpty.nonEmpty (List.unfoldr (fmap (\l -> (l, end l)) . lap deciding pid from pass) now)
+              repeated <- NonEmpty.nonEmpty (List.unfoldr (lap deciding pid from pass) now)
               pure MkPass {decisions = pass, placed = from, laps = repeated}
         take 1 (Maybe.mapMaybe repeating (PlayedDecision.nextObject first : Maybe.maybeToList (passBefore (nextObject (game now)) earlier pass)))
 
@@ -429,17 +434,18 @@ became events oid =
         _ -> current
    in Foldable.foldl' follow oid events
 
--- | `pid`'s pass played once more from `now`; Nothing where it doesn't go as it
--- did: a decision falls to someone else, hands out another number of objects,
--- doesn't take the answers (`answering`), closes the window or can't itself be
--- repeated; or it leaves anyone but `pid` with priority, or the game over.
-lap :: Deciding -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty PlayedDecision.PlayedDecision -> Moment -> Maybe Lap
+-- | `pid`'s pass played once more from `now`, with the moment to play the next
+-- from; Nothing where it doesn't go as it did: a decision falls to someone
+-- else, hands out another number of objects, doesn't take the answers
+-- (`answering`), closes the window or can't itself be repeated; or it leaves
+-- anyone but `pid` with priority, or the game over.
+lap :: Deciding -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty PlayedDecision.PlayedDecision -> Moment -> Maybe (Lap, Moment)
 lap deciding pid from pass@(first NonEmpty.:| _) now =
   let rename = renamed from first (game now)
       step at decision = do
         Monad.guard (TurnRegisters.priority (GameState.turn (game at)) == Just (PlayedDecision.holder decision))
         Monad.guard (nextObject (game at) == rename (PlayedDecision.nextObject decision))
-        (_, here, next) <- turned deciding rename (PlayedDecision.answers decision) at
+        (_, here, next) <- turned deciding pid rename (PlayedDecision.answers decision) at
         pure (next, here)
       walk at remaining = case remaining of
         [] -> Just ([], at)
@@ -452,7 +458,8 @@ lap deciding pid from pass@(first NonEmpty.:| _) now =
         Monad.guard (TurnRegisters.priority (GameState.turn (game final)) == Just pid)
         Monad.guard (goesOn final)
         reached <- NonEmpty.nonEmpty walked
-        pure MkLap {turnings = reached, end = final}
+        let left = kept final
+        seq left (pure (MkLap {turnings = reached, end = left}, final))
 
 -- | Whether the game at a moment is neither over nor restarted.
 goesOn :: Moment -> Bool
@@ -460,13 +467,20 @@ goesOn at = Maybe.isNothing (GameState.result (game at)) && GameState.restartSig
 
 -- | The decision at a moment, given these answers, their objects `rename`d
 -- (`answering`): what it was, played again, and where it leaves the game.
--- Nothing where it can't itself be repeated (`record`).
-turned :: Deciding -> (ObjectId.ObjectId -> ObjectId.ObjectId) -> [Response.Response] -> Moment -> Maybe (PlayedDecision.PlayedDecision, Turning, Moment)
-turned deciding rename given at = do
+-- Nothing where it can't itself be repeated (`record`). What `pid`, who
+-- proposes it, did with priority is not kept, nobody asking it.
+turned :: Deciding -> PlayerId.PlayerId -> (ObjectId.ObjectId -> ObjectId.ObjectId) -> [Response.Response] -> Moment -> Maybe (PlayedDecision.PlayedDecision, Turning, Moment)
+turned deciding pid rename given at = do
   (next, other) <- answering deciding rename given at
   _ Seq.:|> again <- Just (LoopTrail.played (trail next))
   Monad.guard (Seq.length (LoopTrail.played (trail next)) == Seq.length (LoopTrail.played (trail at)) + 1)
-  pure (again, MkTurning {began = at, instead = other, chose = PlayedDecision.asked again}, next)
+  let here = kept at
+  seq here (pure (again, MkTurning {began = here, instead = if PlayedDecision.holder again == pid then Nothing else other, chose = PlayedDecision.asked again}, next))
+
+-- | A moment without what it is handed. Forced where it is used, or it would
+-- hold what it lets go.
+kept :: Moment -> Moment
+kept at = at {handed = Nothing}
 
 -- | The decision at a moment, given these answers, their objects
 -- `rename`d: where it leaves the game, and what its player did with priority,
@@ -516,14 +530,15 @@ passable pid now =
 -- hidden card or a random result is shown or the game ends, or once each
 -- player has passed as often as the host lets a pass repeat. Nothing where the
 -- first pass is one of those.
-passing :: Deciding -> Moment -> Maybe (Pass, Bool)
-passing deciding now =
+passing :: Deciding -> PlayerId.PlayerId -> Moment -> Maybe (Pass, Bool)
+passing deciding pid now =
   let stackOf = TurnRegisters.stack . GameState.turn . game
       step at = do
         Monad.guard (not (Foldable.null (stackOf at)))
-        (decision, turning, next) <- turned deciding id [Response.ChoseAction Action.Pass] at
+        (decision, turning, next) <- turned deciding pid id [Response.ChoseAction Action.Pass] at
         Monad.guard (goesOn next && Maybe.isJust (TurnRegisters.priority (GameState.turn (game next))))
-        pure ((decision, turning, next), next)
+        let left = kept next
+        seq left (pure ((decision, turning, left), next))
       longest = Natural.toIntSaturating (mostRepeats (game now) * Natural.length (Game.stillPlaying (game now)))
    in do
         walked <- NonEmpty.nonEmpty (take longest (List.unfoldr step now))
@@ -555,7 +570,9 @@ propose pid offered now =
               1 <= times,
               times <= most -> do
                 let agreed = NonEmpty.take (Natural.toIntSaturating times) (laps pass)
-                    able = Natural.length agreed
+                    -- Who could act where is asked of each repeat as it is
+                    -- counted, the menu that answers it holding a snapshot.
+                    able = Foldable.foldl' (\n repeated -> Foldable.foldr (seq . instead) (n + 1) (turnings repeated)) 0 agreed
                 if able < times
                   then asking (NonEmpty.zipWith (\i (other, limit) -> (other, if i == which then able else limit)) (NonEmpty.iterate (+ 1) 0) limits)
                   else reviewed pid pass agreed now
@@ -569,7 +586,7 @@ propose pid offered now =
 -- have each other player review it. Taken back, or where it goes nowhere, `pid`
 -- is asked for an action again.
 proposePassing :: Deciding -> PlayerId.PlayerId -> Moment -> Game.Type.Game (PriorityWindow.PriorityWindow, Handed)
-proposePassing deciding pid now = case passing deciding now of
+proposePassing deciding pid now = case passing deciding pid now of
   Nothing -> adopt now {trail = (trail now) {LoopTrail.impassable = True}}
   Just (pass, empties) -> do
     let gs = game now

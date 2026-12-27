@@ -1516,19 +1516,28 @@ fullTextFrom from pc =
 -- static ability can give it full text: CR 612.6 names the one card that does,
 -- Volrath's Shapeshifter, and it gives it to itself.
 fullTextOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PC.ProjectedCharacteristics
-fullTextOf oid gs =
-  if mayHaveFullText oid gs
+fullTextOf oid gs = fullTextGiven (View.carriedOrFaceOf oid gs) oid gs
+
+-- fullTextOf for a caller already holding the object's View.carriedOrFaceOf.
+fullTextGiven :: Either (Maybe (Face.Face Card.Type.Card)) PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Maybe PC.ProjectedCharacteristics
+fullTextGiven carried oid gs =
+  if givesFullText carried
     then let pc = project oid gs in if PC.hasFullText pc then Just pc else Nothing
     else Nothing
 
 -- Does this object's own rules text hold CR 612.6's effect, whether or not its
 -- condition holds?
 mayHaveFullText :: ObjectId.ObjectId -> GameState.GameState -> Bool
-mayHaveFullText oid gs =
-  let givesFullText m = case m of
+mayHaveFullText oid gs = givesFullText (View.carriedOrFaceOf oid gs)
+
+-- mayHaveFullText of a text box. Its written static abilities alone: no keyword
+-- mints this effect (Keyword.mintedStaticAbilitiesOf).
+givesFullText :: Either (Maybe (Face.Face Card.Type.Card)) PC.ProjectedCharacteristics -> Bool
+givesFullText carried =
+  let gives m = case m of
         Modification.HasFullText _ -> True
         _ -> False
-   in Foldable.any (Foldable.any givesFullText . StaticAbility.modifications) (View.staticAbilitiesOf oid gs)
+   in Foldable.any (Foldable.any gives . StaticAbility.modifications) (either (foldMap Face.staticAbilities) PC.staticAbilities carried)
 
 -- CR 613.11: the rule-affecting abilities the object's rules text gives it --
 -- the copiable values' (View.copiableRuleAbilitiesOf), or CR 612.6's card's.
@@ -1735,21 +1744,42 @@ affectsWith = affectsFramed id
 -- (Parun.Types.AffectedUnless's `amount`, read by the EnclosingAmount operand).
 affectsFramed :: (Filter.Context -> Filter.Context) -> [View.ControlGrant] -> Count.ViewOf -> ObjectId.ObjectId -> ObjectId.ObjectId -> Affected.Affected -> PC.ProjectedCharacteristics -> GameState.GameState -> Bool
 affectsFramed frame grants peers source oid a partial gs =
-  affectsCandidate
-    frame
-    grants
-    peers
-    source
-    oid
-    a
-    (View.viewOfCharacteristics peers oid partial (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs)
-    (Set.member oid (GameState.battlefield gs))
-    -- CR 801.10: a static ability's effect reaches only objects within its
-    -- controller's range of influence. Parun.RangeOfInfluenceSpec's "CR 801.10 a
-    -- static ability does not reach a permanent outside its controller's range"
-    -- proves it.
-    (View.inSourceRangeGiven grants source oid gs)
-    gs
+  -- Asked first: the filter would sweep the battlefield for each candidate's
+  -- attachments, the square of the board a projection.
+  (not (namesHost a) || Game.hostOf source gs == Just oid)
+    && affectsCandidate
+      frame
+      grants
+      peers
+      source
+      oid
+      a
+      (View.viewOfCharacteristics peers oid partial (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs)
+      (Set.member oid (GameState.battlefield gs))
+      -- CR 801.10: a static ability's effect reaches only objects within its
+      -- controller's range of influence. Parun.RangeOfInfluenceSpec's "CR 801.10 a
+      -- static ability does not reach a permanent outside its controller's range"
+      -- proves it.
+      (View.inSourceRangeGiven grants source oid gs)
+      gs
+
+-- Can only what its source is attached to be in this affected set (CR 303.4b,
+-- 301.5a): one of its filter's conjuncts is "enchanted" or "equipped", the
+-- source being among what is attached?
+namesHost :: Affected.Affected -> Bool
+namesHost a =
+  let hosts f = case f of
+        Filter.Type.HasAttached attacher -> Filter.confinedToSource attacher
+        Filter.Type.And fs -> Foldable.any hosts fs
+        _ -> False
+   in case a of
+        Affected.Matching f -> hosts f
+        Affected.MatchingAnywhere f -> hosts f
+        Affected.MatchingOffBattlefield f _ _ -> hosts f
+        Affected.TheseObjects _ -> False
+        Affected.Attached -> False
+        Affected.AttachedPlayerControls _ -> False
+        Affected.PlayedThisWay _ -> False
 
 -- affectsFramed with the candidate's reads supplied: its characteristics view
 -- (the controller inside it), whether it is on the battlefield, and whether it
@@ -3217,7 +3247,7 @@ storedTextCandidates gs =
 -- list, and forced only for a
 -- word-swapping ability that carries one.
 textChangeStatics :: GameState.GameState -> [Gathered]
-textChangeStatics gs = textChangeStaticsGiven (conditionHolds (gatherUngated gs) gs) gs
+textChangeStatics gs = textChangeStaticsGiven (conditionHolds (gatherUngated gs) gs) (View.abilitySources gs) gs
 
 -- textChangeStatics with the clause answered by `functioning`, for a caller
 -- inside the fold, which passes its own pass's gate: the seed pass's open one
@@ -3228,8 +3258,8 @@ textChangeStatics gs = textChangeStaticsGiven (conditionHolds (gatherUngated gs)
 -- cr-611-3a-a-conditional-text-change-rewrites-kird-ape-* proves the gate.
 --
 -- Not implemented: a granted static ability is not walked (gap #8083).
-textChangeStaticsGiven :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [Gathered]
-textChangeStaticsGiven functioning gs =
+textChangeStaticsGiven :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [ObjectId.ObjectId] -> GameState.GameState -> [Gathered]
+textChangeStaticsGiven functioning sources gs =
   let partsOf permId = case Game.lookupObject permId gs of
         Nothing -> []
         Just permObj ->
@@ -3256,7 +3286,7 @@ textChangeStaticsGiven functioning gs =
                         gClause = Nothing
                       }
                   )
-   in Foldable.concatMap partsOf (View.abilitySources gs)
+   in Foldable.concatMap partsOf sources
 
 -- The CR 612 word swap a modification makes, for CR 613.8a's exact test between
 -- two of them (projectDecidingFrom's changesText).
@@ -3897,8 +3927,11 @@ gatherGiven typesSettled stripped waited functioning gs =
          in fmap one (NonEmpty.toList (grantedDefiningParts (ContinuousEffect.modification eff)))
       stored = Foldable.concatMap fromStored (StoredEffects.continuousEffects (GameState.stored gs))
       -- Walked once here rather than once per permanent (textChangesGiven).
-      statics = textChangeStaticsGiven functioning gs
-      static = Foldable.concatMap (fmap snd . permanentParts statics stripped waited functioning gs) (View.abilitySources gs)
+      statics = textChangeStaticsGiven functioning bearers gs
+      static = Foldable.concatMap (fmap snd . permanentParts statics stripped waited functioning gs) bearers
+      -- Those with a static ability of their own or granted: on a board of
+      -- vanilla tokens, few.
+      bearers = filter (\oid -> not (Foldable.null (View.staticAbilitiesOf oid gs) && Foldable.null (View.grantedStaticAbilitiesOf oid gs))) (View.abilitySources gs)
       -- The parts of the static abilities of `face` that `keeps` admits, for an
       -- object off the battlefield. CR 604.2: one an effect took from the object
       -- (removedFrom) generates none, Anger's under Yixlid Jailer say. The
@@ -7514,7 +7547,10 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
 stampBase :: (PC.ProjectedCharacteristics, a) -> (PC.ProjectedCharacteristics, a)
 stampBase (pc, decided) =
   let gated = noValueAt Layer.ModifyPT pc
-   in (pc {PC.basePower = PC.power gated, PC.baseToughness = PC.toughness gated}, decided)
+      -- Forced, as a thunk of either holds the whole record it is read from.
+      power = PC.power gated
+      toughness = PC.toughness gated
+   in seq power (seq toughness (pc {PC.basePower = power, PC.baseToughness = toughness}, decided))
 
 -- CR 208.3: a noncreature permanent has no power or toughness, and only on the
 -- battlefield -- a Vehicle in a graveyard keeps its printed numbers. Applied to
@@ -7538,11 +7574,10 @@ noncreaturePT oid gs pc
 noValuePT :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 noValuePT pc
   | not (Set.member CardType.Creature (PC.cardTypes pc)) = pc
-  | otherwise =
-      pc
-        { PC.power = Just (Maybe.fromMaybe 0 (PC.power pc)),
-          PC.toughness = Just (Maybe.fromMaybe 0 (PC.toughness pc))
-        }
+  | otherwise = case (PC.power pc, PC.toughness pc) of
+      -- Nearly every creature: the record kept rather than copied.
+      (Just _, Just _) -> pc
+      (power, toughness) -> pc {PC.power = Just (Maybe.fromMaybe 0 power), PC.toughness = Just (Maybe.fromMaybe 0 toughness)}
 
 -- noValuePT at a projection bounded to the layers BELOW `bound` -- what a Count
 -- reads mid-fold, and what the fold's own accumulator holds as layer `bound`

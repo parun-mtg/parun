@@ -1068,7 +1068,10 @@ windowReached gs afterObjectTurn =
 traverseExpiries :: (Applicative f) => (ObjectId.ObjectId -> Expiry.Expiry -> f (Maybe Expiry.Expiry)) -> GameState.GameState -> f GameState.GameState
 traverseExpiries edit gs =
   let permission p = fmap (fmap (\e -> p {ExilePlayPermission.expiry = e})) (edit (ExilePlayPermission.source p) (ExilePlayPermission.expiry p))
-      object o = fmap (\kept -> o {Object.playPermissions = Maybe.catMaybes kept}) (traverse permission (Object.playPermissions o))
+      -- Nearly every object has none, and is kept rather than copied.
+      object o
+        | Foldable.null (Object.playPermissions o) = pure o
+        | otherwise = fmap (\kept -> o {Object.playPermissions = Maybe.catMaybes kept}) (traverse permission (Object.playPermissions o))
       spend trigger = case SpendTrigger.expiry trigger of
         Nothing -> pure (Just trigger)
         Just e -> fmap (fmap (\e' -> trigger {SpendTrigger.expiry = Just e'})) (edit (SpendTrigger.source trigger) e)
