@@ -21,6 +21,7 @@ extra-source-files:
   data/oracle-unrendered/*.txt
   data/printed-texts.json
   data/printings.json
+  data/puzzles/*.json
   data/scenario-manifest.json
   data/scenarios/**/*.json
   data/sticker-sheets/*.json
@@ -1191,6 +1192,8 @@ library
     Parun.Codec.GateXSpec
     Parun.Codec.Gift
     Parun.Codec.GiftSpec
+    Parun.Codec.Goal
+    Parun.Codec.GoalSpec
     Parun.Codec.GrantCopyCast
     Parun.Codec.GrantCopyCastSpec
     Parun.Codec.GrantedAbility
@@ -1905,6 +1908,8 @@ library
     Parun.Codec.PutIntoZoneTrigger
     Parun.Codec.PutIntoZoneTriggerSpec
     Parun.Codec.PutSticker
+    Parun.Codec.Puzzle
+    Parun.Codec.PuzzleSpec
     Parun.Codec.QualityChooser
     Parun.Codec.QualityChooserSpec
     Parun.Codec.Quantity
@@ -2981,6 +2986,7 @@ library
     Parun.ProjectionSpec
     Parun.ProtocolSpec
     Parun.PutCounterSpec
+    Parun.PuzzleSpec
     Parun.RadSpec
     Parun.RangeOfInfluenceSpec
     Parun.RecordSpec
@@ -3004,6 +3010,7 @@ library
     Parun.Scenario.Perturb
     Parun.Scenario.Prompt
     Parun.Scenario.PromptOffer
+    Parun.Scenario.Puzzle
     Parun.Scenario.Reply
     Parun.ScenarioSpec
     Parun.SearchMulliganSpec
@@ -3655,6 +3662,7 @@ library
     Parun.Types.GateX
     Parun.Types.Generator
     Parun.Types.Gift
+    Parun.Types.Goal
     Parun.Types.GrantCopyCast
     Parun.Types.GrantedAbility
     Parun.Types.GrantLookAtExiled
@@ -4090,6 +4098,7 @@ library
     Parun.Types.PutCountersPart
     Parun.Types.PutIntoZoneTrigger
     Parun.Types.PutSticker
+    Parun.Types.Puzzle
     Parun.Types.QualityChooser
     Parun.Types.Quantity
     Parun.Types.Question

@@ -173,7 +173,7 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
         let format = case Scenario.Type.start scenario of
               Start.FromDecks settings _ _ _ -> GameSettings.format settings
               Start.FromBoard _ -> Nothing
-         in pure (Right (format, \send next keep watchers breathe playing pooled -> fmap (\outcome -> (outcome, Text.empty)) (Command.branch send next keep watchers breathe playing pooled registry scenario at seed)))
+         in pure (Right (format, \send next keep watchers breathe playing pooled -> fmap (\outcome -> (outcome >>= \(result, gs) -> maybe (Left (Text.pack "the game has no result")) (\x -> Right (x, gs)) result, Text.empty)) (Command.branch send next keep watchers breathe playing pooled registry Nothing scenario at seed)))
     prior <- either (pure . Left) (\(format, _) -> Command.pooled table format cards) ready
     case (,) <$> ready <*> prior of
       Left problems -> pure (Left problems)

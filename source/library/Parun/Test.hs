@@ -183,6 +183,7 @@ import qualified Parun.PrintingSpec
 import qualified Parun.ProjectionSpec
 import qualified Parun.ProtocolSpec
 import qualified Parun.PutCounterSpec
+import qualified Parun.PuzzleSpec
 import qualified Parun.RadSpec
 import qualified Parun.RangeOfInfluenceSpec
 import qualified Parun.RecordSpec
@@ -498,6 +499,8 @@ spec s dataRoot reference corpus = do
   Parun.DecksSpec.spec s dataRoot registry
   Parun.LegalitySpec.spec s dataRoot registry reference
   Parun.ReplySpec.spec s registry
+  Parun.PuzzleSpec.corpusSpec dataRoot s registry
+  Parun.PuzzleSpec.spec s registry
   Parun.ScenarioSpec.corpusSpec dataRoot s registry
   Parun.ScenarioSpec.loadSpec dataRoot s
   Parun.ScenarioSpec.perturbSpec s registry

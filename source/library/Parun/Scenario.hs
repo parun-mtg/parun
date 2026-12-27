@@ -523,20 +523,22 @@ data Branching
 
 -- | The scenario run as `replay` runs it to the stop at `at`, then played on
 -- from that stop, every later question put to `onward`, until the game has a
--- result or a whole game's steps (replayBudget) have passed: the web client's
+-- result, `halting` holds between two whole steps played on, or a whole game's
+-- steps (replayBudget) have passed: the web client's
 -- branch (Parun.Browser.Replay.branch). The stop past the last entry is where
 -- `replay` ends: a board's run at the end of the step its timeline is spent
 -- in, a recording's at the first question past it. A name looked up is
 -- fetched and the question asked again, where `run` starts over, which takes
 -- the same answers to the same question.
-branch :: (Monad m) => Registry.Registry m -> Natural.Type.Natural -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Scenario.Scenario -> m (Either Failure.ScenarioFailure GameState.GameState)
-branch registry at onward scenario =
-  let -- A board's run hands over where `replay` ends it.
-      handOver gs = do
+branch :: (Monad m) => Registry.Registry m -> Natural.Type.Natural -> (GameState.GameState -> Bool) -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Scenario.Scenario -> m (Either Failure.ScenarioFailure GameState.GameState)
+branch registry at halting onward scenario =
+  let -- A board's run hands over where `replay` ends it, and may halt from the next step on.
+      stopping gs = do
         standing <- State.get
         case standing of
           MkScripted rehearsal | Right True <- settled (State.evalStateT (finished gs) rehearsal) -> False <$ State.put MkOnward
-          _ -> pure False
+          MkScripted _ -> pure False
+          MkOnward -> pure (halting gs)
    in do
         staging <- case Scenario.start scenario of
           Start.FromBoard board -> fmap (fmap (\placed' -> (placed', Nothing))) (stage registry board)
@@ -546,7 +548,7 @@ branch registry at onward scenario =
           Right (board, matchup) ->
             let first = (rehearsalOf (Scenario.timeline scenario) board) {reference = Just Map.empty, replaying = Maybe.isJust matchup, stopAt = Just at}
                 dealt = maybe (pure (Staged.state board)) (fmap snd . Engine.runGameAsked (answerBranch registry onward) (Staged.state board) . Setup.newGame (Resolve.performHandAction Engine.playSubgame)) matchup
-             in Except.runExceptT (State.evalStateT (dealt >>= Driver.drive [] (Answerer.MkAnswerer (answerBranch registry onward)) replayBudget handOver) (MkScripted first))
+             in Except.runExceptT (State.evalStateT (dealt >>= Driver.drive [] (Answerer.MkAnswerer (answerBranch registry onward)) replayBudget stopping) (MkScripted first))
 
 -- | A branch's question: answered from the timeline until the stop, then by
 -- `onward`.

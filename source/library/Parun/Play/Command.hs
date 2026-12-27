@@ -51,6 +51,7 @@ import qualified Parun.Play.Search as Search
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario.Runner
+import qualified Parun.Scenario.Puzzle as Puzzle
 import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.Card as Card
@@ -62,6 +63,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Format as Format
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Goal as Goal
 import qualified Parun.Types.GraveyardOrder as GraveyardOrder
 import qualified Parun.Types.Key as Key.Type
 import qualified Parun.Types.Label as Label
@@ -286,9 +288,10 @@ game report client send stored kept watchers breathe playing prior registry sett
 -- `seed`, every later question put to the seats as 'game' puts them: its
 -- result and final state, or why it stopped first: the scenario failing
 -- before the stop, the game running out of steps first, or a concession
--- that decides it (Conceded.MkConceded).
-branch :: Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> IO PlayOptions.PlayOptions -> Search.Prior -> Registry.Registry Identity.Identity -> Scenario.Scenario -> Natural.Type.Natural -> Key.Type.Key -> IO (Either Text.Text (Result.Result, GameState.GameState))
-branch send stored kept watchers breathe playing prior registry scenario at seed = do
+-- that decides it (Conceded.MkConceded). It stops too once `goal`, if any, is
+-- met or failed (Puzzle.judge), the result Nothing if the game had none.
+branch :: Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> IO PlayOptions.PlayOptions -> Search.Prior -> Registry.Registry Identity.Identity -> Maybe Goal.Goal -> Scenario.Scenario -> Natural.Type.Natural -> Key.Type.Key -> IO (Either Text.Text (Maybe Result.Result, GameState.GameState))
+branch send stored kept watchers breathe playing prior registry goal scenario at seed = do
   options <- playing
   let reference :: Registry.Registry IO
       reference = Registry.hoist (pure . Identity.runIdentity) registry
@@ -298,12 +301,15 @@ branch send stored kept watchers breathe playing prior registry scenario at seed
       observers = Search.remembering (IORef.modifyIORef' memories) : watchers
       onward = Answerer.MkAnswerer (Driver.ask observers (Game.consulting reference seats))
       stop = min (Natural.length (Scenario.timeline scenario)) at
+      decided gs = Maybe.isJust (goal >>= \x -> Puzzle.judge x Puzzle.solver gs)
       conceded (Conceded.MkConceded _) = pure (Left (Text.pack "conceded"))
-  outcome <- Exception.catch (Game.playing (Generator.fromKey seed) (Scenario.Runner.branch (Game.reference reference) stop onward scenario)) conceded
+  outcome <- Exception.catch (Game.playing (Generator.fromKey seed) (Scenario.Runner.branch (Game.reference reference) stop decided onward scenario)) conceded
   pure $ case outcome of
     Left reason -> Left reason
     Right (Left failure) -> Left (Text.pack "the scenario failed before the position: " <> Scenario.Runner.render failure)
-    Right (Right gs) -> maybe (Left (Text.pack "the game ran out of steps")) (\result -> Right (result, gs)) (GameState.result gs)
+    Right (Right gs)
+      | Maybe.isJust (GameState.result gs) || decided gs -> Right (GameState.result gs, gs)
+      | otherwise -> Left (Text.pack "the game ran out of steps")
 
 -- | Each prompt answered once, but for a seat leaving, which `catchLeaving`
 -- catches (Leaving.MkLeaving in IO): asked again the concession question asked of it

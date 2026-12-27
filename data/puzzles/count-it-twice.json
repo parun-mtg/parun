@@ -1,0 +1,46 @@
+{
+  "description": "Count It Twice",
+  "goal": { "WinBy": 1 },
+  "brief": "Your opponent has no cards in hand and no mana.",
+  "note": "Attack with all three creatures and hold both spells. Bob has two blockers, so at least one attacker goes unblocked, its power at least 1. Cast Brute Force on it once blockers are declared: it deals at least 4 in combat, and, unblocked, it lives to be sacrificed to Fling for at least 4 more. Blocking the Giant and the Piker holds Bob to exactly that; leaving either of them unblocked, blocking one creature with both, or not blocking costs Bob more. With no mana, no cards and no abilities, blocks are Bob's only decision. The other lines are one short at best: Brute Force before blocks goes on a creature Bob then blocks, and flinging a 6/6 Giant while only the Raiders connect makes 7, as it does if the Giant is pumped after it is blocked; staying home makes 6; Fling before combat damage gives up the attacker's own 4.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "turn": 1,
+    "seats": [
+      {
+        "name": "alice",
+        "life": 3,
+        "battlefield": [
+          { "card": "Hill Giant", "label": "giant", "ready": true },
+          { "card": "Goblin Piker", "label": "piker", "ready": true },
+          { "card": "Mons's Goblin Raiders", "label": "raiders", "ready": true },
+          { "card": "Mountain", "label": "m1", "ready": true },
+          { "card": "Mountain", "label": "m2", "ready": true },
+          { "card": "Mountain", "label": "m3", "ready": true }
+        ],
+        "hand": [
+          { "card": "Brute Force", "label": "force" },
+          { "card": "Fling", "label": "fling" }
+        ],
+        "library": [{ "card": "Mountain" }, { "card": "Mountain" }, { "card": "Mountain" }]
+      },
+      {
+        "name": "bob",
+        "life": 8,
+        "battlefield": [
+          { "card": "Grizzly Bears", "label": "bears", "ready": true },
+          { "card": "Trained Armodon", "label": "armodon", "ready": true }
+        ],
+        "library": [{ "card": "Forest" }, { "card": "Forest" }, { "card": "Forest" }]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$giant", "$piker", "$raiders"] } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "bob", "do": { "Block": { "$armodon": ["$giant"], "$bears": ["$piker"] } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "do": { "Cast": { "object": "$force", "targets": ["$raiders"], "mana": ["$m1", null] } } },
+    { "turn": 1, "step": "PostcombatMain", "player": "alice", "check": { "Life": { "player": "bob", "life": 4 } } },
+    { "turn": 1, "step": "PostcombatMain", "player": "alice", "do": { "Cast": { "object": "$fling", "targets": ["$bob"], "mana": ["$m2", "$m3"] } } }
+  ]
+}
