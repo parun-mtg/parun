@@ -2360,6 +2360,8 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           pure (MoveToZone.ref m)
     Spec.assertEqWith s "the card" (moved "When target creature dies this turn, return that card to its owner's hand.") [ObjectRef.InSlot Target.becameSlot]
     Spec.assertEqWith s "itself" (moved "Whenever target creature deals damage this turn, return it to its owner's hand.") [ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))]
+    -- "It" is not then the source, which nothing here is said of.
+    Spec.assertEqWith s "it gains" (Foldable.length (Ability.parse Scope.empty {Scope.permanent = True, Scope.antecedent = [Target.selfSlot]} (Text.pack "{t}: whenever a creature you control attacks this turn, put a +1/+1 counter on it. it gains trample until end of turn."))) 0
     -- Damage of any kind, by one named before and by no description of others.
     Spec.assertEqWith s "a description" (Foldable.length (armed "Whenever a creature deals damage this turn, you gain 1 life.")) 0
 

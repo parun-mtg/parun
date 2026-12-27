@@ -276,16 +276,19 @@ spanning n g = MkUnit {size = n, bare = False, closing = False, lined = False, b
 -- | One instruction or more in one sentence.
 sentence :: Grammar [Effect]
 sentence =
-  Reference.wanting . Grammar.distinct . Mana.lasting . Mana.earmarking . Choosing.demanded . Grammar.choice $
-    [ Sentence.postponing . Grammar.choice $
-        [ Sentence.defining together,
-          Changing.retaining (Sentence.defining together),
-          Sentence.overall together,
-          Sentence.defining (Reference.apiece (instruction Mood.Stated))
-        ],
-      Grammar.only (Doing.severally together),
-      Grammar.only (Sentence.awaiting (Grammar.choice [Time.then_, Trigger.next_, Trigger.watching]) (Grammar.choice [told, optional, Conditional.trailing told]))
-    ]
+  let waiting = Grammar.choice [told, optional, Conditional.trailing told]
+   in Reference.wanting . Grammar.distinct . Mana.lasting . Mana.earmarking . Choosing.demanded . Grammar.choice $
+        [ Sentence.postponing . Grammar.choice $
+            [ Sentence.defining together,
+              Changing.retaining (Sentence.defining together),
+              Sentence.overall together,
+              Sentence.defining (Reference.apiece (instruction Mood.Stated))
+            ],
+          Grammar.only (Doing.severally together),
+          Grammar.only (Sentence.awaiting (Grammar.choice [Time.then_, Trigger.next_]) waiting),
+          -- "It" in a sentence after is of the event, and so a part of the ability.
+          Grammar.only (Reference.forgetting (Sentence.awaiting Trigger.watching waiting))
+        ]
 
 -- | Instructions said in one breath, each in a wording of its own.
 together :: Grammar [Effect]

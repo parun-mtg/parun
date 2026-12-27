@@ -32,7 +32,7 @@
                             "value": {
                               "holder": "Controller",
                               "hop": "Itself",
-                              "slot": "target"
+                              "slot": "thatDepartedPermanent"
                             }
                           },
                           "quantity": {
