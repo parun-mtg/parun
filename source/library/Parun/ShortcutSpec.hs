@@ -23,6 +23,7 @@ import qualified Data.Traversable as Traversable
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Engine as Engine
+import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Limit as Limit
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
@@ -34,7 +35,7 @@ import qualified Parun.Support as S
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.Game as Game
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.LoopTrail as LoopTrail
@@ -45,8 +46,11 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Program as Program
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.PromptKind as PromptKind
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Reply as R
+import qualified Parun.Types.Response as Response
+import qualified Parun.Types.ShortcutAnswer as ShortcutAnswer
 import qualified Parun.Types.ShortcutPass as ShortcutPass
 import qualified Parun.Types.ShortcutPoint as ShortcutPoint
 import qualified Parun.Types.ShortcutProposal as ShortcutProposal
@@ -55,6 +59,7 @@ import qualified Parun.Types.ShortcutStep as ShortcutStep
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.StackTop as StackTop
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Zone as Zone
 
 -- A loop on a board: which action begins or goes on with a pass once the stack
 -- is empty, whether it begins one, the answers its prompts want, and which of
@@ -118,7 +123,7 @@ playing combo stops plan0 =
                 prompt -> go plan (k (Maybe.fromMaybe (S.identityAnswer prompt) (answering combo (Asked.game asked) prompt)))
    in go plan0 (programOf (board combo) Engine.priorityRounds)
 
-programOf :: GameState.GameState -> Game.Game a -> Program.Program (Asked.Asked GameState.GameState) (a, GameState.GameState)
+programOf :: GameState.GameState -> Game.Type.Game a -> Program.Program (Asked.Asked GameState.GameState) (a, GameState.GameState)
 programOf gs game = State.runStateT game gs
 
 gameOf :: Standing -> GameState.GameState
@@ -351,6 +356,21 @@ spec s registry = Spec.describe s "Shortcut" $ do
         ability = Just . StackTop.Ability . placed
     Spec.assertEqWith s "the Bears' ability, then the Alarm's" (fmap (fmap ShortcutStep.top . NonEmpty.toList . ShortcutPass.steps) (offered loop [0])) (Just [Nothing, ability 0, ability 0, ability 2, ability 2])
     Spec.assertEqWith s "untried, then cut short" (fmap ShortcutPass.exhausted (offered loop [0]), fmap ShortcutPass.exhausted (offered short [9, 0])) (Just False, Just True)
+
+  Spec.it s "CR 733.2a a step tells what each player chose after it, naming what a repeat would" $ do
+    loop <- gond s registry S.bothPlayers >>= champion s registry
+    trader <- soultrader s registry False
+    let offered combo = case playing combo Map.empty (planned 2 [0]) of
+          Just (MkStanding _ asked) | Prompt.ProposeShortcut _ _ (pass NonEmpty.:| _) <- Asked.prompt asked -> Just (Asked.game asked, fmap ShortcutStep.choices (NonEmpty.toList (ShortcutPass.steps pass)))
+          _ -> Nothing
+        gains = ShortcutAnswer.MkShortcutAnswer S.bob PromptKind.ChooseOptional (Response.ChoseOptional OptionalDecision.Exercises)
+        sacrificed = do
+          (gs, choices) <- offered trader
+          pure $ do
+            ShortcutAnswer.MkShortcutAnswer _ _ (Response.ChoseSacrifices oids) <- Foldable.fold choices
+            pure (fmap (\oid -> Game.zoneOf oid gs) (Set.toList oids))
+    Spec.assertEqWith s "Bob's life, where the Champion's trigger resolves" (fmap (filter (Foldable.elem gains) . snd) (offered loop)) (Just [[gains]])
+    Spec.assertEqWith s "the Squirrel a repeat sacrifices, not the last one" sacrificed (Just [[Just Zone.Battlefield]])
 
   Spec.it s "a step naming what the last pass made shows what the first repeat uses" $ do
     loop <- soultrader s registry True

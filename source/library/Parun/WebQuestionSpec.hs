@@ -169,6 +169,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
+import qualified Parun.Types.Response as Response
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RevealWindow as RevealWindow
@@ -180,6 +181,7 @@ import qualified Parun.Types.ScenarioFailure as Failure
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Settle as Settle
+import qualified Parun.Types.ShortcutAnswer as ShortcutAnswer
 import qualified Parun.Types.ShortcutPass as ShortcutPass
 import qualified Parun.Types.ShortcutPoint as ShortcutPoint
 import qualified Parun.Types.ShortcutRepeat as ShortcutRepeat
@@ -1872,6 +1874,42 @@ spec s registry = Spec.describe s "WebQuestion" $ do
           event <- Html.handler (Text.pack "concede") path page
           pure (event, Question.Web.step Wording.unnamed request Set.empty event Text.empty)
     Spec.assertEqWith s "CR 104.3a and still concedes, where that ends no game" conceding (Just (Question.Web.MkConcede, Question.Web.MkConceded))
+
+  Spec.it s "CR 733.2a a shortcut's steps say what each player chose, but not what another player can't see" $ do
+    loop <- ShortcutSpec.gond s registry S.bothPlayers >>= ShortcutSpec.champion s registry
+    trader <- ShortcutSpec.soultrader s registry False
+    bolt <- S.printingOf s registry "Lightning Bolt"
+    let proposing combo hand = ShortcutSpec.playing combo Map.empty (ShortcutSpec.planned hand [0])
+        reviewed = do
+          ended <- ShortcutSpec.playing loop Map.empty (ShortcutSpec.planned 1 [2])
+          (pid, proposal, points) <- Maybe.listToMaybe (ShortcutSpec.reviews (ShortcutSpec.planOf ended))
+          pure (requestFor (ShortcutSpec.board loop) (Prompt.ReviewShortcut (Decider.MkDecider pid) pid proposal points))
+        says piece = fmap (Text.isInfixOf (Text.pack piece) . flip pageText Set.empty)
+        logged standing = do
+          ShortcutSpec.MkStanding _ asked <- standing
+          change <- case Asked.prompt asked of
+            Prompt.ProposeShortcut {} -> Change.repeating asked (Just (ShortcutRepeat.MkShortcutRepeat 0 3)) Nothing
+            _ -> Nothing
+          pure (Change.sentence Wording.unnamed change)
+        -- The proposal as if Alice had chosen this object in its first step.
+        choosing gs oid = do
+          ShortcutSpec.MkStanding _ asked <- proposing loop 1
+          case Asked.prompt asked of
+            Prompt.ProposeShortcut decider pid (pass NonEmpty.:| _) ->
+              let step = (NonEmpty.head (ShortcutPass.steps pass)) {ShortcutStep.choices = [ShortcutAnswer.MkShortcutAnswer S.alice PromptKind.ChoosePermanent (Response.ChosePermanent oid)]}
+               in pure (requestFor gs (Prompt.ProposeShortcut decider pid (NonEmpty.singleton pass {ShortcutPass.steps = NonEmpty.singleton step})))
+            _ -> Nothing
+        chose offer = Protocol.field "passes" offer >>= Protocol.arrayOf >>= Maybe.listToMaybe >>= Protocol.field "steps" >>= Protocol.arrayOf >>= Maybe.listToMaybe >>= Protocol.field "choices"
+        told gs = fmap (chose . Question.offer . Request.question) . choosing gs
+        entry more = Just (Just (R.Array [R.Object ([(Text.pack "player", R.Text (Text.pack "0")), (Text.pack "kind", R.Text (Text.pack "ChoosePermanent"))] <> more)]))
+        (held, holding) = S.addHandCard bolt S.alice (ShortcutSpec.board loop)
+        (shown, standing') = S.addPermanent bolt S.alice (ShortcutSpec.board loop)
+    Spec.assertEqWith s "to who reviews it" (says "You pass, then use Auriok Champion's optional effect" reviewed) (Just True)
+    Spec.assertEqWith s "to who proposes it" (says "Player 2 passes, then uses Auriok Champion's optional effect" (proposing loop 1 >>= standingRequest)) (Just True)
+    Spec.assertEqWith s "an object by name" (says "You activate Warren Soultrader, then choose sacrifices: Squirrel" (proposing trader 2 >>= standingRequest)) (Just True)
+    Spec.assertEqWith s "in the log" (logged (proposing loop 1)) (Just (Text.pack "Player 1 repeated this 3 times: activate Grizzly Bears, Player 2 uses Auriok Champion's optional effect."))
+    Spec.assertEqWith s "CR 400.2 a card in hand only by the choice's kind" (told holding held) (entry [])
+    Spec.assertEqWith s "a permanent by itself" (told standing' shown) (entry [(Text.pack "answer", Protocol.encodeAnswer (Prompt.ChoosePermanent (Decider.MkDecider S.alice) S.alice shown (NonEmpty.singleton shown) Seq.empty Nothing) shown)])
 
   Spec.it s "CR 733.2 the log tells a shortcut in one line, in place of all it did" $ do
     loop <- ShortcutSpec.gond s registry S.bothPlayers >>= ShortcutSpec.lightning s registry S.bob

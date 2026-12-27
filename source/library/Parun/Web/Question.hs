@@ -2203,18 +2203,44 @@ headingOf naming shown request =
         "ChooseForage" -> Just (Text.pack "Forage for " <> self <> Text.pack ": exile three cards from your graveyard, or sacrifice a Food?")
         _ -> Nothing
 
--- | The steps of a pass a shortcut repeats (CR 733.2a), each in words.
+-- | The steps of a pass a shortcut repeats (CR 733.2a), each in words with
+-- what is chosen before the next.
 shortcutSteps :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> [Text.Text]
 shortcutSteps naming shown offer =
-  let worded taken =
-        let seat = foldMap (Wording.subject naming (PlayerView.viewer shown)) (Protocol.field "player" taken >>= Offer.playerOf)
-            phrase = stepPhrase (Just naming) shown taken
-         in seat <> Text.pack " " <> (if seat == Text.pack "You" then phrase else Wording.thirdPerson phrase)
+  let seated pid phrase =
+        let seat = Wording.subject naming (PlayerView.viewer shown) pid
+         in (if seat == Text.pack "You" then (,) (Text.pack "you") phrase else (,) seat (Wording.thirdPerson phrase))
+      worded taken =
+        let actor = Protocol.field "player" taken >>= Offer.playerOf
+            acts = foldMap (\pid -> let (seat, phrase) = seated pid (stepPhrase (Just naming) shown taken) in Offer.capitalised seat <> Text.pack " " <> phrase) actor
+            next (pid, phrase) = let (seat, does) = seated pid phrase in Text.pack ", then " <> (if Just pid == actor then Text.empty else seat <> Text.pack " ") <> does
+         in acts <> foldMap next (stepChoices (Just naming) shown taken)
    in foldMap (fmap worded) (Protocol.field "steps" offer >>= Protocol.arrayOf)
 
 -- | What a step of a pass does, as a verb phrase.
 stepPhrase :: Maybe Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
 stepPhrase naming shown taken = if isPass taken then Text.pack "pass" else Offer.actionPhrase naming shown taken
+
+-- | Who chose what in a step besides what its player did with priority, as
+-- verb phrases: an optional effect by whose ability resolved.
+stepChoices :: Maybe Naming.Naming -> PlayerView.PlayerView -> R.Reply -> [(PlayerId.PlayerId, Text.Text)]
+stepChoices naming shown taken =
+  let resolving = do
+        Monad.guard (isPass taken)
+        top <- Protocol.field "top" taken
+        Monad.mplus (Protocol.field "name" top >>= Offer.textOf) (fmap (Offer.objectName shown) (Monad.mplus (Protocol.field "spell" top) (Protocol.field "source" top)))
+      effect = maybe (Text.pack "an optional effect") (<> Text.pack "'s optional effect") resolving
+      phrase kind answer = case (Text.unpack kind, fmap Text.unpack (answer >>= Offer.textOf)) of
+        ("ChooseOptional", Just "Exercises") -> Text.pack "use " <> effect
+        ("ChooseOptional", Just "Declines") -> Text.pack "decline " <> effect
+        ("ChooseToPay", Just "Pays") -> Text.pack "pay"
+        ("ChooseToPay", Just "Declines") -> Text.pack "decline to pay"
+        _ -> verbOf kind <> foldMap (\x -> Text.pack ": " <> Offer.chosenName naming shown x) answer
+   in do
+        choice <- Foldable.fold (Protocol.field "choices" taken >>= Protocol.arrayOf)
+        pid <- Foldable.toList (Protocol.field "player" choice >>= Offer.playerOf)
+        kind <- Foldable.toList (Protocol.field "kind" choice >>= Offer.textOf)
+        pure (pid, phrase kind (Protocol.field "answer" choice))
 
 -- | "once", "3 times".
 timesOver :: Natural.Type.Natural -> Text.Text
