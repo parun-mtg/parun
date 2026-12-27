@@ -828,10 +828,14 @@ placePendingTriggersGiven given = do
         -- CR 603.10's per-group samples are spent with the batch they were taken
         -- for. Cleared rather than left standing, which bounds both the map and
         -- the game states its unforced thunks retain. CR 603.8's held boards are
-        -- spent likewise.
+        -- spent likewise, and so are the samples the board at the last control
+        -- sample carries, forced so that it lets them go.
         GameState.snapshots =
           (GameState.snapshots g)
-            { Snapshots.heldBoards = [],
+            { Snapshots.boardAtControlSample = case Snapshots.boardAtControlSample (GameState.snapshots g) of
+                Nothing -> Nothing
+                Just board -> let spent = board {GameState.snapshots = (GameState.snapshots board) {Snapshots.battlefieldWhenTriggered = Map.empty}} in seq spent (Just spent),
+              Snapshots.heldBoards = [],
               Snapshots.boardAfterEvent = Map.empty,
               Snapshots.boardBeforeEvent = Map.empty,
               Snapshots.battlefieldWhenTriggered = Map.empty

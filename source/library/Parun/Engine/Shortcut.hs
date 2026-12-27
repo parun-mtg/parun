@@ -179,7 +179,10 @@ logOf = TurnRegisters.events . GameState.turn
 topOf :: GameState.GameState -> Maybe StackTop.StackTop
 topOf gs = do
   oid <- Maybe.listToMaybe (TurnRegisters.stack (GameState.turn gs))
-  pure (if Game.isAbility oid gs then StackTop.Ability (Game.abilitySourceOf oid gs) else StackTop.Spell oid)
+  -- Forced, as a thunk of it would hold the state.
+  if Game.isAbility oid gs
+    then let source = Game.abilitySourceOf oid gs in seq source (Just (StackTop.Ability source))
+    else Just (StackTop.Spell oid)
 
 nextObject :: GameState.GameState -> ObjectId.ObjectId
 nextObject = Bookkeeping.nextObjectId . GameState.bookkeeping
@@ -336,8 +339,10 @@ data Moment = MkMoment
     handed :: Handed
   }
 
--- | One repeat of a pass: each of its decisions, with whether its player could
--- have done anything but pass, and where it leaves the game.
+-- | One repeat of a pass: each of its decisions, with whether another player
+-- could have done anything but pass there, and where it leaves the game. Its
+-- moments are kept without what they are handed, a projection of the whole
+-- board apiece; the next repeat is played from what `lap` answers beside it.
 data Lap = MkLap
   { moments :: NonEmpty.NonEmpty (Moment, Bool),
     end :: Moment
@@ -379,7 +384,7 @@ passes deciding pid actions now =
         start <- take starts (Seq.findIndicesR begins usable)
         Just pass@(first NonEmpty.:| _) <- [NonEmpty.nonEmpty (Foldable.toList (Seq.drop start usable))]
         Monad.guard (Foldable.elem (Identity.runIdentity (ObjectIds.action (Identity.Identity . renamed first (game now)) (PlayedDecision.action first))) actions)
-        Just repeated <- [NonEmpty.nonEmpty (List.unfoldr (fmap (\l -> (l, end l)) . lap deciding pid pass) now)]
+        Just repeated <- [NonEmpty.nonEmpty (List.unfoldr (lap deciding pid pass) now)]
         pure MkPass {decisions = pass, laps = repeated}
 
 -- | The host's limit on the repeats one shortcut makes.
@@ -406,11 +411,12 @@ became events oid =
         _ -> current
    in Foldable.foldl' follow oid events
 
--- | `pid`'s pass played once more from `now`; Nothing where it doesn't go as it
--- did: a decision falls to someone else, hands out another number of objects,
--- doesn't take the answers (`answering`), closes the window or can't itself be
--- repeated; or it leaves anyone but `pid` with priority, or the game over.
-lap :: Deciding -> PlayerId.PlayerId -> NonEmpty.NonEmpty PlayedDecision.PlayedDecision -> Moment -> Maybe Lap
+-- | `pid`'s pass played once more from `now`, with the moment to play the next
+-- from; Nothing where it doesn't go as it did: a decision falls to someone
+-- else, hands out another number of objects, doesn't take the answers
+-- (`answering`), closes the window or can't itself be repeated; or it leaves
+-- anyone but `pid` with priority, or the game over.
+lap :: Deciding -> PlayerId.PlayerId -> NonEmpty.NonEmpty PlayedDecision.PlayedDecision -> Moment -> Maybe (Lap, Moment)
 lap deciding pid pass@(first NonEmpty.:| _) now =
   let rename = renamed first (game now)
       step at decision = do
@@ -420,7 +426,10 @@ lap deciding pid pass@(first NonEmpty.:| _) now =
         _ Seq.:|> again <- Just (LoopTrail.played (trail next))
         Monad.guard (Seq.length (LoopTrail.played (trail next)) == Seq.length (LoopTrail.played (trail at)) + 1)
         Monad.guard (Set.isSubsetOf (PlayedDecision.involved again) (Set.singleton pid))
-        pure (next, (at, free))
+        let here = kept at
+        seq here (pure (next, if PlayedDecision.holder decision == pid then (here, False) else (here, free)))
+      -- Forced where it is used, or it would hold what it lets go.
+      kept at = at {handed = Nothing}
       walk at remaining = case remaining of
         [] -> Just ([], at)
         decision : rest -> do
@@ -432,7 +441,8 @@ lap deciding pid pass@(first NonEmpty.:| _) now =
         Monad.guard (TurnRegisters.priority (GameState.turn (game final)) == Just pid)
         Monad.guard (Maybe.isNothing (GameState.result (game final)) && GameState.restartSignal (game final) == RestartSignal.Playing)
         reached <- NonEmpty.nonEmpty walked
-        pure MkLap {moments = reached, end = final}
+        let left = kept final
+        seq left (pure (MkLap {moments = reached, end = left}, final))
 
 -- | The decision at a moment, answered as `decision` was, its objects
 -- `rename`d: where it leaves the game, and whether its player was offered
@@ -477,7 +487,9 @@ propose pid offered now =
               1 <= times,
               times <= most -> do
                 let agreed = NonEmpty.take (Natural.toIntSaturating times) (laps pass)
-                    able = Natural.length agreed
+                    -- Who could act where is asked of each repeat as it is
+                    -- counted, the menu that answers it holding a snapshot.
+                    able = Foldable.foldl' (\n repeated -> Foldable.foldr (seq . snd) (n + 1) (moments repeated)) 0 agreed
                 if able < times
                   then asking (NonEmpty.zipWith (\i (other, limit) -> (other, if i == which then able else limit)) (NonEmpty.iterate (+ 1) 0) limits)
                   else reviewed pid pass agreed now
