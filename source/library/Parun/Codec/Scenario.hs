@@ -26,13 +26,16 @@ import qualified Parun.Types.Scenario as Scenario
 import qualified Parun.Types.Start as Start
 
 codec :: Codec.Codec Scenario.Scenario
-codec =
-  Fields.object $
-    Scenario.MkScenario
-      <$> Fields.required "description" Common.text Scenario.description
-      <*> startFields
-      <*> Fields.defaulted "timeline" Seq.empty (Common.seq Timed.codec) Scenario.timeline
-      <*> Fields.defaulted "final" Seq.empty (Common.seq Check.codec) Scenario.final
+codec = Fields.object fields
+
+-- | A scenario's keys, which a puzzle's file adds to (Parun.Codec.Puzzle).
+fields :: Fields.Fields Scenario.Scenario Scenario.Scenario
+fields =
+  Scenario.MkScenario
+    <$> Fields.required "description" Common.text Scenario.description
+    <*> startFields
+    <*> Fields.defaulted "timeline" Seq.empty (Common.seq Timed.codec) Scenario.timeline
+    <*> Fields.defaulted "final" Seq.empty (Common.seq Check.codec) Scenario.final
 
 -- | A board under "board", or the decks of a new game under "game"; exactly
 -- one. A game's format, if any, is under "format", the other options it was

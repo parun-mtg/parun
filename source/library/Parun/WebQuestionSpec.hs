@@ -3543,7 +3543,7 @@ playedThrough dataRoot s registry name at kind taps = do
             IORef.writeIORef after (Just (Asked.game asked))
             Exception.Extra.throw PlayedThrough.MkPlayedThrough
           _ -> pure (S.identityAnswer prompt)
-  ended <- Exception.try (Scenario.branch registry at onward scenario)
+  ended <- Exception.try (Scenario.branch registry at (const False) onward scenario)
   done <- IORef.readIORef after
   shown <- IORef.readIORef answered'
   case (ended, done) of

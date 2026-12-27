@@ -1,0 +1,45 @@
+{
+  "description": "By a Thread",
+  "goal": { "SurviveTo": 3 },
+  "brief": "Your opponent has no cards in hand and no mana, and every card in both libraries is a basic land.",
+  "note": "Do nothing on your own turn and keep Mighty Leap for Bob's, before blockers are declared. If the Djinn attacks, Sunstriker takes the Leap and blocks it, and the Mastodon blocks the Wurm, or the Baloth if the Wurm stayed home. At most the Baloth is unblocked: 4 damage at 1 life, and the 4/4 Sunstriker's lifelink gains 4 in the same event (CR 510.2, 120.3f), before state-based actions look. If the Djinn stays home, the two ground creatures are both blocked and nothing gets through. No attack is better for Bob than all three: Bob has no trample and no trick, and the land drawn on turn 2 does nothing. The other lines die: Leap cast on turn 1 is over by Bob's turn, and so is a Leap after blocks, since the Djinn is then unblocked for 5 against 4 life gained; Glory Seeker blocks a third ground creature Bob doesn't have; the Mastodon taking the Leap leaves Sunstriker gaining 2 against at least 4; attacking gains 2, or 4 with Leap, and taps Sunstriker for Bob's turn.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "turn": 1,
+    "seats": [
+      {
+        "name": "alice",
+        "life": 1,
+        "battlefield": [
+          { "card": "Ajani's Sunstriker", "label": "sunstriker", "ready": true },
+          { "card": "Siege Mastodon", "label": "mastodon", "ready": true },
+          { "card": "Plains", "label": "p1", "ready": true },
+          { "card": "Plains", "label": "p2", "ready": true }
+        ],
+        "hand": [
+          { "card": "Mighty Leap", "label": "leap" },
+          { "card": "Glory Seeker", "label": "seeker" }
+        ],
+        "library": [{ "card": "Plains" }, { "card": "Plains" }, { "card": "Plains" }]
+      },
+      {
+        "name": "bob",
+        "life": 20,
+        "battlefield": [
+          { "card": "Mahamoti Djinn", "label": "djinn", "ready": true },
+          { "card": "Craw Wurm", "label": "wurm", "ready": true },
+          { "card": "Rumbling Baloth", "label": "baloth", "ready": true }
+        ],
+        "library": [{ "card": "Forest" }, { "card": "Forest" }, { "card": "Forest" }]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": [] } },
+    { "turn": 2, "step": "DeclareAttackers", "player": "bob", "do": { "Attack": ["$djinn", "$wurm", "$baloth"] } },
+    { "turn": 2, "step": "DeclareAttackers", "player": "alice", "do": { "Cast": { "object": "$leap", "targets": ["$sunstriker"], "mana": ["$p1", "$p2"] } } },
+    { "turn": 2, "step": "DeclareBlockers", "player": "alice", "do": { "Block": { "$sunstriker": ["$djinn"], "$mastodon": ["$wurm"] } } },
+    { "turn": 3, "step": "Upkeep", "player": "alice", "check": { "Life": { "player": "alice", "life": 1 } } }
+  ]
+}

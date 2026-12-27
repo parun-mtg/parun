@@ -122,6 +122,7 @@ import qualified Parun.Codec.PutCountersFromSpec
 import qualified Parun.Codec.PutCountersPartSpec
 import qualified Parun.Codec.PutCountersSpec
 import qualified Parun.Codec.PutIntoZoneTriggerSpec
+import qualified Parun.Codec.PuzzleSpec
 import qualified Parun.Codec.QualityChooserSpec
 import qualified Parun.Codec.QuantitySpec
 import qualified Parun.Codec.QuestionSpec
@@ -131,6 +132,7 @@ import qualified Parun.Spec as Spec
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = do
   Parun.Codec.PutIntoZoneTriggerSpec.spec s
+  Parun.Codec.PuzzleSpec.spec s
   Parun.Codec.PregameExileSpec.spec s
   Parun.Codec.PrintingTableSpec.spec s
   Parun.Codec.QuotientSpec.spec s
