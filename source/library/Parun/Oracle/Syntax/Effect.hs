@@ -172,7 +172,7 @@ commands :: Mood.Mood -> [Grammar [Effect]]
 commands mood =
   [ Grammar.only Doubling.doubling,
     Grammar.only Doubling.exchange,
-    Picking.picked (Doing.kept . Picking.counting . Move.exiling $ Grammar.choice [Move.move, Return.move (if mood == Mood.Offered then Pile.Offered else Pile.Told)]),
+    Doing.parting (Picking.picked (Doing.kept . Picking.counting . Move.exiling $ Grammar.choice [Move.move, Return.move (if mood == Mood.Offered then Pile.Offered else Pile.Told)])),
     Picking.picked (Picking.counting Status.status),
     Grammar.only Melding.exiling,
     Grammar.only Melding.melding,

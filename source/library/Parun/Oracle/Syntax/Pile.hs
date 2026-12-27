@@ -290,6 +290,7 @@ eachOf =
       worded =
         [ Grammar.after (way Scope.Revealed) " revealed this way",
           Grammar.after (way Scope.Exiled) " exiled this way",
+          Grammar.after (way Scope.Milled) " milled this way",
           Grammar.after (described (const True)) " from among them",
           Scope.rarely (Grammar.after (described (const True)) " from among those cards"),
           Scope.rarely (Grammar.after (way Scope.Revealed) " from among the revealed cards")
@@ -373,7 +374,7 @@ chosen =
       many = Grammar.choice [exact Number.several, ceiling_ (Grammar.before "up to " Number.several), Grammar.exactly "any number of" (HowMany.UpTo Nothing)]
       anyCard :: Grammar HowMany.HowMany -> Grammar (HowMany.HowMany, Noun.Conjunct)
       anyCard = Grammar.partial (\n -> Just (n, Filter.And [])) (\(n, f) -> Monad.guard (f == Filter.And []) *> Just n)
-      among g = Grammar.choice (Grammar.after g " from among them" : Scope.rarely (Grammar.after g " from among those cards") : fmap (Grammar.admitting (\s _ -> fmap Scope.act (Scope.pile s) == Just Scope.Milled) . Grammar.after g) [" from among the cards milled this way", " from among the milled cards"])
+      among g = Grammar.choice (Grammar.after g " from among them" : Scope.rarely (Grammar.after g " from among those cards") : fmap (Grammar.admitting (\s _ -> fmap Scope.act (Scope.pile s) == Just Scope.Milled) . Grammar.after g) [" from among the cards milled this way", " from among the milled cards", " milled this way"])
       -- "Any number of them", "two of them", or "two" alone.
       ofThem = Grammar.choice [Grammar.word " of them", Scope.rarely (Grammar.word " of those cards"), Scope.rarely (Grammar.word "")]
       unsaid g = Grammar.partial (Just . fst) (\n -> Just (n, ())) (Grammar.both g ofThem)

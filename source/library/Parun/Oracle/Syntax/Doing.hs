@@ -8,6 +8,7 @@ module Parun.Oracle.Syntax.Doing where
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -22,6 +23,7 @@ import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
@@ -72,7 +74,7 @@ holds :: Scope.Scope -> Effect -> [Hold]
 holds s e = case e of
   Effect.Destroy d ->
     let named make slot = Effect.Destroy d {Destroy.permanents = fmap make slot}
-        base = described (Destroy.ref d)
+        base = described s (Destroy.ref d)
         did make verb slot = MkHold slot (named make) (doing [verb] BoundReading.AsBound Noun.Permanent base) {Scope.subject = subject (Destroy.ref d)}
         destroyed = did DestroyedPermanents.Destroyed "destroyed"
         died = did DestroyedPermanents.Died "put into a graveyard"
@@ -81,11 +83,11 @@ holds s e = case e of
           Just (DestroyedPermanents.Destroyed slot) -> [destroyed (Just slot)]
           Just (DestroyedPermanents.Died slot) -> [died (Just slot)]
   Effect.MoveToZone m
-    | Just carded <- cards s (MoveToZone.ref m),
+    | Just carded <- cards (MoveToZone.zone m) s (MoveToZone.ref m),
       Just verb <- lookup (MoveToZone.zone m) [(Zone.Exile, "exiled"), (Zone.Hand, "returned")] ->
         -- What was a permanent is asked as it last was there (CR 608.2h).
         let (reading, kind) = if carded then (BoundReading.AsBound, Noun.Card) else (BoundReading.BeforeMove, Noun.Permanent)
-         in [MkHold (MoveToZone.slot m) (\slot -> Effect.MoveToZone m {MoveToZone.slot = slot}) (doing [verb] reading kind (described (MoveToZone.ref m)))]
+         in [MkHold (MoveToZone.slot m) (\slot -> Effect.MoveToZone m {MoveToZone.slot = slot}) (doing [verb] reading kind (described s (MoveToZone.ref m)))]
   Effect.Mill m
     | Maybe.isNothing (Mill.tally m) ->
         let hold = MkHold (Mill.slot m) (\slot -> Effect.Mill m {Mill.slot = slot})
@@ -111,21 +113,23 @@ subject r = case r of
   _ -> Nothing
 
 -- | Whether what is named is cards, not permanents. Nothing where that is not
--- known, or is said by other words: a pile's, or those of a pick of any number.
-cards :: Scope.Scope -> ObjectRef.ObjectRef -> Maybe Bool
-cards s r = case r of
+-- known, or is said by other words: a pile's, or those of a return of any number.
+cards :: Zone.Zone -> Scope.Scope -> ObjectRef.ObjectRef -> Maybe Bool
+cards zone s r = case r of
   ObjectRef.InSlot slot
     | Scope.interred s == Just slot -> Just True
+    | fmap fst (Scope.exposed s) == Just slot -> Just True
     | Foldable.elem slot (Scope.targeted s) -> Just False
   ObjectRef.EachCardInGraveyard _ -> Just True
   ObjectRef.ChosenCardInGraveyard _ -> Just True
   ObjectRef.EachMatching _ -> Just False
-  ObjectRef.ChosenPermanents c | ChosenPermanents.count c /= HowMany.UpTo Nothing -> Just False
+  ObjectRef.ChosenPermanents c | zone == Zone.Exile || ChosenPermanents.count c /= HowMany.UpTo Nothing -> Just False
   _ -> Nothing
 
 -- | What the instruction itself says each is, which later words need not.
-described :: ObjectRef.ObjectRef -> [Noun.Conjunct]
-described r = case r of
+described :: Scope.Scope -> ObjectRef.ObjectRef -> [Noun.Conjunct]
+described s r = case r of
+  ObjectRef.InSlot slot | Just slot == fmap snd (List.unsnoc (Scope.targeted s)) -> Set.toList (Scope.bearer s)
   ObjectRef.EachMatching f -> Noun.conjuncts f
   ObjectRef.EachCardInGraveyard c -> Noun.conjuncts (EachCardInGraveyard.filter c)
   _ -> []
@@ -156,6 +160,41 @@ kept g =
             pure (t, Foldable.foldr (\h final -> Foldable.foldr (\slot -> named slot h) final (held h)) after (holds after e))
         }
 
+-- | Targets exiled, each of whose controllers the words after ask: "for each
+-- creature exiled this way, its controller ...". They are held from before they
+-- move, being other objects after (CR 400.7).
+parting :: Grammar [Effect] -> Grammar [Effect]
+parting g =
+  let slot = SlotName.MkSlotName (Text.pack "exiled")
+      exiles e = case e of
+        Effect.MoveToZone m
+          | MoveToZone.zone m == Zone.Exile,
+            Maybe.isNothing (MoveToZone.slot m) ->
+              Just m
+        _ -> Nothing
+      bound :: ObjectRef.ObjectRef -> Effect
+      bound r = Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = r, BindObjects.slot = slot, BindObjects.act = Nothing}
+      named r s = s {Scope.deeds = (doing ["exiled"] BoundReading.AsBound Noun.Permanent (described s r)) {Scope.done = slot} : Scope.deeds s, Scope.filled = Set.insert slot (Scope.filled s)}
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
+            (es, after, rest) <- Grammar.parse g s t
+            let loosed = do
+                  [e] <- [es]
+                  m <- foldMap pure (exiles e)
+                  target <- foldMap pure (subject (MoveToZone.ref m))
+                  Monad.guard (cards Zone.Exile after (MoveToZone.ref m) == Just False && Foldable.elem target (Scope.targeted after) && Set.notMember slot (Scope.filled after))
+                  [([bound (MoveToZone.ref m), Effect.MoveToZone m {MoveToZone.ref = ObjectRef.InSlot slot}], let final = named (MoveToZone.ref m) after in final {Scope.unread = Set.insert slot (Scope.unread final)}, rest)]
+            Attempt.each (if Text.isInfixOf (Text.pack " exiled this way, its controller") rest then loosed else [(es, after, rest)]),
+          Grammar.render = \s es -> case es of
+            [Effect.BindObjects b, e]
+              | Just m <- exiles e,
+                MoveToZone.ref m == ObjectRef.InSlot slot,
+                bound (BindObjects.objects b) == Effect.BindObjects b ->
+                  fmap (fmap (named (BindObjects.objects b))) (Grammar.render g s [Effect.MoveToZone m {MoveToZone.ref = BindObjects.objects b}])
+            _ -> Grammar.render g s es
+        }
+
 -- | "If a land card was milled this way", "if two or more creatures are
 -- destroyed this way".
 happened :: Grammar Condition.Type.Condition
@@ -175,7 +214,7 @@ happened =
               [Grammar.MkGrammar {Grammar.opens = Grammar.opens said, Grammar.parse = \s t -> fmap (\(x, after, rest) -> (counted x, after, rest)) (Grammar.parse said s t), Grammar.render = \s c -> Foldable.concatMap (Grammar.render said s) (uncounted c)}]
       -- "It" is what the instruction was done to, if it was one thing, and is
       -- not the source.
-      spoken c s = (Scope.heeding (asked c) s) {Scope.antecedent = Foldable.concatMap (Foldable.toList . Scope.subject) (take 1 (Scope.wrought s)), Scope.called = [], Scope.gathered = Nothing, Scope.plural = False}
+      spoken c s = (Scope.heeding (asked c) s) {Scope.antecedent = Foldable.concatMap (Foldable.toList . Scope.subject) (take 1 (Scope.wrought s)), Scope.gathered = Nothing, Scope.plural = False}
       asked c = case c of
         Condition.Type.Compares (Compares.MkCompares q _ _) -> q
         _ -> Quantity.Literal 0

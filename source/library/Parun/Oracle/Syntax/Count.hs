@@ -274,6 +274,19 @@ wrought number =
           Grammar.render = \s n -> fmap (fmap (heeded n)) (Grammar.render (named s) s n)
         }
 
+-- | "The greatest number of cards a player discarded this way".
+foremost :: Grammar Quantity.Quantity
+foremost =
+  let whole d = Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverPlayers anyone, Count.filter = Filter.And [], Count.aggregation = Aggregation.Greatest (Quantity.Count (done d (Filter.HeldByRecipient Holder.Owner)))}
+      named s = Grammar.choice (fmap (Grammar.exactly "the greatest number of cards a player discarded this way" . whole) (discards s))
+      heeded s = Foldable.foldr (Scope.heeding . Quantity.Count . flip done (Filter.And [])) s (discards s)
+      discards = filter (Foldable.elem (Text.pack "discarded") . Scope.participles) . Scope.wrought
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.starting ["the greatest number"],
+          Grammar.parse = \s t -> fmap (\(q, after, rest) -> (q, heeded after, rest)) (Grammar.parse (named s) s t),
+          Grammar.render = \s q -> fmap (fmap heeded) (Grammar.render (named s) s q)
+        }
+
 -- | "Creature blocking it", "creature blocking it beyond the first" (CR 509.1g).
 blocking :: Oracle.Filter.Number -> Grammar Quantity.Quantity
 blocking number =
@@ -400,6 +413,7 @@ term =
           discovered,
           aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the greatest " (Grammar.after measure " among ")) many),
           aggregated Aggregation.Total (\a -> case a of Aggregation.Total q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the total " (Grammar.after measure " of ")) many),
+          foremost,
           Grammar.exactly "your life total" (Quantity.LifeTotal Reference.you),
           -- CR 702.140d.
           Grammar.exactly ("the number of times " <> Reference.self <> " has mutated") (Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Mutated WhichTurn.ThisGame)),
