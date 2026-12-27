@@ -129,7 +129,7 @@ ask context =
         "ReverseManaAbilities" -> Just (boolean context (Text.pack "That action was reversed. Reverse the mana ability of " <> names context (Maybe.fromMaybe [] (listAt "sources" context)) <> Text.pack " too?") ("Exercises", "Yes") ("Declines", "No"))
         _
           | Just (asked, yes, no) <- Question.Web.yesOrNo (View.naming (View.table (board context))) shown (request context) -> Just (boolean context asked yes no)
-          | kind == "ProposeShortcut", Just (asked, choices) <- Question.Web.proposing (View.naming (View.table (board context))) shown (request context) -> Just (choosing context asked choices answer)
+          | Just passes <- Question.Web.repeatables (View.naming (View.table (board context))) shown (request context) -> Just (proposal context passes)
           | Just (asked, labels) <- Question.Web.indexed (View.naming (View.table (board context))) shown (request context) -> Just (choosing context asked (zip (fmap R.Number [0 ..]) labels) answer)
           | Just asked <- triggers context -> Just asked
           | Just (asked, items) <- Question.Web.ordering (View.naming (View.table (board context))) (request context) -> Just (ordering context asked items)
@@ -429,7 +429,7 @@ putBack context = do
 -- offer.
 --
 -- An action of no object's, paying life for mana (CR 116.2c) or putting a
--- companion into hand (CR 702.139c), is not implemented: every action the
+-- companion into hand (CR 702.139c), or repeating a pass (CR 733.2a), is not implemented: every action the
 -- protocol has names a card (#10207). Passing on through combat (@until@'s
 -- throughCombat) is not implemented either: the seat is still asked to declare
 -- attackers (#10207).
@@ -463,6 +463,15 @@ action context = do
                   | otherwise -> pure MkPlain
               pure (MkAnswer extra pass)
       }
+
+-- | CR 733.2a: the pass to repeat, or none, then how many times.
+proposal :: Context -> [Question.Web.Repeatable] -> Ask
+proposal context passes =
+  let whichever = fmap (\(i, pass) -> (Just (i, pass), Question.Web.called pass)) (zip [0 :: Integer ..] passes)
+      counting (i, pass) = numbering (titled (Text.pack "Repeat it how many times?") (Question.Web.onlySo pass <$ Monad.guard (Question.Web.exhausted pass))) 1 (Question.Web.limit pass) Nothing (\n -> Right (answer (R.Array [R.Number i, R.Number (toInteger n)])))
+   in selection (titled (Text.pack "Choose what to repeat.") (Request.problem (request context))) (whichever <> [(Nothing, Text.pack "Never mind")]) 1 1 $ \picked -> case picked of
+        [option] -> Right (maybe (answer R.Null) (MkNext . counting) option)
+        _ -> Wire.invalid "choose one"
 
 -- | CR 201.4: a card's name, picked from every one allowed: the protocol has no
 -- prompt for typed text. Nothing where none is allowed.

@@ -1,21 +1,40 @@
+{-# LANGUAGE GADTs #-}
 {-# LANGUAGE Safe #-}
 
--- | A change to who plays or sees a game under way (#13303): what the host
+-- | A change to who plays or sees a game under way (#13303), or a shortcut
+-- taken in it (CR 733.2), which the game itself does not log: what the host
 -- tells every other page of it (Parun.Web.Link.MkChanged), and each page's
 -- log keeps (Parun.Web.Log.MkChanged).
 module Parun.Web.Change where
 
+import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
+import qualified Data.List as List
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.PlayerId as Codec.PlayerId
 import qualified Parun.Codec.Viewpoint as Codec.Viewpoint
+import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.Play.Offer as Offer
+import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Play.Wording as Wording
+import qualified Parun.Types.Action as Action
+import qualified Parun.Types.Asked as Asked
+import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Question as Question
+import qualified Parun.Types.Request as Request
+import qualified Parun.Types.ShortcutPass as ShortcutPass
+import qualified Parun.Types.ShortcutPoint as ShortcutPoint
+import qualified Parun.Types.ShortcutRepeat as ShortcutRepeat
+import qualified Parun.Types.ShortcutStep as ShortcutStep
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.Level as Level
 import qualified Parun.Web.Name as Name
@@ -33,6 +52,9 @@ data Change
   | -- | A spectator, by its number in the game and its name where that is on
     -- the list (Parun.Web.Name.onList), comes, goes or sees another level.
     MkSpectator Natural.Natural (Maybe Text.Text) Attending
+  | -- | CR 733.2: this player repeated a pass, what they did in it so worded,
+    -- this many times; whoever stopped it, and in which repeat.
+    MkRepeated PlayerId.PlayerId Text.Text Natural.Natural (Maybe (PlayerId.PlayerId, Natural.Natural))
   deriving (Eq, Show)
 
 -- | How a spectator watches from now on.
@@ -53,11 +75,13 @@ codec =
         MkPlayerSeated {} -> "MkPlayerSeated"
         MkHostSees _ -> "MkHostSees"
         MkSpectator {} -> "MkSpectator"
+        MkRepeated {} -> "MkRepeated"
     )
     [ Arm.payload "MkBotSeated" Codec.PlayerId.codec MkBotSeated (\change -> case change of MkBotSeated seat -> Just seat; _ -> Nothing),
       Arm.payload "MkPlayerSeated" (Common.tuple Codec.PlayerId.codec (Common.tuple listed (Common.maybe Common.natural))) (\(seat, (name, was)) -> MkPlayerSeated seat name was) (\change -> case change of MkPlayerSeated seat name was -> Just (seat, (name, was)); _ -> Nothing),
       Arm.payload "MkHostSees" Codec.Viewpoint.codec MkHostSees (\change -> case change of MkHostSees level -> Just level; _ -> Nothing),
-      Arm.payload "MkSpectator" (Common.tuple Common.natural (Common.tuple listed attending)) (\(n, (name, how)) -> MkSpectator n name how) (\change -> case change of MkSpectator n name how -> Just (n, (name, how)); _ -> Nothing)
+      Arm.payload "MkSpectator" (Common.tuple Common.natural (Common.tuple listed attending)) (\(n, (name, how)) -> MkSpectator n name how) (\change -> case change of MkSpectator n name how -> Just (n, (name, how)); _ -> Nothing),
+      Arm.payload "MkRepeated" (Common.tuple (Common.tuple Codec.PlayerId.codec Common.text) (Common.tuple Common.natural (Common.maybe (Common.tuple Codec.PlayerId.codec Common.natural)))) (\((seat, did), (times, stopped)) -> MkRepeated seat did times stopped) (\change -> case change of MkRepeated seat did times stopped -> Just ((seat, did), (times, stopped)); _ -> Nothing)
     ]
 
 attending :: Codec.Codec Attending
@@ -98,3 +122,36 @@ sentence naming change = case change of
       MkWatches level -> Text.pack " is watching and sees: " <> Level.name level <> Text.pack "."
       MkSees level -> Text.pack " now sees: " <> Level.name level <> Text.pack "."
       MkLeft -> Text.pack " stopped watching."
+  MkRepeated seat did times stopped ->
+    let said verb = Wording.player naming seat <> Text.pack verb <> (if times == 1 then Text.pack "once" else Wording.count times "time") <> Text.pack ": " <> did <> Text.pack "."
+     in case stopped of
+          Nothing -> said " repeated this "
+          Just (by, lap) -> said " set out to repeat this " <> Text.pack " " <> Wording.player naming by <> Text.pack (" stopped it in repeat " <> show lap <> ".")
+
+-- | The shortcut under way once this prompt was answered so (CR 733.2), the
+-- one before it `held`: as proposed, then as each review leaves it. Worded
+-- from what every player sees, since each is told of it.
+repeating :: Asked.Asked GameState.GameState r -> r -> Maybe Change -> Maybe Change
+repeating asked answer held = case Asked.prompt asked of
+  Prompt.ProposeShortcut _ seat passes -> do
+    ShortcutRepeat.MkShortcutRepeat which times <- answer
+    pass <- Maybe.listToMaybe (List.genericDrop which (NonEmpty.toList passes))
+    let shown = PlayerView.viewFor Viewpoint.Public (Asked.game asked)
+        did = do
+          offered <- foldMap pure (Protocol.requestFor asked)
+          one <- take 1 (List.genericDrop which (Foldable.fold (Protocol.field "passes" (Question.offer (Request.question offered)) >>= Protocol.arrayOf)))
+          (step, taken) <- zip (NonEmpty.toList (ShortcutPass.steps pass)) (Foldable.fold (Protocol.field "steps" one >>= Protocol.arrayOf))
+          Monad.guard (ShortcutStep.action step /= Action.Pass)
+          pure (Offer.actionPhrase Nothing shown taken)
+    pure (MkRepeated seat (Text.intercalate (Text.pack ", ") did) times Nothing)
+  Prompt.ReviewShortcut _ by _ _ -> case (held, answer) of
+    (Just (MkRepeated seat did times _), Just point) -> Just (MkRepeated seat did times (Just (by, ShortcutPoint.lap point)))
+    _ -> held
+  _ -> held
+
+-- | Whether a prompt is still about a shortcut's terms, none of it taken.
+settling :: Asked.Asked GameState.GameState r -> Bool
+settling asked = case Asked.prompt asked of
+  Prompt.ProposeShortcut {} -> True
+  Prompt.ReviewShortcut {} -> True
+  _ -> False

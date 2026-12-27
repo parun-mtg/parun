@@ -63,6 +63,7 @@ import qualified Parun.Types.ShortcutPoint as ShortcutPoint
 import qualified Parun.Types.ShortcutProposal as ShortcutProposal
 import qualified Parun.Types.ShortcutRepeat as ShortcutRepeat
 import qualified Parun.Types.ShortcutStep as ShortcutStep
+import qualified Parun.Types.StackTop as StackTop
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
@@ -146,6 +147,7 @@ record before after was heard window = case (window, TurnRegisters.priority (Gam
                     PlayedDecision.MkPlayedDecision
                       { PlayedDecision.holder = holder,
                         PlayedDecision.action = chosen,
+                        PlayedDecision.top = topOf before,
                         PlayedDecision.answers = answers heard,
                         PlayedDecision.involved = asked heard <> hands,
                         PlayedDecision.nextObject = nextObject before,
@@ -173,6 +175,11 @@ reversedWhole before after pid =
 
 logOf :: GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
 logOf = TurnRegisters.events . GameState.turn
+
+topOf :: GameState.GameState -> Maybe StackTop.StackTop
+topOf gs = do
+  oid <- Maybe.listToMaybe (TurnRegisters.stack (GameState.turn gs))
+  pure (if Game.isAbility oid gs then StackTop.Ability (Game.abilitySourceOf oid gs) else StackTop.Spell oid)
 
 nextObject :: GameState.GameState -> ObjectId.ObjectId
 nextObject = Bookkeeping.nextObjectId . GameState.bookkeeping
@@ -463,7 +470,7 @@ propose :: PlayerId.PlayerId -> NonEmpty.NonEmpty Pass -> Moment -> Game.Type.Ga
 propose pid offered now =
   let gs = game now
       asking limits = do
-        answer <- Game.choose (Prompt.ProposeShortcut (Decide.deciderFor pid gs) pid (fmap (\(pass, most) -> ShortcutPass.MkShortcutPass (stepsOf gs pass) most) limits))
+        answer <- Game.choose (Prompt.ProposeShortcut (Decide.deciderFor pid gs) pid (fmap (\(pass, most) -> ShortcutPass.MkShortcutPass (stepsOf gs pass) most (most < mostRepeats gs)) limits))
         case answer of
           Just (ShortcutRepeat.MkShortcutRepeat which times)
             | Just (pass, most) <- lookup which (zip [0 ..] (NonEmpty.toList limits)),
@@ -483,7 +490,15 @@ stepsOf :: GameState.GameState -> Pass -> NonEmpty.NonEmpty ShortcutStep.Shortcu
 stepsOf gs pass =
   let since = Seq.drop (PlayedDecision.logged (NonEmpty.head (decisions pass))) (logOf gs)
       current oid = let now = became since oid in if Maybe.isJust (Game.lookupObject now gs) then now else oid
-      shown decision = ShortcutStep.MkShortcutStep (PlayedDecision.holder decision) (Identity.runIdentity (ObjectIds.action (Identity.Identity . current) (PlayedDecision.action decision)))
+      topped top = case top of
+        StackTop.Spell oid -> StackTop.Spell (current oid)
+        StackTop.Ability source -> StackTop.Ability (fmap current source)
+      shown decision =
+        ShortcutStep.MkShortcutStep
+          { ShortcutStep.player = PlayedDecision.holder decision,
+            ShortcutStep.action = Identity.runIdentity (ObjectIds.action (Identity.Identity . current) (PlayedDecision.action decision)),
+            ShortcutStep.top = fmap topped (PlayedDecision.top decision)
+          }
    in fmap shown (decisions pass)
 
 -- | CR 733.2b: each other player still in the game, in turn order from `pid`,

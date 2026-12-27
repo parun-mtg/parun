@@ -50,7 +50,9 @@ import qualified Parun.Types.ShortcutPass as ShortcutPass
 import qualified Parun.Types.ShortcutPoint as ShortcutPoint
 import qualified Parun.Types.ShortcutProposal as ShortcutProposal
 import qualified Parun.Types.ShortcutRepeat as ShortcutRepeat
+import qualified Parun.Types.ShortcutStep as ShortcutStep
 import qualified Parun.Types.Sickness as Sickness
+import qualified Parun.Types.StackTop as StackTop
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
 -- A loop on a board: which action begins or goes on with a pass once the stack
@@ -64,7 +66,8 @@ data Combo = MkCombo
   }
 
 -- What Alice is to do: this many passes by hand, then propose each of these
--- counts in turn, then stop at her next decision.
+-- counts in turn, a zero stopping at the question, then stop at her next
+-- decision.
 data Plan = MkPlan
   { begun :: Natural.Natural,
     byHand :: Natural.Natural,
@@ -104,7 +107,8 @@ playing combo stops plan0 =
                   | Foldable.elem Action.RepeatPass menu, _ : _ <- proposing plan -> go plan (k Action.RepeatPass)
                   | otherwise -> Just (MkStanding plan asked)
                 Prompt.ProposeShortcut _ _ passes
-                  | times : rest <- proposing plan ->
+                  | times : rest <- proposing plan,
+                    times > 0 ->
                       go
                         plan {proposing = rest, allowed = allowed plan <> fmap (ShortcutPass.most . snd) (filter ((== whole combo) . fst) (zip [0 ..] (NonEmpty.toList passes)))}
                         (k (Just (ShortcutRepeat.MkShortcutRepeat (whole combo) times)))
@@ -282,6 +286,17 @@ spec s registry = Spec.describe s "Shortcut" $ do
         cut = playing limited Map.empty (planned 1 [9, 3])
     Spec.assertEqWith s "the most offered, then once cut" (fmap (allowed . planOf) cut) (Just [100, 3])
     Spec.assertBool s (fmap gameOf cut == fmap gameOf (playing limited Map.empty (planned 4 []))) "three more passes, as asked the second time"
+
+  Spec.it s "a step tells what is on top of the stack, and a pass that it ran out" $ do
+    loop <- gond s registry S.bothPlayers
+    let placed n = Maybe.listToMaybe (drop n (Map.keys (GameState.objects (board loop))))
+        short = loop {board = Limit.under Limits.standard {Limits.objects = 4 + Int.toNaturalSaturating (Map.size (GameState.objects (board loop)))} (board loop)}
+        offered combo counts = case playing combo Map.empty (planned 1 counts) of
+          Just (MkStanding _ asked) | Prompt.ProposeShortcut _ _ (pass NonEmpty.:| _) <- Asked.prompt asked -> Just pass
+          _ -> Nothing
+        ability = Just . StackTop.Ability . placed
+    Spec.assertEqWith s "the Bears' ability, then the Alarm's" (fmap (fmap ShortcutStep.top . NonEmpty.toList . ShortcutPass.steps) (offered loop [0])) (Just [Nothing, ability 0, ability 0, ability 2, ability 2])
+    Spec.assertEqWith s "untried, then cut short" (fmap ShortcutPass.exhausted (offered loop [0]), fmap ShortcutPass.exhausted (offered short [9, 0])) (Just False, Just True)
 
   Spec.it s "CR 733.2b each other player reviews in turn order, seeing what the last one shortened" $ do
     loop <- gond s registry S.threePlayers >>= lightning s registry S.bob >>= lightning s registry S.carol

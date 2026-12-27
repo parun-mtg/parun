@@ -322,7 +322,7 @@ seenOf value =
         marks' <- Common.field "marks" fields >>= Codec.decode marks
         logged' <- Common.field "logged" fields >>= Common.asArray >>= traverse seatLog
         lives' <- Common.field "lives" fields >>= Codec.decode trail
-        pure (Ending.MkSeen (Map.fromList marks') (Map.fromList logged') (Seq.fromList lives'))
+        pure (Ending.MkSeen (Map.fromList marks') (Map.fromList logged') (Seq.fromList lives') Set.empty)
 
 -- | How far each seat has read each game's log (Ending.marks) on the wire.
 marks :: Codec.Codec [((Maybe PlayerId.PlayerId, Natural.Type.Natural), (Natural.Type.Natural, Natural.Type.Natural))]
@@ -490,6 +490,7 @@ changedBy change = case change of
   Change.MkPlayerSeated seat name _ -> placed seat (\p -> p {bot = False, who = Foldable.asum [name, who p]})
   Change.MkHostSees _ -> id
   Change.MkSpectator {} -> id
+  Change.MkRepeated {} -> id
 
 -- | What someone in a game has seen as it starts, from this seat or none:
 -- who watches it and what they see, the host among them, which a rejoining

@@ -107,10 +107,16 @@ freshOf seat state = Int.toNaturalSaturating (Seq.length (loggedFor seat state) 
 witness :: PlayerView.PlayerView -> Seat -> Seat
 witness view state = state {sighted = Ending.see (names state) view (sighted state)}
 
--- | The page's state with this change of who plays a seat logged for `seat`,
--- the seats called as until then.
+-- | The page's state with this change logged for `seat`, the seats called as
+-- until then; a shortcut's line after all the seat has yet to read of the
+-- game it was proposed in.
 note :: Change.Change -> PlayerId.PlayerId -> Seat -> Seat
-note change seat state = state {sighted = Ending.note (names state) change (Just seat) (sighted state)}
+note change seat state =
+  let upTo = case change of
+        Change.MkRepeated {} -> foldMap (pure . fst) (Map.lookup seat (standing state))
+        _ -> []
+      caught = Foldable.foldr witness state upTo
+   in caught {sighted = Ending.note (names state) change (Just seat) (sighted caught)}
 
 -- | The page's state with the request kept as the last its seat was asked,
 -- newer than the board it saw stand before.
@@ -120,9 +126,12 @@ keepAsked request state =
    in state {latest = Map.insert seat request (latest state), standing = Map.delete seat (standing state)}
 
 -- | The page's state with the game as `seat` sees it at a decision another
--- seat makes, at this depth (Request.depth).
+-- seat makes, at this depth (Request.depth), read at once where the seat's log
+-- sums up what led there (Ending.summed).
 stand :: PlayerId.PlayerId -> PlayerView.PlayerView -> Natural.Natural -> Seat -> Seat
-stand seat shown depth state = state {standing = Map.insert seat (shown, depth) (standing state)}
+stand seat shown depth state =
+  let now = if Set.member (Just seat) (Ending.summed (sighted state)) then witness shown state else state
+   in now {standing = Map.insert seat (shown, depth) (standing now)}
 
 -- | The page's state once a bot plays this seat, which its player had here
 -- until then: nothing the seat had set for itself answers for it any more.

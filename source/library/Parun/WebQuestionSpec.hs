@@ -39,6 +39,7 @@ import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Limit as Limit
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Projection as Projection
@@ -119,6 +120,7 @@ import qualified Parun.Types.HandActionIndex as HandActionIndex
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordInstance as KeywordInstance
+import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.Mana as Mana.Type
@@ -179,6 +181,7 @@ import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.ShortcutPoint as ShortcutPoint
+import qualified Parun.Types.ShortcutRepeat as ShortcutRepeat
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotName as SlotName
@@ -209,6 +212,7 @@ import qualified Parun.Web.Patch as Patch
 import qualified Parun.Web.Printed as Printed
 import qualified Parun.Web.Question as Question.Web
 import qualified Parun.Web.Replay as Replay
+import qualified Parun.Web.Seat as Seat
 import qualified Parun.Web.Side as Side
 import qualified Parun.Web.Stops as Stops
 
@@ -1803,26 +1807,106 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "a seat out of the combat passes" (passed S.carol (fought CombatStep.DeclareAttackers atBob Map.empty)) passes
     Spec.assertEqWith s "a lone pass passes" (Question.Web.automatic Stops.auto (requestFor (fought CombatStep.DeclareBlockers atBob Map.empty) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass]))) (Just (R.Number 0))
 
-  Spec.it s "CR 733.2 a shortcut's review names each place to stop it, no level answers it, and stopping it leaves no Pass" $ do
+  Spec.it s "CR 733.2a a pass is repeated as often as its player says, from a button beside Pass" $ do
+    loop <- ShortcutSpec.gond s registry S.bothPlayers
+    let short = loop {ShortcutSpec.board = Limit.under Limits.standard {Limits.objects = 4 + Int.toNaturalSaturating (Map.size (GameState.objects (ShortcutSpec.board loop)))} (ShortcutSpec.board loop)}
+        at combo hand counts = ShortcutSpec.playing combo Map.empty (ShortcutSpec.planned hand counts) >>= standingRequest
+        proposes n times = Just (Question.Web.MkReplied (R.Array [R.Number n, R.Number times]))
+        stepped picks request = Foldable.foldl' (\picked (event, typed) -> case Question.Web.step Wording.unnamed request picked event (Text.pack typed) of Question.Web.MkPicking now -> now; _ -> picked) (Question.Web.initial request) picks
+        says picked piece request = Text.isInfixOf (Text.pack piece) (pageText request picked)
+        menu = at loop 1 []
+        asked = at loop 1 [0]
+        cut = at short 1 [9, 0]
+        two = at loop 2 [0]
+    Spec.assertEqWith s "Repeat\x2026, beside Pass" (fmap (\request -> tapOn request Set.empty "Repeat\x2026") menu) (fmap (fmap (Question.Web.MkReplied . R.Number . toInteger) . repeatIndex) menu)
+    Spec.assertBool s (maybe False (Maybe.isJust . repeatIndex) menu) "which the menu offers"
+    let only actions = Offer.onlyPass . Question.offer . Request.question $ requestFor (ShortcutSpec.board loop) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice actions)
+    Spec.assertEqWith s "a seat that can repeat can do more than pass" (Maybe.isJust (only [Action.Pass]), only [Action.Pass, Action.RepeatPass]) (True, Nothing)
+    Spec.assertEqWith s "no level answers the proposal" (fmap (\request -> fmap (\level -> Question.Web.automatic level request) [Stops.auto, Stops.standard, Stops.full]) asked) (Just [Nothing, Nothing, Nothing])
+    Spec.assertEqWith s "nor does a stop passing on" (fmap (\request -> fmap (\stop -> fst (Question.Web.passesFor stop request)) [Question.Web.MkStacked, Question.Web.MkTurns Question.Web.MkOwnTurn]) asked) (Just [Nothing, Nothing])
+    Spec.assertEqWith s "its steps" (fmap (says Set.empty "You activate Grizzly BearsYou passPlayer 2 passesYou passPlayer 2 passes") asked) (Just True)
+    Spec.assertEqWith s "once, until told otherwise" (asked >>= \request -> tapOn request (stepped [] request) "Propose") (proposes 0 1)
+    Spec.assertEqWith s "one more" (asked >>= \request -> tapOn request (stepped [] request) "One more times") (Just (Question.Web.MkPicking (Set.fromList [(0, 0), (1, 2)])))
+    Spec.assertEqWith s "a count typed" (asked >>= \request -> tapOn request (stepped [(Question.Web.MkTyped, "50")] request) "Propose") (proposes 0 50)
+    Spec.assertEqWith s "past the most" (fmap (\request -> Question.Web.step Wording.unnamed request Set.empty Question.Web.MkTyped (Text.pack "101")) asked) (Just (Question.Web.MkRefused (Text.pack "Type a number from 1 to 100.")))
+    Spec.assertEqWith s "or none" (asked >>= \request -> tapOn request Set.empty "Never mind") (Just (Question.Web.MkReplied R.Null))
+    Spec.assertEqWith s "a lower most is explained, and taken" (fmap (\request -> (says (stepped [] request) "This can only be repeated 3 times." request, tapOn request (stepped [] request) "Propose")) cut) (Just (True, proposes 0 3))
+    Spec.assertEqWith s "and not before" (fmap (says Set.empty "can only be repeated") asked) (Just False)
+    Spec.assertEqWith s "the newest pass first, each by its first step and length" (fmap (says Set.empty "Activate Grizzly Bears (5 steps)Activate Grizzly Bears (10 steps)") two) (Just True)
+    Spec.assertEqWith s "another picked" (two >>= \request -> tapOn request (stepped [(Question.Web.MkToggle 0 1, "")] request) "Propose") (proposes 1 1)
+
+  Spec.it s "CR 733.2b / 733.2c a shortcut is accepted, or stopped in a repeat with something on the stack, and stopping it leaves no Pass" $ do
     loop <- ShortcutSpec.gond s registry S.bothPlayers >>= ShortcutSpec.lightning s registry S.bob
-    let words' gs prompt = Html.content (Question.Web.view Wording.unnamed (requestFor gs prompt) Question.Web.blank)
-        reviewed = do
-          ended <- ShortcutSpec.playing loop Map.empty (ShortcutSpec.planned 1 [2])
+    unarmed <- ShortcutSpec.gond s registry S.bothPlayers
+    let reviewOf combo = do
+          ended <- ShortcutSpec.playing combo Map.empty (ShortcutSpec.planned 1 [2])
           (pid, proposal, points) <- Maybe.listToMaybe (ShortcutSpec.reviews (ShortcutSpec.planOf ended))
-          pure (requestFor (ShortcutSpec.gameOf ended) (Prompt.ReviewShortcut (Decider.MkDecider pid) pid proposal points))
-        labels request = fmap snd (Question.Web.indexed Wording.unnamed (PlayerView.viewFor (Viewpoint.Seat S.bob) (ShortcutSpec.board loop)) request)
-        ofMenu standing = fmap (\(pid, menu) -> (requestFor (ShortcutSpec.gameOf standing) (Prompt.ChooseAction (Decider.MkDecider pid) pid menu), words' (ShortcutSpec.gameOf standing) (Prompt.ChooseAction (Decider.MkDecider pid) pid menu))) (ShortcutSpec.menuOf standing)
-        stopped = ShortcutSpec.playing loop (Map.singleton S.bob (ShortcutPoint.MkShortcutPoint 1 2)) (ShortcutSpec.planned 1 [1]) >>= ofMenu
-        proposer = ShortcutSpec.playing loop Map.empty (ShortcutSpec.planned 1 []) >>= ofMenu
-    Spec.assertEqWith
-      s
-      "accepting, then each place"
-      (reviewed >>= labels)
-      (Just (fmap Text.pack ["Accept", "Stop it in repeat 1, after step 2 (Player 1 passes)", "Stop it in repeat 1, after step 4 (Player 1 passes)", "Stop it in repeat 2, after step 2 (Player 1 passes)", "Stop it in repeat 2, after step 4 (Player 1 passes)"]))
-    Spec.assertEqWith s "no level answers the review" (fmap (\request -> fmap (\setting -> Question.Web.automatic setting request) [Stops.auto, Stops.standard, Stops.full]) reviewed) (Just [Nothing, Nothing, Nothing])
-    Spec.assertEqWith s "nor the priority after stopping it" (fmap (Question.Web.automatic Stops.auto . fst) stopped) (Just Nothing)
-    Spec.assertEqWith s "which says why Pass is missing" (fmap (Text.isInfixOf (Text.pack "do something other than pass") . snd) stopped) (Just True)
-    Spec.assertEqWith s "the proposer's menu shows no such action" (fmap (Text.isInfixOf (Text.pack "epeat") . snd) proposer) (Just False)
+          pure (requestFor (ShortcutSpec.board combo) (Prompt.ReviewShortcut (Decider.MkDecider pid) pid proposal points))
+        reviewed = reviewOf loop
+        stop :: Set.Set (Natural.Type.Natural, Natural.Type.Natural)
+        stop = Set.singleton (0, 0)
+        replies n = Just (Question.Web.MkReplied (R.Number n))
+        tap picked label = reviewed >>= \request -> tapOn request picked label
+        stopped = ShortcutSpec.playing loop (Map.singleton S.bob (ShortcutPoint.MkShortcutPoint 1 2)) (ShortcutSpec.planned 1 [1]) >>= standingRequest
+        levels request = fmap (\level -> Question.Web.automatic level request) [Stops.auto, Stops.standard, Stops.full]
+        skips request = fmap (\until' -> fst (Question.Web.passesFor until' request)) [Question.Web.MkStacked, Question.Web.MkTurns Question.Web.MkOwnTurn]
+    Spec.assertEqWith s "who proposes what" (fmap (Text.isInfixOf (Text.pack "Player 1 wants to repeat this 2 times.Player 1 activates Grizzly BearsPlayer 1 passesYou pass") . flip pageText Set.empty) reviewed) (Just True)
+    Spec.assertEqWith s "accepting" (tap Set.empty "Accept") (replies 0)
+    Spec.assertEqWith s "stopping" (tap Set.empty "Stop it\x2026") (Just (Question.Web.MkPicking stop))
+    Spec.assertEqWith s "at each chance of the first repeat" (fmap (tap stop) ["With Grizzly Bears's ability on the stack", "With Intruder Alarm's ability on the stack"]) [replies 1, replies 2]
+    Spec.assertEqWith s "then the next repeat" (tap stop "One more repeat") (Just (Question.Web.MkPicking (Set.insert (1, 2) stop)))
+    Spec.assertEqWith s "and its chances" (fmap (tap (Set.insert (1, 2) stop)) ["With Grizzly Bears's ability on the stack", "With Intruder Alarm's ability on the stack"]) [replies 3, replies 4]
+    Spec.assertEqWith s "or back" (tap stop "Back") (Just (Question.Web.MkPicking Set.empty))
+    Spec.assertEqWith s "no chance, so only Accept" (reviewOf unarmed >>= \request -> pure (fmap (tapOn request Set.empty) ["Accept", "Stop it\x2026"])) (Just [replies 0, Nothing])
+    Spec.assertEqWith s "neither a level nor a stop passing on answers the review" (fmap (\request -> levels request <> skips request) reviewed) (Just (replicate 5 Nothing))
+    Spec.assertEqWith s "nor the priority after stopping it" (fmap (\request -> levels request <> skips request) stopped) (Just (replicate 5 Nothing))
+    Spec.assertEqWith s "which has no Pass" (stopped >>= \request -> tapOn request Set.empty "Pass and resolve") Nothing
+    Spec.assertEqWith s "and says why" (fmap (Text.isInfixOf (Text.pack "You stopped the repeat, so do something other than pass.") . flip pageText Set.empty) stopped) (Just True)
+    three <- ShortcutSpec.gond s registry S.threePlayers >>= ShortcutSpec.lightning s registry S.bob
+    let conceding = do
+          request <- ShortcutSpec.playing three (Map.singleton S.bob (ShortcutPoint.MkShortcutPoint 1 2)) (ShortcutSpec.planned 1 [1]) >>= standingRequest
+          let page = Question.Web.view Wording.unnamed request Question.Web.blank
+          path <- Html.search (\html -> case html of Html.MkElement node -> Maybe.isJust (Html.propertyOf (Text.pack "data-concede") node); Html.MkText _ -> False) page
+          event <- Html.handler (Text.pack "concede") path page
+          pure (event, Question.Web.step Wording.unnamed request Set.empty event Text.empty)
+    Spec.assertEqWith s "CR 104.3a and still concedes, where that ends no game" conceding (Just (Question.Web.MkConcede, Question.Web.MkConceded))
+
+  Spec.it s "CR 733.2 the log tells a shortcut in one line, in place of all it did" $ do
+    loop <- ShortcutSpec.gond s registry S.bothPlayers >>= ShortcutSpec.lightning s registry S.bob
+    let proposedAt = ShortcutSpec.playing loop Map.empty (ShortcutSpec.planned 1 [0])
+        after' = ShortcutSpec.playing loop Map.empty (ShortcutSpec.planned 1 [3])
+        proposal = case proposedAt of
+          Just (ShortcutSpec.MkStanding _ asked) | Prompt.ProposeShortcut {} <- Asked.prompt asked -> Change.repeating asked (Just (ShortcutRepeat.MkShortcutRepeat 0 3)) Nothing
+          _ -> Nothing
+        review = do
+          ended <- after'
+          (pid, shown, points) <- Maybe.listToMaybe (ShortcutSpec.reviews (ShortcutSpec.planOf ended))
+          pure (Asked.MkAsked [] (ShortcutSpec.board loop) (Prompt.ReviewShortcut (Decider.MkDecider pid) pid shown points))
+        reviewedAs answer = review >>= \asked -> Change.repeating asked answer proposal
+        viewed pid standing = PlayerView.viewFor (Viewpoint.Seat pid) (ShortcutSpec.gameOf standing)
+        fresh = Seat.newSeat Wording.unnamed (Just S.bob) Ending.unseen Stops.standard
+        -- Bob's log from the proposal on: the line, then what the next view adds.
+        told change = do
+          before <- proposedAt
+          ended <- after'
+          let read' = Seat.stand S.bob (viewed S.bob before) 0 fresh
+              -- A guest's page draws the game as it stood once more before
+              -- it hears how it stands.
+              noted = Seat.stand S.bob (viewed S.bob ended) 0 (Seat.witness (viewed S.bob before) (Seat.note change S.bob read'))
+              -- All he had to read before it is there still.
+              had = Seat.loggedFor S.bob (Seat.witness (viewed S.bob before) fresh)
+          pure (Seq.length had > 0, Seq.take (Seq.length had) (Seat.loggedFor S.bob noted) == had, Foldable.toList (Seq.drop (Seq.length had) (Seat.loggedFor S.bob noted)), filter (not . Log.isTurn) (Foldable.toList (Seq.drop (Seq.length (Seat.loggedFor S.bob noted)) (Seat.loggedFor S.bob (Seat.witness (viewed S.bob ended) noted)))))
+        line = Log.MkChanged . Text.pack
+        -- What the game does past the view the line sums up.
+        onward change = do
+          before <- proposedAt
+          ended <- after'
+          next <- ShortcutSpec.playing loop Map.empty (ShortcutSpec.planned 5 [])
+          let noted = Seat.stand S.bob (viewed S.bob ended) 0 (Seat.note change S.bob (Seat.stand S.bob (viewed S.bob before) 0 fresh))
+          pure (Seq.length (Seat.loggedFor S.bob (Seat.witness (viewed S.bob next) noted)) > Seq.length (Seat.loggedFor S.bob noted) + 1)
+    Spec.assertEqWith s "accepted" (reviewedAs Nothing >>= told) (Just (True, True, [line "Player 1 repeated this 3 times: activate Grizzly Bears."], []))
+    Spec.assertEqWith s "and logs on from there" (reviewedAs Nothing >>= onward) (Just True)
+    Spec.assertEqWith s "stopped" (reviewedAs (Just (ShortcutPoint.MkShortcutPoint 2 2)) >>= told) (Just (True, True, [line "Player 1 set out to repeat this 3 times: activate Grizzly Bears. Player 2 stopped it in repeat 2."], []))
 
   Spec.it s "CR 115.1 standard stops at something on the stack aimed at the seat, and auto passes it" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -2689,6 +2773,29 @@ autoHotseat question = do
 
 inMain :: GameState.GameState -> GameState.GameState
 inMain gs = gs {GameState.turn = (GameState.turn gs) {TurnRegisters.phase = Phase.PrecombatMain, TurnRegisters.remaining = Seq.drop 1 (Seq.dropWhileL (/= Phase.PrecombatMain) (TurnRegisters.remaining (GameState.turn gs)))}}
+
+-- | The request a question left standing sends.
+standingRequest :: ShortcutSpec.Standing -> Maybe Request.Request
+standingRequest (ShortcutSpec.MkStanding _ asked) = Protocol.requestFor asked
+
+-- | The text a request's page shows with these picks.
+pageText :: Request.Request -> Set.Set (Natural.Type.Natural, Natural.Type.Natural) -> Text.Text
+pageText request picked = Html.content (Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = picked})
+
+-- | What tapping the button so named does, with these picks.
+tapOn :: Request.Request -> Set.Set (Natural.Type.Natural, Natural.Type.Natural) -> String -> Maybe Question.Web.Outcome
+tapOn request picked label = do
+  let page = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = picked}
+      wanted html = case html of
+        Html.MkElement node -> Html.tag node == Text.pack "button" && Html.spoken html == Text.pack label
+        Html.MkText _ -> False
+  path <- Html.search wanted page
+  event <- Html.handler (Text.pack "click") path page
+  pure (Question.Web.step Wording.unnamed request picked event Text.empty)
+
+-- | Where a menu's offer to repeat a pass sits.
+repeatIndex :: Request.Request -> Maybe Int
+repeatIndex request = Protocol.arrayOf (Question.offer (Request.question request)) >>= List.findIndex ((== Just (Text.pack "RepeatPass")) . Question.Web.actionOf)
 
 -- | The request the line protocol sends for a prompt, with the deciding seat's view.
 requestFor :: GameState.GameState -> Prompt.Prompt r -> Request.Request
