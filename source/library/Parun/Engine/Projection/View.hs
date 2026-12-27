@@ -1204,10 +1204,13 @@ copiableCharacteristics oid gs =
 -- are applyCopyException's; a re-application passes Nothing for both, which the
 -- settled list no longer asks about.
 withCopyExceptions :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
-withCopyExceptions this own exceptions pc =
-  (Foldable.foldl' (applyCopyException this own) pc exceptions)
-    { PC.exceptions = PC.exceptions pc <> Foldable.concatMap (settleCopyException this own) exceptions
-    }
+withCopyExceptions this own exceptions pc
+  -- Nearly every projection: the record kept rather than copied.
+  | Foldable.null exceptions = pc
+  | otherwise =
+      (Foldable.foldl' (applyCopyException this own) pc exceptions)
+        { PC.exceptions = PC.exceptions pc <> Foldable.concatMap (settleCopyException this own) exceptions
+        }
 
 -- CR 707.9b: the exceptions of ONE copy effect that can apply to these copied
 -- values, each judged against the card types the copy has once every exception

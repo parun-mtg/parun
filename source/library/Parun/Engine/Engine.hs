@@ -828,10 +828,14 @@ placePendingTriggersGiven given = do
         -- CR 603.10's per-group samples are spent with the batch they were taken
         -- for. Cleared rather than left standing, which bounds both the map and
         -- the game states its unforced thunks retain. CR 603.8's held boards are
-        -- spent likewise.
+        -- spent likewise, and so are the samples the board at the last control
+        -- sample carries, forced so that it lets them go.
         GameState.snapshots =
           (GameState.snapshots g)
-            { Snapshots.heldBoards = [],
+            { Snapshots.boardAtControlSample = case Snapshots.boardAtControlSample (GameState.snapshots g) of
+                Nothing -> Nothing
+                Just board -> let spent = board {GameState.snapshots = (GameState.snapshots board) {Snapshots.battlefieldWhenTriggered = Map.empty}} in seq spent (Just spent),
+              Snapshots.heldBoards = [],
               Snapshots.boardAfterEvent = Map.empty,
               Snapshots.boardBeforeEvent = Map.empty,
               Snapshots.battlefieldWhenTriggered = Map.empty
@@ -1888,7 +1892,7 @@ openPriorityWindow = do
 -- fresh one where `sharesSnapshot` holds.
 --
 -- Offers a shortcut repeating a pass just played (CR 733.2a), last, where the
--- holder has one, and notes what the decision was for a later one
+-- holder has one, then one passing until the stack is empty, and notes what the decision was for a later one
 -- (Parun.Engine.Shortcut).
 priorityDecision :: Shortcut.Deciding
 priorityDecision handed trail = do
@@ -2034,7 +2038,10 @@ unrecordedDecision now handed trail = do
                           repeatable = case now of
                             Just moment | offersAChoice && narrowedChoice -> Shortcut.passes (recordedDecision Nothing) p menu moment
                             _ -> []
-                          shown = menu <> (Action.Type.RepeatPass <$ take 1 repeatable)
+                          -- CR 733.2a: offered on a menu of Pass alone too,
+                          -- being no choice for CR 104.4b.
+                          passable = Foldable.any (Shortcut.passable p) now
+                          shown = menu <> (Action.Type.RepeatPass <$ take 1 repeatable) <> (Action.Type.PassUntilEmpty <$ Monad.guard passable)
                       answered <-
                         if offersAChoice && narrowedChoice
                           then Game.choose (Prompt.ChooseAction decider p shown)
@@ -2053,6 +2060,7 @@ unrecordedDecision now handed trail = do
                       let chosen
                             | Foldable.elem answered menu = answered
                             | answered == Action.Type.RepeatPass && not (Foldable.null repeatable) = answered
+                            | answered == Action.Type.PassUntilEmpty && passable = answered
                             | mustAct = Maybe.fromMaybe Action.Type.Pass (Maybe.listToMaybe menu)
                             | otherwise = Action.Type.Pass
                           refusing completion = not (Set.null refusedCompletions) && Set.member (Fragmented.choiceKey here chosen, Fragmented.completionKey here completion) refusedCompletions
@@ -2069,6 +2077,9 @@ unrecordedDecision now handed trail = do
                         Action.Type.RepeatPass -> case (now, NonEmpty.nonEmpty repeatable) of
                           (Just moment, Just offered) -> Shortcut.propose p offered moment
                           _ -> pure (PriorityWindow.Open trail, Nothing)
+                        Action.Type.PassUntilEmpty -> case now of
+                          Just moment -> Shortcut.proposePassing (recordedDecision Nothing) p moment
+                          Nothing -> pure (PriorityWindow.Open trail, Nothing)
                         Action.Type.Pass -> do
                           -- modify' over `State.put gs {...}`: `gs` predates
                           -- the prompt, and putting it back would discard

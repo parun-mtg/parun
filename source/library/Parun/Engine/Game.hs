@@ -3064,10 +3064,10 @@ storedCopyFace oid gs face = case storedCopyOf oid gs of
 -- The row `storedCopyOf` reads: the latest stored copy effect covering the
 -- object (CR 613.7).
 latestStoredCopy :: ObjectId.ObjectId -> GameState.GameState -> Maybe ActiveCopy.ActiveCopy
-latestStoredCopy oid gs =
-  Maybe.listToMaybe
-    . List.sortOn (Ord.Down . copyRowTimestamp gs)
-    $ filter (copyCovers gs oid) (StoredEffects.copyEffects (GameState.stored gs))
+latestStoredCopy oid gs = case StoredEffects.copyEffects (GameState.stored gs) of
+  -- Nearly every state, on a read every walk makes of every object.
+  [] -> Nothing
+  rows -> Maybe.listToMaybe . List.sortOn (Ord.Down . copyRowTimestamp gs) $ filter (copyCovers gs oid) rows
 
 -- | Does this stored copy effect cover the object right now? A fixed set's
 -- member (CR 611.2c), or what the row's source is attached to while the source

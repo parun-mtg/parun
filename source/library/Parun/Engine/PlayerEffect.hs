@@ -300,15 +300,16 @@ playersInScope source reach perspective gs scope = case scope of
 -- Shapeshifter as Gnat Miser cuts bob's maximum hand size" proves it.
 playerAbilitiesOf :: ObjectId.ObjectId -> GameState.GameState -> [PlayerStaticAbility.PlayerStaticAbility]
 playerAbilitiesOf carrier gs =
-  case Projection.fullTextOf carrier gs of
-    Just pc -> PC.playerAbilities pc
-    Nothing -> case Projection.carriedOrFaceOf carrier gs of
-      Right snapshot -> PC.playerAbilities snapshot
-      -- CR 709.5: a copy of a Room reads the copied card's halves against its OWN
-      -- designations, which Game.faceOf already does, so it lands here --
-      -- Projection.copiableSnapshotOf answering Nothing is what puts it here, the
-      -- fork being made once for all six readers rather than per reader.
-      Left printed -> foldMap Face.playerAbilities printed
+  let carried = Projection.carriedOrFaceOf carrier gs
+   in case Projection.fullTextGiven carried carrier gs of
+        Just pc -> PC.playerAbilities pc
+        Nothing -> case carried of
+          Right snapshot -> PC.playerAbilities snapshot
+          -- CR 709.5: a copy of a Room reads the copied card's halves against its OWN
+          -- designations, which Game.faceOf already does, so it lands here --
+          -- Projection.copiableSnapshotOf answering Nothing is what puts it here, the
+          -- fork being made once for all six readers rather than per reader.
+          Left printed -> foldMap Face.playerAbilities printed
 
 -- One object's rows, each ability stamped and read through `changes`,
 -- CR 612.1's word swap over the text it is printed in -- none for a

@@ -67,6 +67,7 @@ spec s =
                     Link.MkChanged (Change.MkSpectator 1 Nothing (Change.MkSees Viewpoint.Everything)),
                     Link.MkChanged (Change.MkSpectator 3 Nothing Change.MkLeft),
                     Link.MkChanged (Change.MkRepeated (PlayerId.MkPlayerId 0) [(PlayerId.MkPlayerId 0, Text.pack "activate Grizzly Bears"), (PlayerId.MkPlayerId 1, Text.pack "activate Llanowar Elves")] 3 Nothing),
+                    Link.MkChanged (Change.MkRepeated (PlayerId.MkPlayerId 0) [] 1 Nothing),
                     Link.MkChanged (Change.MkRepeated (PlayerId.MkPlayerId 0) [(PlayerId.MkPlayerId 0, Text.pack "activate Grizzly Bears"), (PlayerId.MkPlayerId 1, Text.pack "activate Llanowar Elves")] 50 (Just (PlayerId.MkPlayerId 1, 2))),
                     Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) (Ending.note Wording.unnamed (Change.MkBotSeated (PlayerId.MkPlayerId 2)) (Just (PlayerId.MkPlayerId 1)) Ending.unseen),
                     Link.MkEnd (Ending.MkEnding Ending.MkLost [Text.pack "Player 1 wins."] (Text.pack "{}\n") (Seq.fromList [Log.MkTurn 1 (PlayerId.MkPlayerId 0), Log.MkMana (PlayerId.MkPlayerId 0) [Text.pack "Forest", Text.pack "Forest"], Log.MkEvent Log.MkMajor (Text.pack "Player 1 casts Grizzly Bears."), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")]) (Just (PlayerId.MkPlayerId 1)) False [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (4, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, -2)])]),

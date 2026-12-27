@@ -30,10 +30,13 @@ data LoopTrail = MkLoopTrail
     played :: Seq.Seq PlayedDecision.PlayedDecision,
     -- | CR 733.2c: the player who shortened a shortcut to here, until they
     -- take an action, and the one it proposed for them, which they may not.
-    stopping :: Maybe (PlayerId.PlayerId, Action.Action)
+    stopping :: Maybe (PlayerId.PlayerId, Action.Action),
+    -- | CR 733.2a: whether the next decision was found to be one no shortcut
+    -- passes, so none is offered at it.
+    impassable :: Bool
   }
   deriving (Eq, Ord, Show)
 
 -- | A loop that has seen nothing yet.
 empty :: LoopTrail
-empty = MkLoopTrail {choices = Seq.empty, seen = Map.empty, pending = Nothing, played = Seq.empty, stopping = Nothing}
+empty = MkLoopTrail {choices = Seq.empty, seen = Map.empty, pending = Nothing, played = Seq.empty, stopping = Nothing, impassable = False}

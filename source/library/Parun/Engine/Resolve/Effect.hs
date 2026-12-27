@@ -729,7 +729,8 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
 caused :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game a -> Game.Type.Game a
 caused resolving source controller body = do
   cause <- State.gets (Common.causeOf resolving source controller)
-  Event.causedBy (Just cause) body
+  -- Forced, as the log keeps it and a thunk of it would hold the state.
+  seq cause (Event.causedBy (Just cause) body)
 
 -- One effect, applied, wrapped in the window CR 607.2a's link is filed from:
 -- what was in exile before, and what is in it after.
