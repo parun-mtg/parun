@@ -11,8 +11,8 @@
 -- Unprinted: a chosen activated or mana ability granted with an object baked
 -- into its text (Parun.Types.ObjectRef's Specific) would need that text
 -- visited; every printing that bakes one grants a triggered ability. So an
--- ability, a condition, a face-down listing or a card an answer carries is
--- left whole.
+-- ability, a condition, a plot cost, a face-down listing or a card an answer
+-- carries is left whole.
 module Parun.Engine.ObjectIds where
 
 import qualified Data.Bitraversable as Bitraversable

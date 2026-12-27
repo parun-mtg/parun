@@ -86,13 +86,13 @@ import qualified Parun.Types.Zone as Zone
 spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "ObjectIds" $ do
   Spec.it s "CR 400.7 finds exactly the object ids an answer holds" $
-    Spec.assertEqWith s "each sample's ids, by its Show text" (fmap (List.sort . fst . named) samples) (fmap (List.sort . shown) samples)
+    Spec.assertEqWith s "samples whose ids are not their Show text's" (filter (\x -> List.sort (fst (named x)) /= List.sort (shown x)) samples) []
   Spec.it s "every sample holds an object id" $
     Spec.assertEqWith s "samples naming none" (filter (Foldable.null . shown) samples) []
   Spec.it s "renaming each object to itself leaves the answer as it was" $
-    Spec.assertEqWith s "each sample unchanged" (fmap (Identity.runIdentity . ObjectIds.response pure) samples) samples
+    Spec.assertEqWith s "samples changed" (filter (\x -> Identity.runIdentity (ObjectIds.response pure x) /= x) samples) []
   Spec.it s "CR 400.7 renames each object id an answer holds" $
-    Spec.assertEqWith s "each sample's ids, each 100 on" (fmap (List.sort . shown . Identity.runIdentity . ObjectIds.response (Identity.Identity . later)) samples) (fmap (fmap later . List.sort . shown) samples)
+    Spec.assertEqWith s "samples with an id not 100 on" (filter (\x -> List.sort (shown (Identity.runIdentity (ObjectIds.response (Identity.Identity . later) x))) /= fmap later (List.sort (shown x))) samples) []
   Spec.it s "an answer naming no object is left whole" $
     Spec.assertEqWith s "no ids" (fmap named nameless) (fmap ((,) []) nameless)
 
