@@ -11,7 +11,8 @@
   library, draws, mills, reveals, looks at a card or uncovers a choice made in
   secret is not predictable, whoever it shows the card to; nor is one with a
   coin, a die, a shuffle or any other random result. An answer names what its
-  object has become since (CR 400.7).
+  object has become since (CR 400.7). What the other players did and chose is
+  repeated with it, on the same terms.
 - **Rejected**: (a) Allowing a hidden card its player has already seen, such as
   a scry of a known top card: a proposal every player must be able to weigh
   would rest on what one of them knows. (b) Answering a new question with the
