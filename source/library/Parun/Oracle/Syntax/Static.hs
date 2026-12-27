@@ -473,7 +473,7 @@ statics quotation =
             Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) stated),
             Grammar.render = \scope s -> Foldable.concatMap (Grammar.render stated scope) (filter ((== Just s) . make) (matches s))
           }
-   in Grammar.choice [sentence, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, everywhere quotation, inert, capped, taxed, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), piercing]
+   in Grammar.choice [sentence, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, everywhere quotation, inert, capped, taxed, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.mentioning " instead" (replacing quotation), piercing]
 
 -- | "You may have ~ assign its combat damage as though it weren't blocked" (CR
 -- 510.1c).
@@ -521,6 +521,46 @@ contrasted quotation =
           (Grammar.both (Grammar.both (Grammar.both (Grammar.after host " ") said) (Grammar.before " as long as it's " (Syntax.Cost.single Noun.Permanent))) otherwise_)
       among f g = Affected.Matching (Filter.And (Noun.conjuncts f <> [g]))
    in Grammar.choice [gated, sorted]
+
+-- | "Equipped creature gets +1/+1. If it's a Warrior, it gets +2/+1 instead",
+-- "Enchanted creature gets -2/-2. It gets -5/-5 instead as long as you've
+-- completed a dungeon": the first only while the second is not so.
+replacing :: Grammar [Modification] -> Grammar Statics
+replacing quotation =
+  let number = Oracle.Filter.Singular
+      attached = Filter.HasAttached Filter.IsSource
+      said = Grammar.chunked (Grammar.word " and ") (part quotation number)
+      first = Grammar.both (Grammar.after host " ") said
+      changing who gate parts = traverse (either Just (const Nothing)) parts >>= NonEmpty.nonEmpty >>= Just . while who gate
+      lefts = fmap Left . Foldable.toList . StaticAbility.modifications
+      among f g = Affected.Matching (Filter.And (Noun.conjuncts f <> [g]))
+      sorted =
+        Grammar.partial
+          (\((f, ms), (g, ns)) -> changing (among f (Filter.Not g)) Nothing ms >>= \a -> changing (among f g) Nothing ns >>= \b -> Just mempty {changes = [a, b]})
+          ( \s -> case fmap (\a -> (StaticAbility.affected a, StaticAbility.condition a, lefts a)) (changes s) of
+              [(Affected.Matching a, Nothing, ms), (Affected.Matching b, Nothing, ns)]
+                | Just (rest, g) <- List.unsnoc (Noun.conjuncts b),
+                  Foldable.elem attached rest,
+                  a == Filter.And (rest <> [Filter.Not g]) ->
+                    Just ((Noun.conjunction rest, ms), (g, ns))
+              _ -> Nothing
+          )
+          (Grammar.both first (Grammar.before ". if it's " (Grammar.both (Syntax.Cost.single Noun.Permanent) (Grammar.before ", it " (Grammar.after said " instead")))))
+      gated =
+        Grammar.partial
+          (\((f, ms), (ns, c)) -> Condition.opposite c >>= \d -> changing (Affected.Matching f) (Just d) ms >>= \a -> changing (Affected.Matching f) (Just c) ns >>= \b -> Just mempty {changes = [a, b]})
+          ( \s -> case changes s of
+              [a, b]
+                | Affected.Matching f <- StaticAbility.affected a,
+                  Foldable.elem attached (Noun.conjuncts f),
+                  StaticAbility.affected b == StaticAbility.affected a,
+                  Just c <- StaticAbility.condition b,
+                  StaticAbility.condition a == Condition.opposite c ->
+                    Just ((f, lefts a), (lefts b, c))
+              _ -> Nothing
+          )
+          (Grammar.both first (Grammar.before ". it " (Grammar.both (Grammar.after said " instead as long as ") Condition.condition)))
+   in Grammar.choice [sorted, gated]
 
 -- | "As long as ~ is in your graveyard and you control a Mountain, creatures you
 -- control have haste": an ability functioning there (CR 113.6b).

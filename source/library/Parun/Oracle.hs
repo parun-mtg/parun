@@ -507,8 +507,10 @@ describedBy heard named =
       -- stamped text's to say.
       headings = foldMap Normalise.abilityWords (Face.oracleText face)
       spellText = also (const phrased) (Foldable.concatMap broken . worded . Ability.Spell) (Face.spell face)
-      -- Free: a spell's next sentence may open a paragraph (CR 113.3a).
-      broken t =
+      -- Free: a spell's next sentence may open a paragraph (CR 113.3a), and so
+      -- may a later one where the text has three (Code of Constraint).
+      broken t = once t <> (Monad.guard (Foldable.length (Text.lines (Foldable.fold (Face.oracleText face))) > 2) *> foldMap once (drop 1 (once t)))
+      once t =
         t : do
           stop@(_ :| more) <- ['.' :| " ", '.' :| "\" "]
           (before, after) <- Text.Extra.breakOnAll stop t

@@ -68,6 +68,7 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Counterability as Counterability
+import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.DealDamage as DealDamage
@@ -1288,6 +1289,24 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- What was named before is still "it".
     let effects t = foldMap (\a -> case a of Ability.Triggered x -> Foldable.concatMap (Foldable.toList . Clause.effects) (foldMap (Foldable.toList . Mode.clauses) (Modal.modes (TriggeredAbility.modal x))); _ -> []) (Ability.parse Scope.empty (Text.pack t))
     Spec.assertEqWith s "the token" (filter (\e -> case e of Effect.Attach _ -> True; _ -> False) (effects "when ~ enters, create a 1/1 white soldier creature token, then attach ~ to it.")) [Effect.Attach (SlotName.MkSlotName (Text.pack "token"))]
+
+  Spec.it s "reads what something gets instead" $
+    Foldable.for_
+      [ "Equipped creature gets +1/+1. If it's a Warrior, it gets +2/+1 instead.",
+        "Equipped creature gets -2/-2. It gets -5/-5 instead as long as you control a Swamp."
+      ]
+      (inWording Scope.empty {Scope.permanent = True, Scope.host = [Text.pack "equipped creature"]})
+
+  Spec.it s "reads \"it\" as other than what is dealing it damage" $ do
+    let text = "~ deals 3 damage to target creature. that creature deals damage equal to its power to it."
+        dealt a = case a of
+          Ability.Spell x -> do
+            clause <- Foldable.concatMap (Foldable.toList . Mode.clauses) (Modal.modes x)
+            Effect.DealDamage d <- Foldable.toList (Clause.effects clause)
+            part <- Foldable.toList (DealDamage.parts d)
+            pure (DamagePart.ref part)
+          _ -> []
+    Spec.assertEqWith s text (foldMap (drop 1 . dealt) (Ability.parse Scope.empty (Text.pack text))) [ObjectRef.InSlot Target.selfSlot]
 
   -- What "it" is there is what the sentence changes.
   Spec.it s "reads \"attached to it\" as of what is changed" $

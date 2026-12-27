@@ -53,7 +53,8 @@ normalise name =
 -- (Bob, Reluctant HYDRA Agent). "Her" is also a possessive, so it is written
 -- "it" only after "counter on" or "counters on" (Mockingbird, Bobbi Morse), and
 -- in "put her into" (God-Eternal Bontu). The first of a name's two words stands
--- for it after "counter on" (Ajani Resolute).
+-- for it after "counter on" (Ajani Resolute) and in a cost's ": Ajani deals"
+-- (Ajani Vengeant).
 selfReferences :: CardName.CardName -> Text.Text -> Text.Text
 selfReferences name =
   let full = Text.toLower (CardName.unwrap name)
@@ -71,9 +72,9 @@ selfReferences name =
       regnal = case List.unsnoc (Text.words short) of
         Just (rest@(_ : _ : _), numeral) | Text.all (\x -> Foldable.elem x ("ivxlc" :: String)) numeral -> Text.unwords rest
         _ -> Text.empty
-      -- Ajani Resolute's "put a loyalty counter on Ajani".
+      -- "Put a loyalty counter on Ajani", "[−2]: Ajani deals 3 damage".
       countered = case Text.words full of
-        [first, _] -> replaceWord (Text.pack "counter on " <> first) (Text.pack "counter on ~")
+        [first, _] -> replaceWord (Text.pack "counter on " <> first) (Text.pack "counter on ~") . replaceWord (Text.pack ": " <> first <> Text.pack " deals") (Text.pack ": ~ deals")
         _ -> id
    in countered . referring [full, short, titled, regnal, beforeOf, epithet " the ", epithet " of "]
 

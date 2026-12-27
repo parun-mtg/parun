@@ -187,7 +187,11 @@ dealt dealer =
       flipped = Grammar.partial (\(a, b) -> Just (b, a)) (\(b, a) -> Just (a, b))
       one :: Grammar a -> Grammar [a]
       one = Grammar.partial (Just . pure) (\as -> case as of [a] -> Just a; _ -> Nothing)
-      damaged = Grammar.choice [Reference.damaged, Grammar.exactly "itself" (ObjectRef.InSlot dealer)]
+      -- "It" is not the one dealing, which "itself" is, but the source before
+      -- it: "~ deals 3 damage to target creature. That creature deals damage
+      -- equal to its power to it".
+      damaged = Grammar.choice [Grammar.admitting (\_ r -> dealer == Target.selfSlot || r /= ObjectRef.InSlot dealer) Reference.damaged, Grammar.exactly "itself" (ObjectRef.InSlot dealer), returned]
+      returned = Grammar.admitting (\s _ -> dealer /= Target.selfSlot && Scope.spoken s && take 1 (Scope.antecedent s) == [dealer]) (Grammar.exactly "it" (ObjectRef.InSlot Target.selfSlot))
       recipients = Grammar.choice [Grammar.admitting (const (not . overlapping)) alongside, Reference.laxly alongside]
       alongside = Grammar.separated (Grammar.word " and ") damaged
       -- What is of both descriptions is dealt damage once ('Reference.eachOf').
