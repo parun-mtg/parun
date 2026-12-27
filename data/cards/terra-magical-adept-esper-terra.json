@@ -142,6 +142,13 @@
                           "ref": {
                             "type": "ChosenCardFromAmong",
                             "value": {
+                              "count": {
+                                "type": "UpTo",
+                                "value": {
+                                  "type": "Literal",
+                                  "value": 1
+                                }
+                              },
                               "filter": {
                                 "type": "HasCardType",
                                 "value": "Enchantment"
@@ -152,10 +159,7 @@
                           "zone": "Hand"
                         }
                       }
-                    ],
-                    "optionality": {
-                      "type": "Optional"
-                    }
+                    ]
                   }
                 ]
               }

@@ -1,0 +1,284 @@
+{-# LANGUAGE Safe #-}
+
+-- | What an instruction did "this way", which later words ask the number of or
+-- whether there was any: "for each creature destroyed this way", "if a land card
+-- was milled this way" (CR 608.2c).
+module Parun.Oracle.Syntax.Doing where
+
+import qualified Control.Monad as Monad
+import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
+import qualified Data.List as List
+import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
+import qualified Data.Text as Text
+import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Syntax.Attempt as Attempt
+import qualified Parun.Oracle.Syntax.Condition as Condition
+import qualified Parun.Oracle.Syntax.Count as Count
+import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Noun as Noun
+import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.BindObjects as BindObjects
+import qualified Parun.Types.BoundReading as BoundReading
+import qualified Parun.Types.Card as Card
+import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.Compares as Compares
+import qualified Parun.Types.Comparison as Comparison
+import qualified Parun.Types.Condition as Condition.Type
+import qualified Parun.Types.CountedDiscard as CountedDiscard
+import qualified Parun.Types.Destroy as Destroy
+import qualified Parun.Types.DestroyedPermanents as DestroyedPermanents
+import qualified Parun.Types.Discard as Discard
+import qualified Parun.Types.Draw as Draw
+import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
+import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ForEach as ForEach
+import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.LoopMembers as LoopMembers
+import qualified Parun.Types.LoopOrder as LoopOrder
+import qualified Parun.Types.Mill as Mill
+import qualified Parun.Types.MoveToZone as MoveToZone
+import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
+import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.TheseDiscard as TheseDiscard
+import qualified Parun.Types.Zone as Zone
+
+type Ability = GrantedAbility.GrantedAbility Card.Card
+
+type Effect = Effect.Effect Card.Card Ability
+
+type Grammar = Grammar.Grammar Scope.Scope
+
+-- | What an instruction holds of what it was done to, for words after it.
+data Hold = MkHold
+  { -- | What it holds them in now.
+    held :: Maybe SlotName.SlotName,
+    -- | The instruction holding them in another slot, or in none.
+    holding :: Maybe SlotName.SlotName -> Effect,
+    -- | What the words after say was done, the slot left to fill in.
+    deed :: Scope.Deed
+  }
+
+-- | Every hold an instruction has, by what later words may say of it.
+holds :: Scope.Scope -> Effect -> [Hold]
+holds s e = case e of
+  Effect.Destroy d ->
+    let named make slot = Effect.Destroy d {Destroy.permanents = fmap make slot}
+        base = described s (Destroy.ref d)
+        did make verb slot = MkHold slot (named make) (doing [verb] BoundReading.AsBound Noun.Permanent base) {Scope.subject = subject (Destroy.ref d)}
+        destroyed = did DestroyedPermanents.Destroyed "destroyed"
+        died = did DestroyedPermanents.Died "put into a graveyard"
+     in case Destroy.permanents d of
+          Nothing -> [destroyed Nothing, died Nothing]
+          Just (DestroyedPermanents.Destroyed slot) -> [destroyed (Just slot)]
+          Just (DestroyedPermanents.Died slot) -> [died (Just slot)]
+  Effect.MoveToZone m
+    | Just carded <- cards (MoveToZone.zone m) s (MoveToZone.ref m),
+      Just verb <- lookup (MoveToZone.zone m) [(Zone.Exile, "exiled"), (Zone.Hand, "returned")] ->
+        -- What was a permanent is asked as it last was there (CR 608.2h).
+        let (reading, kind) = if carded then (BoundReading.AsBound, Noun.Card) else (BoundReading.BeforeMove, Noun.Permanent)
+         in [MkHold (MoveToZone.slot m) (\slot -> Effect.MoveToZone m {MoveToZone.slot = slot}) (doing [verb] reading kind (described s (MoveToZone.ref m)))]
+  Effect.Mill m
+    | Maybe.isNothing (Mill.tally m) ->
+        let hold = MkHold (Mill.slot m) (\slot -> Effect.Mill m {Mill.slot = slot})
+            milled = doing ["milled"] BoundReading.AsBound Noun.Card []
+            whose = case Mill.player m of
+              p | p == Reference.you -> "your"
+              PlayerRef.Relative _ -> "a"
+              _ -> "their"
+         in [hold milled, hold milled {Scope.participles = [Text.pack ("put into " <> whose <> " graveyard")], Scope.besides = [Filter.IsInZone Zone.Graveyard]}]
+  Effect.Discard (Discard.Counted c) -> [MkHold (CountedDiscard.discarded c) (\slot -> Effect.Discard (Discard.Counted c {CountedDiscard.discarded = slot})) (doing ["discarded"] BoundReading.AsBound Noun.Card [])]
+  Effect.Discard (Discard.These c) -> [MkHold (TheseDiscard.discarded c) (\slot -> Effect.Discard (Discard.These c {TheseDiscard.discarded = slot})) (doing ["discarded"] BoundReading.AsBound Noun.Card [])]
+  Effect.Draw d -> [MkHold (Draw.counted d) (\slot -> Effect.Draw d {Draw.counted = slot}) (doing ["drawn"] BoundReading.AsBound Noun.Card [])]
+  Effect.PlayerSacrifices x -> [MkHold (PlayerSacrifices.permanents x) (\slot -> Effect.PlayerSacrifices x {PlayerSacrifices.permanents = slot}) (doing ["sacrificed"] BoundReading.AsBound Noun.Permanent (Noun.conjuncts (PlayerSacrifices.filter x)))]
+  _ -> []
+
+doing :: [String] -> BoundReading.BoundReading -> Noun.Kind -> [Noun.Conjunct] -> Scope.Deed
+doing verbs reading kind base = Scope.MkDeed {Scope.participles = fmap Text.pack verbs, Scope.reading = reading, Scope.carded = kind == Noun.Card, Scope.already = base, Scope.besides = [], Scope.subject = Nothing, Scope.done = SlotName.MkSlotName Text.empty}
+
+-- | The one object an instruction is done to, which "it" still is.
+subject :: ObjectRef.ObjectRef -> Maybe SlotName.SlotName
+subject r = case r of
+  ObjectRef.InSlot slot -> Just slot
+  _ -> Nothing
+
+-- | Whether what is named is cards, not permanents. Nothing where that is not
+-- known, or is said by other words: a pile's, or those of a return of any number.
+cards :: Zone.Zone -> Scope.Scope -> ObjectRef.ObjectRef -> Maybe Bool
+cards zone s r = case r of
+  ObjectRef.InSlot slot
+    | Scope.interred s == Just slot -> Just True
+    | fmap fst (Scope.exposed s) == Just slot -> Just True
+    | Foldable.elem slot (Scope.targeted s) -> Just False
+  ObjectRef.EachCardInGraveyard _ -> Just True
+  ObjectRef.ChosenCardInGraveyard _ -> Just True
+  ObjectRef.EachMatching _ -> Just False
+  ObjectRef.ChosenPermanents c | zone == Zone.Exile || ChosenPermanents.count c /= HowMany.UpTo Nothing -> Just False
+  _ -> Nothing
+
+-- | What the instruction itself says each is, which later words need not.
+described :: Scope.Scope -> ObjectRef.ObjectRef -> [Noun.Conjunct]
+described s r = case r of
+  ObjectRef.InSlot slot | Just slot == fmap snd (List.unsnoc (Scope.targeted s)) -> Set.toList (Scope.bearer s)
+  ObjectRef.EachMatching f -> Noun.conjuncts f
+  ObjectRef.EachCardInGraveyard c -> Noun.conjuncts (EachCardInGraveyard.filter c)
+  _ -> []
+
+-- | An instruction that holds what it did where later words ask.
+kept :: Grammar Effect -> Grammar Effect
+kept g =
+  let named slot h s = s {Scope.deeds = (deed h) {Scope.done = slot} : Scope.deeds s, Scope.filled = Set.insert slot (Scope.filled s)}
+      asked rest h = Foldable.any (\verb -> Text.isInfixOf (verb <> Text.pack " this way") (if Scope.carded (deed h) then rest else Text.replace partings Text.empty rest)) (Scope.participles (deed h))
+      name h = Text.takeWhile (/= ' ') (Foldable.fold (take 1 (Scope.participles (deed h))))
+      fresh s h = take 1 (filter (\n -> Set.notMember n (Scope.filled s)) (fmap SlotName.MkSlotName (name h : fmap (\n -> name h <> Text.pack (show n)) [2 :: Integer ..])))
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
+            (e, after, rest) <- Grammar.parse g s t
+            let one h = case held h of
+                  Just slot -> [(e, named slot h after, rest)]
+                  Nothing -> do
+                    slot <- fresh after h
+                    let final = named slot h after
+                    [(holding h (Just slot), final {Scope.unread = Set.insert slot (Scope.unread final)}, rest)]
+            case Foldable.concatMap one (filter (asked rest) (holds after e)) of
+              [] -> pure (e, after, rest)
+              found -> Attempt.each found,
+          Grammar.render = \s e -> do
+            let bare = Foldable.foldr (\h _ -> holding h Nothing) e (filter (Maybe.isJust . held) (holds s e))
+            (t, after) <- ListUtils.nubOrd (Grammar.render g s e <> Grammar.render g s bare)
+            pure (t, Foldable.foldr (\h final -> Foldable.foldr (\slot -> named slot h) final (held h)) after (holds after e))
+        }
+
+-- | The words 'parting' reads.
+partings :: Text.Text
+partings = Text.pack " exiled this way, its controller"
+
+-- | Targets exiled, each of whose controllers the words after ask: "for each
+-- creature exiled this way, its controller ...". They are held from before they
+-- move, being other objects after (CR 400.7).
+parting :: Grammar [Effect] -> Grammar [Effect]
+parting g =
+  let slot = SlotName.MkSlotName (Text.pack "exiled")
+      exiles e = case e of
+        Effect.MoveToZone m
+          | MoveToZone.zone m == Zone.Exile,
+            Maybe.isNothing (MoveToZone.slot m) ->
+              Just m
+        _ -> Nothing
+      bound :: ObjectRef.ObjectRef -> Effect
+      bound r = Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = r, BindObjects.slot = slot, BindObjects.act = Nothing}
+      named r s = s {Scope.deeds = (doing ["exiled"] BoundReading.AsBound Noun.Permanent (described s r)) {Scope.done = slot} : Scope.deeds s, Scope.filled = Set.insert slot (Scope.filled s)}
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
+            (es, after, rest) <- Grammar.parse g s t
+            let loosed = do
+                  [e] <- [es]
+                  m <- foldMap pure (exiles e)
+                  target <- foldMap pure (subject (MoveToZone.ref m))
+                  Monad.guard (cards Zone.Exile after (MoveToZone.ref m) == Just False && Foldable.elem target (Scope.targeted after) && Set.notMember slot (Scope.filled after))
+                  [([bound (MoveToZone.ref m), Effect.MoveToZone m {MoveToZone.ref = ObjectRef.InSlot slot}], let final = named (MoveToZone.ref m) after in final {Scope.unread = Set.insert slot (Scope.unread final)}, rest)]
+            Attempt.each (if Text.isInfixOf partings rest then loosed else [(es, after, rest)]),
+          Grammar.render = \s es -> case es of
+            [Effect.BindObjects b, e]
+              | Just m <- exiles e,
+                MoveToZone.ref m == ObjectRef.InSlot slot,
+                bound (BindObjects.objects b) == Effect.BindObjects b ->
+                  fmap (fmap (named (BindObjects.objects b))) (Grammar.render g s [Effect.MoveToZone m {MoveToZone.ref = BindObjects.objects b}])
+            _ -> Grammar.render g s es
+        }
+
+-- | "If a land card was milled this way", "if two or more creatures are
+-- destroyed this way".
+happened :: Grammar Condition.Type.Condition
+happened =
+  let agreeing d =
+        let kind = if Scope.carded d then Noun.Card else Noun.Permanent
+            way tense verb = " " <> tense <> " " <> Text.unpack verb <> " this way"
+            one ((_, k), _) = k == 1
+            counted ((comparison, k), f) = Condition.compares (Quantity.Count (Count.done d f)) comparison k
+            uncounted c = case c of
+              Condition.Type.Compares (Compares.MkCompares (Quantity.Count n) comparison (Quantity.Literal k)) -> fmap ((,) (comparison, k)) (Count.undone d n)
+              _ -> []
+         in do
+              verb <- Scope.participles d
+              (tense, number) <- [("was", True), ("is", True), ("were", False), ("are", False)]
+              let said = Grammar.admitting (const ((== number) . one)) (Grammar.closed (Condition.anySome kind) (way tense verb))
+              [Grammar.MkGrammar {Grammar.opens = Grammar.opens said, Grammar.parse = \s t -> fmap (\(x, after, rest) -> (counted x, after, rest)) (Grammar.parse said s t), Grammar.render = \s c -> Foldable.concatMap (Grammar.render said s) (uncounted c)}]
+      -- "It" is what the instruction was done to, if it was one thing, and is
+      -- not the source.
+      spoken c s = (Scope.heeding (asked c) s) {Scope.antecedent = Foldable.concatMap (Foldable.toList . Scope.subject) (take 1 (Scope.wrought s)), Scope.gathered = Nothing, Scope.plural = False}
+      asked c = case c of
+        Condition.Type.Compares (Compares.MkCompares q _ _) -> q
+        _ -> Quantity.Literal 0
+      -- "If that artifact is put into a graveyard this way".
+      same d = do
+        slot <- foldMap pure (Scope.subject d)
+        verb <- Scope.participles d
+        tense <- ["is", "was"]
+        let any_ = Condition.compares (Quantity.Count (Count.done d (Filter.And []))) Comparison.AtLeast 1
+        [Grammar.partial (\x -> Monad.guard (x == slot) *> Just any_) (\c -> Monad.guard (c == any_) *> Just slot) (Grammar.after (Grammar.choice [Reference.that, Grammar.exactly Reference.self Target.selfSlot]) (" " <> tense <> " " <> Text.unpack verb <> " this way"))]
+      whole s = Grammar.choice (Foldable.concatMap (\d -> agreeing d <> same d) (Scope.wrought s))
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.anything,
+          Grammar.parse = \s t -> fmap (\(c, after, rest) -> (c, spoken c after, rest)) (Grammar.parse (whole s) s t),
+          Grammar.render = \s c -> fmap (fmap (spoken c)) (Grammar.render (whole s) s c)
+        }
+
+-- | "For each creature destroyed this way, its controller creates a 1/1 white
+-- Spirit creature token": the same for each, "it" being the one (CR 608.2f).
+severally :: Grammar [Effect] -> Grammar Effect
+severally g =
+  let eachSlot = SlotName.MkSlotName (Text.pack "each")
+      -- A permanent that moved is another object by now, with no controller (CR
+      -- 400.7).
+      loops s = filter (\d -> Scope.reading d == BoundReading.AsBound && not (Scope.carded d)) (Scope.wrought s)
+      loop each slot es =
+        Effect.ForEach
+          ForEach.MkForEach
+            { ForEach.ref = ObjectRef.InSlot slot,
+              ForEach.members = LoopMembers.Every,
+              ForEach.slot = each,
+              ForEach.body = Seq.fromList es,
+              ForEach.individually = Foldable.any inTurn es,
+              ForEach.payGate = Nothing,
+              ForEach.outcomes = Map.empty,
+              ForEach.order = LoopOrder.Apnap
+            }
+      -- CR 608.2f: what cannot be done for each at once.
+      inTurn e = case e of
+        Effect.Draw _ -> True
+        Effect.Mill _ -> True
+        _ -> False
+      inside each s = s {Scope.antecedent = [each], Scope.befallen = [], Scope.called = [], Scope.gathered = Nothing, Scope.plural = False, Scope.unread = Set.insert each (Scope.unread s)}
+      outside s after = after {Scope.antecedent = Scope.antecedent s, Scope.called = Scope.called s, Scope.gathered = Scope.gathered s, Scope.plural = Scope.plural s}
+      -- All that was done, by any word for it.
+      noun d = Grammar.partial (\n -> Monad.guard (n == Count.done d (Filter.And [])) *> Just ()) (\() -> Just (Count.done d (Filter.And []))) (Grammar.before "for each " (Grammar.after (Count.wrought Oracle.Filter.Singular) ", "))
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.starting ["for each "],
+          Grammar.parse = \s t -> do
+            d <- Attempt.each (loops s)
+            ((), s1, t1) <- Grammar.parse (noun d) s t
+            (es, after, rest) <- Grammar.parse g (inside eachSlot s1) t1
+            Monad.guard (Set.notMember eachSlot (Scope.unread after))
+            pure (loop eachSlot (Scope.done d) es, outside s1 after, rest),
+          Grammar.render = \s e -> case e of
+            Effect.ForEach f -> do
+              d <- loops s
+              Monad.guard (loop (ForEach.slot f) (Scope.done d) (Foldable.toList (ForEach.body f)) == e)
+              (t1, s1) <- Grammar.render (noun d) s ()
+              (t2, after) <- Grammar.render g (inside (ForEach.slot f) s1) (Foldable.toList (ForEach.body f))
+              pure (t1 <> t2, outside s1 after)
+            _ -> []
+        }

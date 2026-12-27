@@ -382,8 +382,11 @@ tallying count final =
 anySome :: Noun.Kind -> Grammar ((Comparison.Comparison, Integer), Noun.Conjunct)
 anySome kind =
   let phrase = Noun.phrase kind Oracle.Filter.Plural
+      one :: Grammar Noun.Conjunct -> Grammar ((Comparison.Comparison, Integer), Noun.Conjunct)
+      one = Grammar.partial (\f -> Just ((Comparison.AtLeast, 1), f)) (\(n, f) -> Monad.guard (n == (Comparison.AtLeast, 1)) *> Just f)
    in Grammar.choice
-        [ Grammar.partial (\f -> Just ((Comparison.AtLeast, 1), f)) (\(n, f) -> Monad.guard (n == (Comparison.AtLeast, 1)) *> Just f) (Cost.articled kind),
+        [ one (Cost.articled kind),
+          Syntax.Scope.rarely (one (Grammar.before "at least one " (Noun.filtered (Noun.phrase kind Oracle.Filter.Singular)))),
           Grammar.both (Grammar.after quantifier " ") (Noun.filtered (Grammar.choice [Grammar.before "other " (Reference.other phrase), phrase]))
         ]
 

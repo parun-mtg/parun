@@ -101,6 +101,9 @@ quotation costed payload =
                 -- How far it was followed, as of the text around it.
                 followed n = Text.length quoted - min (Text.length body) (Text.length said + 1 - n)
             Monad.guard (not (Text.null end))
+            -- "The exiled card", where the words around it exiled one, is not
+            -- implemented (#16251): only that of the source's own abilities is.
+            Monad.guard (not (Maybe.isJust (Scope.exiled s) || Foldable.any (Foldable.elem (Text.pack "exiled") . Scope.participles) (Scope.deeds s)) || not (Text.isInfixOf (Text.pack "the exiled card") said))
             a <- tried {Attempt.left = if Attempt.left tried == maxBound then maxBound else followed (Attempt.left tried)}
             pure (a, s, punctuation <> Text.drop 1 end),
           Grammar.render = \s a -> do

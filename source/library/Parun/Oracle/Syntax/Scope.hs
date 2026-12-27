@@ -5,12 +5,15 @@
 module Parun.Oracle.Syntax.Scope where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Filter as Filter
@@ -65,6 +68,26 @@ data Pile = MkPile
     -- | Whether an instruction that may not have been carried out made the pile,
     -- so that what more is said of it is said of having done so.
     contingent :: Bool
+  }
+  deriving (Eq, Ord, Show)
+
+-- | What an instruction did, which later words say was done "this way".
+data Deed = MkDeed
+  { -- | The words for having done it: "destroyed".
+    participles :: [Text.Text],
+    -- | What holds what it was done to.
+    done :: SlotName.SlotName,
+    -- | Whether that is asked of as it was before it moved.
+    reading :: BoundReading.BoundReading,
+    -- | Whether they are cards, not permanents.
+    carded :: Bool,
+    -- | What the instruction said each of them was.
+    already :: [Filter.Filter Keyword.Keyword],
+    -- | What the words for it say of each besides: that it was put into a
+    -- graveyard.
+    besides :: [Filter.Filter Keyword.Keyword],
+    -- | The one thing it was done to, which "it" is.
+    subject :: Maybe SlotName.SlotName
   }
   deriving (Eq, Ord, Show)
 
@@ -223,6 +246,8 @@ data Scope = MkScope
     -- discarded", in both numbers, which "this way" follows. What is not
     -- counted, life, has no plural.
     tallies :: [((Text.Text, Text.Text), Quantity.Quantity)],
+    -- | What the instructions before did, the last first.
+    deeds :: [Deed],
     -- | What X is where the event that triggered says so and nothing later does:
     -- the X of the spell it cast (CR 107.3e).
     variable :: Maybe Quantity.Quantity,
@@ -285,6 +310,14 @@ data Scope = MkScope
   }
   deriving (Eq, Ord, Show)
 
+-- | What was done "this way": what the instructions before did, what a pile was
+-- made of, and the permanent sacrificed to pay the cost.
+wrought :: Scope -> [Deed]
+wrought s =
+  let bound verb isCarded slot = MkDeed {participles = [Text.pack verb], done = slot, reading = BoundReading.AsBound, carded = isCarded, already = [], besides = [], subject = Nothing}
+      heaped p = Monad.guard (act p == Exiled && Foldable.notElem (cards p) (fmap done (deeds s))) *> [bound "exiled" True (cards p)]
+   in deeds s <> foldMap heaped (pile s) <> (Monad.guard (not (Foldable.null (victim s))) *> [bound "sacrificed" False Target.sacrificedSlot])
+
 -- | Words that have spoken of the slots a number is read off.
 heeding :: Quantity.Quantity -> Scope -> Scope
 heeding q s =
@@ -301,7 +334,7 @@ tallying said (one, many) q s = s {tallies = ((Text.pack one, Text.pack many), q
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, spoken = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, cited = [], above = Set.empty, offers = Set.empty, extra = Nothing, victim = [], banishing = False, choices = Set.empty, settled = Set.empty, hand = Nothing, demanded = Nothing, exposed = Nothing, chance = Nothing, much = Nothing, tallies = [], pile = Nothing, hidden = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False, exiled = Nothing, melded = Nothing, paired = Nothing, interred = Nothing, adrift = Nothing, arrived = Nothing, filled = Set.empty, unread = Set.empty, variable = Nothing, lent = False, wanted = Nothing, known = Unknown, limit = Nothing, apiece = Nothing, risen = Nothing}
+empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, spoken = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, cited = [], above = Set.empty, offers = Set.empty, extra = Nothing, victim = [], banishing = False, choices = Set.empty, settled = Set.empty, hand = Nothing, demanded = Nothing, exposed = Nothing, chance = Nothing, much = Nothing, tallies = [], deeds = [], pile = Nothing, hidden = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False, exiled = Nothing, melded = Nothing, paired = Nothing, interred = Nothing, adrift = Nothing, arrived = Nothing, filled = Set.empty, unread = Set.empty, variable = Nothing, lent = False, wanted = Nothing, known = Unknown, limit = Nothing, apiece = Nothing, risen = Nothing}
 
 -- | A grammar read, and written only of a text wanted: for words another says
 -- better. It stands last in a 'Grammar.choice'.

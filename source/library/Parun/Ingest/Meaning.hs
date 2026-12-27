@@ -5,6 +5,7 @@
 -- alike here are one meaning.
 module Parun.Ingest.Meaning where
 
+import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
@@ -57,7 +58,7 @@ partsOf :: Static.Statics -> [String]
 partsOf statics =
   let granted = Codec.GrantedAbility.codec Codec.Card.codec
    in fmap
-        (written . canonical . slotted . amounted . seized . targeted)
+        (written . canonical . slotted . amounted . wrought . seized . targeted)
         ( do
             a <- Static.changes statics
             m <- Foldable.toList (StaticAbility.modifications a)
@@ -83,7 +84,7 @@ said a =
   let granted = Codec.GrantedAbility.codec Codec.Card.codec
       -- The name another ability calls it by is no part of what it says.
       replacement r = Codec.encode (Codec.PrintedReplacement.codec Codec.Card.codec granted (Codec.Effect.codec Codec.Card.codec granted)) r {PrintedReplacement.name = Nothing}
-   in canonical . slotted . amounted . seized . targeted $ case a of
+   in canonical . slotted . amounted . wrought . seized . targeted $ case a of
         Ability.Keywords ks -> Value.array (List.sortOn written (fmap (Codec.encode Codec.Keyword.codec) ks))
         Ability.Enchant slot -> Codec.encode Codec.TargetSlot.codec slot
         Ability.Spell m -> Codec.encode (Codec.Modal.codec Codec.Card.codec granted) m
@@ -211,6 +212,87 @@ seized whole =
           _ -> Nothing
    in within whole
 
+-- | An ability with the number an instruction keeps of what it did as a count of
+-- what it did it to, and such a count without what the instruction itself says of
+-- each: "destroy all creatures" destroys nothing else.
+wrought :: Value.Value -> Value.Value
+wrought whole =
+  let within v = case v of
+        Value.Array (Array.MkArray vs) -> v : Foldable.concatMap within vs
+        Value.Object (Object.MkObject ps) -> v : Foldable.concatMap (\(Pair.MkPair _ x) -> within x) ps
+        _ -> [v]
+      done = Maybe.mapMaybe (\v -> (,) <$> tagOf v <*> (fields v >>= lookup "value" >>= fields)) (within whole)
+      noFilter = tagged "And" (Value.array [])
+      conjuncts f = maybe [f] (Foldable.concatMap conjuncts) (members "And" f)
+      -- What was put into a graveyard may be fewer than what was destroyed (CR
+      -- 614.6), which is the number kept.
+      entire fs = Foldable.all ((== Just "Destroyed") . tagOf) (lookup "permanents" fs)
+      -- The number's slot, with the slot of the things numbered and which count.
+      numbers = Maybe.mapMaybe numberOf done
+      numberOf (t, fs) = case t of
+        "Destroy" -> do
+          slot <- Monad.guard (entire fs) *> lookup "slot" fs
+          Just (slot, (maybe slot (Maybe.fromMaybe slot . (fields Monad.>=> lookup "value")) (lookup "permanents" fs), noFilter))
+        "Mill" -> do
+          tally <- lookup "tally" fs >>= fields
+          slot <- lookup "slot" tally
+          (,) slot . (,) (Maybe.fromMaybe slot (lookup "slot" fs)) <$> lookup "filter" tally
+        _ -> Nothing
+      -- What was discarded, drawn, sacrificed or moved, whose number is asked for
+      -- by name.
+      named = Maybe.mapMaybe (\(t, fs) -> lookup t [("These", "discarded"), ("Counted", "discarded"), ("Draw", "counted"), ("PlayerSacrifices", "permanents"), ("MoveToZone", "slot"), ("Tap", "tapped")] >>= flip lookup fs) done
+      -- What the target slot of that name says each of its objects is.
+      aimed slot = do
+        slots <- Maybe.mapMaybe (\v -> fields v >>= lookup "targetSlots" >>= fields) (within whole)
+        target <- foldMap pure (textOf slot >>= flip lookup slots >>= fields)
+        foldMap conjuncts (lookup "filter" target) <> (Monad.guard (lookup "pool" target == Just (tag "Creatures")) *> [tagged "HasCardType" (Value.string "Creature")])
+      saidOf ref = case fields ref >>= lookup "value" of
+        Just x
+          | tagOf ref == Just "InSlot" -> aimed x
+          | tagOf ref == Just "EachMatching" -> conjuncts x
+          | tagOf ref == Just "EachCardInGraveyard" -> foldMap conjuncts (fields x >>= lookup "filter")
+        _ -> []
+      already = Maybe.mapMaybe alreadyOf done
+      alreadyOf (t, fs) = case t of
+        "Destroy" -> do
+          slot <- (lookup "permanents" fs >>= fields >>= lookup "value") Applicative.<|> lookup "slot" fs
+          (,) slot . saidOf <$> lookup "ref" fs
+        "MoveToZone" -> (,) <$> lookup "slot" fs <*> fmap saidOf (lookup "ref" fs)
+        "PlayerSacrifices" -> (,) <$> lookup "permanents" fs <*> fmap conjuncts (lookup "filter" fs)
+        _ -> Nothing
+      counting (slot, f) = shorn (object [("aggregation", tag "Members"), ("filter", f), ("scope", tagged "OverBound" slot)])
+      shorn count = tagged "Count" . Maybe.fromMaybe count $ do
+        fs <- fields count
+        scope <- lookup "scope" fs
+        Monad.guard (Foldable.elem (tagOf scope) [Just "OverBound", Just "OverBoundBeforeMove"])
+        slot <- fields scope >>= lookup "value"
+        f <- lookup "filter" fs
+        let told = fmap (written . canonical) (tagged "IsBound" slot : Foldable.concat (Maybe.maybeToList (lookup slot already)))
+            asked = filter (\c -> Foldable.notElem (written (canonical c)) told) (conjuncts f)
+        Just (object (("filter", tagged "And" (Value.array asked)) : filter ((/= "filter") . fst) fs))
+      -- The number's own slot is then no one's.
+      rid t v = case t of
+        "Destroy"
+          | Just fs <- fields v,
+            entire fs,
+            Just slot <- lookup "slot" fs ->
+              object ((if Maybe.isJust (lookup "permanents" fs) then id else (("permanents", tagged "Destroyed" slot) :)) (filter ((/= "slot") . fst) fs))
+        "Mill"
+          | Just fs <- fields v,
+            Just tally <- lookup "tally" fs >>= fields ->
+              object ((if Maybe.isJust (lookup "slot" fs) then id else (foldMap (\slot -> [("slot", slot)]) (lookup "slot" tally) <>)) (filter ((/= "tally") . fst) fs))
+        _ -> v
+      along v = case v of
+        Value.Array (Array.MkArray vs) -> Value.array (fmap along vs)
+        Value.Object (Object.MkObject ps) -> case (tagOf v, fields v >>= lookup "value") of
+          (Just "InSlot", Just slot) | Just number <- lookup slot numbers -> counting number
+          (Just "BoundCount", Just slot) | Foldable.elem slot named -> counting (slot, noFilter)
+          (Just "Count", Just count) -> shorn (along count)
+          (Just t, Just x) -> tagged t (along (rid t x))
+          _ -> Value.Object (Object.MkObject (fmap (\(Pair.MkPair k x) -> Pair.MkPair k (along x)) ps))
+        _ -> v
+   in along whole
+
 -- | An ability with the slots its own instructions put cards in named by their
 -- order, the names meaning nothing, and one no other words read left out.
 slotted :: Value.Value -> Value.Value
@@ -222,7 +304,7 @@ slotted value =
       every = within value
       slotOf v = do
         t <- tagOf v
-        Monad.guard (Foldable.elem t ["LookAt", "Reveal", "MoveToZone", "Create", "CreateCopy", "OfferCast", "ShuffleIntoLibrary", "Cloak", "Mill", "Clash", "FlipCoin", "RollDie", "BindObjects", "ChoosePermanents"])
+        Monad.guard (Foldable.elem t ["LookAt", "Reveal", "MoveToZone", "Create", "CreateCopy", "OfferCast", "ShuffleIntoLibrary", "Cloak", "Mill", "Clash", "FlipCoin", "RollDie", "BindObjects", "ChoosePermanents", "ForEach"])
         slot <- fields v >>= lookup "value" >>= fields >>= lookup "slot"
         Monad.guard (Foldable.notElem slot (fmap (Value.string . Text.unpack . SlotName.unwrap) [Target.selfSlot, Target.becameSlot, Target.youSlot, Target.xSlot]))
         Just (t, slot)
@@ -230,9 +312,12 @@ slotted value =
       -- hand.
       asideOf v = do
         t <- tagOf v
-        key <- lookup t [("These", "discarded"), ("Search", "handSlot")]
-        slot <- fields v >>= lookup "value" >>= fields >>= lookup key
+        key <- lookup t [("These", "discarded"), ("Counted", "discarded"), ("Search", "handSlot"), ("Destroy", "permanents"), ("PlayerSacrifices", "permanents"), ("Draw", "counted"), ("Tap", "tapped")]
+        held <- fields v >>= lookup "value" >>= fields >>= lookup key
+        slot <- inner held
         Just (t, slot)
+      -- What was destroyed is held by the way it went.
+      inner x = if Maybe.isJust (textOf x) then Just x else fields x >>= lookup "value"
       bound = Maybe.mapMaybe slotOf every <> Maybe.mapMaybe asideOf every
       -- A look has a slot whether or not anything reads it.
       idle slot = Foldable.notElem ("LookAt", slot) bound && Foldable.length (filter (== slot) every) == Foldable.length (filter ((== slot) . snd) bound)
@@ -240,7 +325,7 @@ slotted value =
       ordering v = case v of
         Value.String _ -> Maybe.fromMaybe v (lookup v names)
         Value.Array (Array.MkArray vs) -> Value.array (fmap ordering vs)
-        Value.Object (Object.MkObject ps) -> Value.Object (Object.MkObject (fmap (\(Pair.MkPair k x) -> Pair.MkPair k (ordering x)) (filter (\(Pair.MkPair k x) -> not (Foldable.elem (String.unwrap k) (fmap Text.pack ["slot", "discarded", "handSlot"]) && idle x && Foldable.elem x (fmap snd bound))) ps)))
+        Value.Object (Object.MkObject ps) -> Value.Object (Object.MkObject (fmap (\(Pair.MkPair k x) -> Pair.MkPair k (ordering x)) (filter (\(Pair.MkPair k x) -> not (Foldable.elem (String.unwrap k) (fmap Text.pack ["slot", "discarded", "handSlot", "permanents", "counted", "tapped"]) && Foldable.any (\slot -> idle slot && Foldable.elem slot (fmap snd bound)) (inner x))) ps)))
         _ -> v
    in ordering value
 

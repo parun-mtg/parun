@@ -80,12 +80,14 @@ import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Destroy as Destroy
+import qualified Parun.Types.DestroyedPermanents as DestroyedPermanents
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
@@ -2194,6 +2196,76 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "unnamed after" (picks "Put a +1/+1 counter on a creature you control.") []
     Spec.assertEqWith s "named after" (picks "Put a +1/+1 counter on a creature you control. It gains double strike until end of turn.") [Just (PickedAct.PutCounter CounterKind.PlusOnePlusOne)]
     Spec.assertEqWith s "moved, which is another object" (effects "~ gains haste until end of turn. Exile a land you control. It gains flying until end of turn.") []
+
+  -- CR 608.2c, CR 608.2h: later words may ask what an instruction before them
+  -- did, a permanent's qualities being those it had.
+  Spec.it s "reads what was done this way" $ do
+    Foldable.for_
+      [ "Destroy all creatures. You gain 1 life for each creature destroyed this way.",
+        "Destroy target creature. If a white creature was destroyed this way, you gain 2 life.",
+        "Destroy target artifact. If that artifact is put into a graveyard this way, you gain 2 life.",
+        "Destroy all lands. For each land destroyed this way, its controller creates a 1/1 white Soldier creature token.",
+        "Exile any number of target creatures. For each creature exiled this way, its controller creates a 1/1 white Soldier creature token.",
+        "Exile target player's graveyard. You gain 1 life for each creature card exiled this way.",
+        "You may exile target card from a graveyard. If a creature card was exiled this way, you gain 2 life.",
+        "Mill four cards. You gain 1 life for each land card milled this way.",
+        "Mill four cards. If a land card was milled this way, you gain 2 life.",
+        "Mill four cards. You gain 1 life for each creature card put into your graveyard this way.",
+        "Mill four cards. Put a land card milled this way into your hand.",
+        "Discard your hand. You gain 1 life for each card discarded this way.",
+        "Each player discards their hand, then draws cards equal to the greatest number of cards a player discarded this way.",
+        "Draw X cards. You lose life equal to the number of cards drawn this way.",
+        "Each opponent sacrifices a creature of their choice. You gain 1 life for each creature sacrificed this way."
+      ]
+      (inWording Scope.empty)
+    let effects text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.toLower (Text.pack text))
+          pure (Foldable.concatMap (Foldable.concatMap (Foldable.toList . Clause.effects) . Mode.clauses) (Modal.modes m))
+        kept text = do
+          Effect.Destroy d <- Foldable.concat (effects text)
+          pure (Destroy.permanents d)
+        severally text = do
+          Effect.ForEach f <- Foldable.concat (effects text)
+          pure (ForEach.individually f)
+        named = SlotName.MkSlotName . Text.pack
+    Spec.assertEqWith s "asked of nowhere" (kept "Destroy all creatures. You gain 1 life.") [Nothing]
+    Spec.assertEqWith s "destroyed" (kept "Destroy all creatures. You gain 1 life for each creature destroyed this way.") [Just (DestroyedPermanents.Destroyed (named "destroyed"))]
+    -- CR 614.6: one exiled instead was destroyed, but not put into a graveyard.
+    Spec.assertEqWith s "put into a graveyard" (kept "Destroy all creatures. You gain 1 life for each creature put into a graveyard this way.") [Just (DestroyedPermanents.Died (named "put"))]
+    Spec.assertEqWith s "done at once" (severally "Destroy all lands. For each land destroyed this way, its controller creates a 1/1 white Soldier creature token.") [False]
+    Spec.assertEqWith s "done in turn (CR 608.2f)" (severally "Destroy all lands. For each land destroyed this way, its controller draws a card.") [True]
+    -- One put elsewhere instead was milled, but not put there (CR 614.6).
+    let counts text = do
+          Effect.GainLife g <- Foldable.concat (effects text)
+          Quantity.Count n <- [PlayerQuantity.quantity g]
+          pure (Count.Type.filter n)
+    Spec.assertEqWith s "milled" (counts "Mill four cards. You gain 1 life for each card milled this way.") [Filter.And []]
+    Spec.assertEqWith s "milled into a graveyard" (counts "Mill four cards. You gain 1 life for each card put into your graveyard this way.") [Filter.IsInZone Zone.Graveyard]
+    -- What the source's own abilities exiled is another card.
+    let quoting = "arget creature gains \"whenever ~ deals combat damage to a player, copy the exiled card. You may cast the copy without paying its mana cost\" until end of turn."
+    Spec.assertEqWith s "exiled by the source" (Foldable.length (effects ('T' : quoting))) 1
+    Spec.assertEqWith s "exiled outside the quotation" (Foldable.length (effects ("Exile target card from a graveyard. If a creature card is exiled this way, t" <> quoting))) 0
+
+  -- Card data keeps the number of things done or the things, and asks after either.
+  Spec.it s "takes a number of things done for a count of them" $ do
+    let value = Meaning.object
+        creature = Meaning.tagged "HasCardType" (Value.string "Creature")
+        white = Meaning.tagged "HasColor" (Value.string "White")
+        both = Meaning.tagged "And" (Value.array [creature, white])
+        destroy extra = Meaning.tagged "Destroy" (value (("ref", Meaning.tagged "EachMatching" creature) : extra))
+        gain q = Meaning.tagged "GainLife" (value [("quantity", q)])
+        count f = Meaning.tagged "Count" (value [("aggregation", Meaning.tag "Members"), ("filter", f), ("scope", Meaning.tagged "OverBound" (Value.string "gone"))])
+        things = ("permanents", Meaning.tagged "Destroyed" (Value.string "gone"))
+        number = [destroy [("slot", Value.string "gone")], gain (Meaning.tagged "InSlot" (Value.string "gone"))]
+        same a b = Meaning.written (Meaning.canonical (Meaning.wrought (Value.array a))) == Meaning.written (Meaning.canonical (Meaning.wrought (Value.array b)))
+    Spec.assertBool s (same number [destroy [things], gain (count (Meaning.tagged "And" (Value.array [])))]) "a number"
+    Spec.assertBool s (same number [destroy [things], gain (count creature)]) "what the instruction says already"
+    Spec.assertBool s (not (same number [destroy [things], gain (count both)])) "some of them"
+    Spec.assertBool s (not (same number [destroy [("permanents", Meaning.tagged "Died" (Value.string "gone"))], gain (count creature)])) "only those put into a graveyard"
+    -- CR 614.6: the number is of those destroyed, wherever each went.
+    let dead = destroy [("permanents", Meaning.tagged "Died" (Value.string "gone"))]
+        counted = destroy [("permanents", Meaning.tagged "Died" (Value.string "gone")), ("slot", Value.string "number")]
+    Spec.assertBool s (not (same [counted, gain (Meaning.tagged "InSlot" (Value.string "number"))] [dead, gain (count creature)])) "more destroyed than put there"
 
   -- What an effect says cannot be done to a permanent is not offered (CR 608.2d),
   -- so a pick that does not say what it is for is another thing.
