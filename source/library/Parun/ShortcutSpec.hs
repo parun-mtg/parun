@@ -339,7 +339,7 @@ spec s registry = Spec.describe s "Shortcut" $ do
               | Foldable.null (TurnRegisters.stack (GameState.turn (Asked.game asked))), Just (action, _) <- activation menu -> nth n (k action)
               | otherwise -> nth n (k Action.Pass)
             prompt -> nth n (k (S.identityAnswer prompt))
-    Spec.assertEqWith s "Bob is to act, and may not pass" (fmap (Bifunctor.second (Foldable.elem Action.Pass)) (stopped >>= menuOf)) (Just (S.bob, False))
+    Spec.assertEqWith s "Bob is to act, and may not pass, nor propose to" (fmap (Bifunctor.second (Foldable.any (\action -> action == Action.Pass || action == Action.PassUntilEmpty))) (stopped >>= menuOf)) (Just (S.bob, False))
     Spec.assertBool s (fmap gameOf stopped == nth 5 (programOf (board loop) Engine.priorityRounds)) "the same game state"
 
   Spec.it s "a proposal is capped at the host's repeat limit, and none is offered at zero" $ do

@@ -1896,7 +1896,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
               held = Change.repeating (Asked.MkAsked [] gs (Prompt.ProposeShortcut (decider S.alice) S.alice (NonEmpty.singleton (ShortcutPass.MkShortcutPass along 1 short)))) (Just (ShortcutRepeat.MkShortcutRepeat 0 1)) Nothing
           fmap (Change.sentence Wording.unnamed) (Change.repeating (Asked.MkAsked [] gs (Prompt.ReviewShortcut (decider S.bob) S.bob (ShortcutProposal.MkShortcutProposal S.alice along 1 Nothing) [])) answer held)
     Spec.assertEqWith s "the button" (menu >>= \request -> tapOn request Set.empty "Everyone passes\x2026") (Just (Question.Web.MkReplied (R.Number 1)))
-    Spec.assertEqWith s "no more to do than pass, so auto passes" (menu >>= Question.Web.automatic Stops.auto) (Just (R.Number 0))
+    Spec.assertEqWith s "no more to do than pass" (menu >>= Offer.onlyPass . Question.offer . Request.question) (Just 0)
     Spec.assertEqWith s "what is proposed" (says "Propose that everyone passes?You pass with" (proposing False)) (Just True)
     Spec.assertEqWith s "with no count" (says "Times" (proposing False)) (Just False)
     Spec.assertEqWith s "proposing it" (proposing False >>= \request -> tapOn request Set.empty "Propose") (Just (Question.Web.MkReplied (R.Array [R.Number 0, R.Number 1])))
