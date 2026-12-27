@@ -35,6 +35,7 @@ import qualified Parun.Types.Action as Action
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Game as Game
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Limits as Limits
@@ -522,11 +523,13 @@ spec s registry = Spec.describe s "Shortcut" $ do
             let prompt = Asked.prompt asked
                 answered answer onward = Protocol.encodeAnswer prompt answer : kept onward (k answer)
              in case prompt of
+                  -- Everyone passing once, where a repeat's proposal follows.
                   Prompt.ChooseAction _ pid menu
+                    | not proposed, pid == S.alice, Foldable.elem Action.PassUntilEmpty menu -> answered Action.PassUntilEmpty proposed
                     | proposed || pid /= S.alice || not (Foldable.null (TurnRegisters.stack (GameState.turn (Asked.game asked)))) -> answered Action.Pass proposed
                     | Foldable.elem Action.RepeatPass menu -> answered Action.RepeatPass proposed
                     | otherwise -> answered (maybe Action.Pass fst (activation menu)) proposed
-                  Prompt.ProposeShortcut {} -> answered (Just (ShortcutRepeat.MkShortcutRepeat 0 3)) True
+                  Prompt.ProposeShortcut _ _ (pass NonEmpty.:| _) -> let most = ShortcutPass.most pass in answered (Just (ShortcutRepeat.MkShortcutRepeat 0 (min 3 most))) (most > 1)
                   _ -> answered (S.identityAnswer prompt) proposed
         again :: [R.Reply] -> Program.Program (Asked.Asked GameState.GameState) (a, GameState.GameState) -> Maybe GameState.GameState
         again replies program = case (program, replies) of
@@ -534,6 +537,9 @@ spec s registry = Spec.describe s "Shortcut" $ do
           (Program.Then asked k, reply : rest) -> either (const Nothing) (again rest . k) (Protocol.decodeAnswer (Asked.prompt asked) reply)
           _ -> Nothing
         window = programOf (board loop) Engine.priorityRounds
-        replayed = again (kept False window) window
+        given = kept False window
+        replayed = again given window
+        proposal times = Protocol.encodeAnswer (Prompt.ProposeShortcut (Decider.MkDecider S.alice) S.alice (NonEmpty.singleton (ShortcutPass.MkShortcutPass (NonEmpty.singleton (ShortcutStep.MkShortcutStep S.alice Action.Pass Nothing)) times False))) (Just (ShortcutRepeat.MkShortcutRepeat 0 times))
+    Spec.assertEqWith s "everyone passing, then three repeats" (filter (\reply -> Foldable.elem reply (fmap proposal [1, 3])) given) (fmap proposal [1, 3])
     -- Two of the board's three, and four tokens.
     Spec.assertEqWith s "objects at the end" (fmap (Map.size . GameState.objects) replayed) (Just (Map.size (GameState.objects (board loop)) + 4))
