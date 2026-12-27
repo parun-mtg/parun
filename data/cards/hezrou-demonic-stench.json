@@ -165,11 +165,7 @@
                             {
                               "type": "DeclaredThisTurn",
                               "value": {
-                                "type": "Blocked",
-                                "value": {
-                                  "type": "And",
-                                  "value": []
-                                }
+                                "type": "Blocked"
                               }
                             }
                           ]
