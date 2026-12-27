@@ -266,6 +266,7 @@ import qualified Parun.Web.ReplaySpec
 import qualified Parun.Web.RouteSpec
 import qualified Parun.Web.ScenarioSpec
 import qualified Parun.Web.SeatSpec
+import qualified Parun.Web.TableSpec
 import qualified Parun.Web.WireSpec
 import qualified Parun.WebCardSpec
 import qualified Parun.WebManabrewHostSpec
@@ -556,6 +557,7 @@ spec s dataRoot reference corpus = do
   Parun.Web.ManaSpec.spec s
   Parun.Web.NameSpec.spec s
   Parun.Web.RejoinSpec.spec s
+  Parun.Web.TableSpec.spec s
   Parun.Web.ReplaySpec.spec s
   Parun.Web.RouteSpec.spec s
   Parun.Web.NavigateSpec.spec s

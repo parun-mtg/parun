@@ -45,7 +45,7 @@ import qualified Parun.Web.Seat as Seat
 -- how it came out. Once the channel closes, `rejoin` connects it anew, and
 -- the game goes on as the host asks again; it stops where `rejoin` does not
 -- connect.
-play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Web.Question.Level -> Text.Text -> Link.Channel IO -> Int -> IO Bool -> Naming.Naming -> PlayerId.PlayerId -> Ending.Seen -> IORef.IORef [Link.Place] -> (Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
+play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Web.Question.Level -> Text.Text -> Link.Channel IO -> Int -> IO Bool -> Naming.Naming -> PlayerId.PlayerId -> Ending.Seen -> IORef.IORef [Link.Place] -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
 play page lookUp levelRef build channel link rejoin called seat seen placesRef leave = do
   seatRef <- IORef.newIORef . Seat.newSeat called (Just seat) seen =<< IORef.readIORef levelRef
   Hotseat.keepingLevel levelRef seatRef . Exception.handle (\Abandoned.MkAbandonedGame -> pure Ending.MkAbandoned) $ do
@@ -100,5 +100,7 @@ play page lookUp levelRef build channel link rejoin called seat seen placesRef l
                 Link.MkEnded ending -> pure ending
                 Link.MkNoted change -> noted [change] >> loop
                 Link.MkSeating places -> IORef.readIORef placesRef >>= noted . Link.changesTo places >> loop
+                -- A spectator's.
+                Link.MkShown _ _ -> loop
                 Link.MkIgnored -> loop
     Ending.MkFinished <$> loop

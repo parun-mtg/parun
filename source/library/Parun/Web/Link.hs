@@ -61,6 +61,7 @@ import qualified Parun.Web.BotSettings as BotSettings
 import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Clock as Clock
 import qualified Parun.Web.Ending as Ending
+import qualified Parun.Web.Level as Level
 import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Name as Name
 import qualified Parun.Web.Rejoin as Rejoin
@@ -430,12 +431,15 @@ deciding decides = Command.asking (\decider gs depth -> Foldable.traverse_ (\sea
 -- as the guest's seat then sees it, at that depth, with the clocks then;
 -- a change of who plays a seat is logged, one missed while the channel was
 -- down read off the match-up told as the guest rejoined ('changesTo');
+-- the level a spectator is shown from now on is given with what they have
+-- seen, theirs to start from again;
 -- anything else is ignored.
 data Heard
   = MkReply Message
   | MkWaitingOn PlayerId.PlayerId PlayerView.PlayerView Natural.Type.Natural Banks
   | MkNoted Change.Change
   | MkSeating [Place]
+  | MkShown Viewpoint.Viewpoint Ending.Seen
   | MkEnded Ending.Ending
   | MkIgnored
   deriving (Eq, Show)
@@ -453,6 +457,7 @@ guest local message = case message of
   MkChanged change -> pure (MkNoted change)
   MkMatchup places _ -> pure (MkSeating places)
   MkDeciding seat shown depth clocks -> pure (MkWaitingOn seat shown depth clocks)
+  MkStart viewpoint seen' -> pure (MkShown viewpoint seen')
   _ -> pure MkIgnored
 
 -- | The change, if any, a line from the host tells of: news a guest being
@@ -471,12 +476,45 @@ changedBy :: Change.Change -> [Place] -> [Place]
 changedBy change = case change of
   Change.MkBotSeated seat -> botted (Set.singleton seat)
   Change.MkHostSees _ -> id
+  Change.MkSpectator {} -> id
 
 -- | What someone in a game has seen as it starts, from this seat or none:
--- what the host sees, where it watches, which a rejoining guest, sent the
--- match-up without its options (remote), reads there.
-opening :: Maybe Viewpoint.Viewpoint -> Maybe PlayerId.PlayerId -> Ending.Seen
-opening watched seat = maybe id (\level -> Ending.note (Change.MkHostSees level) seat) watched Ending.unseen
+-- who watches it and what they see, the host among them, which a rejoining
+-- guest, sent the match-up without its options (remote), reads there.
+opening :: [Change.Change] -> Maybe PlayerId.PlayerId -> Ending.Seen
+opening watched seat = Foldable.foldl' (\seen' change -> Ending.note change seat seen') Ending.unseen watched
+
+-- | A game as it last stood: the seat deciding, the game then, its depth
+-- (Request.depth), and the time banks.
+type Standing = (PlayerId.PlayerId, GameState.GameState, Natural.Type.Natural, Banks)
+
+-- | What a spectator let in while the game stands so has seen: its log opens
+-- on these changes ('opening'), then the turn before, and nothing older.
+joining :: [Change.Change] -> Viewpoint.Viewpoint -> Maybe Standing -> Ending.Seen
+joining watched level standing = maybe id (\(_, gs, _, _) -> Ending.late (PlayerView.Engine.viewFor level gs)) standing (opening watched Nothing)
+
+-- | What a spectator shown the level `before` until now has seen as they are
+-- shown `level` instead: the same, where that shows more; else a log begun
+-- again ('joining'), since the old one, sent as the game ends ('ending'),
+-- may hold what this level hides (CR 400.2).
+relevelled :: Naming.Naming -> [Change.Change] -> Viewpoint.Viewpoint -> Viewpoint.Viewpoint -> Maybe Standing -> Ending.Seen -> Ending.Seen
+relevelled naming watched before level standing seen'
+  | Level.above before level = maybe id (\(_, gs, _, _) -> Ending.caughtUp naming (PlayerView.Engine.viewFor level gs)) standing seen'
+  | otherwise = joining watched level standing
+
+-- | Tells a spectator the level they are shown from now on, having seen
+-- this, and the game as it stands there, at once: what they were told
+-- ('telling') and have seen then.
+showing :: (Monad m) => Naming.Naming -> Channel m -> Viewpoint.Viewpoint -> Maybe Standing -> Ending.Seen -> m (Maybe Told, Ending.Seen)
+showing naming channel level standing seen' = do
+  send channel (MkStart level seen')
+  now <- maybe (pure Map.empty) (\(seat, gs, depth, clocks) -> telling (Map.singleton () (level, channel)) seat gs depth clocks Map.empty) standing
+  pure (Map.lookup () now, Map.findWithDefault seen' () (witnessing naming now (Map.singleton () seen')))
+
+-- | The ending a spectator the host removes is told, from what they have
+-- seen.
+removed :: Ending.Seen -> Ending.Ending
+removed = Ending.endingOf Ending.MkStopped [Text.pack "The host ended your watching."] Text.empty Nothing False
 
 -- | The changes that make the seats of `before` those of `after`: each a bot
 -- took over.

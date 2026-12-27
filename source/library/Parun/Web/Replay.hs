@@ -235,7 +235,7 @@ view naming frame =
         "main"
         (["game", "replay"] <> (Monad.guard (playing frame && position frame < positions frame) *> ["autoplaying"]))
         []
-        $ foldMap (\b -> [Board.turnBar naming [] (Web.Question.subgameChip (depth frame) <> [Bar.settingsButton Icon.MkMenu "Menu" Nothing Nothing]) b]) (board frame)
+        $ foldMap (\b -> [Board.turnBar naming [] (Web.Question.subgameChip (depth frame) <> [Bar.settingsButton Icon.MkMenu "Menu" Nothing Nothing Nothing]) b]) (board frame)
           <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view naming marks (written frame) b]) (board frame))]
           <> foldMap (Board.hand naming marks) (board frame)
           <> Web.Question.side (Text.pack "Replay") (controls naming frame <> stop naming frame asked) (reading frame) (sheet naming frame) (fmap (fmap MkTable) (Web.Question.logView naming (board frame) (Just (viewer frame)) Web.Question.blank {Web.Question.logged = logged}))

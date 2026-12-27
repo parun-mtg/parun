@@ -1,0 +1,100 @@
+{-# LANGUAGE Safe #-}
+
+-- | The host's side of a game's spectators (#13303): what each has been sent
+-- and has seen, and all that is sent them, each over its own channel and at
+-- the level the host chose for it, never more (CR 400.2). The channels are
+-- Parun.Browser.Shell's.
+module Parun.Web.Onlookers where
+
+import qualified Data.Bifunctor as Bifunctor
+import qualified Data.Foldable as Foldable
+import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
+import qualified Parun.Types.Naming as Naming
+import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Viewpoint as Viewpoint
+import qualified Parun.Web.Change as Change
+import qualified Parun.Web.Ending as Ending
+import qualified Parun.Web.Link as Link
+import qualified Parun.Web.Table as Table
+
+data Onlookers = MkOnlookers
+  { table :: Table.Table,
+    -- | What each spectator let in has been shown, by its link's number: its
+    -- log, and its ending's.
+    seen :: Map.Map Int Ending.Seen,
+    -- | What each spectator and guest was last told (Link.telling), by link
+    -- number.
+    told :: Map.Map Int Link.Told,
+    -- | The game as it last stood, if it has been told yet.
+    standing :: Maybe Link.Standing,
+    -- | What the host sees, where it watches from no seat.
+    hostSees :: Maybe Viewpoint.Viewpoint
+  }
+
+-- | As a game starts, every spectator connected let in, told in the lobby
+-- who else watches, so that its log opens as a player's does.
+new :: Maybe Viewpoint.Viewpoint -> Table.Table -> Onlookers
+new host table' = MkOnlookers table' (Link.opening (foldMap (pure . Change.MkHostSees) host) Nothing <$ Table.watching table') Map.empty Nothing host
+
+-- | Who watches now and what they see, the host among them.
+present :: Onlookers -> [Change.Change]
+present state = foldMap (pure . Change.MkHostSees) (hostSees state) <> Table.present (table state)
+
+-- | The spectators let in, each with what it sees.
+watching :: Onlookers -> Map.Map Int Viewpoint.Viewpoint
+watching state = Map.intersection (Table.watching (table state)) (seen state)
+
+-- | The spectators come to this table (Table.update), and what it asks sent
+-- them, over the channel each number has: the one removed its ending, the
+-- one shown another level the game there, the one let in the match-up
+-- (`places`) and the game, with the time banks `clocks`; and every other
+-- each change told.
+act :: (Monad m) => Naming.Naming -> (Int -> Link.Channel m) -> [Link.Place] -> Link.Banks -> (Table.Table, [Table.Ask]) -> Onlookers -> m Onlookers
+act naming channelOf places clocks (after, asks) before = do
+  let stands = fmap (\(seat, gs, depth, _) -> (seat, gs, depth, clocks)) (standing before)
+      levelOf n = Map.lookup n (Table.watching after)
+      kept = Map.intersection (seen before) (Table.watching after)
+      gone = Map.difference (seen before) kept
+      shift n level saw state = do
+        (now, seen') <- Link.showing naming (channelOf n) level stands saw
+        pure state {told = Map.alter (const now) n (told state), seen = Map.insert n seen' (seen state)}
+      step state ask = case ask of
+        Table.MkShows n from
+          | Just level <- levelOf n, Just saw <- Map.lookup n (seen state) -> shift n level (Link.relevelled naming (present state) from level stands saw) state
+        Table.MkAdmits n | Just level <- levelOf n -> do
+          Link.send (channelOf n) (Link.MkMatchup places [])
+          shift n level (Link.joining (present state) level stands) state
+        Table.MkTells change -> tell channelOf change state
+        _ -> pure state
+  Foldable.for_ asks $ \ask -> case ask of
+    Table.MkEnds n -> Link.send (channelOf n) (Link.MkEnd (Link.removed (Map.findWithDefault Ending.unseen n (seen before))))
+    _ -> pure ()
+  Foldable.foldlM step before {table = after, seen = kept, told = Map.difference (told before) gone} asks
+
+-- | Every spectator let in told of a change, and its log holding it.
+tell :: (Monad m) => (Int -> Link.Channel m) -> Change.Change -> Onlookers -> m Onlookers
+tell channelOf change state = do
+  Foldable.for_ (Map.keys (watching state)) $ \n -> Link.send (channelOf n) (Link.MkChanged change)
+  pure
+    state
+      { seen = fmap (Ending.note change Nothing) (seen state),
+        hostSees = case change of
+          Change.MkHostSees level -> Just level
+          _ -> hostSees state
+      }
+
+-- | The game come to a decision, told to each guest, by its link's number,
+-- and to each spectator let in (Link.telling).
+stand :: (Monad m) => Naming.Naming -> (Int -> Link.Channel m) -> Map.Map Int (PlayerId.PlayerId, Link.Channel m) -> Link.Standing -> Onlookers -> m Onlookers
+stand naming channelOf guests now@(seat, gs, depth, clocks) state = do
+  let shown = Map.mapWithKey (\n level -> (level, channelOf n)) (watching state)
+  told' <- Link.telling (fmap (Bifunctor.first Viewpoint.Seat) guests <> shown) seat gs depth clocks (told state)
+  pure state {told = told', seen = Link.witnessing naming (Map.intersection told' shown) (seen state), standing = Just now}
+
+-- | Each spectator let in told how the game ended, as `ending` has it from
+-- what it sees and has seen.
+end :: (Monad m) => (Int -> Link.Channel m) -> (Viewpoint.Viewpoint -> Ending.Seen -> Ending.Ending) -> Onlookers -> m ()
+end channelOf ending state =
+  Foldable.for_ (Map.toList (watching state)) $ \(n, level) ->
+    Link.send (channelOf n) (Link.MkEnd (ending level (Maybe.fromMaybe Ending.unseen (Map.lookup n (seen state)))))

@@ -4474,6 +4474,7 @@ library
     Parun.Web.NameSpec
     Parun.Web.Navigate
     Parun.Web.NavigateSpec
+    Parun.Web.Onlookers
     Parun.Web.Patch
     Parun.Web.Printed
     Parun.Web.Question
@@ -4490,6 +4491,8 @@ library
     Parun.Web.SeatSpec
     Parun.Web.Side
     Parun.Web.Spectator
+    Parun.Web.Table
+    Parun.Web.TableSpec
     Parun.Web.Wire
     Parun.Web.WireSpec
     Parun.WebCardSpec

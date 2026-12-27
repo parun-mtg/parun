@@ -930,9 +930,16 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         watched = Maybe.fromMaybe (Html.text Text.empty) (Question.Web.watching Wording.unnamed (Just S.alice) [] False request Question.Web.blank)
         menu = Html.search (Text.isPrefixOf (Text.pack "<button class=\"settings-button\"") . Html.toText)
         home html = menu html >>= \path -> Html.handler (Text.pack "home") path html
-    Spec.assertEqWith s "asked" (home asked) (Just Question.Web.MkHome)
-    Spec.assertEqWith s "watching" (home watched) (Just Question.Web.MkHome)
+    Spec.assertEqWith s "asked" (home asked) (Just (Question.Web.MkAway Question.Web.MkHome))
+    Spec.assertEqWith s "watching" (home watched) (Just (Question.Web.MkAway Question.Web.MkHome))
     Spec.assertBool s (not (Text.isInfixOf (Text.pack ">Home</button>") (Html.toText asked))) "no Home button of its own"
+
+  Spec.it s "the turn bar's menu leads to the table's screen on the host's page alone, whether its seat is asked or watches" $ do
+    let request = requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
+        pages screen = [Question.Web.view Wording.unnamed request screen, Maybe.fromMaybe (Html.text Text.empty) (Question.Web.watching Wording.unnamed (Just S.alice) [S.bob] False request screen)]
+        table html = Html.search (Text.isPrefixOf (Text.pack "<button class=\"settings-button\"") . Html.toText) html >>= \path -> Html.handler (Text.pack "table") path html
+    Spec.assertEqWith s "the host's" (fmap table (pages Question.Web.blank {Question.Web.hosts = True})) (replicate 2 (Just (Question.Web.MkAway Question.Web.MkTable)))
+    Spec.assertEqWith s "a guest's" (fmap table (pages Question.Web.blank)) [Nothing, Nothing]
 
   Spec.it s "the board kept while another browser's seat decides names it, and a card read there offers no action" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -949,9 +956,9 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         waiting conceded = Maybe.fromMaybe (Html.text Text.empty) (Question.Web.watching Wording.unnamed (Just S.alice) [S.bob] conceded request Question.Web.blank)
         menu = Html.search (Text.isPrefixOf (Text.pack "<button class=\"settings-button\"") . Html.toText)
         on name html = menu html >>= \path -> Html.handler (Text.pack name) path html
-    Spec.assertEqWith s "leaves" (on "home" (waiting False)) (Just Question.Web.MkHome)
+    Spec.assertEqWith s "leaves" (on "home" (waiting False)) (Just (Question.Web.MkAway Question.Web.MkHome))
     Spec.assertEqWith s "concedes" (on "concede" (waiting False)) (Just Question.Web.MkConcede)
-    Spec.assertEqWith s "and once conceded, leaves" (on "home" (waiting True)) (Just Question.Web.MkHome)
+    Spec.assertEqWith s "and once conceded, leaves" (on "home" (waiting True)) (Just (Question.Web.MkAway Question.Web.MkHome))
     Spec.assertEqWith s "but concedes no more" (on "concede" (waiting True)) Nothing
     Spec.assertBool s (Text.isInfixOf (Text.pack "You concede when you next have priority.") (Html.toText (Maybe.fromMaybe (Html.text Text.empty) (Question.Web.watching Wording.unnamed (Just S.alice) [] True request Question.Web.blank)))) "saying so while the engine moves on too"
     Spec.assertBool s (Text.isInfixOf (Text.pack "You concede when you next have priority.") (Html.toText (waiting True))) "saying when it lands"

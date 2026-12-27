@@ -6,15 +6,18 @@
 module Parun.Web.Change where
 
 import qualified Data.Text as Text
+import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.PlayerId as Codec.PlayerId
 import qualified Parun.Codec.Viewpoint as Codec.Viewpoint
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.Level as Level
+import qualified Parun.Web.Name as Name
 
 data Change
   = -- | A bot plays this seat from now on, its player gone.
@@ -22,6 +25,19 @@ data Change
   | -- | The host, watching from no seat, sees the game at this level from now
     -- on (Parun.Web.Level).
     MkHostSees Viewpoint.Viewpoint
+  | -- | A spectator, by its number in the game and its name where that is on
+    -- the list (Parun.Web.Name.onList), comes, goes or sees another level.
+    MkSpectator Natural.Natural (Maybe Text.Text) Attending
+  deriving (Eq, Show)
+
+-- | How a spectator watches from now on.
+data Attending
+  = -- | It watches, and sees the game at this level.
+    MkWatches Viewpoint.Viewpoint
+  | -- | It sees the game at this level instead.
+    MkSees Viewpoint.Viewpoint
+  | -- | It watches no more.
+    MkLeft
   deriving (Eq, Show)
 
 codec :: Codec.Codec Change
@@ -30,13 +46,46 @@ codec =
     ( \change -> case change of
         MkBotSeated _ -> "MkBotSeated"
         MkHostSees _ -> "MkHostSees"
+        MkSpectator {} -> "MkSpectator"
     )
     [ Arm.payload "MkBotSeated" Codec.PlayerId.codec MkBotSeated (\change -> case change of MkBotSeated seat -> Just seat; _ -> Nothing),
-      Arm.payload "MkHostSees" Codec.Viewpoint.codec MkHostSees (\change -> case change of MkHostSees level -> Just level; _ -> Nothing)
+      Arm.payload "MkHostSees" Codec.Viewpoint.codec MkHostSees (\change -> case change of MkHostSees level -> Just level; _ -> Nothing),
+      Arm.payload "MkSpectator" (Common.tuple Common.natural (Common.tuple listed attending)) (\(n, (name, how)) -> MkSpectator n name how) (\change -> case change of MkSpectator n name how -> Just (n, (name, how)); _ -> Nothing)
     ]
+
+attending :: Codec.Codec Attending
+attending =
+  Arm.keyed
+    ( \how -> case how of
+        MkWatches _ -> "MkWatches"
+        MkSees _ -> "MkSees"
+        MkLeft -> "MkLeft"
+    )
+    [ Arm.payload "MkWatches" Codec.Viewpoint.codec MkWatches (\how -> case how of MkWatches level -> Just level; _ -> Nothing),
+      Arm.payload "MkSees" Codec.Viewpoint.codec MkSees (\how -> case how of MkSees level -> Just level; _ -> Nothing),
+      Arm.nullary "MkLeft" MkLeft
+    ]
+
+-- | A name on the wire: none where it is not on the list, either way.
+listed :: Codec.Codec (Maybe Text.Text)
+listed =
+  let names = Common.maybe Common.text
+   in names {Codec.encode = Codec.encode names . (>>= Name.onList), Codec.decode = fmap (>>= Name.onList) . Codec.decode names}
+
+-- | What a page calls the spectator of this number and name: both, since a
+-- player or another spectator may have the name.
+spectator :: Natural.Natural -> Maybe Text.Text -> Text.Text
+spectator n name =
+  let numbered = Text.pack ("Spectator " <> show n)
+   in maybe numbered (\t -> t <> Text.pack " (" <> numbered <> Text.pack ")") name
 
 -- | What a page says of it, its seats called as `naming` names them.
 sentence :: Naming.Naming -> Change -> Text.Text
 sentence naming change = case change of
   MkBotSeated seat -> Text.pack "A bot now plays " <> Wording.player naming seat <> Text.pack "'s seat."
   MkHostSees level -> Text.pack "The host is watching and sees: " <> Level.name level <> Text.pack "."
+  MkSpectator n name how ->
+    spectator n name <> case how of
+      MkWatches level -> Text.pack " is watching and sees: " <> Level.name level <> Text.pack "."
+      MkSees level -> Text.pack " now sees: " <> Level.name level <> Text.pack "."
+      MkLeft -> Text.pack " stopped watching."

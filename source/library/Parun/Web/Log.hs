@@ -27,6 +27,7 @@ import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.SeatView as SeatView
+import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Web.Change as Change
@@ -92,6 +93,24 @@ unseen naming seen view =
                   _ -> logged
           finals = Map.fromList (fmap (\ended -> ((PlayerView.viewer view, EndedGame.game ended), (EndedGame.turn ended, Natural.length (EndedGame.events ended)))) (Foldable.toList (PlayerView.endedGames view)))
        in (Map.insert mark (turn, Natural.length entries) (Map.union finals seen), told naming view (foldMap final (PlayerView.endedGames view)) <> missed)
+
+-- | How far someone who starts watching at this view has read, and the
+-- heading their log starts under: the turn before this one still to read,
+-- from its first step on, and nothing older. In the first turn, nothing read
+-- yet (unseen).
+late :: PlayerView.PlayerView -> (Map.Map (Maybe PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural), [Entry])
+late view =
+  let begun logged = case LoggedEvent.event logged of
+        GameEvent.StepBegan step -> Just (StepBegan.player step)
+        _ -> Nothing
+      (before, rest) = List.span (Maybe.isNothing . begun) (PlayerView.witnessedLastTurn view)
+      (read', _) = unseen (Naming.MkNaming Map.empty) Map.empty view
+   in case Maybe.mapMaybe begun rest of
+        active : _
+          | PlayerView.turn view > 1 ->
+              let n = PlayerView.turn view - 1
+               in (Map.insert (PlayerView.viewer view, PlayerView.game view) (n, Natural.length before) read', [MkTurn n active])
+        _ -> (Map.empty, [])
 
 -- | How many of the turn's entries are from before the first turn (CR 103.8,
 -- as Turn.pregame reads it): all of them until it begins, then those ahead

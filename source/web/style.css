@@ -2101,6 +2101,30 @@ main.lobby.new-game.play-on {
   color: var(--muted);
 }
 
+/* Who is at the table of a game under way (Parun.Web.Table). */
+.table-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.table-top h1 {
+  margin: 0;
+}
+
+.table-screen > .eyebrow {
+  display: block;
+  margin-top: 16px;
+}
+
+.table-seats {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
 /* Whether the host plays or watches, and what it sees (Lobby.hostView). */
 .lobby-host {
   display: flex;
