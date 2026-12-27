@@ -2234,8 +2234,17 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "put into a graveyard" (kept "Destroy all creatures. You gain 1 life for each creature put into a graveyard this way.") [Just (DestroyedPermanents.Died (named "put"))]
     Spec.assertEqWith s "done at once" (severally "Destroy all lands. For each land destroyed this way, its controller creates a 1/1 white Soldier creature token.") [False]
     Spec.assertEqWith s "done in turn (CR 608.2f)" (severally "Destroy all lands. For each land destroyed this way, its controller draws a card.") [True]
+    -- One put elsewhere instead was milled, but not put there (CR 614.6).
+    let counts text = do
+          Effect.GainLife g <- Foldable.concat (effects text)
+          Quantity.Count n <- [PlayerQuantity.quantity g]
+          pure (Count.Type.filter n)
+    Spec.assertEqWith s "milled" (counts "Mill four cards. You gain 1 life for each card milled this way.") [Filter.And []]
+    Spec.assertEqWith s "milled into a graveyard" (counts "Mill four cards. You gain 1 life for each card put into your graveyard this way.") [Filter.IsInZone Zone.Graveyard]
     -- What the source's own abilities exiled is another card.
-    Spec.assertEqWith s "exiled outside the quotation" (effects "Exile target card from a graveyard. If a creature card was exiled this way, target creature gains \"When this creature dies, copy the exiled card. You may cast the copy without paying its mana cost.\"") []
+    let quoting = "arget creature gains \"whenever ~ deals combat damage to a player, copy the exiled card. You may cast the copy without paying its mana cost\" until end of turn."
+    Spec.assertEqWith s "exiled by the source" (Foldable.length (effects ('T' : quoting))) 1
+    Spec.assertEqWith s "exiled outside the quotation" (Foldable.length (effects ("Exile target card from a graveyard. If a creature card is exiled this way, t" <> quoting))) 0
 
   -- Card data keeps the number of things done or the things, and asks after either.
   Spec.it s "takes a number of things done for a count of them" $ do
