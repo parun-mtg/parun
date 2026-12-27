@@ -18,6 +18,7 @@ import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
@@ -62,6 +63,7 @@ import qualified Parun.Types.ShortcutStep as ShortcutStep
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.StackTop as StackTop
 import qualified Parun.Types.StepBegan as StepBegan
+import qualified Parun.Types.TurnMarker as TurnMarker
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
 -- A loop on a board: which action begins or goes on with a pass once the stack
@@ -313,8 +315,8 @@ unfolding plan0 gs0 =
    in go plan0 (programOf gs0 Engine.playGame)
 
 -- Everyone passing as Alice is offered it at the first question at priority.
-ahead :: GameState.GameState -> Maybe (GameState.GameState, NonEmpty.NonEmpty ShortcutPass.ShortcutPass)
-ahead gs0 =
+ahead :: Game.Game a -> GameState.GameState -> Maybe (GameState.GameState, NonEmpty.NonEmpty ShortcutPass.ShortcutPass)
+ahead from gs0 =
   let go :: Program.Program (Asked.Asked GameState.GameState) a -> Maybe (GameState.GameState, NonEmpty.NonEmpty ShortcutPass.ShortcutPass)
       go program = case program of
         Program.Return _ -> Nothing
@@ -322,7 +324,7 @@ ahead gs0 =
           Prompt.ChooseAction {} -> go (k Action.PassAhead)
           Prompt.ProposeShortcut _ _ offered -> Just (Asked.game asked, offered)
           prompt -> go (k (S.identityAnswer prompt))
-   in go (programOf gs0 Engine.playGame)
+   in go (programOf gs0 from)
 
 inStep :: GameState.GameState -> StepBegan.StepBegan
 inStep gs = StepBegan.MkStepBegan (TurnRegisters.phase (GameState.turn gs)) (TurnRegisters.activePlayer (GameState.turn gs))
@@ -486,12 +488,34 @@ spec s registry = Spec.describe s "Shortcut" $ do
   Spec.it s "CR 733.2a everyone may pass to each later step up to where something but a pass comes next, and as far as that" $ do
     attacking <- turns s registry ["Grizzly Bears"]
     quiet <- turns s registry []
-    let ends = fmap (fmap (\pass -> (ShortcutPass.upTo pass, ShortcutPass.exhausted pass)) . NonEmpty.toList . snd) . ahead
+    let ends = fmap (fmap (\pass -> (ShortcutPass.upTo pass, ShortcutPass.exhausted pass)) . NonEmpty.toList . snd) . ahead Engine.playGame
         alices step = Just (StepBegan.MkStepBegan step S.alice)
         combat = Phase.Combat CombatStep.BeginningOfCombat
         upkeep = Just (StepBegan.MkStepBegan (Phase.Beginning BeginningStep.Upkeep) S.bob)
     Spec.assertEqWith s "up to declaring attackers" (ends attacking) (Just [(alices combat, False), (alices combat, True)])
     Spec.assertEqWith s "up to Bob's draw" (ends quiet) (Just (fmap (\step -> (alices step, False)) [combat, Phase.Combat CombatStep.DeclareAttackers, Phase.Combat CombatStep.EndOfCombat, Phase.PostcombatMain, Phase.Ending EndingStep.EndStep] <> [(upkeep, False), (upkeep, True)]))
+    -- CR 500.11: with no upkeep, Bob's draw comes before anyone has priority.
+    hub <- turns s registry ["Eon Hub"]
+    Spec.assertEqWith s "up to a draw in a turn nobody has had priority in" (fmap (drop 4) (ends hub)) (Just (fmap ((,) (alices (Phase.Ending EndingStep.EndStep))) [False, True]))
+    -- Nobody draws, so nothing but the step coming round again ends it.
+    skipping <- turns s registry ["Dragon Appeasement"]
+    appeasement <- S.printingOf s registry "Dragon Appeasement"
+    let round' = ends (snd (S.addPermanent appeasement S.bob skipping))
+    Spec.assertEqWith s "round to the same step, and no further" (fmap (fmap fst . take 1 . reverse) round') (Just [alices Phase.PrecombatMain])
+    Spec.assertEqWith s "having no farther place to go" (fmap (Foldable.any snd) round') (Just False)
+    -- As Relentless Assault adds them (CR 500.8).
+    let twice = quiet {GameState.turn = (GameState.turn quiet) {TurnRegisters.remaining = Seq.fromList [combat, Phase.PostcombatMain] <> S.phasesAfter S.precombatMain}}
+    Spec.assertEqWith s "the first of each name" (fmap (Foldable.length . filter (== (alices combat, False))) (ends twice)) (Just 1)
+
+  Spec.it s "CR 807.4b in a Grand Melee everyone may pass until the stack is empty, and to no later step" $ do
+    found <- wardens s registry Limits.standard
+    let marker = TurnMarker.MkTurnMarker {TurnMarker.number = 1, TurnMarker.holder = S.alice, TurnMarker.underWay = True, TurnMarker.owesTurn = False, TurnMarker.removals = 0, TurnMarker.lapsed = False}
+        offered marked = do
+          MkPassing gs _ _ <- found
+          (_, places) <- ahead Engine.priorityRounds gs {GameState.turnMarkers = marked}
+          pure (fmap ShortcutPass.upTo (NonEmpty.toList places))
+    Spec.assertEqWith s "a later step elsewhere" (fmap (Foldable.any Maybe.isJust) (offered [])) (Just True)
+    Spec.assertEqWith s "only the stack empty" (offered [marker]) (Just [Nothing])
 
   Spec.it s "everyone passes no more often than the host lets a pass repeat" $ do
     once <- wardens s registry Limits.standard {Limits.repeats = 1}

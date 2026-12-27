@@ -1908,7 +1908,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "the log, accepted and stopped" (fmap (changed False) [Nothing, Just (ShortcutPoint.MkShortcutPoint 1 3)]) (fmap (Just . Text.pack) ["Player 1 had everyone pass.", "Player 1 set out to have everyone pass. Player 2 stopped it."])
 
   Spec.it s "CR 733.2a / 733.2b everyone passing to a later step names where it ends, and is stopped by step" $ do
-    found <- ShortcutSpec.ahead <$> ShortcutSpec.turns s registry []
+    found <- ShortcutSpec.ahead Engine.playGame <$> ShortcutSpec.turns s registry []
     let says text = fmap (Text.isInfixOf (Text.pack text))
         proposing picks = fmap (\(gs, offered) -> pageText (requestFor gs (Prompt.ProposeShortcut (Decider.MkDecider S.alice) S.alice offered)) picks) found
         review = do

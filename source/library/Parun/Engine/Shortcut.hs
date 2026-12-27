@@ -393,8 +393,9 @@ starts = 10
 -- newest start first (CR 733.2a). A pass runs from an earlier action of theirs
 -- up to now, whatever the others chose in it.
 --
--- A sequence nobody has played yet is not implemented (#16287); nor is one that
--- leaves its step.
+-- A sequence nobody has played yet is not implemented (#16287).
+--
+-- A loop that leaves its step is not implemented (#16305).
 --
 -- In a Grand Melee turn running beside another (CR 807.4b), a shortcut is not
 -- implemented (#16267): the other stacks' decisions fall between its steps.
