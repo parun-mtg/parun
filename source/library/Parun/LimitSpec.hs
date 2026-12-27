@@ -51,6 +51,6 @@ spec s registry = Spec.describe s "Limit" $ do
         (bearsId, g2) = S.addPermanent bears S.alice g1
         (gondId, g3) = S.addPermanent gond S.alice g2
         enchanted = g3 {GameState.objects = Map.adjust (\o -> o {Object.attachedTo = Just (Recipient.ToCreature bearsId)}) gondId (GameState.objects g3)}
-        limited = Limit.under Limits.MkLimits {Limits.objects = 8} enchanted
+        limited = Limit.under Limits.standard {Limits.objects = 8} enchanted
         (_, after) = Engine.runGameAskedPure activating limited Engine.priorityLoop
     Spec.assertEqWith s "objects" (Map.size (GameState.objects after)) 8

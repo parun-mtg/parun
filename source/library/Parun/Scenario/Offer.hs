@@ -75,6 +75,7 @@ offer namer gs action =
         Action.PerformAsASorcery oid -> ("PerformAsASorcery", on oid)
         Action.PayLifeForMana life mana -> ("PayLifeForMana", [("life", natural life), ("mana", Reply.encode (Reply.viaCodec Codec.ManaType.codec) namer mana)])
         Action.RollPlanarDie -> ("RollPlanarDie", [])
+        Action.RepeatPass -> ("RepeatPass", [])
         Action.RerollShownDie stated die -> ("RerollShownDie", on stated <> [("die", Reply.encode Reply.object namer die)])
       -- CR 702.1: a keyword's ability as the keyword prints, "Cycling {2}",
       -- where that keyword mints no other ability of the source; reconfigure's

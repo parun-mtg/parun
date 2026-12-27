@@ -33,6 +33,7 @@ import qualified Parun.Codec.Reply as Codec.Reply
 import qualified Parun.Codec.Request as Codec.Request
 import qualified Parun.Codec.SlotName as Codec.SlotName
 import qualified Parun.Engine.Activate as Activate
+import qualified Parun.Engine.AskedOf as AskedOf
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Driver as Driver
@@ -187,7 +188,7 @@ spec s registry = Spec.describe s "Protocol" $ do
               answer = S.castAnswer prompt
               back = Protocol.decodeAnswer prompt (Protocol.encodeAnswer prompt answer)
               survives = fmap (Replay.encode prompt) back == Right (Replay.encode prompt answer)
-          Maybe.maybe (pure ()) (\_ -> State.modify' (<> [(Scenario.Prompt.kindOf prompt, survives)])) (Driver.deciderOf prompt)
+          Maybe.maybe (pure ()) (\_ -> State.modify' (<> [(Scenario.Prompt.kindOf prompt, survives)])) (AskedOf.deciderOf prompt)
           pure answer
         played = do
           (_, gs) <- Engine.runGameAsked (Answerer.unwrap checking) (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup)

@@ -66,6 +66,7 @@ import qualified Parun.Scenario as Scenario
 import qualified Parun.Scenario.Load as Load
 import qualified Parun.Scenario.Prompt as Scenario.Prompt
 import qualified Parun.Scenario.PromptOffer as PromptOffer
+import qualified Parun.ShortcutSpec as ShortcutSpec
 import qualified Parun.Slug as Slug
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -173,6 +174,7 @@ import qualified Parun.Types.ScenarioFailure as Failure
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Settle as Settle
+import qualified Parun.Types.ShortcutPoint as ShortcutPoint
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotName as SlotName
@@ -1782,6 +1784,27 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "no attackers passes" (passed S.alice (fought CombatStep.DeclareAttackers Map.empty Map.empty)) passes
     Spec.assertEqWith s "a seat out of the combat passes" (passed S.carol (fought CombatStep.DeclareAttackers atBob Map.empty)) passes
     Spec.assertEqWith s "a lone pass passes" (Question.Web.automatic Stops.auto (requestFor (fought CombatStep.DeclareBlockers atBob Map.empty) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass]))) (Just (R.Number 0))
+
+  Spec.it s "CR 733.2 a shortcut's review names each place to stop it, no level answers it, and stopping it leaves no Pass" $ do
+    loop <- ShortcutSpec.gond s registry S.bothPlayers >>= ShortcutSpec.lightning s registry S.bob
+    let words' gs prompt = Html.content (Question.Web.view Wording.unnamed (requestFor gs prompt) Question.Web.blank)
+        reviewed = do
+          ended <- ShortcutSpec.playing loop Map.empty (ShortcutSpec.planned 1 [2])
+          (pid, proposal, points) <- Maybe.listToMaybe (ShortcutSpec.reviews (ShortcutSpec.planOf ended))
+          pure (requestFor (ShortcutSpec.gameOf ended) (Prompt.ReviewShortcut (Decider.MkDecider pid) pid proposal points))
+        labels request = fmap snd (Question.Web.indexed Wording.unnamed (PlayerView.viewFor (Viewpoint.Seat S.bob) (ShortcutSpec.board loop)) request)
+        ofMenu standing = fmap (\(pid, menu) -> (requestFor (ShortcutSpec.gameOf standing) (Prompt.ChooseAction (Decider.MkDecider pid) pid menu), words' (ShortcutSpec.gameOf standing) (Prompt.ChooseAction (Decider.MkDecider pid) pid menu))) (ShortcutSpec.menuOf standing)
+        stopped = ShortcutSpec.playing loop (Map.singleton S.bob (ShortcutPoint.MkShortcutPoint 1 2)) (ShortcutSpec.planned 1 [1]) >>= ofMenu
+        proposer = ShortcutSpec.playing loop Map.empty (ShortcutSpec.planned 1 []) >>= ofMenu
+    Spec.assertEqWith
+      s
+      "accepting, then each place"
+      (reviewed >>= labels)
+      (Just (fmap Text.pack ["Accept", "Stop it in repeat 1, after step 2 (Player 1 passes)", "Stop it in repeat 1, after step 4 (Player 1 passes)", "Stop it in repeat 2, after step 2 (Player 1 passes)", "Stop it in repeat 2, after step 4 (Player 1 passes)"]))
+    Spec.assertEqWith s "no level answers the review" (fmap (\request -> fmap (\setting -> Question.Web.automatic setting request) [Stops.auto, Stops.standard, Stops.full]) reviewed) (Just [Nothing, Nothing, Nothing])
+    Spec.assertEqWith s "nor the priority after stopping it" (fmap (Question.Web.automatic Stops.auto . fst) stopped) (Just Nothing)
+    Spec.assertEqWith s "which says why Pass is missing" (fmap (Text.isInfixOf (Text.pack "do something other than pass") . snd) stopped) (Just True)
+    Spec.assertEqWith s "the proposer's menu shows no such action" (fmap (Text.isInfixOf (Text.pack "epeat") . snd) proposer) (Just False)
 
   Spec.it s "CR 115.1 standard stops at something on the stack aimed at the seat, and auto passes it" $ do
     bears <- S.printingOf s registry "Grizzly Bears"

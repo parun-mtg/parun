@@ -616,6 +616,7 @@ manaActivationOffer action = case action of
   A.Suspend _ -> False
   A.PutCompanionIntoHand -> False
   A.RollPlanarDie -> False
+  A.RepeatPass -> False
   A.RerollShownDie _ _ -> False
   A.EndEffect {} -> False
   A.MakeLaterPayment {} -> False

@@ -85,6 +85,7 @@ import qualified Parun.Types.Reply as R
 import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.SearchPlace as SearchPlace
+import qualified Parun.Types.ShortcutRepeat as ShortcutRepeat
 import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TextWord as TextWord
@@ -371,12 +372,20 @@ subtype = viaCodec Codec.Subtype.codec
 textWord :: Shape TextWord.TextWord
 textWord = viaCodec Codec.TextWord.codec
 
+-- | A shortcut's pass and how many times to repeat it, as a pair.
+shortcutRepeat :: Shape ShortcutRepeat.ShortcutRepeat
+shortcutRepeat =
+  let shape = pairOf natural natural
+   in MkShape (fmap (uncurry ShortcutRepeat.MkShortcutRepeat) . decode shape) (\namer (ShortcutRepeat.MkShortcutRepeat which times) -> encode shape namer (which, times))
+
 -- | Every prompt's answer shape; one arm each, so a new prompt is a compile error.
 shapeOf :: Prompt.Prompt r -> Shape r
 shapeOf prompt = case prompt of
   Prompt.ChooseAction _ _ offered -> indexed offered
   Prompt.Concede {} -> named [Concession.Concedes, Concession.Continues]
   Prompt.ChooseTurnMarker {} -> natural
+  Prompt.ProposeShortcut {} -> maybeOf shortcutRepeat
+  Prompt.ReviewShortcut _ _ _ points -> indexed (Nothing : fmap Just points)
   Prompt.Shuffle {} -> list object
   Prompt.RandomFirstPlayer {} -> player
   Prompt.RandomObject {} -> object

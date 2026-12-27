@@ -20,6 +20,8 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.CounterKindFor as CounterKindFor
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.ShortcutPass as ShortcutPass
+import qualified Parun.Types.ShortcutRepeat as ShortcutRepeat
 import qualified Parun.Types.XDecision as XDecision
 
 -- | Whether an answer names only what its prompt offers, for a prompt that
@@ -85,6 +87,10 @@ withinOffer prompt chosen = case prompt of
   Prompt.ChooseStickerOrNone _ _ _ offered -> Foldable.all (\y -> Foldable.elem y offered) chosen
   Prompt.ChooseNamePosition _ _ _ positions -> Foldable.elem chosen positions
   Prompt.ChooseTurnMarker _ _ markers -> Foldable.elem chosen markers
+  Prompt.ProposeShortcut _ _ passes -> case chosen of
+    Nothing -> True
+    Just (ShortcutRepeat.MkShortcutRepeat which times) -> 1 <= times && Foldable.any (\(i, pass) -> i == which && times <= ShortcutPass.most pass) (zip [0 ..] (NonEmpty.toList passes))
+  Prompt.ReviewShortcut _ _ _ points -> Foldable.all (\y -> Foldable.elem y points) chosen
   Prompt.ChooseCompanion _ _ companions -> Foldable.all (\y -> Foldable.elem y companions) chosen
   Prompt.ChooseRoom _ _ _ rooms -> Foldable.elem chosen rooms
   Prompt.ChooseHalf _ _ _ names -> Foldable.elem chosen names

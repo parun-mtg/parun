@@ -69,7 +69,7 @@ import qualified Parun.Types.XDecision as XDecision
 -- (Parun.Play.Game.bot).
 bot :: (Monad m) => [CardName.CardName] -> Answerer.Answerer (Asked.Asked PlayerView.PlayerView) (State.StateT Generator.Type.Generator m)
 bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
-  Prompt.ChooseAction _ _ actions -> maybe (pure Action.Pass) Generator.pick (NonEmpty.nonEmpty actions)
+  Prompt.ChooseAction _ _ actions -> maybe (pure Action.Pass) Generator.pick (NonEmpty.nonEmpty (filter (/= Action.RepeatPass) actions))
   Prompt.DeclareMulligan {} -> Generator.pick (MulliganDecision.Keep :| [MulliganDecision.Mulligan])
   Prompt.Bottom _ _ cards count -> fmap (List.genericTake count) (Generator.shuffle cards)
   Prompt.ChooseDiscard _ _ cards count _ -> fmap (List.genericTake count) (Generator.shuffle cards)
@@ -91,6 +91,9 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.PayLifeForMana {} -> exercisesOrDeclines
   Prompt.ChooseManaYield _ _ _ options -> Generator.pick options
   Prompt.ChooseTurnMarker _ _ markers -> Generator.pick markers
+  -- It passed wherever it could stop one, so it accepts.
+  Prompt.ProposeShortcut {} -> pure Nothing
+  Prompt.ReviewShortcut {} -> pure Nothing
   Prompt.ChooseCombatDamageOption {} -> exercisesOrDeclines
   Prompt.OrderTriggers _ _ entries -> order entries
   Prompt.OrderTimestamps _ _ objects -> order objects

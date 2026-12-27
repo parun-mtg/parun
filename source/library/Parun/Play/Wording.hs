@@ -22,6 +22,7 @@ import qualified Parun.Engine.PlayerView as Engine.PlayerView
 import qualified Parun.Engine.Sba as Sba
 import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Cost as Oracle.Cost
 import qualified Parun.Oracle.Effect as Oracle.Effect
@@ -1092,6 +1093,18 @@ phase p = Text.pack $ case p of
 
 count :: Natural.Natural -> String -> Text.Text
 count n noun = Text.pack (show n <> " " <> noun <> if n == 1 then "" else "s")
+
+-- | A phrase's leading verb in the third person: "cast Shock" as "casts Shock".
+thirdPerson :: Text.Text -> Text.Text
+thirdPerson phrase =
+  let (verb, rest) = Text.Extra.breakOn (Text.pack " ") phrase
+      ends suffix = Text.isSuffixOf (Text.pack suffix) verb
+      inflected
+        | Text.null verb = verb
+        | Foldable.any ends ["s", "sh", "ch", "x", "z"] = verb <> Text.pack "es"
+        | ends "y", not (Foldable.any ends ["ay", "ey", "oy", "uy"]) = Text.dropEnd 1 verb <> Text.pack "ies"
+        | otherwise = verb <> Text.pack "s"
+   in inflected <> rest
 
 -- | "SpellCast" as "spell cast".
 spaced :: Text.Text -> Text.Text

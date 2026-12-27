@@ -7,6 +7,8 @@ data PromptKind
   = ChooseAction
   | Concede
   | ChooseTurnMarker
+  | ProposeShortcut
+  | ReviewShortcut
   | Shuffle
   | RandomFirstPlayer
   | RandomObject

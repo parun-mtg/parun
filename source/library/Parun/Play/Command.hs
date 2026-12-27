@@ -30,6 +30,7 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.Scenario as Codec.Scenario
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.DeckList as DeckList
+import qualified Parun.Engine.AskedOf as AskedOf
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Game as Engine.Game
 import qualified Parun.Exceptions.Conceded as Conceded
@@ -345,13 +346,13 @@ playCatching catchLeaving = State.liftCatch (\run caught -> Except.ExceptT (catc
 leavingIO :: IO b -> (PlayerId.PlayerId -> IO b) -> IO b
 leavingIO act handler = Exception.catch act (\(Leaving.MkLeaving n) -> handler (PlayerId.MkPlayerId n))
 
--- | Each prompt's deciding seat, if it has one (Driver.deciderOf), given to
+-- | Each prompt's deciding seat, if it has one (AskedOf.deciderOf), given to
 -- `asked` before it is answered, whoever answers it, with the game then and
 -- its depth (Protocol.depthOf).
 asking :: (Monad m) => (Maybe PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> m ()) -> Observer.Observer m
 asking asked =
   Observer.MkObserver
-    { Observer.before = \prompt -> asked (Driver.deciderOf (Asked.prompt prompt)) (Asked.game prompt) (Protocol.depthOf prompt),
+    { Observer.before = \prompt -> asked (AskedOf.deciderOf (Asked.prompt prompt)) (Asked.game prompt) (Protocol.depthOf prompt),
       Observer.after = \_ _ -> pure ()
     }
 

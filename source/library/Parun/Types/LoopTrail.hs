@@ -6,11 +6,13 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.Completion as Completion
+import qualified Parun.Types.PlayedDecision as PlayedDecision
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.StateDigest as StateDigest
 
--- | CR 733.3: the priority choices one priority loop has seen, and where each
--- game state recurred among them. Loop-local, so no codec: a decoded turn's
+-- | CR 733: the priority choices one priority loop has seen, where each game
+-- state recurred among them (CR 733.3), and what a shortcut can repeat (CR
+-- 733.2). Loop-local, so no codec: a decoded turn's
 -- trail is empty, which sees no loop (Parun.Engine.Fragmented).
 data LoopTrail = MkLoopTrail
   { -- | Each choice taken at a prompt that offered one, oldest first, with
@@ -22,10 +24,16 @@ data LoopTrail = MkLoopTrail
     -- | The latest choice and the state it was made in, held until the next
     -- prompt shows whether it changed anything: CR 734.1 reverses an illegal
     -- action, which then never happened.
-    pending :: Maybe (StateDigest.StateDigest, PlayerId.PlayerId, Action.Action, Maybe Completion.Completion)
+    pending :: Maybe (StateDigest.StateDigest, PlayerId.PlayerId, Action.Action, Maybe Completion.Completion),
+    -- | CR 733.2a: the decisions a shortcut can repeat, oldest first: those
+    -- since the last nobody could (Parun.Engine.Shortcut.record).
+    played :: Seq.Seq PlayedDecision.PlayedDecision,
+    -- | CR 733.2c: the player who shortened a shortcut to here, until they
+    -- take an action.
+    stopping :: Maybe PlayerId.PlayerId
   }
   deriving (Eq, Ord, Show)
 
 -- | A loop that has seen nothing yet.
 empty :: LoopTrail
-empty = MkLoopTrail {choices = Seq.empty, seen = Map.empty, pending = Nothing}
+empty = MkLoopTrail {choices = Seq.empty, seen = Map.empty, pending = Nothing, played = Seq.empty, stopping = Nothing}

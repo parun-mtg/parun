@@ -208,6 +208,7 @@ import qualified Parun.SearchSpec
 import qualified Parun.SeatingSpec
 import qualified Parun.SetupSpec
 import qualified Parun.ShieldCounterSpec
+import qualified Parun.ShortcutSpec
 import qualified Parun.SlugSpec
 import qualified Parun.SpaceSculptorSpec
 import qualified Parun.Spec as Spec
@@ -478,6 +479,7 @@ spec s dataRoot reference corpus = do
   Parun.RangeOfInfluenceSpec.spec s registry
   Parun.RecruitSpec.spec s registry
   Parun.LimitSpec.spec s registry
+  Parun.ShortcutSpec.spec s registry
   Parun.RegistrySpec.spec s dataRoot
   Parun.RemoveCounterSpec.spec s registry
   Parun.ReplacementSpec.spec s registry

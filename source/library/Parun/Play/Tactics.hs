@@ -20,10 +20,10 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Ord as Ord
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
+import qualified Parun.Engine.AskedOf as AskedOf
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Cost as Engine.Cost
 import qualified Parun.Engine.Damage as Damage
-import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Projection as Projection
@@ -68,7 +68,7 @@ judged :: Asked.Asked GameState.GameState r -> Maybe r
 judged asked =
   let gs = Asked.game asked
       prompt = Asked.prompt asked
-   in if Driver.deciderOf prompt /= Driver.subjectOf prompt
+   in if AskedOf.deciderOf prompt /= AskedOf.subjectOf prompt
         then Nothing
         else case prompt of
           Prompt.DeclareAttackers _ pid offered -> Just (attackers pid offered gs)

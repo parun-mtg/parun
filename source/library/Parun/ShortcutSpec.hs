@@ -1,0 +1,349 @@
+{-# LANGUAGE GADTs #-}
+{-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# OPTIONS_GHC -O0 #-}
+
+-- Covers: Parun.Engine.Shortcut and its call in
+-- Parun.Engine.Engine.priorityDecision -- CR 733.2's shortcuts, on real loops.
+-- The scenarios under data/scenarios/shortcut drive whole games; what is here
+-- reads what a scenario can't: the game state whole against the one playing by
+-- hand reaches, the prompts as asked, a host's limits and a third player.
+module Parun.ShortcutSpec where
+
+import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Bifunctor as Bifunctor
+import qualified Data.Foldable as Foldable
+import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
+import qualified Data.Set as Set
+import qualified Data.Text as Text
+import qualified Data.Traversable as Traversable
+import qualified GHC.Stack as Stack
+import qualified Numeric.Natural as Natural
+import qualified Parun.Engine.Engine as Engine
+import qualified Parun.Engine.Limit as Limit
+import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Extra.Int as Int
+import qualified Parun.Play.Protocol as Protocol
+import qualified Parun.Registry as Registry
+import qualified Parun.Spec as Spec
+import qualified Parun.Support as S
+import qualified Parun.Types.Action as Action
+import qualified Parun.Types.Asked as Asked
+import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.Game as Game
+import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Limits as Limits
+import qualified Parun.Types.LoopTrail as LoopTrail
+import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OptionalDecision as OptionalDecision
+import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Program as Program
+import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
+import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Reply as R
+import qualified Parun.Types.ShortcutPass as ShortcutPass
+import qualified Parun.Types.ShortcutPoint as ShortcutPoint
+import qualified Parun.Types.ShortcutProposal as ShortcutProposal
+import qualified Parun.Types.ShortcutRepeat as ShortcutRepeat
+import qualified Parun.Types.Sickness as Sickness
+import qualified Parun.Types.TurnRegisters as TurnRegisters
+
+-- A loop on a board: which action begins or goes on with a pass once the stack
+-- is empty, whether it begins one, the answers its prompts want, and which of
+-- the passes offered is the whole one.
+data Combo = MkCombo
+  { board :: GameState.GameState,
+    going :: GameState.GameState -> [Action.Action] -> Maybe (Action.Action, Bool),
+    answering :: forall r. GameState.GameState -> Prompt.Prompt r -> Maybe r,
+    whole :: Natural.Natural
+  }
+
+-- What Alice is to do: this many passes by hand, then propose each of these
+-- counts in turn, then stop at her next decision.
+data Plan = MkPlan
+  { begun :: Natural.Natural,
+    byHand :: Natural.Natural,
+    proposing :: [Natural.Natural],
+    -- The most each proposal prompt allowed.
+    allowed :: [Natural.Natural],
+    -- Each review asked, what it was shown, and where it could stop.
+    reviews :: [(PlayerId.PlayerId, ShortcutProposal.ShortcutProposal, [ShortcutPoint.ShortcutPoint])]
+  }
+
+planned :: Natural.Natural -> [Natural.Natural] -> Plan
+planned hand counts = MkPlan {begun = 0, byHand = hand, proposing = counts, allowed = [], reviews = []}
+
+-- Where each player stops the shortcut, those missing accepting it.
+type Stops = Map.Map PlayerId.PlayerId ShortcutPoint.ShortcutPoint
+
+-- A question left standing.
+data Standing where
+  MkStanding :: Plan -> Asked.Asked GameState.GameState r -> Standing
+
+-- Play a combo's priority window until a player other than Alice who stopped
+-- a shortcut is to act, or Alice has carried out her plan.
+playing :: Combo -> Stops -> Plan -> Maybe Standing
+playing combo stops plan0 =
+  let go :: Plan -> Program.Program (Asked.Asked GameState.GameState) a -> Maybe Standing
+      go plan program = case program of
+        Program.Return _ -> Nothing
+        Program.Then asked k ->
+          let settled = Foldable.null (TurnRegisters.stack (GameState.turn (Asked.game asked)))
+           in case Asked.prompt asked of
+                Prompt.ChooseAction _ pid menu
+                  | pid /= S.alice -> if Foldable.elem Action.Pass menu then go plan (k Action.Pass) else Just (MkStanding plan asked)
+                  | not settled -> go plan (k Action.Pass)
+                  | Just (action, begins) <- going combo (Asked.game asked) menu,
+                    not begins || begun plan < byHand plan ->
+                      go (if begins then plan {begun = begun plan + 1} else plan) (k action)
+                  | Foldable.elem Action.RepeatPass menu, _ : _ <- proposing plan -> go plan (k Action.RepeatPass)
+                  | otherwise -> Just (MkStanding plan asked)
+                Prompt.ProposeShortcut _ _ passes
+                  | times : rest <- proposing plan ->
+                      go
+                        plan {proposing = rest, allowed = allowed plan <> fmap (ShortcutPass.most . snd) (filter ((== whole combo) . fst) (zip [0 ..] (NonEmpty.toList passes)))}
+                        (k (Just (ShortcutRepeat.MkShortcutRepeat (whole combo) times)))
+                  | otherwise -> Just (MkStanding plan asked)
+                Prompt.ReviewShortcut _ pid proposal points -> go plan {reviews = reviews plan <> [(pid, proposal, points)]} (k (Map.lookup pid stops))
+                prompt -> go plan (k (Maybe.fromMaybe (S.identityAnswer prompt) (answering combo (Asked.game asked) prompt)))
+   in go plan0 (programOf (board combo) Engine.priorityRounds)
+
+programOf :: GameState.GameState -> Game.Game a -> Program.Program (Asked.Asked GameState.GameState) (a, GameState.GameState)
+programOf gs game = State.runStateT game gs
+
+gameOf :: Standing -> GameState.GameState
+gameOf (MkStanding _ asked) = Asked.game asked
+
+planOf :: Standing -> Plan
+planOf (MkStanding plan _) = plan
+
+menuOf :: Standing -> Maybe (PlayerId.PlayerId, [Action.Action])
+menuOf (MkStanding _ asked) = case Asked.prompt asked of
+  Prompt.ChooseAction _ pid menu -> Just (pid, menu)
+  _ -> Nothing
+
+-- The game with Alice to act in a priority window of her main phase, on a
+-- board of settled permanents of hers.
+staged :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> NonEmpty.NonEmpty PlayerId.PlayerId -> [String] -> m ([ObjectId.ObjectId], GameState.GameState)
+staged s registry players names = do
+  printings <- traverse (S.printingOf s registry) names
+  let add gs printing = let (oid, next) = S.addPermanent printing S.alice gs in (next, oid)
+      (built, oids) = Traversable.mapAccumL add (Setup.emptyGame players) printings
+      ready gs = gs {GameState.objects = fmap (\o -> o {Object.sickness = Sickness.Settled S.alice}) (GameState.objects gs), GameState.turn = (GameState.turn gs) {TurnRegisters.phase = S.precombatMain, TurnRegisters.priority = Just S.alice}}
+  pure (oids, ready built)
+
+activation :: [Action.Action] -> Maybe (Action.Action, Bool)
+activation menu = Maybe.listToMaybe $ do
+  action@Action.Activate {} <- menu
+  pure (action, True)
+
+-- Presence of Gond on Grizzly Bears beside Intruder Alarm: each token untaps
+-- the Bears.
+gond :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> NonEmpty.NonEmpty PlayerId.PlayerId -> m Combo
+gond s registry players = do
+  (oids, gs) <- staged s registry players ["Grizzly Bears", "Presence of Gond", "Intruder Alarm"]
+  let enchanted = case oids of
+        bears : aura : _ -> S.attachTo aura (Recipient.ToCreature bears) gs
+        _ -> gs
+  pure MkCombo {board = enchanted, going = const activation, answering = \_ _ -> Nothing, whole = 0}
+
+-- The same, each token then sacrificed to Ashnod's Altar: the pass's second
+-- action names an object its first made.
+altar :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m Combo
+altar s registry = do
+  loop <- gond s registry S.bothPlayers
+  printing <- S.printingOf s registry "Ashnod's Altar"
+  let gs = snd (S.addPermanent printing S.alice (board loop))
+      tokens now = filter (\oid -> Map.notMember oid (GameState.objects gs)) (Map.keys (GameState.objects now))
+      choosing :: GameState.GameState -> Prompt.Prompt r -> Maybe r
+      choosing now prompt = case prompt of
+        Prompt.ChooseSacrifices {} -> Just (Set.fromList (take 1 (tokens now)))
+        _ -> Nothing
+      next now menu =
+        if Foldable.null (tokens now)
+          then activation menu
+          else Maybe.listToMaybe $ do
+            action@Action.ActivateManaAbility {} <- menu
+            pure (action, False)
+  pure loop {board = gs, going = next, answering = choosing}
+
+-- Ashnod's Altar, Melira and Kitchen Finks: the Finks persists each time, a
+-- new object each time (CR 400.7).
+finks :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m Combo
+finks s registry = do
+  (oids, gs) <- staged s registry S.bothPlayers ["Ashnod's Altar", "Melira, Sylvok Outcast", "Kitchen Finks"]
+  let choosing :: GameState.GameState -> Prompt.Prompt r -> Maybe r
+      choosing _ prompt = case prompt of
+        Prompt.ChooseSacrifices _ _ _ offered _ _ -> Just (Set.fromList (filter (\oid -> Foldable.notElem oid (take 2 oids)) offered))
+        _ -> Nothing
+      sacrifice menu = Maybe.listToMaybe $ do
+        action@Action.ActivateManaAbility {} <- menu
+        pure (action, True)
+  pure MkCombo {board = gs, going = const sacrifice, answering = choosing, whole = 0}
+
+-- Kiki-Jiki and Felidar Guardian: each token flickers Kiki-Jiki, which comes
+-- back untapped, a new object.
+kiki :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m Combo
+kiki s registry = do
+  (oids, gs) <- staged s registry S.bothPlayers ["Kiki-Jiki, Mirror Breaker", "Felidar Guardian"]
+  let -- Kiki-Jiki where it is offered, else the Guardian that is no token.
+      choosing :: GameState.GameState -> Prompt.Prompt r -> Maybe r
+      choosing now prompt = case prompt of
+        Prompt.ChooseTargets _ _ _ offered ->
+          let named recipient = Foldable.any (\oid -> Set.member (CardName.MkCardName (Text.pack "Kiki-Jiki, Mirror Breaker")) (ProjectedCharacteristics.names (Projection.project oid now))) (Recipient.objectOf recipient)
+              first recipient = Foldable.elem (Recipient.objectOf recipient) (fmap Just (drop 1 oids))
+              aims (_, legal) = Set.fromList (take 1 (filter named (Set.toList legal) <> filter first (Set.toList legal)))
+           in Just (fmap aims offered)
+        Prompt.ChooseOptional {} -> Just OptionalDecision.Exercises
+        _ -> Nothing
+  pure MkCombo {board = gs, going = const activation, answering = choosing, whole = 0}
+
+-- Basalt Monolith wearing Power Artifact: three mana, one of it to untap. A
+-- pass is two actions; the untapping alone doesn't repeat, since paying for it
+-- beside an untapped Monolith would ask what to tap.
+monolith :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m Combo
+monolith s registry = do
+  (oids, gs) <- staged s registry S.bothPlayers ["Basalt Monolith", "Power Artifact"]
+  let enchanted = case oids of
+        stone : aura : _ -> S.attachTo aura (Recipient.ToObject stone) gs
+        _ -> gs
+      tapping menu = Maybe.listToMaybe $ do
+        action@Action.ActivateManaAbility {} <- menu
+        pure (action, True)
+      -- Untap only once tapped, so the mana ability is off the menu.
+      next menu = case tapping menu of
+        Just found -> Just found
+        Nothing -> fmap (\(action, _) -> (action, False)) (activation menu)
+  pure MkCombo {board = enchanted, going = const next, answering = \_ _ -> Nothing, whole = 0}
+
+lightning :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> PlayerId.PlayerId -> Combo -> m Combo
+lightning s registry pid combo = do
+  bolt <- S.printingOf s registry "Lightning Bolt"
+  mountain <- S.printingOf s registry "Mountain"
+  pure combo {board = snd (S.addPermanent mountain pid (snd (S.addHandCard bolt pid (board combo))))}
+
+-- A window this player has just shortened a shortcut to (CR 733.2c).
+stoppedBy :: PlayerId.PlayerId -> LoopTrail.LoopTrail
+stoppedBy pid = LoopTrail.empty {LoopTrail.stopping = Just pid}
+
+at :: Natural.Natural -> Natural.Natural -> ShortcutPoint.ShortcutPoint
+at = ShortcutPoint.MkShortcutPoint
+
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec s registry = Spec.describe s "Shortcut" $ do
+  let reaches name combo hand times = Spec.it s ("CR 733.2a " <> name <> ": a shortcut leaves the game exactly as playing every pass by hand does") $ do
+        loop <- combo
+        let shortened = playing loop Map.empty (planned hand [times])
+            played = playing loop Map.empty (planned (hand + times) [])
+        Spec.assertEqWith s "one proposal, which every pass by hand has none of" (fmap (Foldable.length . allowed . planOf) shortened, fmap (begun . planOf) played) (Just 1, Just (hand + times))
+        Spec.assertBool s (fmap gameOf shortened == fmap gameOf played) "the same game state"
+        Spec.assertBool s (fmap gameOf shortened /= fmap gameOf (playing loop Map.empty (planned hand []))) "and not the one it was proposed in"
+  reaches "Presence of Gond and Intruder Alarm" (gond s registry S.bothPlayers) 1 4
+  reaches "Presence of Gond, Intruder Alarm and Ashnod's Altar" (altar s registry) 1 4
+  reaches "Ashnod's Altar, Melira and Kitchen Finks" (finks s registry) 1 4
+  reaches "Kiki-Jiki and Felidar Guardian" (kiki s registry) 2 3
+  reaches "Basalt Monolith and Power Artifact" (monolith s registry) 1 4
+
+  Spec.it s "CR 733.2b a shortened shortcut leaves the game exactly as playing by hand to that point does" $ do
+    loop <- gond s registry S.bothPlayers >>= lightning s registry S.bob
+    let stopped = playing loop (Map.singleton S.bob (at 2 2)) (planned 1 [4])
+        -- Bob's fifth decision: two in each pass, the ability then the trigger.
+        nth :: Int -> Program.Program (Asked.Asked GameState.GameState) a -> Maybe GameState.GameState
+        nth n program = case program of
+          Program.Return _ -> Nothing
+          Program.Then asked k -> case Asked.prompt asked of
+            Prompt.ChooseAction _ pid menu
+              | pid == S.bob -> if n == 1 then Just (Asked.game asked) else nth (n - 1) (k Action.Pass)
+              | Foldable.null (TurnRegisters.stack (GameState.turn (Asked.game asked))), Just (action, _) <- activation menu -> nth n (k action)
+              | otherwise -> nth n (k Action.Pass)
+            prompt -> nth n (k (S.identityAnswer prompt))
+    Spec.assertEqWith s "Bob is to act, and may not pass" (fmap (Bifunctor.second (Foldable.elem Action.Pass)) (stopped >>= menuOf)) (Just (S.bob, False))
+    Spec.assertBool s (fmap gameOf stopped == nth 5 (programOf (board loop) Engine.priorityRounds)) "the same game state"
+
+  Spec.it s "a proposal is capped at the host's repeat limit, and none is offered at zero" $ do
+    loop <- gond s registry S.bothPlayers
+    let limited n = loop {board = Limit.under Limits.standard {Limits.repeats = n} (board loop)}
+        capped = playing (limited 2) Map.empty (planned 1 [3, 2])
+    -- Three is more than the prompt offers, so it takes the proposal back and
+    -- Alice is asked for an action again.
+    Spec.assertEqWith s "the most offered, each time" (fmap (allowed . planOf) capped) (Just [2, 2])
+    Spec.assertBool s (fmap gameOf capped == fmap gameOf (playing loop {board = board (limited 2)} Map.empty (planned 3 []))) "the second proposal is taken"
+    Spec.assertEqWith s "no limit, no offer" (fmap (allowed . planOf) (playing (limited 0) Map.empty (planned 1 [1]))) (Just [])
+
+  Spec.it s "a count the object limit cuts short is asked again with the count the loop can do" $ do
+    loop <- gond s registry S.bothPlayers
+    let objects = Map.size (GameState.objects (board loop))
+        limited = loop {board = Limit.under Limits.standard {Limits.objects = 4 + Int.toNaturalSaturating objects} (board loop)}
+        cut = playing limited Map.empty (planned 1 [9, 3])
+    Spec.assertEqWith s "the most offered, then once cut" (fmap (allowed . planOf) cut) (Just [100, 3])
+    Spec.assertBool s (fmap gameOf cut == fmap gameOf (playing limited Map.empty (planned 4 []))) "three more passes, as asked the second time"
+
+  Spec.it s "CR 733.2b each other player reviews in turn order, seeing what the last one shortened" $ do
+    loop <- gond s registry S.threePlayers >>= lightning s registry S.bob >>= lightning s registry S.carol
+    let later = playing loop (Map.fromList [(S.bob, at 2 2)]) (planned 1 [3])
+        sooner = playing loop (Map.fromList [(S.bob, at 2 2), (S.carol, at 1 3)]) (planned 1 [3])
+        -- A pass is Alice's activation, then a pass by each player for the
+        -- ability and again for the Alarm's trigger.
+        points n = [at n 2, at n 5]
+        carols n = [at n 3, at n 6]
+        asked :: Maybe Standing -> Maybe [(PlayerId.PlayerId, Maybe (PlayerId.PlayerId, ShortcutPoint.ShortcutPoint), [ShortcutPoint.ShortcutPoint])]
+        asked = fmap (fmap (\(pid, proposal, stoppable) -> (pid, ShortcutProposal.stopped proposal, stoppable)) . reviews . planOf)
+    Spec.assertEqWith s "Bob, then Carol up to where Bob stopped it" (asked later) (Just [(S.bob, Nothing, foldMap points [1, 2, 3]), (S.carol, Just (S.bob, at 2 2), carols 1)])
+    Spec.assertEqWith s "Bob's stop stands" (fmap fst (later >>= menuOf)) (Just S.bob)
+    Spec.assertEqWith s "unless Carol's is sooner" (fmap fst (sooner >>= menuOf)) (Just S.carol)
+
+  Spec.it s "CR 733.2b a player who could only pass is asked, and can only accept" $ do
+    loop <- gond s registry S.bothPlayers
+    let asked = playing loop Map.empty (planned 1 [2])
+    Spec.assertEqWith s "Bob's points" (fmap (fmap (\(pid, _, points) -> (pid, points)) . reviews . planOf) asked) (Just [(S.bob, [])])
+
+  Spec.it s "CR 733.2c Pass stays off the menu after a reversed action, and is never read into an answer" $ do
+    loop <- gond s registry S.bothPlayers >>= lightning s registry S.bob
+    let -- Bob's menus from where he stopped it, his Bolt first left unpaid
+        -- (CR 734.1), then his passes, which he isn't offered.
+        menus :: Int -> Program.Program (Asked.Asked GameState.GameState) a -> [[Action.Action]]
+        menus n program = case program of
+          Program.Return _ -> []
+          Program.Then asked k -> case Asked.prompt asked of
+            _ | n == 4 -> []
+            Prompt.ChooseAction _ pid menu
+              | pid /= S.bob -> menus n (k Action.Pass)
+              | otherwise -> menu : menus (n + 1) (k (if n == 0 then Maybe.fromMaybe Action.Pass (casting menu) else Action.Pass))
+            Prompt.ChooseManaSource {} | n == 1 -> menus n (k Nothing)
+            prompt -> menus n (k (S.identityAnswer prompt))
+        casting menu = Maybe.listToMaybe $ do
+          action@Action.Cast {} <- menu
+          pure action
+        bobs = foldMap (\standing -> menus 0 (programOf (gameOf standing) (Engine.priorityDecisions (stoppedBy S.bob) Nothing))) (playing loop (Map.singleton S.bob (at 1 2)) (planned 1 [1]))
+        offers = fmap (Foldable.elem Action.Pass) bobs
+    Spec.assertEqWith s "Pass on each menu: the first, after the reversal, after the action read into his pass" (take 3 offers) [False, False, True]
+
+  Spec.it s "a game kept as its answers replays through a shortcut, over the wire's encoding" $ do
+    loop <- gond s registry S.bothPlayers
+    let kept :: Bool -> Program.Program (Asked.Asked GameState.GameState) a -> [R.Reply]
+        kept proposed program = case program of
+          Program.Return _ -> []
+          Program.Then asked k ->
+            let prompt = Asked.prompt asked
+                answered answer onward = Protocol.encodeAnswer prompt answer : kept onward (k answer)
+             in case prompt of
+                  Prompt.ChooseAction _ pid menu
+                    | proposed || pid /= S.alice || not (Foldable.null (TurnRegisters.stack (GameState.turn (Asked.game asked)))) -> answered Action.Pass proposed
+                    | Foldable.elem Action.RepeatPass menu -> answered Action.RepeatPass proposed
+                    | otherwise -> answered (maybe Action.Pass fst (activation menu)) proposed
+                  Prompt.ProposeShortcut {} -> answered (Just (ShortcutRepeat.MkShortcutRepeat 0 3)) True
+                  _ -> answered (S.identityAnswer prompt) proposed
+        again :: [R.Reply] -> Program.Program (Asked.Asked GameState.GameState) (a, GameState.GameState) -> Maybe GameState.GameState
+        again replies program = case (program, replies) of
+          (Program.Return (_, gs), []) -> Just gs
+          (Program.Then asked k, reply : rest) -> either (const Nothing) (again rest . k) (Protocol.decodeAnswer (Asked.prompt asked) reply)
+          _ -> Nothing
+        window = programOf (board loop) Engine.priorityRounds
+        replayed = again (kept False window) window
+    -- Two of the board's three, and four tokens.
+    Spec.assertEqWith s "objects at the end" (fmap (Map.size . GameState.objects) replayed) (Just (Map.size (GameState.objects (board loop)) + 4))

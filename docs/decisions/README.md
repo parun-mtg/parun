@@ -53,6 +53,8 @@ exist and on an entry the index misses.
 - [Whether an added draw step on the first turn is skipped](whether-an-added-draw-step-on-the-first-turn-is-skipped.md)
 - [What a game does at a host limit](what-a-game-does-at-a-host-limit.md)
 - [When a game running by itself is a mandatory loop](when-a-game-running-by-itself-is-a-mandatory-loop.md)
+- [Which loops a shortcut can repeat](which-loops-a-shortcut-can-repeat.md)
+- [Where a player may stop a shortcut](where-a-player-may-stop-a-shortcut.md)
 - [Points of a defined bushido X are counted now](points-of-a-defined-bushido-x-are-counted-now.md)
 - [What loyalty a copy of Ob Nixilis, the Adversary's token enters with](what-loyalty-a-copy-of-ob-nixilis-the-adversarys-token-enters-with.md)
 - [Whether Stumpsquall Hydra must take a counter itself](whether-stumpsquall-hydra-must-take-a-counter-itself.md)

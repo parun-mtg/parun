@@ -22,9 +22,9 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.Reference as Codec.Reference
 import qualified Parun.Codec.Reply as Codec.Reply
 import qualified Parun.Codec.Request as Codec.Request
+import qualified Parun.Engine.AskedOf as AskedOf
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Decide as Decide
-import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Offered as Offered
 import qualified Parun.Engine.PlayerView as PlayerView
@@ -205,8 +205,8 @@ depthOf = Natural.length . Asked.enclosing
 questionOf :: GameState.GameState -> Prompt.Prompt r -> Maybe Question.Question
 questionOf gs prompt =
   fmap
-    (\seat -> Question.MkQuestion seat (Scenario.Prompt.kindOf prompt) (PromptOffer.offerOf namer gs prompt) (Monad.mfilter (\subject -> subject /= seat && Decide.deciderFor subject gs == Decider.MkDecider seat) (Driver.subjectOf prompt)) (fmap (encodeAnswer prompt) (withdrawalOf gs prompt)))
-    (Driver.deciderOf prompt)
+    (\seat -> Question.MkQuestion seat (Scenario.Prompt.kindOf prompt) (PromptOffer.offerOf namer gs prompt) (Monad.mfilter (\subject -> subject /= seat && Decide.deciderFor subject gs == Decider.MkDecider seat) (AskedOf.subjectOf prompt)) (fmap (encodeAnswer prompt) (withdrawalOf gs prompt)))
+    (AskedOf.deciderOf prompt)
 
 -- | CR 734.1: the answer that takes back the spell being cast or the ability
 -- being activated (Parun.Engine.Event.Caused.announcing), at a prompt of its own
