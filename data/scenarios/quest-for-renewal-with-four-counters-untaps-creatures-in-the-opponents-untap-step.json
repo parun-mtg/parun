@@ -21,6 +21,11 @@
             "card": "Grizzly Bears",
             "label": "gb",
             "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest",
+            "tapped": true
           }
         ],
         "library": [
@@ -96,7 +101,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "Tapping to attack puts the fourth counter (CR 603.2); the Bears untap during bob's untap step (CR 502.3 / 101.2), shown by the check at turn 2.",
+  "description": "Tapping to attack puts the fourth counter (CR 603.2); the Bears untap during bob's untap step (CR 502.3 / 101.2), shown by the check at turn 2, and the Forest, no creature, does not.",
   "timeline": [
     {
       "do": {
@@ -153,6 +158,17 @@
         "Tapped": {
           "object": "$gb",
           "tapped": false
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$forest",
+          "tapped": true
         }
       },
       "player": "bob",

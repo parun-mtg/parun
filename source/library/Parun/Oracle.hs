@@ -89,6 +89,7 @@ import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.StepBegins as StepBegins
+import qualified Parun.Types.TargetRestriction as TargetRestriction
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -328,9 +329,13 @@ passagesBy named face =
           -- "During your turn, ~ costs {3} less to cast."
           || (Foldable.any (\opener -> Text.isPrefixOf (Text.pack opener) t) ["during ", "if "] && Text.isInfixOf (Text.pack ", ~ costs {") t)
           || (Text.isPrefixOf (Text.pack "if ") t && Text.isInfixOf (Text.pack ", you may cast ~ ") t)
+      -- What is done "if you do" ends with its paragraph (Witch's Mark).
+      joined ts = case ts of
+        t : rest@(_ : _) -> t <> Text.pack (if Text.isInfixOf (Text.pack ". if you do, ") t then "\n" else " ") <> joined rest
+        _ -> Text.unwords ts
       spells = not (Set.disjoint (Set.fromList [CardType.Instant, CardType.Sorcery]) (TypeLine.types (Face.typeLine face)))
       (others, spell) = List.partition apart paragraphs
-   in if spells then others <> filter (not . Text.null) [Text.unwords spell] else Foldable.concatMap cut (Section.sections paragraphs)
+   in if spells then others <> filter (not . Text.null) [joined spell] else Foldable.concatMap cut (Section.sections paragraphs)
 
 -- | Whether the text says what the card's face of that name says: each of
 -- the face's abilities takes one of its wordings' pieces from the text's,
@@ -451,7 +456,7 @@ describedBy heard named =
       context = (contextOf self host) {Target.types = Set.toList (TypeLine.types (Face.typeLine face))}
       -- A printed loyalty (CR 306.5a), defense (CR 310.4a) or vanguard modifier
       -- (CR 313.6, CR 313.7) is no Oracle text, as power is not.
-      rest = face {Face.loyalty = Nothing, Face.defense = Nothing, Face.canBeYourCommander = False, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackCosts = [], Face.attackRequirements = [], Face.blockRequirements = [], Face.blockPermissions = [], Face.rulePermissions = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.castingCosts = (Face.castingCosts face) {CastingCosts.costReductions = [], CastingCosts.alternativeCosts = [], CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = []}}
+      rest = face {Face.loyalty = Nothing, Face.defense = Nothing, Face.canBeYourCommander = False, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackCosts = [], Face.attackRequirements = [], Face.blockRequirements = [], Face.blockPermissions = [], Face.rulePermissions = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.targetRestrictions = [], Face.objectRestrictions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.castingCosts = (Face.castingCosts face) {CastingCosts.costReductions = [], CastingCosts.alternativeCosts = [], CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = []}}
       unread = rest /= Face.Oracle.bare (Face.name face) (Face.oracleText face) (Face.manaCost face) (Face.colorIndicator face) (Face.typeLine face) (Face.power face) (Face.toughness face) Map.empty
       -- Free for fathomless descent on a spell: printed (Terror Tide).
       spell = Monad.guard (Face.spell face /= Face.defaultSpell) *> [spellText]
@@ -502,8 +507,10 @@ describedBy heard named =
       -- stamped text's to say.
       headings = foldMap Normalise.abilityWords (Face.oracleText face)
       spellText = also (const phrased) (Foldable.concatMap broken . worded . Ability.Spell) (Face.spell face)
-      -- Free: a spell's next sentence may open a paragraph (CR 113.3a).
-      broken t =
+      -- Free: a spell's next sentence may open a paragraph (CR 113.3a), and so
+      -- may a later one where the text has three (Code of Constraint).
+      broken t = once t <> (Monad.guard (Foldable.length (Text.lines (Foldable.fold (Face.oracleText face))) > 2) *> foldMap once (drop 1 (once t)))
+      once t =
         t : do
           stop@(_ :| more) <- ['.' :| " ", '.' :| "\" "]
           (before, after) <- Text.Extra.breakOnAll stop t
@@ -632,6 +639,8 @@ describedBy heard named =
           <> each PlayerRule (also (Continuous.playerRule context) (worded . Ability.Rule)) (Face.playerAbilities face)
           <> rows Static Face.untapRestrictions (\u -> mempty {RuleAbilities.untapRestrictions = [u]})
           <> rows Static Face.activationProhibitions (\p -> mempty {RuleAbilities.activationProhibitions = [p]})
+          <> rows Static Face.objectRestrictions (\r -> mempty {RuleAbilities.objectRestrictions = [r]})
+          <> rows Static (NonEmpty.groupAllWith (\r -> (TargetRestriction.affected r, TargetRestriction.aimers r)) . Face.targetRestrictions) (\rs -> mempty {RuleAbilities.targetRestrictions = Foldable.toList rs})
           <> each Static (worded . Ability.Uncounterable) (case Face.counterability face of Counterability.CantBeCountered c -> [c]; Counterability.Counterable -> [])
           <> fmap (\c -> MkDescribed Static (show c) (worded (Ability.Additional c))) (additionalCosts face)
           <> grouped Spell (Face.spell face) spell

@@ -94,7 +94,7 @@ objects number =
   let phrase = Noun.phrase Noun.Permanent number
       described = Grammar.choice ([Grammar.before "other " (Reference.other phrase), phrase] <> (Monad.guard (number == Oracle.Filter.Singular) *> [Scope.rarely (Noun.together Noun.Permanent)]))
       placed :: [Noun.Conjunct] -> Bool
-      placed = Foldable.any (\g -> Noun.isHeld g || Noun.isChosen g || Foldable.elem g [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing])
+      placed = Foldable.any (\g -> Noun.isHeld g || Noun.isChosen g || Noun.isAttached g || Foldable.elem g [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing])
       other = Filter.Not Filter.IsSource
       make (fs, at) = case at of
         Within -> Monad.guard (placed fs) *> Just (standing fs)

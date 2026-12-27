@@ -99,40 +99,15 @@
       "do": "Pass"
     },
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
-      "check": {
-        "View": {
-          "of": "Prompt",
-          "is": {
-            "kind": "ChooseAnyNumberOfPermanents",
-            "offer": {
-              "source": "$nahiri",
-              "purpose": "Permanents",
-              "earlier": [],
-              "least": 0,
-              "most": 1,
-              "among": [
-                "$split"
-              ]
-            }
-          }
-        }
-      }
-    },
-    {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Answer": {
-          "prompt": "ChooseAnyNumberOfPermanents",
-          "with": [
-            "$split"
-          ]
+          "prompt": "ChooseOptional",
+          "with": "Exercises"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
       "player": "alice",

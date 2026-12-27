@@ -7,16 +7,20 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Numeric.Natural as Natural
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Sentence as Sentence
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.Clause as Clause
+import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.DestructionR as DestructionR
@@ -30,6 +34,7 @@ import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
@@ -127,3 +132,15 @@ regenerated e = case e of
     Just (Filter.IsBound slot) -> Just slot
     _ -> Nothing
   _ -> Nothing
+
+-- | "You may tap or untap target creature" (CR 701.26): one or the other, each of
+-- two clauses from the place given on being in place of the other.
+turning :: Natural.Natural -> Grammar [Clause.Clause Card.Card Ability]
+turning place =
+  let index = ClauseIndex.MkClauseIndex
+      instead n e = (Sentence.clause Sentence.may Nothing [e]) {Clause.orElse = Just OrElse.MkOrElse {OrElse.siblings = Set.singleton (index n), OrElse.chooser = Reference.you, OrElse.villainous = False, OrElse.selection = CardSelection.ByChoice, OrElse.count = 1, OrElse.forEach = Nothing}}
+      make r = [instead (place + 1) (Effect.Tap (Tap.plain r)), instead place (Effect.Untap r)]
+      match cs = case cs of
+        [_, c] | [Effect.Untap r] <- Sentence.effects c -> Just r
+        _ -> Nothing
+   in Grammar.embed make match (Grammar.before "you may tap or untap " (Reference.inSlot (Grammar.choice [Reference.that, Reference.pronoun "it", Reference.targetPermanent Oracle.Filter.Singular])))

@@ -23,6 +23,8 @@ import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
+import qualified Parun.Types.Anchor as Anchor
+import qualified Parun.Types.AttachedToBound as AttachedToBound
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -50,6 +52,7 @@ import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Together as Together
 import qualified Parun.Types.TotalCap as TotalCap
+import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
 
 type Grammar = Grammar.Grammar Scope.Scope
@@ -226,7 +229,8 @@ thatCalled nouns =
       turned s = case filter (/= Target.selfSlot) (Scope.antecedent s) of
         [] -> s {Scope.antecedent = Scope.befallen s, Scope.plural = False}
         slots -> s {Scope.antecedent = slots}
-      kept s after = after {Scope.antecedent = Scope.antecedent s, Scope.plural = Scope.plural s}
+      -- Where nothing was "it", what the event befell is by now.
+      kept s after = if Foldable.null (Scope.antecedent s) then after else after {Scope.antecedent = Scope.antecedent s, Scope.plural = Scope.plural s}
       -- "The token" is one named already.
       named s = Foldable.concatMap (\noun -> fmap (\article -> pronoun (article <> Text.unpack noun)) ("that " : (Monad.guard (noun == Text.pack "token") *> ["the "]))) (ListUtils.nubOrd (nouns s))
    in Grammar.MkGrammar
@@ -672,9 +676,16 @@ every determiner number =
             (\(fs, slot) -> Just (fs <> [Filter.HeldByBound Holder.Controller slot]))
             (\fs -> case List.unsnoc fs of Just (rest, Filter.HeldByBound Holder.Controller slot) -> Just (rest, slot); _ -> Nothing)
             (Grammar.both (Grammar.after g " ") (Grammar.after targetPlayer " controls"))
+        -- What is attached to an object that may have left by then (CR 608.2h).
+        make f = case List.partition (Maybe.isJust . hostOf) (Noun.conjuncts f) of
+          ([g], fs) | Just slot <- hostOf g -> ObjectRef.AttachedToBound AttachedToBound.MkAttachedToBound {AttachedToBound.slot = slot, AttachedToBound.filter = Noun.conjunction fs, AttachedToBound.zone = Zone.Battlefield}
+          _ -> ObjectRef.EachMatching f
+        hostOf g = case g of
+          Filter.IsAttachedTo (Anchor.Bound Nothing slot) -> Just slot
+          _ -> Nothing
      in Grammar.embed
-          ObjectRef.EachMatching
-          (\r -> case r of ObjectRef.EachMatching f -> Just f; _ -> Nothing)
+          make
+          (\r -> case r of ObjectRef.EachMatching f -> Just f; ObjectRef.AttachedToBound a -> Just (Noun.conjunction (Noun.conjuncts (AttachedToBound.filter a) <> [Filter.IsAttachedTo (Anchor.Bound Nothing (AttachedToBound.slot a))])); _ -> Nothing)
           ( (Noun.workedOut . Noun.filtered)
               ( Grammar.choice
                   [ Grammar.before (determiner <> "other ") (other phrase),

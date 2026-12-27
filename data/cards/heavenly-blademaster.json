@@ -205,7 +205,10 @@
                           }
                         }
                       }
-                    ]
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
                   }
                 ]
               }

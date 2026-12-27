@@ -32,8 +32,8 @@
               "count": {
                 "type": "EachCreature",
                 "value": {
-                  "type": "And",
-                  "value": []
+                  "type": "HasCardType",
+                  "value": "Creature"
                 }
               },
               "role": "Blocker"

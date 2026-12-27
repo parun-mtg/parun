@@ -23,77 +23,8 @@
                   {
                     "effects": [
                       {
-                        "type": "ForEach",
+                        "type": "Tap",
                         "value": {
-                          "body": [
-                            {
-                              "type": "Tap",
-                              "value": {
-                                "ref": {
-                                  "type": "InSlot",
-                                  "value": "artifact"
-                                }
-                              }
-                            },
-                            {
-                              "type": "Prohibit",
-                              "value": {
-                                "affected": {
-                                  "type": "Named",
-                                  "value": {
-                                    "type": "InSlot",
-                                    "value": "artifact"
-                                  }
-                                },
-                                "duration": {
-                                  "type": "ForAsLongAs",
-                                  "value": {
-                                    "type": "Compares",
-                                    "value": {
-                                      "comparison": "Exactly",
-                                      "measured": {
-                                        "type": "Count",
-                                        "value": {
-                                          "aggregation": {
-                                            "type": "Members"
-                                          },
-                                          "filter": {
-                                            "type": "And",
-                                            "value": [
-                                              {
-                                                "type": "IsSource"
-                                              },
-                                              {
-                                                "type": "IsTapped"
-                                              }
-                                            ]
-                                          },
-                                          "scope": {
-                                            "type": "InZone",
-                                            "value": {
-                                              "player": {
-                                                "type": "Relative",
-                                                "value": "AnyPlayer"
-                                              },
-                                              "zone": "Battlefield"
-                                            }
-                                          }
-                                        }
-                                      },
-                                      "threshold": {
-                                        "type": "Literal",
-                                        "value": 1
-                                      }
-                                    }
-                                  }
-                                },
-                                "what": {
-                                  "type": "Untap",
-                                  "value": "UntapStep"
-                                }
-                              }
-                            }
-                          ],
                           "ref": {
                             "type": "EachMatching",
                             "value": {
@@ -111,8 +42,79 @@
                                 }
                               ]
                             }
+                          }
+                        }
+                      },
+                      {
+                        "type": "Prohibit",
+                        "value": {
+                          "affected": {
+                            "type": "Named",
+                            "value": {
+                              "type": "EachMatching",
+                              "value": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Artifact"
+                                  },
+                                  {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "IsSource"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
                           },
-                          "slot": "artifact"
+                          "duration": {
+                            "type": "ForAsLongAs",
+                            "value": {
+                              "type": "Compares",
+                              "value": {
+                                "comparison": "Exactly",
+                                "measured": {
+                                  "type": "Count",
+                                  "value": {
+                                    "aggregation": {
+                                      "type": "Members"
+                                    },
+                                    "filter": {
+                                      "type": "And",
+                                      "value": [
+                                        {
+                                          "type": "IsSource"
+                                        },
+                                        {
+                                          "type": "IsTapped"
+                                        }
+                                      ]
+                                    },
+                                    "scope": {
+                                      "type": "InZone",
+                                      "value": {
+                                        "player": {
+                                          "type": "Relative",
+                                          "value": "AnyPlayer"
+                                        },
+                                        "zone": "Battlefield"
+                                      }
+                                    }
+                                  }
+                                },
+                                "threshold": {
+                                  "type": "Literal",
+                                  "value": 1
+                                }
+                              }
+                            }
+                          },
+                          "what": {
+                            "type": "Untap",
+                            "value": "UntapStep"
+                          }
                         }
                       }
                     ]

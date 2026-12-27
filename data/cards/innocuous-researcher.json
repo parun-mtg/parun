@@ -216,13 +216,7 @@
                             }
                           },
                           "effect": {
-                            "type": "CantCastMatching",
-                            "value": {
-                              "matching": {
-                                "type": "And",
-                                "value": []
-                              }
-                            }
+                            "type": "CantCastSpells"
                           },
                           "players": {
                             "type": "Scoped",

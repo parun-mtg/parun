@@ -334,15 +334,13 @@
       "turn": 3
     },
     {
-      "player": "alice",
-      "refuse": {
+      "do": {
         "Answer": {
-          "prompt": "ChooseAnyNumberOfPermanents",
-          "with": [
-            "$star"
-          ]
+          "prompt": "ChooseOptional",
+          "with": "Exercises"
         }
       },
+      "player": "alice",
       "step": "PrecombatMain",
       "turn": 3
     },
@@ -350,11 +348,8 @@
       "player": "alice",
       "refuse": {
         "Answer": {
-          "prompt": "ChooseAnyNumberOfPermanents",
-          "with": [
-            "$split",
-            "$sword"
-          ]
+          "prompt": "ChoosePermanent",
+          "with": "$star"
         }
       },
       "step": "PrecombatMain",
@@ -363,10 +358,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseAnyNumberOfPermanents",
-          "with": [
-            "$split"
-          ]
+          "prompt": "ChoosePermanent",
+          "with": "$split"
         }
       },
       "player": "alice",

@@ -89,7 +89,16 @@
               "type": "Attacker",
               "value": {
                 "creature": {
-                  "type": "IsFaceDown"
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    },
+                    {
+                      "type": "IsFaceDown"
+                    }
+                  ]
                 },
                 "target": {
                   "type": "PlayerWho",

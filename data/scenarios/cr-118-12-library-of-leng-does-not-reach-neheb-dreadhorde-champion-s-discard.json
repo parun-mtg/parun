@@ -83,6 +83,17 @@
     {
       "do": {
         "Answer": {
+          "prompt": "ChooseOptional",
+          "with": "Exercises"
+        }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
           "prompt": "ChooseAnyNumberToDiscard",
           "with": [
             "$s1",
