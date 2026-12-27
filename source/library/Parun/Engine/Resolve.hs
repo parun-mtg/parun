@@ -253,6 +253,12 @@ putBindings holder bindings gs =
   let put obj = obj {Object.bindings = Map.union bindings (Object.bindings obj)}
    in gs {GameState.objects = Map.adjust put holder (GameState.objects gs)}
 
+-- | The mode at this index of what a player chooses modes for: as it resolves
+-- (`resolvingMode`) or, for a spell whose modes are not yet chosen, as its face
+-- prints it.
+offeredMode :: ObjectId.ObjectId -> ModeIndex.ModeIndex -> GameState.GameState -> Maybe (Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
+offeredMode oid idx gs = Monad.mplus (resolvingMode oid idx gs) (Projection.spellFaceOf oid gs >>= Modal.modeAtIndex idx . Face.spell)
+
 -- | The mode at this index of what resolves as it reads now: a spell's through
 -- 'Slots.modesOf', an ability's off its own modal (Stack.resolveOneWith's reads).
 resolvingMode :: ObjectId.ObjectId -> ModeIndex.ModeIndex -> GameState.GameState -> Maybe (Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))

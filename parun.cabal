@@ -2653,6 +2653,7 @@ library
     Parun.Engine.ObjectRestriction
     Parun.Engine.Offered
     Parun.Engine.Phasing
+    Parun.Engine.Picked
     Parun.Engine.Plane
     Parun.Engine.Planechase
     Parun.Engine.PlayerDesignation
@@ -4236,6 +4237,7 @@ library
     Parun.Types.SetX
     Parun.Types.ShortcutAnswer
     Parun.Types.ShortcutPass
+    Parun.Types.ShortcutPick
     Parun.Types.ShortcutPoint
     Parun.Types.ShortcutProposal
     Parun.Types.ShortcutRepeat

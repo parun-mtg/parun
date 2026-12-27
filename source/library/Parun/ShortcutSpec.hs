@@ -200,10 +200,10 @@ finks s registry = do
 
 -- Kiki-Jiki and Felidar Guardian: each token flickers Kiki-Jiki, which comes
 -- back untapped, a new object.
-kiki :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m Combo
-kiki s registry = do
-  (oids, gs) <- staged s registry S.bothPlayers ["Kiki-Jiki, Mirror Breaker", "Felidar Guardian"]
-  let -- Kiki-Jiki where it is offered, else the Guardian that is no token.
+kiki :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m Combo
+kiki s registry partner = do
+  (oids, gs) <- staged s registry S.bothPlayers ["Kiki-Jiki, Mirror Breaker", partner]
+  let -- Kiki-Jiki where it is offered, else the partner that is no token.
       choosing :: GameState.GameState -> Prompt.Prompt r -> Maybe r
       choosing now prompt = case prompt of
         Prompt.ChooseTargets _ _ _ offered ->
@@ -308,6 +308,17 @@ lightning s registry pid combo = do
   mountain <- S.printingOf s registry "Mountain"
   pure combo {board = snd (S.addPermanent mountain pid (snd (S.addHandCard bolt pid (board combo))))}
 
+-- With Soul Warden on Alice's side, whose trigger she puts on the stack after
+-- the one before it each time.
+warden :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Combo -> m Combo
+warden s registry combo = do
+  printing <- S.printingOf s registry "Soul Warden"
+  let ordering :: GameState.GameState -> Prompt.Prompt r -> Maybe r
+      ordering now prompt = case prompt of
+        Prompt.OrderTriggers _ _ entries -> Just (reverse (zipWith const [0 ..] entries))
+        _ -> answering combo now prompt
+  pure combo {board = snd (S.addPermanent printing S.alice (board combo)), answering = ordering}
+
 -- With Auriok Champion on Bob's side, who gains the life each time.
 champion :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Combo -> m Combo
 champion s registry combo = do
@@ -355,7 +366,7 @@ spec s registry = Spec.describe s "Shortcut" $ do
   reaches "Presence of Gond and Intruder Alarm" (gond s registry S.bothPlayers) 1 4
   reaches "Presence of Gond, Intruder Alarm and Ashnod's Altar" (altar s registry) 1 4
   reaches "Ashnod's Altar, Melira and Kitchen Finks" (finks s registry) 1 4
-  reaches "Kiki-Jiki and Felidar Guardian" (kiki s registry) 2 3
+  reaches "Kiki-Jiki and Felidar Guardian" (kiki s registry "Felidar Guardian") 2 3
   reaches "Presence of Gond and Intruder Alarm, an opponent's Auriok Champion triggering" (gond s registry S.bothPlayers >>= champion s registry) 1 4
   reaches "Basalt Monolith and Power Artifact" (monolith s registry) 1 4
   reaches "Warren Soultrader and Chatterfang" (soultrader s registry False) 2 4
@@ -412,11 +423,11 @@ spec s registry = Spec.describe s "Shortcut" $ do
     let offered combo = case playing combo Map.empty (planned 2 [0]) of
           Just (MkStanding _ asked) | Prompt.ProposeShortcut _ _ (pass NonEmpty.:| _) <- Asked.prompt asked -> Just (Asked.game asked, fmap ShortcutStep.choices (NonEmpty.toList (ShortcutPass.steps pass)))
           _ -> Nothing
-        gains = ShortcutAnswer.MkShortcutAnswer S.bob PromptKind.ChooseOptional (Response.ChoseOptional OptionalDecision.Exercises)
+        gains = ShortcutAnswer.MkShortcutAnswer S.bob PromptKind.ChooseOptional (Response.ChoseOptional OptionalDecision.Exercises) Nothing
         sacrificed = do
           (gs, choices) <- offered trader
           pure $ do
-            ShortcutAnswer.MkShortcutAnswer _ _ (Response.ChoseSacrifices oids) <- Foldable.fold choices
+            ShortcutAnswer.MkShortcutAnswer _ _ (Response.ChoseSacrifices oids) _ <- Foldable.fold choices
             pure (fmap (\oid -> Game.zoneOf oid gs) (Set.toList oids))
     Spec.assertEqWith s "Bob's life, where the Champion's trigger resolves" (fmap (filter (Foldable.elem gains) . snd) (offered loop)) (Just [[gains]])
     Spec.assertEqWith s "the Squirrel a repeat sacrifices, not the last one" sacrificed (Just [[Just Zone.Battlefield]])
