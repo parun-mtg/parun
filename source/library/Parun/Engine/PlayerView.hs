@@ -33,6 +33,7 @@ import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Prepare as Prepare
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
+import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Summoning as Summoning
 import qualified Parun.Engine.Turn as Turn
@@ -46,6 +47,7 @@ import qualified Parun.Types.ActiveAttackRequirement as ActiveAttackRequirement
 import qualified Parun.Types.ActiveBlockRequirement as ActiveBlockRequirement
 import qualified Parun.Types.ActiveCopy as ActiveCopy
 import qualified Parun.Types.ActiveObjectProhibition as ActiveObjectProhibition
+import qualified Parun.Types.ActiveReplacement as ActiveReplacement
 import qualified Parun.Types.AffectedBy as AffectedBy
 import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.AimedPlayers as AimedPlayers
@@ -60,24 +62,30 @@ import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.CopyCoverage as CopyCoverage
+import qualified Parun.Types.DamagePattern as DamagePattern
+import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
+import qualified Parun.Types.DestructionR as DestructionR
 import qualified Parun.Types.EndedGame as EndedGame
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.HandSight as HandSight
 import qualified Parun.Types.History as History
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.Mana as Mana
+import qualified Parun.Types.ManaR as ManaR
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.MergeComponent as MergeComponent
 import qualified Parun.Types.MonarchWatch as MonarchWatch
@@ -102,6 +110,9 @@ import qualified Parun.Types.PrintedCard as PrintedCard
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
+import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.ReplacedEvent as ReplacedEvent
+import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.ReturnWatch as ReturnWatch
@@ -129,6 +140,8 @@ import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
+import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
+import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 
 -- | CR 400.2 / 724.4: everything `viewpoint` may see of the game.
 viewFor :: Viewpoint.Viewpoint -> GameState.GameState -> PlayerView.PlayerView
@@ -548,7 +561,7 @@ showsCharacteristics viewpoint gs oid object =
 -- each source and duration, oldest first (CR 613.7), given the board's gathered
 -- effects and the fold of `oid` over them. What an effect does is never read,
 -- only its layer (CR 613.1), or the rule a stored row naming `oid` changes (CR
--- 613.11), its window open or yet to come. A delayed trigger referring to `oid`
+-- 613.11) or event of `oid` it watches for (CR 614.1), its window open or yet to come. A delayed trigger referring to `oid`
 -- (CR 603.7c) is listed with them.
 --
 -- Left out: its own static abilities, and those of what is attached to it,
@@ -610,7 +623,7 @@ delayedOn gs oid =
         Monad.guard (not (Trigger.isReflexive row) && Foldable.elem oid (Common.referentsOfBindings (DelayedTrigger.bindings row)))
         pure (DelayedTrigger.source row, DelayedTrigger.createdAt row, stepOf row)
 
--- | CR 613.11: each stored row naming `oid`, by its source, expiry and
+-- | CR 613.11, 614.1: each stored row naming `oid`, by its source, expiry and
 -- timestamp, and the rule it changes for it. One whose other object is gone
 -- (CR 400.7) asks nothing any more.
 ruleChanges :: GameState.GameState -> ObjectId.ObjectId -> [(ObjectId.ObjectId, Expiry.Expiry, Timestamp.Timestamp, RuleChange.RuleChange)]
@@ -655,7 +668,54 @@ ruleChanges gs oid =
             owed = Monad.guard (Foldable.any names attacker && Foldable.all isHere (single blocker)) *> [RuleChange.MustBeBlocked (single blocker)]
         change <- asked <> owed
         pure (ActiveBlockRequirement.source row, ActiveBlockRequirement.expiry row, ActiveBlockRequirement.timestamp row, change)
-   in prohibited <> barred <> sent <> blocks
+      replaced = do
+        row <- StoredEffects.replacements rows
+        change <- watchedOf gs oid row
+        pure (ActiveReplacement.source row, ActiveReplacement.expiry row, ActiveReplacement.timestamp row, RuleChange.Replaced change)
+   in prohibited <> barred <> sent <> blocks <> replaced
+
+-- | The event of `oid` a stored replacement or prevention effect watches for
+-- (CR 614.1, 615.1), where its pattern singles `oid` out as what the event
+-- happens to: by the recipient it was given, by a slot its filter requires, or
+-- as the source of a regeneration naming no other (CR 701.19a).
+-- A damage source, a redirection's destination and an object only read are not
+-- that. The pattern alone is read, never what happens instead.
+watchedOf :: GameState.GameState -> ObjectId.ObjectId -> ActiveReplacement.ActiveReplacement -> [ReplacedEvent.ReplacedEvent]
+watchedOf gs oid row =
+  let requires :: Filter.Filter Keyword.Keyword -> Bool
+      requires f = case f of
+        Filter.IsBound slot -> Foldable.any (Foldable.any ((== Just oid) . Recipient.objectOf)) (Map.lookup slot (ActiveReplacement.slots row))
+        Filter.And fs -> Foldable.any requires fs
+        _ -> False
+      when event holds = Monad.guard holds *> [event]
+      damaged pattern' =
+        (DamagePattern.whichRecipient pattern' >>= Recipient.objectOf) == Just oid
+          || Foldable.any requires (DamagePattern.whatRecipient pattern')
+   in case ActiveReplacement.effect row of
+        ReplacementEffect.ZoneChangeR r -> when (ReplacedEvent.ZoneChange (ZoneChangePattern.whenDestination (ZoneChangeR.matching r))) (requires (ZoneChangePattern.whatObject (ZoneChangeR.matching r)))
+        ReplacementEffect.DamageR r -> when ReplacedEvent.Damage (damaged (DamageR.matching r))
+        ReplacementEffect.DestructionR r -> when ReplacedEvent.Destruction (maybe (Replacement.scopes gs (DestructionR.rewrite r) (ActiveReplacement.source row) oid) requires (DestructionR.matching r))
+        ReplacementEffect.ManaR r -> when ReplacedEvent.TappedForMana (requires (ManaR.matching r))
+        ReplacementEffect.EntryR _ -> []
+        ReplacementEffect.CounterR _ -> []
+        ReplacementEffect.TokenR _ -> []
+        ReplacementEffect.TurnUpR _ -> []
+        ReplacementEffect.AttachR _ -> []
+        ReplacementEffect.TransformR _ -> []
+        ReplacementEffect.SetInMotionR _ -> []
+        ReplacementEffect.UntapR _ -> []
+        ReplacementEffect.LifeLossR _ -> []
+        ReplacementEffect.LifeGainR _ -> []
+        ReplacementEffect.CounterLossR _ -> []
+        ReplacementEffect.DrawR _ -> []
+        ReplacementEffect.DrawCountR _ -> []
+        ReplacementEffect.InstructionR _ -> []
+        ReplacementEffect.DieRollR _ -> []
+        ReplacementEffect.PerformerR _ -> []
+        ReplacementEffect.GameLossR _ -> []
+        ReplacementEffect.CounteringR _ -> []
+        ReplacementEffect.PlaneswalkR _ -> []
+        ReplacementEffect.PhaseR _ -> []
 
 -- | The name of an effect's source: as this viewpoint sees it, or for one that
 -- has left, as it last was (CR 113.7a), an ability having revealed its card (CR

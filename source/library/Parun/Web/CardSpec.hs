@@ -50,6 +50,7 @@ import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.ReplacedEvent as ReplacedEvent
 import qualified Parun.Types.RuleChange as RuleChange
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.StackedAbility as StackedAbility
@@ -210,6 +211,12 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
       says [aimed (AimedPlayers.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer)) [AttackTargetKind.OfPlaneswalker, AttackTargetKind.OfBattle] (Just Filter.IsSource)] "can't attack certain planeswalkers or certain battles"
       says [RuleChange.MustAttack Nothing] "must attack"
       says [RuleChange.MustBeBlocked Nothing, RuleChange.MustBlock Nothing] "must block, must be blocked"
+      says [RuleChange.Replaced ReplacedEvent.Damage] "damage to it is replaced or prevented"
+      says [RuleChange.Replaced ReplacedEvent.Destruction] "its destruction is replaced"
+      says [RuleChange.Replaced ReplacedEvent.TappedForMana] "the mana it makes is replaced"
+      says [RuleChange.Replaced (ReplacedEvent.ZoneChange Nothing)] "its change of zone is replaced"
+      says [RuleChange.Replaced (ReplacedEvent.ZoneChange (Just Zone.Graveyard))] "its move to a graveyard is replaced"
+      says [RuleChange.Replaced (ReplacedEvent.ZoneChange (Just Zone.Exile))] "its move to exile is replaced"
       Spec.assertEqWith s "after a layer" (lines' [(ruled [RuleChange.MustAttack Nothing]) {AffectedBy.layers = Set.singleton Layer.Control}]) [Text.pack "Affected by Giant Growth: control, must attack"]
       Spec.assertEqWith s "joined" (lines' [ruled [RuleChange.MustAttack Nothing], ruled [RuleChange.MustBlock Nothing]]) [Text.pack "Affected by Giant Growth: must attack, must block"]
     Spec.it s "CR 603.7 says a delayed trigger on a line of its own, and the step it waits for" $ do
