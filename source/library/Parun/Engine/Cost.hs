@@ -6147,7 +6147,9 @@ afterDraws board slots pid oid paysMana components gs =
   let discardsAnyCards component = case component of
         CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) criterion _ sharing axes) -> not (Filter.statesAQuality criterion) && Maybe.isNothing sharing && Set.null axes
         _ -> False
-   in if paysMana && Foldable.any discardsAnyCards components && Mana.mayDrawMidPayment gs && not (componentsPayableGiven board slots pid oid components gs)
+   in -- mayDrawMidPayment last: it projects the board, and what is payable
+      -- already needs no draw.
+      if paysMana && Foldable.any discardsAnyCards components && not (componentsPayableGiven board slots pid oid components gs) && Mana.mayDrawMidPayment gs
         then filter (not . discardsAnyCards) components
         else components
 
