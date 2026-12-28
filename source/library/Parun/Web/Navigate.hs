@@ -29,6 +29,10 @@ data Next
   = MkToHome
   | -- | The lobby, this deck yours if any.
     MkToLobby (Maybe Text.Text)
+  | -- | The lobby on its side for events.
+    MkToEvents
+  | -- | The next game of the event in progress.
+    MkToRound
   | -- | The Decks screen, this deck selected if any.
     MkToDecks (Maybe Text.Text)
   | -- | The Cards screen, on the card of this name if any.
@@ -108,6 +112,8 @@ routeOf :: Next -> Route.Route
 routeOf next = case next of
   MkToHome -> Route.MkHome
   MkToLobby _ -> Route.MkPlay
+  MkToEvents -> Route.MkPlay
+  MkToRound -> Route.MkPlay
   MkToDecks deck -> Route.MkDecks deck
   MkToCards card -> Route.MkCards card
   MkToMatchup _ _ -> Route.MkPlay

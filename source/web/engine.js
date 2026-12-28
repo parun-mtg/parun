@@ -147,6 +147,9 @@ globalThis.parunSave = (slug, text) => {
 };
 // Your name (Parun.Browser.keepName), kept by the page.
 globalThis.parunKeepName = (name) => postMessage({ name });
+// The event in progress (Parun.Browser.keepEvent), likewise, to pick up on a
+// later visit as parunKeptEvent.
+globalThis.parunKeepEvent = (event) => postMessage({ event });
 globalThis.parunForget = (slug) => {
   mounted.dir.contents.get("decks")?.contents.get("saved")?.contents.delete(`${slug}.txt`);
   postMessage({ forget: slug });
@@ -235,6 +238,7 @@ Object.assign(exports, instance.exports);
 phase("compiled");
 wasi.initialize(instance);
 globalThis.parunKeptGame = (await savedArrived).game ?? "";
+globalThis.parunKeptEvent = (await savedArrived).event ?? "";
 played = await playedRead;
 // The game runs inside start, waiting on the page between answers.
 // An exception Haskell does not catch rejects start's promise; the page says so.

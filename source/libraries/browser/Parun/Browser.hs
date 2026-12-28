@@ -207,6 +207,12 @@ saveDeck slug contents = saveJs (Prim.toJSString (Text.unpack slug)) (Prim.toJSS
 keepName :: Text.Text -> IO ()
 keepName = keepNameJs . Prim.toJSString . Text.unpack
 
+-- | Keeps the event in progress (Parun.Web.Tournament.encode) for later
+-- visits, none for empty: the page keeps it (page.js), and passes it on as
+-- parunKeptEvent (engine.js).
+keepEvent :: Text.Text -> IO ()
+keepEvent = keepEventJs . Prim.toJSString . Text.unpack
+
 -- | Writes a line to the browser's console.
 logLine :: Text.Text -> IO ()
 logLine = logJs . Prim.toJSString . Text.unpack
@@ -257,6 +263,11 @@ locate moving query = case moving of
 -- | The game the page kept when it loaded, empty if none.
 keptGame :: IO Text.Text
 keptGame = fmap (Text.pack . Prim.fromJSString) keptGameJs
+
+-- | The event the page kept as it loaded (keepEvent), empty where it kept
+-- none.
+keptEvent :: IO Text.Text
+keptEvent = fmap (Text.pack . Prim.fromJSString) keptEventJs
 
 -- | The games this browser finished (Parun.Web.History), each its key and
 -- its summary, as the worker read them when the page loaded and kept since.
@@ -601,6 +612,12 @@ foreign import javascript unsafe "globalThis.parunSave($1, $2)"
 
 foreign import javascript unsafe "globalThis.parunKeepName($1)"
   keepNameJs :: Prim.JSString -> IO ()
+
+foreign import javascript unsafe "globalThis.parunKeepEvent($1)"
+  keepEventJs :: Prim.JSString -> IO ()
+
+foreign import javascript unsafe "globalThis.parunKeptEvent"
+  keptEventJs :: IO Prim.JSString
 
 foreign import javascript unsafe "console.log($1)"
   logJs :: Prim.JSString -> IO ()

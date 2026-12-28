@@ -72,6 +72,8 @@ to agents as written. What it doesn't say:
   "Yourself" for the other seat to see both sides.
   That build is also the only one that compiles `source/libraries/browser`:
   a native `cabal build` passes over its errors.
+  Anything added to the turn bar is checked at a phone's width with the menu
+  open too: Concede must stay in reach.
 
 - Derive against `origin/main`, not the working checkout: `git fetch`, then
   `git show origin/main:<path>` or a worktree cut from it. Grep for

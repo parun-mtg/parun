@@ -742,7 +742,8 @@ fillingFromToken token = case Text.unpack <$> Text.Extra.splitOn (pure '-') toke
 -- and how, the options the game is played with (CR 800.2) but its format,
 -- which its lists' headers name, the minutes each seat a person plays
 -- has on its clock (Parun.Web.Clock), if timed, and the match before it
--- (Parun.Play.Series), if it is one of a match's games.
+-- (Parun.Play.Series), if it is one of a match's games, and the round of the
+-- event (Parun.Play.Tournament) that match is, from one, if it is one's.
 data Dealt = MkDealt
   { seats :: NonEmpty.NonEmpty (Text.Text, Text.Text),
     watching :: Maybe Viewpoint.Viewpoint,
@@ -751,7 +752,8 @@ data Dealt = MkDealt
     locals :: Map.Map Int Sitting,
     settings :: GameSettings.GameSettings,
     clock :: Maybe Natural.Type.Natural,
-    series :: Maybe Series.Series
+    series :: Maybe Series.Series,
+    inRound :: Maybe Natural.Type.Natural
   }
   deriving (Eq, Show)
 
@@ -804,7 +806,8 @@ saved build game =
                 Value.pair "yours" (slots MkYours),
                 Value.pair "settings" (Codec.encode Codec.GameSettings.codec (settings dealt)),
                 Value.pair "clock" (Codec.encode (Common.maybe Common.natural) (clock dealt)),
-                Value.pair "series" (Codec.encode (Common.maybe Series.codec) (series dealt))
+                Value.pair "series" (Codec.encode (Common.maybe Series.codec) (series dealt)),
+                Value.pair "round" (Codec.encode (Common.maybe Common.natural) (inRound dealt))
               ]
         MkReplayed game' ->
           [ Value.pair "replay" (Value.text (Route.render (Route.MkReplay Route.MkPlayingOn (replayed game') (position game')))),
@@ -932,7 +935,8 @@ unsaved build kept =
         options <- Common.field "settings" header >>= Codec.decode Codec.GameSettings.codec
         timed <- Common.field "clock" header >>= Codec.decode (Common.maybe Common.natural)
         match <- Common.field "series" header >>= Codec.decode (Common.maybe Series.codec)
-        pure (MkLobby (MkDealt decks level called slots (Map.fromList (fmap (\i -> (i, MkHandedOver)) handed <> fmap (\i -> (i, MkYours)) played)) options timed match))
+        entered <- Common.field "round" header >>= Codec.decode (Common.maybe Common.natural)
+        pure (MkLobby (MkDealt decks level called slots (Map.fromList (fmap (\i -> (i, MkHandedOver)) handed <> fmap (\i -> (i, MkYours)) played)) options timed match entered))
       namesOf header = fmap (>>= Name.chosen) <$> (Common.field "names" header >>= Codec.decode (Common.list (Common.maybe Common.text)))
    in case Text.lines kept of
         [] -> Left (Text.pack "no game")

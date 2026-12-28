@@ -21,7 +21,7 @@ spec s = Spec.describe s "Parun.Web.Intermission" $ do
       guest = PlayerId.MkPlayerId 1
       list = Text.pack
       match = Series.after Nothing (Series.MkWonBy guest) (Series.new [list "a", list "b"])
-      dealt = Link.MkDealt ((list "Mine", list "a2") :| [(list "Theirs", list "b2")]) Nothing [] [0] Map.empty GameSettings.plain Nothing (Just match)
+      dealt = Link.MkDealt ((list "Mine", list "a2") :| [(list "Theirs", list "b2")]) Nothing [] [0] Map.empty GameSettings.plain Nothing (Just match) Nothing
       fresh = Intermission.new dealt
       -- Every list but this one refused.
       judge sent = Identity.Identity (if sent == list "b3" then Right sent else Left [Text.pack "not that"])

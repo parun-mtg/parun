@@ -54,6 +54,8 @@ data Event
     MkStay
   | -- | Back to the home screen.
     MkNewGame
+  | -- | Back to the event the match is one of.
+    MkToEvent
   | -- | This game's replay, from its start.
     MkWatchReplay
   deriving (Eq, Show)
@@ -260,8 +262,8 @@ counted match ending = Series.after Nothing (outcomeOf ending) <$> match
 goesOn :: Maybe Series.Series -> Bool
 goesOn = maybe False Series.undecided
 
--- | What the one at the ending of a match's game may do while no one has won
--- the match.
+-- | What the one at the ending of a match's game may do besides start over,
+-- while no one has won the match, or in an event.
 data Between
   = -- | Go on to its next game.
     MkGoingOn
@@ -269,6 +271,9 @@ data Between
     MkLeaving
   | -- | Wait for its players, watching from another browser.
     MkOnlooking
+  | -- | Go back to the event the match is one of, which keeps its score, or on
+    -- to its next game if there is one.
+    MkEntered
   deriving (Eq, Show)
 
 -- | The ending, `series` the match this game was one of, if any, counting it:
@@ -295,6 +300,8 @@ view naming series between kept ending =
         MkTeamWonBy _ -> True
         _ -> False
       entries = Seq.mapWithIndex (,) (witnessed ending)
+      next = Element.button ["primary"] MkNext [Element.string "Next game"]
+      another = Element.button [] MkNewGame [Element.string "New game"]
    in Element.el
         "main"
         ["ending"]
@@ -319,14 +326,13 @@ view naming series between kept ending =
                      "div"
                      ["ending-actions"]
                      []
-                     ( [ if not (goesOn series)
-                           then Element.button ["primary"] MkRematch [Element.string "Rematch"]
-                           else
-                             if between == MkOnlooking
-                               then Element.el "p" ["muted"] [] [Element.string "The next game starts once the players are ready."]
-                               else Element.button ["primary"] MkNext [Element.string "Next game"],
-                         Element.button [] MkNewGame [Element.string "New game"]
-                       ]
+                     ( ( case (between, goesOn series) of
+                           (MkEntered, True) -> [next, Element.button [] MkToEvent [Element.string "Back to the event"]]
+                           (MkEntered, False) -> [Element.button ["primary"] MkToEvent [Element.string "Back to the event"]]
+                           (MkOnlooking, True) -> [Element.el "p" ["muted"] [] [Element.string "The next game starts once the players are ready."], another]
+                           (_, True) -> [next, another]
+                           (_, False) -> [Element.button ["primary"] MkRematch [Element.string "Rematch"], another]
+                       )
                          <> (Monad.guard kept *> [Element.button [] MkWatchReplay [Element.string "Watch replay"]])
                      ),
                Element.el "h2" [] [] [Element.string "How it went"],

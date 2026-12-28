@@ -2997,6 +2997,8 @@ library
     Parun.Play.Sideboarding
     Parun.Play.SideboardingSpec
     Parun.Play.Tactics
+    Parun.Play.Tournament
+    Parun.Play.TournamentSpec
     Parun.Play.Wording
     Parun.PlayerEffectSpec
     Parun.PlayerViewSpec
@@ -4560,6 +4562,8 @@ library
     Parun.Web.StopsSpec
     Parun.Web.Table
     Parun.Web.TableSpec
+    Parun.Web.Tournament
+    Parun.Web.TournamentSpec
     Parun.Web.Wire
     Parun.Web.WireSpec
     Parun.WebCardSpec
