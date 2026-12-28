@@ -6,7 +6,7 @@ module Parun.Oracle.Syntax.Paying where
 
 import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
-import qualified Parun.Oracle.Syntax.Condition as Condition
+import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Prompting as Prompting
@@ -81,7 +81,7 @@ gated sentences =
 -- | What is done where any was paid.
 hanging :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
 hanging =
-  let condition = Condition.least 1 (Quantity.InSlot slot)
+  let condition = Comparing.least 1 (Quantity.InSlot slot)
    in Grammar.embed (\es -> (Sentence.clause Optionality.Mandatory Nothing es) {Clause.condition = Just condition}) (Just . Sentence.effects)
 
 -- | "... When you do, ..." and "When you pay this cost one or more times, ...",

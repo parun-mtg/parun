@@ -253,7 +253,7 @@
                                               "condition": {
                                                 "type": "Compares",
                                                 "value": {
-                                                  "comparison": "Exactly",
+                                                  "comparison": "AtLeast",
                                                   "measured": {
                                                     "type": "Count",
                                                     "value": {
@@ -268,8 +268,11 @@
                                                             "value": "target"
                                                           },
                                                           {
-                                                            "type": "HasCardType",
-                                                            "value": "Creature"
+                                                            "type": "Not",
+                                                            "value": {
+                                                              "type": "HasCardType",
+                                                              "value": "Creature"
+                                                            }
                                                           }
                                                         ]
                                                       },
@@ -287,7 +290,7 @@
                                                   },
                                                   "threshold": {
                                                     "type": "Literal",
-                                                    "value": 0
+                                                    "value": 1
                                                   }
                                                 }
                                               },
@@ -339,7 +342,7 @@
                                                     "modification": {
                                                       "type": "CreatureSubtype",
                                                       "value": {
-                                                        "mode": "InAddition",
+                                                        "mode": "Replace",
                                                         "subtype": "Robot"
                                                       }
                                                     },

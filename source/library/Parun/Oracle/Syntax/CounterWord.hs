@@ -90,7 +90,9 @@ quantifier =
           Grammar.partial (\n -> Just (Comparison.AtMost, n)) (\(c, n) -> Monad.guard (c == Comparison.AtMost) *> Just n) (Grammar.spelled (fmap (\n -> (Prose.cardinal n <> Text.pack " or fewer", n)) [1 .. 20])),
           Grammar.exactly "no" (Comparison.Exactly, 0),
           Grammar.partial (\n -> Just (Comparison.LessThan, n)) (\(c, n) -> Monad.guard (c == Comparison.LessThan) *> Just n) (Grammar.before "fewer than " Number.several),
-          Grammar.partial (\n -> Just (Comparison.AtLeast, n)) (\(c, n) -> Monad.guard (c == Comparison.AtLeast) *> Just n) (Grammar.before "at least " Number.several)
+          Grammar.partial (\n -> Just (Comparison.AtLeast, n)) (\(c, n) -> Monad.guard (c == Comparison.AtLeast) *> Just n) (Grammar.before "at least " Number.several),
+          -- "Exactly one" is said of a noun in the singular.
+          Grammar.partial (\n -> Just (Comparison.Exactly, n)) (\(c, n) -> Monad.guard (c == Comparison.Exactly && n > 1) *> Just n) (Grammar.before "exactly " Number.several)
         ]
 
 -- | "A stun counter on it", "oil counters on them", "three or more level counters

@@ -158,6 +158,10 @@ xSlot = SlotName.MkSlotName (Text.pack "X")
 sacrificedSlot :: SlotName.SlotName
 sacrificedSlot = SlotName.MkSlotName (Text.pack "thatSacrificedPermanent")
 
+-- | The card a cost discarded, as it last was (CR 608.2h).
+discardedSlot :: SlotName.SlotName
+discardedSlot = SlotName.MkSlotName (Text.pack "thatDiscardedCard")
+
 -- | The slot the engine binds a card exiled to pay a cost to (CR 400.7j), which
 -- this layer cannot import.
 exiledSlot :: SlotName.SlotName

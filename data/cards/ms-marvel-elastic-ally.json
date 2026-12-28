@@ -88,37 +88,48 @@
         },
         {
           "condition": {
-            "type": "PermanentsDealDamageToPlayer",
+            "type": "DealsDamage",
             "value": {
-              "filter": {
-                "type": "And",
-                "value": [
-                  {
-                    "type": "HasCardType",
-                    "value": "Creature"
-                  },
-                  {
-                    "type": "HeldBy",
-                    "value": {
-                      "holder": "Controller",
-                      "relation": "You"
-                    }
-                  },
-                  {
-                    "type": "Measures",
-                    "value": {
-                      "comparison": "GreaterThan",
-                      "measure": "Power",
-                      "operand": {
-                        "type": "Own",
-                        "value": "BasePower"
+              "actor": {
+                "type": "Matching",
+                "value": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    },
+                    {
+                      "type": "Measures",
+                      "value": {
+                        "comparison": "GreaterThan",
+                        "measure": "Power",
+                        "operand": {
+                          "type": "Own",
+                          "value": "BasePower"
+                        }
                       }
                     }
-                  }
-                ]
+                  ]
+                }
               },
               "kind": "Combat",
-              "recipient": "AnyPlayer"
+              "recipients": [
+                {
+                  "type": "Player",
+                  "value": {
+                    "type": "Relative",
+                    "value": "AnyPlayer"
+                  }
+                }
+              ]
             }
           },
           "limit": {

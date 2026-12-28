@@ -5,7 +5,7 @@
 module Parun.Oracle.Syntax.Time where
 
 import qualified Data.Text as Text
-import qualified Parun.Oracle.Syntax.Condition as Condition
+import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
@@ -52,7 +52,7 @@ whiles :: [(String, Duration.Duration)]
 whiles =
   let yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
       name = Reference.self
-      while fs = Duration.ForAsLongAs (Condition.compares (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Noun.conjunction (Filter.IsSource : fs)))) Comparison.Exactly 1) WhileLimit.Unlimited
+      while fs = Duration.ForAsLongAs (Comparing.compares (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Noun.conjunction (Filter.IsSource : fs)))) Comparison.Exactly 1) WhileLimit.Unlimited
    in [ ("for as long as " <> name <> " remains tapped", while [Filter.IsTapped]),
         ("for as long as you control " <> name, while [yours]),
         ("for as long as you control " <> name <> " and " <> name <> " remains tapped", while [yours, Filter.IsTapped]),

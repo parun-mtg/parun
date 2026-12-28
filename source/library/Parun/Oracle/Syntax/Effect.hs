@@ -22,6 +22,7 @@ import qualified Parun.Oracle.Syntax.Chance as Chance
 import qualified Parun.Oracle.Syntax.Changing as Changing
 import qualified Parun.Oracle.Syntax.Choosing as Choosing
 import qualified Parun.Oracle.Syntax.Combat as Combat
+import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Conditional as Conditional
 import qualified Parun.Oracle.Syntax.Control as Control
@@ -520,14 +521,17 @@ clauses =
   let from place after line = Grammar.choice (fmap (unit place) (filter (\u -> not (maybe False (\b -> bare b || branched b) after && bare u) && lined u == line && (line || not (maybe False lined after))) (units place)))
       -- What one clause may or may not have done, no other may speak of.
       sealed u = if bare u then grammar u else Sentence.sealing (grammar u)
+      -- An "if" and its opposite are one question, which 'Conditional.otherwise_'
+      -- asks.
+      parted cs ds = maybe False (\(_, c) -> Foldable.any (Conditional.contradicting c) (take 1 ds)) (List.unsnoc cs)
       unit place u =
         Grammar.distinct $
           if closing u
             then sealed u
             else
               Grammar.partial
-                (Just . uncurry (<>))
-                (\cs -> Monad.guard (Foldable.length cs >= size u) *> Just (splitAt (size u) cs))
+                (\(cs, ds) -> Monad.guard (not (parted cs ds)) *> Just (cs <> ds))
+                (\cs -> Monad.guard (Foldable.length cs >= size u) *> Monad.mfilter (not . uncurry parted) (Just (splitAt (size u) cs)))
                 (Grammar.both (sealed u) (more (place + Int.toNaturalSaturating (size u)) u))
       more place u =
         Grammar.choice
@@ -638,7 +642,7 @@ chosen =
       -- number is asked as the spell is cast.
       changing :: Grammar ModeSelection.ModeSelection
       changing =
-        let commanding = Grammar.exactly ("you control a commander as you cast " <> Reference.self) (Condition.least 1 (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Filter.And [Filter.IsCommander, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]))))
+        let commanding = Grammar.exactly ("you control a commander as you cast " <> Reference.self) (Comparing.least 1 (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Filter.And [Filter.IsCommander, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]))))
             others =
               Grammar.spelled
                 [ (Text.pack "you may choose both", ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 1 2)),

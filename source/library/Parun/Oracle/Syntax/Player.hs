@@ -317,10 +317,11 @@ performed quotation person who =
         fmap ((,) tapped) (NonEmpty.nonEmpty (fmap (fmap snd) ks))
       created :: Grammar Effect
       created =
-        Grammar.embed
-          make
-          (\e -> case e of Effect.Create c -> Just ((EntryRiders.tapped (Create.riders c), EntryRiders.attacking (Create.riders c)), fmap (\part -> (CreatePart.quantity part, CreatePart.card part)) (Create.parts c)); _ -> Nothing)
-          (Grammar.choice [forEach charging, Grammar.partial (\(tapped, ks) -> Just ((tapped, Nothing), ks)) (\((tapped, attacking), ks) -> Monad.guard (Maybe.isNothing attacking) *> Just (tapped, ks)) minted, charging])
+        Grammar.admitting (\s _ -> not (Scope.tokened s)) $
+          Grammar.embed
+            make
+            (\e -> case e of Effect.Create c -> Just ((EntryRiders.tapped (Create.riders c), EntryRiders.attacking (Create.riders c)), fmap (\part -> (CreatePart.quantity part, CreatePart.card part)) (Create.parts c)); _ -> Nothing)
+            (Grammar.choice [forEach charging, Grammar.partial (\(tapped, ks) -> Just ((tapped, Nothing), ks)) (\((tapped, attacking), ks) -> Monad.guard (Maybe.isNothing attacking) *> Just (tapped, ks)) minted, charging])
       -- "A Royal Role token attached to target creature" (CR 303.4i).
       hosted =
         Grammar.partial

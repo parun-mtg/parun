@@ -8,7 +8,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Parun.Oracle.Reflexive as Reflexive
-import qualified Parun.Oracle.Syntax.Condition as Condition
+import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Payment as Payment
@@ -80,7 +80,7 @@ vanished :: Grammar (Modal.Modal Card.Card Ability) -> Grammar [Clause.Clause Ca
 vanished modal =
   let -- The card the source became, which its name is once it has left.
       became = Grammar.admitting (\st _ -> Scope.departed st == Just Target.selfSlot) (Grammar.exactly Reference.self Target.becameSlot)
-      did = Condition.least 1 (Quantity.Count (Count.Type.MkCount (Scope.Type.OverBound BoundReading.AsBound Move.goneSlot) (Filter.And []) Aggregation.Members))
+      did = Comparing.least 1 (Quantity.Count (Count.Type.MkCount (Scope.Type.OverBound BoundReading.AsBound Move.goneSlot) (Filter.And []) Aggregation.Members))
    in Grammar.mentioning ". when you do, " $
         Grammar.embed
           (\(r, a) -> [Sentence.clause Sentence.may Nothing (Move.departing r), (Sentence.clause Optionality.Mandatory Nothing [a]) {Clause.condition = Just did}])

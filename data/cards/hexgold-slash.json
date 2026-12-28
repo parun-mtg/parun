@@ -28,27 +28,12 @@
                             "type": "Members"
                           },
                           "filter": {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "IsBound",
-                                "value": "target"
-                              },
-                              {
-                                "type": "HasKeywordFamily",
-                                "value": "Toxic"
-                              }
-                            ]
+                            "type": "HasKeywordFamily",
+                            "value": "Toxic"
                           },
                           "scope": {
-                            "type": "InZone",
-                            "value": {
-                              "player": {
-                                "type": "Relative",
-                                "value": "AnyPlayer"
-                              },
-                              "zone": "Battlefield"
-                            }
+                            "type": "OverBound",
+                            "value": "target"
                           }
                         }
                       },

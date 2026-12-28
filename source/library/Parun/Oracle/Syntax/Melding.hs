@@ -14,6 +14,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
+import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
@@ -66,7 +67,7 @@ yours = fmap (\holder -> Filter.HeldBy holder (ControllerRelation.Related Player
 
 -- | That something of a description is on the battlefield.
 there :: [Noun.Conjunct] -> Condition.Type.Condition
-there fs = Condition.compares (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Filter.And fs))) Comparison.AtLeast 1
+there fs = Comparing.compares (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Filter.And fs))) Comparison.AtLeast 1
 
 -- | What the last of these conditions describes, if they are a pair's, whatever
 -- else the description says of both.

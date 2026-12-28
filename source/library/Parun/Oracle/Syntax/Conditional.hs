@@ -15,6 +15,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Chance as Chance
+import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Dealing as Dealing
@@ -79,7 +80,7 @@ naming = Reference.noting (\c s -> s {Scope.spoken = Scope.spoken s || not (Scop
 -- ability's first words it would be its own (CR 603.4), but not after "choose
 -- target creature".
 general :: Natural.Natural -> Grammar Condition.Type.Condition
-general place = Grammar.admitting (\s _ -> place > 0 || not (Scope.permanent s) || not (Foldable.null (Scope.targeted s))) (Grammar.choice [Condition.ofNamed, Reference.sourceAlone Condition.resolving])
+general place = Grammar.admitting (\s _ -> place > 0 || not (Scope.responding s) || not (Foldable.null (Scope.targeted s))) (Grammar.choice [Condition.ofNamed, Reference.sourceAlone Condition.resolving])
 
 -- | A clause and the condition said before it.
 governed :: Grammar Condition.Type.Condition -> Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
@@ -150,9 +151,21 @@ replaced sentence =
 -- been done. A card put one way or the other is 'parting'.
 forked :: Natural.Natural -> Grammar [Effect] -> Grammar Branches
 forked place sentence =
-  let ask = naming (Grammar.choice [Pile.condition, Doing.happened, Voting.prevailing, general place])
+  let ask = asks place
+      asks at = naming (Grammar.choice [Pile.condition, Doing.happened, Voting.prevailing, general at])
       first = Grammar.choice [Sentence.against (Grammar.before "if " (Grammar.after ask ", ")) (const sentence), Grammar.partial (\(b, c) -> Just (c, b)) (\(c, b) -> Just (b, c)) (Grammar.both sentence (Grammar.before " if " asked))]
-   in Grammar.admitting (const (\(a, (c, _)) -> not (rehouses a && Maybe.isJust (Pile.opposite c)))) $ Grammar.partial (\((c, b), a) -> Just (a, (c, b))) (\(a, (c, b)) -> Just ((c, b), a)) (Sentence.undone first (Grammar.before ". otherwise, " sentence))
+      -- "Draw a card if you control a Glimmer. If you don't control a Glimmer, ...",
+      -- which asks nothing again that the first part may have changed (CR 608.2c).
+      denied =
+        Grammar.partial
+          (\((c, b), (d, a)) -> Monad.guard (not (Condition.settled c) && Condition.opposes c d) *> Just (a, (c, b)))
+          (\(a, (c, b)) -> Monad.guard (not (Condition.settled c)) *> Just ((c, b), (contrary c, a)))
+          (Sentence.undone first (Grammar.before ". if " (Grammar.both (Grammar.after (asks (place + 1)) ", ") sentence)))
+   in Grammar.admitting (const (\(a, (c, _)) -> not (rehouses a && Maybe.isJust (Pile.opposite c)))) $
+        Grammar.choice
+          [ Grammar.partial (\((c, b), a) -> Just (a, (c, b))) (\(a, (c, b)) -> Just ((c, b), a)) (Sentence.undone first (Grammar.before ". otherwise, " sentence)),
+            Grammar.mentioning ". if " (Scope.rarely denied)
+          ]
 
 -- | Two parts as clauses, the condition worked out ahead of both where told to,
 -- for where the first to be done could change it (CR 608.2c).
@@ -186,10 +199,21 @@ twice bound arrange unarrange g =
 
 -- | The condition of the part done where the one given fails.
 contrary :: Condition.Type.Condition -> Condition.Type.Condition
-contrary c = case Condition.opposite c of
-  -- As card data has it, of what is never below zero.
-  Just (Condition.Type.Compares (Compares.MkCompares q Comparison.AtMost (Quantity.Literal 0))) | Condition.neverNegative q -> Condition.compares q Comparison.Exactly 0
-  d -> Maybe.fromMaybe c d
+contrary c =
+  let -- As card data has it, of what is never below zero.
+      plain d = case d of
+        Condition.Type.Compares (Compares.MkCompares q Comparison.AtMost (Quantity.Literal 0)) | Condition.neverNegative q -> Comparing.compares q Comparison.Exactly 0
+        Condition.Type.Any ds -> Condition.Type.Any (fmap plain ds)
+        Condition.Type.All ds -> Condition.Type.All (fmap plain ds)
+        _ -> d
+   in maybe c plain (Condition.opposite c)
+
+-- | Whether the second clause asks the opposite of what the first does, where
+-- what the first does may change the answer.
+contradicting :: Clause.Clause Card.Card Ability -> Clause.Clause Card.Card Ability -> Bool
+contradicting x y = case (Clause.condition x, Clause.condition y) of
+  (Just c, Just d) -> not (Condition.settled c) && Condition.opposes c d
+  _ -> False
 
 -- | 'replaced' as two clauses, the failing part first, or as three with the
 -- condition worked out ahead.
@@ -209,7 +233,7 @@ otherwise_ bound place =
       unarrange xs = case xs of
         [(c, b), (d, a)] | Condition.opposes c d -> Just (a, (c, b))
         _ -> Nothing
-   in Grammar.mentioning ". otherwise, " . twice bound arrange unarrange . forked place
+   in twice bound arrange unarrange . forked place
 
 -- | Whether this puts the card asked of somewhere else. Another instruction is
 -- one for a library with no card in it too
@@ -245,7 +269,7 @@ parting way =
 exhumed :: Grammar [Effect] -> Grammar [Clause.Clause Card.Card Ability]
 exhumed sentence =
   let from relation = Reference.inSlot (Reference.targetCard relation Oracle.Filter.Singular)
-      was f = Condition.least 1 (Quantity.Count (Count.Type.MkCount (Scope.Type.OverBound BoundReading.AsBound Move.goneSlot) f Aggregation.Members))
+      was f = Comparing.least 1 (Quantity.Count (Count.Type.MkCount (Scope.Type.OverBound BoundReading.AsBound Move.goneSlot) f Aggregation.Members))
    in Grammar.mentioning ". if it was " $
         Grammar.embed
           (\((r, f), es) -> [Sentence.clause Optionality.Mandatory Nothing (Move.departing r), (Sentence.clause Optionality.Mandatory Nothing es) {Clause.condition = Just (was f)}])
