@@ -173,6 +173,8 @@ data Scope = MkScope
     whom :: Maybe PlayerRef.PlayerRef,
     -- | Whom "defending player" names: the player an attack was declared on.
     defending :: Maybe SlotName.SlotName,
+    -- | Whom "that attacking player" names: the player whose attack it was.
+    aggressor :: Maybe SlotName.SlotName,
     -- | The creatures "that creature" may be, whichever of a trigger's events
     -- befell (CR 603.1b): the one the source blocked or the one that blocked it.
     joint :: [SlotName.SlotName],
@@ -339,7 +341,7 @@ tallying said (one, many) q s = s {tallies = ((Text.pack one, Text.pack many), q
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, spoken = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, cited = [], above = Set.empty, offers = Set.empty, extra = Nothing, victim = [], banishing = False, choices = Set.empty, settled = Set.empty, hand = Nothing, demanded = Nothing, exposed = Nothing, chance = Nothing, much = Nothing, tallies = [], deeds = [], pile = Nothing, hidden = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, excess = Nothing, quoted = False, exiled = Nothing, melded = Nothing, paired = Nothing, interred = Nothing, adrift = Nothing, arrived = Nothing, minted = False, filled = Set.empty, unread = Set.empty, variable = Nothing, lent = False, wanted = Nothing, known = Unknown, limit = Nothing, apiece = Nothing, risen = Nothing}
+empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, aggressor = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, spoken = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, cited = [], above = Set.empty, offers = Set.empty, extra = Nothing, victim = [], banishing = False, choices = Set.empty, settled = Set.empty, hand = Nothing, demanded = Nothing, exposed = Nothing, chance = Nothing, much = Nothing, tallies = [], deeds = [], pile = Nothing, hidden = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, excess = Nothing, quoted = False, exiled = Nothing, melded = Nothing, paired = Nothing, interred = Nothing, adrift = Nothing, arrived = Nothing, minted = False, filled = Set.empty, unread = Set.empty, variable = Nothing, lent = False, wanted = Nothing, known = Unknown, limit = Nothing, apiece = Nothing, risen = Nothing}
 
 -- | A grammar read, and written only of a text wanted: for words another says
 -- better. It stands last in a 'Grammar.choice'.

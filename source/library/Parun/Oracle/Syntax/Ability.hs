@@ -39,8 +39,10 @@ import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.AlternativeCost as AlternativeCost
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
+import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.CostDirection as CostDirection
@@ -52,6 +54,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Effect as Effect.Type
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Exert as Exert
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
@@ -270,8 +273,20 @@ unqualified =
       own (\a -> case a of Alternative c -> Just c; _ -> Nothing) Alternative Casting.alternative,
       own (\a -> case a of Restricted rs -> Just rs; _ -> Nothing) Restricted Casting.restricted,
       own (\a -> case a of Permitted p -> Just p; _ -> Nothing) Permitted Casting.permitted,
-      Grammar.embed Spell (\a -> case a of Spell m -> Just m; _ -> Nothing) Effect.modal
+      -- "At end of combat, ..." on a permanent is a trigger of its own, not a
+      -- spell's delayed one (CR 113.3a).
+      Grammar.embed Spell (\a -> case a of Spell m -> Just m; _ -> Nothing) (Grammar.admitting (\s m -> Set.disjoint permanents (Scope.kinds s) || not (delays m)) Effect.modal)
     ]
+
+-- | Whether a spell does no more than set up a delayed trigger.
+delays :: Modal.Modal Card.Card Effect.Ability -> Bool
+delays m = case foldMap (foldMap (Foldable.toList . Clause.effects) . Mode.clauses) (Modal.modes m) of
+  [Effect.Type.ArmDelayedTrigger _] -> True
+  _ -> False
+
+-- | The card types whose text is no spell's.
+permanents :: Set.Set (Filter.Filter Keyword.Keyword)
+permanents = Set.fromList (fmap Filter.HasCardType [CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Land, CardType.Planeswalker])
 
 -- | An activated ability, and what it says changes its cost.
 activated :: Grammar Ability

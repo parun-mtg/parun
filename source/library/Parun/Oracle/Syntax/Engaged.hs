@@ -1,0 +1,75 @@
+{-# LANGUAGE Safe #-}
+
+-- What a description says its creatures are doing in combat, and to what:
+-- "blocking it", "blocked by ~", "attacking you" (CR 508.1b, CR 509.1g).
+module Parun.Oracle.Syntax.Engaged where
+
+import qualified Data.Foldable as Foldable
+import qualified Data.Maybe as Maybe
+import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Target as Target
+import qualified Parun.Oracle.Trigger as Trigger
+import qualified Parun.Types.AloneAmong as AloneAmong
+import qualified Parun.Types.Anchor as Anchor
+import qualified Parun.Types.BlockRole as BlockRole
+import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.SlotName as SlotName
+
+type Conjunct = Filter.Filter Keyword.Keyword
+
+-- | Whether a description says what its creatures fight.
+isEngaged :: Conjunct -> Bool
+isEngaged f = case f of
+  Filter.IsBlockPartnerOf _ _ -> True
+  Filter.IsBlocking (Just _) -> True
+  Filter.IsAttackingPlayer _ -> True
+  Filter.IsAttackingPlaneswalker _ -> True
+  Filter.IsAttacking (Just AloneAmong.EveryAttacker) -> True
+  Filter.Or fs -> not (Foldable.null fs) && Foldable.all isEngaged fs
+  _ -> False
+
+-- | " blocking it", " that's attacking you": "it" is the source or the object
+-- named last.
+clause :: Oracle.Filter.Number -> Grammar.Grammar Scope.Scope Conjunct
+clause number =
+  let being = case number of
+        Oracle.Filter.Singular -> " that's "
+        Oracle.Filter.Plural -> " that are "
+      fought :: [(String, Conjunct)]
+      fought = foldMap (named Target.selfSlot) ["~"] <> fmap (\host -> ("blocking " <> host, Filter.IsBlocking (Just Filter.IsHostOfSource))) ["enchanted creature", "equipped creature"]
+      named slot word =
+        [ ("blocking " <> word, blockers slot),
+          ("blocked by " <> word, attackers slot),
+          ("blocking or blocked by " <> word, Filter.Or [blockers slot, attackers slot])
+        ]
+      aimed =
+        [ ("attacking you", player PlayerRelation.You),
+          ("attacking you or a planeswalker you control", Filter.Or [player PlayerRelation.You, Filter.IsAttackingPlaneswalker PlayerRelation.You]),
+          ("attacking your opponents", player PlayerRelation.Opponent),
+          ("attacking your opponents and/or planeswalkers they control", Filter.Or [player PlayerRelation.Opponent, Filter.IsAttackingPlaneswalker PlayerRelation.Opponent])
+        ]
+      player = Filter.IsAttackingPlayer . ControllerRelation.Related
+      last_ s = if Scope.plural s then [] else fmap (known s) (take 1 (Scope.antecedent s))
+      -- What left was fighting as it last existed (CR 603.10a).
+      known s slot = if Foldable.elem slot [Target.becameSlot, Trigger.departedCard] then Maybe.fromMaybe slot (Scope.departed s) else slot
+      others s = take 1 (filter (/= Target.selfSlot) (Scope.antecedent s <> Scope.befallen s))
+      said s =
+        Grammar.choice $
+          foldMap (\(w, f) -> [Grammar.exactly (" " <> w) f, Grammar.exactly (being <> w) f]) (fought <> aimed <> foldMap (\slot -> named slot "it") (last_ s) <> foldMap (\slot -> named slot "that creature") (others s))
+            <> foldMap (\slot -> [Grammar.exactly " it's blocking" (attackers slot)]) (last_ s)
+            <> [Grammar.exactly " ~ is blocking" (attackers Target.selfSlot), Grammar.exactly (being <> "attacking alone") (Filter.IsAttacking (Just AloneAmong.EveryAttacker))]
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" "], Grammar.parse = \s t -> Grammar.parse (said s) s t, Grammar.render = \s f -> Grammar.render (said s) s f}
+
+-- | What blocks the object in a slot, and what it blocks.
+blockers, attackers :: SlotName.SlotName -> Conjunct
+blockers slot
+  | slot == Target.selfSlot = Filter.IsBlockPartnerOf Anchor.Source BlockRole.Blocker
+  | otherwise = Filter.IsBlocking (Just (Filter.IsBound slot))
+attackers slot
+  | slot == Target.selfSlot = Filter.IsBlockPartnerOf Anchor.Source BlockRole.Attacker
+  | otherwise = Filter.IsBlockPartnerOf (Anchor.Bound Nothing slot) BlockRole.Attacker

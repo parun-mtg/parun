@@ -66,7 +66,7 @@ unprevented =
 -- until end of turn and can't be blocked this turn".
 elided :: Grammar Effect
 elided =
-  Grammar.choice [unblocked unsaid "can't be blocked", undefended unsaid "can attack this turn as though it didn't have defender", Dealing.dealing (Grammar.after unsaid "deals ")]
+  Grammar.choice [unblocked unsaid "can't be blocked", undefended unsaid "", Dealing.dealing (Grammar.after unsaid "deals ")]
 
 -- | "Target creature can't block this turn", "it doesn't untap during its
 -- controller's untap step for as long as ~ remains tapped", and the same of
@@ -231,22 +231,30 @@ harmless =
         _ -> Nothing
    in Grammar.embed make match (Grammar.after (Grammar.choice [Reference.source, Reference.pronoun "it", Reference.that]) " assigns no combat damage this turn")
 
--- | "~ can attack this turn as though it didn't have defender" (CR 702.3b).
+-- | "~ can attack this turn as though it didn't have defender" (CR 702.3b), "it
+-- can block an additional creature this turn".
 undefending :: Grammar Effect
-undefending = undefended (Grammar.choice [Reference.source, Reference.pronoun "it", Reference.that, Reference.targetPermanent Oracle.Filter.Singular]) " can attack this turn as though it didn't have defender"
+undefending = undefended (Grammar.choice [Reference.source, Reference.pronoun "it", Reference.that, Reference.targetPermanent Oracle.Filter.Singular]) " "
 
--- | That whoever the words before name can attack so, in the words given.
+-- | That whoever the words before name can do so, after the space given.
 undefended :: Grammar SlotName.SlotName -> String -> Grammar Effect
-undefended who literal =
+undefended who space =
   let of_ slot = if slot == Target.selfSlot then Filter.IsSource else Filter.IsBound slot
-      make slot = Effect.WaiveRule WaiveRule.MkWaiveRule {WaiveRule.duration = Duration.UntilEndOfTurn, WaiveRule.affected = of_ slot, WaiveRule.waives = RuleWaiver.Defender, WaiveRule.while = Nothing}
+      make (slot, waiver) = Effect.WaiveRule WaiveRule.MkWaiveRule {WaiveRule.duration = Duration.UntilEndOfTurn, WaiveRule.affected = of_ slot, WaiveRule.waives = waiver, WaiveRule.while = Nothing}
       match e = case e of
         Effect.WaiveRule w -> case WaiveRule.affected w of
-          Filter.IsSource -> Just Target.selfSlot
-          Filter.IsBound slot -> Just slot
+          Filter.IsSource -> Just (Target.selfSlot, WaiveRule.waives w)
+          Filter.IsBound slot -> Just (slot, WaiveRule.waives w)
           _ -> Nothing
         _ -> Nothing
-   in Grammar.embed make match (Grammar.after who literal)
+      waived =
+        [ Grammar.exactly "can attack this turn as though it didn't have defender" RuleWaiver.Defender,
+          -- CR 509.1a.
+          Grammar.exactly "can block an additional creature this turn" (RuleWaiver.BlockLimit (Just 1)),
+          Grammar.exactly "can block up to two additional creatures this turn" (RuleWaiver.BlockLimit (Just 2)),
+          Grammar.exactly "can block any number of creatures this turn" (RuleWaiver.BlockLimit Nothing)
+        ]
+   in Grammar.embed make match (Grammar.both (Grammar.after who space) (Grammar.choice waived))
 
 -- | "You may cast spells this turn as though they had flash" (CR 611.2a).
 allowed :: Grammar [Effect]

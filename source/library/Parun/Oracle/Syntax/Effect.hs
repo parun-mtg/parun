@@ -19,6 +19,7 @@ import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Chance as Chance
 import qualified Parun.Oracle.Syntax.Changing as Changing
 import qualified Parun.Oracle.Syntax.Choosing as Choosing
+import qualified Parun.Oracle.Syntax.Combat as Combat
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Conditional as Conditional
 import qualified Parun.Oracle.Syntax.Control as Control
@@ -135,6 +136,9 @@ stated =
     Grammar.only Restricting.harmless,
     Grammar.only Offer.castFree,
     Grammar.only Restricting.elided,
+    Combat.required,
+    Combat.elided,
+    Grammar.only Combat.obstructed,
     Grammar.exactly "the Ring tempts you" [Effect.TemptWithTheRing],
     Grammar.only Voting.vote,
     Grammar.only Turn.adding,
@@ -164,6 +168,7 @@ statements mood =
     Grammar.only (KeywordAction.acts mood)
   ]
     <> (Monad.guard (mood /= Mood.Had) *> [Grammar.only Library.owners])
+    <> (Monad.guard (mood == Mood.Had) *> [Combat.compelled])
     <> [ Changing.change quotation mood,
          Changing.altered quotation mood,
          Grammar.only (Copying.becoming quotation mood),
@@ -182,6 +187,7 @@ commands mood =
     Grammar.only Attaching.attaching,
     Grammar.only Attaching.unattaching,
     Grammar.only KeywordAction.stack,
+    Grammar.only Combat.removed,
     Grammar.only KeywordAction.special,
     Grammar.only (Copying.spell quotation Reference.you),
     Grammar.only Offer.copying,

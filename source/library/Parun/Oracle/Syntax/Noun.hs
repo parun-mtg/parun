@@ -19,6 +19,7 @@ import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
+import qualified Parun.Oracle.Syntax.Engaged as Engaged
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Past as Past
@@ -231,6 +232,7 @@ adjectiveWords =
   let non = (Text.pack "non" <>)
    in [ (Text.pack "attacking or blocking", Filter.Or [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing]),
         (Text.pack "attacking", Filter.IsAttacking Nothing),
+        (Text.pack "nonattacking", Filter.Not (Filter.IsAttacking Nothing)),
         (Text.pack "blocking", Filter.IsBlocking Nothing),
         -- CR 509.1h.
         (Text.pack "unblocked", Filter.HasBlockStatus BlockStatus.Unblocked),
@@ -438,7 +440,7 @@ isQualifier f = case f of
   Filter.Not Filter.HasCounters {} -> True
   Filter.Not Filter.HasCountersOfAnyKind -> True
   Filter.HasCountersOfAnyKind -> True
-  _ | isAttached f || Past.isPast f -> True
+  _ | isAttached f || Past.isPast f || Engaged.isEngaged f -> True
   Filter.HasName _ -> True
   Filter.Not (Filter.HasName _) -> True
   Filter.Not (Filter.HasAbility Nothing) -> True
@@ -496,7 +498,7 @@ qualifiers kind number =
           -- A spell's place among the turn's casts.
           Grammar.before " that's the " (Grammar.after (Grammar.embed (Filter.Measures . Measures.MkMeasures Measure.CastOrdinal Comparison.Exactly . Operand.Literal) (\f -> case f of Filter.Measures (Measures.MkMeasures _ _ (Operand.Literal n)) -> Just n; _ -> Nothing) (Grammar.spelled (Foldable.concatMap (\n -> fmap (\w -> (w, n)) (Prose.ordinal n)) [1 .. 10]))) " spell cast this turn")
         ]
-      more = Grammar.choice (held <> described <> [chosen, unchosen number, namesake] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> [Past.clause number]))
+      more = Grammar.choice (held <> described <> [chosen, unchosen number, namesake] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> [Past.clause number, Engaged.clause number]))
       cons = Grammar.partial (Just . uncurry (:)) List.uncons
       -- "Without flying or islandwalk", neither of them.
       lacking =

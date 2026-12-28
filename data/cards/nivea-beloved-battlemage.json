@@ -216,8 +216,7 @@
                           "removed": {
                             "type": "InSlot",
                             "value": "thatAttackingCreature"
-                          },
-                          "unblocking": "SoleBlockedUnblocked"
+                          }
                         }
                       }
                     ],

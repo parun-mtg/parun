@@ -56,8 +56,7 @@
                           "removed": {
                             "type": "InSlot",
                             "value": "self"
-                          },
-                          "unblocking": "SoleBlockedUnblocked"
+                          }
                         }
                       }
                     ],

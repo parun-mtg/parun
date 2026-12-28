@@ -72,7 +72,7 @@ gate payer branch costs =
       PayGate.obligation = PayObligation.Optional,
       PayGate.perEach = Nothing,
       -- An X no announcement gave is the payer's to choose (CR 107.3f).
-      PayGate.x = Monad.guard (Foldable.any (Foldable.elem ManaSymbol.Variable . foldMap ManaCost.unwrap . Cost.Type.mana) costs) *> Just (GateX.Chosen Target.xSlot Nothing),
+      PayGate.x = Monad.guard (Foldable.any varying costs) *> Just (GateX.Chosen Target.xSlot Nothing),
       PayGate.offeredAt = Nothing,
       PayGate.marks = Map.empty
     }

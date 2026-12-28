@@ -436,6 +436,11 @@ departing slot =
 befalling :: Grammar a -> Grammar a
 befalling = noting (\s -> s {Scope.person = Just Trigger.thatPlayer})
 
+-- | A player's attack on another, after which "that attacking player" is whose it
+-- was (CR 508.3).
+assailed :: Grammar a -> Grammar a
+assailed = noting (\s -> s {Scope.aggressor = Just Trigger.attackingPlayer})
+
 -- | An attack, after which "defending player" is whom it was on (CR 508.5).
 attacking :: Grammar a -> Grammar a
 attacking = noting (\s -> s {Scope.defending = Just Trigger.thatPlayer})
@@ -1490,8 +1495,8 @@ declared =
           befalling (Grammar.exactly "you attack a player" (whom (Just PlayerRelation.You) (related PlayerRelation.AnyPlayer))),
           Grammar.exactly "one or more creatures attack you" (whom Nothing (related PlayerRelation.You)),
           Grammar.exactly "enchanted player is attacked" (whom Nothing enchanted),
-          Grammar.exactly "a player attacks enchanted player with one or more creatures" (whom (Just PlayerRelation.AnyPlayer) enchanted),
-          befalling (Grammar.exactly "a player attacks one of your opponents" (whom (Just PlayerRelation.AnyPlayer) (related PlayerRelation.Opponent)))
+          assailed (Grammar.exactly "a player attacks enchanted player with one or more creatures" (whom (Just PlayerRelation.AnyPlayer) enchanted)),
+          assailed (befalling (Grammar.exactly "a player attacks one of your opponents" (whom (Just PlayerRelation.AnyPlayer) (related PlayerRelation.Opponent))))
         ]
 
 -- | Counters put on a permanent (CR 122.6).

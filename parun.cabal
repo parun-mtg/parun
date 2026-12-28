@@ -2887,6 +2887,7 @@ library
     Parun.Oracle.Syntax.Chance
     Parun.Oracle.Syntax.Changing
     Parun.Oracle.Syntax.Choosing
+    Parun.Oracle.Syntax.Combat
     Parun.Oracle.Syntax.Condition
     Parun.Oracle.Syntax.Conditional
     Parun.Oracle.Syntax.Control
@@ -2900,6 +2901,7 @@ library
     Parun.Oracle.Syntax.Doing
     Parun.Oracle.Syntax.Doubling
     Parun.Oracle.Syntax.Effect
+    Parun.Oracle.Syntax.Engaged
     Parun.Oracle.Syntax.Forbidding
     Parun.Oracle.Syntax.Grammar
     Parun.Oracle.Syntax.Hand

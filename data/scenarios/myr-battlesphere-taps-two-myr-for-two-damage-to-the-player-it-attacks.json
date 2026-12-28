@@ -118,8 +118,41 @@
       "player": "alice",
       "refuse": {
         "Answer": {
-          "prompt": "ChooseAnyNumberOfPermanents",
+          "prompt": "ChooseNumber",
+          "with": 4
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseNumber",
+          "with": 2
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "ChooseToPay": {
+          "decision": "Pays"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "refuse": {
+        "Answer": {
+          "prompt": "ChooseTaps",
           "with": [
+            "$alpha",
             "$bears"
           ]
         }
@@ -131,8 +164,9 @@
       "player": "alice",
       "refuse": {
         "Answer": {
-          "prompt": "ChooseAnyNumberOfPermanents",
+          "prompt": "ChooseTaps",
           "with": [
+            "$alpha",
             "$retriever"
           ]
         }
@@ -144,7 +178,7 @@
       "player": "alice",
       "do": {
         "Answer": {
-          "prompt": "ChooseAnyNumberOfPermanents",
+          "prompt": "ChooseTaps",
           "with": [
             "$alpha",
             "$silver"

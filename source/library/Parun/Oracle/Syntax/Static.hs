@@ -1047,6 +1047,7 @@ part quotation number =
             stated (attacks <> " each combat if able") MustAttack,
             stated (blocks <> " each combat if able") MustBlock,
             stated "must be blocked if able" MustBeBlocked,
+            stated "all creatures able to block it do so" (Lures Nothing),
             stated "can block an additional creature each combat" (BlocksMore (Just (Quantity.Literal 1))),
             Grammar.only (rule (Grammar.embed (BlocksMore . Just . Quantity.Literal) (\r -> case r of BlocksMore (Just (Quantity.Literal n)) -> Just n; _ -> Nothing) (Grammar.before "can block an additional " (Grammar.after Number.several " creatures each combat")))),
             stated "can block any number of creatures" (BlocksMore Nothing),

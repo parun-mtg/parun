@@ -41,7 +41,7 @@
                             "value": {
                               "type": "Compares",
                               "value": {
-                                "comparison": "AtLeast",
+                                "comparison": "Exactly",
                                 "measured": {
                                   "type": "Count",
                                   "value": {

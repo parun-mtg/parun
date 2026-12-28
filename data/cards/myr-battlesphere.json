@@ -84,48 +84,6 @@
                   {
                     "effects": [
                       {
-                        "type": "ChoosePermanents",
-                        "value": {
-                          "permanents": {
-                            "count": {
-                              "type": "UpTo"
-                            },
-                            "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasSubtype",
-                                  "value": "Myr"
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "relation": "You"
-                                  }
-                                },
-                                {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "IsTapped"
-                                  }
-                                }
-                              ]
-                            }
-                          },
-                          "slot": "chosen"
-                        }
-                      },
-                      {
-                        "type": "Tap",
-                        "value": {
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "chosen"
-                          }
-                        }
-                      },
-                      {
                         "type": "ModifyTarget",
                         "value": {
                           "duration": {
@@ -135,8 +93,8 @@
                             "type": "ModifyPowerToughness",
                             "value": {
                               "power": {
-                                "type": "BoundCount",
-                                "value": "chosen"
+                                "type": "InSlot",
+                                "value": "X"
                               },
                               "toughness": {
                                 "type": "Literal",
@@ -156,8 +114,8 @@
                           "parts": [
                             {
                               "quantity": {
-                                "type": "BoundCount",
-                                "value": "chosen"
+                                "type": "InSlot",
+                                "value": "X"
                               },
                               "ref": {
                                 "type": "AttackedBy",
@@ -167,7 +125,56 @@
                           ]
                         }
                       }
-                    ]
+                    ],
+                    "payGate": {
+                      "branch": "IfPaid",
+                      "cost": {
+                        "components": [
+                          {
+                            "type": "TapPermanents",
+                            "value": {
+                              "count": {
+                                "type": "Announced",
+                                "value": "X"
+                              },
+                              "whichPermanents": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasSubtype",
+                                    "value": "Myr"
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
+                                    }
+                                  },
+                                  {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "IsTapped"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ],
+                        "mana": []
+                      },
+                      "payer": {
+                        "type": "InSlot",
+                        "value": "you"
+                      },
+                      "x": {
+                        "type": "Chosen",
+                        "value": {
+                          "slot": "X"
+                        }
+                      }
+                    }
                   }
                 ]
               }

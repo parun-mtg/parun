@@ -109,18 +109,25 @@
       "turn": 1
     },
     {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
       "do": {
         "Answer": {
-          "prompt": "ChooseAnyNumberOfPermanents",
-          "with": [
-            "$alpha",
-            "$silver"
-          ]
+          "prompt": "ChooseNumber",
+          "with": 2
         }
-      },
-      "player": "alice",
+      }
+    },
+    {
+      "turn": 1,
       "step": "DeclareAttackers",
-      "turn": 1
+      "player": "alice",
+      "do": {
+        "ChooseToPay": {
+          "decision": "Pays"
+        }
+      }
     },
     {
       "check": {

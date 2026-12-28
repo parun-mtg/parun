@@ -37,6 +37,7 @@ import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Clause as Clause
+import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Cost as Cost.Type
@@ -53,6 +54,7 @@ import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
+import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -297,14 +299,18 @@ triggered payload =
       match t = Just ((((TriggeredAbility.condition t, TriggeredAbility.intervening t), maybe id (flip Set.difference) (TriggeredAbility.intervening t >>= whence) (TriggeredAbility.functionsFrom t)), TriggeredAbility.modal t), TriggeredAbility.limit t)
       -- Where a condition has the source be (CR 113.6).
       whence gate = Monad.guard (gate == Condition.buried) *> Just (Set.singleton Zone.Graveyard)
-      limited = Grammar.choice [Grammar.exactly "" TriggerLimit.Unlimited, Grammar.exactly " This ability triggers only once each turn." (TriggerLimit.PerTurn (SpentOn.Triggering 1))]
+      limited = Grammar.choice [Grammar.exactly "" TriggerLimit.Unlimited, Grammar.exactly " This ability triggers only once each turn." (TriggerLimit.PerTurn (SpentOn.Triggering 1)), Grammar.exactly " Do this only once each turn." (TriggerLimit.PerTurn (SpentOn.TakingInstruction (ClauseIndex.MkClauseIndex 0)))]
       -- An X in the source's mana cost is no triggered ability's.
       unannounced = Reference.noting (\_ s -> s {Scope.announced = False}) (Trigger.header intervening)
       -- "If [condition]" after the event (CR 603.4).
       intervening = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "if " (Grammar.after (Grammar.choice [Condition.resolving, Condition.ofNamed, Melding.paired, Grammar.exactly (Reference.self <> " is in your graveyard") Condition.buried]) ", "))]
       -- Not of the first instruction, whose "if" a trigger's own words end with.
       ungated t = Maybe.isJust (TriggeredAbility.intervening t) || not (Foldable.any (Foldable.any Melding.pairs . Clause.condition) (Foldable.concatMap (take 1 . Foldable.toList . Mode.clauses) (Modal.modes (TriggeredAbility.modal t))))
-      whole = Grammar.admitting (const ungated) (Grammar.embed make match (Grammar.both (Grammar.both (Trigger.speaking unannounced) payload) limited))
+      -- "Do this" is of the first instruction, which may be declined (CR 603.2h).
+      declinable t = case TriggeredAbility.limit t of
+        TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> Foldable.all (Foldable.any (\c -> Clause.optionality c /= Optionality.Mandatory || Maybe.isJust (Clause.payGate c)) . take 1 . Foldable.toList . Mode.clauses) (Modal.modes (TriggeredAbility.modal t))
+        _ -> True
+      whole = Grammar.admitting (\_ t -> ungated t && declinable t) (Grammar.embed make match (Grammar.both (Grammar.both (Trigger.speaking unannounced) payload) limited))
       beside = Reference.laxly (Grammar.partial (\((c, m), limit) -> Just ((triggering c m) {TriggeredAbility.intervening = Just Condition.yourTurn, TriggeredAbility.limit = limit})) (const Nothing) (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (Reference.noting (\_ s -> s {Scope.announced = False}) Trigger.condition)) " during your turn, ") payload) limited))
       theirs =
         Grammar.partial

@@ -438,13 +438,14 @@ settled ps =
       -- A card targeted in a graveyard comes out of it.
       graveyard k v = k == "origin" && v == Value.string "Graveyard" && lookup "ref" ps /= Just (tagged "InSlot" (Value.string "self"))
       sortedOf = List.sortOn written
+      fighting v = Foldable.elem v [tag "IsAttacking", tag "IsBlocking"] || Foldable.elem (tagOf v) (fmap Just ["HasBlockStatus", "IsBlockPartnerOf", "IsAttackingPlayer", "IsAttackingPlaneswalker"]) || Foldable.any (\vs -> not (Foldable.null vs) && Foldable.all fighting vs) (members "Or" v)
    in case (lookup "type" ps >>= textOf, lookup "value" ps) of
         (Just "And", Just (Value.Array (Array.MkArray vs))) ->
           let flat = ListUtils.nubOrdOn written (Foldable.concatMap (\v -> Maybe.fromMaybe [v] (members "And" v)) vs)
               -- A filter over permanents looks at the battlefield anyway (CR 109.2).
               placed = filter (/= tagged "IsInZone" (Value.string "Battlefield")) flat
               -- Only a creature attacks or blocks (CR 508.1a, CR 509.1a).
-              asked = if Foldable.any (\v -> Foldable.elem v [tag "IsAttacking", tag "IsBlocking"] || tagOf v == Just "HasBlockStatus") placed then List.delete creature placed else placed
+              asked = if Foldable.any fighting placed then List.delete creature placed else placed
               -- What an Equipment or an Aura on a creature or a planeswalker is
               -- attached to.
               -- "~ or another": what else is asked is so of the source.

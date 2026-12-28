@@ -41,8 +41,7 @@
                       "removed": {
                         "type": "InSlot",
                         "value": "target"
-                      },
-                      "unblocking": "SoleBlockedUnblocked"
+                      }
                     }
                   },
                   {
