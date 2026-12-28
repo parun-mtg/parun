@@ -596,6 +596,12 @@ affectedBy pid oid name gs =
 applying :: PlayerId.PlayerId -> GameState.GameState -> [(RowSource.RowSource, PlayerEffect.PlayerEffect)]
 applying pid gs = applyingGiven (printedRows gs) pid gs
 
+-- `applying` for each player still in the game, over one walk of the rows.
+applyingEach :: GameState.GameState -> [(PlayerId.PlayerId, [(RowSource.RowSource, PlayerEffect.PlayerEffect)])]
+applyingEach gs =
+  let printed = printedRows gs
+   in fmap (\pid -> (pid, applyingGiven printed pid gs)) (Game.stillPlaying gs)
+
 -- `applying` over printedRows already taken of this same `gs`.
 applyingGiven :: [PrintedRow] -> PlayerId.PlayerId -> GameState.GameState -> [(RowSource.RowSource, PlayerEffect.PlayerEffect)]
 applyingGiven printed pid gs =
@@ -1605,7 +1611,7 @@ schemesCantBeSetInMotion gs =
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
         PlayerEffect.Shows _ -> False
-   in Foldable.any (\pid -> Foldable.any (prohibits . snd) (applying pid gs)) (Game.stillPlaying gs)
+   in Foldable.any (Foldable.any (prohibits . snd) . snd) (applyingEach gs)
 
 -- CR 603.6a / 603.2d / 613.11 / 101.2: how the effects applying to `pid`
 -- change the triggering of `pid`'s abilities of `bearer` that `entrant`
@@ -4460,7 +4466,7 @@ protectionCarriers gs =
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
-   in Foldable.concatMap (\pid -> Maybe.mapMaybe (carrier pid) (applying pid gs)) (Game.stillPlaying gs)
+   in Foldable.concatMap (\(pid, rows) -> Maybe.mapMaybe (carrier pid) rows) (applyingEach gs)
 
 -- CR 305.2: the number of lands a player may normally play during their turn.
 -- The base of landPlaysAllowed below, named for the same reason
@@ -6290,7 +6296,7 @@ unpreventable gs =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
-   in Foldable.concatMap (\pid -> Maybe.mapMaybe says (applying pid gs)) (Game.stillPlaying gs)
+   in Foldable.concatMap (Maybe.mapMaybe says . snd) (applyingEach gs)
 
 -- CR 614.17: the patterns of every "that damage can't be ... dealt instead to
 -- another permanent or player" applying right now (Lava Burst), each paired with
@@ -6387,7 +6393,7 @@ unredirectable gs =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
-   in Foldable.concatMap (\pid -> Maybe.mapMaybe says (applying pid gs)) (Game.stillPlaying gs)
+   in Foldable.concatMap (Maybe.mapMaybe says . snd) (applyingEach gs)
 
 -- CR 120.3 / 613.11: the patterns of every "damage is dealt as though its source
 -- had" effect applying right now (Phyrexian Unlife, Everlasting Torment), each
@@ -6468,7 +6474,7 @@ damageAsThough gs =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
-   in Foldable.concatMap (\pid -> Maybe.mapMaybe says (applying pid gs)) (Game.stillPlaying gs)
+   in Foldable.concatMap (Maybe.mapMaybe says . snd) (applyingEach gs)
 
 -- CR 705.3: every statement in force right now about a coin flip `pid` would
 -- flip -- the face it is stated to come up, and whether `pid` is stated to win
