@@ -1,9 +1,8 @@
 {
-  "description": "CR 612.1 the swap reaches the word the shield's SOURCE predicate names",
   "board": {
+    "active": "bob",
     "seats": [
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Prodigal Sorcerer",
@@ -26,10 +25,10 @@
           {
             "card": "Plains"
           }
-        ]
+        ],
+        "name": "bob"
       },
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Plains",
@@ -54,8 +53,8 @@
         ],
         "hand": [
           {
-            "card": "Synthetic Warding Chant",
-            "label": "chant"
+            "card": "Repel the Abominable",
+            "label": "repel"
           },
           {
             "card": "Artificial Evolution",
@@ -72,98 +71,99 @@
           {
             "card": "Plains"
           }
-        ]
+        ],
+        "name": "alice"
       }
     ],
-    "active": "bob",
-    "turn": 1,
-    "step": "Upkeep"
+    "step": "Upkeep",
+    "turn": 1
   },
+  "description": "CR 612.1 the swap reaches the word the shield's SOURCE predicate names",
+  "note": "The control leg: the same board without the Evolution.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "Upkeep",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$chant",
           "mana": [
             "$p1",
             "$p2",
             null
-          ]
+          ],
+          "object": "$repel"
         }
-      }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "Upkeep",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "Upkeep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "Upkeep",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Stack",
-          "is": []
+          "is": [],
+          "of": "Stack"
         }
-      }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "Activate": {
-          "object": "$human",
           "ability": 0,
+          "object": "$human",
           "targets": [
             "$alice"
           ]
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "check": {
         "Life": {
-          "player": "alice",
-          "life": 20
+          "life": 19,
+          "player": "alice"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "bob",
       "do": {
         "Attack": [
           "$goblin"
         ]
-      }
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "bob",
       "check": {
         "Life": {
-          "player": "alice",
-          "life": 18
+          "life": 19,
+          "player": "alice"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PostcombatMain",
+      "turn": 1
     }
-  ],
-  "note": "The control leg: the same board without the Evolution."
+  ]
 }

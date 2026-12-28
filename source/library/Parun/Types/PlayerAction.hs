@@ -38,12 +38,12 @@ data PlayerAction
   | -- | CR 702.174c.
     GiveGift
   | -- | CR 701.66b: as rule 701.66a's delayed triggered ability is created.
-    -- data\/scenarios\/event-trigger's "CR 701.66b the Adept fires as rule 701.66a's
+    -- data\/scenarios\/event-trigger's "CR 701.66b Avatar Aang triggers as rule 701.66a's
     -- delayed ability is created, not when it returns the land" proves it.
     Earthbend
   | -- | CR 701.67c: on paying a waterbend cost, however it was paid.
     -- data\/scenarios\/event-trigger's "CR 701.67c and the same cost paid entirely in
-    -- mana fires it just the same" proves the mana half.
+    -- mana triggers him just the same" proves the mana half.
     Waterbend
   | -- | CR 701.65b: only when the airbend exiled one or more objects.
     Airbend

@@ -263,7 +263,7 @@ useLoyaltyAbility answer i p oid gs = case abilityAt i p of
 --
 -- The count's filter is Not IsToken and not the empty one, because the printed
 -- word is "a CARD was put into exile" and CR 111.6 says a token is not one --
--- data/cards/synthetic-grave-census.json's spelling of the same shape. The shape
+-- data/cards/fraying-sanity.json's reading of the same shape. The shape
 -- itself cannot say so: EventShape.CardArrivedIn tests the destination and, where
 -- one is named, the origin, so the card-versus-token half is the filter's. The CR 111.6 pair
 -- data/scenarios/planeswalker/cr-111-6-*.json proves it: one board, differing

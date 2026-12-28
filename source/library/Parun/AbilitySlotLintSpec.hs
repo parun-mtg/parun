@@ -2844,13 +2844,9 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "and rejected with the roll dropped from its cost" (fmap (activatedAbilityOffends . rollless) abilities) [True]
   -- The PER-MODE half of all three read lints (#570), which no sweep above can
   -- reach: a one-mode ability cannot have a mode read another mode's slot at
-  -- all, and all three multi-mode abilities in the pool have each mode reading
-  -- only what that mode declares, so per-mode and the old union shape agree on
-  -- every card committed today. Aether Channeler's is the one that comes closest
-  -- to exercising the difference and the only non-synthetic one -- three modes,
-  -- of which only the middle declares a slot -- and the other two (Synthetic
-  -- Modal Activator's, Synthetic Modal Trigger's) declare one apiece. Proven
-  -- here against hand-built offenders instead.
+  -- all, and every multi-mode ability in the pool has each mode reading only what
+  -- that mode declares, so per-mode and the old union shape agree on them.
+  -- Proven here against hand-built offenders instead.
   --
   -- Both halves of the union, because closing one and leaving the other would
   -- pass this: the declared TARGET slots (CR 700.2c) and the slots an effect

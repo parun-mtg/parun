@@ -684,11 +684,12 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
     -- holds of one game and not the other, which is exactly what an untagged
     -- question could not tell you. This board designates no commander.
     mountain <- S.printingOf s registry "Mountain"
-    syntheticSubgame <- S.printingOf s registry "Synthetic Subgame"
+    shahrazad <- S.printingOf s registry "Shahrazad"
+    plains <- S.printingOf s registry "Plains"
     let g0 = Setup.emptyGame S.bothPlayers
         g1 = poolToLibraryG S.bob (poolToLibraryG S.alice (addManyG mountain 3 S.bob (addManyG mountain 8 S.alice g0)))
         (survivorId, g2) = S.addPermanent mountain S.alice g1
-        (_spellId, g3) = S.addHandCard syntheticSubgame S.alice g2
+        (_spellId, g3) = S.addHandCard shahrazad S.alice (S.landsFor plains S.alice 2 g2)
         gStart =
           g3
             { GameState.turn =
@@ -721,9 +722,9 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
 
   Spec.it s "CR 730.6 gameplay: a subgame nests a subgame; nesting terminates and the main game resumes" $ do
     -- alice's MAIN-GAME library feeds level 1's library: one nested
-    -- synthetic-subgame sorcery + 13 Mountains (14 total). The level-1 opening
-    -- hand draws 7 (the sorcery + 6 Mountains), leaving exactly 7 Mountains in
-    -- her level-1 library -- enough that she does NOT deck when level 2's
+    -- Shahrazad, a Black Lotus to pay for it and 12 Mountains (14 total). The
+    -- level-1 opening hand draws 7 (the two and 5 Mountains), leaving
+    -- exactly 7 Mountains in her level-1 library -- enough that she does NOT deck when level 2's
     -- opening hand draws from it (CR 730.2 pulls a subgame's library from its
     -- parent's library). bob's library is exactly 7 Mountains: his level-1
     -- opening hand consumes all seven (no immediate CR 704.5b loss -- every
@@ -747,12 +748,15 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
     -- (2 setup + 2 funnel-back); this two-level gate contributes 8 (2 levels
     -- x (2 setup + 2 funnel-back)), so asserting the count is a genuine
     -- nesting regression test, not just a termination guard.
-    syntheticSubgame <- S.printingOf s registry "Synthetic Subgame"
+    shahrazad <- S.printingOf s registry "Shahrazad"
+    lotus <- S.printingOf s registry "Black Lotus"
+    plains <- S.printingOf s registry "Plains"
     mountain <- S.printingOf s registry "Mountain"
     let g0 = Setup.emptyGame S.bothPlayers
-        (_nestedId, g1) = libraryCard syntheticSubgame S.alice g0
-        g2 = poolToLibraryG S.bob (addToLibraryG mountain 13 S.alice (addManyG mountain 7 S.bob g1))
-        (_spellId, g3) = S.addHandCard syntheticSubgame S.alice g2
+        (_lotusId, gLotus) = libraryCard lotus S.alice g0
+        (_nestedId, g1) = libraryCard shahrazad S.alice gLotus
+        g2 = poolToLibraryG S.bob (addToLibraryG mountain 12 S.alice (addManyG mountain 7 S.bob g1))
+        (_spellId, g3) = S.addHandCard shahrazad S.alice (S.landsFor plains S.alice 2 g2)
         gStart =
           g3
             { GameState.turn =
@@ -769,7 +773,7 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
         shuffles = Foldable.length (filter isShuffled log_)
     -- If nesting had not terminated, runGamePure/Replay.record would not return.
     Spec.assertEqWith s "CR 730.6: the top-level main game resumed with no result" (GameState.result after) Nothing
-    Spec.assertEqWith s "CR 730.1b: bob lost 3 to the level-1 subgame's follow-on" (S.lifeOf S.bob after) (Just 17)
+    Spec.assertEqWith s "CR 730.1b: bob lost half his 20 life to the level-1 subgame" (S.lifeOf S.bob after) (Just 10)
     Spec.assertEqWith s "the top-level subgame spell left the stack" (TurnRegisters.stack (GameState.turn after)) []
     Spec.assertEqWith s "CR 730.6: two nested subgame levels each shuffle on setup and funnel-back (measured; a flat gate yields 4)" shuffles 8
     -- CR 100.6a: a subgame started INSIDE a subgame is still a subgame of this
@@ -784,12 +788,15 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
     -- gate's fixture through record -> replay and comparing the final
     -- GameState (derives Eq) is the test that would fail if that design had
     -- been taken instead.
-    syntheticSubgame <- S.printingOf s registry "Synthetic Subgame"
+    shahrazad <- S.printingOf s registry "Shahrazad"
+    lotus <- S.printingOf s registry "Black Lotus"
+    plains <- S.printingOf s registry "Plains"
     mountain <- S.printingOf s registry "Mountain"
     let g0 = Setup.emptyGame S.bothPlayers
-        (_nestedId, g1) = libraryCard syntheticSubgame S.alice g0
-        g2 = poolToLibraryG S.bob (addToLibraryG mountain 13 S.alice (addManyG mountain 7 S.bob g1))
-        (_spellId, g3) = S.addHandCard syntheticSubgame S.alice g2
+        (_lotusId, gLotus) = libraryCard lotus S.alice g0
+        (_nestedId, g1) = libraryCard shahrazad S.alice gLotus
+        g2 = poolToLibraryG S.bob (addToLibraryG mountain 12 S.alice (addManyG mountain 7 S.bob g1))
+        (_spellId, g3) = S.addHandCard shahrazad S.alice (S.landsFor plains S.alice 2 g2)
         gStart =
           g3
             { GameState.turn =
@@ -1734,11 +1741,11 @@ restartAnswer p = case p of
   _ -> S.identityAnswer p
 
 -- CR 730 gate strategy. Whoever has priority casts the only castable spell on the
--- board -- the synthetic subgame sorcery ({0}, in alice's hand) -- and otherwise
+-- board -- Shahrazad, in alice's hand -- and otherwise
 -- passes. Inside the subgame the libraries are Mountains (lands are PLAYED, not
 -- cast), so no cast is available there and everyone passes to termination (bob
 -- decks) -- except the CR 730.6 nested gate, where the level-1 subgame's
--- library also holds a castable nested synthetic-subgame sorcery, and the same
+-- library also holds a nested Shahrazad and the Lotus to pay for it, and the same
 -- cast-if-available strategy descends into it. It takes the question and not
 -- the game it came from (#153), so the one answerer serves every level.
 -- Non-ChooseAction prompts (Shuffle during setup, etc.) delegate to

@@ -918,7 +918,7 @@ spec s registry = Spec.describe s "Scenario" $ do
     result <- runJson s registry subgamePriority
     case result of
       Left failure -> Spec.assertFailure s (S.renderFailure failure)
-      Right final -> Spec.assertEqWith s "bob paid 3 in the main game" (S.lifeOf S.bob final) (Just 12)
+      Right final -> Spec.assertEqWith s "bob paid half his 15, rounded up, in the main game" (S.lifeOf S.bob final) (Just 7)
 
   Spec.it s "a label naming a seat is not an object" $ do
     result <- runJson s registry (attackThenAttacking "$bob")
@@ -1323,7 +1323,7 @@ attackThen entry final =
     <> final
     <> "}"
 
--- alice casts Synthetic Subgame and wins it on bob's 3-card library (CR
+-- alice casts Shahrazad and wins it on bob's 3-card library (CR
 -- 730.3): its setup entries carry `nesting` before their keys, and `checks`
 -- precede them.
 subgameKeyedAt :: String -> String -> String
@@ -1334,7 +1334,7 @@ subgameKeyedAt nesting checks =
       library n = "\"library\":[" <> List.intercalate "," (replicate n "{\"card\":\"Mountain\"}") <> "]"
       shuffle refs = "\"do\":{\"Answer\":{\"prompt\":\"Shuffle\",\"with\":" <> refs <> "}}"
       keep = "\"do\":{\"Answer\":{\"prompt\":\"DeclareMulligan\",\"with\":\"Keep\"}}"
-   in "{\"description\":\"x\",\"board\":{\"seats\":[{\"name\":\"alice\",\"hand\":[{\"card\":\"Synthetic Subgame\",\"label\":\"subgame\"}],"
+   in "{\"description\":\"x\",\"board\":{\"seats\":[{\"name\":\"alice\",\"manaPool\":\"WW\",\"hand\":[{\"card\":\"Shahrazad\",\"label\":\"subgame\"}],"
         <> library 8
         <> "},{\"name\":\"bob\","
         <> library 3
@@ -1351,15 +1351,15 @@ subgameKeyedAt nesting checks =
             sub "bob" keep,
             entry (shuffle (mountains 1 8)),
             entry (shuffle (mountains 9 11)),
-            entry "\"check\":{\"Life\":{\"player\":\"bob\",\"life\":17}}"
+            entry "\"check\":{\"Life\":{\"player\":\"bob\",\"life\":10}}"
           ]
         <> "]}"
 
--- alice casts Synthetic Subgame against bob's 7-card library, with a depth-1
+-- alice casts Shahrazad against bob's 7-card library, with a depth-1
 -- check at alice's first subgame main phase.
 subgamePriority :: String
 subgamePriority =
-  "{\"description\":\"x\",\"board\":{\"seats\":[{\"name\":\"alice\",\"hand\":[{\"card\":\"Synthetic Subgame\",\"label\":\"subgame\"}],\"library\":[{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"}]},{\"name\":\"bob\",\"life\":15,\"library\":[{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"}]}],\"active\":\"alice\",\"step\":\"PrecombatMain\"},\"timeline\":[{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"do\":{\"Cast\":{\"object\":\"$subgame\"}}},{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"do\":\"Pass\"},{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"do\":{\"Answer\":{\"prompt\":\"RandomFirstPlayer\",\"with\":\"alice\"}}},{\"turn\":1,\"step\":\"Untap\",\"player\":\"alice\",\"depth\":1,\"do\":{\"Answer\":{\"prompt\":\"Shuffle\",\"with\":[\"Mountain\",\"Mountain#2\",\"Mountain#3\",\"Mountain#4\",\"Mountain#5\",\"Mountain#6\",\"Mountain#7\",\"Mountain#8\"]}}},{\"turn\":1,\"step\":\"Untap\",\"player\":\"alice\",\"depth\":1,\"do\":{\"Answer\":{\"prompt\":\"Shuffle\",\"with\":[\"Mountain#9\",\"Mountain#10\",\"Mountain#11\",\"Mountain#12\",\"Mountain#13\",\"Mountain#14\",\"Mountain#15\"]}}},{\"turn\":1,\"step\":\"Untap\",\"player\":\"alice\",\"depth\":1,\"do\":{\"Answer\":{\"prompt\":\"DeclareMulligan\",\"with\":\"Keep\"}}},{\"turn\":1,\"step\":\"Untap\",\"player\":\"bob\",\"depth\":1,\"do\":{\"Answer\":{\"prompt\":\"DeclareMulligan\",\"with\":\"Keep\"}}},{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"depth\":1,\"check\":{\"Life\":{\"player\":\"bob\",\"life\":20}}},{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"do\":{\"Answer\":{\"prompt\":\"Shuffle\",\"with\":[\"Mountain\",\"Mountain#2\",\"Mountain#3\",\"Mountain#4\",\"Mountain#5\",\"Mountain#6\",\"Mountain#7\",\"Mountain#8\"]}}},{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"do\":{\"Answer\":{\"prompt\":\"Shuffle\",\"with\":[\"Mountain#2\",\"Mountain#3\",\"Mountain#4\",\"Mountain#5\",\"Mountain#6\",\"Mountain#7\",\"Mountain#8\"]}}},{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"check\":{\"Life\":{\"player\":\"bob\",\"life\":12}}}]}"
+  "{\"description\":\"x\",\"board\":{\"seats\":[{\"name\":\"alice\",\"manaPool\":\"WW\",\"hand\":[{\"card\":\"Shahrazad\",\"label\":\"subgame\"}],\"library\":[{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"}]},{\"name\":\"bob\",\"life\":15,\"library\":[{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"},{\"card\":\"Mountain\"}]}],\"active\":\"alice\",\"step\":\"PrecombatMain\"},\"timeline\":[{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"do\":{\"Cast\":{\"object\":\"$subgame\"}}},{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"do\":\"Pass\"},{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"do\":{\"Answer\":{\"prompt\":\"RandomFirstPlayer\",\"with\":\"alice\"}}},{\"turn\":1,\"step\":\"Untap\",\"player\":\"alice\",\"depth\":1,\"do\":{\"Answer\":{\"prompt\":\"Shuffle\",\"with\":[\"Mountain\",\"Mountain#2\",\"Mountain#3\",\"Mountain#4\",\"Mountain#5\",\"Mountain#6\",\"Mountain#7\",\"Mountain#8\"]}}},{\"turn\":1,\"step\":\"Untap\",\"player\":\"alice\",\"depth\":1,\"do\":{\"Answer\":{\"prompt\":\"Shuffle\",\"with\":[\"Mountain#9\",\"Mountain#10\",\"Mountain#11\",\"Mountain#12\",\"Mountain#13\",\"Mountain#14\",\"Mountain#15\"]}}},{\"turn\":1,\"step\":\"Untap\",\"player\":\"alice\",\"depth\":1,\"do\":{\"Answer\":{\"prompt\":\"DeclareMulligan\",\"with\":\"Keep\"}}},{\"turn\":1,\"step\":\"Untap\",\"player\":\"bob\",\"depth\":1,\"do\":{\"Answer\":{\"prompt\":\"DeclareMulligan\",\"with\":\"Keep\"}}},{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"depth\":1,\"check\":{\"Life\":{\"player\":\"bob\",\"life\":20}}},{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"do\":{\"Answer\":{\"prompt\":\"Shuffle\",\"with\":[\"Mountain\",\"Mountain#2\",\"Mountain#3\",\"Mountain#4\",\"Mountain#5\",\"Mountain#6\",\"Mountain#7\",\"Mountain#8\"]}}},{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"do\":{\"Answer\":{\"prompt\":\"Shuffle\",\"with\":[\"Mountain#2\",\"Mountain#3\",\"Mountain#4\",\"Mountain#5\",\"Mountain#6\",\"Mountain#7\",\"Mountain#8\"]}}},{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"check\":{\"Life\":{\"player\":\"bob\",\"life\":7}}}]}"
 
 -- The same board, attacking with whatever `attacker` names.
 attackThenAttacking :: String -> String

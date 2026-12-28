@@ -3154,7 +3154,7 @@ untaken path stops = do
 subgameSpec :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
 subgameSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.it s "CR 730.1a a subgame's question is marked as one" $ do
   let root = Load.rootIn dataRoot
-  bytes <- ByteString.readFile (root <> "/game/cr-730-1b-730-3-gameplay-alice-casts-a-subgame-spell-bob-decks-bob-loses-3.json")
+  bytes <- ByteString.readFile (root <> "/game/cr-730-1b-730-3-gameplay-alice-casts-shahrazad-bob-decks-bob-loses-half.json")
   case Load.parse bytes of
     Left problem -> Spec.assertFailure s (Text.unpack problem)
     Right scenario -> do
@@ -3231,7 +3231,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     Spec.assertEqWith s "the ability" fired (fmap Text.pack ["You activate Orcish Artillery's ability.", "Orcish Artillery's ability targets Player 2."])
 
   Spec.it s "CR 730.1a a replayed subgame position is marked as one" $ do
-    let named = "game/cr-730-1b-730-3-gameplay-alice-casts-a-subgame-spell-bob-decks-bob-loses-3"
+    let named = "game/cr-730-1b-730-3-gameplay-alice-casts-shahrazad-bob-decks-bob-loses-half"
     before <- replayed dataRoot s registry named 0
     -- Entry 5 keeps a hand in the subgame (CR 730.2).
     inside <- replayed dataRoot s registry named 5

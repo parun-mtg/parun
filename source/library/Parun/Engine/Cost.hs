@@ -8852,7 +8852,9 @@ substitutesOfferedReading slots substituting pid oid cost gs = case Cost.mana co
 -- Effect.Reveal, so a mana ability may carry one -- are why `reverseIllegal`
 -- above restores through `keepingLibraryActions` rather than a bare State.put:
 -- CostSpec's "Reversal" group proves the library stands at CR 118.12's moment,
--- and its "Synthetic Reversal Rig" group at an activation.
+-- and the scenario
+-- cost/cr-734-1-an-unpayable-activation-keeps-the-mana-ability-that-shuffled at
+-- an activation.
 --
 -- `began` is WHERE the failed action began -- the caller's snapshot ahead of its
 -- own announcement, CR 601.2a's move for a cast and CR 602.2a's reveal for an

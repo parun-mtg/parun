@@ -1,6 +1,6 @@
 {
   "description": "CR 734.1 an unpayable activation keeps the mana ability that shuffled",
-  "note": "The Rig's {1} is paid off the Tomb in its one mana window (a second entry goes unused and fails the run), the Tomb's shuffle answered as a reversal; the discard is answered with nothing, so the activation is refused. CR 734.1's last sentence forbids reversing the Tomb's activation, which shuffled a library, so alice is not asked: the Tomb stays tapped, its mana stays in her pool, and the shuffled order stands.",
+  "note": "Trade Routes' {1} is paid off the Tomb in its one mana window (a second entry goes unused and fails the run), the Tomb's shuffle answered as a reversal; the discard is answered with nothing, so the activation is refused. CR 734.1's last sentence forbids reversing the Tomb's activation, which shuffled a library, so alice is not asked: the Tomb stays tapped, its mana stays in her pool, and the shuffled order stands.",
   "board": {
     "seats": [
       {
@@ -11,8 +11,8 @@
             "label": "tomb"
           },
           {
-            "card": "Synthetic Reversal Rig",
-            "label": "rig"
+            "card": "Trade Routes",
+            "label": "routes"
           }
         ],
         "library": [
@@ -27,11 +27,11 @@
         ],
         "hand": [
           {
-            "card": "Goblin Piker",
+            "card": "Forest",
             "label": "p1"
           },
           {
-            "card": "Goblin Piker",
+            "card": "Forest",
             "label": "p2"
           }
         ]
@@ -50,8 +50,8 @@
       "player": "alice",
       "do": {
         "Activate": {
-          "object": "$rig",
-          "ability": 0,
+          "object": "$routes",
+          "ability": 1,
           "mana": [
             "$tomb"
           ]

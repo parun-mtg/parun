@@ -1,9 +1,8 @@
 {
-  "description": "CR 701.67c and the same cost paid entirely in mana fires it just the same",
   "board": {
+    "active": "alice",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Mountain",
@@ -45,80 +44,54 @@
           {
             "card": "Crawlspace",
             "ready": true
+          },
+          {
+            "card": "Avatar Aang",
+            "label": "aang",
+            "ready": true
           }
         ],
         "library": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Mountain"
+          },
           {
             "card": "Mountain"
           },
           {
             "card": "Mountain"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "battlefield": [
-          {
-            "card": "Synthetic Tidecaller Scribe",
-            "label": "synthetic-tidecaller-scribe",
-            "ready": true
-          }
-        ]
+        "name": "bob"
       }
     ],
-    "active": "alice",
     "step": "PrecombatMain"
   },
-  "timeline": [
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "do": {
-        "Activate": {
-          "object": "$geyser-leaper",
-          "ability": 0,
-          "cost": [
-            {
-              "type": "Generic",
-              "value": 4
-            }
-          ],
-          "mana": [
-            "$mountain",
-            "$mountain-2",
-            "$mountain-3",
-            "$mountain-4"
-          ]
-        }
-      }
-    }
-  ],
+  "description": "CR 701.67c and the same cost paid entirely in mana triggers him just the same",
   "final": [
     {
-      "Counters": {
-        "object": "$synthetic-tidecaller-scribe",
-        "kind": {
-          "type": "PlusOnePlusOne"
-        },
-        "count": 1
+      "Count": {
+        "card": "Swamp",
+        "count": 1,
+        "player": "alice",
+        "zone": "Graveyard"
       }
     },
     {
       "Count": {
-        "player": "alice",
-        "zone": "Graveyard",
         "card": "Mountain",
-        "count": 1
-      }
-    },
-    {
-      "Count": {
+        "count": 3,
         "player": "alice",
-        "zone": "Library",
-        "card": "Mountain",
-        "count": 1
+        "zone": "Library"
       }
     },
     {
@@ -143,13 +116,6 @@
       "Tapped": {
         "object": "$mountain-4",
         "tapped": true
-      }
-    },
-    {
-      "PowerToughness": {
-        "object": "$synthetic-tidecaller-scribe",
-        "power": 2,
-        "toughness": 4
       }
     },
     {
@@ -181,6 +147,67 @@
         "object": "Crawlspace#2",
         "tapped": false
       }
+    },
+    {
+      "Count": {
+        "card": "Forest",
+        "count": 1,
+        "player": "alice",
+        "zone": "Hand"
+      }
+    }
+  ],
+  "note": "Geyser Leaper's ability draws one card and discards one. Aang's own trigger is the other draw: alice discards the Swamp he drew and keeps the Forest.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "cost": [
+            {
+              "type": "Generic",
+              "value": 4
+            }
+          ],
+          "mana": [
+            "$mountain",
+            "$mountain-2",
+            "$mountain-3",
+            "$mountain-4"
+          ],
+          "object": "$geyser-leaper"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "trigger of $aang",
+            "ability of $geyser-leaper"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDiscard",
+          "with": [
+            "Swamp"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

@@ -1,159 +1,140 @@
 {
-  "description": "CR 801.5c a departed opponent's choice goes to the nearest opponent out of range",
   "board": {
+    "active": "alice",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
-            "card": "Synthetic Arbiter of Forfeits",
-            "label": "arbiter"
-          },
-          {
-            "card": "Island",
-            "label": "island"
-          },
-          {
-            "card": "Mountain",
-            "label": "mountain"
+            "card": "Drana, the Last Bloodchief",
+            "label": "drana",
+            "ready": true
           }
         ],
-        "team": 1,
-        "range": 1
+        "graveyard": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          }
+        ],
+        "name": "alice",
+        "range": 1,
+        "team": 1
       },
       {
         "name": "bob",
-        "battlefield": [
-          {
-            "card": "Forest",
-            "label": "f1"
-          },
-          {
-            "card": "Forest",
-            "label": "f2"
-          },
-          {
-            "card": "Forest",
-            "label": "f3"
-          }
-        ],
-        "hand": [
-          {
-            "card": "Giant Growth",
-            "label": "growth"
-          }
-        ],
-        "team": 2,
-        "range": 1
+        "range": 1,
+        "team": 2
       },
       {
         "name": "carol",
-        "team": 3,
-        "range": 2
+        "range": 2,
+        "team": 3
       },
       {
         "name": "dave",
-        "team": 1,
-        "range": 1
+        "range": 1,
+        "team": 1
       }
     ],
-    "active": "alice",
     "step": "PrecombatMain"
   },
+  "description": "CR 801.5c a departed opponent's choice goes to the nearest opponent out of range",
+  "note": "Teams [alice, dave], [bob], [carol]; range 1, but 2 for carol: carol, alice's only other opponent, sits outside alice's range while alice's permanents sit inside carol's (CR 801.5a). bob concedes with the attack trigger of Drana, the Last Bloodchief on the stack, and CR 800.4g's substitute for the defending player's choice is carol, the nearest opponent to alice's left (CR 801.5c), rather than alice or dave, the only players in range.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "do": "Pass"
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
-        "Cast": {
-          "object": "$growth",
-          "mana": [
-            "$f1",
-            null
-          ]
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
-      "do": "Concede"
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+        "Attack": [
+          "$drana"
+        ]
+      },
       "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
       "check": {
         "View": {
-          "of": "Stack",
           "is": [
-            "trigger of $arbiter"
-          ]
+            "trigger of $drana"
+          ],
+          "of": "Stack"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "carol",
+      "do": "Pass",
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": "Concede",
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "trigger of $drana"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
-          "prompt": "ChoosePermanent",
-          "with": "$mountain"
+          "prompt": "ChooseCardInGraveyard",
+          "with": "$giant"
         }
-      }
+      },
+      "player": "carol",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "check": {
-        "View": {
-          "of": "Stack",
-          "is": []
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
+          "card": "Hill Giant",
+          "count": 1,
           "player": "alice",
-          "zone": "Battlefield",
-          "card": "Mountain",
-          "count": 0
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
+          "card": "Grizzly Bears",
+          "count": 0,
           "player": "alice",
-          "zone": "Battlefield",
-          "card": "Island",
-          "count": 1
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     }
-  ],
-  "note": "Teams [alice, dave], [bob], [carol]; range 1, but 2 for carol: carol, alice's only other opponent, sits outside alice's range while alice's permanents sit inside carol's (CR 801.5a). bob concedes with the Arbiter's cast trigger on the stack, and CR 800.4g's substitute is carol, the nearest opponent to alice's left (CR 801.5c), rather than alice or dave, the only players in range."
+  ]
 }

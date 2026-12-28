@@ -1,96 +1,231 @@
 {
-  "description": "an unlimited sibling ability spends no part of the rider",
-  "note": "Synthetic Twinned Vigil bears two spell-cast abilities, gain 1 and, if you control a creature, gain 5 once each turn. The creature spell fires the unlimited one alone, since alice controls no creature as it is cast; that firing must not spend the limited one's turn. The next cast fires both, and the one after only the unlimited one. 1 and 5, so no total is reachable two ways.",
   "board": {
+    "active": "alice",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
-          { "card": "Island", "label": "island-1" },
-          { "card": "Island", "label": "island-2" },
-          { "card": "Island", "label": "island-3" },
-          { "card": "Island", "label": "island-4" },
-          { "card": "Island", "label": "island-5" },
-          { "card": "Island", "label": "island-6" },
-          { "card": "Island", "label": "island-7" },
-          { "card": "Island", "label": "island-8" },
-          { "card": "Island", "label": "island-9" },
-          { "card": "Island", "label": "island-10" },
-          { "card": "Synthetic Twinned Vigil", "label": "vigil" }
+          {
+            "card": "Kambal, Profiteering Mayor",
+            "label": "kambal"
+          },
+          {
+            "card": "Plains",
+            "label": "a1"
+          },
+          {
+            "card": "Plains",
+            "label": "a2"
+          }
         ],
         "hand": [
-          { "card": "Furtive Homunculus", "label": "homunculus" },
-          { "card": "Think Twice", "label": "think-twice-1" },
-          { "card": "Think Twice", "label": "think-twice-2" }
+          {
+            "card": "Raise the Alarm",
+            "label": "hers"
+          }
         ],
         "library": [
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" }
-        ]
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Plains",
+            "label": "b1"
+          },
+          {
+            "card": "Plains",
+            "label": "b2"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Raise the Alarm",
+            "label": "his"
+          }
+        ],
         "library": [
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" }
-        ]
-      },
-      {
-        "name": "carol",
-        "library": [
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" },
-          { "card": "Island" }
-        ]
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
       }
     ],
-    "active": "alice",
-    "step": "PrecombatMain"
+    "step": "Upkeep"
   },
+  "description": "an unlimited sibling ability spends no part of the rider",
+  "note": "Kambal, Profiteering Mayor bears two token-entering abilities, a drain and a copy that triggers only once each turn. alice's own Raise the Alarm fires the drain alone; that firing must not spend the copy's turn, so bob's Raise the Alarm is still copied, and the copies drain again.",
   "timeline": [
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$homunculus", "mana": ["$island-1", "$island-2", null] } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "alice", "life": 21 } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Furtive Homunculus", "count": 1 } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$think-twice-1", "mana": ["$island-3", "$island-4", null] } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "OrderTriggers": ["$vigil", "$vigil"] } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "alice", "life": 27 } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$think-twice-2", "mana": ["$island-5", "$island-6", null] } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "alice", "life": 28 } } }
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$a1",
+            "$a2"
+          ],
+          "object": "$hers"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "trigger of $kambal"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 19,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$b1",
+            "$b2"
+          ],
+          "object": "$his"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "trigger of $kambal"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Soldier Token",
+          "count": 4,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Soldier Token",
+          "count": 2,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 18,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 22,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
   ]
 }

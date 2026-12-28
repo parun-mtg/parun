@@ -9,10 +9,6 @@
             "label": "door"
           },
           {
-            "card": "Synthetic Undercity Stair",
-            "label": "stair"
-          },
-          {
             "card": "Island",
             "label": "i1"
           },
@@ -47,23 +43,17 @@
           {
             "card": "Island",
             "label": "i9"
-          },
-          {
-            "card": "Island",
-            "label": "i10"
-          },
-          {
-            "card": "Island",
-            "label": "i11"
-          },
-          {
-            "card": "Island",
-            "label": "i12"
           }
         ],
         "dungeons": [
           "Lost Mine of Phandelver",
           "Undercity"
+        ],
+        "hand": [
+          {
+            "card": "Trailblazer's Torch",
+            "label": "torch"
+          }
         ],
         "library": [
           {

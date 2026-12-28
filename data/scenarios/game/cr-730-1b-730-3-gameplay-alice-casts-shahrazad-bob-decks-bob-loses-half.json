@@ -5,8 +5,8 @@
       {
         "hand": [
           {
-            "card": "Synthetic Subgame",
-            "label": "subgame"
+            "card": "Shahrazad",
+            "label": "shahrazad"
           }
         ],
         "library": [
@@ -35,6 +35,7 @@
             "card": "Mountain"
           }
         ],
+        "manaPool": "WW",
         "name": "alice"
       },
       {
@@ -54,13 +55,13 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 730.1b/730.3 gameplay: alice casts a subgame spell, bob decks, bob loses 3",
-  "note": "bob's 3-card library cannot fill a 7-card opening hand (CR 730.3), so alice wins the subgame and the follow-on LoseLife charges bob alone.",
+  "description": "CR 730.1b/730.3 gameplay: alice casts Shahrazad, bob decks, bob loses half his life",
+  "note": "bob's 3-card library cannot fill a 7-card opening hand (CR 730.3), so alice wins the subgame and Shahrazad charges bob alone.",
   "timeline": [
     {
       "do": {
         "Cast": {
-          "object": "$subgame"
+          "object": "$shahrazad"
         }
       },
       "player": "alice",
@@ -183,7 +184,7 @@
     {
       "check": {
         "Life": {
-          "life": 17,
+          "life": 10,
           "player": "bob"
         }
       },
@@ -227,7 +228,7 @@
     {
       "check": {
         "Count": {
-          "card": "Synthetic Subgame",
+          "card": "Shahrazad",
           "count": 0,
           "player": "alice",
           "zone": "Hand"

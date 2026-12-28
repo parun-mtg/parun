@@ -45,9 +45,9 @@
             "label": "s3"
           },
           {
-            "card": "Synthetic Grave Census",
-            "label": "census",
-            "ready": true
+            "attached": "alice",
+            "card": "Fraying Sanity",
+            "label": "sanity"
           },
           {
             "card": "Khabal Ghoul",
@@ -73,16 +73,47 @@
             "label": "shock"
           }
         ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
         "name": "alice"
       },
       {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
         "name": "bob"
       }
     ],
     "step": "PrecombatMain"
   },
   "description": "CR 713.8e a melded permanent's death is two cards put into a graveyard and one object that moved",
-  "note": "CR 713.8e on one board: the Township's death is two cards put into a graveyard, so Synthetic Grave Census (cards put into graveyards this turn) gains alice 3 with the Murder that killed it, and one object that moved, so Khabal Ghoul (creatures that died this turn) takes one counter; an engine folding the arrivals one way answers both the same. The --control file adds a Goblin Piker token Shocked beside it: CR 111.6 makes it no card, so the Census gains 4 with the Shock, while it is a second creature that died, so the Ghoul takes two.",
+  "note": "CR 713.8e on one board: the Township's death is two cards put into a graveyard, so at the end step Fraying Sanity mills alice, whom it enchants, 3 with the Murder that killed it, and one object that moved, so Khabal Ghoul (creatures that died this turn) takes one counter; an engine folding the arrivals one way answers both the same. The other file of this pair adds a Goblin Piker token Shocked beside it: CR 111.6 makes it no card, so the Sanity mills 4 with the Shock, while it is a second creature that died, so the Ghoul takes two.",
   "timeline": [
     {
       "do": {
@@ -197,46 +228,12 @@
       "turn": 1
     },
     {
-      "check": {
-        "Life": {
-          "life": 20,
-          "player": "alice"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
       "do": {
-        "Activate": {
-          "ability": 0,
-          "object": "$census"
-        }
+        "OrderTriggers": [
+          "$sanity",
+          "$ghoul"
+        ]
       },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Life": {
-          "life": 24,
-          "player": "alice"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
       "player": "alice",
       "step": "EndStep",
       "turn": 1
@@ -251,9 +248,22 @@
           "object": "$ghoul"
         }
       },
-      "player": "alice",
-      "step": "EndStep",
-      "turn": 1
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Island",
+          "count": 4,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 2
     }
   ]
 }
