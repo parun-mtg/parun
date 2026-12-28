@@ -2247,18 +2247,26 @@ passingTo naming shown offer =
   let farthest = Protocol.field "exhausted" offer == Just (R.Boolean True)
    in foldMap (Text.pack (if farthest then " as far as possible, to " else " to ") <>) (Protocol.field "upTo" offer >>= stepNamed naming shown)
 
--- | The place a step of everyone passing is at: what is on the stack, or in
--- passing to a later step, the step it is in and what is on the stack, if
--- anything.
+-- | Whether a shortcut goes through more than one step of the turn: every
+-- player passing to a later one, or a pass that leaves the one it begins in.
+spans :: R.Reply -> Bool
+spans offer =
+  let durings = fmap (Protocol.field "during") (Foldable.fold (Protocol.field "steps" offer >>= Protocol.arrayOf))
+   in Maybe.isJust (Protocol.field "upTo" offer) || Foldable.any (/= take 1 durings) (fmap List.singleton durings)
+
+-- | The place a step of a shortcut is at: what is on the stack, or where it
+-- goes through more than one step, the step it is in and what is on the stack,
+-- if anything.
 passedAt :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Maybe R.Reply -> Text.Text
 passedAt naming shown offer taken = case taken >>= Protocol.field "during" >>= stepNamed naming shown of
-  Just at | Maybe.isJust (Protocol.field "upTo" offer) -> Text.pack "in " <> at <> foldMap (const (Text.pack " " <> stackAt shown taken)) (taken >>= Protocol.field "top")
+  Just at | spans offer -> Text.pack "in " <> at <> foldMap (const (Text.pack " " <> stackAt shown taken)) (taken >>= Protocol.field "top")
   _ -> stackAt shown taken
 
 -- | The steps of a pass a shortcut repeats (CR 733.2a), each in words with
 -- what is chosen before the next; where all are passes, with where each is
 -- (`passedAt`), which is all that tells them apart, those at one place in
--- passing to a later step together.
+-- passing to a later step together. A pass that goes through more than one step
+-- says each as it comes to it.
 shortcutSteps :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> [Text.Text]
 shortcutSteps naming shown offer =
   let seated pid phrase =
@@ -2275,7 +2283,13 @@ shortcutSteps naming shown offer =
       together taken = foldMap (Offer.capitalised . place) (take 1 taken) <> Text.pack ", " <> Text.intercalate (Text.pack ", then ") (fmap (foldMap (\(seat, does) -> seat <> Text.pack " " <> does) . acting) taken)
    in case Protocol.field "upTo" offer of
         Just _ | allPass steps -> fmap together (List.groupBy (\one other -> place one == place other) steps)
-        _ -> fmap worded steps
+        _
+          | spans offer && not (allPass steps) ->
+              let durings = fmap (Protocol.field "during") steps
+                  opening was taken = Monad.guard (was /= Protocol.field "during" taken) *> (Protocol.field "during" taken >>= stepNamed naming shown)
+                  said was taken = maybe (worded taken) (\at -> Text.pack "In " <> at <> Text.pack ": " <> worded taken) (opening was taken)
+               in zipWith said (Nothing : durings) steps
+          | otherwise -> fmap worded steps
 
 -- | What a step of a pass does, as a verb phrase.
 stepPhrase :: Maybe Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text

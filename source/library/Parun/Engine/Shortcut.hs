@@ -47,14 +47,12 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GraveyardArrangement as GraveyardArrangement
-import qualified Parun.Types.History as History
 import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoopTrail as LoopTrail
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.ObjectId as ObjectId
-import qualified Parun.Types.PastTurn as PastTurn
 import qualified Parun.Types.PlayedDecision as PlayedDecision
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
@@ -139,24 +137,48 @@ checkable prompt answer = case prompt of
   Prompt.ChooseReadAheadChapter {} -> False
   _ -> True
 
--- | A decision's window with its trail noting what it was, from the state it
+-- | What a shortcut can repeat once a decision is made, from the state it
 -- began in and the one it left. Nothing older than a decision that can't be
 -- repeated can be either, a pass running up to now, so such a decision empties
--- the record. A shortcut's own decision is none: it left the trail as the
--- repeats do.
+-- the record.
+playedAfter :: GameState.GameState -> GameState.GameState -> LoopTrail.LoopTrail -> Heard -> Seq.Seq PlayedDecision.PlayedDecision
+playedAfter before after was heard = Maybe.fromMaybe Seq.empty $ do
+  holder <- TurnRegisters.priority (GameState.turn before)
+  chosen <- action heard
+  -- CR 734.1: a reversed action never happened. A mana ability of it can
+  -- stand, so it is no pass to repeat either.
+  Monad.guard (repeatable heard && Map.notMember holder (Bookkeeping.undone (GameState.bookkeeping after)))
+  Monad.guard (predictable before after)
+  let decision = decidedAt before holder chosen (answers heard)
+  pure (seq decision (LoopTrail.played was |> decision))
+
+-- | The same once the game has gone on toward the next priority window from
+-- there, as a step ends or begins: what was asked then belongs to the decision
+-- before it, the last place a player had priority.
+crossed :: GameState.GameState -> GameState.GameState -> Heard -> Seq.Seq PlayedDecision.PlayedDecision -> Seq.Seq PlayedDecision.PlayedDecision
+crossed before after heard played = case Seq.viewr played of
+  earlier Seq.:> latest
+    | repeatable heard && predictable before after ->
+        let begun = Maybe.mapMaybe (stepBegun . LoggedEvent.event) (Foldable.toList (Seq.drop (loggedBy before) (Game.gameLog after)))
+            given = PlayedDecision.answers latest <> answers heard
+            steps = PlayedDecision.entered latest <> begun
+            -- Whole, as a thunk of either would hold the states.
+            next = latest {PlayedDecision.answers = given, PlayedDecision.entered = steps}
+         in seq (Foldable.length given + Foldable.length steps) (seq next (earlier |> next))
+  _ -> Seq.empty
+
+stepBegun :: GameEvent.GameEvent -> Maybe StepBegan.StepBegan
+stepBegun event = case event of
+  GameEvent.StepBegan at -> Just at
+  _ -> Nothing
+
+-- | A decision's window with its trail noting what it was (`playedAfter`). A
+-- shortcut's own decision is none: it left the trail as the repeats do.
 record :: GameState.GameState -> GameState.GameState -> LoopTrail.LoopTrail -> Heard -> PriorityWindow.PriorityWindow -> PriorityWindow.PriorityWindow
 record before after was heard window = case (window, TurnRegisters.priority (GameState.turn before)) of
   (PriorityWindow.Open left, Just holder)
     | not (Foldable.any proposes (action heard)) ->
-        let played = Maybe.fromMaybe Seq.empty $ do
-              chosen <- action heard
-              Monad.guard (repeatable heard && not (reversed holder))
-              Monad.guard (predictable before after)
-              let decision = decidedAt before holder chosen (answers heard)
-              pure (seq decision (LoopTrail.played was |> decision))
-            -- CR 734.1: a reversed action never happened. A mana ability of it
-            -- can stand, so it is no pass to repeat either.
-            reversed pid = Map.member pid (Bookkeeping.undone (GameState.bookkeeping after))
+        let played = playedAfter before after was heard
             -- CR 733.2c: shortening a shortcut asks for one other choice, made
             -- once an action stands, a mana ability kept from a reversed one
             -- included (CR 605.3a).
@@ -177,7 +199,8 @@ decidedAt before holder chosen given =
       PlayedDecision.top = topOf before,
       PlayedDecision.answers = given,
       PlayedDecision.nextObject = nextObject before,
-      PlayedDecision.logged = Seq.length (logOf before)
+      PlayedDecision.logged = loggedBy before,
+      PlayedDecision.entered = []
     }
 
 -- | The step a game is in, and whose turn.
@@ -187,11 +210,7 @@ stepOf gs = StepBegan.MkStepBegan (TurnRegisters.phase (GameState.turn gs)) (Tur
 -- | Whether nothing between two states of a game was `unpredictable`, in the
 -- logs of any turns ended between them too.
 predictable :: GameState.GameState -> GameState.GameState -> Bool
-predictable before after =
-  let turnsOf = History.pastTurns . GameState.history
-      ended = Seq.drop (Seq.length (turnsOf before)) (turnsOf after)
-      heard = foldMap PastTurn.events ended <> logOf after
-   in not (Foldable.any (unpredictable . LoggedEvent.event) (Seq.drop (Seq.length (logOf before)) heard))
+predictable before after = not (Foldable.any (unpredictable . LoggedEvent.event) (Seq.drop (loggedBy before) (Game.gameLog after)))
 
 -- | The answers of a decision besides what its player did with priority.
 choicesOf :: PlayedDecision.PlayedDecision -> [ShortcutAnswer.ShortcutAnswer]
@@ -210,8 +229,9 @@ reversedWhole before after pid =
   let activations = Seq.length . TurnRegisters.activationsThisTurn . GameState.turn
    in Map.member pid (Bookkeeping.undone (GameState.bookkeeping after)) && activations after == activations before
 
-logOf :: GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
-logOf = TurnRegisters.events . GameState.turn
+-- | How many events a game had logged, its finished turns' included.
+loggedBy :: GameState.GameState -> Int
+loggedBy = Seq.length . Game.gameLog
 
 topOf :: GameState.GameState -> Maybe StackTop.StackTop
 topOf gs = do
@@ -400,18 +420,19 @@ starts = 10
 
 -- | The passes `pid` could repeat from `now`, on whose menu are `actions`,
 -- newest start first (CR 733.2a). A pass runs from an earlier action of theirs
--- up to now, whatever the others chose in it.
+-- up to now, whatever the others chose in it, and through whatever steps, from
+-- one of the same name and the same player's turn
+-- (docs/decisions/which-loops-a-shortcut-can-repeat.md).
 --
 -- A sequence nobody has played yet is not implemented (#16287).
 --
--- A loop that leaves its step is not implemented (#16305).
---
--- In a Grand Melee turn running beside another (CR 807.4b), a shortcut is not
--- implemented (#16267): the other stacks' decisions fall between its steps.
+-- In a Grand Melee (CR 807.4b), a shortcut is not implemented while a turn
+-- runs beside another, nor one that leaves its step (#16267): the other
+-- stacks' decisions fall between its steps.
 passes :: Deciding -> PlayerId.PlayerId -> [Action.Action] -> Moment -> [Pass]
 passes deciding pid actions now =
   let played = LoopTrail.played (trail now)
-      begins decision = PlayedDecision.holder decision == pid && PlayedDecision.action decision /= Action.Pass
+      begins decision = PlayedDecision.holder decision == pid && PlayedDecision.action decision /= Action.Pass && PlayedDecision.during decision == stepOf (game now)
       offered = Map.null (GameState.parkedTurns (game now)) && mostRepeats (game now) > 0 && fmap fst (LoopTrail.stopping (trail now)) /= Just pid
    in do
         Monad.guard offered
@@ -454,11 +475,13 @@ passBefore next earlier pass@(first NonEmpty.:| _) = do
 -- repeat or the pass before it, ids being handed out in order; any other, as
 -- what it has become since.
 renamed :: ObjectId.ObjectId -> PlayedDecision.PlayedDecision -> GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId
-renamed from first gs oid =
+renamed from first gs =
   let made = PlayedDecision.nextObject first
-   in if oid >= from
-        then ObjectId.MkObjectId (ObjectId.unwrap (nextObject gs) + ObjectId.unwrap oid - ObjectId.unwrap made)
-        else became (Seq.drop (PlayedDecision.logged first) (logOf gs)) oid
+      since = Seq.drop (PlayedDecision.logged first) (Game.gameLog gs)
+   in \oid ->
+        if oid >= from
+          then ObjectId.MkObjectId (ObjectId.unwrap (nextObject gs) + ObjectId.unwrap oid - ObjectId.unwrap made)
+          else became since oid
 
 -- | The object `oid` became, following each move of it `events` log, as each
 -- makes it a new object (CR 400.7).
@@ -472,15 +495,16 @@ became events oid =
 -- | `pid`'s pass played once more from `now`, with the moment to play the next
 -- from; Nothing where it doesn't go as it did: a decision falls to someone
 -- else, hands out another number of objects, doesn't take the answers
--- (`answering`), closes the window or can't itself be repeated; or it leaves
--- anyone but `pid` with priority, or the game over.
+-- (`answering`), is followed by other steps or can't itself be repeated; or it
+-- leaves anyone but `pid` with priority, or the game over.
 lap :: Deciding -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty PlayedDecision.PlayedDecision -> Moment -> Maybe (Lap, Moment)
 lap deciding pid from pass@(first NonEmpty.:| _) now =
   let rename = renamed from first (game now)
       step at decision = do
         Monad.guard (TurnRegisters.priority (GameState.turn (game at)) == Just (PlayedDecision.holder decision))
         Monad.guard (nextObject (game at) == rename (PlayedDecision.nextObject decision))
-        (_, here, next) <- turned deciding pid rename (fmap ShortcutAnswer.response (PlayedDecision.answers decision)) at
+        (again, here, next) <- turned deciding pid rename (fmap ShortcutAnswer.response (PlayedDecision.answers decision)) at
+        Monad.guard (PlayedDecision.entered again == PlayedDecision.entered decision)
         pure (next, here)
       walk at remaining = case remaining of
         [] -> Just ([], at)
@@ -578,21 +602,16 @@ passing deciding pid now =
       home at = stepOf (game at) == stepOf (game now) && turnOf at > turnOf now
       step at = do
         Monad.guard (not (home at))
-        holder <- TurnRegisters.priority (GameState.turn (game at))
-        (next, other) <- answering deciding id [Response.ChoseAction Action.Pass] at
-        Monad.guard (predictable (game at) (game next) && goesOn next && Maybe.isJust (TurnRegisters.priority (GameState.turn (game next))))
-        let decision = decidedAt (game at) holder Action.Pass [ShortcutAnswer.MkShortcutAnswer holder PromptKind.ChooseAction (Response.ChoseAction Action.Pass) Nothing]
-            here = kept at
-            there = kept next
-            turning = MkTurning {began = here, instead = if holder == pid then Nothing else other, chose = Set.empty}
-        seq decision (seq here (seq there (pure ((decision, turning, there), next))))
+        (decision, turning, next) <- turned deciding pid id [Response.ChoseAction Action.Pass] at
+        Monad.guard (goesOn next && Maybe.isJust (TurnRegisters.priority (GameState.turn (game next))))
+        let there = kept next
+        seq there (pure ((decision, turning, there), next))
       longest = Natural.toIntSaturating (mostRepeats (game now) * Natural.length (Game.stillPlaying (game now)))
       walked = take longest (List.unfoldr step now)
-      -- A window left has a fresh trail, and any other pass is noted on it.
-      left at = Seq.null (LoopTrail.played (trail at))
-      within = takeWhile (\(_, _, at) -> not (left at)) walked
+      left = not . Foldable.null . PlayedDecision.entered
+      within = takeWhile (\(decision, _, _) -> not (left decision)) walked
       emptied = List.findIndex (\(_, _, at) -> Foldable.null (stackOf at)) within
-      later = ListUtils.nubOrdOn snd (Maybe.mapMaybe (\(i, (_, _, at)) -> if left at then Just (i, stepOf (game at)) else Nothing) (zip [0 ..] walked))
+      later = ListUtils.nubOrdOn snd (Maybe.mapMaybe (\(i, (decision, _, at)) -> if left decision then Just (i, stepOf (game at)) else Nothing) (zip [0 ..] walked))
       ending (i, reached, short) = do
         taken <- NonEmpty.nonEmpty (take (i + 1) walked)
         let (_, _, final) = NonEmpty.last taken
@@ -610,9 +629,9 @@ passing deciding pid now =
         (_ : _, Nothing) | Foldable.null later -> [(Foldable.length walked - 1, Nothing, True)]
         _ -> []
       farthest = do
-        (i, _, at) <- fmap (\(_, turning, at) -> (Foldable.length walked - 1, turning, at)) (Maybe.maybeToList (snd <$> List.unsnoc walked))
-        Monad.guard (not (Foldable.null later) && not (left at))
-        pure (i, Just (stepOf (game at)), True)
+        (decision, _, at) <- Maybe.maybeToList (snd <$> List.unsnoc walked)
+        Monad.guard (not (Foldable.null later) && not (left decision))
+        pure (Foldable.length walked - 1, Just (stepOf (game at)), True)
    in Maybe.mapMaybe ending (ends <> fmap (\(i, reached) -> (i, Just reached, False)) later <> farthest)
 
 -- Proposing -------------------------------------------------------------------
@@ -674,9 +693,10 @@ shortcutPass gs pass most short =
 stepsOf :: GameState.GameState -> Pass -> NonEmpty.NonEmpty ShortcutStep.ShortcutStep
 stepsOf gs pass =
   let first = NonEmpty.head (decisions pass)
-      since = Seq.drop (PlayedDecision.logged first) (logOf gs)
+      since = Seq.drop (PlayedDecision.logged first) (Game.gameLog gs)
+      again = renamed (placed pass) first gs
       current oid
-        | placed pass <= oid && oid < PlayedDecision.nextObject first = renamed (placed pass) first gs oid
+        | placed pass <= oid && oid < PlayedDecision.nextObject first = again oid
         | otherwise = let now = became since oid in if Maybe.isJust (Game.lookupObject now gs) then now else oid
       topped top = case top of
         StackTop.Spell oid -> StackTop.Spell (current oid)

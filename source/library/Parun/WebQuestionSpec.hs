@@ -1931,6 +1931,18 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "a permanent gone since, by the name it had" (sacrificed >>= uncurry told) (sacrificed >>= \(_, oid) -> entry [(Text.pack "answer", R.Object [(Text.pack "object", chosen oid), (Text.pack "name", R.Text (Text.pack "Grizzly Bears"))])])
     Spec.assertEqWith s "a permanent by itself" (told standing' shown) (entry [(Text.pack "answer", chosen shown)])
 
+  Spec.it s "CR 733.2a / 733.2b a pass that goes through a combat says each step it comes to, and who attacks, bands and blocks in it" $ do
+    loop <- ShortcutSpec.ventmaw s registry ["Benalish Hero"] ["Fog Bank"]
+    let visited times = ShortcutSpec.visiting [Phase.PostcombatMain] loop Map.empty (ShortcutSpec.planned 1 [times])
+        proposed = visited 0 >>= standingRequest >>= \request -> pure (pageText request Set.empty)
+        reviewed = do
+          (pid, proposal, points) <- visited 1 >>= Maybe.listToMaybe . ShortcutSpec.reviews . ShortcutSpec.planOf
+          pure (requestFor (ShortcutSpec.board loop) (Prompt.ReviewShortcut (Decider.MkDecider pid) pid proposal points))
+        says piece = fmap (Text.isInfixOf (Text.pack piece))
+    Spec.assertEqWith s "the attack" (says "In your beginning of combat: You passPlayer 2 passes, then you declare attackers: Savage Ventmaw, Benalish Hero, then you declare bands: Savage Ventmaw (Benalish Hero)In your declare attackers step: You pass" proposed) (Just True)
+    Spec.assertEqWith s "the block" (says "Player 2 passes, then declares blockers: Fog Bank (Savage Ventmaw)In your declare blockers step: You pass" proposed) (Just True)
+    Spec.assertEqWith s "where Bob may stop it" (reviewed >>= \request -> tapOn request (Set.singleton (0, 0)) "In Player 1's declare attackers step") (Just (Question.Web.MkReplied (R.Number 1)))
+
   Spec.it s "CR 733.2a / 733.2b everyone passing until the stack is empty is proposed beside Pass, and stopped by what is on the stack" $ do
     found <- ShortcutSpec.wardens s registry Limits.standard
     let steps = ShortcutPass.steps <$> foldMap (fst . ShortcutSpec.passed 0 Action.PassAhead) found
