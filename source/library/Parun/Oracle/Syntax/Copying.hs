@@ -121,17 +121,7 @@ excepting quotation voices =
           (Grammar.before ", except " (Becoming.joined apart (excepted quotation v)))
       -- Nothing said of the copy is what "it" is after it.
       within = leaving (\_ before _ -> before)
-   in Grammar.choice [Grammar.exactly "" [], Grammar.admitting (const (not . Foldable.null)) (within (nameless (Reference.wanting (Grammar.choice (fmap some (zip voices [0 ..]))))))]
-
--- | An ability said to be a copy's that calls the source of the copying by name
--- (CR 201.5a) is not implemented (#16242).
-nameless :: Grammar a -> Grammar a
-nameless g =
-  let free = not . Text.isInfixOf (Text.pack Reference.granter)
-   in g
-        { Grammar.parse = \s t -> Monad.mfilter (\(_, _, rest) -> free (Text.dropEnd (Text.length rest) t)) (Grammar.parse g s t),
-          Grammar.render = \s a -> filter (free . fst) (Grammar.render g s a)
-        }
+   in Grammar.choice [Grammar.exactly "" [], Grammar.admitting (const (not . Foldable.null)) (within (Reference.wanting (Grammar.choice (fmap some (zip voices [0 ..])))))]
 
 -- | A grammar that leaves the scope as told, of what it read and the scopes
 -- before and after it.

@@ -1,6 +1,6 @@
 {
-  "description": "CR 707.9a / 603.7a a Clone of Sakashima the Impostor keeps its quoted ability, and the Clone returns to hand at the next end step",
-  "note": "The delayed ability is written inside Sakashima's quoted ability, which the Clone gets through the copiable values (CR 707.9a). The Clone's own card declares no delayed ability, so a lookup that reads only the card of the creature using the ability arms nothing, and the Clone stays on the battlefield. The legend rule keeps the Clone, so the only Sakashima left on the battlefield is the Clone.",
+  "description": "CR 201.5a / 400.7 a Clone of Sakashima the Impostor returns nothing once the Sakashima that granted its ability has died",
+  "note": "The legend rule keeps the Clone, so the Sakashima its copied ability names is in the graveyard, a different object, and the ability finds neither it nor the Clone.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -47,7 +47,8 @@
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Sakashima the Impostor", "count": 1 } } },
     { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": [] } },
-    { "turn": 2, "step": "Upkeep", "player": "bob", "check": { "Count": { "player": "alice", "zone": "Hand", "card": "Clone", "count": 1 } } },
-    { "turn": 2, "step": "Upkeep", "player": "bob", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Sakashima the Impostor", "count": 0 } } }
+    { "turn": 2, "step": "Upkeep", "player": "bob", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Sakashima the Impostor", "count": 1 } } },
+    { "turn": 2, "step": "Upkeep", "player": "bob", "check": { "Count": { "player": "alice", "zone": "Hand", "card": "Clone", "count": 0 } } },
+    { "turn": 2, "step": "Upkeep", "player": "bob", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Sakashima the Impostor", "count": 1 } } }
   ]
 }

@@ -2196,11 +2196,12 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Create a token that's a copy of them.",
         -- The exile is done whether or not the copy is cast.
         "Exile target instant card from your graveyard and copy it. You may cast the copy. If you do, you lose 2 life.",
-        -- CR 201.5a.
-        "~ becomes a copy of target creature, except it has \"{T}: Destroy ^.\"",
         "When you next cast an instant or sorcery spell, copy that spell."
       ]
       (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
+    -- CR 201.5a: the name in a quoted ability is the object granting it.
+    let naming = "~ becomes a copy of target creature, except it has \"{T}: Destroy ^.\""
+    Spec.assertEqWith s naming (fmap (Ability.render (Text.pack Reference.granter) Scope.empty) (Ability.parse Scope.empty (Text.toLower (Text.pack naming)))) [[Text.replace (Text.pack "~") (Text.pack Reference.granter) (Text.pack naming)]]
 
   -- What "it" and "that card" are, around the copying.
   Spec.it s "reads \"it\" as what is copied before and what is a copy after" $ do

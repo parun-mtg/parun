@@ -1,0 +1,65 @@
+{
+  "description": "CR 201.5a two former Sakashimas are not interchangeable while a token's copied ability names one of them",
+  "note": "Infinite Reflection makes both Sakashimas Llanowar Elves, alike but for the token copy of the first, whose ability still returns that one. So paying for Giant Growth must offer both: a payment eliding the choice would offer only the first, and the second is tapped.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Mirror Gallery" },
+          { "card": "Llanowar Elves", "label": "elves", "ready": true },
+          { "card": "Island", "label": "i1", "ready": true },
+          { "card": "Island", "label": "i2", "ready": true },
+          { "card": "Island", "label": "i3", "ready": true },
+          { "card": "Island", "label": "i4", "ready": true },
+          { "card": "Island", "label": "i5", "ready": true },
+          { "card": "Island", "label": "i6", "ready": true },
+          { "card": "Island", "label": "i7", "ready": true },
+          { "card": "Island", "label": "i8", "ready": true },
+          { "card": "Island", "label": "i9", "ready": true },
+          { "card": "Island", "label": "i10", "ready": true },
+          { "card": "Island", "label": "i11", "ready": true },
+          { "card": "Island", "label": "i12", "ready": true },
+          { "card": "Island", "label": "i13", "ready": true },
+          { "card": "Island", "label": "i14", "ready": true },
+          { "card": "Island", "label": "i15", "ready": true },
+          { "card": "Island", "label": "i16", "ready": true },
+          { "card": "Island", "label": "i17", "ready": true }
+        ],
+        "hand": [
+          { "card": "Sakashima the Impostor", "label": "first" },
+          { "card": "Sakashima the Impostor", "label": "second" },
+          { "card": "Cackling Counterpart", "label": "counterpart" },
+          { "card": "Infinite Reflection", "label": "reflection" },
+          { "card": "Giant Growth", "label": "growth" }
+        ],
+        "library": [{ "card": "Island" }, { "card": "Island" }]
+      },
+      {
+        "name": "bob",
+        "library": [{ "card": "Island" }, { "card": "Island" }]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$first", "mana": ["$i1", "$i2", "$i3", "$i4", null] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "ChooseCopyTarget": "$elves" } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$second", "mana": ["$i5", "$i6", "$i7", "$i8", null] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "ChooseCopyTarget": "$elves" } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$counterpart", "targets": ["Sakashima the Impostor"], "mana": ["$i9", "$i10", "$i11", null] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$reflection", "targets": ["$elves"], "mana": ["$i12", "$i13", "$i14", "$i15", "$i16", "$i17", null] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Llanowar Elves", "count": 3 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Sakashima the Impostor", "count": 1 } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": [] } },
+    { "turn": 3, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$growth", "targets": ["$elves"], "mana": ["Sakashima the Impostor#2", null] } } },
+    { "turn": 3, "step": "PrecombatMain", "player": "alice", "check": { "Tapped": { "object": "Sakashima the Impostor#2", "tapped": true } } },
+    { "turn": 3, "step": "PrecombatMain", "player": "alice", "check": { "Tapped": { "object": "Sakashima the Impostor", "tapped": false } } }
+  ]
+}

@@ -66,6 +66,7 @@ import qualified Parun.Engine.Prepare as Prepare
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
+import qualified Parun.Engine.Referent as Referent
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Turn as Turn
@@ -4523,10 +4524,40 @@ applyEntryOption source oid option gs =
 -- Parun.FlipSpec's flipped Sakashima. The retained value the CR 707.9c arm writes
 -- is the subject's UNFLIPPED reading in both, since no flip card prints a
 -- decline-to-copy clause.
-applyCopyExceptions :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
-applyCopyExceptions this own exceptions snapshot =
-  let excepted copied = Projection.withCopyExceptions this own (Projection.applicableCopyExceptions copied exceptions) copied
+--
+-- `granter` is the source of the copy effect's ability, which a quoted ability
+-- may call by name (boundToGranter).
+applyCopyExceptions :: ObjectId.ObjectId -> Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+applyCopyExceptions granter this own exceptions snapshot =
+  let bound exception = case exception of
+        CopyException.GainAbility ability -> CopyException.GainAbility (boundToGranter granter ability)
+        _ -> exception
+      excepted copied = Projection.withCopyExceptions this own (Projection.applicableCopyExceptions copied (fmap bound exceptions)) copied
    in (excepted snapshot) {PC.flipped = fmap excepted (PC.flipped snapshot)}
+
+-- CR 201.5a / 707.9a: an ability a copy effect of `granter` quotes, with its
+-- granter written in as Projection's GainAbility arm writes it: baked, and the
+-- ability named for it (Binding.acquiredFrom), so a copy of the copy names the
+-- same object. Only one that refers to its granter is named, since the name
+-- also parts it from its holder's own linked abilities (CR 607.5). The scenario
+-- cr-201-5a-a-clone-of-sakashima-returns-the-sakashima-that-granted-its-ability
+-- proves it. The triggered arm and the baked filters are a regression fence: no
+-- other printing's copy exception names its granter.
+--
+-- Unprinted: a static, rule, replacement or player ability naming its granter,
+-- which Projection's arm binds in no grant either.
+boundToGranter :: ObjectId.ObjectId -> GrantedAbility.GrantedAbility Card.Type.Card -> GrantedAbility.GrantedAbility Card.Type.Card
+boundToGranter granter ability =
+  let named = Just . Binding.acquiredFrom granter
+      refers = Maybe.isJust . Referent.granterReferredTo Map.empty
+   in case ability of
+        GrantedAbility.Activated a ->
+          let bound = (Projection.bakeGranterActivated granter a) {ActivatedAbility.name = named (ActivatedAbility.name a)}
+           in if refers (Left bound) then GrantedAbility.Activated bound else ability
+        GrantedAbility.Triggered t ->
+          let bound = t {TriggeredAbility.name = named (TriggeredAbility.name t), TriggeredAbility.modal = Projection.bakeGranter granter (TriggeredAbility.modal t)}
+           in if refers (Right bound) then GrantedAbility.Triggered bound else ability
+        _ -> ability
 
 -- CR 707.5 / 708.11: does the row make the object entering or turned face up a
 -- copy? One making its host a copy instead (Metamorphic Alteration) does not.

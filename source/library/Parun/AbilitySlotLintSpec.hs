@@ -1722,8 +1722,15 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         abilityOffends card ability =
           CardSpec.modalSlotsOffend
             (CardSpec.armedReads card)
-            (Set.unions [cardBound card, Event.eventBindingSlots (TriggeredAbility.condition ability), Event.eventBindingSlotsSometimes (TriggeredAbility.condition ability)])
+            (Set.unions [cardBound card, granterSlot card ability, Event.eventBindingSlots (TriggeredAbility.condition ability), Event.eventBindingSlotsSometimes (TriggeredAbility.condition ability)])
             (TriggeredAbility.modal ability)
+        -- CR 201.5a / 603.7c: one a granted ability arms captures the granter
+        -- that ability is bound to (Binding.setGranter).
+        granterSlot card ability =
+          if Foldable.elem ability (Foldable.concatMap grantedArms (CardSpec.grantedAbilities card))
+            then Set.singleton Binding.grantingPermanent
+            else Set.empty
+        grantedArms granted = Maybe.mapMaybe carriedDelayed (Foldable.concatMap CardSpec.effectWithNested (foldMap Modal.allEffects (grantedModal granted)))
         -- The CONDITION's own slot, which modalSlotsOffend never sees: it walks
         -- the ability's modes, and CR 603.7's slot-named condition sits beside
         -- them. A SUBSET rather than the equality above, and against cardBound
@@ -2587,9 +2594,16 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         narrowed modal = modal {Modal.modes = fmap (\m -> m {Mode.targetSlots = fmap (\t -> t {TargetSlot.filter = Just other}) (Mode.targetSlots m)}) (Modal.modes modal)}
         servo = (CardSpec.vanillaFace "Servo" CardSpec.instantLine) {Face.activatedAbilities = [CardSpec.oneEffectActivated Nothing (Effect.Tap (Tap.plain (ObjectRef.InSlot Binding.grantingPermanent)))]}
         quoting _ = Mint.oneMode (Seq.singleton (CardSpec.createToken servo))
+        -- "When this creature dies, tap Blazing Torch", armed on resolution.
+        arming slots _ =
+          let tapping = (CardSpec.lintMode [Effect.Tap (Tap.plain (ObjectRef.InSlot Binding.grantingPermanent))] []) {Mode.targetSlots = slots}
+              later = modalTrigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) [tapping]
+           in Mint.oneMode (Seq.singleton (Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger (AbilityName.MkAbilityName (Text.pack "later")) Onset.Immediately Nothing (Just (GrantedAbility.Triggered later)) Nothing)))
     Spec.assertBool s (not (granterUnreachedOffends face)) "the real Blazing Torch, naming its granter in its cost and effect, is accepted"
     Spec.assertBool s (granterUnreachedOffends (onGrant narrowed)) "its granter in the target's filter is rejected"
     Spec.assertBool s (granterUnreachedOffends (onGrant quoting)) "its granter in a token's quoted ability is rejected"
+    Spec.assertBool s (not (granterUnreachedOffends (onGrant (arming Map.empty)))) "its granter in a delayed ability it arms is accepted"
+    Spec.assertBool s (granterUnreachedOffends (onGrant (arming (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Permanents (Just other)))))) "but not in that ability's target filter"
   -- Unprinted: see creatorUnreachedOffends.
   Spec.it s "no token names its creator outside a characteristic-defining ability" $ do
     Spec.assertEqWith s "no creator named where the bake cannot reach" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (creatorUnreachedOffends . CardSpec.surveyedFace) . snd) pool)) []
@@ -3293,29 +3307,37 @@ resolvingLends face =
 -- in a target slot's filter, which CR 601.2c judges at announcement before
 -- Binding.setGranter binds the slot, or inside an ability or object it quotes,
 -- where Projection.bakeGranter does not descend. No printing has either shape,
--- so this keeps both out of card data.
+-- so this keeps both out of card data. A delayed ability it arms is no quoted
+-- one: it captures the slot (CR 603.7c), and only its own target slots and
+-- quotations are held to this.
 granterUnreachedOffends :: Face.Face Card.Type.Card -> Bool
 granterUnreachedOffends face =
   let granted = CardSpec.grantedAbilities face
       modalOffends modal =
-        Foldable.any (Foldable.any (Map.member Binding.grantingPermanent . Resolve.targetSlotSlots) . Mode.targetSlots) (Modal.modes modal)
-          || Foldable.any (Foldable.any (Foldable.any names . quoted) . CardSpec.effectWithNested) (Modal.allEffects modal)
-      quoted effect =
-        fmap ability (Foldable.concatMap CardSpec.modificationAbilities (CardSpec.effectGrants effect))
-          <> Children.listEffectChildren Children.effectLeaves {Children.onCard = card, Children.onConjured = card, Children.onMelded = card, Children.onAbility = \a -> Const.Const [ability a]} effect
+        let effects = Foldable.concatMap CardSpec.effectWithNested (Modal.allEffects modal)
+         in Foldable.any targets (modal : fmap TriggeredAbility.modal (Maybe.mapMaybe carriedDelayed effects))
+              || Foldable.any (Foldable.any names . quoted) effects
+      targets = Foldable.any (Foldable.any (Map.member Binding.grantingPermanent . Resolve.targetSlotSlots) . Mode.targetSlots) . Modal.modes
+      quoted effect
+        | Maybe.isJust (carriedDelayed effect) = []
+        | otherwise = fmap ability (Foldable.concatMap CardSpec.modificationAbilities (CardSpec.effectGrants effect)) <> Children.listEffectChildren Children.effectLeaves {Children.onCard = card, Children.onConjured = card, Children.onMelded = card, Children.onAbility = \a -> Const.Const [ability a]} effect
       ability = Codec.encode (GrantedAbility.Codec.codec Card.Codec.codec)
       card c = Const.Const [Codec.encode Card.Codec.codec c]
       names = (> 0) . FilterPositionLintSpec.jsonAtoms (SlotName.unwrap Binding.grantingPermanent)
-   in Foldable.any
-        modalOffends
-        ( ( do
-              GrantedAbility.Activated a <- granted
-              pure (ActivatedAbility.modal a)
-          )
-            <> do
-              GrantedAbility.Triggered t <- granted
-              pure (TriggeredAbility.modal t)
-        )
+   in Foldable.any (Foldable.any modalOffends . grantedModal) granted
+
+-- The modal of a granted ability that is activated or triggered.
+grantedModal :: GrantedAbility.GrantedAbility Card.Type.Card -> Maybe (Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
+grantedModal granted = case granted of
+  GrantedAbility.Activated a -> Just (ActivatedAbility.modal a)
+  GrantedAbility.Triggered t -> Just (TriggeredAbility.modal t)
+  _ -> Nothing
+
+-- The delayed ability an arming effect carries (Game.carriedDelayedAbility).
+carriedDelayed :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
+carriedDelayed effect = case effect of
+  Effect.ArmDelayedTrigger arm -> Game.carriedDelayedAbility arm
+  _ -> Nothing
 
 -- Unprinted: a minted face naming the object whose ability created it
 -- (Binding.grantingPermanent, CR 201.5a) anywhere but a token's

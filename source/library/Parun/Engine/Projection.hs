@@ -553,8 +553,7 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
           -- is named for it, so Binding.setGranter can bind the slot as it is
           -- activated or put on the stack (CR 608.2h).
           GrantedAbility.Activated a ->
-            let named = namedForGranter src oid a
-             in pc {PC.activatedAbilities = PC.activatedAbilities pc <> [named {ActivatedAbility.cost = Filter.bakeCost Binding.grantingPermanent src (ActivatedAbility.cost a), ActivatedAbility.costChoices = fmap (CostChoice.MkCostChoice . fmap (Filter.bakeCost Binding.grantingPermanent src) . CostChoice.unwrap) (ActivatedAbility.costChoices a), ActivatedAbility.modal = bakeGranter src (ActivatedAbility.modal a)}]}
+            pc {PC.activatedAbilities = PC.activatedAbilities pc <> [bakeGranterActivated src (namedForGranter src oid a)]}
           GrantedAbility.Triggered t ->
             let forGranter = t {TriggeredAbility.name = Just (Binding.acquiredFrom src (TriggeredAbility.name t))}
                 named = case TriggeredAbility.limit t of
@@ -1160,8 +1159,9 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
 --
 -- Unprinted: the name in a target slot's filter, judged before
 -- Binding.setGranter binds the slot, or in a quoted ability, where this does
--- not descend. Parun.AbilitySlotLintSpec's "no granted ability names its
--- granter in a target filter or a quoted ability" keeps both out of card data.
+-- not descend; a delayed ability it arms captures the slot (CR 603.7c).
+-- Parun.AbilitySlotLintSpec's "no granted ability names its granter in a target
+-- filter or a quoted ability" keeps both out of card data.
 bakeGranter :: ObjectId.ObjectId -> Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 bakeGranter granter =
   let effect = Identity.runIdentity . Children.effectChildren Children.effectLeaves {Children.onEffect = Identity.Identity . effect, Children.onObjectRef = Identity.Identity . ref, Children.onFilter = Identity.Identity . bake, Children.onQuantity = Identity.Identity . quantity}
@@ -1170,6 +1170,16 @@ bakeGranter granter =
       quantity = bakeGranterQuantity granter
       bake = bakeGranterFilter granter
    in Identity.runIdentity . Children.modalChildren Children.modalLeaves {Children.modalEffect = Identity.Identity . effect, Children.modalCondition = Identity.Identity . condition}
+
+-- CR 201.5a: bakeGranter's bake into an activated ability's costs and effects.
+bakeGranterActivated :: ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
+bakeGranterActivated granter a =
+  let bake = Filter.bakeCost Binding.grantingPermanent granter
+   in a
+        { ActivatedAbility.cost = bake (ActivatedAbility.cost a),
+          ActivatedAbility.costChoices = fmap (CostChoice.MkCostChoice . fmap bake . CostChoice.unwrap) (ActivatedAbility.costChoices a),
+          ActivatedAbility.modal = bakeGranter granter (ActivatedAbility.modal a)
+        }
 
 -- CR 201.5a: bakeGranter's bake into a token's characteristic-defining
 -- abilities, `creator` being the source of the ability that created it -- the
