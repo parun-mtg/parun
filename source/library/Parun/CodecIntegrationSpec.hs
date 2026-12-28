@@ -68,6 +68,7 @@ import qualified Parun.Types.History as History
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCost as KeywordCost
+import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Moved as Moved
@@ -658,7 +659,7 @@ gameStateRoundTripSpec s registry corpus = do
     mountain <- S.printingOf s registry "Mountain"
     piker <- S.printingOf s registry "Goblin Piker"
     let (_, gs) = S.addPermanent piker S.alice (S.oneMountainState mountain Phase.PrecombatMain)
-    Spec.assertBool s (Map.size (Bookkeeping.printings (GameState.bookkeeping gs)) >= 2) "the fixture should hold two printings"
+    Spec.assertBool s (Map.size (KnownPrintings.byId (Bookkeeping.printings (GameState.bookkeeping gs))) >= 2) "the fixture should hold two printings"
     roundTrips "two interned printings" gs
 
   -- Forces Scratch.enteringCounters non-empty by hand rather than through

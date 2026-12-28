@@ -105,6 +105,7 @@ import qualified Parun.Types.History as History
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Instructed as Instructed
 import qualified Parun.Types.InstructedAct as InstructedAct
+import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeftTheGame as LeftTheGame
@@ -561,14 +562,14 @@ intern printing gs = case Map.lookup printing (Bookkeeping.printingIds (GameStat
           gs1
             { GameState.bookkeeping =
                 (GameState.bookkeeping gs1)
-                  { Bookkeeping.printings = Map.insert pid printing (Bookkeeping.printings (GameState.bookkeeping gs1)),
+                  { Bookkeeping.printings = KnownPrintings.fromMap (Map.insert pid printing (KnownPrintings.byId (Bookkeeping.printings (GameState.bookkeeping gs1)))),
                     Bookkeeping.printingIds = Map.insert printing pid (Bookkeeping.printingIds (GameState.bookkeeping gs1))
                   }
             }
         )
 
 printingOf :: PrintingId.PrintingId -> GameState.GameState -> Maybe Printing.Printing
-printingOf pid gs = Map.lookup pid (Bookkeeping.printings (GameState.bookkeeping gs))
+printingOf pid gs = Map.lookup pid (KnownPrintings.byId (Bookkeeping.printings (GameState.bookkeeping gs)))
 
 -- The PRINTING behind an object, which is `cardOf` one unwrap earlier.
 --
@@ -633,7 +634,7 @@ blankBookkeeping =
       Bookkeeping.nextTimestamp = Timestamp.MkTimestamp 0,
       Bookkeeping.nextEventGroup = EventGroup.first,
       Bookkeeping.eventGroupDepth = 0,
-      Bookkeeping.printings = Map.empty,
+      Bookkeeping.printings = KnownPrintings.empty,
       Bookkeeping.printingIds = Map.empty,
       Bookkeeping.lookedUp = Set.empty,
       Bookkeeping.referenceNames = Map.empty,

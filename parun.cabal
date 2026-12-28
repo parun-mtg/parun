@@ -3795,6 +3795,7 @@ library
     Parun.Types.KickerDecision
     Parun.Types.KindsPut
     Parun.Types.KindStep
+    Parun.Types.KnownPrintings
     Parun.Types.Label
     Parun.Types.LandAllowance
     Parun.Types.LandedThrow

@@ -67,6 +67,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.LoopTally as LoopTally.Type
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.MatchScope as MatchScope
@@ -1259,7 +1260,7 @@ printingSpec s registry = Spec.describe s "PrintingTable" $ do
     let (a, gs1) = Game.intern mountain (Setup.emptyGame S.bothPlayers)
         (b, gs2) = Game.intern mountain gs1
     Spec.assertEqWith s "same id" a b
-    Spec.assertEqWith s "and no second entry" (Map.size (Bookkeeping.printings (GameState.bookkeeping gs2))) 1
+    Spec.assertEqWith s "and no second entry" (Map.size (KnownPrintings.byId (Bookkeeping.printings (GameState.bookkeeping gs2)))) 1
 
   Spec.it s "intern mints a distinct id for a distinct printing" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -1267,7 +1268,7 @@ printingSpec s registry = Spec.describe s "PrintingTable" $ do
     let (a, gs1) = Game.intern mountain (Setup.emptyGame S.bothPlayers)
         (b, gs2) = Game.intern piker gs1
     Spec.assertBool s (a /= b) "ids differ"
-    Spec.assertEqWith s "two entries" (Map.size (Bookkeeping.printings (GameState.bookkeeping gs2))) 2
+    Spec.assertEqWith s "two entries" (Map.size (KnownPrintings.byId (Bookkeeping.printings (GameState.bookkeeping gs2)))) 2
 
   Spec.it s "an unminted id names nothing" $
     Spec.assertEqWith

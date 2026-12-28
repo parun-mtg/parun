@@ -53,6 +53,7 @@ import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana
@@ -118,7 +119,7 @@ boardOf t gs view =
       game = gs,
       shown = view,
       cards = Map.fromList $ do
-        printing <- Map.elems (Bookkeeping.printings (GameState.bookkeeping gs))
+        printing <- Map.elems (KnownPrintings.byId (Bookkeeping.printings (GameState.bookkeeping gs)))
         face <- NonEmpty.toList (Card.faces (Printing.card printing))
         pure (Face.name face, Printing.card printing)
     }

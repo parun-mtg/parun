@@ -1,0 +1,60 @@
+{-# LANGUAGE Safe #-}
+
+module Parun.Types.KnownPrintings where
+
+import qualified Data.Foldable as Foldable
+import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
+import qualified Parun.Types.Card as Card
+import qualified Parun.Types.Face as Face
+import qualified Parun.Types.PrintedReplacement as PrintedReplacement
+import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingId as PrintingId
+import qualified Parun.Types.StaticAbility as StaticAbility
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
+import qualified Parun.Types.Zone as Zone
+
+-- | The printings a game knows, with what every gather of a board's effects
+-- asks of all of them. Built by `fromMap` alone, which derives the lazy fields
+-- from `byId`, so they never go stale; comparing or showing one reads `byId`.
+data KnownPrintings = UnsafeKnownPrintings
+  { -- | By the id the objects carry; two ids naming one card is benign
+    -- (CR 109.3).
+    byId :: !(Map.Map PrintingId.PrintingId Printing.Printing),
+    -- | Those with a static ability on any face.
+    withStatics :: Set.Set PrintingId.PrintingId,
+    -- | CR 113.6b: those with a static ability stating each zone, on any face.
+    staticsStating :: Map.Map Zone.Zone (Set.Set PrintingId.PrintingId),
+    -- | `staticsStating` for replacement effects.
+    replacementsStating :: Map.Map Zone.Zone (Set.Set PrintingId.PrintingId),
+    -- | `staticsStating` for triggered abilities.
+    triggersStating :: Map.Map Zone.Zone (Set.Set PrintingId.PrintingId)
+  }
+
+instance Eq KnownPrintings where
+  x == y = byId x == byId y
+
+instance Ord KnownPrintings where
+  compare x y = compare (byId x) (byId y)
+
+instance Show KnownPrintings where
+  showsPrec n = showsPrec n . byId
+
+empty :: KnownPrintings
+empty = fromMap Map.empty
+
+fromMap :: Map.Map PrintingId.PrintingId Printing.Printing -> KnownPrintings
+fromMap printings =
+  let facesOf = Card.faces . Printing.card
+      stating zonesOf =
+        Map.fromListWith Set.union $ do
+          (pid, printing) <- Map.toList printings
+          zone <- Set.toList (foldMap zonesOf (facesOf printing))
+          pure (zone, Set.singleton pid)
+   in UnsafeKnownPrintings
+        { byId = printings,
+          withStatics = Map.keysSet (Map.filter (not . Foldable.all (Foldable.null . Face.staticAbilities) . facesOf) printings),
+          staticsStating = stating (foldMap StaticAbility.functionsFrom . Face.staticAbilities),
+          replacementsStating = stating (foldMap PrintedReplacement.functionsFrom . Face.replacementEffects),
+          triggersStating = stating (foldMap TriggeredAbility.functionsFrom . Face.triggeredAbilities)
+        }

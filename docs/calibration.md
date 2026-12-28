@@ -149,6 +149,18 @@ game took 60 to 70 seconds against 6), whatever `wasm-opt` level or nursery
 size it is given. In Chromium a bot's turn took about 8 to 16 seconds before
 the finals were dropped, over a few games too unalike to compare builds by.
 
+Cheaper priority menus and projections (#16347), 2026-12-28, the same games
+move for move at `--cutoff 40 --finals 0`: two games of each pairing, seed
+`16347` and 59 zeros, `+RTS -N1` on an idle host, the median of three runs:
+
+| Pairing | CPU seconds a turn before | After |
+| --- | --- | --- |
+| Pauper, Mono Red against Rakdos Madness | 2.69 | 1.73 |
+| Magic 2010, Death's Minions against Nature's Fury | 1.15 | 0.92 |
+
+One run strays up to 20% from the median. No function is over 5% of the
+profile now.
+
 ## Mono Red again, 2026-12-22
 
 `parun match`'s default budget with those rules, an optimized build, three or
@@ -227,6 +239,48 @@ side on one machine, the CPU time including loading the cards:
 | Nature's Fury against Presence of Mind (M10) | 6 | 2.6 | 1.8 |
 
 `parun play` and the web client keep playing without finals.
+
+### The search tree at the play budget, 2026-12-28
+
+`--method 1=tree` against `flat` at `--cutoff 40 --finals 0`, over core-set
+precons, on four cores in one sitting of about an hour and a half, built from
+`87c51ded2`:
+
+```
+parun ab --jobs 4 --decks precon --batch 2 --max-batches 32 --limit 1200 \
+  --cutoff 40 --finals 0 --method 1=tree tree-against-flat
+```
+
+| Verdict | Deals | Won both ways | Lost both ways | Split | Left out | Game win rate | Sign test p |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| not better | 64 | 4 | 9 | 51 | 0 | 46.1% | 0.267 |
+
+The test stopped after 16 batches at a log likelihood ratio of -3.25, past
+"not better" at -2.94. 13 deals that count can't say the tree is worse. `flat`
+stays the default, and `--method tree` stays available.
+
+### Looking past an attack, 2026-12-28
+
+At the play budget a playout ends before the opponent's next turn, so the bot
+at 3 life attacks with its only creature into a tapped Hill Giant that then
+kills it (#16348). The change answers 60 more prompts, through one more turn,
+when declaring attackers, and stays home on that board. It was a `--swings`
+flag in `ea4ef5060`, on the branch of the PR adding this section. Against none,
+over core-set precons, on four cores in three sittings:
+
+```
+parun ab --jobs 4 --decks precon --batch 1 --max-batches 64 --limit 1200 \
+  --cutoff 40 --finals 0 --swings 1=60 --swings 2=0 swings-60-against-0
+```
+
+| Verdict | Deals | Won both ways | Lost both ways | Split | Left out | Game win rate | Sign test p |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| not better | 128 | 6 | 10 | 109 | 3 | 48.4% | 0.454 |
+
+The log likelihood ratio was -3.09, past "not better" at -2.94, after the last
+batch. 16 deals that count can't say the change is worse. The three deals left
+out each hold a game that outlasted 20 minutes, all with the change in seat 1
+and all with Magic 2015's Fate and Fury deck. The flag was not kept.
 
 ## Fitting the evaluation weights
 

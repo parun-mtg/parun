@@ -647,8 +647,8 @@ futureSightSpec s registry =
           (_, _, _, _, _, without) <- board False
           let (withTop, withElves) = S.addLibraryCard elves S.alice with
               (withoutTop, withoutElves) = S.addLibraryCard elves S.alice without
-          Spec.assertEqWith s "without it the top card is ruled out unprojected" (Cast.unpermittedRowGated (PlayerEffect.printedRows withoutElves) S.alice withoutElves withoutTop) True
-          Spec.assertEqWith s "with it the top card is left to castable" (Cast.unpermittedRowGated (PlayerEffect.printedRows withElves) S.alice withElves withTop) False
+          Spec.assertEqWith s "without it the top card is ruled out unprojected" (Cast.unpermittedRowGated (PlayerEffect.printedRows withoutElves) (Projection.gatherUngated withoutElves) S.alice withoutElves withoutTop) True
+          Spec.assertEqWith s "with it the top card is left to castable" (Cast.unpermittedRowGated (PlayerEffect.printedRows withElves) (Projection.gatherUngated withElves) S.alice withElves withTop) False
 
 -- Cast whichever of these objects the engine offers, and pass otherwise. Pinned
 -- to a LIST of ids rather than to "whichever cast is offered", so a board that
