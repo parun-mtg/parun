@@ -799,7 +799,8 @@ damaging =
 -- | "~ is dealt damage", "you're dealt damage" (CR 120).
 suffering :: Grammar TriggerCondition.TriggerCondition
 suffering =
-  let dealt kind recipient = TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage recipient kind Nothing) Batching.OneOrMore False False 0 TriggerFrequency.EveryTime)
+  let dealt = inflicted False
+      inflicted excess kind recipient = TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage recipient kind Nothing) Batching.OneOrMore False excess 0 TriggerFrequency.EveryTime)
       matched c = case c of
         TriggerCondition.IsDealtDamage t | ActingPermanent.Matching f <- DealtDamage.recipient (PermanentIsDealtDamage.dealt t) -> Just f
         _ -> Nothing
@@ -810,7 +811,9 @@ suffering =
           permanent Target.becameSlot ("is dealt " <> what) (dealt kind . ActingPermanent.Matching) matched,
           Grammar.exactly ("you're dealt " <> what) (player kind)
         ]
-   in amounting (Grammar.choice (Foldable.concatMap each [("damage", Nothing), ("combat damage", Just DamageKind.Combat)]))
+      -- CR 120.10.
+      exceeding (what, kind) = Reference.noting (\_ s -> s {Scope.excess = Just Target.thatMuchSlot}) $ permanent Target.becameSlot ("is dealt " <> what) (inflicted True kind . ActingPermanent.Matching) matched
+   in amounting (Grammar.choice (Foldable.concatMap each [("damage", Nothing), ("combat damage", Just DamageKind.Combat)] <> fmap exceeding [("excess damage", Nothing), ("excess noncombat damage", Just DamageKind.Noncombat)]))
 
 -- | "When you do", after "you may exert ~ as it attacks" (CR 701.43d), which
 -- 'Parun.Oracle.passages' leaves a passage of its own. Its paragraph's name means
@@ -1028,6 +1031,10 @@ step =
                  -- CR 505.1b: the turn's second, whichever phases those are.
                  Grammar.exactly "your second main phase" (begins Phase.PostcombatMain (Just 2) PlayerRelation.You),
                  Grammar.exactly "each of your postcombat main phases" (begins Phase.PostcombatMain Nothing PlayerRelation.You),
+                 Grammar.exactly "your precombat main phase" (begins Phase.PrecombatMain Nothing PlayerRelation.You),
+                 befalling (Grammar.exactly "each postcombat main phase" (begins Phase.PostcombatMain Nothing PlayerRelation.AnyPlayer)),
+                 -- CR 505.1.
+                 Grammar.exactly "each of your main phases" Time.mainPhase,
                  -- CR 303.4b.
                  befalling (Grammar.exactly "enchanted player's upkeep" (beginsFor upkeep Nothing (PlayerRef.PlayerHostOfBound Target.selfSlot))),
                  befalling (Grammar.exactly "enchanted player's draw step" (beginsFor draw Nothing (PlayerRef.PlayerHostOfBound Target.selfSlot))),

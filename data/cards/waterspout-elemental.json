@@ -63,21 +63,8 @@
               "measured": {
                 "type": "TimesPaid",
                 "value": {
-                  "type": "OfKeyword",
-                  "value": {
-                    "type": "Kicker",
-                    "value": {
-                      "mana": [
-                        {
-                          "type": "OfType",
-                          "value": {
-                            "type": "Colored",
-                            "value": "Blue"
-                          }
-                        }
-                      ]
-                    }
-                  }
+                  "type": "Printed",
+                  "value": "Kicker"
                 }
               },
               "threshold": {

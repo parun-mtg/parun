@@ -88,8 +88,13 @@ moments =
         ("at the beginning of the next upkeep", ((Onset.Immediately, Nothing), begins upkeep PlayerRelation.AnyPlayer)),
         ("at the beginning of your next upkeep", ((Onset.Immediately, Nothing), begins upkeep PlayerRelation.You)),
         ("at the beginning of your next end step", ((Onset.Immediately, Nothing), begins end PlayerRelation.You)),
+        ("at the beginning of your next main phase", ((Onset.Immediately, Nothing), mainPhase)),
         ("at the beginning of the next cleanup step", ((Onset.Immediately, Nothing), begins (Phase.Ending EndingStep.Cleanup) PlayerRelation.AnyPlayer))
       ]
+
+-- | A main phase of yours, whichever it is (CR 505.1).
+mainPhase :: TriggerCondition.TriggerCondition
+mainPhase = TriggerCondition.AnyOf (fmap (\phase -> TriggerCondition.StepBegins (StepBegins.MkStepBegins phase Nothing (TurnScope.PlayersTurn Reference.you))) [Phase.PrecombatMain, Phase.PostcombatMain])
 
 endOfCombat :: TriggerCondition.TriggerCondition
 endOfCombat = TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Combat CombatStep.EndOfCombat) Nothing (TurnScope.PlayersTurn Count.anyone))

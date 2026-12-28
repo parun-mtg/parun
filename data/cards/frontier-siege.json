@@ -68,101 +68,39 @@
                 "type": "Triggered",
                 "value": {
                   "condition": {
-                    "type": "StepBegins",
-                    "value": {
-                      "phase": {
-                        "type": "PrecombatMain"
-                      },
-                      "scope": {
-                        "type": "PlayersTurn",
-                        "value": {
-                          "type": "Relative",
-                          "value": "You"
-                        }
-                      }
-                    }
-                  },
-                  "modal": {
-                    "modes": [
+                    "type": "AnyOf",
+                    "value": [
                       {
-                        "clauses": [
-                          {
-                            "effects": [
-                              {
-                                "type": "AddMana",
-                                "value": {
-                                  "production": {
-                                    "type": "OfType",
-                                    "value": {
-                                      "type": "Colored",
-                                      "value": "Green"
-                                    }
-                                  }
-                                }
-                              },
-                              {
-                                "type": "AddMana",
-                                "value": {
-                                  "production": {
-                                    "type": "OfType",
-                                    "value": {
-                                      "type": "Colored",
-                                      "value": "Green"
-                                    }
-                                  }
-                                }
-                              }
-                            ]
+                        "type": "StepBegins",
+                        "value": {
+                          "phase": {
+                            "type": "PrecombatMain"
+                          },
+                          "scope": {
+                            "type": "PlayersTurn",
+                            "value": {
+                              "type": "Relative",
+                              "value": "You"
+                            }
                           }
-                        ]
+                        }
+                      },
+                      {
+                        "type": "StepBegins",
+                        "value": {
+                          "phase": {
+                            "type": "PostcombatMain"
+                          },
+                          "scope": {
+                            "type": "PlayersTurn",
+                            "value": {
+                              "type": "Relative",
+                              "value": "You"
+                            }
+                          }
+                        }
                       }
                     ]
-                  }
-                }
-              }
-            }
-          ]
-        },
-        {
-          "affected": {
-            "type": "Matching",
-            "value": {
-              "type": "IsSource"
-            }
-          },
-          "condition": {
-            "type": "Compares",
-            "value": {
-              "comparison": "Exactly",
-              "measured": {
-                "type": "ChosenNumber"
-              },
-              "threshold": {
-                "type": "Literal",
-                "value": 1
-              }
-            }
-          },
-          "modifications": [
-            {
-              "type": "GainAbility",
-              "value": {
-                "type": "Triggered",
-                "value": {
-                  "condition": {
-                    "type": "StepBegins",
-                    "value": {
-                      "phase": {
-                        "type": "PostcombatMain"
-                      },
-                      "scope": {
-                        "type": "PlayersTurn",
-                        "value": {
-                          "type": "Relative",
-                          "value": "You"
-                        }
-                      }
-                    }
                   },
                   "modal": {
                     "modes": [

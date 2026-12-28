@@ -237,6 +237,8 @@ adjectiveWords =
         (Text.pack "blocked", Filter.HasBlockStatus BlockStatus.Blocked),
         (Text.pack "untapped", Filter.Not Filter.IsTapped),
         (Text.pack "tapped", Filter.IsTapped),
+        -- CR 701.15b.
+        (Text.pack "goaded", Filter.IsGoaded),
         -- CR 700.6.
         (Text.pack "historic", Oracle.Filter.historicFilter),
         -- CR 708.2.
@@ -586,7 +588,9 @@ arrived fs =
 -- | " that player controls", of the player named last.
 thatPlayers :: Grammar.Grammar Scope.Scope Conjunct
 thatPlayers =
-  let named s = Grammar.choice (foldMap (\slot -> [Grammar.exactly " that player controls" (Filter.HeldByBound Holder.Controller slot)]) (Scope.person s))
+  let named s = Grammar.choice (foldMap (\slot -> [Grammar.exactly " that player controls" (held s slot)]) (Scope.person s))
+      -- Of another target it is asked together with that one (CR 601.2c).
+      held s slot = if Maybe.isJust (Scope.limit s) && Foldable.elem slot (Scope.targeted s) then heldByEither slot else Filter.HeldByBound Holder.Controller slot
    in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" that player controls"], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s f -> Grammar.render (named s) s f}
 
 -- | A card's name after "named", cased as the source's text has it: up to any

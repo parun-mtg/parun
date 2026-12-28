@@ -214,49 +214,36 @@
                   {
                     "effects": [
                       {
-                        "type": "RemoveCountersAmong",
-                        "value": {
-                          "count": {
-                            "type": "Exactly",
-                            "value": {
-                              "type": "Literal",
-                              "value": 1
-                            }
-                          },
-                          "from": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "IsSource"
-                            }
-                          },
-                          "kind": {
-                            "type": "OfKind",
-                            "value": {
-                              "type": "Named",
-                              "value": "oil"
-                            }
-                          }
-                        }
-                      }
-                    ],
-                    "optionality": {
-                      "type": "Optional"
-                    }
-                  },
-                  {
-                    "effects": [
-                      {
                         "type": "ArmDelayedTrigger",
                         "value": {
                           "name": "grant"
                         }
                       }
                     ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
+                    "payGate": {
+                      "branch": "IfPaid",
+                      "cost": {
+                        "components": [
+                          {
+                            "type": "RemoveCountersFromThis",
+                            "value": {
+                              "count": {
+                                "type": "Fixed",
+                                "value": 1
+                              },
+                              "kind": {
+                                "type": "Named",
+                                "value": "oil"
+                              }
+                            }
+                          }
+                        ],
+                        "mana": []
+                      },
+                      "payer": {
+                        "type": "InSlot",
+                        "value": "you"
+                      }
                     }
                   }
                 ]

@@ -93,6 +93,7 @@ asking place =
             Chance.outcome,
             Voting.prevailing,
             Dealing.harmed,
+            Dealing.exceeded,
             Melding.paired,
             general place
           ]

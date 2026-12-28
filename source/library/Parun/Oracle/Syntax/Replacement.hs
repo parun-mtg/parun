@@ -29,6 +29,7 @@ import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Syntax.Token as Token
 import qualified Parun.Oracle.Syntax.Trigger as Trigger
+import qualified Parun.Oracle.Syntax.Turn as Turn
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
@@ -180,7 +181,9 @@ constant =
         [ Grammar.embed preventing prevented (Grammar.before "prevent all " (Grammar.choice [passively, actively])),
           Grammar.embed taking taken (Grammar.before "all " (Grammar.both passively (Grammar.before " is dealt to " (Grammar.after (Grammar.choice [Grammar.exactly Reference.self Filter.IsSource, hosted]) " instead")))),
           -- CR 120.4c.
-          floored
+          floored,
+          -- CR 614.10.
+          Turn.skipped
         ]
 
 -- | "Damage that would reduce your life total to less than 1 reduces it to 1
