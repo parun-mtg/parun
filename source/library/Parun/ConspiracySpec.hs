@@ -25,7 +25,6 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Play.Wording as Wording
@@ -34,16 +33,13 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Deck as Deck
-import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.MulliganDecision as MulliganDecision
-import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Viewpoint as Viewpoint
-import qualified Parun.Types.Zone as Zone
 import qualified Parun.Web.Log as Log
 
 -- Thirty Mountains, plus whichever conspiracies the leg brings.
@@ -147,13 +143,3 @@ renaming :: Prompt.Prompt r -> r
 renaming p = case p of
   Prompt.ChooseCardName {} -> runeclawName
   _ -> keepAnswer p
-
--- The one card in this player's command zone, Nothing unless there is exactly
--- one.
-commandCard :: PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
-commandCard pid gs = case Game.zoneMembers Zone.Command pid gs of
-  [oid] -> Just oid
-  _ -> Nothing
-
-isFaceDown :: ObjectId.ObjectId -> GameState.GameState -> Bool
-isFaceDown oid gs = maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid gs)

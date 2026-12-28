@@ -79,8 +79,8 @@ everyPermanent =
     (Filter.Type.And [])
     Aggregation.Members
 
--- n Swamps on the battlefield, and a ViewOf (via S.stubView, Parun.Support's
--- second consumer per Task 3) describing each of them.
+-- n Swamps on the battlefield, and a ViewOf (via S.stubView) describing each of
+-- them.
 boardOf :: Printing.Printing -> Integer -> (Count.ViewOf, GameState.GameState)
 boardOf swamp n =
   let gs0 = Setup.emptyGame S.bothPlayers

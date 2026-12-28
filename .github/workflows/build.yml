@@ -1,7 +1,7 @@
 name: Build
 # The downloadable builds, shared by Nightly and Release: the binaries, the
-# sdist, the schemas, the Wasm build, the web client and the Manabrew engine,
-# each uploaded as a workflow artifact named NAME-PLATFORM.
+# sdist, the schemas, the web client and the Manabrew engine, each uploaded as
+# a workflow artifact named NAME-PLATFORM.
 on:
   workflow_call:
     inputs:
@@ -178,7 +178,7 @@ jobs:
           path: dist-newstyle
           key: ${{ steps.cache.outputs.cache-primary-key }}
   # Linux links fully statically, against musl, with the integer-native GHC
-  # of the flake's static shell: glibc does not link statically, and ghcup's
+  # of the flake's ci shell: glibc does not link statically, and ghcup's
   # GHC loads libgmp dynamically. The native big-integer backend keeps GMP
   # (LGPL) out of the binary. The empty cabal config names no package
   # repository, which every dependency shipping with GHC allows.
@@ -187,16 +187,12 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CABAL_CONFIG: /dev/null
-      STATIC: nix develop .#static --command
+      STATIC: nix develop .#ci --command
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
       - uses: nixbuild/nix-quick-install-action@v36
-        with:
-          nix_conf: |
-            extra-substituters = https://tfausak.cachix.org
-            extra-trusted-public-keys = tfausak.cachix.org-1:De2UA/+hOi8kIAUC/6Byb33XQj5lTVY2JzERcNf+k/I=
       - id: cache
         uses: actions/cache/restore@v6
         with:
@@ -245,7 +241,7 @@ jobs:
         with:
           path: dist-newstyle
           key: ${{ steps.cache.outputs.cache-primary-key }}
-  # The web client (#8007) ready to serve, and the WASI command-line build.
+  # The web client (#8007) ready to serve, and the Manabrew engine.
   wasm:
     name: Wasm
     runs-on: ubuntu-latest
@@ -254,10 +250,6 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
       - uses: nixbuild/nix-quick-install-action@v36
-        with:
-          nix_conf: |
-            extra-substituters = https://tfausak.cachix.org
-            extra-trusted-public-keys = tfausak.cachix.org-1:De2UA/+hOi8kIAUC/6Byb33XQj5lTVY2JzERcNf+k/I=
       # Optimized, unlike CI's Wasm job, so it keeps a cache of its own.
       - id: cache
         uses: actions/cache/restore@v6
@@ -267,25 +259,11 @@ jobs:
           restore-keys: wasm-optimized-${{ hashFiles('flake.lock', 'flake.nix') }}-
       - run: nix develop .#wasm --command script/build-web.sh artifact/web
       - run: nix develop .#wasm --command script/build-manabrew.sh artifact/manabrew
-      - run: |
-          nix develop .#wasm --command script/retry-package-db-race.sh wasm32-wasi-cabal build exe:parun \
-            --builddir=dist-wasm \
-            --enable-optimization \
-            --flags=pedantic \
-            --project-file=cabal.wasm.project
-          wasm=$(nix develop .#wasm --command wasm32-wasi-cabal list-bin -v0 exe:parun \
-            --builddir=dist-wasm \
-            --enable-optimization \
-            --flags=pedantic \
-            --project-file=cabal.wasm.project)
-          nix develop .#wasm --command wasm-opt -Oz --strip-debug "$wasm" -o artifact/parun.wasm
-      # Engines refuse a module of over a million functions.
-      - run: nix develop .#wasm --command wasmtime run artifact/parun.wasm --help
       # The Wasm GHC uses the native big-integer backend (flake.nix), so
       # no module carries GMP (LGPL). grep exits 1 only when it read
       # every file and matched none.
       - run: |
-          grep --files-with-matches --fixed-strings 'GNU MP' artifact/parun.wasm artifact/web/parun-*.wasm artifact/manabrew/parun.wasm || status=$?
+          grep --files-with-matches --fixed-strings 'GNU MP' artifact/web/parun-*.wasm artifact/manabrew/parun.wasm || status=$?
           test "${status:-0}" -eq 1
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6

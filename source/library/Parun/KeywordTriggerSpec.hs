@@ -1052,11 +1052,6 @@ isArrangement response = case response of
   Response.ArrangedLibraryArrivals _ -> True
   _ -> False
 
-isCast :: A.Action -> Bool
-isCast action = case action of
-  A.Cast {} -> True
-  _ -> False
-
 -- Rule 702.30a's "unless you pay" answered yes for one seat --
 -- Parun.CounterKeywordTriggerSpec's helper of the same name, duplicated rather
 -- than hoisted. S.identityAnswer declines every CR 118.12 offer, and everything

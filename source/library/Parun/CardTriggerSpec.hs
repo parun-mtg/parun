@@ -91,7 +91,6 @@ import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.StepBegan as StepBegan
-import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapCause as TapCause
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -1621,33 +1620,6 @@ spymastersVaultSpec s registry =
           Spec.assertEqWith s "the Giant was drawn and discarded" (Foldable.length (Game.zoneMembers Zone.Hand S.alice after), Foldable.length (Game.zoneMembers Zone.Library S.alice after)) (0, 0)
           Spec.assertEqWith s "one counter for the nonland discard and one off its own trigger" (S.powerToughnessOf mongerId after) (Just (4, 4))
 
--- CR 701.3a's attachment event, read from the HOST's side by
--- a Host TriggerCondition.AttachmentChanges.
---
--- Bramble Elemental, {3}{G}{G} Creature -- Elemental 4/4, "Whenever an Aura
--- becomes attached to this creature, create two 1/1 green Saproling creature
--- tokens."
---
--- TWO emit sites, and a leg apiece, because the rules reach the same trigger by
--- two roads: CR 608.3c puts a resolving Aura spell onto the battlefield already
--- attached (Parun.Engine.Event's zone-change funnel writes the seed), and CR
--- 701.3a moves a permanent that is already there (Event.attach). Deleting either
--- emit leaves the other leg green, which is why neither stands alone.
---
--- NOTHING here goes through Parun.Support.attach, which writes Object.attachedTo
--- directly and records no event: a leg built on it would read zero before and
--- zero after and could not tell this engine from one that had never heard of the
--- rule.
--- Tokens only, and by SUBTYPE: the Elemental's own board is full of creatures,
--- and counting them would drift the moment a fixture changed.
-saprolingsOf :: PlayerId.PlayerId -> GameState.GameState -> Int
-saprolingsOf pid gs =
-  Foldable.length
-    ( filter
-        (\oid -> Set.member Subtype.Saproling (Projection.subtypesOf oid gs) && Projection.controllerOf oid gs == Just pid)
-        (S.tokensOf gs)
-    )
-
 -- Answers every target slot with the offered recipients that name one object.
 --
 -- FILTERS the offered set rather than building a Recipient, AuraSpec's
@@ -1658,13 +1630,6 @@ aimAtOffered :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 aimAtOffered oid p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((==) (Just oid) . Recipient.objectOf) . snd) sets
   _ -> S.identityAnswer p
-
--- The CR 117.5 boundary scans for triggers, then the one it placed resolves.
--- Narrower than the priority loop, which would sweep the rest of the board too.
-fireTriggers :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
-fireTriggers answer gs =
-  let placed = S.runPure answer gs Engine.settleForPriority
-   in S.runPure answer placed Stack.resolveTop
 
 -- CR 613.1f layer 6, the TRIGGERED half of the grant: Sixth Sense ({G}
 -- Enchantment -- Aura, "Enchant creature / Enchanted creature has 'Whenever this

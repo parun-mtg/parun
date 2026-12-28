@@ -51,7 +51,6 @@ module Parun.MutateSpec where
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
-import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -60,7 +59,6 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
-import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Engine as Engine
@@ -444,45 +442,6 @@ cloneOn :: GameState.GameState -> Maybe ObjectId.ObjectId
 cloneOn gs =
   Foldable.find
     (\oid -> fmap (S.nameOf . Printing.card) (Game.printingOfObject oid gs) == Just (CardName.MkCardName (Text.pack "Clone")))
-    (Game.zoneMembers Zone.Battlefield S.alice gs)
-
--- mutateBoard's shape with a FACE-DOWN creature as the host, which is what CR
--- 731.2e's face-up-and-face-down mix needs. Misthoof Kirin -- {2}{W} 2/1
--- Creature -- Kirin, flying, vigilance, megamorph {1}{W} -- is cast face down for
--- CR 702.37a's {3} and resolves, and Cubwarden waits in hand. Nothing about the
--- host is written by hand: the permanent is face down because a morph cast put
--- it there, so CR 702.37e's special action can turn it back over.
---
--- TEN Plains, so all three actions are paid in one currency and none of them can
--- fail for want of mana: {3} for the morph cast, CR 702.140a's {2}{W}{W} for the
--- mutate, and CR 702.37b's megamorph {1}{W} for the turning over. Nothing here
--- reads the tapped count, so the slack costs no assertion.
---
--- Nothing when the morph cast did not land, which every caller reports rather
--- than asserting against a board it did not get.
-faceDownBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Maybe (ObjectId.ObjectId, GameState.GameState, ObjectId.ObjectId)
-faceDownBoard = faceDownBoardOn S.bothPlayers
-
--- `faceDownBoard` at these seats.
-faceDownBoardOn :: NonEmpty.NonEmpty PlayerId.PlayerId -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Maybe (ObjectId.ObjectId, GameState.GameState, ObjectId.ObjectId)
-faceDownBoardOn seats plains kirin cubwarden =
-  let base = S.landsFor plains S.alice 10 (Setup.emptyGame seats)
-      (withKirin, kirinId) = S.handOne kirin base
-      (board, spellId) = S.handOne cubwarden withKirin
-      down =
-        S.runPure
-          S.identityAnswer
-          board
-          (Cast.castSpell S.manaPerformer S.alice kirinId (S.printingName kirin) (Facing.faceDown FaceDownReason.Morphed) >> Stack.resolveTop)
-   in fmap (\host -> (host, down, spellId)) (faceDownOn down)
-
--- The one face-down permanent alice OWNS -- Game.zoneMembers indexes the
--- battlefield by owner (CR 108.3) -- found by its status rather than by a name:
--- CR 708.2a has left it with none to search for.
-faceDownOn :: GameState.GameState -> Maybe ObjectId.ObjectId
-faceDownOn gs =
-  Foldable.find
-    (\oid -> maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid gs))
     (Game.zoneMembers Zone.Battlefield S.alice gs)
 
 -- Cast Cubwarden for its mutate cost at `host`, put it on `side`, and drain the

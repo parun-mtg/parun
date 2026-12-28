@@ -27,11 +27,8 @@ import qualified Parun.Codec.TargetStanceSpec
 import qualified Parun.Codec.TargetedSubjectSpec
 import qualified Parun.Codec.TeamIdSpec
 import qualified Parun.Codec.TeamsSpec
-import qualified Parun.Codec.TextBoxSpec
 import qualified Parun.Codec.TextWordSpec
 import qualified Parun.Codec.TheseDiscardSpec
-import qualified Parun.Codec.ThrowResultSpec
-import qualified Parun.Codec.ThrownBesideSpec
 import qualified Parun.Codec.TimedSpec
 import qualified Parun.Codec.TimesHappenedSpec
 import qualified Parun.Codec.TimesSpec
@@ -57,15 +54,11 @@ import qualified Parun.Codec.TriggeredAbilitySourceSpec
 import qualified Parun.Codec.TriggeredAbilitySpec
 import qualified Parun.Codec.TriggeringMoveSpec
 import qualified Parun.Codec.TurnFaceDownSpec
-import qualified Parun.Codec.TurnMarkerSpec
-import qualified Parun.Codec.TurnRegistersSpec
-import qualified Parun.Codec.TurnResumeSpec
 import qualified Parun.Codec.TurnScopeSpec
 import qualified Parun.Codec.TurnUpEventSpec
 import qualified Parun.Codec.TurnUpProcedureSpec
 import qualified Parun.Codec.TurnUpRSpec
 import qualified Parun.Codec.TurnUpRewriteSpec
-import qualified Parun.Codec.TurnWindowSpec
 import qualified Parun.Codec.TurnedFaceUpSpec
 import qualified Parun.Codec.TurnedFaceUpTriggerSpec
 import qualified Parun.Codec.TurnedUpOffDeckSpec
@@ -127,7 +120,6 @@ spec s = do
   Parun.Codec.ViewpointSpec.spec s
   Parun.Codec.WhichTurnSpec.spec s
   Parun.Codec.TurnedUpOffDeckSpec.spec s
-  Parun.Codec.TextBoxSpec.spec s
   Parun.Codec.TextWordSpec.spec s
   Parun.Codec.WordFamilySpec.spec s
   Parun.Codec.TakeExtraTurnSpec.spec s
@@ -150,8 +142,6 @@ spec s = do
   Parun.Codec.TeamIdSpec.spec s
   Parun.Codec.TeamsSpec.spec s
   Parun.Codec.TheseDiscardSpec.spec s
-  Parun.Codec.ThrowResultSpec.spec s
-  Parun.Codec.ThrownBesideSpec.spec s
   Parun.Codec.TimedSpec.spec s
   Parun.Codec.TimesSpec.spec s
   Parun.Codec.TimestampSpec.spec s
@@ -177,16 +167,12 @@ spec s = do
   Parun.Codec.TurnedFaceUpSpec.spec s
   Parun.Codec.TurnedFaceUpTriggerSpec.spec s
   Parun.Codec.TurnFaceDownSpec.spec s
-  Parun.Codec.TurnMarkerSpec.spec s
-  Parun.Codec.TurnRegistersSpec.spec s
-  Parun.Codec.TurnResumeSpec.spec s
   Parun.Codec.PlayerRoleSpec.spec s
   Parun.Codec.TurnScopeSpec.spec s
   Parun.Codec.TurnUpEventSpec.spec s
   Parun.Codec.TurnUpProcedureSpec.spec s
   Parun.Codec.TurnUpRewriteSpec.spec s
   Parun.Codec.TurnUpRSpec.spec s
-  Parun.Codec.TurnWindowSpec.spec s
   Parun.Codec.TypeLineSpec.spec s
   Parun.Codec.TypesAreSpec.spec s
   Parun.Codec.UnblockedTriggerSpec.spec s

@@ -426,7 +426,7 @@ spec s = Spec.describe s "Parun.JsonCodec.Common" $ do
         "[{\"key\":1,\"value\":2},{\"key\":2,\"value\":1}]"
     -- A ZERO count is sayable, which the repeat encoding this replaced could not
     -- express at all: Parun.Engine.Damage spends a shield counter with Map.insert
-    -- rather than pruning the entry, so a game state really holds one (#126).
+    -- rather than pruning the entry, so a game state really holds one.
     Spec.it s "keeps a zero count" $
       assertCodec
         s

@@ -36,8 +36,6 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
-import qualified Parun.Types.Player as Player
-import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
@@ -518,19 +516,6 @@ runToTurnStep turn phase answer gs0 =
           then g
           else go (n - 1) (snd (Engine.runGamePure answer g Engine.runStep))
    in go 64 gs0
-
--- How many of these permanents are still on the battlefield. What a test asks of
--- the lands to see a NON-MANA payment: a sacrificed land is gone (CR 701.21a),
--- where a spent Forest is merely tapped, so the two tolls leave different traces.
-stillThere :: [ObjectId.ObjectId] -> GameState.GameState -> Int
-stillThere oids gs = Foldable.length (filter (\oid -> Set.member oid (GameState.battlefield gs)) oids)
-
--- Set a seat's life directly, so a toll's life route can be priced against a
--- total the fixture chose. Parun.CoinSpec's `atLife`, duplicated rather than
--- hoisted.
-atLife :: PlayerId.PlayerId -> Integer -> GameState.GameState -> GameState.GameState
-atLife pid n gs =
-  gs {GameState.players = Map.adjust (\p -> p {Player.life = n}) pid (GameState.players gs)}
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Combat" $ do

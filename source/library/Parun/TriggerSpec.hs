@@ -137,14 +137,6 @@ gatheredIn grouped gs = fst (fst (S.runPureWith S.identityAnswer gs (Event.gathe
 gathered :: GameState.GameState -> [PendingTrigger.PendingTrigger]
 gathered gs = gatheredIn (Event.unscannedGrouped gs) gs
 
--- A hand-built batch for Event.delayedPending, EACH EVENT ITS OWN GROUP, which
--- is what a sequence of occurrences is: these boards state the events directly
--- rather than letting the recorder group them.
-delayedFrom :: [GameEvent.GameEvent] -> GameState.GameState -> ([PendingTrigger.PendingTrigger], Seq.Seq DelayedTrigger.DelayedTrigger)
-delayedFrom events gs =
-  let grouped = zipWith (\group event -> LoggedEvent.MkLoggedEvent {LoggedEvent.group = group, LoggedEvent.event = event}) (iterate EventGroup.next EventGroup.first) events
-   in fst (S.runPureWith S.identityAnswer gs (Event.delayedPending grouped gs))
-
 -- CR 608.2i: the log records; it is never emptied by a reader.
 logSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 logSpec s registry =

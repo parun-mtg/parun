@@ -40,7 +40,7 @@ import qualified Parun.Types.Keyword as Keyword
 -- The STORED counterpart -- a prohibition a resolution puts on a permanent for a
 -- duration, Deadlock Trap's "this turn" -- is Parun.Types.Prohibit and the
 -- Parun.Types.ActiveObjectProhibition rows it leaves; both roads meet at
--- Parun.Engine.ActivationProhibition.cantActivate.
+-- Parun.Engine.ActivationProhibition.cantActivateGiven.
 --
 -- Gathered LIVE from the battlefield on every activation window and never
 -- captured, the posture every sibling carrier takes: an Arrest that left the

@@ -32,7 +32,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Supertype as Supertype
 
 -- The objects carrying this player's Ring-bearer designation, read straight off
--- the field rather than through Ring.isRingBearerOf. The two differ exactly where
+-- the field rather than through Ring.yourRingBearer. The two differ exactly where
 -- CR 701.54e's control clause bites, and the stolen Ring-bearer case below turns on
 -- telling "the mark is gone" from "the mark is merely unreadable".
 markedFor :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]

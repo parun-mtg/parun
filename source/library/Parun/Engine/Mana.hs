@@ -251,7 +251,7 @@ data Measure
 -- charging it once per activation taken.
 --
 -- APPLIED BY THE WALK, not by its callers: manaSuppliesGiven wraps whatever
--- capacity it is handed, and canPayCommitting and payableResolutions wrap theirs
+-- capacity it is handed, and canPayCommitting and payableResolutionsGiven wrap theirs
 -- before building a source list, so every entry point measures the same thing
 -- whoever called it. `capacity` is Parun.Engine.Cost.manaActivations at every one.
 -- The incoming Measure is DISCARDED for that reason: a caller cannot ask the
@@ -1981,7 +1981,7 @@ waysOf symbol = case symbol of
 -- applicative is that product.
 --
 -- CR 118.14's permission is applied HERE, to the demands and to nothing else --
--- one place, so payment (`spend`) and payability (`payableResolutions`) cannot
+-- one place, so payment (`spend`) and payability (`payableResolutionsGiven`) cannot
 -- come to disagree about what a widened cost asks for, exactly as `serves` is
 -- one relation for both. See `relax` for why the cost itself is left alone.
 --
@@ -2364,7 +2364,7 @@ phyrexianLife = 2
 -- offer", which reddens when only the first total is asked.
 --
 -- Measured against the BOARD and not the pool: canPayCommitting counts an
--- untapped source as the mana it could make (payableResolutions), so a Forest
+-- untapped source as the mana it could make (payableResolutionsGiven), so a Forest
 -- still in play offers the mana route before anything is tapped. A player who
 -- then taps it for something else fails the payment, which is CR 601.2h's
 -- business and not this function's -- announcing is not producing.
@@ -2672,7 +2672,7 @@ chooseLifeForSymbols colors clauses spending0 budget pid oid pool (ManaCost.MkMa
 --
 -- A cost is payable exactly when SOME resolution of it is: `resolutions` has
 -- already turned CR 107.4e's {2/B} and CR 107.4f's {G/P} into their nonhybrid
--- equivalents, so this asks nothing about hybrid-ness. payableResolutions is
+-- equivalents, so this asks nothing about hybrid-ness. payableResolutionsGiven is
 -- where the per-resolution test lives.
 --
 -- A mana cost that is part of a whole COST goes through canPayCommitting below
@@ -3122,13 +3122,13 @@ removes claim = case Claim.Type.axis claim of
 -- group -- read as one supply per mana it adds -- repeated as many times as it is
 -- taken, paired with what those activations SPEND: the claims they make on objects
 -- (Parun.Types.ClaimAxis), and the life and energy they pay (manaSuppliesGiven).
--- payableResolutions picks exactly ONE option per group, so a board can take
+-- payableResolutionsGiven picks exactly ONE option per group, so a board can take
 -- several of one source's abilities (CR 605.3a).
 --
 -- How many times is enumerated, 0 up to the ceiling, for an option that SPENDS
 -- something a board is measured against -- a CONTENDED claim on objects, or CR
 -- 119.4's life -- and fixed at the ceiling for one that spends neither. That
--- asymmetry is the whole of #1126: the clauses payableResolutions asks of a board
+-- asymmetry is the whole of #1126: the clauses payableResolutionsGiven asks of a board
 -- only ever grow as supplies are added, so a free source is never worth taking
 -- fewer times -- but a claiming or a life-paying one is, since the objects and the
 -- life it leaves alone are what another source's cost, or the cost being paid, can
@@ -4038,97 +4038,6 @@ demandSets costs servers =
       sets = Set.map (\reached -> Map.keysSet (Map.filter (\serving -> Set.isSubsetOf serving reached) servers)) closed
    in fmap withServers (every : filter (\set -> set /= every && not (Set.disjoint costs set)) (Set.toList sets))
 
--- The resolutions of `cost` this player could actually pay right now, in
--- `resolutions`' order -- so the head costs the least life of any of them, which
--- is what lifeNeeded reads. NOT the resolution `spend` will take: `spend` walks
--- the same list against the POOL alone, where a resolution this one admits on the
--- strength of an untapped source may not yet fit. What the two agree on is the
--- life, because the budget is what carries between them.
---
--- The mana part must not be simulated greedily: once a source can produce more
--- than one type, WHICH type each makes decides affordability -- a Forest and a
--- Birds of Paradise pay {G}{B}, but only if the Birds makes black.
---
--- So it is an assignment question, and it is answered exactly. Model each
--- available mana as a SUPPLY carrying the set of types it could be and the
--- production-time tags it would carry (CR 106.3). Each group of a source's mana
--- abilities is a CHOICE among such supplies, one option per way its activations
--- could fill a pool: k activations at one cost taking k of the yields it buys,
--- each on its own (sourceOptions).
--- Each typed symbol of the cost is a DEMAND, which `serves` matches against a
--- supply; generic symbols demand a count and nothing more.
---
--- A BOARD is the pool plus one option taken from every group -- the mana the
--- player would actually have in front of them after tapping everything -- and it
--- is a board only if the activations it took are JOINTLY payable alongside
--- `claimed`, since two of them, or one of them and the cost being paid, may claim
--- one object (payableResolutionsGiven below). A RESOLVED cost is payable when SOME
--- board satisfies all three clauses:
---
---   1. every typed demand can be met at once -- a matching of demands into
---      supplies that saturates the demand side;
---   2. enough supplies are left over for the generic part. Every full typed
---      matching consumes exactly one supply per typed symbol, so the leftover
---      count does not depend on WHICH matching, and this is a plain comparison;
---      and
---   3. CR 119.4's floor admits the life: this resolution's own, PLUS the life the
---      BOARD's own activations pay -- Treasonous Ogre's "Pay 3 life: Add {R}" taken
---      three times is 9 -- PLUS whatever is already spoken for (`committed`: an
---      announcement in progress, or the life the whole cost's components owe; see
---      canPayCommitting). One total on one life total, which is CR 118.3's "fully"
---      read over the whole payment, exactly as clause 1's claims are: paying k
---      amounts in turn is affordable iff their sum is, since the total only falls.
---      Where neither the cost nor any source on the board spends life, the total is
---      0 and CR 119.4b lets anyone pay that, so the clause changes no answer such a
---      board used to give -- see Event.canPayLife.
---
--- All three clauses are asked of ONE board at a time, and that is the whole of
--- #450's fix. Asking them of a per-source union instead lets one source's first
--- mana come from one yield and its second from another, which is not a board any
--- sequence of activations reaches: Ashaya, Soul of the Wild makes a Palladium Myr
--- ({T}: Add {C}{C}) a Forest as well, so the union read it as able to make two
--- mana one of which is green.
---
--- The SEARCH over boards is the product of the groups' options, exponential in
--- the number of groups offering more than one -- the reason sourceOptions'
--- collapse matters. After it, a group offers more than one option only if it has
--- yields the collapse keeps apart -- one adding more than one mana: a multi-mana
--- ability on a permanent some effect has ALSO given a basic land type (Palladium
--- Myr under Ashaya), or Cadaverous Bloom's {B}{B} and {G}{G}, whose repeats take
--- a multiset of the two (sourceOptions above) -- or if its activation claims
--- something ANOTHER group also wants, or pays life, either of which costs one
--- option per number of times it could be taken. So the ordinary board -- lands,
--- and a mana creature, each claiming only itself -- is still one board, and a
--- repeatable source's colour choices cost options in its repeat count and not in
--- the number of colours.
--- `any` short-circuits, so a payable cost stops at the first board that pays it,
--- and a relaxation refuses most unpayable ones before the walk starts
--- (payableResolutionsGiven's `bounded`). One the relaxation admits walks the
--- boards that meet it (`picked`), each ordered only as far as some order could
--- pay (`possible`).
---
--- Clause 1 is Hall's condition: a saturating matching exists iff no set of
--- demands outruns the supplies that could serve it. Checked directly rather than
--- by running a matching algorithm, so there is no gap between what this says and
--- what it does. Enumerated over subsets of the DISTINCT demands, which is enough
--- for every subset: equal demands have the same supplies, so for any violating
--- set take every demand equal to one of its members -- no smaller, same
--- supplies, still violating. At most 2^(distinct typed symbols) subsets. Over
--- DEMANDS rather than over TYPES because CR 107.4h's {S} demands every type (CR
--- 106.1b) narrowed by a production tag, so two demands can name the same types
--- and still be served by different supplies.
---
--- Clauses 1 and 2 count one supply per typed demand, which is exactly why CR
--- 107.4e's {2/B} is resolved AWAY before either is asked: neither can be fooled
--- into charging {2/B} a single mana. CR 107.4f's {G/P} rides on the same
--- enumeration: its life way is a resolution with one fewer demand, so neither
--- has to learn about a symbol that consumes no supply at all.
-payableResolutions :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
-payableResolutions subject capacity spending pid committed committedEnergy committedCounters claimed cost gs =
-  let (pcs, off) = Projection.projectBoard gs
-      sources = supplySourcesGiven capacity (Projection.controlGrants gs) pcs off pid gs
-   in payableResolutionsGiven subject spending (costClausesFor spending (sourceClauses sources) pid subject gs) sources pcs pid committed committedEnergy committedCounters claimed cost gs
-
 -- A supply sweep's sources, with what every payment walk over them measures
 -- the same: the per-source supplies (manaSuppliesGiven at no announced X) and
 -- the player effects CR 609.4b, CR 602.2's grants, CR 116.2c and CR 119.4
@@ -4704,6 +4613,92 @@ supplySourcesGiven capacity grants pcs off pid gs =
               }
    in build Forgotten measured
 
+-- The resolutions of `cost` this player could actually pay right now, in
+-- `resolutions`' order -- so the head costs the least life of any of them, which
+-- is what lifeNeeded reads. NOT the resolution `spend` will take: `spend` walks
+-- the same list against the POOL alone, where a resolution this one admits on the
+-- strength of an untapped source may not yet fit. What the two agree on is the
+-- life, because the budget is what carries between them.
+--
+-- The mana part must not be simulated greedily: once a source can produce more
+-- than one type, WHICH type each makes decides affordability -- a Forest and a
+-- Birds of Paradise pay {G}{B}, but only if the Birds makes black.
+--
+-- So it is an assignment question, and it is answered exactly. Model each
+-- available mana as a SUPPLY carrying the set of types it could be and the
+-- production-time tags it would carry (CR 106.3). Each group of a source's mana
+-- abilities is a CHOICE among such supplies, one option per way its activations
+-- could fill a pool: k activations at one cost taking k of the yields it buys,
+-- each on its own (sourceOptions).
+-- Each typed symbol of the cost is a DEMAND, which `serves` matches against a
+-- supply; generic symbols demand a count and nothing more.
+--
+-- A BOARD is the pool plus one option taken from every group -- the mana the
+-- player would actually have in front of them after tapping everything -- and it
+-- is a board only if the activations it took are JOINTLY payable alongside
+-- `claimed`, since two of them, or one of them and the cost being paid, may claim
+-- one object (payableResolutionsGiven below). A RESOLVED cost is payable when SOME
+-- board satisfies all three clauses:
+--
+--   1. every typed demand can be met at once -- a matching of demands into
+--      supplies that saturates the demand side;
+--   2. enough supplies are left over for the generic part. Every full typed
+--      matching consumes exactly one supply per typed symbol, so the leftover
+--      count does not depend on WHICH matching, and this is a plain comparison;
+--      and
+--   3. CR 119.4's floor admits the life: this resolution's own, PLUS the life the
+--      BOARD's own activations pay -- Treasonous Ogre's "Pay 3 life: Add {R}" taken
+--      three times is 9 -- PLUS whatever is already spoken for (`committed`: an
+--      announcement in progress, or the life the whole cost's components owe; see
+--      canPayCommitting). One total on one life total, which is CR 118.3's "fully"
+--      read over the whole payment, exactly as clause 1's claims are: paying k
+--      amounts in turn is affordable iff their sum is, since the total only falls.
+--      Where neither the cost nor any source on the board spends life, the total is
+--      0 and CR 119.4b lets anyone pay that, so the clause changes no answer such a
+--      board used to give -- see Event.canPayLife.
+--
+-- All three clauses are asked of ONE board at a time, and that is the whole of
+-- #450's fix. Asking them of a per-source union instead lets one source's first
+-- mana come from one yield and its second from another, which is not a board any
+-- sequence of activations reaches: Ashaya, Soul of the Wild makes a Palladium Myr
+-- ({T}: Add {C}{C}) a Forest as well, so the union read it as able to make two
+-- mana one of which is green.
+--
+-- The SEARCH over boards is the product of the groups' options, exponential in
+-- the number of groups offering more than one -- the reason sourceOptions'
+-- collapse matters. After it, a group offers more than one option only if it has
+-- yields the collapse keeps apart -- one adding more than one mana: a multi-mana
+-- ability on a permanent some effect has ALSO given a basic land type (Palladium
+-- Myr under Ashaya), or Cadaverous Bloom's {B}{B} and {G}{G}, whose repeats take
+-- a multiset of the two (sourceOptions above) -- or if its activation claims
+-- something ANOTHER group also wants, or pays life, either of which costs one
+-- option per number of times it could be taken. So the ordinary board -- lands,
+-- and a mana creature, each claiming only itself -- is still one board, and a
+-- repeatable source's colour choices cost options in its repeat count and not in
+-- the number of colours.
+-- `any` short-circuits, so a payable cost stops at the first board that pays it,
+-- and a relaxation refuses most unpayable ones before the walk starts
+-- (payableResolutionsGiven's `bounded`). One the relaxation admits walks the
+-- boards that meet it (`picked`), each ordered only as far as some order could
+-- pay (`possible`).
+--
+-- Clause 1 is Hall's condition: a saturating matching exists iff no set of
+-- demands outruns the supplies that could serve it. Checked directly rather than
+-- by running a matching algorithm, so there is no gap between what this says and
+-- what it does. Enumerated over subsets of the DISTINCT demands, which is enough
+-- for every subset: equal demands have the same supplies, so for any violating
+-- set take every demand equal to one of its members -- no smaller, same
+-- supplies, still violating. At most 2^(distinct typed symbols) subsets. Over
+-- DEMANDS rather than over TYPES because CR 107.4h's {S} demands every type (CR
+-- 106.1b) narrowed by a production tag, so two demands can name the same types
+-- and still be served by different supplies.
+--
+-- Clauses 1 and 2 count one supply per typed demand, which is exactly why CR
+-- 107.4e's {2/B} is resolved AWAY before either is asked: neither can be fooled
+-- into charging {2/B} a single mana. CR 107.4f's {G/P} rides on the same
+-- enumeration: its life way is a resolution with one fewer demand, so neither
+-- has to learn about a symbol that consumes no supply at all.
+--
 -- The same list given a board the CALLER has already walked, which is the half
 -- Action.legalActions' enumeration wants: the wrapper above takes one
 -- control-grant walk and one whole-board projection per CALL, and the caller
@@ -6213,7 +6208,7 @@ spendsLife :: ManaSpending.ManaSpending -> ManaCost.ManaCost -> Bool
 spendsLife spending cost = Foldable.any (\(_, _, life) -> life > 0) (resolutions spending cost)
 
 -- The least life any payable resolution of this cost costs, or Nothing when none
--- is payable. `resolutions` is sorted by life ascending and payableResolutions
+-- is payable. `resolutions` is sorted by life ascending and payableResolutionsGiven
 -- keeps that order, so the head is the minimum.
 --
 -- This is the budget Parun.Engine.Cost.payMana pays under. A cast, an activation

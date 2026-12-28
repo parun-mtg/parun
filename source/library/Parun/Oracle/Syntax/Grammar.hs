@@ -294,10 +294,6 @@ separated separator g =
 chunked :: Grammar s () -> Grammar s [a] -> Grammar s [a]
 chunked = chunkedAt (\as -> reverse [1 .. Foldable.length as])
 
--- | 'chunked', written in as many chunks as may be before as few.
-sentenced :: Grammar s () -> Grammar s [a] -> Grammar s [a]
-sentenced = chunkedAt (\as -> [1 .. Foldable.length as])
-
 -- | The lengths after which a list ends or is cut between two neighbours that may
 -- be apart.
 between :: (a -> a -> Bool) -> [a] -> [Int]

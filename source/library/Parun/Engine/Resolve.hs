@@ -843,10 +843,6 @@ finishSpell settle oid face controller =
                   Map.adjust (\o -> o {Object.playPermissions = Object.playPermissions o <> [permission newId]}) newId (GameState.objects gs)
               }
 
--- The no-subgame spell resolver (Stack's default path and every direct caller).
-resolveSpell :: ObjectId.ObjectId -> Game.Type.Game ()
-resolveSpell = resolveSpellWith Common.noSubgame
-
 -- CR 608.2: the executor shared by an activated and a triggered ability on the
 -- stack. Re-validates filled slots (CR 608.2b), walks the CHOSEN modes in order
 -- (CR 608.2c/700.2c) applying each one's effects with `srcId` as the effect source
@@ -2026,10 +2022,6 @@ crewersOf obj =
         Recipient.objectOf
         (Set.toList (Maybe.fromMaybe Set.empty (Map.lookup Binding.tappedForTotalPower (Binding.targetsOf (Object.bindings obj)))))
     )
-
--- The no-subgame activated-ability resolver.
-resolveAbility :: ObjectId.ObjectId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-resolveAbility = resolveAbilityWith Common.noSubgame
 
 -- CR 608.2c: the bindings a resolution reads before each of its own effects --
 -- the LIVE ones off the stack object, so a slot an earlier effect DEFINED is

@@ -614,7 +614,6 @@ nonCardStackObjectsCease pid gs =
 -- CR 800.4a, fourth clause: objects still controlled by the departing player are
 -- exiled. CR 800.4a's third example is the case it exists for -- Bribery's Serra
 -- Angel, owned by the player who stayed and controlled by the one who left.
--- Bribery is not in the pool.
 --
 -- CR 109.4 gives a controller only to objects on the stack or the battlefield,
 -- so the search covers those two and needs no others; the battlefield's half

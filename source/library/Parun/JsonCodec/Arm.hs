@@ -146,29 +146,6 @@ tagged tagOf arms =
 armsByTag :: [Arm a] -> Map.Map Text.Text (Arm a)
 armsByTag arms = Map.fromListWith (\_ earlier -> earlier) (fmap (\arm -> (Text.pack (tag arm), arm)) arms)
 
--- | 'tagged' for a union that WRAPS a type rather than being that type's own
--- wire format, so it is not filed in @$defs@; 'Common.maybe' declines one on the
--- same ground, that a structural wrapper is not a type a reader wants named.
---
--- Parun.Codec.Printing needs it for a sharper reason: one of its arms carries the
--- ordinary Printing codec, which files itself under @Printing@, and
--- 'Define.define' memoizes on the NAME alone, so a union filed under that name
--- would swallow its own arm and describe the payload as the union.
---
--- Decoding and the arm schemas are 'tagged'\'s and only the @$defs@ entry is
--- dropped, so the schema is the bare @oneOf@ inline at the use site. The
--- ENCODER is the one thing it cannot share: its arms are not the wrapped type's
--- constructors, so no total tag function over that type exists --
--- 'Parun.Codec.Printing.reference' has two arms that both describe every
--- @Printing@ and picks between them by asking the matchers in order. That scan
--- is what this keeps, and with it the unchecked arm list 'tagged' exists to
--- check; a union WRAPPING a type is the shape any future exception takes.
-anonymous :: (Typeable.Typeable a) => [Arm a] -> Codec.Codec a
-anonymous arms =
-  (taggedWith (\x -> Maybe.fromMaybe (Value.object []) (Foldable.asum (fmap (\y -> armEncode y x) arms))) arms)
-    { Codec.schema = fmap Schema.oneOf (traverse armSchema arms)
-    }
-
 -- | 'tagged' with the encoder written out instead of derived, for a caller that
 -- wants @-Wincomplete-patterns@ to see its constructor list. 'enum' is the one
 -- in-tree user: deriving its encoder would make encoding a scan over every

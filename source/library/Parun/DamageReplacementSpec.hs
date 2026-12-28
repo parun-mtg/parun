@@ -566,17 +566,6 @@ selflessSquireSpec s registry = Spec.describe s "Selfless Squire (CR 615.13)" $ 
     Spec.assertEqWith s "so the Squire counts alice's 2, not alice-and-bob's 6" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne squire after) 2
     Spec.assertEqWith s "leaving the 1/1 a 3/3" (S.powerToughnessOf squire after) (Just (3, 3))
 
--- Every floating redirection row, as (kind, source side, destination). The three
--- things Resolve bakes, read back off the store: a case that asserted only on
--- where the damage landed could not tell a redirect aimed at the right creature
--- from one that always aims at the first attacker.
-redirectRows :: GameState.GameState -> [(Maybe DamageKind.DamageKind, Maybe Recipient.Recipient, RedirectDestination.RedirectDestination Recipient.Recipient)]
-redirectRows gs = do
-  active <- StoredEffects.replacements (GameState.stored gs)
-  case ActiveReplacement.effect active of
-    ReplacementEffect.DamageR (DamageR.MkDamageR pat (DamageRewrite.Redirect dest) _ _ _) -> pure (DamagePattern.whichKind pat, DamagePattern.whichRecipient pat, dest)
-    _ -> []
-
 -- Every floating COUNTED redirection row, as (remaining, source side, destination,
 -- watched source): redirectRows' twin for DamageRewrite.RedirectNext, read back
 -- off the store so a case can tell a spent row from one never installed.

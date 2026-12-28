@@ -10,7 +10,7 @@
 -- ("doing so creates additional combat requirements"). So neither half is a CR
 -- 508.1c restriction, and nothing here forbids a declaration: the whole of goad
 -- is instantiated by Parun.Engine.AttackRequirement and maximized by
--- Parun.Engine.Combat.attackCeiling, which is what lets CR 508.1's "if able"
+-- Parun.Engine.Combat.attackCeilingGiven, which is what lets CR 508.1's "if able"
 -- leave a requirement unmet when the board admits no announcement obeying it.
 --
 -- This is CR 613.11's axis rather than the layer system's, for

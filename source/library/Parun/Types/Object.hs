@@ -86,7 +86,7 @@ data Object = MkObject
     -- permanents status: CR 708.4 turns an object face down before it is put onto
     -- the stack. Per-incarnation, reset to FaceUp by newIncarnation (CR 110.5b,
     -- CR 708.9); the one move that must not forget it is CR 708.4's last
-    -- sentence, which Event.changeZoneFaceDown carries.
+    -- sentence, which Event.changeZoneCasting carries.
     --
     -- Parun.Engine.Visibility.sees answers CR 708.5's who-may-look, and a
     -- seat's answerer gets the printing only through that
@@ -1023,7 +1023,7 @@ new o s z t =
       duplicate = Nothing,
       tapped = TapState.Untapped,
       -- CR 110.5b for a battlefield entry, CR 708.9 for a departure from one;
-      -- Event.changeZoneFaceDown is the "otherwise".
+      -- Event.changeZoneCasting is the "otherwise".
       facing = Facing.FaceUp,
       -- CR 710.4: "if a flipped permanent leaves the battlefield, it retains no
       -- memory of its status", which is CR 110.5b's default said one status

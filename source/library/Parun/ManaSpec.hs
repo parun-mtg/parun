@@ -58,7 +58,6 @@ import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.BeginningStep as BeginningStep
-import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Claim as Claim.Type
@@ -79,7 +78,6 @@ import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaAddition as ManaAddition
@@ -2084,15 +2082,6 @@ poolTypes pid gs = case Game.poolOf pid gs of
 -- cannot build.
 atLife :: Integer -> GameState.GameState -> GameState.GameState
 atLife n gs = gs {GameState.players = Map.adjust (\p -> p {Player.life = n}) S.alice (GameState.players gs)}
-
--- The single activated ability of a printing that has exactly one -- Moltensteel
--- Dragon's "{R/P}: This creature gets +1/+0 until end of turn." Total because
--- the spec needs a value; a printing with no ability would fail the assertions that
--- follow rather than this lookup.
-theAbility :: Printing.Printing -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
-theAbility p = case Face.activatedAbilities (S.combinedFace p) of
-  ab : _ -> ab
-  [] -> ActivatedAbility.MkActivatedAbility (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) []) [] [] Nothing (Mint.oneMode Seq.empty) [] (Activator.Related PlayerRelation.You) Nothing Nothing Nothing Copyability.Copyable Nothing
 
 -- CR 602.1b on a MANA ability: Mana Cache ({1}{R}{R} Enchantment, Oracle text
 -- checked against Scryfall 2026-09-29): "At the beginning of each player's end

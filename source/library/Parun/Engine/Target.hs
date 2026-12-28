@@ -1075,9 +1075,6 @@ basePoolGiven pools context bindings pool gs =
 -- creatures on the battlefield, per playing player's zone, tagged ToCreature.
 -- Reads Projection.isCreatureOf, so a permanent made a creature by the layer
 -- system counts and one that lost the type does not.
-creatureRecipients :: GameState.GameState -> Set.Set Recipient.Recipient
-creatureRecipients gs = creatureRecipientsGiven (Projection.projectAll gs) gs
-
 creatureRecipientsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> Set.Set Recipient.Recipient
 creatureRecipientsGiven pcs gs =
   let isCreatureId oid = Projection.isCreatureGiven pcs oid gs
@@ -1092,7 +1089,7 @@ creatureRecipientsGiven pcs gs =
 -- playersAndPlaneswalkersPool. The same walk creatureRecipientsGiven makes and
 -- shares its projection with, asking Projection.isPlaneswalkerGiven instead.
 --
--- A pool of its own rather than a widened creatureRecipients, because the two
+-- A pool of its own rather than a widened creatureRecipientsGiven, because the two
 -- describe different candidate sets: CR 306 planeswalkers and CR 302 creatures
 -- overlap but neither contains the other, and Pool.Creatures must not start
 -- offering planeswalkers. The TAG is not what settles which of CR 120.3's results
@@ -1100,9 +1097,6 @@ creatureRecipientsGiven pcs gs =
 -- off the projection when the damage is applied -- so a permanent with both card
 -- types is deduplicated to one candidate by onePerObject below rather than
 -- appearing once per tag.
-planeswalkerRecipients :: GameState.GameState -> Set.Set Recipient.Recipient
-planeswalkerRecipients gs = planeswalkerRecipientsGiven (Projection.projectAll gs) gs
-
 planeswalkerRecipientsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> Set.Set Recipient.Recipient
 planeswalkerRecipientsGiven pcs gs =
   let isPlaneswalkerId oid = Projection.isPlaneswalkerGiven pcs oid gs
@@ -1124,9 +1118,6 @@ planeswalkerRecipientsGiven pcs gs =
 -- battle's controller nor its protector narrows the candidates. Being a legal
 -- target is not being attackable (CR 310.9b): a "deals 3 damage to any target"
 -- spell may name a battle whose protector the caster is.
-battleRecipients :: GameState.GameState -> Set.Set Recipient.Recipient
-battleRecipients gs = battleRecipientsGiven (Projection.projectAll gs) gs
-
 battleRecipientsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> Set.Set Recipient.Recipient
 battleRecipientsGiven pcs gs =
   let isBattleId oid = Projection.isBattleGiven pcs oid gs
@@ -1201,7 +1192,7 @@ abilityRecipients gs = Set.fromList (fmap Recipient.ToObject (filter (\oid -> Ga
 -- (a), its OTHER-ZONE half, since playerRecipients above is already the "or a
 -- player" one.
 --
--- ToObject, like permanentRecipients and unlike creatureRecipients, because the
+-- ToObject, like permanentRecipients and unlike creatureRecipientsGiven, because the
 -- candidates are CARDS: CR 109.2's battlefield default is switched off by the
 -- card's own word "card", so "creature" is a Filter over an untagged card here.
 -- Game.zoneMembers Zone.Graveyard is per-OWNER (CR 400.3), which is what makes
@@ -1400,17 +1391,11 @@ stillAdmitted pools perspective source recipient slot gs =
 -- subset left empty is omitted from the map rather than bound to the empty set,
 -- which is what a slot with nothing to bind has always been.
 --
--- Exponential in a plural slot's legal set; aimingsBy is the bounded search a
--- gate takes wherever it can say which targets are interchangeable.
---
 -- Over whatever a slot binds: Activatable's maps hold objects, and
 -- Parun.Engine.Cast.castAimable's whole recipients, so a player target counts
 -- for a per-target cost change.
-aimings :: (Ord a) => Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural) -> Map.Map SlotName.SlotName (Set.Set a) -> [Map.Map SlotName.SlotName (Set.Set a)]
-aimings = aimingsBy id id
-
--- `aimings` up to interchangeable targets: `referent` names what a slot's member
--- IS (a creature and the same object as a permanent are one target, CR 601.2c's
+--
+-- Only up to interchangeable targets: `referent` names what a slot's member IS (a creature and the same object as a permanent are one target, CR 601.2c's
 -- "each become a target"), and two referents with one `signature` and the same
 -- slots they are legal for are told apart by nothing the caller reads
 -- (Parun.Engine.Cost.aimingSignature). So one aiming per way of drawing COUNTS
@@ -1796,7 +1781,7 @@ jointSignature gs valueOf legalUnder apart matched slots sets =
 
 -- CR 601.2c: the counts each slot may be answered with, narrowed by its legal set
 -- exactly as chooseTargets narrows the offer (announcedRange, slotCapacities) --
--- what `aimings` above enumerates.
+-- what `aimingsBy` above enumerates.
 --
 -- `announced` is CR 601.2b's X, or Nothing for a map measured before the
 -- announcement (`unannounced` in legalSetsGiven): a slot whose count reads the X

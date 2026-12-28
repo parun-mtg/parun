@@ -26,13 +26,9 @@ Work that one issue, autonomously, to a merged PR.
 
 Start:
 
-- The time you noted is your start; the Cost line needs it.
 - Follow CLAUDE.md and CONTRIBUTING.md as written.
-- If the issue names a set tracker or tells you to follow
-  docs/agents/set-by-set.md, it is an orchestrated unit: its footer applies,
-  and _scratch inputs are fetched per docs/agents/orchestrating.md, "Session
-  setup", when a step needs them. Otherwise it is not an orchestrated unit,
-  and missing _scratch prior art is a skipped step.
+- Fetch a missing _scratch input per docs/agents/card-data-tools.md when a step
+  needs it; missing prior art is a skipped step.
 - If an open PR already addresses this issue, or it is closed, comment saying
   so and stop.
 - Claim the issue before anything else touches it: the event sometimes fires
@@ -54,12 +50,7 @@ Finish:
   suite: CI runs that. Read the result before doing anything else; never
   chain a test run with marking ready or enabling auto-merge.
 - Once it is green, and no other open PR addresses the issue (if one does,
-  comment on the issue naming both and stop), open the PR. Last thing before
-  marking it ready, add a "Cost:" line to its body: the "total" row of
-  script/session-tokens.sh over your own transcript (the newest
-  ~/.claude/projects/*/*.jsonl, and its subagents/ directory if any), and the
-  wall clock since you started. If no transcript is reachable, say that and
-  what you looked for; never estimate.
+  comment on the issue naming both and stop), open the PR.
 - Mark the PR ready and enable auto-merge with gh pr merge --auto. The repo
   uses a merge queue. Never run the whole suite: if CI fails, run the cases
   it names.
@@ -84,6 +75,5 @@ Wait:
 If blocked:
 
 - Comment on the issue with what you tried, what stopped you and what is
-  needed, and stop. Push any useful work as a draft PR first, its body
-  carrying the Cost line. Remove the label from the issue and add
-  "needs-planning", so its state is visible.
+  needed, and stop. Push any useful work as a draft PR first. Remove the label
+  from the issue and add "needs-planning", so its state is visible.

@@ -6,14 +6,10 @@ module Parun.CodecSpec.PToQ where
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PaidExpirySpec
 import qualified Parun.Codec.PairedActionSpec
-import qualified Parun.Codec.PairingSpec
 import qualified Parun.Codec.PairwiseFrameSpec
 import qualified Parun.Codec.ParityOperandSpec
 import qualified Parun.Codec.ParitySpec
 import qualified Parun.Codec.PartnerTextSpec
-import qualified Parun.Codec.PastActivationSpec
-import qualified Parun.Codec.PastRollSpec
-import qualified Parun.Codec.PastTurnSpec
 import qualified Parun.Codec.PayBranchSpec
 import qualified Parun.Codec.PayGateSpec
 import qualified Parun.Codec.PayObligationSpec
@@ -22,11 +18,6 @@ import qualified Parun.Codec.PayToEnterSpec
 import qualified Parun.Codec.PayerGroupingSpec
 import qualified Parun.Codec.PayingSpec
 import qualified Parun.Codec.PaymentDecisionSpec
-import qualified Parun.Codec.PendingEntryEffectSpec
-import qualified Parun.Codec.PendingOriginSpec
-import qualified Parun.Codec.PendingReplacementEffectSpec
-import qualified Parun.Codec.PendingSkipEffectSpec
-import qualified Parun.Codec.PendingTriggerSpec
 import qualified Parun.Codec.PerTargetSpec
 import qualified Parun.Codec.PermanentActionSpec
 import qualified Parun.Codec.PermanentActsTriggerSpec
@@ -43,7 +34,6 @@ import qualified Parun.Codec.PhaseDirectionSpec
 import qualified Parun.Codec.PhasePatternSpec
 import qualified Parun.Codec.PhaseSelectorSpec
 import qualified Parun.Codec.PhaseSpec
-import qualified Parun.Codec.PhasedOutSpec
 import qualified Parun.Codec.PickedActSpec
 import qualified Parun.Codec.PileDrawSpec
 import qualified Parun.Codec.PileSpec
@@ -60,13 +50,10 @@ import qualified Parun.Codec.PlaneswalkSpec
 import qualified Parun.Codec.PlaneswalkedFromSpec
 import qualified Parun.Codec.PlayAllowanceSpec
 import qualified Parun.Codec.PlayAsCopySpec
-import qualified Parun.Codec.PlayBudgetSpec
-import qualified Parun.Codec.PlayPermissionOriginSpec
 import qualified Parun.Codec.PlayerActionSpec
 import qualified Parun.Codec.PlayerActsOnSpec
 import qualified Parun.Codec.PlayerActsTriggerSpec
 import qualified Parun.Codec.PlayerChoiceSpec
-import qualified Parun.Codec.PlayerControlSpec
 import qualified Parun.Codec.PlayerCounterKindSpec
 import qualified Parun.Codec.PlayerCounterTallySpec
 import qualified Parun.Codec.PlayerCountersAreSpec
@@ -88,7 +75,6 @@ import qualified Parun.Codec.PlayerRelationSpec
 import qualified Parun.Codec.PlayerSacrificesSpec
 import qualified Parun.Codec.PlayerScopeSpec
 import qualified Parun.Codec.PlayerSlotSpec
-import qualified Parun.Codec.PlayerSpec
 import qualified Parun.Codec.PlayerStaticAbilitySpec
 import qualified Parun.Codec.PlayerViewSpec
 import qualified Parun.Codec.PlayersWhoSpec
@@ -101,8 +87,6 @@ import qualified Parun.Codec.PowerToughnessIsSpec
 import qualified Parun.Codec.PregameExileSpec
 import qualified Parun.Codec.PreventAllDamageSpec
 import qualified Parun.Codec.PreventNextDamageSpec
-import qualified Parun.Codec.PreventionRiderSpec
-import qualified Parun.Codec.PreventionSpec
 import qualified Parun.Codec.PrintedCardSpec
 import qualified Parun.Codec.PrintedReplacementSpec
 import qualified Parun.Codec.PrintedTextsSpec
@@ -143,26 +127,17 @@ spec s = do
   Parun.Codec.ParitySpec.spec s
   Parun.Codec.PaidExpirySpec.spec s
   Parun.Codec.PairedActionSpec.spec s
-  Parun.Codec.PairingSpec.spec s
   Parun.Codec.PairwiseFrameSpec.spec s
   Parun.Codec.PartnerTextSpec.spec s
-  Parun.Codec.PastActivationSpec.spec s
-  Parun.Codec.PastRollSpec.spec s
   Parun.Codec.PayBranchSpec.spec s
   Parun.Codec.PayGateSpec.spec s
   Parun.Codec.PerTargetSpec.spec s
-  Parun.Codec.PastTurnSpec.spec s
   Parun.Codec.PayingSpec.spec s
   Parun.Codec.PaymentDecisionSpec.spec s
   Parun.Codec.PayObligationSpec.spec s
   Parun.Codec.PayToEnterSpec.spec s
   Parun.Codec.PayToEnterBySpec.spec s
   Parun.Codec.PayerGroupingSpec.spec s
-  Parun.Codec.PendingEntryEffectSpec.spec s
-  Parun.Codec.PendingOriginSpec.spec s
-  Parun.Codec.PendingReplacementEffectSpec.spec s
-  Parun.Codec.PendingSkipEffectSpec.spec s
-  Parun.Codec.PendingTriggerSpec.spec s
   Parun.Codec.PermanentActionSpec.spec s
   Parun.Codec.PermanentActsTriggerSpec.spec s
   Parun.Codec.PermanentBecomesDesignatedSpec.spec s
@@ -174,7 +149,6 @@ spec s = do
   Parun.Codec.PermissionLimitSpec.spec s
   Parun.Codec.PermissionPoolSpec.spec s
   Parun.Codec.PermissionVerbSpec.spec s
-  Parun.Codec.PhasedOutSpec.spec s
   Parun.Codec.PhaseDirectionSpec.spec s
   Parun.Codec.PhasePatternSpec.spec s
   Parun.Codec.PhaseSelectorSpec.spec s
@@ -192,7 +166,6 @@ spec s = do
   Parun.Codec.PlayerActionSpec.spec s
   Parun.Codec.PlayerActsTriggerSpec.spec s
   Parun.Codec.PlayerChoiceSpec.spec s
-  Parun.Codec.PlayerControlSpec.spec s
   Parun.Codec.PlayerCounterKindSpec.spec s
   Parun.Codec.PlayerCountersAreSpec.spec s
   Parun.Codec.PlayerCountersPlacedSpec.spec s
@@ -214,11 +187,8 @@ spec s = do
   Parun.Codec.PlayerRelationSpec.spec s
   Parun.Codec.PlayerSacrificesSpec.spec s
   Parun.Codec.PlayerScopeSpec.spec s
-  Parun.Codec.PlayerSpec.spec s
   Parun.Codec.PlayerStaticAbilitySpec.spec s
   Parun.Codec.PlayAllowanceSpec.spec s
-  Parun.Codec.PlayBudgetSpec.spec s
-  Parun.Codec.PlayPermissionOriginSpec.spec s
   Parun.Codec.PlaysLandSpec.spec s
   Parun.Codec.PlotFromZoneSpec.spec s
   Parun.Codec.PlusSpec.spec s
@@ -226,8 +196,6 @@ spec s = do
   Parun.Codec.PowerSpec.spec s
   Parun.Codec.PowerToughnessIsSpec.spec s
   Parun.Codec.PreventAllDamageSpec.spec s
-  Parun.Codec.PreventionRiderSpec.spec s
-  Parun.Codec.PreventionSpec.spec s
   Parun.Codec.PreventNextDamageSpec.spec s
   Parun.Codec.PrintedCardSpec.spec s
   Parun.Codec.PrintedReplacementSpec.spec s

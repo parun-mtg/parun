@@ -141,7 +141,6 @@ import qualified Parun.Types.HoldsBound as HoldsBound
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
-import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.KnownPrintings as KnownPrintings
@@ -4064,10 +4063,8 @@ gatherGiven typesSettled stripped waited functioning gs =
       -- and exile, so what the walk costs per card is the whole of what it costs:
       -- mayStateZone below settles the common card without building a face, and
       -- Game.faceOfObject takes one lookup where the chain through Game.faceOf
-      -- took three. Not implemented: nothing asserts what that walk costs per
-      -- card -- a per-library-card ceiling held both until measuring bytes was
-      -- judged too compiler-specific to keep (gap #578). See #1935, which
-      -- measured the walk at 26% of the suite before them.
+      -- took three. No test asserts that cost, by choice; see #578. The walk
+      -- was 26% of the suite before them; see #1935.
       stateable = stateableIn gs
       stating = staticStating gs
       fromStatingCard zone printings cardId = case Game.lookupObject cardId gs of
@@ -7787,7 +7784,7 @@ lendersFrom from src gs = case from of
   LentCards.Bound -> (Zone.Stack, [])
 
 -- CR 702: an object's keyword abilities after the layer fold, counted per
--- keyword. Most readers want hasKeyword or totalToxic.
+-- keyword. Most readers want hasKeyword.
 keywordsOf :: ObjectId.ObjectId -> GameState.GameState -> Map.Map Keyword.Type.Keyword Natural.Type.Natural
 keywordsOf = keywordsGiven Map.empty
 
@@ -8729,8 +8726,7 @@ elsewhereGrants p gs =
 -- Does a granted ability write a modification satisfying `p` once its new host
 -- holds it? Only a STATIC one writes anything (CR 113.3d); the gates asking
 -- this widen what is gathered, so a stored grant of one is read as its parts.
--- A regression fence: no card in the pool grants a static ability that grants
--- a keyword or a type.
+-- Rune of Flight's grant is one.
 grantedStaticWrites :: (Rewrite.Modification -> Bool) -> GrantedAbility.GrantedAbility Card.Type.Card -> Bool
 grantedStaticWrites p g = case g of
   GrantedAbility.Static sa -> Foldable.any p (StaticAbility.modifications sa)
@@ -9191,16 +9187,12 @@ isBattleFrom :: [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> Bool
 isBattleFrom cands oid gs = Set.member CardType.Battle (PC.cardTypes (projectFrom cands oid gs))
 
 -- Membership, which DISCARDS the count -- right for every keyword whose extra
--- instances the rules call redundant (CR 702.3c). totalToxic is the other shape.
+-- instances the rules call redundant (CR 702.3c). Keyword.totalValue is the other shape.
 hasKeyword :: Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Bool
 hasKeyword = hasKeywordGiven Map.empty
 
 hasKeywordGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Bool
 hasKeywordGiven pcs keyword oid gs = Map.member keyword (keywordsGiven pcs oid gs)
-
--- Rule 702.164b: a creature's total toxic value (Keyword.totalValue).
-totalToxic :: ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
-totalToxic oid gs = Keyword.totalValue KeywordFamily.Toxic (keywordsOf oid gs)
 
 -- The battlefield permanents a player controls (CR 108.4). Computes the grant
 -- list ONCE and threads it, which is linear rather than quadratic.

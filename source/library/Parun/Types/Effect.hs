@@ -272,11 +272,11 @@ data Effect card ability
     -- says, showing each first where the card prints CR 701.20a's reveal
     -- (Burning Wish). The Filter is evaluated against the printed face, no
     -- object existing out there to project.
+    -- The reveal is logged as the card arrives, GameEvent.Revealed being keyed on an
+    -- ObjectId and outside the game having none; see #2450.
     --
-    -- Not implemented: where the reveal is printed it happens as the card
-    -- arrives at its destination rather than before the move, GameEvent.Revealed being
-    -- keyed on an ObjectId and outside the game having none to key it on
-    -- (#2450).
+    -- Not implemented: showing a revealed card that stays outside the game
+    -- (#16357).
     FromOutsideTheGame FromOutsideTheGame.FromOutsideTheGame
   | -- | CR 608.2n: this spell goes to exile as this instruction runs, rather
     -- than to its owner's graveyard at the end of its resolution (Burning Wish).

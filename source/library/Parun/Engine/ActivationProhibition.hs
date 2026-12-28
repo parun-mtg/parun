@@ -52,7 +52,7 @@ import qualified Parun.Types.TextWord as TextWord
 -- differently, and restating the CR 305.7 and CR 604.2 gates in the second one
 -- is how the two come to disagree.
 --
--- A row's criteria are NOT applied here. `cantActivate` asks about one
+-- A row's criteria are NOT applied here. `cantActivateGiven` asks about one
 -- activation window and `namedSubjects` about the whole ability, so which rows
 -- survive is the reader's question rather than the walk's.
 gathered :: GameState.GameState -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.ActivationProhibition)]
@@ -103,10 +103,8 @@ gathered gs =
 -- Parun.Engine.CombatRestriction.restricted gives: a caller narrowing a whole
 -- battlefield asks this once and tests against the answer, where a predicate
 -- would re-walk the battlefield per candidate.
-cantActivate :: AbilityFacts.AbilityFacts -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
-cantActivate facts candidates gs = cantActivateGiven (Projection.projectAll gs) (Projection.controlGrants gs) (gathered gs) facts candidates gs
-
--- The same question given a board the caller has already walked: `rows` MUST be
+--
+-- Given a board the caller has already walked: `rows` MUST be
 -- `gathered gs`'s own answer, and `pcs` and `grants` the same board's, which a
 -- per-ability loop takes once rather than per ability.
 cantActivateGiven :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.ActivationProhibition)] -> AbilityFacts.AbilityFacts -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
@@ -149,7 +147,7 @@ cantActivateGiven pcs grants rows facts candidates gs =
 -- under one name, so either reaching a permanent offers that permanent's
 -- controller the action.
 --
--- EVERY activated ability whatever the row's criteria, unlike `cantActivate`: what is offered is the ability
+-- EVERY activated ability whatever the row's criteria, unlike `cantActivateGiven`: what is offered is the ability
 -- rather than one activation window, and one payment lifts whatever the ability
 -- states.
 --
@@ -183,14 +181,6 @@ named pcs grants source changes prohibition candidate gs =
         candidate
         (if Foldable.null changes then affected else Projection.rewriteAffected changes affected)
         gs
-
--- The same question about ONE permanent, which is what both gates hold: an
--- activation window is asked about the ability's own source and facts.
---
--- Not a cheaper computation, just a narrower one -- the walk above is over the
--- battlefield either way, and the candidate list it filters is the singleton.
-prohibited :: AbilityFacts.AbilityFacts -> ObjectId.ObjectId -> GameState.GameState -> Bool
-prohibited facts oid gs = Set.member oid (cantActivate facts [oid] gs)
 
 -- `prohibited` given a board the caller has already walked (cantActivateGiven).
 prohibitedGiven :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.ActivationProhibition)] -> AbilityFacts.AbilityFacts -> ObjectId.ObjectId -> GameState.GameState -> Bool

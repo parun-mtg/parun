@@ -295,7 +295,7 @@ targetSpec s registry = Spec.describe s "Target" $ do
     Spec.assertEqWith s "both players, no creatures" (Target.legalRecipients StackObjectKind.Spell Nothing S.noSource (TargetSlot.required Pool.Players Nothing) gs) expected
   -- CR 109.2 / 115.1a / 700.2c: "target Wall" (Chaos Charm) is any permanent
   -- whose PROJECTED subtypes include Wall. Wall of Stone (a real 0/8 Creature -
-  -- Wall, M4g) and Firdoch Core (a noncreature with changeling) are the Walls; a
+  -- Wall) and Firdoch Core (a noncreature with changeling) are the Walls; a
   -- Piker is the non-Wall control.
   Spec.it s "CR 109.2 / 115.1a / 700.2c \"target Wall\" offers a Wall, creature or not, but not a non-Wall creature" $ do
     wallOfStone <- S.printingOf s registry "Wall of Stone"
@@ -2297,9 +2297,3 @@ spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
 -- looked at the cards and its shuffle re-minted them (CR 701.20d / 701.20e).
 libraryNames :: PlayerId.PlayerId -> GameState.GameState -> [Maybe CardName.CardName]
 libraryNames pid gs = fmap (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Game.zoneMembers Zone.Library pid gs)
-
--- What a later payer's prompt says an earlier payer decided (CR 101.4b).
-told :: PayerAnswer.PayerAnswer -> PaymentDecision.PaymentDecision
-told answer = case answer of
-  PayerAnswer.Declined _ -> PaymentDecision.Declines
-  PayerAnswer.Paid {} -> PaymentDecision.Pays

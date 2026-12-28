@@ -5319,7 +5319,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "the same atom over objects is not" (isBoundCounts (CardSpec.survey destroying)) (0, 1)
     Spec.assertBool s (not (isBoundOffends (CardSpec.survey destroying))) "and the lint accepts it"
     -- THE THIRD POSITION: a CR 118.12 gate's cost, measured and paid with the
-    -- resolving object's slots (Cost.canPayReading, Cost.payReading), so the
+    -- resolving object's slots (Cost.canPayReading, Cost.payReadingThen), so the
     -- same buried atom is answerable there and accepted -- Calim, Djinn
     -- Emperor's "two other cards named Calim" is the printing.
     --

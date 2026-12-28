@@ -85,10 +85,8 @@ import qualified Parun.Types.Timed as Timed
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
-aviatorName, jumpName, cloneName, twincastName :: CardName.CardName
-aviatorName = CardName.MkCardName (Text.pack "Encouraging Aviator")
+jumpName, twincastName :: CardName.CardName
 jumpName = CardName.MkCardName (Text.pack "Jump")
-cloneName = CardName.MkCardName (Text.pack "Clone")
 twincastName = CardName.MkCardName (Text.pack "Twincast")
 
 -- Every cast this player is offered, by the NAME of the half being offered --

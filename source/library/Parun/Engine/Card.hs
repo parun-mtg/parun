@@ -1757,13 +1757,6 @@ allEffects face = Modal.allEffects (Face.spell face)
 allTargetSlots :: Face.Face Card.Card -> Map.Map SlotName.SlotName TargetSlot.TargetSlot
 allTargetSlots face = Map.union (enchantSlotMap face) (Modal.allTargetSlots (Face.spell face))
 
--- The target slots of one mode by index (CR 700.2c: only the chosen mode's
--- slots). Nothing if the index is out of range (total). The enchant slot is
--- NOT part of this -- it answers "what does mode i declare", and CR 303.4a's
--- slot is declared by the card, not by any mode.
-modeTargetSlots :: ModeIndex.ModeIndex -> Face.Face Card.Card -> Maybe (Map.Map SlotName.SlotName TargetSlot.TargetSlot)
-modeTargetSlots idx face = Modal.modeTargetSlots idx (Face.spell face)
-
 -- CR 608.2c/700.2: the CHOSEN modes only, each with the instance naming which
 -- mode and which occurrence of it, in printed order -- the Seq is kept sorted by
 -- the casting path. Out-of-range indices contribute nothing (total via
@@ -1905,7 +1898,7 @@ mutateSlotMapGiven mutating = if mutating then Map.singleton mutateSlot Keyword.
 -- CR 303.4a / 702.5a: the enchant abilities' target slot as a one-entry map,
 -- empty for every non-Aura. ONE slot however many instances of enchant the
 -- face has, since CR 303.4a gives an Aura spell a single target and CR 702.5c
--- makes the instances narrow it together (enchantTargetSlot below). Merged into
+-- makes the instances narrow it together (foldEnchant below). Merged into
 -- the two functions above, and passed to Target.fillableModes by the two gates in
 -- Parun.Engine.Cast that ask once for the whole spell rather than once per CR
 -- 601.2b candidate -- entwineOffer and castProposed's mode gate, both of which run
@@ -1944,9 +1937,7 @@ enchantSlotMapGiven enchants = case foldEnchant enchants of
 -- an enchant slot is always required. Parun.AuraSpec's "CR 702.5c enchant
 -- permanent then enchant creature offers no land" proves the pool is not the
 -- first instance's.
-enchantTargetSlot :: Face.Face card -> Maybe TargetSlot.TargetSlot
-enchantTargetSlot = foldEnchant . Face.enchant
-
+--
 -- The fold itself, over the instances rather than over a face: CR 702.5c's
 -- conjunction has to answer the same way whether the instances were PRINTED or
 -- GRANTED (Modification.GainEnchant), and this is the one place either

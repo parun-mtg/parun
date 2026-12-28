@@ -38,7 +38,6 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
-import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -61,20 +60,6 @@ luring lure mine theirs =
         attacker : _ ->
           let (aura, withAura) = S.addPermanent lure S.alice gs
            in (S.attach aura attacker withAura, ours, yours)
-
--- A Curse of the Nightly Hunt attached to `who`, on a fresh combat board.
-cursing :: Printing.Printing -> PlayerId.PlayerId -> [Printing.Printing] -> [Printing.Printing] -> (GameState.GameState, [ObjectId.ObjectId], [ObjectId.ObjectId])
-cursing curse who mine theirs =
-  let (gs, ours, yours) = S.combatBoardOf mine theirs
-   in (cursingBoard curse who gs, ours, yours)
-
--- The same Curse, attached to a board that already exists. What `cursing` is
--- built from, and what a board it cannot build -- `jaceBoard`'s, which needs its
--- planeswalker's loyalty counters placed first -- reaches for instead.
-cursingBoard :: Printing.Printing -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
-cursingBoard curse who gs =
-  let (aura, withAura) = S.addPermanent curse S.alice gs
-   in S.attachTo aura (Recipient.ToPlayer who) withAura
 
 -- CR 508.1c read through CR 506.5, proved by Bonded Construct ("{1} Artifact
 -- Creature -- Construct 2/1, This creature can't attack alone") -- the attacking
@@ -474,7 +459,7 @@ combatLegalitySpec s registry = Spec.describe s "CombatLegality" $ do
 keywordSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 keywordSpec s registry = Spec.describe s "Keyword" $ do
   let gs0 = Setup.emptyGame S.bothPlayers
-      -- Each M2a printing carries exactly its one keyword and no other.
+      -- Each of these printings carries exactly its one keyword and no other.
       carriesOnly :: (Stack.HasCallStack) => (String, Keyword.Keyword) -> n ()
       carriesOnly (name, keyword) =
         Spec.it s (name <> " carries exactly " <> show keyword) $ do
@@ -482,7 +467,7 @@ keywordSpec s registry = Spec.describe s "Keyword" $ do
           let (oid, gs) = S.addPermanent printing S.alice gs0
           Spec.assertEqWith s "keywords" (Projection.keywordsOf oid gs) (Map.singleton keyword 1)
           Spec.assertBool s (Projection.hasKeyword keyword oid gs) "hasKeyword"
-  Foldable.traverse_ carriesOnly S.m2aKeywords
+  Foldable.traverse_ carriesOnly S.soleKeywords
   Spec.it s "a Piker has no keywords" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (oid, gs) = S.addPermanent piker S.alice gs0

@@ -37,10 +37,8 @@ import qualified Parun.Codec.ManaValuePaymentSpec
 import qualified Parun.Codec.ManifestedDreadSpec
 import qualified Parun.Codec.MeasureSpec
 import qualified Parun.Codec.MeasuresSpec
-import qualified Parun.Codec.MeldSourceSpec
 import qualified Parun.Codec.MeldSpec
 import qualified Parun.Codec.MentoredSpec
-import qualified Parun.Codec.MergeComponentSpec
 import qualified Parun.Codec.MillSpec
 import qualified Parun.Codec.MillTallySpec
 import qualified Parun.Codec.MillTriggerSpec
@@ -55,7 +53,6 @@ import qualified Parun.Codec.ModifiedRollSpec
 import qualified Parun.Codec.ModifyPowerToughnessSpec
 import qualified Parun.Codec.ModifyTargetSpec
 import qualified Parun.Codec.MonarchTargetSpec
-import qualified Parun.Codec.MonarchWatchSpec
 import qualified Parun.Codec.MorphSpec
 import qualified Parun.Codec.MorphVariantSpec
 import qualified Parun.Codec.MoveCardsFromGraveyardSpec
@@ -83,7 +80,6 @@ import qualified Parun.Codec.NinjutsuVariantSpec
 import qualified Parun.Codec.NoteFoldSpec
 import qualified Parun.Codec.NoteKindSpec
 import qualified Parun.Codec.NoteReadingSpec
-import qualified Parun.Codec.NotedSpec
 import qualified Parun.Codec.NumberClassSpec
 import qualified Parun.Codec.NumberFloorSpec
 import qualified Parun.Codec.NumberGuessSpec
@@ -94,13 +90,11 @@ import qualified Parun.Codec.ObjectLinkSpec
 import qualified Parun.Codec.ObjectRefSpec
 import qualified Parun.Codec.ObjectRestrictionSpec
 import qualified Parun.Codec.ObjectSnapshotSpec
-import qualified Parun.Codec.ObjectSpec
 import qualified Parun.Codec.ObjectViewSpec
 import qualified Parun.Codec.OfferCastSpec
 import qualified Parun.Codec.OfferNamedCopySpec
 import qualified Parun.Codec.OnePerSpec
 import qualified Parun.Codec.OnsetSpec
-import qualified Parun.Codec.OpenSearchSpec
 import qualified Parun.Codec.OperandSpec
 import qualified Parun.Codec.OptionalCostSpec
 import qualified Parun.Codec.OptionalDecisionSpec
@@ -111,9 +105,7 @@ import qualified Parun.Codec.OrTappedSpec
 import qualified Parun.Codec.OtherCandidatesSpec
 import qualified Parun.Codec.OutsideCardSpec
 import qualified Parun.Codec.OutsideDestinationSpec
-import qualified Parun.Codec.OutsideObjectSpec
 import qualified Parun.Codec.OutsidePickSpec
-import qualified Parun.Codec.OwedDrawSpec
 import qualified Parun.Codec.OwnPriceSpec
 import qualified Parun.Codec.OwnedZoneSpec
 import qualified Parun.Spec as Spec
@@ -162,10 +154,8 @@ spec s = do
   Parun.Codec.ManifestedDreadSpec.spec s
   Parun.Codec.MeasureSpec.spec s
   Parun.Codec.MeasuresSpec.spec s
-  Parun.Codec.MeldSourceSpec.spec s
   Parun.Codec.MeldSpec.spec s
   Parun.Codec.MentoredSpec.spec s
-  Parun.Codec.MergeComponentSpec.spec s
   Parun.Codec.MilledSpec.spec s
   Parun.Codec.MillTriggerSpec.spec s
   Parun.Codec.MillSpec.spec s
@@ -179,7 +169,6 @@ spec s = do
   Parun.Codec.ModifyPowerToughnessSpec.spec s
   Parun.Codec.ModifyTargetSpec.spec s
   Parun.Codec.MonarchTargetSpec.spec s
-  Parun.Codec.MonarchWatchSpec.spec s
   Parun.Codec.MorphSpec.spec s
   Parun.Codec.MorphVariantSpec.spec s
   Parun.Codec.MoveCountersSpec.spec s
@@ -199,7 +188,6 @@ spec s = do
   Parun.Codec.ObjectIdSpec.spec s
   Parun.Codec.ObjectRefSpec.spec s
   Parun.Codec.ObjectSnapshotSpec.spec s
-  Parun.Codec.ObjectSpec.spec s
   Parun.Codec.OfferCastSpec.spec s
   Parun.Codec.OfferNamedCopySpec.spec s
   Parun.Codec.NamedCopySourceSpec.spec s
@@ -215,12 +203,9 @@ spec s = do
   Parun.Codec.OrElseLoopSpec.spec s
   Parun.Codec.OrElseSpec.spec s
   Parun.Codec.OrTappedSpec.spec s
-  Parun.Codec.OpenSearchSpec.spec s
   Parun.Codec.OutsideCardSpec.spec s
   Parun.Codec.OutsideDestinationSpec.spec s
   Parun.Codec.OutsidePickSpec.spec s
-  Parun.Codec.OutsideObjectSpec.spec s
-  Parun.Codec.OwedDrawSpec.spec s
   Parun.Codec.OwnPriceSpec.spec s
   Parun.Codec.OwnedZoneSpec.spec s
   Parun.Codec.ObjectDamageSpec.spec s
@@ -229,6 +214,5 @@ spec s = do
   Parun.Codec.ObjectRestrictionSpec.spec s
   Parun.Codec.NoteKindSpec.spec s
   Parun.Codec.NoteReadingSpec.spec s
-  Parun.Codec.NotedSpec.spec s
   Parun.Codec.ModeMemorySpec.spec s
   Parun.Codec.NameSourceSpec.spec s

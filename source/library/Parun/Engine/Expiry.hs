@@ -455,7 +455,7 @@ following oid gs =
 -- mistaken for it and the bound needs no upper half.
 --
 -- Asked by Parun.Engine.CombatRestriction, Parun.Engine.AttackRequirement,
--- Parun.Engine.Cast.permitsPlayUnderPermission, Parun.Engine.PlayerEffect.applying,
+-- permissionOpen below, Parun.Engine.PlayerEffect.applying,
 -- Parun.Engine.Replacement.collect and Parun.Engine.RestrictedCreatures.prohibited;
 -- Parun.EffectLintSpec's windowOffends keeps a window off every other carrier.
 begun :: GameState.GameState -> Expiry.Expiry -> Bool
@@ -500,7 +500,7 @@ unbegun expiry = case expiry of
 -- names them, its duration's window has begun (`begun`), and its own condition
 -- holds -- Hama, the Bloodbender's "during your turn", read live against the
 -- permission's source as sweepConditional reads a duration's. The one question
--- Parun.Engine.Cast.permitsPlayUnderPermission and Parun.Engine.Cost's exile arm share,
+-- openPermissions and Parun.Engine.Cost's exile arm share,
 -- so a cast allowed by some other permission outside this one's window is never
 -- priced by it.
 permissionOpen :: PlayerId.PlayerId -> ExilePlayPermission.ExilePlayPermission -> GameState.GameState -> Bool

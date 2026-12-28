@@ -24,7 +24,6 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Face as Face
-import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
@@ -237,32 +236,6 @@ changeZoneEnteringIn settle asOf batch seed seat source oid requestedDest positi
 -- this play onto the arriving land (Parun.Engine.Cast.installLandEntry).
 changeZoneShowing :: Settle.Settle -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Zone.Zone -> Maybe CardName.CardName -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
 changeZoneShowing settle under oid requestedDest shown = Core.changeZoneAttaching settle Nothing Set.empty oid requestedDest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty under shown Facing.FaceUp False False CarryOver.Played False Seq.empty
-
--- changeZoneShowing for a move that puts the object into its destination FACE
--- DOWN -- the CR 110.5b "unless a spell or ability says otherwise" that morph is.
---
--- The two rules that need it are the two ends of one cast. CR 708.4: "Objects
--- that are cast face down are turned face down BEFORE they are put onto the
--- stack, so effects that care about the characteristics of a spell will see only
--- the face-down spell's characteristics" -- so the facing is part of the move
--- and not a stamp applied to what it hands back, exactly as CR 709.3a's chosen
--- half is. And that rule's last sentence, "the permanent the spell becomes will
--- be a face-down permanent", which is the stack-to-battlefield move
--- Parun.Engine.Stack makes. CR 708.3's permanent PUT onto the battlefield face
--- down does NOT come through here: it is a move whose effect says how the object
--- enters, riders and all, so it is changeZoneEntering's faceDown rider.
---
--- A separate door rather than an eighth parameter on changeZoneShowing, as
--- changeZoneEntering is: the ordinary move leaves CR 110.5b's default standing
--- and has no facing to name.
---
--- The face name goes along, and is not in tension with CR 708.2a's "no name":
--- Object.face records WHICH HALF of the card is underneath, not what the object
--- is called, and the substitution that empties the name reads it (faceOf) rather
--- than being stored. Turning the permanent face up is what makes it observable
--- again (CR 708.8).
-changeZoneFaceDown :: Settle.Settle -> ObjectId.ObjectId -> Zone.Zone -> Maybe CardName.CardName -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
-changeZoneFaceDown settle oid requestedDest shown = Core.changeZoneAttaching settle Nothing Set.empty oid requestedDest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing shown (Facing.faceDown FaceDownReason.Morphed) False False CarryOver.NotCarried False Seq.empty
 
 -- CR 601.2a's move: the card goes onto the stack and "that player becomes its
 -- controller". The caster is carried BY THE MOVE, for the reason CR 709.3a

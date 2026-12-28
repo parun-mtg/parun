@@ -175,10 +175,8 @@ spec s = Spec.describe s "Parun.Codec.ActivatedAbility" $ do
           Nothing
       )
       " {\"cost\":{\"mana\":null,\"components\":[{\"type\":\"TapThis\"}]},\"modal\":{\"modes\":[{}]},\"restrictions\":[{\"type\":\"DuringPhase\",\"value\":{\"window\":{\"type\":\"Step\",\"value\":{\"type\":\"Combat\",\"value\":\"DeclareAttackers\"}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}}},{\"type\":\"AttackedThisStep\"}]} "
-  -- CR 702.6a: the stamp Parun.Engine.Keyword.mintedBy writes, which is the one
-  -- key no card in data/cards/ carries -- an ability already on the stack has to
-  -- round-trip it, since Parun.Codec.GameState reaches this codec through
-  -- Parun.Codec.Object.
+  -- CR 702.6a: the stamp Parun.Engine.Keyword.mintedBy writes, which no
+  -- card in data/cards/ carries.
   Spec.it s "the keyword an ability was minted from round-trips" $
     CommonSpec.assertJsonCodec
       s

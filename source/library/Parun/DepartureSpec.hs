@@ -171,7 +171,7 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
     Spec.assertEq s (Game.stillPlaying after) [S.bob]
 
   Spec.it s "CR 800.4a/800.4m seating is the SEATING roster: a departure does not shorten it" $ do
-    -- The whole of M5.6a rests on this. CR 800.4m needs the departed seat to
+    -- Every departure rests on this. CR 800.4m needs the departed seat to
     -- know when their turn WOULD have begun, and CR 800.4a's last sentence
     -- needs their position to find their successor. Pruning seating makes
     -- both impossible; every read filters through stillPlaying instead.

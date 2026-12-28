@@ -29,7 +29,7 @@ spec s = Spec.describe s "Parun.Codec.LookAt" $ do
           (PlayerRef.Relative PlayerRelation.You)
       )
       " {\"ref\":{\"type\":\"TopOfLibrary\",\"value\":{\"count\":{\"type\":\"Literal\",\"value\":1},\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}},\"slot\":\"looked\"} "
-  -- A non-default looker is written out; nothing in the pool has one yet.
+  -- A non-default looker is written out, as Atris's opponent is.
   Spec.it s "MkLookAt, a named looker" $
     CommonSpec.assertCodec
       s
