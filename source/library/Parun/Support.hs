@@ -120,6 +120,7 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Key as Key
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoopTally as LoopTally
@@ -1880,7 +1881,7 @@ oneMountainState mountain ph =
           GameState.bookkeeping =
             Game.blankBookkeeping
               { Bookkeeping.nextObjectId = ObjectId.MkObjectId 1,
-                Bookkeeping.printings = Map.singleton printingId mountain,
+                Bookkeeping.printings = KnownPrintings.fromMap (Map.singleton printingId mountain),
                 Bookkeeping.printingIds = Map.singleton mountain printingId,
                 Bookkeeping.nextPrintingId = PrintingId.MkPrintingId 1,
                 Bookkeeping.nextTimestamp = Timestamp.MkTimestamp 1

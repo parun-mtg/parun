@@ -107,6 +107,7 @@ import qualified Parun.Types.HandActionIndex as HandActionIndex
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordInstance as KeywordInstance
+import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.LandOrNonland as LandOrNonland
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -1057,7 +1058,7 @@ optionalSlots gs source =
 -- modes, whose bullets number its modes.
 printedBullet :: GameState.GameState -> ModeIndex.ModeIndex -> Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Maybe Text.Text
 printedBullet gs idx modal = Maybe.listToMaybe $ do
-  printing <- Map.elems (Bookkeeping.printings (GameState.bookkeeping gs))
+  printing <- Map.elems (KnownPrintings.byId (Bookkeeping.printings (GameState.bookkeeping gs)))
   face <- NonEmpty.toList (Card.faces (Printing.card printing))
   Maybe.maybeToList (bulletOf (Face.spell face : fmap ActivatedAbility.modal (Face.activatedAbilities face) <> fmap TriggeredAbility.modal (Face.triggeredAbilities face)) (foldMap Text.lines (Face.oracleText face)) idx modal)
 

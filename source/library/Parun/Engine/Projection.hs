@@ -144,6 +144,7 @@ import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.KeywordInstance as KeywordInstance
+import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LentCards as LentCards
@@ -4012,6 +4013,7 @@ gatherGiven typesSettled stripped waited functioning gs =
       spells = Foldable.concatMap fromSpell (Game.allStacks gs)
       fromGraveyardCard cardId = case Game.lookupObject cardId gs of
         Nothing -> []
+        Just cardObj | not (mayBearStatic gs cardObj) -> []
         Just cardObj -> case View.abilityFaceOf cardId cardObj gs of
           Nothing -> []
           Just face ->
@@ -4209,8 +4211,8 @@ statesZone zone = Set.member zone . StaticAbility.functionsFrom
 -- Game.resolveFaceFor's layout case, a NonEmpty, and Card.foldSplit's merge.
 -- gatherGiven's stating walks read it once per card in every hand, every
 -- library and exile on every projection, so that difference is the walk; see
--- #1935. The fold over the printed faces is statingPrintings', once per
--- printing rather than once per card, so a walk binds its set once and asks it
+-- #1935. The fold over the printed faces is KnownPrintings.fromMap's, once per
+-- printing a game learns, so a walk binds its set once and asks it
 -- of every card; on a board where no printing states the zone the set is empty
 -- and the question costs nothing (#6465).
 --
@@ -4226,21 +4228,21 @@ mayStateZone stating obj = case Object.facing obj of
   -- common empty set costs no printing lookup (#9687).
   Facing.FaceUp -> (not (Set.null stating) && maybe False (\x -> Set.member x stating) (Game.printingIdOfSource (Object.source obj))) || Maybe.isJust (Game.copyStampOf obj)
 
--- The printings any of whose faces states a zone, by `stated`, asked zone by
--- zone: mayStateZone's sets. Game.printingIdOfSource names the printing
--- Game.cardOfSource reads, so a member is exactly a card whose printed faces
--- could state the zone. Partially applied once per walk: one pass over the
--- printings serves every zone, and on almost every board leaves none to ask.
-statingPrintings :: (Face.Face Card.Type.Card -> Set.Set Zone.Zone) -> GameState.GameState -> Zone.Zone -> Set.Set PrintingId.PrintingId
-statingPrintings stated gs =
-  let zonesOf = foldMap stated . Card.Type.faces . Printing.card
-      stating = Map.filter (not . Set.null) (Map.Lazy.map zonesOf (Bookkeeping.printings (GameState.bookkeeping gs)))
-   in \zone -> Map.keysSet (Map.filter (Set.member zone) stating)
+-- mayStateZone's question of any static ability at all, whatever zone it
+-- functions from: a graveyard's cards, which may state none (CR 113.6f).
+mayBearStatic :: GameState.GameState -> Object.Object -> Bool
+mayBearStatic gs = mayStateZone (KnownPrintings.withStatics (Bookkeeping.printings (GameState.bookkeeping gs)))
+
+-- The printings any of whose faces states a zone, by `stated`: mayStateZone's
+-- sets. Game.printingIdOfSource names the printing Game.cardOfSource reads, so
+-- a member is exactly a card whose printed faces could state the zone.
+statingPrintings :: (KnownPrintings.KnownPrintings -> Map.Map Zone.Zone (Set.Set PrintingId.PrintingId)) -> GameState.GameState -> Zone.Zone -> Set.Set PrintingId.PrintingId
+statingPrintings stated gs zone = Map.findWithDefault Set.empty zone (stated (Bookkeeping.printings (GameState.bookkeeping gs)))
 
 -- The printings with a static ability stating a zone: mayStateZone's sets for
 -- the static walks.
 staticStating :: GameState.GameState -> Zone.Zone -> Set.Set PrintingId.PrintingId
-staticStating = statingPrintings (foldMap StaticAbility.functionsFrom . Face.staticAbilities)
+staticStating = statingPrintings KnownPrintings.staticsStating
 
 -- Fold over every card in one per-player zone, across every player, WITHOUT
 -- materializing the ids: gatherGiven walks the two hidden zones on every
@@ -8573,7 +8575,7 @@ replacementsAffecting gs =
           <> foldStatingCards stateable GameState.library (rowStating Zone.Library) (statedFrom Zone.Library) gs
           <> Foldable.concatMap (statedFrom Zone.Exile (rowStating Zone.Exile)) (Set.toList (GameState.exile gs))
           <> Foldable.concatMap (statedFrom Zone.Command (rowStating Zone.Command)) statingCommand
-      rowStating = statingPrintings (foldMap PrintedReplacement.functionsFrom . Face.replacementEffects) gs
+      rowStating = statingPrintings KnownPrintings.replacementsStating gs
       stateable = stateableIn gs
       -- The short-circuit guards the two walks that PROJECT, and nothing else:
       -- `stated` reads ability faces, behind mayStateZone everywhere but the
@@ -8718,7 +8720,7 @@ elsewhereGrants p gs =
           Just face -> Foldable.any (\sa -> statesZone zone sa && writes sa) (Face.staticAbilities face)
    in Foldable.any (grants Zone.Command) (Set.toList (GameState.command gs))
         || Foldable.any (grants Zone.Stack) (Game.allStacks gs)
-        || Foldable.any (grants Zone.Graveyard) (graveyardCards gs)
+        || Foldable.any (\oid -> maybe False (mayBearStatic gs) (Game.lookupObject oid gs) && grants Zone.Graveyard oid) (graveyardCards gs)
         || anyStatingCard stateable GameState.hand (stating Zone.Hand) (grantsStating Zone.Hand) gs
         || anyStatingCard stateable GameState.library (stating Zone.Library) (grantsStating Zone.Library) gs
         || Foldable.any (grantsStating Zone.Exile (stating Zone.Exile)) (Set.toList (GameState.exile gs))

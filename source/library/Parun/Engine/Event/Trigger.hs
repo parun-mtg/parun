@@ -130,6 +130,7 @@ import qualified Parun.Types.HeldBoard as HeldBoard
 import qualified Parun.Types.Instructed as Instructed
 import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
@@ -511,7 +512,7 @@ standingOf gs =
       -- Not implemented: Arena keeps a covercast trigger from a hidden zone
       -- hidden from opponents; here it is put on the stack in the open (#6391).
       statesHere zone = Foldable.any (Set.member zone . TriggeredAbility.functionsFrom) . Face.triggeredAbilities
-      statingIn = Projection.statingPrintings (foldMap TriggeredAbility.functionsFrom . Face.triggeredAbilities) gs
+      statingIn = Projection.statingPrintings KnownPrintings.triggersStating gs
       statedCandidate zone stating oid = case Game.lookupObject oid gs of
         Just obj
           | statedGrantInForce || Projection.mayStateZone stating obj,
