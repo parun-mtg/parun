@@ -41,6 +41,7 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Interpreter as Interpreter
 import qualified Parun.Legality as Legality
 import qualified Parun.Play.Command as Command
+import qualified Parun.Play.Draft as Draft
 import qualified Parun.Play.Key as Key
 import qualified Parun.Play.Limited as Limited
 import qualified Parun.Play.Sealed as Sealed
@@ -78,6 +79,7 @@ import qualified Parun.Web.Cards as Web.Cards
 import qualified Parun.Web.Change as Change
 import qualified Parun.Web.DeckBrowser as DeckBrowser
 import qualified Parun.Web.Decks as Web.Decks
+import qualified Parun.Web.Drafting as Drafting
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.History as History
@@ -396,7 +398,7 @@ lobby shell initial said pending =
                 Lobby.MkTournament Web.Tournament.MkEnter
                   | Lobby.enterable current,
                     Just set <- Monad.guard (Web.Tournament.listing entered) *> Web.Tournament.chosen entered ->
-                      openPacks shell (Lobby.yourName current) set (Web.Tournament.bots entered) >>= leaving
+                      openPacks shell (Lobby.yourName current) (Web.Tournament.source entered) set (Web.Tournament.bots entered) >>= leaving
                   | Lobby.enterable current -> do
                       started' <- enter shell (Lobby.entering current) (Web.Tournament.bots entered)
                       changeEvent shell (Monad.mplus started')
@@ -526,17 +528,19 @@ enter shell chooser styles = do
   entrants <- traverse entrant (fmap ((,) (Lobby.yourName chooser)) (Maybe.maybeToList (Lobby.mine chooser)) <> fmap (Bifunctor.first Just) drawn)
   pure (Tournament.new key Tournament.MkConstructed styles <$> (sequenceA entrants >>= \everyone -> everyone <$ Monad.guard (Foldable.length everyone == Tournament.size)))
 
--- | An event of this set's packs, the player called so and its bots playing
--- so, the player's packs opened; where that leads.
-openPacks :: (Stack.HasCallStack) => Shell -> Maybe Name.Name -> Text.Text -> (Difficulty.Difficulty, Persona.Persona) -> IO Navigate.Next
-openPacks shell you set styles =
-  withBoosters shell set $ \_ booster coloured title -> do
+-- | An event of this kind of this set's packs, the player called so and its
+-- bots playing so, the player's packs opened, and every bot's to draft; where
+-- that leads.
+openPacks :: (Stack.HasCallStack) => Shell -> Maybe Name.Name -> Web.Tournament.Source -> Text.Text -> (Difficulty.Difficulty, Persona.Persona) -> IO Navigate.Next
+openPacks shell you source set styles =
+  withBoosters shell set $ \_ booster coloured named -> do
     key <- Key.fresh
     began <- Clock.getMonotonicTime
-    let entrant name = Tournament.MkEntrant (Name.text <$> name) title Text.empty
-        packs = Sealed.opened Sealed.count coloured booster key 0
-        bots = fmap (\name -> entrant (Just name) []) (Lobby.botsNamedFor key you)
-    changeEvent shell (const (Just (Tournament.new key (Tournament.MkSealed set) styles (entrant you packs : bots))))
+    let drafting = source == Web.Tournament.MkDraft
+        (kind, count) = if drafting then (Tournament.MkDraft set, Draft.count) else (Tournament.MkSealed set, Sealed.count)
+        packs i = if i == 0 || drafting then Sealed.opened count coloured booster key i else []
+        entrant i name = Tournament.MkEntrant (Name.text <$> name) (Web.Tournament.called source named) Text.empty (packs i)
+    changeEvent shell (const (Just (Tournament.new key kind styles (zipWith entrant [0 ..] (you : fmap Just (Lobby.botsNamedFor key you))))))
     timed "Opened your packs" began
     pure Navigate.MkToBuilding
 
@@ -545,8 +549,8 @@ timed :: String -> Double -> IO ()
 timed what began = Clock.getMonotonicTime >>= \ended -> Browser.logLine (Text.pack (what <> " in " <> show (ended - began) <> " s"))
 
 -- | What this makes of the registry, the boosters of the set with this code,
--- their printings' colours (Sealed.colouring), and what a player calls an
--- event of them, once they have loaded; else a screen saying why they did not.
+-- their printings' colours (Sealed.colouring), and the set's name, once they
+-- have loaded; else a screen saying why they did not.
 withBoosters :: (Stack.HasCallStack) => Shell -> Text.Text -> (Registry.Registry Identity.Identity -> Booster.Type.Booster -> (PrintingIdentity.PrintingIdentity -> Set.Set Color.Color) -> Text.Text -> IO Navigate.Next) -> IO Navigate.Next
 withBoosters shell set use = do
   built <- untilBuilt shell (loadingScreen shell) [Loading.MkCards, Loading.MkRules] (registry <$> IORef.readIORef (loaded shell))
@@ -557,7 +561,7 @@ withBoosters shell set use = do
     Left problem -> notice shell [problem]
     Right (reg, (named, booster)) -> case Identity.runIdentity (Sealed.colouring reg booster) of
       Left corpus -> notice shell [Text.pack (Exception.displayException corpus)]
-      Right coloured -> use reg booster coloured (Web.Tournament.called (Web.Tournament.setName named))
+      Right coloured -> use reg booster coloured (Web.Tournament.setName named)
 
 -- | The event's next game, the deck of the bot to meet built first where it
 -- is still to be; else where to go instead: the event's page where there is
@@ -568,11 +572,13 @@ nextRound shell = do
   let dealt = maybe (Left Navigate.MkToEvents) Right . (>>= Web.Tournament.dealt)
   case running of
     Just event
-      | Tournament.MkSealed set <- Tournament.kind event,
+      | Just set <- Tournament.setOf (Tournament.kind event),
         Just bot <- Tournament.unbuilt event -> do
           onwards <- withBoosters shell set $ \reg booster coloured _ -> do
             began <- Clock.getMonotonicTime
-            let packs = Sealed.opened Sealed.count coloured booster (Tournament.seed event) bot
+            -- A drafter's pool is its picks, which the event keeps.
+            let picked = foldMap Tournament.packs (Tournament.entrantAt event bot)
+                packs = if Foldable.null picked then Sealed.opened Sealed.count coloured booster (Tournament.seed event) bot else picked
             case (,) <$> Identity.runIdentity (Sealed.missing reg event) <*> Identity.runIdentity (Sealed.built reg booster packs) of
               Left corpus -> notice shell [Text.pack (Exception.displayException corpus)]
               Right (_ : _, _) -> pure Navigate.MkToEvents
@@ -583,15 +589,23 @@ nextRound shell = do
           if onwards == Navigate.MkToRound then dealt <$> IORef.readIORef (tournament shell) else pure (Left onwards)
     _ -> pure (dealt running)
 
--- | The deck of the event in progress, still to build: its packs until the
--- player goes on from them, then the builder on it; where they lead. The
--- event's page where none is, or a card of its pool is missing.
+-- | The deck of the event in progress, still to build: its draft while under
+-- way, a sealed pool's packs until the player goes on from them, then the
+-- builder on it; where they lead. The event's page where none is, or a card of
+-- it is missing.
 building :: (Stack.HasCallStack) => Shell -> IO Navigate.Next
 building shell = do
-  running <- Monad.mfilter Tournament.building <$> IORef.readIORef (tournament shell)
-  case running >>= \event -> Tournament.entrantAt event 0 of
-    Nothing -> pure Navigate.MkToEvents
-    Just you -> do
+  running <- IORef.readIORef (tournament shell)
+  case running >>= \event -> (,) event <$> Tournament.entrantAt event 0 of
+    Just (event, you)
+      | Just set <- Tournament.setOf (Tournament.kind event),
+        Just draft <- Tournament.draft event ->
+          withBoosters shell set $ \reg booster _ _ ->
+            case (,) <$> Identity.runIdentity (Sealed.missing reg event) <*> Identity.runIdentity (Draft.known reg booster (Tournament.cards event)) of
+              Left corpus -> notice shell [Text.pack (Exception.displayException corpus)]
+              Right (_ : _, _) -> pure Navigate.MkToEvents
+              Right ([], known) -> draftScreen shell (Drafting.new (Tournament.deck you) known draft)
+    Just (event, you) | Tournament.building event -> do
       built <- untilBuilt shell (loadingScreen shell) [Loading.MkCards, Loading.MkRules] (registry <$> IORef.readIORef (loaded shell))
       case built of
         Left problem -> notice shell [problem]
@@ -609,6 +623,7 @@ building shell = do
                 Left corpus -> notice shell [Text.pack (Exception.displayException corpus)]
                 Right (_, _ : _) -> pure Navigate.MkToEvents
                 Right (held, [])
+                  | Text.null (Tournament.list you), Tournament.MkDraft _ <- Tournament.kind event -> deckBuilder shell (screen held (Sealed.unbegun reg held)) Navigate.MkToEvents
                   | Text.null (Tournament.list you) -> do
                       onwards <- packsScreen shell (Packs.MkPacks (Tournament.deck you) (fmap (Foldable.concatMap cardsOf) (Tournament.packs you)) 0)
                       if onwards == Navigate.MkToBuilding
@@ -617,6 +632,23 @@ building shell = do
                           deckBuilder shell (screen held (Sealed.unbegun reg held)) Navigate.MkToEvents
                         else pure onwards
                   | otherwise -> deckBuilder shell (screen held (Tournament.list you)) Navigate.MkToEvents
+    _ -> pure Navigate.MkToEvents
+
+-- | The draft, the event keeping it after each pick, until it is over, which
+-- leads on to building, or the player goes elsewhere.
+draftScreen :: (Stack.HasCallStack) => Shell -> Drafting.Drafting -> IO Navigate.Next
+draftScreen shell shown = do
+  Browser.display (page shell) (framed Bar.MkPlay (fmap Screen.MkDrafting (Drafting.view shown)))
+  woke <- await shell
+  case woke of
+    MkTapped (Screen.MkNav section) _ -> pure (Navigate.sectionNext section)
+    MkTapped (Screen.MkDrafting Drafting.MkBack) _ -> pure Navigate.MkToEvents
+    MkTapped (Screen.MkDrafting event) _ -> do
+      let after = Drafting.update event shown
+          now = Drafting.draft after
+      Monad.when (now /= Drafting.draft shown) $ changeEvent shell (fmap (Tournament.drafted now))
+      if Draft.over now then pure Navigate.MkToBuilding else draftScreen shell after
+    _ -> draftScreen shell shown
 
 -- | The packs opened, one at a time, until the player goes on to build with
 -- them, or elsewhere.

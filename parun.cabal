@@ -2989,6 +2989,7 @@ library
     Parun.Play.Command.Flag
     Parun.Play.Command.FlagSpec
     Parun.Play.Draft
+    Parun.Play.DraftSpec
     Parun.Play.Fit
     Parun.Play.FitSpec
     Parun.Play.Game
@@ -4526,6 +4527,8 @@ library
     Parun.Web.DecksSpec
     Parun.Web.Diff
     Parun.Web.DiffSpec
+    Parun.Web.Drafting
+    Parun.Web.DraftingSpec
     Parun.Web.Element
     Parun.Web.Ending
     Parun.Web.EndingSpec

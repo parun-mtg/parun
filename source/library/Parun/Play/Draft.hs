@@ -62,6 +62,20 @@ opening seat = seat {pack = Maybe.fromMaybe [] (Maybe.listToMaybe (unopened seat
 roundNumber :: Draft -> Int
 roundNumber draft = count - maybe 0 (Foldable.length . unopened) (Maybe.listToMaybe (seats draft))
 
+-- | Which pick of the round this is, from 1: every pack held as many cards as
+-- the player's picks and pack together come to a round.
+pickNumber :: Draft -> Int
+pickNumber draft = case seats draft of
+  you : _ ->
+    let r = roundNumber draft
+        held = Foldable.length (picks you)
+     in held - (r - 1) * div (held + Foldable.length (pack you)) r + 1
+  [] -> 1
+
+-- | Every card opened or still to open, wherever it is.
+everyCard :: Draft -> [PrintingIdentity.PrintingIdentity]
+everyCard = Foldable.concatMap (\seat -> pack seat <> Foldable.concat (unopened seat) <> picks seat) . seats
+
 -- | Which way this round's packs go: left in the first and third, right in
 -- the second (CR 905.1b).
 direction :: Draft -> Direction

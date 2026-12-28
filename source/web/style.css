@@ -246,7 +246,7 @@ button {
 /* A button: a control's edge on the surface, 15/600. Primary (act) is the
    one thing to do; End turn (turn) is in the turn's amber; quiet has no
    edge until hovered; danger gives something up. */
-#app button:where(:not(.card, .stack-item, .scrim, .who, .seat-pick, .deck, .log-card, .tile)),
+#app button:where(:not(.card, .stack-item, .pack-card, .scrim, .who, .seat-pick, .deck, .log-card, .tile)),
 .chrome button,
 #keys button {
   appearance: none;
@@ -270,7 +270,7 @@ button {
 }
 
 @media (hover: hover) {
-  #app button:where(:not(.card, .stack-item, .scrim, .who, .seat-pick, .deck, .tile, .log-card, .primary, .turn, .danger, .quiet, :disabled)):hover {
+  #app button:where(:not(.card, .stack-item, .pack-card, .scrim, .who, .seat-pick, .deck, .tile, .log-card, .primary, .turn, .danger, .quiet, :disabled)):hover {
     background: var(--raised);
   }
 
@@ -1755,6 +1755,138 @@ ul.pack {
 .pack-card .stats-row {
   margin-top: auto;
   align-self: flex-end;
+}
+
+/* A draft (Parun.Web.Drafting): the pack, each card a button, beside the
+   picks, which a narrow screen folds away behind their count. */
+main.drafting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 0 16px;
+  align-items: start;
+}
+
+.drafting .packs-head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  grid-column: 1 / -1;
+}
+
+.drafting .passing {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.drafting ul.pack > li {
+  display: flex;
+  scroll-margin-top: 88px;
+}
+
+#app .drafting button.pack-card {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  align-items: stretch;
+  text-align: left;
+  cursor: pointer;
+}
+
+#app .drafting button.pack-card.on {
+  outline: 3px solid var(--act);
+  outline-offset: 1px;
+}
+
+.pack-card strong {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.drafting .picks-toggle {
+  display: none;
+}
+
+.drafting .picks {
+  position: sticky;
+  top: 88px;
+  max-height: calc(100vh - 104px);
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.drafting .picks h2 {
+  font-size: 18px;
+}
+
+.drafting .picks h3 {
+  margin: 12px 0 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.drafting .picks ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drafting .picks li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 14px;
+}
+
+.drafting .picks .copies {
+  min-width: 1ch;
+  font-variant-numeric: tabular-nums;
+}
+
+.drafting .picks .card-name {
+  flex: 1;
+}
+
+@media (max-width: 859px) {
+  main.drafting {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .drafting .packs-head {
+    gap: 8px;
+    padding: 8px 0;
+  }
+
+  .drafting .packs-head h1 {
+    font-size: 20px;
+  }
+
+  .drafting .pack-choices {
+    flex-basis: 100%;
+  }
+
+  .drafting .pick {
+    flex: 1;
+  }
+
+  .drafting ul.pack > li {
+    scroll-margin-top: 124px;
+  }
+
+  .drafting .picks-toggle {
+    display: block;
+  }
+
+  .drafting .picks {
+    position: static;
+    grid-row: 2;
+    max-height: none;
+    margin-bottom: 12px;
+  }
+
+  .drafting:not(.unfolded) .picks {
+    display: none;
+  }
 }
 
 /* An event in progress or finished (Parun.Web.Tournament): its head, then
