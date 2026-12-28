@@ -1656,7 +1656,18 @@ tacticalAction pid gs menu =
         _ -> Nothing
       dearest = Foldable.maximum (Nothing : fmap costing sensible)
       narrowed = filter (\action -> let cost = costing action in Maybe.isNothing cost || cost == dearest) sensible
-   in greedyAction gs narrowed
+   in -- A land is played whatever else is offered, so nothing is judged then.
+      maybe (greedyAction gs narrowed) Generator.pick (landPlays menu)
+
+-- | The land plays of a priority menu (CR 305.1), which stand together, first
+-- after the pass (Engine.Action.legalMenu): read no further than the action
+-- after them, the rest of the menu being lazy and dear.
+landPlays :: [Action.Action] -> Maybe (NonEmpty.NonEmpty Action.Action)
+landPlays =
+  let isPlay action = case action of
+        Action.Play {} -> True
+        _ -> False
+   in NonEmpty.nonEmpty . takeWhile isPlay . dropWhile (not . isPlay)
 
 -- | A priority decision: a land play (CR 305.1) at random where the menu
 -- offers one, else a cast (CR 601) of a card with a permanent type (CR
@@ -1666,16 +1677,13 @@ tacticalAction pid gs menu =
 -- worse with polar targets (Playout.Polar) as well as random ones.
 greedyAction :: (Monad m) => GameState.GameState -> [Action.Action] -> State.StateT Generator.Type.Generator m Action.Action
 greedyAction gs menu =
-  let plays = do
-        action@Action.Play {} <- menu
-        pure action
-      permanent oid = Foldable.any Engine.Card.isPermanentType (ProjectedCharacteristics.cardTypes (Projection.project oid gs))
+  let permanent oid = Foldable.any Engine.Card.isPermanentType (ProjectedCharacteristics.cardTypes (Projection.project oid gs))
       casts = do
         action@(Action.Cast oid _ _) <- menu
         Monad.guard (permanent oid)
         pure action
-      rest = filter (\action -> Foldable.notElem action (Action.Pass : plays <> casts)) (options menu)
-   in case (NonEmpty.nonEmpty plays, NonEmpty.nonEmpty casts) of
+      rest = filter (\action -> Foldable.notElem action (Action.Pass : casts)) (options menu)
+   in case (landPlays menu, NonEmpty.nonEmpty casts) of
         (Just some, _) -> Generator.pick some
         (_, Just some) -> Generator.pick some
         _ -> Generator.pick (Action.Pass :| rest)

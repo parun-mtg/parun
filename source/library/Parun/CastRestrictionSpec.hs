@@ -673,9 +673,9 @@ senTripletsSpec s registry =
         -- (Cast.unpermittedRowGated) only while no CastFrom row exists.
         Spec.it s "#9687 bob's card is ruled out for alice unprojected until the grant" $ do
           ((_, bobSpell, _, open), _) <- board
-          Spec.assertEqWith s "before the trigger it is ruled out" (Cast.unpermittedRowGated (PlayerEffect.printedRows open) S.alice open bobSpell) True
-          Spec.assertEqWith s "with the grant it is not" (Cast.unpermittedRowGated (PlayerEffect.printedRows (senTripletsResolved open)) S.alice (senTripletsResolved open) bobSpell) False
-          Spec.assertEqWith s "nor for bob, its owner" (Cast.unpermittedRowGated (PlayerEffect.printedRows open) S.bob open bobSpell) False
+          Spec.assertEqWith s "before the trigger it is ruled out" (Cast.unpermittedRowGated (PlayerEffect.printedRows open) (Projection.gatherUngated open) S.alice open bobSpell) True
+          Spec.assertEqWith s "with the grant it is not" (Cast.unpermittedRowGated (PlayerEffect.printedRows (senTripletsResolved open)) (Projection.gatherUngated (senTripletsResolved open)) S.alice (senTripletsResolved open) bobSpell) False
+          Spec.assertEqWith s "nor for bob, its owner" (Cast.unpermittedRowGated (PlayerEffect.printedRows open) (Projection.gatherUngated open) S.bob open bobSpell) False
         -- CR 109.5 / PlayerScope.Related You: the grant is alice's, and the hand it names
         -- is bob's. Two copies of one card in the two opponents' hands differ in
         -- nothing but whose hand they are in.

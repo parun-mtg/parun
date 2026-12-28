@@ -57,6 +57,7 @@ import qualified Parun.Types.GraveyardOrder as GraveyardOrder
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.HandActionPerformer as HandActionPerformer
 import qualified Parun.Types.History as History
+import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Limits as Limits
@@ -1938,7 +1939,7 @@ funnelBack finalSub parent =
                 -- subgame INHERITS the table and the counter whole. Anything the
                 -- subgame interned was minted above every id the parent held, so the
                 -- two tables never disagree about an id.
-                Bookkeeping.printings = Map.union (Bookkeeping.printings (GameState.bookkeeping finalSub)) (Bookkeeping.printings (GameState.bookkeeping parent)),
+                Bookkeeping.printings = KnownPrintings.fromMap (Map.union (KnownPrintings.byId (Bookkeeping.printings (GameState.bookkeeping finalSub))) (KnownPrintings.byId (Bookkeeping.printings (GameState.bookkeeping parent)))),
                 Bookkeeping.printingIds = Map.union (Bookkeeping.printingIds (GameState.bookkeeping finalSub)) (Bookkeeping.printingIds (GameState.bookkeeping parent)),
                 Bookkeeping.lookedUp = Set.union (Bookkeeping.lookedUp (GameState.bookkeeping finalSub)) (Bookkeeping.lookedUp (GameState.bookkeeping parent)),
                 Bookkeeping.referenceNames = Map.union (Bookkeeping.referenceNames (GameState.bookkeeping finalSub)) (Bookkeeping.referenceNames (GameState.bookkeeping parent)),

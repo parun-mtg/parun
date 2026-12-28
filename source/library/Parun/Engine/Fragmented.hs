@@ -66,6 +66,7 @@ import qualified Parun.Types.History as History
 import qualified Parun.Types.HistoryRead as HistoryRead
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LoggedEvent as LoggedEvent
@@ -576,7 +577,7 @@ readers gs =
            )
         <> (Monad.guard (Maybe.isJust (GameState.daytime gs)) *> [HistoryRead.Casts])
     )
-    <> foldMap (Mentions.cardNames historyReads . Printing.card) (Bookkeeping.printings (GameState.bookkeeping gs))
+    <> foldMap (Mentions.cardNames historyReads . Printing.card) (KnownPrintings.byId (Bookkeeping.printings (GameState.bookkeeping gs)))
 
 -- The history question, asked of every leaf.
 historyReads :: Mentions.Asking (Set.Set HistoryRead.HistoryRead)

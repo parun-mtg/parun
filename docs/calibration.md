@@ -149,6 +149,18 @@ game took 60 to 70 seconds against 6), whatever `wasm-opt` level or nursery
 size it is given. In Chromium a bot's turn took about 8 to 16 seconds before
 the finals were dropped, over a few games too unalike to compare builds by.
 
+Cheaper priority menus and projections (#16347), 2026-12-28, the same games
+move for move at `--cutoff 40 --finals 0`: two games of each pairing, seed
+`16347` and 59 zeros, `+RTS -N1` on an idle host, the median of three runs:
+
+| Pairing | CPU seconds a turn before | After |
+| --- | --- | --- |
+| Pauper, Mono Red against Rakdos Madness | 2.69 | 1.73 |
+| Magic 2010, Death's Minions against Nature's Fury | 1.15 | 0.92 |
+
+One run strays up to 20% from the median. No function is over 5% of the
+profile now.
+
 ## Mono Red again, 2026-12-22
 
 `parun match`'s default budget with those rules, an optimized build, three or

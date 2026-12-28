@@ -9,6 +9,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.LoopTally as LoopTally
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -37,9 +38,9 @@ data Bookkeeping = MkBookkeeping
     -- | How deep the Event.simultaneously brackets are nested; the outermost
     -- bracket's group wins.
     eventGroupDepth :: !Natural.Natural,
-    -- | Every printing this game knows, by the id the objects carry; two ids
-    -- naming one card is benign (CR 109.3). Append-only and never collected.
-    printings :: !(Map.Map PrintingId.PrintingId Printing.Printing),
+    -- | Every printing this game knows, by the id the objects carry.
+    -- Append-only and never collected.
+    printings :: !KnownPrintings.KnownPrintings,
     -- | `printings` read backwards, so Parun.Engine.Game.intern answers with the
     -- id a printing already has.
     printingIds :: !(Map.Map Printing.Printing PrintingId.PrintingId),
