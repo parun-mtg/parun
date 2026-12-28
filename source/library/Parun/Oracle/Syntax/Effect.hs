@@ -118,7 +118,7 @@ instruction mood =
             <> commands mood
             <> [Player.performed quotation Mood.Second Reference.you]
         Mood.Had -> statements mood
-   in Offer.watching . reckoning . Grammar.distinct . Reference.wanting . Reference.noting (\es s -> s {Scope.trailing = Foldable.all Changing.modifying es}) $ Grammar.choice wordings
+   in reckoning . Grammar.distinct . Reference.wanting . Reference.noting (\es s -> s {Scope.trailing = Foldable.all Changing.modifying es}) $ Grammar.choice wordings
 
 -- | An instruction after the numbers its descriptions are measured against, which
 -- are worked out before anything it does changes them (CR 608.2h).

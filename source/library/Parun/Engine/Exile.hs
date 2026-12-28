@@ -23,7 +23,9 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection.View as View
+import qualified Parun.Engine.Shown as Shown
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExileLooker as ExileLooker
 import qualified Parun.Types.GameState as GameState
@@ -75,13 +77,26 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- below turns each seat that read into an ExileLooker.ThePlayer of its own, which
 -- is CR 406.3's continuing permission rather than a second reading of rule
 -- 702.75a.
+--
+-- A player effect that shows the card (ShownCards.ExiledWithSource, Grimoire
+-- Thief's "you may look at cards exiled with this creature") is the last grant,
+-- true only while its source has the ability (CR 604.2).
+-- data/scenarios/grimoire-thief-killed-in-response-exiles-cards-nobody-may-look-at.json
+-- and
+-- data/scenarios/grimoire-thief-without-abilities-shows-its-new-controller-nothing.json
+-- prove it.
 mayLookAt :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-mayLookAt pid oid gs = Maybe.fromMaybe False $ do
+mayLookAt pid oid gs = mayLookAtGiven (PlayerEffect.printedRows gs) pid oid gs
+
+-- `mayLookAt` over printedRows already taken of this same `gs`.
+mayLookAtGiven :: [PlayerEffect.PrintedRow] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+mayLookAtGiven printed pid oid gs = Maybe.fromMaybe False $ do
   obj <- Game.lookupObject oid gs
   pure
     ( not (Object.exiledFaceDown obj)
         || (Maybe.isJust (Object.foretold obj) && Object.owner obj == pid)
         || Foldable.any (looksAt pid oid gs) (Object.exileLookers obj)
+        || Shown.shownTo printed (Just pid) oid gs
     )
 
 -- One grant of CR 406.3's look permission, asked about one player.
@@ -115,10 +130,10 @@ exiledWith oid gs = do
 -- | CR 406.3's second sentence, as a SAMPLE: "once a player is allowed to look at
 -- a card exiled face down, that player may continue to look at that card until
 -- it leaves the exile zone ... even if the instruction allowing the player to do
--- so no longer applies". ExileLooker.TheExiler is the one grant here that can
--- stop applying, control of the exiling permanent being read live, so this
--- stamps whoever holds that control as an ExileLooker.ThePlayer of their own and
--- the permission then outlives the control.
+-- so no longer applies". Two grants are read live and so can stop applying:
+-- ExileLooker.TheExiler, whoever controls the exiling permanent, and a player
+-- effect showing the card (Parun.Engine.Shown). This stamps each player either
+-- names as an ExileLooker.ThePlayer of their own, which then outlives the grant.
 --
 -- STAMP-ONLY, which is the rule: nothing here ever removes a looker, and the
 -- grant it writes is the same one Parun.Engine.Resolve.Effect's
@@ -139,18 +154,18 @@ exiledWith oid gs = do
 -- proves the stamp outlives the control.
 accrueLookers :: GameState.GameState -> GameState.GameState
 accrueLookers gs =
-  let accrue oid objs = case Map.lookup oid objs of
-        Nothing -> objs
-        Just obj
-          | not (Set.member ExileLooker.TheExiler (Object.exileLookers obj)) -> objs
-          | otherwise -> case exilerController oid gs of
-              Nothing -> objs
-              Just pid ->
-                Map.insert
-                  oid
-                  obj {Object.exileLookers = Set.insert (ExileLooker.ThePlayer pid) (Object.exileLookers obj)}
-                  objs
-   in gs {GameState.objects = Foldable.foldr accrue (GameState.objects gs) (Set.toList (GameState.exile gs))}
+  let printed = PlayerEffect.printedRows gs
+      -- No link, no pile a grant could show (CR 607.2a), so the rows go untaken.
+      shown oid obj =
+        if Object.exiledFaceDown obj && Map.member oid (GameState.exiledWith gs)
+          then filter (\pid -> Set.notMember (ExileLooker.ThePlayer pid) (Object.exileLookers obj) && Shown.shownTo printed (Just pid) oid gs) (Game.stillPlaying gs)
+          else []
+      following oid obj =
+        if Set.member ExileLooker.TheExiler (Object.exileLookers obj)
+          then Maybe.maybeToList (exilerController oid gs)
+          else []
+      stamp oid obj = obj {Object.exileLookers = Set.union (Set.fromList (fmap ExileLooker.ThePlayer (following oid obj <> shown oid obj))) (Object.exileLookers obj)}
+   in gs {GameState.objects = Foldable.foldr (\oid -> Map.adjust (stamp oid) oid) (GameState.objects gs) (Set.toList (GameState.exile gs))}
 
 -- | CR 406.4's first half: may this player choose this exiled card SPECIFICALLY?
 --

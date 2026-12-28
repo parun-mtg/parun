@@ -205,6 +205,8 @@ import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.RulePermission as RulePermission
 import qualified Parun.Types.Scope as Scope
+import qualified Parun.Types.ShownCards as ShownCards
+import qualified Parun.Types.Shows as Shows
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.SpellTally as SpellTally
@@ -1382,6 +1384,7 @@ playerEffectNames :: (Monoid r) => Asking r -> PlayerEffect.PlayerEffect -> r
 playerEffectNames asking x =
   let own = case x of
         PlayerEffect.CastFrom grant | PermissionPool.InExiledPile _ <- CastFromZone.pool grant -> exilePile asking
+        PlayerEffect.Shows grant | Shows.cards grant == ShownCards.ExiledWithSource -> exilePile asking
         _ -> mempty
    in own <> playerEffectParts asking x
 

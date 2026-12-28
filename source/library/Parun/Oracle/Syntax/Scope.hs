@@ -49,11 +49,9 @@ data Act
   deriving (Bounded, Enum, Eq, Ord, Show)
 
 -- | What the rest of a card's text has of the cards it exiles face down (CR
--- 406.3): nothing, for it exiles none; that you may look at them, "you may look at
--- cards exiled with ~"; or that you may not.
+-- 406.3): nothing to say you may not look at them, or that you may not.
 data Veil
   = Bare
-  | Watched
   | Unseen
   deriving (Bounded, Enum, Eq, Ord, Show)
 

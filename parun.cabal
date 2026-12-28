@@ -2710,6 +2710,7 @@ library
     Parun.Engine.Sector
     Parun.Engine.Setup
     Parun.Engine.Shortcut
+    Parun.Engine.Shown
     Parun.Engine.Snapshot
     Parun.Engine.Soulbond
     Parun.Engine.SourceContext

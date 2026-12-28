@@ -32,6 +32,7 @@ import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Action as Action.Type
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.Asked as Asked
@@ -39,6 +40,7 @@ import qualified Parun.Types.Audience as Audience
 import qualified Parun.Types.Ballot as Ballot
 import qualified Parun.Types.BallotChoice as BallotChoice
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownReason as FaceDownReason
@@ -109,6 +111,23 @@ spec s registry = Spec.describe s "Parun.Engine.Visibility" $ do
     Spec.assertEqWith s "alice does not see her second card" (Visibility.sees (Viewpoint.Seat S.alice) second looked) Visibility.Type.Obscured
     Spec.assertEqWith s "a look is not public" (fmap (\viewpoint -> Visibility.sees viewpoint top looked) noSeat) [Visibility.Type.Obscured, Visibility.Type.Visible, Visibility.Type.Visible]
     Spec.assertEqWith s "nor the second card any seat's" (fmap (\viewpoint -> Visibility.sees viewpoint second looked) noSeat) [Visibility.Type.Obscured, Visibility.Type.Obscured, Visibility.Type.Visible]
+  -- CR 117.5's settle, which every scenario check follows, records the look
+  -- (Exile.accrueLookers); before it, only the standing rule shows the card.
+  Spec.it s "CR 406.3 / 607.2a cards exiled with Grimoire Thief are seen by its controller before anything settles" $ do
+    built <- S.buildBoardOrFail s registry (S.board (S.playerSetup S.alice :| [S.playerSetup S.bob]) S.alice S.precombatMain)
+    thief <- S.printingOf s registry "Grimoire Thief"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (thiefId, g1) = S.addPermanent thief S.alice (Staged.state built)
+        (otherId, g2) = S.addPermanent thief S.bob g1
+        exiledWith source g =
+          let (oid, added) = S.addExiledCard piker S.bob g
+              link = ExileLink.MkExileLink {ExileLink.source = source, ExileLink.ability = Nothing, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Nothing, ExileLink.tokens = Set.empty, ExileLink.copies = Set.empty}
+           in (oid, added {GameState.objects = Map.adjust (\o -> o {Object.exiledFaceDown = True}) oid (GameState.objects added), GameState.exiledWith = Map.insert oid link (GameState.exiledWith added)})
+        (hers, g3) = exiledWith thiefId g2
+        (his, gs) = exiledWith otherId g3
+        seers oid = filter (\pid -> Visibility.sees (Viewpoint.Seat pid) oid gs == Visibility.Type.Visible) [S.alice, S.bob]
+    Spec.assertEqWith s "alice's Thief shows its card to her, not to the card's owner" (seers hers) [S.alice]
+    Spec.assertEqWith s "and bob's shows its card to him" (seers his) [S.bob]
   -- A library's top changes mid-announcement only when the card being cast leaves
   -- it, and a prompt carries no state to read, so the mark is written directly.
   -- Parun.CastSpec's "CR 401.5" group proves Event.announcing writes it.

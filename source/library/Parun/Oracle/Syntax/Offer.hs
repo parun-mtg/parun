@@ -31,7 +31,6 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
-import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
@@ -41,7 +40,6 @@ import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSpending as ManaSpending
-import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.Optionality as Optionality
@@ -119,24 +117,6 @@ viewed =
               (Grammar.both (Grammar.choice [Grammar.exactly (remaining number) Duration.Indefinite, Grammar.exactly " this turn" Duration.UntilEndOfTurn]) (Grammar.choice (nothing : spent number)))
         ]
    in Grammar.choice (foldMap worded [Oracle.Filter.Singular, Oracle.Filter.Plural])
-
--- | What exiles a card face down where the card says elsewhere that you may look at
--- those cards: the leave to look goes with it, for as long as you control the
--- source. The paragraph that says so, as a standing rule, is not implemented
--- (#16325).
-watching :: Grammar [Effect] -> Grammar [Effect]
-watching g =
-  let looks slot = Effect.GrantLookAtExiled GrantLookAtExiled.MkGrantLookAtExiled {GrantLookAtExiled.cards = ObjectRef.InSlot slot, GrantLookAtExiled.player = Reference.you, GrantLookAtExiled.followsExiler = True}
-      hiding e = case e of
-        Effect.MoveToZone m | EntryRiders.exiledFaceDown (MoveToZone.riders m) -> let slot = Maybe.fromMaybe Pile.exiledSlot (MoveToZone.slot m) in [Effect.MoveToZone m {MoveToZone.slot = Just slot}, looks slot]
-        _ -> [e]
-      bare es = case es of
-        e : rest | Effect.MoveToZone m <- e, Just slot <- MoveToZone.slot m, l : others <- rest, l == looks slot -> e : bare others
-        e : rest -> e : bare rest
-        [] -> []
-      watched = Grammar.partial (Just . foldMap hiding) (Just . bare) g
-      whole s = if Scope.veil s == Scope.Watched then watched else g
-   in Grammar.MkGrammar {Grammar.opens = Grammar.opens g, Grammar.parse = \s t -> Grammar.parse (whole s) s t, Grammar.render = \s es -> Grammar.render (whole s) s es}
 
 -- | "Copy that card. You may cast the copy without paying its mana cost" (CR
 -- 707.12): what was just exiled, or what the source's own abilities exiled.

@@ -82,6 +82,7 @@ import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Restamp as Restamp
 import qualified Parun.Engine.Saga as Saga
+import qualified Parun.Engine.Shown as Shown
 import qualified Parun.Engine.SpaceSculptor as SpaceSculptor
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Throwing as Throwing
@@ -5032,7 +5033,7 @@ revealedLeaving lkiPrinted gs lki logged oid =
   let revealedHere entry = case LoggedEvent.event entry of
         GameEvent.Revealed r -> Revealed.card r == oid
         _ -> False
-   in Foldable.any revealedHere logged || Visibility.revealedNow oid gs == Visibility.Type.Visible || Foldable.any Game.isHiddenZone (Game.zoneOf oid gs) && Visibility.revealedByGrant lkiPrinted oid lki
+   in Foldable.any revealedHere logged || Visibility.revealedNow oid gs == Visibility.Type.Visible || Foldable.any Game.isHiddenZone (Game.zoneOf oid gs) && Shown.revealedByGrant lkiPrinted oid lki
 
 changeZoneReturning :: Settle.Settle -> ObjectId.ObjectId -> Zone.Zone -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
 changeZoneReturning settle oid requestedDest = changeZoneAttaching settle Nothing Set.empty oid requestedDest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty

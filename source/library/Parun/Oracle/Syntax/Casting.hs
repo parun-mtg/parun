@@ -367,11 +367,15 @@ lone =
       free = Grammar.choice [Grammar.exactly "" Nothing, Grammar.exactly " without paying its mana cost" (Just (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [])))]
    in Grammar.embed make match (Grammar.both (Grammar.before "cast " (Grammar.after (Cost.articled Noun.Spell) (" from among cards exiled with " <> Reference.self))) free)
 
+-- | Casting such cards from among those the source's own abilities exiled.
+banished :: Noun.Conjunct -> CastFromZone.CastFromZone
+banished f = (opened (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer)) f) {CastFromZone.pool = PermissionPool.InExiledPile ExiledPile.OwnAbilities}
+
 -- | "Play cards exiled with ~", "cast creature spells from among cards you own
 -- exiled with ~" (CR 607.2a).
 linked :: Grammar CastFromZone.CastFromZone
 linked =
-  let make (verb, fs) = (opened (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer)) (Noun.conjunction fs)) {CastFromZone.verb = verb, CastFromZone.pool = PermissionPool.InExiledPile ExiledPile.OwnAbilities}
+  let make (verb, fs) = (banished (Noun.conjunction fs)) {CastFromZone.verb = verb}
       match c = Monad.mfilter ((== c) . make) (Just (CastFromZone.verb c, filter (/= Filter.And []) (Noun.conjuncts (CastFromZone.matching c))))
       divided (_, fs) = Just (List.partition (/= Exiled.owned) fs)
       group verb said = Grammar.partial (\(f, whose) -> Just (verb, filter (/= Filter.And []) (Noun.conjuncts f) <> whose)) (\(v, fs) -> Monad.guard (v == verb) *> fmap (Bifunctor.first Noun.conjunction) (divided (v, fs))) (Grammar.both said (Grammar.after Exiled.whose (" exiled with " <> Reference.self)))
@@ -446,6 +450,12 @@ rules =
             of_ PlayerRelation.You (looked (Grammar.choice [Grammar.before "you may look at the top card of your library any time, and you may " played, Scope.rarely (Grammar.before "you may look at the top card of your library any time and you may " played)]))
           ]
       opening = Grammar.choice [Pricing.turns, Grammar.before "as long as " Condition.condition]
+      -- CR 406.3b: the cards the source exiled, to look at and to play.
+      watched :: String -> Grammar [PlayerStaticAbility.PlayerStaticAbility]
+      watched cards =
+        Grammar.exactly
+          ("you may look at " <> cards <> " exiled with " <> Reference.self <> ", and you may play lands and cast spells from among those cards")
+          [Static.watching, Static.binding PlayerRelation.You (PlayerEffect.CastFrom ((banished (Filter.And [])) {CastFromZone.verb = PermissionVerb.Play}))]
       -- What they can't do is a rule by itself but for the condition.
       forbidden = Grammar.partial (\(who, e) -> Just (who, [e])) (\(who, es) -> case es of [e] -> Just (who, e); _ -> Nothing) (Grammar.both (Grammar.after Forbidding.whoever " ") Forbidding.act)
    in Grammar.choice
@@ -456,6 +466,8 @@ rules =
                 Grammar.both (just (Grammar.before "as long as " (Grammar.after Condition.condition ", "))) forbidden,
                 swapped (Grammar.both (Grammar.choice [said, forbidden]) (just (Grammar.before " as long as " Condition.condition)))
               ],
+          watched "cards",
+          Scope.rarely (watched "the cards"),
           -- CR 104.2b, CR 104.3.
           Grammar.exactly "you can't lose the game and your opponents can't win the game" [Static.binding PlayerRelation.You (PlayerEffect.Precluded GameOutcome.Lose), Static.binding PlayerRelation.Opponent (PlayerEffect.Precluded GameOutcome.Win)]
         ]
