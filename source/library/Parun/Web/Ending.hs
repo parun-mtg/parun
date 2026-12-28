@@ -299,13 +299,7 @@ view naming series leaving kept ending =
                         ),
                if leaving
                  then
-                   Element.el
-                     "section"
-                     ["panel", "confirm"]
-                     [Element.attr "role" (Text.pack "alertdialog"), Element.attr "aria-label" (Text.pack "Give up the match?")]
-                     [ Element.el "p" [] [] [Element.string "Leaving now gives up the match. The games already played stay in Replays."],
-                       Element.el "div" ["choices"] [] [Element.button ["primary"] MkStay [Element.string "Stay"], Element.button [] MkGiveUp [Element.string "Give up the match"]]
-                     ]
+                   givingUp MkStay MkGiveUp
                  else
                    Element.el
                      "div"
@@ -325,6 +319,17 @@ view naming series leaving kept ending =
                -- during play (Log.grouped).
                Element.el "section" ["game-log"] [] [Log.grouped naming (viewer ending) (const Nothing) (const False) (Log.newestFirst entries)]
              ]
+
+-- | Whether to leave a match under way, which gives it up.
+givingUp :: msg -> msg -> Html.Html msg
+givingUp stay leave =
+  Element.el
+    "section"
+    ["panel", "confirm"]
+    [Element.attr "role" (Text.pack "alertdialog"), Element.attr "aria-label" (Text.pack "Give up the match?")]
+    [ Element.el "p" [] [] [Element.string "Leaving now gives up the match. The games already played stay in Replays."],
+      Element.el "div" ["choices"] [] [Element.button ["primary"] stay [Element.string "Stay"], Element.button [] leave [Element.string "Give up the match"]]
+    ]
 
 -- | Each seat's life through the game as a line chart, its scale, its turns
 -- and each seat's final life written on it, and the numbers it tells: turns

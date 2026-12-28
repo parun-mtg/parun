@@ -188,9 +188,9 @@ legalitySpec s dataRoot registry reference checkerNamed = Spec.describe s "Parun
     shipped <- Legality.shippedFormats dataRoot
     Spec.assertEqWith s "the formats" named (filter (\x -> Foldable.notElem x [Text.pack "commanderdraft", Text.pack "limited"]) shipped)
 
-  Spec.it s "CR 100.2a / 903.5a: minimumFor gives each format's minimum and whether a commander counts toward it, and nothing for no format" $ do
-    sizes <- traverse (Legality.minimumFor dataRoot . Text.pack) ["constructed", "commander", "nonsense"]
-    Spec.assertEqWith s "the minimums" sizes [Just (60, False), Just (100, True), Nothing]
+  Spec.it s "CR 100.2a / 100.4a / 903.5a: sizesFor gives each format's minimum, whether a commander counts toward it and its largest sideboard, and nothing for no format" $ do
+    sizes <- traverse (Legality.sizesFor dataRoot . Text.pack) ["constructed", "limited", "commander", "nonsense"]
+    Spec.assertEqWith s "the sizes" sizes [Just (60, False, Just 15), Just (40, False, Nothing), Just (100, True, Nothing), Nothing]
 
   Spec.it s "CR 100.2a: a constructed deck of 59 cards is too small" $ do
     found <- violations s registry RuleFamily.Constructed [("Grizzly Bears", 4), ("Mountain", 55)] []

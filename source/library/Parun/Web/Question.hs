@@ -956,15 +956,19 @@ blockOffer offer = do
 -- screen has them.
 handOff :: Naming.Naming -> Request.Request -> Html.Html Event
 handOff naming request =
-  let seat = Question.seat (Request.question request)
-   in Element.el
-        "main"
-        ["handoff"]
-        []
-        [ Element.el "div" ["handoff-bar"] [] [Bar.settingsButton Icon.MkGear "Settings" Nothing Nothing Nothing],
-          Element.el "p" [] [] [Html.text $ Text.pack "Pass the screen to " <> Wording.player naming seat <> Text.pack " to " <> asking (Question.kind (Request.question request)) <> foldMap (\p -> Text.pack ", deciding for " <> Wording.player naming p) (Question.for (Request.question request)) <> Text.pack "."],
-          primary MkReady $ Text.pack "Ready"
-        ]
+  passScreen naming (Question.seat (Request.question request)) (asking (Question.kind (Request.question request)) <> foldMap (\p -> Text.pack ", deciding for " <> Wording.player naming p) (Question.for (Request.question request))) MkReady
+
+-- | The screen passed to this seat, to do this.
+passScreen :: Naming.Naming -> PlayerId.PlayerId -> Text.Text -> msg -> Html.Html msg
+passScreen naming seat what ready =
+  Element.el
+    "main"
+    ["handoff"]
+    []
+    [ Element.el "div" ["handoff-bar"] [] [Bar.settingsButton Icon.MkGear "Settings" Nothing Nothing Nothing],
+      Element.el "p" [] [] [Html.text $ Text.pack "Pass the screen to " <> Wording.player naming seat <> Text.pack " to " <> what <> Text.pack "."],
+      Element.button ["primary"] ready [Element.string "Ready"]
+    ]
 
 -- | What a seat is asked, as a verb phrase, said where every player sees
 -- it (handOff): "decide" for a question asked only of a hidden card, which

@@ -2994,6 +2994,8 @@ library
     Parun.Play.Search
     Parun.Play.Series
     Parun.Play.SeriesSpec
+    Parun.Play.Sideboarding
+    Parun.Play.SideboardingSpec
     Parun.Play.Tactics
     Parun.Play.Wording
     Parun.PlayerEffectSpec
@@ -4547,6 +4549,8 @@ library
     Parun.Web.SeatingSpec
     Parun.Web.SeatSpec
     Parun.Web.Side
+    Parun.Web.Sideboarding
+    Parun.Web.SideboardingSpec
     Parun.Web.Spectator
     Parun.Web.Stops
     Parun.Web.StopsMenu

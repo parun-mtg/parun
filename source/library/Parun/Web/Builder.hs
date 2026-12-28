@@ -425,8 +425,7 @@ searchEvents =
       CardSearch.onValue = MkValue,
       CardSearch.onFilters = MkToggleFilters,
       CardSearch.onMore = MkMore,
-      CardSearch.onRead = MkRead,
-      CardSearch.onClose = MkCloseCard
+      CardSearch.onRead = MkRead
     }
 
 view :: Builder -> Html.Html Event
@@ -560,7 +559,7 @@ view builder =
       keptNote = Monad.guard (not (Foldable.null (kept builder))) *> [Element.el "p" ["kept"] [] [Element.string "Also kept: ", Element.text (Text.intercalate (Text.pack ", ") (fmap (\(part, n) -> DeckList.heading part <> (if countsCards part then Text.pack " \x00b7 " <> Text.pack (show n) else Text.empty)) (kept builder)))]]
       reading' = do
         card <- reading builder
-        pure (Text.pack "card", CardSearch.reader searchEvents card (Map.lookup (canonical builder card) (byName builder)))
+        pure (Text.pack "card", CardSearch.reader MkCloseCard card (Map.lookup (canonical builder card) (byName builder)))
       leave =
         do
           Monad.guard (leaving builder)

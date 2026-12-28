@@ -23,11 +23,13 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Traversable as Traversable
 import qualified Data.Word as Word
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.BotSpec as BotSpec
 import qualified Parun.CastProhibitionSpec as CastProhibitionSpec
+import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game.Engine
@@ -44,6 +46,8 @@ import qualified Parun.Play.Command.Config as Config
 import qualified Parun.Play.Game as Game
 import qualified Parun.Play.Key as Key
 import qualified Parun.Play.Search as Search
+import qualified Parun.Play.Series as Series
+import qualified Parun.Play.Sideboarding as Sideboarding
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.RemoteSeatSpec as RemoteSeatSpec
@@ -121,6 +125,7 @@ import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.When as When
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
+import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Question as Web.Question
 
@@ -137,6 +142,27 @@ spec s registry = Spec.describe s "Play" $ do
     let drew pid n = LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup n) (GameEvent.Drew (Drew.MkDrew pid n False))
         view = PlayerView.viewFor (Viewpoint.Seat S.alice) (witnessing [drew S.bob 1, drew S.bob 2, drew S.alice 1, drew S.bob 3] gs)
     Spec.assertEqWith s "told" (filter (Text.isInfixOf (Text.pack " draws ")) (told view)) [Text.pack "Player 2 draws 2 cards.", Text.pack "Player 1 draws a card.", Text.pack "Player 2 draws a card."]
+
+  Spec.it s "CR 100.4 / 400.11a a card moved into the deck between games is in the next game, one moved out is outside it, and a rematch has neither moved" $ do
+    reference <- fmap S.fixtureRegistry (traverse (S.cardOf s registry) ["Grizzly Bears", "Lightning Bolt", "Forest"])
+    let forest = Text.pack "30 Forest\n"
+        list = Text.pack "4 Lightning Bolt\n30 Forest\n\nSideboard\n2 Grizzly Bears\n"
+        match = Series.after (Just S.alice) (Series.MkWonBy S.alice) (Series.new [list, forest])
+        dealt = Link.MkDealt ((Text.pack "one", list) :| [(Text.pack "two", forest)]) Nothing [] [] Map.empty GameSettings.plain Nothing (Just match)
+        swap = Sideboarding.into (Text.pack "Grizzly Bears") . Sideboarding.out (Text.pack "Lightning Bolt")
+        next = Link.sideboarded (Map.singleton S.alice (Sideboarding.listText (swap (Sideboarding.open Set.empty list list)))) dealt
+        named = CardName.MkCardName . Text.pack
+        within gs = fmap (\name -> S.countByName (named name) S.alice gs) ["Grizzly Bears", "Lightning Bolt", "Forest"]
+        outside gs = do
+          (printingId, n) <- Map.toList (foldMap Player.outsideTheGame (Map.lookup S.alice (GameState.players gs)))
+          Just card <- [Game.Engine.cardOfPrinting printingId gs]
+          pure (S.nameOf card, n)
+    second <- dealtFrom s reference next
+    Spec.assertEqWith s "in the second game" (within second) [1, 3, 30]
+    Spec.assertEqWith s "outside it" (Map.fromList (outside second)) (Map.fromList [(named "Grizzly Bears", 1), (named "Lightning Bolt", 1)])
+    Spec.assertEqWith s "sideboarded once" (fmap Series.sideboards (Link.series next)) (Just False)
+    again <- dealtFrom s reference (Link.afresh next)
+    Spec.assertEqWith s "in a rematch" (within again) [0, 4, 30]
 
   Spec.it s "CR 103.5 another seat is told who kept, who mulliganed and how many cards each mulligan bottoms" $ do
     matchup <- BotSpec.bears s registry
@@ -545,6 +571,15 @@ spec s registry = Spec.describe s "Play" $ do
 started :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 started s registry = do
   matchup <- BotSpec.bears s registry
+  pure (snd (Engine.runGamePure S.castAnswer (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup)))
+
+-- The game these deck lists start, each seat keeping its first hand.
+dealtFrom :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry Identity.Identity -> Link.Dealt -> m GameState.GameState
+dealtFrom s registry dealt = do
+  decks <- Traversable.for (Link.seats dealt) $ \(_, contents) -> case Command.loadText registry "deck" contents of
+    Left problems -> Spec.assertFailure s (show problems)
+    Right listed -> pure (DeckList.deck listed)
+  let matchup = NonEmpty.zip (S.alice :| [S.bob]) decks
   pure (snd (Engine.runGamePure S.castAnswer (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup)))
 
 -- The game with these entries as its turn's log.

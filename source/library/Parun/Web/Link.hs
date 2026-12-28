@@ -727,6 +727,24 @@ data Dealt = MkDealt
   }
   deriving (Eq, Show)
 
+-- | A match's next game once its players have sideboarded, these the lists of
+-- those who swapped anything, by seat.
+sideboarded :: Map.Map PlayerId.PlayerId Text.Text -> Dealt -> Dealt
+sideboarded swapped dealt =
+  dealt
+    { seats = NonEmpty.zipWith (\seat (name, contents) -> (name, Map.findWithDefault contents seat swapped)) (fmap PlayerId.MkPlayerId (NonEmpty.iterate (+ 1) 0)) (seats dealt),
+      series = fmap (\match -> match {Series.sideboards = False}) (series dealt)
+    }
+
+-- | The game a rematch deals: a match over again, from the decks it started
+-- with, whatever its players swapped between its games.
+afresh :: Dealt -> Dealt
+afresh dealt = case series dealt of
+  Nothing -> dealt
+  Just match ->
+    let began = Map.fromList (zip (fmap PlayerId.MkPlayerId [0 ..]) (Series.began match))
+     in (sideboarded began dealt) {series = Just (Series.new (Series.began match))}
+
 -- | How a bot's slot played on the host's screen is played.
 data Sitting
   = -- | By another player there, handed the screen before each of their
