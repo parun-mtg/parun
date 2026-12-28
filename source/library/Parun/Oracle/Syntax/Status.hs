@@ -3,18 +3,25 @@
 -- What changes a permanent's status or face (CR 110.5) or shields it (CR 701.19).
 module Parun.Oracle.Syntax.Status where
 
+import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Syntax.Becoming as Becoming
+import qualified Parun.Oracle.Syntax.Changing as Changing
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Sentence as Sentence
+import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
@@ -31,7 +38,10 @@ import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
+import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
@@ -121,3 +131,34 @@ turning place =
         [_, c] | [Effect.Untap r] <- Sentence.effects c -> Just r
         _ -> Nothing
    in Grammar.embed make match (Grammar.before "you may tap or untap " (Reference.inSlot (Grammar.choice [Reference.that, Reference.pronoun "it", Reference.targetPermanent Oracle.Filter.Singular])))
+
+-- | "Target creature gets +1/+1 and gains your choice of deathtouch or lifelink
+-- until end of turn" (CR 608.2d): so many clauses from the place given on, all but
+-- what the words say first in place of one another.
+elected :: Natural.Natural -> Natural.Natural -> Grammar [Clause.Clause Card.Card Ability]
+elected place size =
+  let modify r d m = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = d, ModifyTarget.modification = m, ModifyTarget.ref = r, ModifyTarget.each = Nothing}
+      plain e = Sentence.clause Optionality.Mandatory Nothing [e]
+      make ((r, (before, options)), d) =
+        let first = fmap (plain . modify r d) (Foldable.toList before)
+            from = place + List.genericLength first
+            numbered = zip (fmap ClauseIndex.MkClauseIndex [from ..]) (fmap (plain . modify r d) options)
+            instead (at, c) = c {Clause.orElse = Just OrElse.MkOrElse {OrElse.siblings = Set.delete at (Set.fromList (fmap fst numbered)), OrElse.chooser = Reference.you, OrElse.villainous = False, OrElse.selection = CardSelection.ByChoice, OrElse.count = 1, OrElse.forEach = Nothing}}
+            cs = first <> fmap instead numbered
+         in Monad.guard (List.genericLength cs == size) *> Just cs
+      match cs = do
+        ms@(m : _) <- traverse (\c -> case Sentence.effects c of [Effect.ModifyTarget m] -> Just m; _ -> Nothing) cs
+        let said = ((ModifyTarget.ref m, case fmap ModifyTarget.modification ms of x@(Modification.ModifyPowerToughness _) : rest -> (Just x, rest); xs -> (Nothing, xs)), ModifyTarget.duration m)
+        Monad.guard (make said == Just cs)
+        Just said
+      keywords = Grammar.partial (Just . fmap Modification.GainKeyword) (traverse Becoming.keywordOf) (Grammar.listed "or" Syntax.Keyword.keyword)
+      lost = Grammar.partial (Just . fmap Becoming.lost) (traverse Becoming.losable) (Grammar.listed "or" Syntax.Keyword.keyword)
+      verb =
+        Grammar.choice
+          [ Grammar.both (Grammar.exactly " gains your choice of " Nothing) keywords,
+            Grammar.both (Grammar.exactly " loses your choice of " Nothing) lost,
+            Grammar.both (Grammar.partial (Just . Just) id (Grammar.before " gets " (Grammar.after Changing.resizing " and gains your choice of "))) keywords
+          ]
+      whole = Grammar.both (Reference.subject Oracle.Filter.Singular) verb
+      flipped = Grammar.partial (\(d, x) -> Just (x, d)) (\(x, d) -> Just (d, x)) (Grammar.both Time.leading whole)
+   in Grammar.whereSaid [" your choice of "] (Grammar.partial make match (Grammar.choice [Grammar.both whole Time.trailing, Scope.rarely flipped]))

@@ -145,7 +145,7 @@ counters =
   let match e = case e of
         Effect.PutCounters p -> Just (PutCounters.parts p)
         _ -> Nothing
-   in Grammar.embed putting match (Grammar.before "put " (Grammar.choice [Grammar.partial NonEmpty.nonEmpty (Just . NonEmpty.toList) (Grammar.listed "and" placed), assorted]))
+   in Grammar.embed putting match (Grammar.before "put " (Grammar.choice [Grammar.partial NonEmpty.nonEmpty (Just . NonEmpty.toList) (Grammar.listed "and" placed), assorted, Grammar.embed pure (\ps -> case ps of p :| [] -> Just p; _ -> Nothing) elected]))
 
 -- | "A +1/+1 counter and a lifelink counter on target creature", what they go on
 -- said once.
@@ -155,6 +155,19 @@ assorted =
       make (tallies, r) = if Foldable.length tallies > 1 then NonEmpty.nonEmpty (fmap (part r) tallies) else Nothing
       match parts@(first :| _) = (fmap (\p -> (PutCountersPart.quantity p, PutCountersPart.kind p)) (NonEmpty.toList parts), PutCountersPart.ref first)
    in Grammar.partial make (\parts -> Monad.mfilter ((== Just parts) . make) (Just (match parts))) (Grammar.both (Grammar.after (Grammar.listed "and" Syntax.Cost.tallied) " on ") aboard)
+
+-- | "Your choice of a +1/+1, first strike, or trample counter on that creature"
+-- (CR 608.2d).
+elected :: Grammar PutCountersPart.PutCountersPart
+elected =
+  let one = Quantity.Literal 1
+      apart = Grammar.partial (traverse (\(n, kind) -> Monad.guard (n == one) *> Just kind)) (Just . fmap ((,) one)) (Grammar.listed "or" Syntax.Cost.tallied)
+      shared = Grammar.before "a " (Grammar.after (Grammar.listed "or" CounterWord.counterKind) " counter")
+      make (kinds, r) = case kinds of
+        kind : rest@(_ : _) -> Just PutCountersPart.MkPutCountersPart {PutCountersPart.kind = kind, PutCountersPart.alternatives = rest, PutCountersPart.quantity = one, PutCountersPart.ref = r}
+        _ -> Nothing
+      match p = Monad.guard (PutCountersPart.quantity p == one && not (Foldable.null (PutCountersPart.alternatives p))) *> Just (PutCountersPart.kind p : PutCountersPart.alternatives p, PutCountersPart.ref p)
+   in Grammar.partial make match (Grammar.both (Grammar.before "your choice of " (Grammar.after (Grammar.choice [apart, shared]) " on ")) aboard)
 
 -- | "Distribute three +1/+1 counters among one, two, or three target creatures"
 -- (CR 601.2d).

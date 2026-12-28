@@ -16,6 +16,7 @@ import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Amass as Amass
 import qualified Parun.Types.AmassKind as AmassKind
@@ -27,13 +28,17 @@ import qualified Parun.Types.CopyTargets as CopyTargets
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterDestination as CounterDestination
 import qualified Parun.Types.CounteredEnd as CounteredEnd
+import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Earthbend as Earthbend
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Fight as Fight
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.PhaseOut as PhaseOut
 import qualified Parun.Types.PlayerRecord as PlayerRecord
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
@@ -107,7 +112,17 @@ acts mood =
             Grammar.partial (const (Just (Target.selfSlot, Hop.Host))) (\f -> Monad.guard (f == (Target.selfSlot, Hop.Host)) *> Just (ObjectRef.EachMatching Filter.IsHostOfSource)) Reference.hosting
           ]
    in Grammar.choice
-        [ Grammar.embed Effect.Explore (\e -> case e of Effect.Explore r -> Just r; _ -> Nothing) explores,
+        [ -- CR 702.26d.
+          Grammar.embed
+            (\r -> Effect.PhaseOut PhaseOut.MkPhaseOut {PhaseOut.ref = r, PhaseOut.duration = Nothing, PhaseOut.slot = Nothing, PhaseOut.phasesIn = Nothing, PhaseOut.phasingIn = Nothing})
+            (\e -> case e of Effect.PhaseOut p -> Just (PhaseOut.ref p); _ -> Nothing)
+            (doing "phase out" "phases out"),
+          -- CR 701.15a.
+          Grammar.embed
+            (\(r, d) -> Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = d, ModifyTarget.modification = Modification.Goaded Nothing, ModifyTarget.ref = r, ModifyTarget.each = Nothing})
+            (\e -> case e of Effect.ModifyTarget m -> Just (ModifyTarget.ref m, ModifyTarget.duration m); _ -> Nothing)
+            (Grammar.both (doing "are goaded" "is goaded") (Grammar.choice [Grammar.exactly " for the rest of the game" Duration.Indefinite, Time.lingering])),
+          Grammar.embed Effect.Explore (\e -> case e of Effect.Explore r -> Just r; _ -> Nothing) explores,
           Grammar.embed
             (\(r, n) -> Effect.Connive Connive.MkConnive {Connive.quantity = n, Connive.ref = r})
             (\e -> case e of Effect.Connive c -> Just (Connive.ref c, Connive.quantity c); _ -> Nothing)

@@ -58,6 +58,7 @@ import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Syntax.Status as Status
 import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Syntax.Trigger as Trigger
+import qualified Parun.Oracle.Syntax.Turn as Turn
 import qualified Parun.Oracle.Syntax.Voting as Voting
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Card as Card
@@ -136,6 +137,7 @@ stated =
     Grammar.only Restricting.elided,
     Grammar.exactly "the Ring tempts you" [Effect.TemptWithTheRing],
     Grammar.only Voting.vote,
+    Grammar.only Turn.adding,
     Grammar.only Dealing.severally,
     Grammar.only Doubling.mutual,
     Grammar.only Pile.turned,
@@ -385,9 +387,10 @@ units place =
       settled = Reference.noting (\_ s -> s {Scope.lent = False})
       taking = Sentence.offered (Grammar.only Hand.option)
       -- "If you do" asks whether the copy was cast, which a clause that also
-      -- exiled the card could not say.
+      -- exiled the card could not say, or whether the Aura was attached, which one
+      -- that also sacrificed its host could not.
       casting c = case Sentence.effects c of
-        _ : rest@(_ : _) -> Foldable.any (\x -> case x of Effect.OfferCast o -> OfferCast.copied o; _ -> False) rest
+        _ : rest@(_ : _) -> Foldable.any (\x -> case x of Effect.OfferCast o -> OfferCast.copied o; Effect.AttachTarget _ -> True; _ -> False) rest
         _ -> False
       unless = Payment.unless (Sentence.defining (Grammar.chunked (Grammar.word " and ") (instruction Mood.Stated)))
       sooner = Sentence.mandatory (Grammar.chunked (Grammar.word " and ") (instruction Mood.Stated))
@@ -396,6 +399,10 @@ units place =
         spanning 1 (settled (Grammar.only permitted)),
         spanning 1 (Grammar.only shared),
         spanning 2 (settled (Status.turning place)),
+        spanning 2 (settled (Status.elected place 2)),
+        spanning 3 (settled (Status.elected place 3)),
+        spanning 4 (settled (Status.elected place 4)),
+        spanning 5 (settled (Status.elected place 5)),
         (spanning 2 (accepted place)) {branched = True},
         spanning 2 . settled . Grammar.choice $
           [ Conditional.instead False sentence,
