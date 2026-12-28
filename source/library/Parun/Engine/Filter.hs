@@ -1525,7 +1525,7 @@ data Context = MkContext
     -- CR 201.1 / 709.4a: the NAMES of the SOURCE, for Shares Name Source
     -- (CR 702.60a's ripple); `slotNames` below asks the same of a
     -- SLOT. Filled with sourceMeasures, and inside the layer fold by
-    -- Parun.Engine.Projection.applyModification off its running board; a SET
+    -- Parun.Engine.Projection's modificationContext and affectedContext; a SET
     -- for sourceColors' reason (CR 708.2a's nameless object).
     sourceNames :: Set.Set CardName.CardName,
     -- CR 205.3m: the SOURCE's creature types, for Shares CreatureType Source
