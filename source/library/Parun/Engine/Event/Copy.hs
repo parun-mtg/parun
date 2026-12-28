@@ -162,7 +162,7 @@ becomeCopyAs batch candidate asCopy oid = do
           let copier = case AsCopy.recipient asCopy of
                 CopyRecipient.ThisObject -> oid
                 CopyRecipient.ItsHost -> Maybe.fromMaybe oid (Game.hostOf oid g0)
-              stampWith excepted = Replacement.applyCopyExceptions Nothing (Just (copiedSnapshot copier g0)) excepted (copiedOf src2 (boardOf g0))
+              stampWith excepted = Replacement.applyCopyExceptions (ReplacementCandidate.source candidate) Nothing (Just (copiedSnapshot copier g0)) excepted (copiedOf src2 (boardOf g0))
               -- CR 707.3: no stated ending, so the copiable values go onto
               -- the object itself, over any stored row (CR 613.7).
               stampOnto pc g = Game.supersedeStoredCopies (Set.singleton copier) g {GameState.objects = Map.adjust (\o -> o {Object.bindings = Binding.setCopy pc (Object.bindings o)}) copier (GameState.objects g)}

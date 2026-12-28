@@ -969,7 +969,8 @@ tappedPermanent :: SlotName.SlotName
 tappedPermanent = SlotName.MkSlotName (Text.pack "thatTappedPermanent")
 
 -- CR 113.7 / 602.2 / 201.5a: in the cost, an effect or a clause's condition of
--- an ability a static ability grants, the permanent granting it, where
+-- an ability a static ability or a copy effect's exception (CR 707.9a,
+-- Parun.Engine.Replacement.boundToGranter) grants, the object granting it, where
 -- IsSource is the receiver -- Fishing Pole's "Tap Fishing Pole", Trusty
 -- Boomerang's "Return Trusty Boomerang", Archery Training's "the number of
 -- arrow counters on Archery Training". Parun.Engine.Projection's GainAbility

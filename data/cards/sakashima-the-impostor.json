@@ -116,8 +116,11 @@
                                                                 "type": "MoveToZone",
                                                                 "value": {
                                                                   "ref": {
-                                                                    "type": "InSlot",
-                                                                    "value": "self"
+                                                                    "type": "EachMatching",
+                                                                    "value": {
+                                                                      "type": "IsBound",
+                                                                      "value": "thatGrantingPermanent"
+                                                                    }
                                                                   },
                                                                   "zone": "Hand"
                                                                 }
@@ -130,7 +133,7 @@
                                                   }
                                                 }
                                               },
-                                              "name": "return sakashima"
+                                              "name": "later"
                                             }
                                           }
                                         ]
