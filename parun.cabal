@@ -2938,6 +2938,7 @@ library
     Parun.Oracle.Syntax.Time
     Parun.Oracle.Syntax.Token
     Parun.Oracle.Syntax.Trigger
+    Parun.Oracle.Syntax.Turn
     Parun.Oracle.Syntax.Verb
     Parun.Oracle.Syntax.Voting
     Parun.Oracle.Target

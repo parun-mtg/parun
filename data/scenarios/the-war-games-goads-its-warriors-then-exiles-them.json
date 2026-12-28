@@ -101,30 +101,6 @@
       "turn": 1
     },
     {
-      "do": {
-        "OrderTimestamps": [
-          "Warrior Token",
-          "Warrior Token#2",
-          "Warrior Token#3"
-        ]
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "OrderTimestamps": [
-          "Warrior Token#4",
-          "Warrior Token#5",
-          "Warrior Token#6"
-        ]
-      },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
       "check": {
         "Count": {
           "card": "Warrior Token",

@@ -485,10 +485,16 @@ happened =
           -- CR 309.7.
           Grammar.exactly "you've completed a dungeon" (least 1 (Quantity.Recorded PlayerRecord.DungeonsCompleted Reference.you)),
           threshold (compares resolved Comparison.Exactly) (Grammar.before "this is the " (Grammar.closed nth " time this ability has resolved this turn")),
+          -- CR 505.1.
+          Grammar.exactly "it's your main phase" (Condition.Any [phase Phase.PrecombatMain, phase Phase.PostcombatMain]),
           -- CR 508.1a: what attacked, with its power as the turn's record has it.
           reached stormed (Grammar.before "you attacked with creatures with total power " (Grammar.closed Grammar.digits " or greater this combat")),
           Grammar.exactly "it's the first combat phase of the turn" (compares (Quantity.PhasesBegunThisTurn PhaseSelector.CombatPhase) Comparison.Exactly 1)
         ]
+
+-- | A phase of your turn.
+phase :: Phase.Phase -> Condition.Condition
+phase p = Condition.During (DuringPhase.MkDuringPhase (PhaseSelector.Step p) (TurnScope.PlayersTurn Reference.you))
 
 -- | The greatest such number among those players, each the candidate.
 mostOf :: PlayerRelation.PlayerRelation -> Quantity.Quantity -> Quantity.Quantity
@@ -765,7 +771,6 @@ paid =
           (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot _)) comparison (Quantity.Literal k)) -> Just ((comparison, k), slot); _ -> Nothing)
           (Grammar.both (Grammar.after (Grammar.choice [bounded, Grammar.exactly "no" (Comparison.Exactly, 0)]) " mana was spent to cast ") (Grammar.admitting (const (== Trigger.castSpell)) (Grammar.choice [Reference.thatSpell, Reference.pronoun "it"])))
       bounded = Grammar.partial (\n -> Just (Comparison.AtLeast, n)) (\(c, n) -> Monad.guard (c == Comparison.AtLeast) *> Just n) (Grammar.after Number.several " or more")
-      phase p = Condition.During (DuringPhase.MkDuringPhase (PhaseSelector.Step p) (TurnScope.PlayersTurn Reference.you))
       -- CR 207.2c's addendum.
       yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
       addendum = Condition.All [least 1 (Quantity.Count (Record.inHistory (EventShape.SpellCast CastWindow.ThisTurn) (Filter.And [Filter.IsSource, yours]))), Condition.Any [phase Phase.PrecombatMain, phase Phase.PostcombatMain]]

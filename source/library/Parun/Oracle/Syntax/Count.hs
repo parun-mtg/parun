@@ -450,6 +450,7 @@ term =
         [ thisWay (\(one, several) -> Monad.guard (Foldable.null several) *> ["the " <> one]),
           Grammar.before "the number of " (counting Oracle.Filter.Plural),
           characteristic,
+          excess,
           discovered,
           aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the greatest " (Grammar.after measure " among ")) many),
           aggregated Aggregation.Total (\a -> case a of Aggregation.Total q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the total " (Grammar.after measure " of ")) many),
@@ -462,6 +463,22 @@ term =
           Grammar.before "your devotion to " devoted,
           Chance.result
         ]
+
+-- | "The amount of excess damage dealt this way" (CR 120.10).
+excess :: Grammar Quantity.Quantity
+excess =
+  let dealt = "the amount of excess damage dealt"
+      g = Grammar.choice [Grammar.word (dealt <> " this way"), Scope.rarely (Grammar.word (dealt <> " to that creature this way")), Scope.rarely (Grammar.word "the excess damage dealt this way"), Scope.rarely (Grammar.word "that excess damage")]
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
+            slot <- foldMap pure (Scope.excess s)
+            fmap (\((), after, rest) -> (Quantity.InSlot slot, Reference.reading slot after, rest)) (Grammar.parse g s t),
+          Grammar.render = \s q -> do
+            slot <- foldMap pure (Scope.excess s)
+            Monad.guard (Quantity.InSlot slot == q)
+            fmap (fmap (Reference.reading slot)) (Grammar.render g s ())
+        }
 
 -- | Of your commanders, wherever they can be seen (CR 903.3).
 commanded :: Quantity.Quantity

@@ -72,6 +72,7 @@ import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.Clause as Clause
+import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
@@ -132,6 +133,7 @@ import qualified Parun.Types.MovedKinds as MovedKinds
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OptionalCost as OptionalCost
+import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PickedAct as PickedAct
@@ -154,6 +156,7 @@ import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.Search as Search
+import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
@@ -165,6 +168,7 @@ import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeringMove as TriggeringMove
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.WithCounters as WithCounters
@@ -2581,6 +2585,67 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "{T}: Create two X/X green Ooze creature tokens, where X is the number of creatures you control."
       ]
       (inWording Scope.empty {Scope.permanent = True})
+
+  Spec.it s "reads about phases, phasing and goading" $ do
+    Foldable.for_
+      [ "Whenever ~ attacks, after this phase, there is an additional combat phase.",
+        "{3}: After this main phase, there is an additional combat phase followed by an additional main phase.",
+        "When ~ enters, if it's your main phase, there is an additional combat phase after this phase followed by an additional main phase.",
+        "Skip your draw step.",
+        "Players skip their untap steps.",
+        "{0}: Destroy ~. You skip your next turn.",
+        "When ~ enters, target opponent skips their next combat phase.",
+        "When ~ enters, target player skips all combat phases of their next turn.",
+        "{W}: ~ phases out.",
+        "When ~ enters, any number of other target creatures you control phase out.",
+        "Goaded creatures your opponents control can't block.",
+        "When ~ enters, target opponent creates a tapped 2/2 black Bird creature token with flying. The token is goaded for the rest of the game.",
+        "At the beginning of each of your main phases, add {G}{G}."
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
+    let skipped text = Ability.parse Scope.empty {Scope.permanent = True} (Text.pack text) >>= instructions >>= \e -> case e of Effect.SkipPhase k -> [(SkipPhase.uses k, SkipPhase.duration k)]; _ -> []
+        instructions a = do
+          Ability.Triggered t <- [a]
+          mode <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          clause <- Foldable.toList (Mode.clauses mode)
+          Foldable.toList (Clause.effects clause)
+    -- CR 614.10a: the next one waits; every one this turn does not.
+    Spec.assertEqWith s "the next draw step" (skipped "when ~ enters, you skip your next draw step.") [(Uses.Once, Duration.Indefinite)]
+    Spec.assertEqWith s "this turn's draw step" (skipped "when ~ enters, you skip your draw step this turn.") [(Uses.Unlimited, Duration.UntilEndOfTurn)]
+
+  Spec.it s "reads a choice of keywords or counters" $ do
+    Foldable.for_
+      [ "{2}: Target creature gains your choice of flying, trample, or haste until end of turn.",
+        "{2}: Target creature gets +1/+1 and gains your choice of deathtouch or lifelink until end of turn.",
+        "{T}: Target creature loses your choice of flying, first strike, or trample until end of turn.",
+        "{2}: Put your choice of a flying counter or a lifelink counter on target creature.",
+        "{2}: Put target creature on your choice of the top or bottom of its owner's library."
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
+    -- CR 608.2d: each in place of the others, and the first of them of none.
+    let siblings = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.pack "target creature gets +1/+1 and gains your choice of deathtouch or lifelink until end of turn.")
+          mode <- Foldable.toList (Modal.modes m)
+          pure (fmap (fmap OrElse.siblings . Clause.orElse) (Foldable.toList (Mode.clauses mode)))
+    Spec.assertEqWith s "in place of" siblings [[Nothing, Just (Set.singleton (ClauseIndex.MkClauseIndex 2)), Just (Set.singleton (ClauseIndex.MkClauseIndex 1))]]
+
+  Spec.it s "reads about excess damage" $ do
+    Foldable.for_
+      [ "~ deals 4 damage to target creature. Excess damage is dealt to that creature's controller instead.",
+        "~ deals 4 damage to target creature. You gain life equal to the amount of excess damage dealt this way.",
+        "~ deals 6 damage to target creature. If excess damage was dealt this way, draw a card."
+      ]
+      (inWording Scope.empty)
+    inWording Scope.empty {Scope.permanent = True} "Whenever a creature an opponent controls is dealt excess noncombat damage, draw a card."
+    -- CR 120.10: counted only where it is asked for.
+    let tallied text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.pack text)
+          mode <- Foldable.toList (Modal.modes m)
+          clause <- Foldable.toList (Mode.clauses mode)
+          e <- Foldable.toList (Clause.effects clause)
+          case e of Effect.DealDamage d -> [Maybe.isJust (DealDamage.excessTally d)]; _ -> []
+    Spec.assertEqWith s "asked for" (tallied "~ deals 6 damage to target creature. if excess damage was dealt this way, draw a card.") [True]
+    Spec.assertEqWith s "not asked for" (tallied "~ deals 6 damage to target creature. draw a card.") [False]
 
   Spec.it s "reads about commanders" $ do
     Foldable.for_

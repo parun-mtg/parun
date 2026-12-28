@@ -224,14 +224,6 @@
                     ]
                   },
                   {
-                    "ifTaken": {
-                      "type": "Couldnt",
-                      "value": [
-                        0
-                      ]
-                    }
-                  },
-                  {
                     "effects": [
                       {
                         "type": "AddPhases",

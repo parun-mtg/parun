@@ -35,6 +35,7 @@ import qualified Parun.Oracle.Syntax.Return as Return
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Searching as Searching
 import qualified Parun.Oracle.Syntax.Token as Token
+import qualified Parun.Oracle.Syntax.Turn as Turn
 import qualified Parun.Types.Amass as Amass
 import qualified Parun.Types.AmassKind as AmassKind
 import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
@@ -95,6 +96,7 @@ import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
+import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Surveil as Surveil
@@ -159,7 +161,8 @@ action person who =
           (\e -> case e of Effect.Discard (Discard.These d) | ObjectRef.RandomCard c <- TheseDiscard.cards d -> Just (RandomCard.count c); _ -> Nothing)
           (Grammar.before (verb "discard" "discards") (Grammar.after plain " at random"))
       searches = Searching.searched person who
-      investigates, manifests, discovers, incubates, amasses, extra, shuffles, wins :: Grammar Effect
+      skips = Turn.skipping (unspaced "skip" "skips") (if who == Reference.you then "your" else "their") who
+      investigates, manifests, discovers, incubates, amasses, extra, shuffles, wins, skips :: Grammar Effect
       investigates =
         let clues = Grammar.embed (\n -> Effect.Create (Minting.creating who EntryRiders.defaultValue n Predefined.clue) {Create.investigate = True}) (\e -> case e of Effect.Create c -> Just (Create.quantity c); _ -> Nothing)
             times = Grammar.after (Grammar.choice [Number.thatMuch "that many", Number.x]) " times"
@@ -196,7 +199,7 @@ action person who =
         _ -> Monad.guard (who == Reference.you) *> [MonarchTarget.TheController]
       leading = Monad.guard (who == Reference.you) *> [Grammar.exactly "take the initiative" (Effect.TakeTheInitiative InitiativeTarget.TheController)]
       gets = Grammar.before (verb "get" "gets") (Grammar.choice (fmap (tokened who) [minBound .. maxBound]))
-      spoken = [gains, loses, draws, discards, mills, scries, surveils, forfeits, wins, randomly, searches, gets, takes] <> Hand.actions verb who <> keyworded <> crowned <> leading
+      spoken = [gains, loses, draws, discards, mills, scries, surveils, forfeits, wins, randomly, searches, gets, takes, skips] <> Hand.actions verb who <> keyworded <> crowned <> leading
       takes = Grammar.before (verb "gain" "gains" <> "control of ") (Control.controlled who)
       sacrifices, takes :: Grammar Effect
       -- CR 701.21a: the player chooses, whether or not the words say so.
@@ -217,7 +220,7 @@ action person who =
       shelved = Monad.guard (person == Mood.Third || who == Reference.you) *> Library.performs who
    in Grammar.choice . (<> shelved) $ case person of
         -- "Gain 3 life" is no instruction Oracle text gives; "you gain" is.
-        Mood.Imperative -> [sacrifices, draws, discards, mills, scries, surveils, randomly, searches, takes] <> keyworded <> Hand.actions verb who
+        Mood.Imperative -> [sacrifices, draws, discards, mills, scries, surveils, randomly, searches, takes, skips] <> keyworded <> Hand.actions verb who
         Mood.Third -> Return.returns who : sacrifices : Pile.turns who : spoken
         -- What you may do and act on having done is read as a cost.
         Mood.Second -> Scope.rarely (Reference.laxly sacrifices) : spoken
@@ -383,6 +386,7 @@ actor e = case e of
   Effect.Discover d -> [Discover.player d]
   Effect.Amass a -> [Amass.player a]
   Effect.TakeExtraTurn t -> [TakeExtraTurn.player t]
+  Effect.SkipPhase k -> [SkipPhase.player k]
   Effect.Shuffle p -> [p]
   Effect.WinGame p -> [p]
   Effect.GainControl g -> [GainControl.to g]

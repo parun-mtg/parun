@@ -195,6 +195,7 @@ phraseJoining joining f named = case f of
   Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtLeast (Operand.Literal n)) ->
     let words_ = Text.pack ("with mana value " <> show n <> " or greater") in [qualifier words_ words_]
   Filter.IsTapped -> [adjective (Text.pack "tapped")]
+  Filter.IsGoaded -> [adjective (Text.pack "goaded")]
   Filter.Not Filter.IsTapped -> [adjective (Text.pack "untapped")]
   Filter.IsAttacking Nothing -> [adjective (Text.pack "attacking")]
   Filter.IsAttacking (Just AloneAmong.EveryAttacker) -> [qualifier (Text.pack "that's attacking alone") (Text.pack "that are attacking alone")]

@@ -9,6 +9,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
+import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Condition as Condition
@@ -36,6 +37,7 @@ import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.ExcessDestination as ExcessDestination
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Measure as Measure
@@ -152,27 +154,60 @@ severally =
 -- | Damage by whom the words before it name.
 dealing :: Grammar SlotName.SlotName -> Grammar Effect
 dealing dealers =
-  let make dealer (parts, unpreventable) =
+  let make dealer (parts, (unpreventable, redirected)) =
         Effect.DealDamage
           DealDamage.MkDealDamage
             { DealDamage.parts = Seq.fromList (fmap (\(n, r) -> DamagePart.MkDamagePart r n) parts),
               DealDamage.dealer = if dealer == Target.selfSlot then Nothing else Just dealer,
               DealDamage.dealers = Nothing,
-              DealDamage.excess = Nothing,
+              DealDamage.excess = redirected,
               DealDamage.tally = Nothing,
               DealDamage.damaged = Nothing,
               DealDamage.excessTally = Nothing,
               DealDamage.unpreventable = unpreventable
             }
       match e = case e of
-        Effect.DealDamage d -> Just (fmap (\p -> (DamagePart.quantity p, DamagePart.ref p)) (Foldable.toList (DealDamage.parts d)), DealDamage.unpreventable d)
+        Effect.DealDamage d -> Just (fmap (\p -> (DamagePart.quantity p, DamagePart.ref p)) (Foldable.toList (DealDamage.parts d)), (DealDamage.unpreventable d, DealDamage.excess d))
         _ -> Nothing
       -- CR 615.12.
-      prevented = Grammar.choice [Grammar.exactly "" False, Grammar.exactly ". the damage can't be prevented" True, Grammar.exactly " and the damage can't be prevented" True]
+      prevented :: [Grammar (Bool, Maybe ExcessDestination.ExcessDestination)]
+      prevented = [Grammar.exactly "" (False, Nothing), Grammar.exactly ". the damage can't be prevented" (True, Nothing), Grammar.exactly " and the damage can't be prevented" (True, Nothing)]
+      -- CR 120.4a.
+      after_ = Grammar.choice (Grammar.exactly ". excess damage is dealt to that creature's controller instead" (False, Just ExcessDestination.ToRecipientController) : prevented)
       told e = case e of
         Effect.DealDamage d -> [Maybe.fromMaybe Target.selfSlot (DealDamage.dealer d)]
         _ -> []
-   in Grammar.depending dealers told (\dealer -> Grammar.embed (make dealer) match (Grammar.both (dealt dealer) prevented))
+   in excessive (Grammar.depending dealers told (\dealer -> Grammar.embed (make dealer) match (Grammar.both (dealt dealer) after_)))
+
+-- | Damage whose excess later words may ask for (CR 120.10). Looking ahead for them
+-- only saves reading every damage twice.
+excessive :: Grammar Effect -> Grammar Effect
+excessive g =
+  let get e = case e of
+        Effect.DealDamage d -> DealDamage.excessTally d
+        _ -> Nothing
+      set slot e = case e of
+        Effect.DealDamage d -> Effect.DealDamage d {DealDamage.excessTally = slot}
+        _ -> e
+      whole = Reference.filling "excess" get set (\slot _ s -> s {Scope.excess = Just slot}) g
+   in whole {Grammar.parse = \s t -> Grammar.parse (if Text.isInfixOf (Text.pack "excess damage") t then whole else g) s t}
+
+-- | "Excess damage was dealt this way" (CR 120.10).
+exceeded :: Grammar Condition.Type.Condition
+exceeded =
+  let some slot = Condition.compares (Quantity.InSlot slot) Comparison.AtLeast 1
+      whom = Grammar.choice (Grammar.word "" : fmap (Scope.rarely . Grammar.word) [" to that creature", " to that permanent", " to a permanent"])
+      g = Grammar.before "excess damage was dealt" (Grammar.after whom " this way")
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
+            slot <- foldMap pure (Scope.excess s)
+            fmap (\((), after, rest) -> (some slot, Reference.reading slot after, rest)) (Grammar.parse g s t),
+          Grammar.render = \s c -> do
+            slot <- foldMap pure (Scope.excess s)
+            Monad.guard (some slot == c)
+            fmap (fmap (Reference.reading slot)) (Grammar.render g s ())
+        }
 
 -- | What a dealer deals: so much to each of so many.
 dealt :: SlotName.SlotName -> Grammar [(Quantity.Quantity, ObjectRef.ObjectRef)]

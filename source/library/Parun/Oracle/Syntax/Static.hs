@@ -1017,6 +1017,8 @@ part quotation number =
             Grammar.only (Grammar.choice (Grammar.before gets (change resized) : fmap (\literal -> Scope.rarely (Grammar.before literal (change resized))) more)),
             Grammar.before has (changed (Grammar.choice [Becoming.granted quotation, spared])),
             Grammar.only (Grammar.before is (change (becoming number))),
+            -- CR 701.15.
+            Grammar.only (Grammar.before is (change (Grammar.exactly "goaded" (Modification.Goaded Nothing)))),
             Grammar.before is (being quotation number),
             Grammar.only (Grammar.before has (change (Becoming.based (Grammar.choice [Grammar.exactly "its mana value" (Quantity.Measure Measure.ManaValue), Count.amount])))),
             Grammar.before loses (changed Becoming.losing),
