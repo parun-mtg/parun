@@ -728,6 +728,24 @@ operated =
               let removal = tagged "RemoveCounters" (object [("count", tagged "Fixed" n), ("kind", kind), ("spread", Value.string "FromAmong"), ("whichPermanent", f)])
                   cost = object [("components", Value.array [removal]), ("mana", Value.array [])]
                in [object (("payGate", object [("branch", Value.string "IfPaid"), ("cost", cost), ("payer", tagged "Relative" (Value.string "You"))]) : filter ((/= "ifTaken") . fst) gs)]
+          -- A permanent someone may exile, for what follows where they don't, is
+          -- likewise (CR 118.12a).
+          | Just fs <- fields c,
+            Just gs <- fields d,
+            lookup "optionality" fs == Just (tag "Optional"),
+            lookup "ifTaken" gs == Just (tagged "NoneTaken" (Value.array [Value.integer 0])),
+            Just [e] <- fmap elements (lookup "effects" fs),
+            tagOf e == Just "MoveToZone",
+            Just r <- fields e >>= lookup "value" >>= fields,
+            fmap fst (List.sortOn fst r) == ["ref", "zone"],
+            lookup "zone" r == Just (Value.string "Exile"),
+            Just picked <- lookup "ref" r >>= fields >>= lookup "value" >>= fields,
+            fmap fst picked == ["filter"],
+            fmap tagOf (lookup "ref" r) == Just (Just "ChosenPermanents"),
+            Just f <- lookup "filter" picked ->
+              let exile = tagged "ExilePermanents" (object [("count", Value.integer 1), ("whichPermanents", f)])
+                  cost = object [("components", Value.array [exile]), ("mana", Value.array [])]
+               in [object (("payGate", object [("branch", Value.string "IfNotPaid"), ("cost", cost), ("payer", tagged "Relative" (Value.string "You"))]) : filter ((/= "ifTaken") . fst) gs)]
         _ -> cs
       onward cs = case cs of
         c : d : rest

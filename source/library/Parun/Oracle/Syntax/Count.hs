@@ -87,8 +87,6 @@ data Place
     Held Noun.Conjunct
   | -- | Held by a player as the turn began.
     Began SlotName.SlotName
-  | -- | "Creature you control other than ~".
-    Beside
   deriving (Eq, Show)
 
 -- | Objects as a count names them: "creatures you control", "cards in your
@@ -99,13 +97,11 @@ objects number =
       described = Grammar.choice ([Grammar.before "other " (Reference.other phrase), phrase] <> (Monad.guard (number == Oracle.Filter.Singular) *> [Scope.rarely (Noun.together Noun.Permanent)]))
       placed :: [Noun.Conjunct] -> Bool
       placed = Foldable.any (\g -> Noun.isHeld g || Noun.isChosen g || Noun.isAttached g || Foldable.elem g [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing])
-      other = Filter.Not Filter.IsSource
       make (fs, at) = case at of
         Within -> Monad.guard (placed fs) *> Just (standing fs)
         OnTheBattlefield -> Monad.guard (not (placed fs)) *> Just (standing fs)
         Held f -> Just (standing (fs <> [f]))
         Began slot -> Just (standing (fs <> [holding slot])) {Count.scope = Scope.Type.AsTurnBegan (InZone.MkInZone Zone.Battlefield anyone)}
-        Beside -> Just (standing (other : fs))
       standing = members Zone.Battlefield anyone . Noun.conjunction
       holding = Filter.HeldByBound Holder.Controller
       -- Every way of dividing a count's filter between the two.
@@ -118,7 +114,7 @@ objects number =
                 Filter.HeldByRecipient Holder.Controller -> [(rest, Held final)]
                 Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Chosen) -> [(rest, Held final)]
                 _ -> []
-         in filter ((== Just c) . make) ([(fs, Within), (fs, OnTheBattlefield)] <> held <> (Monad.guard (Foldable.elem other fs) *> [(List.delete other fs, Beside)]))
+         in filter ((== Just c) . make) ([(fs, Within), (fs, OnTheBattlefield)] <> held)
       permanents =
         let g = Grammar.both described place
          in Grammar.MkGrammar
@@ -161,7 +157,6 @@ place =
           Grammar.admitting (\s _ -> ofChosen s) (Grammar.choice [Grammar.exactly " that player controls" (Held chosen), Grammar.exactly " they control" (Held chosen)]),
           Grammar.embed Began (\p -> case p of Began slot -> Just slot; _ -> Nothing) (Grammar.before " " (Reference.they "they controlled at the beginning of this turn")),
           Grammar.exactly " on the battlefield" OnTheBattlefield,
-          Grammar.exactly (" other than " <> Reference.self) Beside,
           Grammar.exactly "" Within
         ]
 
@@ -754,6 +749,14 @@ defining :: (Eq a) => (Quantity.Quantity -> a -> a) -> (a -> Maybe (Quantity.Qua
 defining share unshare g =
   let clause = Text.pack ", where x is "
       undefine s = s {Scope.defined = Nothing}
+      -- "Where X is the number of cards exiled this way", of the number a cost
+      -- announced, which is X already.
+      paid = Quantity.InSlot Target.xSlot
+      kept s = Foldable.any ((== paid) . snd) (Scope.tallies s)
+      told t after = do
+        Monad.guard (kept after && Maybe.isJust (Scope.wanted after) && Text.isInfixOf (Text.pack "X") t)
+        (n, end) <- Grammar.render amount after paid
+        Monad.guard (n /= Text.pack "X") *> [(t <> Text.pack ", where X is " <> n, end)]
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t ->
@@ -768,7 +771,7 @@ defining share unshare g =
                      (a, after, again) <- Grammar.parse g s {Scope.defined = Just q} t
                      -- An X it does not define is another's. One divided among
                      -- targets is on their slot.
-                     Monad.guard (again == rest && (a /= bare || Scope.slots after /= Scope.slots before))
+                     Monad.guard (again == rest && (a /= bare || Scope.slots after /= Scope.slots before || q == paid && kept s))
                      -- What X is may announce a target of its own: "cards in
                      -- target player's graveyard" (CR 115.1).
                      pure (share q a, (undefine after) {Scope.unread = Set.difference (Scope.unread after) (Set.difference (Scope.unread before) (Scope.unread closed)), Scope.spent = True, Scope.slots = Map.union (Scope.slots after) (Scope.slots closed), Scope.supply = Scope.supply closed, Scope.targeted = Scope.targeted closed}, end)
@@ -777,7 +780,7 @@ defining share unshare g =
             let shared = unshare a
             (t, after) <- Grammar.render g s (maybe a snd shared)
             case Scope.defined after of
-              Nothing -> Monad.guard (Maybe.isNothing shared) *> [(t, after)]
+              Nothing -> Monad.guard (Maybe.isNothing shared) *> ((t, after) : told t after)
               Just q -> do
                 Monad.guard (maybe (share q a == a) ((== q) . fst) shared)
                 (n, end) <- Grammar.render amount after q

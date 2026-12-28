@@ -19,6 +19,7 @@ import qualified Parun.Oracle.SharedAmount as SharedAmount
 import qualified Parun.Oracle.Syntax.Changing as Changing
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -407,7 +408,7 @@ scalable e = case e of
 
 -- | Whether a clause is a player's to take or leave, or to pay for.
 voluntary :: Clause.Clause Card.Card Ability -> Bool
-voluntary c = Clause.optionality c /= Optionality.Mandatory || Maybe.isJust (Clause.payGate c)
+voluntary c = Clause.optionality c /= Optionality.Mandatory || Maybe.isJust (Clause.payGate c) || Foldable.any (\e -> case e of Effect.PayAny _ -> True; _ -> False) (Clause.effects c)
 
 payload :: ModeSelection.ModeSelection -> ModeMemory.ModeMemory -> [Mode.Mode Card.Card Ability] -> Modal.Modal Card.Card Ability
 payload selection memory modes = Modal.MkModal {Modal.modes = Seq.fromList modes, Modal.selection = selection, Modal.memory = memory, Modal.shared = Seq.empty}
@@ -437,7 +438,37 @@ rolling cs = case Foldable.toList . Clause.effects =<< take 1 cs of
 -- it says "target creature" itself, unless the text wanted is so or a die says
 -- what that is.
 choosing :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clause Card.Card Ability]
-choosing g =
+choosing g = Grammar.choice [choosingOne g, choosingTwo g]
+
+-- | "Choose target creature you control and target creature you don't control.",
+-- whom the words after call "the creature you control" and "the creature you
+-- don't control".
+choosingTwo :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clause Card.Card Ability]
+choosingTwo g =
+  let one = Reference.targetPermanent Oracle.Filter.Singular
+      pair = Grammar.before "choose " (Grammar.both (Grammar.after one " and ") (Grammar.after one ". "))
+      titles s slot = do
+        t <- foldMap pure (Map.lookup slot (Scope.slots s))
+        f <- foldMap Noun.conjuncts (TargetSlot.filter t)
+        (whose, _) <- filter ((/= Text.empty) . fst) (Grammar.render (Noun.qualifiers Noun.Permanent Oracle.Filter.Singular) s [f])
+        fmap (<> whose) [Text.pack "the creature", Text.pack "the chosen creature"]
+      named s (a, b) after = after {Scope.duo = fmap (\slot -> (titles s slot, slot)) [a, b], Scope.antecedent = [], Scope.called = []}
+   in Grammar.mentioning " and target creature " $
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.opens pair,
+            Grammar.parse = \s t -> do
+              (slots, after, rest) <- Grammar.parse pair s t
+              Grammar.parse g (named after slots after) rest,
+            Grammar.render = \s a -> do
+              [x, y] <- [Map.keys (Scope.slots s)]
+              slots <- [(x, y), (y, x)]
+              (t1, s1) <- Grammar.render pair s slots
+              (t2, s2) <- Grammar.render g (named s slots s1) a
+              pure (t1 <> t2, s2)
+          }
+
+choosingOne :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clause Card.Card Ability]
+choosingOne g =
   let chosenBefore joints = Grammar.before "choose " (Grammar.choice (fmap (Grammar.after (Grammar.choice [Reference.targetPermanent Oracle.Filter.Singular, Reference.targetPermanent Oracle.Filter.Plural, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular])) joints))
       target = chosenBefore [". ", ", then "]
       worked n = case n of

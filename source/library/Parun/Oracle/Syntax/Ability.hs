@@ -269,6 +269,12 @@ unqualified =
       Grammar.exactly (Reference.self <> " can't be countered.") (Uncounterable Nothing),
       Grammar.exactly (Reference.self <> " can be your commander.") Commanding,
       Grammar.embed Additional (\a -> case a of Additional c -> Just c; _ -> Nothing) (Grammar.after (Reference.supposing (\s -> s {Scope.known = Scope.Announced}) Cost.additional) "."),
+      -- "... sacrifice any number of creatures. ~ costs {2} less to cast for each
+      -- creature sacrificed this way."
+      Grammar.embed
+        (\(c, r) -> Joined [Additional c, Costing r])
+        (\a -> case a of Joined [Additional c, Costing r] -> Just (c, r); _ -> Nothing)
+        (Grammar.both (Grammar.after (Reference.noting (\c -> case c of Cost.Paid cs -> Cost.numbered_ cs; _ -> id) (Grammar.admitting (\_ c -> case c of Cost.Paid _ -> True; _ -> False) Cost.additional)) ". ") (Grammar.after Pricing.own ".")),
       Grammar.embed Costing (\a -> case a of Costing r -> Just r; _ -> Nothing) (Grammar.after Pricing.own "."),
       own (\a -> case a of Alternative c -> Just c; _ -> Nothing) Alternative Casting.alternative,
       own (\a -> case a of Restricted rs -> Just rs; _ -> Nothing) Restricted Casting.restricted,

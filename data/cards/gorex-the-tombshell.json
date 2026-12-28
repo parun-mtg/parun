@@ -7,7 +7,7 @@
           "value": {
             "count": {
               "type": "Announced",
-              "value": "X"
+              "value": "exiledCount"
             },
             "whichCards": {
               "type": "HasCardType",
@@ -26,7 +26,7 @@
           ],
           "perEach": {
             "type": "InSlot",
-            "value": "X"
+            "value": "exiledCount"
           }
         }
       ],

@@ -64,6 +64,7 @@ import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDestination as CostDestination
+import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DeckLimit as DeckLimit
 import qualified Parun.Types.DuringPhase as DuringPhase
@@ -205,7 +206,8 @@ scopeOf face =
       paid = do
         Monad.guard (Text.isInfixOf opening (Text.toLower (Foldable.fold (Face.oracleText face))))
         passage <- filter (Text.isPrefixOf opening) (passages face)
-        Ability.Additional (Syntax.Cost.Paid cs) <- take 1 (Ability.parse Scope.empty passage)
+        a <- take 1 (Ability.parse Scope.empty passage)
+        Ability.Additional (Syntax.Cost.Paid cs) <- Foldable.fold (Ability.spread a)
         cs
       optional = do
         Monad.guard (Text.isInfixOf (opening <> Text.pack " to cast ") (Text.toLower (Foldable.fold (Face.oracleText face))))
@@ -227,7 +229,7 @@ scopeOf face =
       announced = Syntax.Cost.announcing paid || Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face)
       -- A conspiracy's name was chosen before the game (CR 702.106a).
       agenda = Monad.guard (Foldable.elem (Text.pack "hidden agenda") (passages face)) *> [Set.singleton Scope.CardName]
-   in Scope.empty
+   in (Syntax.Cost.numbered_ paid Scope.empty)
         { Scope.title = CardName.unwrap (Face.name face),
           Scope.choices = Set.unions (chosen <> agenda),
           Scope.melded = Maybe.listToMaybe (Melding.results face),
@@ -603,6 +605,13 @@ describedBy heard named =
       shieldingSentence = Text.pack "Each other creature you control has hexproof from each of its colors."
       coloringSentence = Prose.sentence (Text.pack "each creature you control has " <> Prose.listing "and" (fmap snd hues))
       domainSentence = Text.pack "Domain \8212 For each basic land type among lands you control, " <> Target.self context <> Text.pack " has landwalk of that type."
+      -- "You may sacrifice any number of creatures. ~ costs {2} less to cast for
+      -- each creature sacrificed this way", one paragraph (CR 601.2b, 601.2f).
+      counting = do
+        c@(Syntax.Cost.Paid [paid]) <- additionalCosts face
+        r <- CastingCosts.costReductions (Face.castingCosts face)
+        Monad.guard (Foldable.any (\(slot, _) -> CostReduction.perEach r == Quantity.InSlot slot) (Syntax.Cost.numbering paid))
+        [(c, r)]
       -- An option to exert the source and what doing so triggers, one paragraph
       -- (CR 701.43d), its name dropped by 'Reflexive.inlinedFace'.
       exert = Keyword.Type.Exert Exert.plain
@@ -640,7 +649,8 @@ describedBy heard named =
           <> grouped Static domain (Monad.guard (not (Foldable.null domain)) *> [[domainSentence]])
           <> grouped Static shielding (Monad.guard (not (Foldable.null shielding)) *> [[shieldingSentence]])
           <> grouped Static coloring (Monad.guard (not (Foldable.null coloring)) *> [[coloringSentence]])
-          <> each Static (headed . costing) (CastingCosts.costReductions (Face.castingCosts face))
+          <> each Static (headed . worded . (\(c, r) -> Ability.Joined [Ability.Additional c, Ability.Costing r])) counting
+          <> each Static (headed . costing) (filter (\r -> Foldable.notElem r (fmap snd counting)) (CastingCosts.costReductions (Face.castingCosts face)))
           <> entries
           <> grouped CombatRestriction combat (Continuous.combatRestrictions context attached (Face.enchant face) combat)
           <> rows CombatRestriction Face.attackCosts (\c -> mempty {RuleAbilities.attackCosts = [c]})
@@ -654,7 +664,7 @@ describedBy heard named =
           <> rows Static Face.objectRestrictions (\r -> mempty {RuleAbilities.objectRestrictions = [r]})
           <> rows Static (NonEmpty.groupAllWith (\r -> (TargetRestriction.affected r, TargetRestriction.aimers r)) . Face.targetRestrictions) (\rs -> mempty {RuleAbilities.targetRestrictions = Foldable.toList rs})
           <> each Static (worded . Ability.Uncounterable) (case Face.counterability face of Counterability.CantBeCountered c -> [c]; Counterability.Counterable -> [])
-          <> fmap (\c -> MkDescribed Static (show c) (worded (Ability.Additional c))) (additionalCosts face)
+          <> fmap (\c -> MkDescribed Static (show c) (worded (Ability.Additional c))) (filter (\c -> Foldable.notElem c (fmap fst counting)) (additionalCosts face))
           <> grouped Spell (Face.spell face) spell
           <> each Activated (also (activated context context) (worded . Ability.Activated)) (Face.activatedAbilities face)
           <> each CastingRestriction (headed . worded . Ability.Restricted) (filter (not . Foldable.null) [Face.castingRestrictions face])

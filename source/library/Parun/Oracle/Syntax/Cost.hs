@@ -216,7 +216,7 @@ additional =
       -- Card data writes "you may" as a choice of the cost or nothing, or as a
       -- count of at most one, which mana always is.
       bare = Grammar.admitting (\_ c -> Foldable.null (Cost.Type.components c)) payable
-      acted = Grammar.admitting (\_ c -> not (Foldable.null (Cost.Type.components c))) payable
+      acted = Grammar.admitting (\_ c -> not (Foldable.null (Cost.Type.components c)) && not (Foldable.any numbers (Cost.Type.components c))) payable
    in Grammar.before ("As an additional cost to cast " <> Reference.self <> ", ") $
         Grammar.choice
           [ Grammar.embed Paid (\a -> case a of Paid cs -> Just cs; _ -> Nothing) (Grammar.listed "and" (lowered component)),
@@ -224,7 +224,9 @@ additional =
             oneOf (Grammar.partial several (several . NonEmpty.toList Monad.>=> Just . NonEmpty.toList) (Grammar.listed "or" payable)),
             Grammar.before "you may " $
               Grammar.choice
-                [ optional (Just 1) bare,
+                [ -- None is a number too.
+                  Grammar.embed (Paid . pure) (\a -> case a of Paid [c] -> Just c; _ -> Nothing) (Grammar.admitting (const numbers) (lowered component)),
+                  optional (Just 1) bare,
                   optional Nothing (Grammar.after payable " any number of times"),
                   oneOf (declinable acted),
                   Reference.laxly (oneOf (refusable acted)),
@@ -288,6 +290,40 @@ removals cs s =
               let word = Text.unpack (CounterWord.counterWord kind) in Scope.tallying True (word <> " counter removed", word <> " counters removed") slot after
         _ -> after
    in Foldable.foldr noted s cs
+
+-- | What the number of things a component takes is called, where the words say
+-- "any number".
+sacrificeCount, exiledCount, tappedCount :: SlotName.SlotName
+sacrificeCount = SlotName.MkSlotName (Text.pack "sacrificeCount")
+exiledCount = SlotName.MkSlotName (Text.pack "exiledCount")
+tappedCount = SlotName.MkSlotName (Text.pack "tappedCount")
+
+-- | That number, with what was done to how many of what.
+numbering :: Component -> [(SlotName.SlotName, (String, Filter.Filter Keyword.Keyword))]
+numbering c =
+  let counted slot verb f n = case n of
+        CostAmount.Announced s | Foldable.elem s [slot, Target.xSlot] -> [(s, (verb, f))]
+        _ -> []
+   in case c of
+        CostComponent.Sacrifice s | ObjectCount.Exactly n <- Sacrifice.count s -> counted sacrificeCount "sacrificed" (Sacrifice.whichPermanents s) n
+        CostComponent.TapPermanents t -> counted tappedCount "tapped" (TapPermanents.whichPermanents t) (TapPermanents.count t)
+        CostComponent.MoveCardsFromHand m -> counted exiledCount "exiled" Filter.IsCard (MoveCardsFromHand.count m)
+        CostComponent.MoveCardsFromGraveyard m | ObjectCount.Exactly n <- MoveCardsFromGraveyard.count m -> counted exiledCount "exiled" Filter.IsCard n
+        _ -> []
+
+-- | Whether a component says any number of things, and not X of them.
+numbers :: Component -> Bool
+numbers = Foldable.any ((/= Target.xSlot) . fst) . numbering
+
+-- | What the words after such costs may ask the number of: "each creature
+-- sacrificed this way".
+numbered_ :: [Component] -> Scope.Scope -> Scope.Scope
+numbered_ cs s =
+  let worded number f = case f of
+        Filter.IsCard -> [case number of Oracle.Filter.Singular -> "card"; Oracle.Filter.Plural -> "cards"]
+        _ -> fmap (Text.unpack . fst) (Foldable.concatMap (Grammar.render (Noun.nounWord number) s) (Noun.conjuncts f)) <> [case number of Oracle.Filter.Singular -> "permanent"; Oracle.Filter.Plural -> "permanents"]
+      tallied_ (slot, (verb, f)) after = Foldable.foldr (\(one, many) -> Scope.tallying False (one <> " " <> verb, many <> " " <> verb) (Quantity.InSlot slot)) after (zip (worded Oracle.Filter.Singular f) (worded Oracle.Filter.Plural f))
+   in Foldable.foldr tallied_ s (foldMap numbering cs)
 
 -- | The slot paying a component leaves its proof in, for those another sentence
 -- asks about.
@@ -445,6 +481,13 @@ component =
       several = Grammar.choice [Grammar.embed fixed number Number.several, variable]
       variable = Grammar.exactly "X" (CostAmount.Announced Target.xSlot)
       numbered kind end = Grammar.choice [lone kind end, many kind end]
+      -- As many as the player announces (CR 601.2b), which is no X of a spell's.
+      announces slot =
+        Grammar.choice
+          [ Grammar.admitting (\s _ -> Scope.activating s) (Grammar.exactly "any number of " (CostAmount.Announced Target.xSlot)),
+            Grammar.admitting (\s _ -> not (Scope.activating s)) (Grammar.exactly "any number of " (CostAmount.Announced slot))
+          ]
+      whichever slot kind end = Grammar.both (announces slot) (Grammar.after (Noun.filtered (others (Noun.phrase kind Oracle.Filter.Plural))) end)
       -- For the components that hold a number and no X.
       certain :: Grammar (CostAmount.CostAmount, a) -> Grammar (Natural.Natural, a)
       certain = Grammar.partial (\(n, a) -> fmap (\k -> (k, a)) (known n)) (\(n, a) -> Just (CostAmount.Fixed n, a))
@@ -562,7 +605,7 @@ component =
             Grammar.exactly ("Reveal " <> Reference.self <> " from your hand") CostComponent.RevealThis,
             Grammar.exactly "Discard your hand" everything,
             Grammar.exactly ("Exert " <> Reference.self) CostComponent.ExertThis,
-            Grammar.partial (Just . sacrifice) sacrificed (Grammar.before "Sacrifice " (Grammar.choice [numbered Noun.Permanent "", Scope.rarely (Grammar.after one " of their choice")])),
+            Grammar.partial (Just . sacrifice) sacrificed (Grammar.before "Sacrifice " (Grammar.choice [numbered Noun.Permanent "", whichever sacrificeCount Noun.Permanent "", Scope.rarely (Grammar.after one " of their choice")])),
             -- Written only, for a description whose "you control" was printed
             -- (Ruthless Technomancer).
             Grammar.partial (const Nothing) sacrificedOwn (Grammar.before "Sacrifice " (numbered Noun.Permanent "")),
@@ -570,17 +613,17 @@ component =
             Grammar.exactly ("Exile " <> Reference.self <> " from your graveyard") (leaving Zone.Graveyard),
             Grammar.exactly ("Exile " <> Reference.self <> " from your hand") (leaving Zone.Hand),
             Grammar.exactly ("Return " <> Reference.self <> " to its owner's hand") CostComponent.ReturnThis,
-            Grammar.embed (exhuming PlayerRelation.You Nothing) exhumed (Grammar.admitting (const (not . Foldable.any targeted . Noun.conjuncts . snd)) (Grammar.before "Exile " (numbered Noun.Card " from your graveyard"))),
+            Grammar.embed (exhuming PlayerRelation.You Nothing) exhumed (Grammar.admitting (const (not . Foldable.any targeted . Noun.conjuncts . snd)) (Grammar.before "Exile " (Grammar.choice [numbered Noun.Card " from your graveyard", whichever exiledCount Noun.Card " from your graveyard"]))),
             -- Of a card that leaves the graveyard to be cast, as escape's do.
             Grammar.embed (exhuming PlayerRelation.You Nothing) exhumed (Grammar.admitting (\s _ -> not (Scope.permanent s)) (Grammar.before "Exile " (Grammar.both (Grammar.after several " other ") (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " from your graveyard")))),
             Grammar.embed (exhuming PlayerRelation.AnyPlayer Nothing) exhumed (Grammar.before "Exile " (lone Noun.Card " from a graveyard")),
             Grammar.embed (exhuming PlayerRelation.AnyPlayer (Just Trait.Owner)) exhumed (Grammar.before "Exile " (many Noun.Card " from a single graveyard")),
-            Grammar.embed fromHand (\c -> case c of CostComponent.MoveCardsFromHand m -> Just (MoveCardsFromHand.count m, MoveCardsFromHand.whichCards m); _ -> Nothing) (Grammar.before "Exile " (numbered Noun.Card " from your hand")),
+            Grammar.embed fromHand (\c -> case c of CostComponent.MoveCardsFromHand m -> Just (MoveCardsFromHand.count m, MoveCardsFromHand.whichCards m); _ -> Nothing) (Grammar.before "Exile " (Grammar.choice [numbered Noun.Card " from your hand", whichever exiledCount Noun.Card " from your hand"])),
             Grammar.embed CostComponent.PutExiledIntoGraveyard (\c -> case c of CostComponent.PutExiledIntoGraveyard f -> Just f; _ -> Nothing) (Grammar.before "Put a " (Grammar.after (Exiled.described Oracle.Filter.Singular) " into its owner's graveyard")),
             Grammar.embed exiling (\c -> case c of CostComponent.ExilePermanents e -> Just (ExilePermanents.count e, ExilePermanents.whichPermanents e); _ -> Nothing) (Grammar.before "Exile " (certain (numbered Noun.Permanent ""))),
             Grammar.embed revealing (\c -> case c of CostComponent.RevealCardsFromHand h | ObjectCount.Exactly n <- CardsFromHand.count h -> Just (n, CardsFromHand.whichCards h); _ -> Nothing) (Grammar.before "Reveal " (numbered Noun.Card " from your hand")),
             Grammar.embed returning (\c -> case c of CostComponent.ReturnPermanents p -> Just (ReturnPermanents.count p, ReturnPermanents.whichPermanents p); _ -> Nothing) (Grammar.before "Return " (Grammar.choice [lone Noun.Permanent " to its owner's hand", many Noun.Permanent " to their owner's hand"])),
-            Grammar.embed tapping (\c -> case c of CostComponent.TapPermanents p -> Just (TapPermanents.count p, TapPermanents.whichPermanents p); _ -> Nothing) (Grammar.before "Tap " (numbered Noun.Permanent "")),
+            Grammar.embed tapping (\c -> case c of CostComponent.TapPermanents p -> Just (TapPermanents.count p, TapPermanents.whichPermanents p); _ -> Nothing) (Grammar.before "Tap " (Grammar.choice [numbered Noun.Permanent "", whichever tappedCount Noun.Permanent ""])),
             Grammar.embed beholding (\c -> case c of CostComponent.Behold b -> Just (Behold.count b, Behold.whichObjects b); _ -> Nothing) (Grammar.before "Behold " (certain (numbered Noun.Permanent ""))),
             Grammar.embed CostComponent.BeholdAndExile (\c -> case c of CostComponent.BeholdAndExile f -> Just f; _ -> Nothing) (Grammar.before "Behold " (Grammar.after (articled Noun.Permanent) " and exile it")),
             Grammar.embed blighting (\c -> case c of CostComponent.Blight b -> Just (BlightCost.amount b); _ -> Nothing) (Grammar.before "Blight " amount),

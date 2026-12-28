@@ -73,20 +73,8 @@
                                 "value": 2
                               },
                               "quantity": {
-                                "type": "Count",
-                                "value": {
-                                  "aggregation": {
-                                    "type": "Members"
-                                  },
-                                  "filter": {
-                                    "type": "And",
-                                    "value": []
-                                  },
-                                  "scope": {
-                                    "type": "OverBound",
-                                    "value": "thatSacrificedPermanent"
-                                  }
-                                }
+                                "type": "InSlot",
+                                "value": "sacrificeCount"
                               }
                             }
                           },
@@ -98,20 +86,8 @@
                                 "value": 2
                               },
                               "quantity": {
-                                "type": "Count",
-                                "value": {
-                                  "aggregation": {
-                                    "type": "Members"
-                                  },
-                                  "filter": {
-                                    "type": "And",
-                                    "value": []
-                                  },
-                                  "scope": {
-                                    "type": "OverBound",
-                                    "value": "thatSacrificedPermanent"
-                                  }
-                                }
+                                "type": "InSlot",
+                                "value": "sacrificeCount"
                               }
                             }
                           }

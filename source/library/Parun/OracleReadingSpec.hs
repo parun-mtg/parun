@@ -81,6 +81,8 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.Cost as Cost.Type
+import qualified Parun.Types.CostAmount as CostAmount
+import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostKeyword as CostKeyword
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.Count as Count.Type
@@ -111,6 +113,7 @@ import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
@@ -133,9 +136,12 @@ import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
+import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.OrElse as OrElse
+import qualified Parun.Types.PayGate as PayGate
+import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PickedAct as PickedAct
@@ -159,6 +165,7 @@ import qualified Parun.Types.RequireBlock as RequireBlock
 import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.RuleAbilities as RuleAbilities
+import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SkipPhase as SkipPhase
@@ -2836,6 +2843,55 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "removed this way" (Foldable.length (heard "{t}, remove one or more +1/+1 counters from ~: gain control of target creature with power less than or equal to the number of +1/+1 counters removed this way.")) 0
     -- No filter reads the cards in a hand but as an amount worked out for it.
     Spec.assertEqWith s "a rule on attacking" (Foldable.length (heard "creatures with power greater than the number of cards in your hand can't attack.")) 0
+
+  Spec.it s "reads numbers a player chooses, and two targets named together" $ do
+    let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        standing = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        heard = Ability.parse standing . Text.pack
+        clauses a = do
+          mode <- case a of
+            Ability.Spell m -> Foldable.toList (Modal.modes m)
+            Ability.Triggered t -> Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+            _ -> []
+          Foldable.toList (Mode.clauses mode)
+        duties = Foldable.concatMap (Maybe.mapMaybe (fmap PayGate.obligation . Clause.payGate) . clauses) . heard
+        lacking = Foldable.concatMap (Maybe.mapMaybe Clause.ifTaken . clauses) . heard
+    Foldable.for_
+      [ "As an additional cost to cast ~, you may sacrifice any number of creatures. ~ costs {2} less to cast for each creature sacrificed this way.",
+        "As an additional cost to cast ~, you may exile any number of creature cards from your graveyard. ~ costs {2} less to cast for each card exiled this way.",
+        "Choose target creature you control and target creature you don't control. Put a +1/+1 counter on the creature you control. Then those creatures fight each other.",
+        "You get {E}{E}{E}, then you may pay any amount of {E}. ~ deals that much damage to target creature.",
+        "Destroy each permanent that's one or more colors."
+      ]
+      (wanting Scope.empty)
+    Foldable.for_
+      [ "At the beginning of your upkeep, sacrifice a creature other than ~. If you can't, ~ deals 7 damage to you.",
+        "At the beginning of your upkeep, exile two cards from your graveyard. If you can't, sacrifice ~ and draw a card.",
+        "Whenever ~ becomes blocked by one or more Orcs, draw a card.",
+        "Whenever you sacrifice one or more artifacts, draw a card.",
+        "When ~ enters, you may pay {1}{W} any number of times. When you pay this cost one or more times, put that many +1/+1 counters on ~.",
+        "When ~ dies, you may pay any amount of {R}. When you do, it deals that much damage to any target.",
+        "At the beginning of your end step, you may pay one or more {E}. If you do, draw a card.",
+        "{T}, Exile any number of cards from your graveyard: Target creature gets -X/-X until end of turn, where X is the number of cards exiled this way."
+      ]
+      (wanting standing)
+    -- Two cards are exiled or neither is; one creature is all that can lack.
+    Spec.assertEqWith s "both or neither" (duties "at the beginning of your upkeep, exile two cards from your graveyard. if you can't, draw a card.") [PayObligation.Mandatory]
+    Spec.assertEqWith s "one not there" (lacking "at the beginning of your upkeep, sacrifice another creature. if you can't, draw a card.") [IfTaken.Couldnt (pure (ClauseIndex.MkClauseIndex 0))]
+    -- An activated ability announces its number as X, and a spell apart from it.
+    let announced a = do
+          c <- case a of
+            Ability.Activated x -> Cost.Type.components (ActivatedAbility.cost x)
+            Ability.Additional (Cost.Paid cs) -> cs
+            _ -> []
+          case c of
+            CostComponent.Sacrifice x -> [Sacrifice.count x]
+            _ -> []
+        slot name = ObjectCount.Exactly (CostAmount.Announced (SlotName.MkSlotName (Text.pack name)))
+    Spec.assertEqWith s "activating" (Foldable.concatMap announced (heard "sacrifice any number of creatures: draw a card.")) [slot "X"]
+    Spec.assertEqWith s "casting" (Foldable.concatMap announced (Ability.parse Scope.empty (Text.pack "as an additional cost to cast ~, sacrifice any number of creatures."))) [slot "sacrificeCount"]
+    -- What another ability asks of is not said by this one.
+    Spec.assertEqWith s "life paid" (Foldable.length (heard "when ~ enters, you may pay any amount of life.")) 0
 
   Spec.it s "reads about commanders" $ do
     Foldable.for_
