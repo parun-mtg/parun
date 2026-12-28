@@ -105,7 +105,7 @@ spec s registry = Spec.describe s "Search mulligan" $ do
 
   Spec.it s "CR 103.5 the search bot keeps an opening seven of three Forests and four Grizzly Bears, in every seed" $ do
     matchup <- BotSpec.sevens s registry
-    let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
+    let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.swings = 0, SearchBudget.method = SearchMethod.Flat}
         seats :: Map.Map PlayerId.PlayerId (Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play Identity.Identity))
         seats = Map.fromList [(S.alice, Search.search (S.fixtureRegistry []) budget Weights.neutral Search.known (pure []) (pure Search.blank) Search.unkept (pure ()) Search.unhurried), (S.bob, Game.goldfish (S.fixtureRegistry []))]
         declared seed = case Identity.runIdentity (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] seats (S.seeded seed) Map.empty Nothing matchup) of

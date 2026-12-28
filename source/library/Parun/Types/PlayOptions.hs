@@ -67,4 +67,4 @@ bot = (budget, Weights.neutral)
 -- further samples of the options leading, whose wait bought no clear gain at
 -- this cutoff (docs/calibration.md).
 budget :: SearchBudget.SearchBudget
-budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Tactical, SearchBudget.mistakes = 0, SearchBudget.margin = 1, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
+budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Tactical, SearchBudget.mistakes = 0, SearchBudget.margin = 1, SearchBudget.finals = 0, SearchBudget.swings = 0, SearchBudget.method = SearchMethod.Flat}

@@ -70,6 +70,7 @@ applyFlag config flag =
         Flag.Help b -> pure config {help = b}
         Flag.Level s -> perSeat "a level, easy, medium or hard" (Opponent.named Opponent.difficultyName) Opponent.budgetAt s
         Flag.Finals s -> perSeat "a number of final samples" Read.readMaybe (\n b -> b {SearchBudget.finals = n}) s
+        Flag.Swings s -> perSeat "a number of prompts to look past an attack" Read.readMaybe (\n b -> b {SearchBudget.swings = n}) s
         Flag.Margin s -> perSeat "a number of standard errors" Read.readMaybe (\n b -> b {SearchBudget.margin = n}) s
         Flag.Meta s -> set o {MatchOptions.meta = Just s}
         Flag.Method s -> perSeat "a search method, flat or tree" methodNamed (\n b -> b {SearchBudget.method = n}) s
@@ -97,6 +98,7 @@ oneSeat flag =
         Flag.Help _ -> False
         Flag.Level s -> prefixed s
         Flag.Finals s -> prefixed s
+        Flag.Swings s -> prefixed s
         Flag.Margin s -> prefixed s
         Flag.Meta _ -> False
         Flag.Method s -> prefixed s

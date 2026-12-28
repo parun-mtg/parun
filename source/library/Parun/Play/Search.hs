@@ -455,11 +455,13 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
         memory <- recalled
         worlds budget prior memory plays pid gs
       best :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> GameState.GameState -> Game.Play m GameState.GameState -> NonEmpty.NonEmpty a -> (a -> Move) -> Game.Play m a
-      best restart pid gs deal choices move = do
+      best = bestWithin budget
+      bestWithin :: SearchBudget.SearchBudget -> Game.Type.Game Result.Result -> PlayerId.PlayerId -> GameState.GameState -> Game.Play m GameState.GameState -> NonEmpty.NonEmpty a -> (a -> Move) -> Game.Play m a
+      bestWithin within restart pid gs deal choices move = do
         expired <- clock
-        case SearchBudget.method budget of
-          SearchMethod.Flat -> flat registry budget weights breathe expired restart pid deal choices move
-          SearchMethod.InformationSet -> informationSet registry budget weights breathe expired restart pid gs deal choices move
+        case SearchBudget.method within of
+          SearchMethod.Flat -> flat registry within weights breathe expired restart pid deal choices move
+          SearchMethod.InformationSet -> informationSet registry within weights breathe expired restart pid gs deal choices move
       unsearched :: Asked.Asked GameState.GameState x -> Game.Play m x
       unsearched = Answerer.unwrap (policyOf registry budget)
       unaimed = hold aim Nothing >> unsearched asked
@@ -499,7 +501,7 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
             Just choices <- NonEmpty.nonEmpty (attackChoices pid offered (Asked.game asked)) -> do
               deal <- dealing pid (Asked.game asked)
               hold aim Nothing
-              best Engine.resumeTurnBasedAction pid (Asked.game asked) deal choices Attacked
+              bestWithin (pastSwing budget) Engine.resumeTurnBasedAction pid (Asked.game asked) deal choices Attacked
         Prompt.DeclareBlockers decider pid candidates _
           | firstBlocks pid (Asked.game asked) && searchable asked decider pid (blocks candidates),
             Just choices <- NonEmpty.nonEmpty (blockChoices pid candidates (Asked.game asked)) -> do
@@ -513,6 +515,15 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
           | Decider.unwrap decider == pid -> snd (Mulligan.policy (Asked.game asked) count cards) <$ hold aim Nothing
         Prompt.Concede _ -> unsearched asked
         _ -> unaimed
+
+-- | The budget a declaration of attackers is searched at: one more turn and
+-- `SearchBudget.swings` more prompts, so a playout reaches the attack back;
+-- unchanged where that is 0. Parun.SearchSpec's tapped Hill Giant is the
+-- proof.
+pastSwing :: SearchBudget.SearchBudget -> SearchBudget.SearchBudget
+pastSwing budget
+  | SearchBudget.swings budget == 0 = budget
+  | otherwise = budget {SearchBudget.turns = SearchBudget.turns budget + 1, SearchBudget.prompts = SearchBudget.prompts budget + SearchBudget.swings budget}
 
 -- | The payer and the search bot's answer to a payment prompt in `gs`: the
 -- source 'paymentSource' finds needed, where it finds one, and no source past
