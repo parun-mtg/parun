@@ -448,7 +448,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       Spec.assertEqWith s "the menu" (handled lobby) (Just Lobby.MkClock)
       Spec.assertBool s (Text.isInfixOf (Text.pack "<option value=\"10\" selected=\"\">10 minutes</option>") (Html.toText (Lobby.view timed))) "the time chosen in its menu"
 
-    Spec.it s "CR 100.6a offers a best-of-three match at two seats, no one invited and no archenemy, and plays one only there" $ do
+    Spec.it s "CR 100.6a offers a best-of-three match at two seats, at most one of them a guest's, and no archenemy, plays one only there and tells the guest" $ do
       let set event value = Lobby.update event (Text.pack value)
           bestOf = set Lobby.MkMatch "best-of-three"
           offered l = Html.search (Text.isPrefixOf (Text.pack "<select class=\"deck-menu\" id=\"option-match\"") . Html.toText) (Lobby.view l) >>= \path -> Html.handler (Text.pack "change") path (Lobby.view l)
@@ -461,7 +461,11 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       Spec.assertEqWith s "alone" (both (bestOf alone)) (Nothing, False)
       Spec.assertEqWith s "three seats, chosen at two" (both (set (Lobby.MkAdd Lobby.MkBot) "" (bestOf lobby))) (Nothing, False)
       Spec.assertEqWith s "an archenemy, who always plays first (CR 103.1b)" (both (set Lobby.MkArchenemy "" (bestOf lobby))) (Nothing, False)
-      Spec.assertEqWith s "a player invited" (both (bestOf (set (Lobby.MkAdd Lobby.MkInvited) "" alone))) (Nothing, False)
+      let guest = set (Lobby.MkAdd Lobby.MkInvited) ""
+          told = lookup (Text.pack "Match") . Lobby.told (Lobby.MkPlayer 0)
+      Spec.assertEqWith s "a player invited" (both (bestOf (guest alone))) (Just Lobby.MkMatch, True)
+      Spec.assertEqWith s "two" (both (bestOf (guest (guest alone)))) (Nothing, False)
+      Spec.assertEqWith s "the guest told" (told (bestOf (guest alone))) (Just (Text.pack "Best of three"))
 
     Spec.it s "shows the saved decks apart from the shipped" $ do
       let holding = Lobby.withDecks (Seq.fromList [a, saved]) Map.empty Map.empty Lobby.new

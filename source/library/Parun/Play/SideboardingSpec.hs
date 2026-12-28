@@ -3,10 +3,12 @@
 module Parun.Play.SideboardingSpec where
 
 import qualified Data.Foldable as Foldable
+import qualified Data.Functor.Identity as Identity
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
+import qualified Parun.Legality as Legality
 import qualified Parun.Play.Sideboarding as Sideboarding
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardName as CardName
@@ -73,6 +75,26 @@ spec s = Spec.describe s "Parun.Play.Sideboarding" $ do
         state = Sideboarding.open basics deck last'
     Spec.assertEqWith s "opened" (text state) last'
     Spec.assertEqWith s "reset" (text (Sideboarding.reset (Sideboarding.out (card "Shock") state))) deck
+
+  Spec.it s "CR 100.4 takes from another browser a list of the cards the match started with, whatever else it says, and says what is wrong with any other" $ do
+    let swapped = text (Sideboarding.into (card "Shock") (Sideboarding.out (card "Mountain") (open deck)))
+        sent from to = Text.replace (card from) (card to) swapped
+        read' list = fmap text . Sideboarding.proposed (open list)
+    Spec.assertEqWith s "swapped" (read' deck swapped) (Right swapped)
+    Spec.assertEqWith s "its other lines not taken" (read' deck (sent "Name: Burn" "Name: Mallory")) (Right swapped)
+    Spec.assertEqWith s "one more" (read' deck (sent "5 Shock" "6 Shock")) (Left [card "8 Shock, and the match started with 7"])
+    Spec.assertEqWith s "one missing" (read' deck (sent "2 Shock" "1 Shock")) (Left [card "6 Shock, and the match started with 7"])
+    Spec.assertEqWith s "a card it never had" (read' deck (sent "Sideboard" "Sideboard\n1 Black Lotus")) (Left [card "1 Black Lotus, and the match started with 0"])
+    Spec.assertEqWith s "a new companion (CR 702.139a)" (read' deck (sent "2 Shock\n1 Mountain" "1 Shock\n1 Mountain\nCompanion\n1 Shock")) (Left [card "Shock did not start the match as your companion"])
+    Spec.assertEqWith s "Limited's basic lands are free (CR 100.2b)" (fmap Text.lines (read' limited (Text.replace (card "10 Mountain") (card "12 Mountain") limited))) (Right (fmap card ["Format: limited", "3 Shock", "12 Mountain", "", "Sideboard", "1 Duress", "2 Forest (M10) 246"]))
+
+  Spec.it s "takes from another browser only a list with nothing wrong that the match did not start with" $ do
+    let small = Violation.TooFewCards Nothing 57 60
+        check found = const (Identity.Identity (found, [small]))
+        judged already found = Identity.runIdentity (Sideboarding.judged (check found) already (open deck) deck)
+    Spec.assertEqWith s "too few cards" (judged ([], []) []) (Left [Legality.explain small])
+    Spec.assertEqWith s "as few as it started with" (judged ([], [small]) []) (Right deck)
+    Spec.assertEqWith s "a line that does not read" (judged ([], [small]) [card "line 7"]) (Left [card "line 7"])
 
   Spec.it s "has something to swap with a sideboard or in Limited, and nothing without" $ do
     let swaps = Sideboarding.swappable . listed

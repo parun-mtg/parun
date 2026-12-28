@@ -49,6 +49,11 @@ data Outcome
 new :: [Text.Text] -> Series
 new lists = MkSeries Seq.empty Nothing lists False
 
+-- | The match as another browser is told it: its games so far, and neither
+-- player's deck nor who chooses next.
+told :: Series -> Series
+told series = (new []) {winners = winners series}
+
 codec :: Codec.Codec Series
 codec =
   Fields.object $

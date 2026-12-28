@@ -259,6 +259,7 @@ import qualified Parun.Web.HistorySpec
 import qualified Parun.Web.HomeSpec
 import qualified Parun.Web.HtmlSpec
 import qualified Parun.Web.IconSpec
+import qualified Parun.Web.IntermissionSpec
 import qualified Parun.Web.JoinSpec
 import qualified Parun.Web.LinkSpec
 import qualified Parun.Web.LoadingSpec
@@ -566,6 +567,7 @@ spec s dataRoot reference corpus = do
   Parun.Web.LobbySpec.spec s
   Parun.Web.DeckBrowserSpec.spec s
   Parun.Web.DecksSpec.spec s
+  Parun.Web.IntermissionSpec.spec s
   Parun.Web.JoinSpec.spec s
   Parun.Web.LinkSpec.spec s
   Parun.Web.IconSpec.spec s

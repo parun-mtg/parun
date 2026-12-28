@@ -9,6 +9,7 @@ module Parun.Web.Link where
 
 import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
@@ -86,8 +87,9 @@ data Message
   | -- | The game starts, or goes on after a rejoin, the guest playing the
     -- seat whose view it is shown, which has seen this so far (seeing): a page
     -- that reloaded starts its log from it; or a spectator watching, in no
-    -- seat, shown one of the levels (Parun.Web.Level).
-    MkStart Viewpoint.Viewpoint Ending.Seen
+    -- seat, shown one of the levels (Parun.Web.Level). The match it is one of
+    -- so far, if any (Series.told).
+    MkStart Viewpoint.Viewpoint Ending.Seen (Maybe Series.Series)
   | -- | A request the guest's seat answers, and each timed seat's time left
     -- (Clock.banks).
     MkAsk Request.Request Banks
@@ -111,8 +113,18 @@ data Message
     MkChanged Change.Change
   | -- | The game ended: the guest's ending, its log and life trail built
     -- from what the host sent its seat (seeing), which a page that reloaded
-    -- lost.
-    MkEnd Ending.Ending
+    -- lost; and the match it was one of, if any, counting it (Series.told).
+    MkEnd Ending.Ending (Maybe Series.Series)
+  | -- | The next game of this match waits on both players: the guest is to
+    -- sideboard, given the list the match started with and the one they last
+    -- played, unless the host has theirs already.
+    MkSideboards Series.Series (Maybe (Text.Text, Text.Text))
+  | -- | The guest's list for the next game, "Name:" dropped as in 'MkHello'.
+    MkSideboarded Text.Text
+  | -- | The host refuses that list, and why.
+    MkRefused [Text.Text]
+  | -- | The sender leaves the match between its games, which ends it.
+    MkLeaves
   deriving (Eq, Show)
 
 -- | Each timed seat's time left, in seconds (Clock.banks).
@@ -201,7 +213,7 @@ encode build message =
         MkHello name contents -> ("hello", fmap (Value.pair "name" . Value.text) (Maybe.maybeToList (name >>= Name.onList)) <> fmap (Value.pair "list" . Value.text . DeckList.unnamed) (Maybe.maybeToList contents))
         MkMatchup places options -> ("matchup", [Value.pair "seats" (Value.array (fmap place places)), optionsPair options])
         MkReady on options -> ("ready", [Value.pair "ready" (Value.boolean on), optionsPair options])
-        MkStart viewpoint seen' -> ("start", [Value.pair "viewpoint" (Codec.encode Codec.Viewpoint.codec viewpoint), Value.pair "seen" (seenValue seen')])
+        MkStart viewpoint seen' match -> ("start", [Value.pair "series" (seriesValue match), Value.pair "viewpoint" (Codec.encode Codec.Viewpoint.codec viewpoint), Value.pair "seen" (seenValue seen')])
         MkAsk request clocks -> ("ask", [Value.pair "request" (Codec.encode Codec.Request.codec request), Value.pair "clocks" (Codec.encode banksCodec clocks)])
         MkDeciding seat shown depth clocks -> ("deciding", [Value.pair "seat" (Value.integer (toInteger (PlayerId.unwrap seat))), Value.pair "view" (Codec.encode Codec.PlayerView.codec shown), Value.pair "depth" (Codec.encode Common.natural depth), Value.pair "clocks" (Codec.encode banksCodec clocks)])
         MkAnswer reply -> ("answer", [Value.pair "reply" (Codec.Reply.toValue reply)])
@@ -209,9 +221,14 @@ encode build message =
         MkOffer seat -> ("offer", [Value.pair "seat" (Codec.encode (Common.maybe Codec.PlayerId.codec) seat)])
         MkTakes seat yes -> ("takes", [Value.pair "seat" (Codec.encode Codec.PlayerId.codec seat), Value.pair "yes" (Value.boolean yes)])
         MkChanged change -> ("changed", [Value.pair "change" (Codec.encode Change.codec change)])
-        MkEnd ending' ->
+        MkSideboards match lists -> ("sideboards", [Value.pair "series" (seriesValue (Just match)), Value.pair "lists" (Codec.encode (Common.maybe (Common.tuple Common.text Common.text)) (fmap (Bifunctor.bimap DeckList.unnamed DeckList.unnamed) lists))])
+        MkSideboarded contents -> ("sideboarded", [Value.pair "list" (Value.text (DeckList.unnamed contents))])
+        MkRefused why -> ("refused", [Value.pair "why" (Codec.encode (Common.list Common.text) why)])
+        MkLeaves -> ("leaves", [])
+        MkEnd ending' match ->
           ( "end",
-            [ Value.pair "verdict" (Codec.encode Ending.verdictCodec (Ending.verdict ending')),
+            [ Value.pair "series" (seriesValue match),
+              Value.pair "verdict" (Codec.encode Ending.verdictCodec (Ending.verdict ending')),
               Value.pair "said" (Value.array (fmap Value.text (Ending.said ending'))),
               Value.pair "scenario" (Value.text (Ending.scenario ending')),
               Value.pair "log" (Value.array (fmap entryValue (Foldable.toList (Ending.witnessed ending')))),
@@ -220,6 +237,7 @@ encode build message =
               Value.pair "trail" (Codec.encode trail (Ending.trail ending'))
             ]
           )
+      seriesValue = Codec.encode (Common.maybe Series.codec) . fmap Series.told
       optionsPair = Value.pair "options" . Codec.encode optionsCodec
       place p = Value.object [Value.pair "who" (maybe Value.null Value.text (who p >>= Name.onList)), Value.pair "yours" (Value.boolean (yours p)), Value.pair "team" (maybe Value.null (\(n, crowned) -> Value.array [Codec.encode Common.natural n, Value.boolean crowned]) (team p)), Value.pair "deck" (Codec.encode Arm.enum (deck p)), Value.pair "ready" (maybe Value.null Value.boolean (ready p)), Value.pair "bot" (Value.boolean (bot p)), Value.pair "colours" (Codec.encode (Common.set Codec.Color.codec) (colours p))]
    in Common.render (Value.object (Value.pair "type" (Value.string tag) : Value.pair "build" (Value.text build) : fields))
@@ -256,12 +274,13 @@ decode build line =
         tag <- Common.field "type" pairs >>= Common.asText
         let text key = Common.field key pairs >>= Common.asText
             options = Common.field "options" pairs >>= Codec.decode optionsCodec
+            series' = Common.field "series" pairs >>= Codec.decode (Common.maybe Series.codec)
             clocks = Common.field "clocks" pairs >>= Codec.decode banksCodec
         case Text.unpack tag of
           "hello" -> MkHello (named (Common.optionalField "name" pairs)) <$> traverse (fmap DeckList.unnamed . Common.asText) (Common.optionalField "list" pairs)
           "matchup" -> MkMatchup <$> (Common.field "seats" pairs >>= Common.asArray >>= traverse place) <*> options
           "ready" -> MkReady <$> (Common.field "ready" pairs >>= Common.asBoolean) <*> options
-          "start" -> MkStart <$> (Common.field "viewpoint" pairs >>= Codec.decode Codec.Viewpoint.codec) <*> (Common.field "seen" pairs >>= seenOf)
+          "start" -> MkStart <$> (Common.field "viewpoint" pairs >>= Codec.decode Codec.Viewpoint.codec) <*> (Common.field "seen" pairs >>= seenOf) <*> series'
           "ask" -> MkAsk <$> (Common.field "request" pairs >>= Codec.decode Codec.Request.codec) <*> clocks
           "deciding" -> MkDeciding <$> (Common.field "seat" pairs >>= Common.asInteger >>= natural) <*> (Common.field "view" pairs >>= Codec.decode Codec.PlayerView.codec) <*> (Common.field "depth" pairs >>= Codec.decode Common.natural) <*> clocks
           "answer" -> MkAnswer <$> (Common.field "reply" pairs >>= Codec.Reply.fromValue)
@@ -269,16 +288,24 @@ decode build line =
           "offer" -> MkOffer <$> (Common.field "seat" pairs >>= Codec.decode (Common.maybe Codec.PlayerId.codec))
           "takes" -> MkTakes <$> (Common.field "seat" pairs >>= Codec.decode Codec.PlayerId.codec) <*> (Common.field "yes" pairs >>= Common.asBoolean)
           "changed" -> MkChanged <$> (Common.field "change" pairs >>= Codec.decode Change.codec)
+          "sideboards" -> do
+            match <- series' >>= maybe (Left (Text.pack "no match to sideboard in")) Right
+            MkSideboards match . fmap (Bifunctor.bimap DeckList.unnamed DeckList.unnamed) <$> (Common.field "lists" pairs >>= Codec.decode (Common.maybe (Common.tuple Common.text Common.text)))
+          "sideboarded" -> MkSideboarded . DeckList.unnamed <$> text "list"
+          "refused" -> MkRefused <$> (Common.field "why" pairs >>= Codec.decode (Common.list Common.text))
+          "leaves" -> Right MkLeaves
           "end" ->
-            fmap MkEnd $
-              Ending.MkEnding
-                <$> (Common.field "verdict" pairs >>= Codec.decode Ending.verdictCodec)
-                <*> (Common.field "said" pairs >>= Common.asArray >>= traverse Common.asText)
-                <*> text "scenario"
-                <*> (Common.field "log" pairs >>= Common.asArray >>= fmap Seq.fromList . traverse entryOf)
-                <*> (Common.field "seat" pairs >>= Codec.decode (Common.maybe Codec.PlayerId.codec))
-                <*> (Common.field "shared" pairs >>= Common.asBoolean)
-                <*> (Common.field "trail" pairs >>= Codec.decode trail)
+            flip MkEnd
+              <$> series'
+              <*> ( Ending.MkEnding
+                      <$> (Common.field "verdict" pairs >>= Codec.decode Ending.verdictCodec)
+                      <*> (Common.field "said" pairs >>= Common.asArray >>= traverse Common.asText)
+                      <*> text "scenario"
+                      <*> (Common.field "log" pairs >>= Common.asArray >>= fmap Seq.fromList . traverse entryOf)
+                      <*> (Common.field "seat" pairs >>= Codec.decode (Common.maybe Codec.PlayerId.codec))
+                      <*> (Common.field "shared" pairs >>= Common.asBoolean)
+                      <*> (Common.field "trail" pairs >>= Codec.decode trail)
+                  )
           other -> Left (Text.pack ("not a message: " <> other))
 
 -- | A log entry on the wire.
@@ -348,13 +375,14 @@ data Channel m = MkChannel
 -- as the game began, a rejoining guest's Hello) skipped. Once the channel
 -- closes, `rejoin` connects it anew and the guest is sent `places`, the
 -- match-up its history names, without the options, which a game under way
--- has no use for, its seat with what `seen` says it has seen, and the
+-- has no use for, its seat with what `seen` says it has seen and the match
+-- it is one of, if any, and the
 -- request again, which a guest whose page reloaded needs all of. Where it
 -- does not, the end of input: `handOver` run first where the seat is a
 -- bot's from now on, which answers the request (Command.answerer), and else
 -- the game stops.
-remote :: (Monad m) => m Rejoin.Outcome -> [Place] -> m Ending.Seen -> m Banks -> m (Maybe (Either Text.Text R.Reply)) -> m () -> Channel m -> Protocol.Exchange m
-remote rejoin places seen clocks conceded handOver channel request =
+remote :: (Monad m) => m Rejoin.Outcome -> [Place] -> Maybe Series.Series -> m Ending.Seen -> m Banks -> m (Maybe (Either Text.Text R.Reply)) -> m () -> Channel m -> Protocol.Exchange m
+remote rejoin places match seen clocks conceded handOver channel request =
   let asked = clocks >>= send channel . MkAsk request >> replied
       replied = do
         heard <- receive channel
@@ -365,7 +393,7 @@ remote rejoin places seen clocks conceded handOver channel request =
           Nothing -> do
             outcome <- rejoin
             case outcome of
-              Rejoin.MkBack -> seen >>= \seen' -> send channel (MkMatchup places []) >> send channel (MkStart (Viewpoint.Seat (Question.seat (Request.question request))) seen') >> asked
+              Rejoin.MkBack -> seen >>= \seen' -> send channel (MkMatchup places []) >> send channel (MkStart (Viewpoint.Seat (Question.seat (Request.question request))) seen' match) >> asked
               Rejoin.MkGivenUp -> pure Nothing
               Rejoin.MkHandedOver -> Nothing <$ handOver
    in asked
@@ -452,7 +480,7 @@ data Heard
   | MkSeating [Place]
   | MkShown Viewpoint.Viewpoint Ending.Seen
   | MkOffered (Maybe PlayerId.PlayerId)
-  | MkEnded Ending.Ending
+  | MkEnded Ending.Ending (Maybe Series.Series)
   | MkIgnored
   deriving (Eq, Show)
 
@@ -465,11 +493,11 @@ data Heard
 guest :: (Monad m) => (Banks -> Protocol.Exchange m) -> Message -> m Heard
 guest local message = case message of
   MkAsk request clocks -> maybe MkIgnored (either (const MkIgnored) (MkReply . MkAnswer)) <$> local clocks request
-  MkEnd ending' -> pure (MkEnded ending')
+  MkEnd ending' match -> pure (MkEnded ending' match)
   MkChanged change -> pure (MkNoted change)
   MkMatchup places _ -> pure (MkSeating places)
   MkDeciding seat shown depth clocks -> pure (MkWaitingOn seat shown depth clocks)
-  MkStart viewpoint seen' -> pure (MkShown viewpoint seen')
+  MkStart viewpoint seen' _ -> pure (MkShown viewpoint seen')
   MkOffer seat -> pure (MkOffered seat)
   _ -> pure MkIgnored
 
@@ -531,9 +559,9 @@ seated naming seat standing seen' =
 -- their seat, having seen this, and the game as it stands there, at once,
 -- unless it is theirs to decide: what they were told ('telling') and have
 -- seen then.
-showing :: (Monad m) => Naming.Naming -> Channel m -> Viewpoint.Viewpoint -> Maybe Standing -> Ending.Seen -> m (Maybe Told, Ending.Seen)
-showing naming channel level standing seen' = do
-  send channel (MkStart level seen')
+showing :: (Monad m) => Naming.Naming -> Channel m -> Maybe Series.Series -> Viewpoint.Viewpoint -> Maybe Standing -> Ending.Seen -> m (Maybe Told, Ending.Seen)
+showing naming channel match level standing seen' = do
+  send channel (MkStart level seen' match)
   now <- maybe (pure Map.empty) (\(seat, gs, depth, clocks) -> telling (Map.singleton () (level, channel)) seat gs depth clocks Map.empty) standing
   pure (Map.lookup () now, Map.findWithDefault seen' () (witnessing naming now (Map.singleton () seen')))
 

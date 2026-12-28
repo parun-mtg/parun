@@ -44,7 +44,7 @@ spec s = Spec.describe s "Parun.Web.Ending" $ do
           won = Right (Result.TeamWon (TeamId.MkTeamId 1), gs)
       Spec.assertEqWith s "each seat" (fmap (\k -> Ending.verdictOf (Just (PlayerId.MkPlayerId k)) won) [0 .. 3]) [Ending.MkLost, Ending.MkLost, Ending.MkWon, Ending.MkWon]
       Spec.assertEqWith s "no seat" (Ending.verdictOf Nothing won) (Ending.MkTeamWonBy (TeamId.MkTeamId 1))
-      let page = Html.toText (Ending.view Wording.unnamed Nothing False False ending {Ending.verdict = Ending.MkTeamWonBy (TeamId.MkTeamId 1), Ending.said = [Text.pack "Team 2 wins."], Ending.shared = True})
+      let page = Html.toText (Ending.view Wording.unnamed Nothing Ending.MkGoingOn False ending {Ending.verdict = Ending.MkTeamWonBy (TeamId.MkTeamId 1), Ending.said = [Text.pack "Team 2 wins."], Ending.shared = True})
       Spec.assertBool s (Text.isInfixOf (Text.pack "<section class=\"verdict won\"><h1>Team 2 wins!</h1></section>") page) (Text.unpack page)
 
   Spec.describe s "leftEarly" $ do
@@ -52,14 +52,14 @@ spec s = Spec.describe s "Parun.Web.Ending" $ do
       Spec.assertEqWith s "the seat out of time" (Ending.leftEarly Wording.unnamed 2 outOfTime two (Just two)) (Ending.MkLost, [Text.pack "Player 1 wins.", Text.pack "Player 2 ran out of time."])
       Spec.assertEqWith s "the other" (fmap fst [Ending.leftEarly Wording.unnamed 2 outOfTime two (Just one), Ending.leftEarly Wording.unnamed 2 outOfTime two Nothing]) [Ending.MkWon, Ending.MkWonBy one]
     Spec.it s "keeps why the game ended under the headline of each seat's ending (#9819)" $ do
-      let shown told shared' = let (verdict', said') = Ending.leftEarly Wording.unnamed 2 outOfTime two told in Html.toText (Ending.view Wording.unnamed Nothing False False ending {Ending.verdict = verdict', Ending.said = said', Ending.shared = shared'})
+      let shown told shared' = let (verdict', said') = Ending.leftEarly Wording.unnamed 2 outOfTime two told in Html.toText (Ending.view Wording.unnamed Nothing Ending.MkGoingOn False ending {Ending.verdict = verdict', Ending.said = said', Ending.shared = shared'})
           has :: (Stack.HasCallStack) => Text.Text -> String -> m ()
           has page piece = Spec.assertBool s (Text.isInfixOf (Text.pack piece) page) (Text.unpack page)
       has (shown (Just two) False) "<h1>You lose</h1><p>Player 2 ran out of time.</p></section>"
       has (shown (Just one) False) "<h1>You win!</h1><p>Player 2 ran out of time.</p></section>"
       has (shown Nothing True) "<h1>Player 1 wins!</h1><p>Player 2 ran out of time.</p></section>"
       let (verdict', said') = Ending.leftEarly Wording.unnamed 3 outOfTime two (Just two)
-          page = Html.toText (Ending.view Wording.unnamed Nothing False False ending {Ending.verdict = verdict', Ending.said = said'})
+          page = Html.toText (Ending.view Wording.unnamed Nothing Ending.MkGoingOn False ending {Ending.verdict = verdict', Ending.said = said'})
       has page "<h1>You lose</h1><p>The game stopped: Player 2 ran out of time.</p></section>"
     Spec.it s "stops a game of three for the rest where the seat's time ran out but at its priority (#9646)" $ do
       Spec.assertEqWith s "the rest" (Ending.leftEarly Wording.unnamed 3 outOfTime two (Just one)) (Ending.MkStopped, [Text.pack "The game stopped: Player 2 ran out of time."])
@@ -80,14 +80,14 @@ spec s = Spec.describe s "Parun.Web.Ending" $ do
 
   Spec.describe s "view" $ do
     Spec.it s "says how the game ended once, offers a rematch, a new game and the replay, and lists the log newest first, as play does" $ do
-      let page = Html.toText (Ending.view Wording.unnamed Nothing False True ending)
+      let page = Html.toText (Ending.view Wording.unnamed Nothing Ending.MkGoingOn True ending)
           has :: (Stack.HasCallStack) => String -> m ()
           has piece = Spec.assertBool s (Text.isInfixOf (Text.pack piece) page) piece
       has "<section class=\"verdict won\"><h1>You win!</h1><p>Player 2 conceded.</p></section>"
       has ">Rematch</button>"
       Spec.assertBool s (not (Text.isInfixOf (Text.pack "?mine=") page)) "no rematch link"
       Spec.assertBool s (not (Text.isInfixOf (Text.pack "Share this shuffle") page)) "no share link"
-      let tapping label = Html.labelled (Text.pack "button") (Text.pack label) (Ending.view Wording.unnamed Nothing False True ending) >>= \path -> Html.handler (Text.pack "click") path (Ending.view Wording.unnamed Nothing False True ending)
+      let tapping label = Html.labelled (Text.pack "button") (Text.pack label) (Ending.view Wording.unnamed Nothing Ending.MkGoingOn True ending) >>= \path -> Html.handler (Text.pack "click") path (Ending.view Wording.unnamed Nothing Ending.MkGoingOn True ending)
       Spec.assertEqWith s "rematch" (tapping "Rematch") (Just Ending.MkRematch)
       Spec.assertBool s (not (Text.isInfixOf (Text.pack ">Same shuffle<") page)) "no same-shuffle button"
       Spec.assertEqWith s "new game" (tapping "New game") (Just Ending.MkNewGame)
@@ -101,22 +101,22 @@ spec s = Spec.describe s "Parun.Web.Ending" $ do
       has "<div class=\"confetti\""
 
     Spec.it s "keeps why play stopped under its headline" $ do
-      let page = Html.toText (Ending.view Wording.unnamed Nothing False False ending {Ending.verdict = Ending.MkStopped, Ending.said = [Text.pack "The game stopped: end of input."]})
+      let page = Html.toText (Ending.view Wording.unnamed Nothing Ending.MkGoingOn False ending {Ending.verdict = Ending.MkStopped, Ending.said = [Text.pack "The game stopped: end of input."]})
       Spec.assertBool s (Text.isInfixOf (Text.pack "<section class=\"verdict stopped\"><h1>Game over</h1><p>The game stopped: end of input.</p></section>") page) (Text.unpack page)
 
     Spec.it s "offers no replay for a game not kept among the replays" $ do
-      let page = Html.toText (Ending.view Wording.unnamed Nothing False False ending {Ending.verdict = Ending.MkStopped})
+      let page = Html.toText (Ending.view Wording.unnamed Nothing Ending.MkGoingOn False ending {Ending.verdict = Ending.MkStopped})
       Spec.assertBool s (not (Text.isInfixOf (Text.pack "Watch replay") page)) (Text.unpack page)
 
     Spec.it s "names a shared screen's winner and every seat, taking no seat's side, and says whose log it shows" $ do
-      let page = Html.toText (Ending.view Wording.unnamed Nothing False True ending {Ending.verdict = Ending.MkWonBy bot, Ending.said = [Text.pack "Player 2 wins.", Text.pack "Player 1 conceded."], Ending.shared = True})
+      let page = Html.toText (Ending.view Wording.unnamed Nothing Ending.MkGoingOn True ending {Ending.verdict = Ending.MkWonBy bot, Ending.said = [Text.pack "Player 2 wins.", Text.pack "Player 1 conceded."], Ending.shared = True})
           has :: (Stack.HasCallStack) => String -> m ()
           has piece = Spec.assertBool s (Text.isInfixOf (Text.pack piece) page) piece
           hasNot :: (Stack.HasCallStack) => String -> m ()
           hasNot piece = Spec.assertBool s (not (Text.isInfixOf (Text.pack piece) page)) piece
           bot = PlayerId.MkPlayerId 1
       has "<section class=\"verdict won\"><h1>Player 2 wins!</h1><p>Player 1 conceded.</p></section>"
-      Spec.assertBool s (Text.isInfixOf (Text.pack "<h1>Maya wins!</h1>") (Html.toText (Ending.view (Naming.MkNaming (Map.singleton bot (Text.pack "Maya"))) Nothing False True ending {Ending.verdict = Ending.MkWonBy bot, Ending.shared = True}))) "the winner by its name"
+      Spec.assertBool s (Text.isInfixOf (Text.pack "<h1>Maya wins!</h1>") (Html.toText (Ending.view (Naming.MkNaming (Map.singleton bot (Text.pack "Maya"))) Nothing Ending.MkGoingOn True ending {Ending.verdict = Ending.MkWonBy bot, Ending.shared = True}))) "the winner by its name"
       has "<div class=\"confetti\""
       has "Player 1</strong>: ended on 20 life"
       hasNot "You</strong>"
@@ -124,27 +124,33 @@ spec s = Spec.describe s "Parun.Web.Ending" $ do
       has "<h2>Game log, as Player 1 saw it</h2>"
 
     Spec.it s "CR 100.6a in a match no one has won yet, says the score and leads to the next game in place of a rematch" $ do
-      let shown = Ending.view Wording.unnamed (Just (after [wonBy one])) False True ending
+      let shown = Ending.view Wording.unnamed (Just (after [wonBy one])) Ending.MkGoingOn True ending
           page = Html.toText shown
       holds page "<h1>You win!</h1><p>Player 2 conceded.</p><p class=\"series-score\">Best of three: you lead 1-0.</p></section>"
       Spec.assertEqWith s "the buttons" (fmap (pressing shown) ["Next game", "Rematch", "New game", "Watch replay"]) [Just Ending.MkNext, Nothing, Just Ending.MkNewGame, Just Ending.MkWatchReplay]
-      let stopped = Html.toText (Ending.view Wording.unnamed (Just (after [wonBy two, Series.MkStopped])) False True ending {Ending.verdict = Ending.MkStopped, Ending.said = [Text.pack "The game stopped: end of input."]})
+      let stopped = Html.toText (Ending.view Wording.unnamed (Just (after [wonBy two, Series.MkStopped])) Ending.MkGoingOn True ending {Ending.verdict = Ending.MkStopped, Ending.said = [Text.pack "The game stopped: end of input."]})
       holds stopped "<p class=\"series-score\">Best of three: Player 2 leads 1-0. This game is played again.</p>"
 
     Spec.it s "asks before a match under way is given up" $ do
-      let shown = Ending.view Wording.unnamed (Just (after [wonBy one])) True True ending
+      let shown = Ending.view Wording.unnamed (Just (after [wonBy one])) Ending.MkLeaving True ending
       Spec.assertEqWith s "the question alone" (fmap (pressing shown) ["Stay", "Give up the match", "Next game", "New game"]) [Just Ending.MkStay, Just Ending.MkGiveUp, Nothing, Nothing]
 
+    Spec.it s "has one watching a match from another browser wait for its next game" $ do
+      let shown = Ending.view Wording.unnamed (Just (after [wonBy one])) Ending.MkOnlooking True ending {Ending.viewer = Nothing}
+      holds (Html.toText shown) "Best of three: Player 1 leads 1-0."
+      holds (Html.toText shown) "The next game starts once the players are ready."
+      Spec.assertEqWith s "the buttons" (fmap (pressing shown) ["Next game", "Rematch", "New game"]) [Nothing, Nothing, Just Ending.MkNewGame]
+
     Spec.it s "headlines a match's result and score once it is won, and offers a rematch" $ do
-      let shown = Ending.view Wording.unnamed (Just (after [wonBy one, wonBy two, wonBy one])) False True ending
-          lost = Ending.view Wording.unnamed (Just (after [wonBy two, wonBy two])) False True ending {Ending.verdict = Ending.MkLost}
+      let shown = Ending.view Wording.unnamed (Just (after [wonBy one, wonBy two, wonBy one])) Ending.MkGoingOn True ending
+          lost = Ending.view Wording.unnamed (Just (after [wonBy two, wonBy two])) Ending.MkGoingOn True ending {Ending.verdict = Ending.MkLost}
       holds (Html.toText shown) "<section class=\"verdict won\"><h1>You win the match 2-1</h1><p>Player 2 conceded.</p></section>"
       holds (Html.toText lost) "<section class=\"verdict lost\"><h1>Player 2 wins the match 2-0</h1>"
       Spec.assertEqWith s "the buttons" (fmap (pressing shown) ["Next game", "Rematch"]) [Nothing, Just Ending.MkRematch]
 
     Spec.it s "names the seats in a match's score at a shared screen, taking no side" $ do
       let shared' = ending {Ending.verdict = Ending.MkWonBy one, Ending.shared = True}
-          page games = Html.toText (Ending.view Wording.unnamed (Just (after games)) False True shared')
+          page games = Html.toText (Ending.view Wording.unnamed (Just (after games)) Ending.MkGoingOn True shared')
       holds (page [wonBy one]) "<p class=\"series-score\">Best of three: Player 1 leads 1-0.</p>"
       holds (page [wonBy one, wonBy one]) "<h1>Player 1 wins the match 2-0</h1>"
 
@@ -158,7 +164,7 @@ spec s = Spec.describe s "Parun.Web.Ending" $ do
 
     Spec.it s "labels the turns between the start and the end at a round step" $ do
       let lives = [(PlayerId.MkPlayerId 0, 20 :: Integer), (PlayerId.MkPlayerId 1, 20)]
-          page = Html.toText (Ending.view Wording.unnamed Nothing False True ending {Ending.trail = fmap (\turn -> (turn, lives)) [1 .. 15]})
+          page = Html.toText (Ending.view Wording.unnamed Nothing Ending.MkGoingOn True ending {Ending.trail = fmap (\turn -> (turn, lives)) [1 .. 15]})
           axis x said' = Text.pack ("<text class=\"axis\" x=\"" <> show (x :: Integer) <> "\" y=\"136\" text-anchor=\"middle\" dominant-baseline=\"middle\">" <> said' <> "</text>")
       -- Fifteen samples over 320: turn 5's is the fifth, turn 10's the tenth.
       Spec.assertBool s (Text.isInfixOf (axis 91 "5" <> axis 205 "10" <> Text.pack "<text class=\"axis\" x=\"320\"") page) "turns 5 and 10"
@@ -167,12 +173,12 @@ spec s = Spec.describe s "Parun.Web.Ending" $ do
     Spec.it s "ends the chart on the turn the game ended in, though no life changed in it" $ do
       let lives = [(PlayerId.MkPlayerId 0, 20 :: Integer), (PlayerId.MkPlayerId 1, 20)]
           trail = Ending.sampled 3 lives (Ending.sampled 2 lives (Ending.sampled 1 lives (Ending.sampled 1 lives Seq.empty)))
-          page = Html.toText (Ending.view Wording.unnamed Nothing False True ending {Ending.trail = Foldable.toList trail})
+          page = Html.toText (Ending.view Wording.unnamed Nothing Ending.MkGoingOn True ending {Ending.trail = Foldable.toList trail})
       Spec.assertEqWith s "a sample a turn" (fmap fst trail) (Seq.fromList [1, 2, 3])
       Spec.assertBool s (Text.isInfixOf (Text.pack "text-anchor=\"end\" dominant-baseline=\"middle\">Turn 3</text>") page) "the axis"
 
     Spec.it s "charts each seat's life and tells the game's numbers" $ do
-      let page = Html.toText (Ending.view Wording.unnamed Nothing False True ending)
+      let page = Html.toText (Ending.view Wording.unnamed Nothing Ending.MkGoingOn True ending)
           has :: (Stack.HasCallStack) => String -> m ()
           has piece = Spec.assertBool s (Text.isInfixOf (Text.pack piece) page) piece
       -- Life 20 to 17 to 0 for the bot over a chart 120 high whose floor is 0.
@@ -189,7 +195,7 @@ spec s = Spec.describe s "Parun.Web.Ending" $ do
       has "<text class=\"value seat-1\" x=\"326\" y=\"120\" text-anchor=\"start\" dominant-baseline=\"middle\">0</text>"
 
     Spec.it s "CR 103.4c a seat that never fell to 20 life has a lowest above it" $ do
-      let page = Html.toText (Ending.view Wording.unnamed Nothing False True ending {Ending.trail = [(1, [(you, 40), (bot, 40)]), (2, [(you, 33), (bot, 12)]), (3, [(you, 37), (bot, -8)])]})
+      let page = Html.toText (Ending.view Wording.unnamed Nothing Ending.MkGoingOn True ending {Ending.trail = [(1, [(you, 40), (bot, 40)]), (2, [(you, 33), (bot, 12)]), (3, [(you, 37), (bot, -8)])]})
           you = PlayerId.MkPlayerId 0
           bot = PlayerId.MkPlayerId 1
       Spec.assertBool s (Text.isInfixOf (Text.pack "You</strong>: ended on 37 life, lowest 33, biggest hit 7") page) (Text.unpack page)
@@ -197,7 +203,7 @@ spec s = Spec.describe s "Parun.Web.Ending" $ do
       Spec.assertBool s (Text.isInfixOf (Text.pack "<text class=\"scale\" x=\"-6\" y=\"120\" text-anchor=\"end\" dominant-baseline=\"middle\">-8</text>") page) "the floor"
 
     Spec.it s "keeps the final lives' labels apart where the lines end close together" $ do
-      let page = Html.toText (Ending.view Wording.unnamed Nothing False True ending {Ending.trail = [(1, [(you, 20), (bot, 20)]), (2, [(you, 20), (bot, 19)])]})
+      let page = Html.toText (Ending.view Wording.unnamed Nothing Ending.MkGoingOn True ending {Ending.trail = [(1, [(you, 20), (bot, 20)]), (2, [(you, 20), (bot, 19)])]})
           you = PlayerId.MkPlayerId 0
           bot = PlayerId.MkPlayerId 1
       -- 19 life is 6 below the top, the label 12 below the one for 20.

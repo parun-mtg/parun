@@ -68,3 +68,9 @@ spec s = Spec.describe s "Parun.Web.Sideboarding" $ do
     Spec.assertEqWith s "constructed" (offers (opened deck)) []
     added <- press "Move Island into the deck" (opened (listed ["Format: limited", "40 Forest"]))
     holds "Deck: 41 cards" added
+
+  Spec.it s "waits for the other player once done, and asks before leaving gives the match up" $ do
+    let page = Html.toText . Web.Sideboarding.waiting 2
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Waiting for the other player\x2026") (page False)) (Text.unpack (page False))
+    Spec.assertEqWith s "waiting" (pressing "Give up the match" (Web.Sideboarding.waiting 2 False)) Nothing
+    Spec.assertEqWith s "asked" (fmap (\label -> pressing label (Web.Sideboarding.waiting 2 True)) ["Stay", "Give up the match"]) [Just Web.Sideboarding.MkStay, Just Web.Sideboarding.MkGiveUp]
