@@ -3063,7 +3063,14 @@ couldBeginToCast pid oid name gs =
 data ProposalReads = MkProposalReads PC.ProjectedCharacteristics PC.ProjectedCharacteristics [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)]
 
 proposalReads :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ProposalReads
-proposalReads pid oid proposed = MkProposalReads (Projection.project oid (Game.underCaster pid oid proposed)) (Cost.asSpellProjected pid oid proposed) (PlayerEffect.applying pid proposed)
+proposalReads = proposalReadsGiven Nothing
+
+-- proposalReads with the proposal board's gather, where the caller holds it
+-- (Projection.gatheredAsProposed).
+proposalReadsGiven :: Maybe [Projection.Gathered] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ProposalReads
+proposalReadsGiven gathered pid oid proposed =
+  let projected = maybe Projection.project Projection.projectFrom gathered oid
+   in MkProposalReads (projected (Game.underCaster pid oid proposed)) (projected (Game.asSpell pid oid proposed)) (PlayerEffect.applying pid proposed)
 
 -- CR 601.2b's candidates on a proposal board, narrowed by their own windows
 -- (windowedCandidates), as castableUnderHeld and couldBeginToCast both ask
@@ -3175,22 +3182,25 @@ castableSpells pid gs = castableSpellsGiven (PlayerEffect.printedRows gs) (share
 -- offers (#9709).
 castableSpellsGiven :: [PlayerEffect.PrintedRow] -> Maybe SharedBoard -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
 castableSpellsGiven printed shared pid gs =
-  let buried = unpermittedInGraveyard printed gs
-      rowGated = unpermittedRowGated printed pid gs
-   in fmap fst (filter (\((oid, name, facing), up) -> castableGiven shared (Just up) pid oid name facing gs) (castProposalReads (\oid -> not (buried oid || rowGated oid)) pid gs))
+  let ungated = Projection.gatherUngated gs
+      unopened = unpermittedWhereItLies printed ungated gs
+      rowGated = unpermittedRowGated printed ungated pid gs
+   in fmap fst (filter (\((oid, name, facing), up) -> castableGiven shared (Just up) pid oid name facing gs) (castProposalReads ungated (\oid -> not (unopened oid || rowGated oid)) pid gs))
 
 -- Every cast castableSpells asks `castable` about, in castZones' order: each
 -- castable face of each card `among` admits in a zone this player could cast
 -- from, in each facing it may be cast in, plus a hand's fuse card. A test holds
 -- castableSpells against the plain per-card `castable` over `const True`.
 castProposals :: (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
-castProposals among pid gs = fmap fst (castProposalReads among pid gs)
+castProposals among pid gs = fmap fst (castProposalReads (Projection.gatherUngated gs) among pid gs)
 
 -- castProposals, each beside proposalReads of its half's FACE-UP proposal
--- board, which castFacings reads and castableGiven shares (#10803).
-castProposalReads :: (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> [((ObjectId.ObjectId, CardName.CardName, Facing.Facing), ProposalReads)]
-castProposalReads among pid gs =
-  let upReads oid name = proposalReads pid oid (asProposed oid name Facing.FaceUp gs)
+-- board, which castFacings reads and castableGiven shares (#10803). `ungated`
+-- is Projection.gatherUngated of `gs`, here and in the two gates below.
+castProposalReads :: [Projection.Gathered] -> (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> [((ObjectId.ObjectId, CardName.CardName, Facing.Facing), ProposalReads)]
+castProposalReads ungated among pid gs =
+  let gathered = Projection.gatheredAsProposed ungated gs
+      upReads oid name = proposalReadsGiven (gathered oid) pid oid (asProposed oid name Facing.FaceUp gs)
       proposals oid = do
         face <- castableFacesFor oid gs
         let up@(MkProposalReads here _ _) = upReads oid (Face.name face)
@@ -3227,7 +3237,7 @@ castProposalReads among pid gs =
       inZone zone = Foldable.concatMap (\oid -> proposals oid <> fusedProposals zone oid) (filter among (zoneCandidates zone pid gs))
    in Foldable.concatMap inZone castZones <> Foldable.concatMap proposals (Game.standInsOf pid gs)
 
--- CR 601.3 / 613.1f: is `oid` a graveyard card no permission can name on this
+-- CR 601.3 / 613.1f: is `oid` a graveyard or exiled card no permission can name on this
 -- board, in any half or facing? Decided without projecting it, so
 -- castableSpells pays nothing per such card (#6472).
 --
@@ -3246,14 +3256,16 @@ castProposalReads among pid gs =
 -- text, under any proposal of a card adding no effect of its own. No CastFrom
 -- row exists, and no effect grants a player ability that could carry one.
 -- False wherever any of that fails, leaving the card to `castable`.
+-- An exiled card carries no permission of its own either (exileGranted), and
+-- any static at all leaves it to `castable`; Parun.CastSpec's "an exiled card
+-- with no permission is ruled out unprojected" proves that zone.
 -- Parun.CastSpec's "#6552 a buried Serra Angel is ruled out unprojected"
 -- proves the keyword half, "an anthem confined to the battlefield leaves a
 -- buried card unprojected" the reach, and "a buried static that functions only
 -- on the battlefield is ruled out unprojected" the statics.
-unpermittedInGraveyard :: [PlayerEffect.PrintedRow] -> GameState.GameState -> ObjectId.ObjectId -> Bool
-unpermittedInGraveyard printed gs =
-  let ungated = Projection.gatherUngated gs
-      opensNothing g = let l = Projection.layer (Projection.gModification g) in l == Layer.Color || (l >= Layer.CharacteristicPT && l <= Layer.SwitchPT)
+unpermittedWhereItLies :: [PlayerEffect.PrintedRow] -> [Projection.Gathered] -> GameState.GameState -> ObjectId.ObjectId -> Bool
+unpermittedWhereItLies printed ungated gs =
+  let opensNothing g = let l = Projection.layer (Projection.gModification g) in l == Layer.Color || (l >= Layer.CharacteristicPT && l <= Layer.SwitchPT)
       reached =
         Set.unions
           (fmap (\g -> Projection.candidatesFor (Projection.gAffected g) gs) (filter (not . opensNothing) ungated))
@@ -3261,15 +3273,27 @@ unpermittedInGraveyard printed gs =
       keywordsPermitNothing face =
         let keywords = Face.keywordSet face
          in Foldable.null (Keyword.castingPermissionsOf (TypeLine.types (Face.typeLine face)) keywords) && Foldable.null (Keyword.disturbCosts keywords)
-      printsNothing face = keywordsPermitNothing face && not (Foldable.any (Projection.functionsInGraveyard face) (Face.staticAbilities face)) && Foldable.null (Face.castingPermissions face)
+      printsNothing functions face = keywordsPermitNothing face && not (Foldable.any (functions face) (Face.staticAbilities face)) && Foldable.null (Face.castingPermissions face)
+      -- Which statics of a face might function where the card lies; Nothing
+      -- where the zone or the card's own state may open it.
+      functioning oid obj = case Object.zone obj of
+        Zone.Graveyard -> Just Projection.functionsInGraveyard
+        Zone.Exile
+          | Maybe.isNothing (Object.plotted obj),
+            Maybe.isNothing (Object.foretold obj),
+            Maybe.isNothing (Object.preparedCopyOf obj),
+            Maybe.isNothing (Object.warped obj),
+            Maybe.isNothing (Game.copyCastOf oid gs) ->
+              Just (\_ _ -> True)
+        _ -> Nothing
    in \oid -> case (Game.lookupObject oid gs, Game.cardOf oid gs) of
-        (Just obj, Just card) ->
-          Object.zone obj == Zone.Graveyard
-            && Maybe.isNothing (Game.copyStampOf obj)
-            && Foldable.null (Object.playPermissions obj)
-            && Foldable.all printsNothing (Card.Type.faces card)
-            && quiet
-            && not (Set.member oid reached)
+        (Just obj, Just card)
+          | Just functions <- functioning oid obj ->
+              Maybe.isNothing (Game.copyStampOf obj)
+                && Foldable.null (Object.playPermissions obj)
+                && Foldable.all (printsNothing functions) (Card.Type.faces card)
+                && quiet
+                && not (Set.member oid reached)
         _ -> False
 
 -- No CastFrom row exists, printed or stored, and no effect `ungated` gathers
@@ -3282,7 +3306,7 @@ castFromQuiet printed ungated gs = not (PlayerEffect.anyCastFromRow printed gs) 
 -- CR 304.1 / 601.3: is `oid` a card in a zone only a CastFrom row opens to
 -- `pid` -- a hand `pid` does not own, or a library (permittedFrom's library
 -- arm) -- on a board where no permission can? Decided without projecting it,
--- as unpermittedInGraveyard decides a graveyard card (#9687):
+-- as unpermittedWhereItLies decides a graveyard card (#9687):
 -- castFromQuiet rules every such row out, and a card printing no static or
 -- player ability on any face, with no copy stamp (CR 707.2), adds none under
 -- any proposal. permittedOutside needs such a row too, or the copy-cast
@@ -3292,9 +3316,9 @@ castFromQuiet printed ungated gs = not (PlayerEffect.anyCastFromRow printed gs) 
 -- Sen Triplets cases that the grant still opens the card;
 -- Parun.CastPermissionSpec's "CR 601.3 the same sentence's cast half reaches
 -- the top card" proves both for a library under Future Sight.
-unpermittedRowGated :: [PlayerEffect.PrintedRow] -> PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Bool
-unpermittedRowGated printed pid gs =
-  let quiet = castFromQuiet printed (Projection.gatherUngated gs) gs
+unpermittedRowGated :: [PlayerEffect.PrintedRow] -> [Projection.Gathered] -> PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Bool
+unpermittedRowGated printed ungated pid gs =
+  let quiet = castFromQuiet printed ungated gs
       printsNothing face = Foldable.null (Face.staticAbilities face) && Foldable.null (Face.playerAbilities face)
       rowGated obj = case Object.zone obj of
         Zone.Hand -> Object.owner obj /= pid

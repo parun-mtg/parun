@@ -3414,6 +3414,38 @@ projectsByCards pcs gs =
       readsCards part = stated part || Foldable.any conditionReadsCards (gClause part) || affectedReadsCards (gAffected part) || modificationReadsCards (gModification part)
    in Foldable.any (Foldable.any definedByCards . PC.characteristicPT) pcs || Foldable.any (\part -> reaches part && readsCards part) (gatherUngated gs)
 
+-- CR 601.2a: gather's list for every board proposing a cast of `oid` from a
+-- hand in `gs`, on which it lies or is on the stack, where that is the list
+-- `gs` has, `ungated` (gatherUngated): only the card's object and zone tell the
+-- boards apart, so nothing it bears may be gathered and no gate or round of
+-- gather may read a board. Nothing wherever that is not plain. The filters and
+-- quantities in the list are asked of the board projected on (projectFrom).
+-- Parun.CastSpec's "#435 castableSpells agrees with the per-card castable on a
+-- mixed hand" holds it against each proposal's own gather.
+gatheredAsProposed :: [Gathered] -> GameState.GameState -> ObjectId.ObjectId -> Maybe [Gathered]
+gatheredAsProposed ungated gs =
+  let readsBoard part =
+        removesAbilities (gModification part)
+          || setsLandSubtype (gModification part)
+          || gLayer part == Layer.Text
+          || ( case gModification part of
+                 Modification.GainAbility (GrantedAbility.Static _) -> True
+                 _ -> False
+             )
+      settled = not (anyConditional ungated || Foldable.any readsBoard ungated) && Foldable.null (StoredEffects.copyEffects (GameState.stored gs))
+      bearsNothing obj card =
+        Object.zone obj == Zone.Hand
+          && not (Facing.isFaceDown (Object.facing obj))
+          && Maybe.isNothing (Game.copyStampOf obj)
+          && not (Object.bestowed obj)
+          && Foldable.null (Object.castGrants obj)
+          && Foldable.null (Object.counters obj)
+          && Seq.null (Object.stickers obj)
+          && Foldable.all (Foldable.null . Face.staticAbilities) (Card.Type.faces card)
+   in \oid -> case (Game.lookupObject oid gs, Game.cardOf oid gs) of
+        (Just obj, Just card) | settled && bearsNothing obj card -> Just ungated
+        _ -> Nothing
+
 -- CR 400.1: does this scope list what a zone off the battlefield holds? One
 -- naming no zone counts as reading one.
 scopeReadsCards :: Scope.Scope keyword -> Bool
@@ -4257,7 +4289,7 @@ castZoneKeyword face keyword = not (Foldable.null (Keyword.permissionsFor (TypeL
 -- CR 113.6b / 113.6f: does this static of `face` function while its card is in a
 -- graveyard? A stated set decides alone; an unstated one functions there only
 -- if it grants a keyword castZoneKeyword classifies. gatherGiven's
--- fromGraveyardCard gathers exactly these, and Cast.unpermittedInGraveyard
+-- fromGraveyardCard gathers exactly these, and Cast.unpermittedWhereItLies
 -- rules out a card printing none of them.
 functionsInGraveyard :: Face.Face Card.Type.Card -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 functionsInGraveyard face sa =
