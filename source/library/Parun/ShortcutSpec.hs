@@ -43,8 +43,10 @@ import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Game as Game.Type
+import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Limits as Limits
+import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoopTrail as LoopTrail
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -136,6 +138,37 @@ playing combo stops plan0 =
                 Prompt.ReviewShortcut _ pid proposal points -> go plan {reviews = reviews plan <> [(pid, proposal, points)]} (k (Map.lookup pid stops))
                 prompt -> go plan (k (Maybe.fromMaybe (S.identityAnswer prompt) (answering combo (Asked.game asked) prompt)))
    in go plan0 (programOf (board combo) Engine.priorityRounds)
+
+-- The same through whole turns, Alice beginning one pass in each step of hers of
+-- these names, with nothing on the stack, until she has carried out her plan or
+-- is not offered what it has her propose.
+visiting :: [Phase.Phase] -> Combo -> Stops -> Plan -> Maybe Standing
+visiting phases combo stops plan0 =
+  let go :: Int -> Plan -> Program.Program (Asked.Asked GameState.GameState) a -> Maybe Standing
+      go visited plan program = case program of
+        Program.Return _ -> Nothing
+        Program.Then asked k ->
+          let gs = Asked.game asked
+              visit = Foldable.length (filter (isStep . LoggedEvent.event) (Foldable.toList (Game.gameLog gs)))
+           in case Asked.prompt asked of
+                Prompt.ChooseAction _ pid menu
+                  | pid /= S.alice || TurnRegisters.activePlayer (GameState.turn gs) /= S.alice || not (Foldable.null (stackOf gs)) || Foldable.notElem (TurnRegisters.phase (GameState.turn gs)) phases -> go visited plan (k Action.Pass)
+                  | Just (action, False) <- going combo gs menu -> go visited plan (k action)
+                  | visit == visited -> go visited plan (k Action.Pass)
+                  | begun plan < byHand plan -> case going combo gs menu of
+                      Just (action, _) -> go visit plan {begun = begun plan + 1} (k action)
+                      Nothing -> go visited plan (k Action.Pass)
+                  | Foldable.elem Action.RepeatPass menu, _ : _ <- proposing plan -> go visited plan (k Action.RepeatPass)
+                  | otherwise -> Just (MkStanding plan asked)
+                Prompt.ProposeShortcut _ _ passes
+                  | times : rest <- proposing plan, times > 0 -> go visited plan {proposing = rest, allowed = allowed plan <> [ShortcutPass.most (NonEmpty.head passes)]} (k (Just (ShortcutRepeat.MkShortcutRepeat 0 times)))
+                  | otherwise -> Just (MkStanding plan asked)
+                Prompt.ReviewShortcut _ pid proposal points -> go visited plan {reviews = reviews plan <> [(pid, proposal, points)]} (k (Map.lookup pid stops))
+                prompt -> go visited plan (k (Maybe.fromMaybe (S.identityAnswer prompt) (answering combo gs prompt)))
+      isStep event = case event of
+        GameEvent.StepBegan {} -> True
+        _ -> False
+   in go (-1) plan0 (programOf (board combo) Engine.playGame)
 
 programOf :: GameState.GameState -> Game.Type.Game a -> Program.Program (Asked.Asked GameState.GameState) (a, GameState.GameState)
 programOf gs game = State.runStateT game gs
@@ -266,6 +299,27 @@ soultrader s registry cracking = do
         Just found | cracking -> Just found
         _ -> sacrifice (not cracking) menu
   pure MkCombo {board = gs, going = const next, answering = choosing, whole = 0}
+
+-- Savage Ventmaw and Aggravated Assault: attacking pays for another combat.
+-- These permanents of Bob's block what they may.
+ventmaw :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> [String] -> m Combo
+ventmaw s registry alices bobs = do
+  gs <- turns s registry (["Savage Ventmaw", "Aggravated Assault"] <> alices)
+  blocking <- traverse (S.printingOf s registry) bobs
+  let choosing :: GameState.GameState -> Prompt.Prompt r -> Maybe r
+      choosing _ prompt = case prompt of
+        Prompt.DeclareAttackers _ _ able -> Just able
+        Prompt.DeclareBands _ _ able -> Just [Set.fromList (fmap fst able)]
+        Prompt.DeclareBlockers _ _ able attackers -> Just (Map.fromList (fmap (\(oid, _) -> (oid, Set.fromList (take 1 attackers))) able))
+        _ -> Nothing
+  pure MkCombo {board = Foldable.foldl' (\now printing -> snd (S.addPermanent printing S.bob now)) gs blocking, going = const activation, answering = choosing, whole = 0}
+
+-- A loop's board with nobody drawing, played on through each turn.
+undrawn :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Combo -> m Combo
+undrawn s registry combo = do
+  appeasement <- S.printingOf s registry "Dragon Appeasement"
+  let gs = snd (S.addPermanent appeasement S.bob (snd (S.addPermanent appeasement S.alice (board combo))))
+  pure combo {board = gs {GameState.turn = (GameState.turn gs) {TurnRegisters.remaining = S.phasesAfter S.precombatMain}}}
 
 -- Two Wardens' triggers on the stack (`triggered`).
 wardens :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Limits.Limits -> m (Maybe Passing)
@@ -426,6 +480,41 @@ spec s registry = Spec.describe s "Shortcut" $ do
   reaches "Basalt Monolith and Power Artifact" (monolith s registry) 1 4
   reaches "Warren Soultrader and Chatterfang" (soultrader s registry False) 2 4
   reaches "Warren Soultrader, Chatterfang and each Treasure" (soultrader s registry True) 2 4
+
+  let crossing name phases combo hand times = Spec.it s ("CR 733.2a " <> name <> ": a pass that leaves its step is repeated, leaving the game exactly as playing every pass by hand does") $ do
+        loop <- combo
+        let shortened = visiting phases loop Map.empty (planned hand [times])
+            played = visiting phases loop Map.empty (planned (hand + times) [])
+        Spec.assertBool s (fmap gameOf shortened == fmap gameOf played) "the same game state"
+        Spec.assertEqWith s "one proposal, which every pass by hand has none of" (fmap (Foldable.length . allowed . planOf) shortened, fmap (begun . planOf) played) (Just 1, Just (hand + times))
+        Spec.assertBool s (fmap gameOf shortened /= fmap gameOf (visiting phases loop Map.empty (planned hand []))) "and not the one it was proposed in"
+  crossing "Savage Ventmaw and Aggravated Assault, combat after combat" [Phase.PostcombatMain] (ventmaw s registry [] []) 1 2
+  crossing "Savage Ventmaw and Aggravated Assault, blocked by Fog Bank each time" [Phase.PostcombatMain] (ventmaw s registry [] ["Fog Bank"]) 1 3
+  -- CR 400.7: the Finks each turn is what the last turn's became.
+  crossing "Ashnod's Altar, Melira and Kitchen Finks, once a turn with nobody drawing" [Phase.PrecombatMain] (finks s registry >>= undrawn s registry) 1 2
+
+  Spec.it s "CR 733.2a a pass that leaves its step is repeated only from a step of the same name, through the same steps" $ do
+    loop <- monolith s registry
+    let combat = Phase.Combat CombatStep.BeginningOfCombat
+        ending = Phase.Combat CombatStep.EndOfCombat
+        -- One pass begun in this phase, with these steps to come: whether it can
+        -- be repeated from the next main phase.
+        offered from steps =
+          let gs = board loop
+              staging = loop {board = gs {GameState.turn = (GameState.turn gs) {TurnRegisters.phase = from, TurnRegisters.remaining = Seq.fromList steps <> S.phasesAfter Phase.PostcombatMain}}}
+           in case visiting [from, main'] staging Map.empty (planned 1 [0]) of
+                Just (MkStanding _ asked) -> Just (TurnRegisters.phase (GameState.turn (Asked.game asked)), case Asked.prompt asked of Prompt.ProposeShortcut {} -> True; _ -> False)
+                Nothing -> Nothing
+        main' = Phase.PostcombatMain
+    Spec.assertEqWith s "the same steps ahead" (offered main' [combat, main', combat, main']) (Just (main', True))
+    Spec.assertEqWith s "from the other main phase" (offered Phase.PrecombatMain [combat, main', combat, main']) (Just (main', False))
+    Spec.assertEqWith s "other steps ahead" (offered main' [combat, main', ending, main']) (Just (main', False))
+
+  Spec.it s "CR 733.2b a player may stop a shortcut before declaring blockers in a later combat" $ do
+    loop <- ventmaw s registry [] ["Fog Bank"]
+    let stoppable = visiting [Phase.PostcombatMain] loop Map.empty (planned 1 [2])
+        steps = fmap (foldMap (\(_, proposal, points) -> fmap (\point -> List.genericDrop (ShortcutPoint.step point) (NonEmpty.toList (ShortcutProposal.steps proposal))) points) . reviews . planOf) stoppable
+    Spec.assertEqWith s "once a combat, where he passes as attackers are declared" (fmap (fmap (fmap (\step -> (ShortcutStep.player step, StepBegan.phase (ShortcutStep.during step), fmap ShortcutAnswer.kind (ShortcutStep.choices step))) . take 1)) steps) (Just (replicate 2 [(S.bob, Phase.Combat CombatStep.DeclareAttackers, [PromptKind.DeclareBlockers])]))
 
   Spec.it s "CR 733.2b a shortened shortcut leaves the game exactly as playing by hand to that point does" $ do
     loop <- gond s registry S.bothPlayers >>= lightning s registry S.bob

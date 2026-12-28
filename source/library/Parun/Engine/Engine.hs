@@ -1841,7 +1841,47 @@ grantAfterAction before p = do
 -- stack and hands priority back to the active player; only an EMPTY stack ends
 -- the step.
 priorityLoop :: Game.Type.Game ()
-priorityLoop = openPriorityWindow >>= priorityDecisions LoopTrail.empty
+priorityLoop = do
+  handed <- openPriorityWindow
+  trail <- carriedTrail
+  priorityDecisions trail handed
+
+-- A new window's trail: fresh but for the decisions before it a shortcut can
+-- repeat (CR 733.2a), which `crossing` kept on the turn, outside a Grand Melee.
+carriedTrail :: Game.Type.Game LoopTrail.LoopTrail
+carriedTrail = do
+  gs <- State.get
+  if Foldable.null (GameState.turnMarkers gs)
+    then do
+      setTrail LoopTrail.empty
+      pure LoopTrail.empty {LoopTrail.played = LoopTrail.played (TurnRegisters.loopTrail (GameState.turn gs))}
+    else pure LoopTrail.empty
+
+setTrail :: LoopTrail.LoopTrail -> Game.Type.Game ()
+setTrail trail =
+  State.modify'
+    ( \g ->
+        g
+          { GameState.turn =
+              (GameState.turn g)
+                { TurnRegisters.loopTrail = trail
+                }
+          }
+    )
+
+-- Part of the way from one priority window to the next, what it asks noted
+-- with the decision that closed the last (Shortcut.crossed), so that a
+-- shortcut repeats both (CR 733.2a).
+crossing :: Game.Type.Game a -> Game.Type.Game a
+crossing going = do
+  before <- State.get
+  (a, heard) <- Shortcut.hearing going
+  after <- State.get
+  let trail = TurnRegisters.loopTrail (GameState.turn after)
+      played = LoopTrail.played trail
+  Monad.unless (Seq.null played) $
+    let next = Shortcut.crossed before after heard played in seq next (setTrail trail {LoopTrail.played = next})
+  pure a
 
 -- Priority decisions until the window closes, from a fresh trail.
 priorityRounds :: Game.Type.Game ()
@@ -1873,7 +1913,7 @@ resumePriority = do
 -- CR 117.3a: a priority round opens with the active player's grant, unless they
 -- have left the game (CR 800.4j).
 openPriorityWindow :: Game.Type.Game (Maybe (Snapshot.Snapshot, GameState.GameState))
-openPriorityWindow = do
+openPriorityWindow = crossing $ do
   holder <- State.gets priorityHolder
   grantAfterSettle Set.empty holder
 
@@ -1906,11 +1946,20 @@ recordedDecision now handed trail = do
   before <- State.get
   ((window, handed'), heard) <- Shortcut.hearing (unrecordedDecision now handed trail)
   after <- State.get
+  case window of
+    PriorityWindow.Closed
+      | Foldable.null (GameState.turnMarkers after) && playsOn after ->
+          let played = Shortcut.playedAfter before after trail heard in seq played (setTrail LoopTrail.empty {LoopTrail.played = played})
+    _ -> pure ()
   pure (Shortcut.record before after trail heard window, handed')
 
+-- Whether a game is neither over nor just restarted (CR 728.4).
+playsOn :: GameState.GameState -> Bool
+playsOn gs = Maybe.isNothing (GameState.result gs) && GameState.restartSignal gs == RestartSignal.Playing
+
 -- A decision offering no shortcut, played on past the window it closes to the
--- next one, whose trail is fresh: closed still where the game ends or restarts
--- first.
+-- next one, as playing by hand goes on to it: closed still where the game ends
+-- or restarts first.
 --
 -- In a Grand Melee (CR 807.4b), whose markers begin its turns, playing on past
 -- a step in a shortcut is not implemented (#16267).
@@ -1920,9 +1969,14 @@ passingDecision handed trail = do
   gs <- State.get
   case window of
     PriorityWindow.Closed
-      | Foldable.null (GameState.turnMarkers gs) && Maybe.isNothing (GameState.result gs) && GameState.restartSignal gs == RestartSignal.Playing -> do
+      | Foldable.null (GameState.turnMarkers gs) && playsOn gs -> do
           endCurrentStep
-          maybe (window, Nothing) ((,) (PriorityWindow.Open LoopTrail.empty)) <$> nextWindow
+          next <- nextWindow
+          case next of
+            Nothing -> pure (window, Nothing)
+            Just handing -> do
+              carried <- carriedTrail
+              pure (PriorityWindow.Open carried, handing)
     _ -> pure decided
 
 -- Play on, as playGame does, until a step opens its priority window, for what
@@ -2069,7 +2123,7 @@ unrecordedDecision now handed trail = do
                           -- last, so a menu read only as far as its answer
                           -- tries no repeat.
                           repeatable = case now of
-                            Just moment | offersAChoice && narrowedChoice -> Shortcut.passes (recordedDecision Nothing) p menu moment
+                            Just moment | offersAChoice && narrowedChoice -> Shortcut.passes passingDecision p menu moment
                             _ -> []
                           -- CR 733.2a: offered on a menu of Pass alone too,
                           -- being no choice for CR 104.4b.
@@ -2679,16 +2733,6 @@ runUnit alone =
                       }
                 }
           )
-      keepTrail trail =
-        State.modify'
-          ( \g ->
-              g
-                { GameState.turn =
-                    (GameState.turn g)
-                      { TurnRegisters.loopTrail = trail
-                      }
-                }
-          )
       finishStep = do
         phase <- State.gets (TurnRegisters.phase . GameState.turn)
         resumeAt TurnResume.AtStepStart
@@ -2709,11 +2753,11 @@ runUnit alone =
           TurnResume.InWindow
             | alone -> do
                 State.gets (TurnRegisters.loopTrail . GameState.turn) >>= (\x -> priorityDecisions x Nothing)
-                keepTrail LoopTrail.empty
+                setTrail LoopTrail.empty
                 finishStep
             | otherwise -> do
                 (window, _) <- State.gets (TurnRegisters.loopTrail . GameState.turn) >>= priorityDecision Nothing
-                keepTrail (case window of PriorityWindow.Open trail -> trail; PriorityWindow.Closed -> LoopTrail.empty)
+                setTrail (case window of PriorityWindow.Open trail -> trail; PriorityWindow.Closed -> LoopTrail.empty)
                 restarted <- State.gets GameState.restartSignal
                 case (window, restarted) of
                   (PriorityWindow.Closed, RestartSignal.Playing) -> resumeAt TurnResume.AtStepEnd
@@ -2997,7 +3041,7 @@ runStep = do
 -- Everything runStep does before a step begins: the step, unless a skip took
 -- it (CR 614.1b) and moved on.
 enterStep :: Game.Type.Game (Maybe Phase.Phase)
-enterStep = do
+enterStep = crossing $ do
   -- The turn's first step -- its untap step, or the end step of a turn whose
   -- phases are reversed -- is the one reached before fileTurnBegan files the
   -- turn below.
@@ -3266,7 +3310,7 @@ finishBegunStep started = Foldable.for_ started $ \grants -> do
   endCurrentStep
 
 endCurrentStep :: Game.Type.Game ()
-endCurrentStep = State.gets (TurnRegisters.phase . GameState.turn) >>= endStep
+endCurrentStep = crossing (State.gets (TurnRegisters.phase . GameState.turn) >>= endStep)
 
 -- | The rest of the game from a combat declaration: the step's turn-based
 -- action run again, the step finished, and play on to a result. A search bot
@@ -3277,6 +3321,8 @@ endCurrentStep = State.gets (TurnRegisters.phase . GameState.turn) >>= endStep
 -- subgame or a turn marker's unit, and not a later defending player's.
 resumeTurnBasedAction :: Game.Type.Game Result.Result
 resumeTurnBasedAction = do
+  -- What was asked before the declaration is not known here.
+  setTrail LoopTrail.empty
   phase <- State.gets (TurnRegisters.phase . GameState.turn)
   runTurnBasedActions phase
   afterTurnBasedActions phase >>= finishBegunStep
@@ -3285,7 +3331,7 @@ resumeTurnBasedAction = do
 -- Everything a step does before its priority window: Nothing if the game ended
 -- first, else whether the step grants priority (CR 117.3a).
 startStep :: Phase.Phase -> Game.Type.Game (Maybe Bool)
-startStep phase = do
+startStep phase = crossing $ do
   -- CR 104.4b: a loop may run through turns or steps rather than the stack.
   State.modify' (\gs -> Game.overBookkeeping (LoopTally.stepBegan phase (Set.fromList (Game.allStacks gs))) gs)
   -- CR 603.2b: the step began. Recorded BEFORE the step's turn-based actions, so

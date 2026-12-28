@@ -12,7 +12,7 @@ import qualified Parun.Types.StateDigest as StateDigest
 
 -- | CR 733: the priority choices one priority loop has seen, where each game
 -- state recurred among them (CR 733.3), and what a shortcut can repeat (CR
--- 733.2). Loop-local, so no codec: a decoded turn's
+-- 733.2), which alone goes on to the next loop. No codec: a decoded turn's
 -- trail is empty, which sees no loop (Parun.Engine.Fragmented).
 data LoopTrail = MkLoopTrail
   { -- | Each choice taken at a prompt that offered one, oldest first, with
@@ -25,8 +25,9 @@ data LoopTrail = MkLoopTrail
     -- prompt shows whether it changed anything: CR 734.1 reverses an illegal
     -- action, which then never happened.
     pending :: Maybe (StateDigest.StateDigest, PlayerId.PlayerId, Action.Action, Maybe Completion.Completion),
-    -- | CR 733.2a: the decisions a shortcut can repeat, oldest first: those
-    -- since the last nobody could (Parun.Engine.Shortcut.record).
+    -- | CR 733.2a: the decisions a shortcut can repeat, oldest first, in this
+    -- step and those before it: those since the last nobody could
+    -- (Parun.Engine.Shortcut.record).
     played :: Seq.Seq PlayedDecision.PlayedDecision,
     -- | CR 733.2c: the player who shortened a shortcut to here, until they
     -- take an action, and the one it proposed for them, which they may not.
