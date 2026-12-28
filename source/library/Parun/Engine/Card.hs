@@ -62,59 +62,41 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TypeLine as TypeLine
 
--- CR 708.2: what a face-down object's characteristics ARE -- "no characteristics
--- other than those LISTED by the ability or rules that allowed the spell or
--- permanent to be face down". The list is the argument, and CR 708.2a is the
--- list for an ability that names none: "a 2/2 face-down creature with no text,
--- no name, no subtypes, and no mana cost". CR 702.37a words the morph cast's
--- version identically, so FaceDownCharacteristics.defaultValue serves both.
+-- CR 708.2: a face-down object's characteristics are the ones listed by
+-- whatever allowed it to be face down. The list is the argument; CR 708.2a's
+-- 2/2 with nothing else is FaceDownCharacteristics.defaultValue, which serves
+-- CR 702.37a's morph cast too.
 --
--- A SUBSTITUTION and not a continuous effect, which is CR 708.2's own reading: "Any listed
--- characteristics are the COPIABLE VALUES of that object's characteristics."
--- Copiable values are what layer 1 leaves (CR 613.2c) and this is layer 1b (CR
--- 613.2b), so this replaces the printed face at Parun.Engine.Game.faceOf and
--- layers 2-7 then run on top of it. CR
--- 708.10 says as much from the other side -- a face-down permanent that becomes
--- a copy of another permanent still has these characteristics.
+-- A SUBSTITUTION and not a continuous effect: the listed characteristics are
+-- the object's COPIABLE VALUES (CR 708.2), so this replaces the printed face at
+-- Parun.Engine.Game.faceOf (layer 1b, CR 613.2b) and layers 2-7 run on top of
+-- it.
 --
--- A function of the LIST and never of the card underneath, which is the whole
--- point of the rule: nothing about Ainok Tracker survives into what the
--- face-down permanent is. That is also why nothing here can leak the card's
--- identity -- the argument comes from Object.facing, which records what allowed
--- the object to be face down rather than what it was.
+-- A function of the LIST and never of the card underneath, so nothing here can
+-- leak the card's identity: the argument comes from Object.facing, which
+-- records what allowed the object to be face down rather than what it was.
 --
 -- "No characteristics other than those listed" reaches past the fields rule
--- 708.2a names: no colour (the empty colour indicator and absent mana cost make
--- it colourless by CR 105.2c), no supertypes, no abilities of any kind, no
--- casting permissions and no additional or alternative costs. Every field below
--- is that reading, written out rather than inherited, so a field added to
--- Parun.Types.Face has to be decided here rather than defaulting to the card's.
--- The fields the argument reaches are the ones a listing names
--- (Parun.Types.FaceDownCharacteristics).
+-- 708.2a names, to colour, supertypes, abilities, casting permissions and
+-- additional or alternative costs. Every field below is written out rather than
+-- inherited, so a field added to Parun.Types.Face has to be decided here rather
+-- than defaulting to the card's.
 --
--- The listed ABILITIES are the exception to "no abilities of any kind", each
--- joining the Face list that holds its kind: Magar of the Magic Strings' 3/3 has
--- a triggered ability and a static one whose effect is a replacement effect (CR
--- 113.3d, 614.1a), which Face keeps in replacementEffects. So are the KEYWORDS, and CR
--- 702.168b is why: disguise's listing is "a 2/2 face-down creature card WITH WARD {2}",
--- so rule 708.2's "no characteristics other than those listed" leaves that one
--- ability standing. It arrives here as an ordinary Face.keywords entry at one
--- instance each, so CR 702.21a's trigger is minted from the projection by the
--- same road every printed ward takes; nothing about being face down is
--- special-cased downstream.
+-- The listed ABILITIES each join the Face list that holds their kind: Magar of
+-- the Magic Strings' 3/3 has a triggered ability and a static one whose effect
+-- is a replacement effect (CR 113.3d, 614.1a), which Face keeps in
+-- replacementEffects. A listed KEYWORD is an ordinary Face.keywords entry at
+-- one instance (CR 702.168b's disguise lists ward {2}).
 --
--- The one field that is not empty besides the type line and the P/T is `spell`:
--- a face-down creature spell still has to RESOLVE, and Face.defaultSpell is
--- exactly "one mode, no effects, no targets" -- what CR 708.2a's "no text"
--- means for a permanent spell, whose resolution is CR 608.3's move to the
--- battlefield rather than anything the text says.
+-- The one other field that is not empty is `spell`: a face-down creature spell
+-- still has to RESOLVE (CR 608.3), and Face.defaultSpell is exactly "one mode,
+-- no effects, no targets".
 --
--- The empty name is CR 708.2a's "no name" and is the same value
--- Parun.Engine.Projection.View.baseCharacteristics gives an object with no card behind
--- it. No listing in the pool names one. It matches no printed card, which is
--- what makes CR 708.4's "effects that care about the characteristics of a spell
--- will see only the face-down spell's characteristics" true for a prohibition
--- that names a card (Parun.Engine.PlayerEffect.prohibitsCasting).
+-- The empty name is CR 708.2a's "no name", the value
+-- Parun.Engine.Projection.View.baseCharacteristics gives an object with no card
+-- behind it. It matches no printed card, so a prohibition that names one
+-- (Parun.Engine.PlayerEffect.prohibitsCasting) misses a face-down spell, as CR
+-- 708.4 asks.
 faceDownFace :: FaceDownCharacteristics.FaceDownCharacteristics (GrantedAbility.GrantedAbility Card.Card) -> Face.Face Card.Card
 faceDownFace listed =
   let listedAbilities = FaceDownCharacteristics.abilities listed
@@ -696,7 +678,6 @@ merge2 l r =
           -- half saying it can't be copied says it for the whole. No fuse printing
           -- carries it either.
           Face.copyability = max (Face.copyability l) (Face.copyability r)
-          --
           -- Face.spell is deliberately NOT merged either: it stays the left half's,
           -- and nothing casts it. CR 709.3b means the thing on the stack is ONE half
           -- for every cast this view is asked about -- castableFaces below is what
@@ -908,28 +889,20 @@ castableFaces card = case Card.layout card of
   Layout.Meld {} -> [NonEmpty.head (Card.faces card)]
 
 -- CR 702.102: the ONE face a fused split spell has, and Nothing for every card
--- that cannot be fused. Not in `castableFaces` above and never offered beside its
--- halves there, because rule 702.102a states a zone this function cannot see --
--- "fuse is a static ability found on some split cards that applies WHILE THE CARD
--- WITH FUSE IS IN A PLAYER'S HAND" -- so a caller that has the zone is what
--- offers it. Both roads to a cast do: Parun.Engine.Cast.castableSpells for the
--- ordinary action, and Parun.Engine.Resolve.Effect.offerCast for a permission an
--- effect grants (the scenario
+-- that cannot be fused. Not in `castableFaces` above, because rule 702.102a
+-- states a zone, the hand, that this function cannot see, so a caller that has
+-- the zone offers it: Parun.Engine.Cast.castableSpells for the ordinary action,
+-- and Parun.Engine.Resolve.Effect.offerCast for a permission an effect grants
+-- (the scenario
 -- data/scenarios/investigate/cr-702-102a-an-offered-cast-from-a-hand-offers-the-fused-spell-beside-both-halves.json).
 --
--- Built on `combined`, which is CR 702.102b read rather than restated: "a fused
--- split spell has the combined characteristics of its two halves. (See rule
--- 709.4.)", and CR 709.4d says it back. So the name (CR 709.4a's pair, rendered),
--- the type line, the keywords and above all the mana cost -- rule 702.102c's
--- "total cost of a fused split spell includes the mana cost of each half" is CR
--- 709.4b's concatenation and needs no arm of its own -- all arrive already right.
+-- Built on `combined` (CR 702.102b, 709.4d), so the name, the type line, the
+-- keywords and rule 702.102c's mana cost arrive already right.
 --
--- What `combined` does NOT carry is the payload, which is this function's whole
--- job: merge2 leaves Face.spell as the left half's because CR 709.3b puts one half
--- on the stack, and fuse is the printing that puts BOTH there. CR 702.102d fixes
--- the order -- "the controller of the spell follows the instructions of the left
--- half and then follows the instructions of the right half" -- which is
--- fuseSpells below.
+-- What `combined` does NOT carry is the payload: merge2 leaves Face.spell as
+-- the left half's because CR 709.3b puts one half on the stack. fuseSpells
+-- below follows the left half's instructions and then the right's (CR
+-- 702.102d).
 --
 -- The view of ANY split card, asking nothing of its keywords: whether the card has
 -- fuse is a question about where it lies (rule 702.102a's hand), asked through the
@@ -939,10 +912,8 @@ castableFaces card = case Card.layout card of
 -- the spell is fused whatever it has on the stack, which is why
 -- Parun.Engine.Game.resolveFace reads this view by NAME alone.
 --
--- SPLIT alone. A Room is a split card too (CR 709.5) and no printing gives one
--- fuse; the other layouts that are not split cards (Adventure, Omen,
--- ModalDoubleFaced, Transforming, Meld) are not what rule 702.102a's "found on
--- some split cards" reaches.
+-- SPLIT alone: a Room is a split card too (CR 709.5), and no printing gives one
+-- fuse.
 --
 -- Unprinted: fusing a card where either half prints CR 700.2h's per-mode
 -- costs, or a half is modal and the card prints CR 702.42a's entwine.
@@ -1261,9 +1232,10 @@ backFace card =
         --
         -- CR 712.11a's "transformed" rider reads this same answer: a meld card
         -- is not a double-faced card (CR 713.1), so the rule's second sentence
-        -- keeps it in its current zone, and Parun.Engine.Event's `refused` reads
-        -- `isDoubleFaced` beside this Nothing to say so. Parun.MeldSpec's
-        -- Biolume Egg case is the proof.
+        -- keeps it in its current zone, and Parun.Engine.Event's `refused`
+        -- reads `isDoubleFaced` beside this Nothing to say so.
+        -- data/scenarios/meld/cr-712-11a-a-meld-card-returned-transformed-stays-in-the-graveyard.json
+        -- is the proof.
         Layout.Meld {} -> Nothing
 
 -- CR 701.27a: "To transform a permanent, turn it over so that its other face is
@@ -1367,7 +1339,6 @@ nextFace mName card =
 -- outright that a split card and an adventurer card have their combined and
 -- normal characteristics respectively in every zone but the stack. Dropping the
 -- face is what gives them that.
---
 enteringFace :: Card.Card -> Maybe CardName.CardName -> Maybe CardName.CardName
 enteringFace card shown = case Card.layout card of
   Layout.Normal -> Nothing
@@ -1400,12 +1371,13 @@ enteringFace card shown = case Card.layout card of
   -- there is no half for this move to carry.
   Layout.Preparation -> Nothing
   -- CR 712.8 casts one with its front face up, so for an ordinary cast `shown`
-  -- IS the front face and CR 712.6c would resolve Nothing to that same face. The
-  -- two answers part where CR 712.8a's cast does put a back face on the stack.
-  -- Both of that rule's wordings reach it: "transformed", which CR 310.12b's
-  -- defeated Siege reaches (Parun.BattleSpec's "she may then cast it TRANSFORMED
-  -- and FREE" is the proof), and "converted", which CR 702.162a's more than meets
-  -- the eye reaches (data/scenarios/transform/cr-702-162a-712-8a-ratchet-cast-converted-costs-1-w-and-arrives-with-its-back-face-up.json
+  -- IS the front face and CR 712.6c would resolve Nothing to that same face.
+  -- The two answers part where CR 712.8a's cast does put a back face on the
+  -- stack. Both of that rule's wordings reach it: "transformed", which CR
+  -- 310.12b's defeated Siege reaches (data/scenarios/battle's "CR 310.12b /
+  -- 118.9 / 712.8a she may then cast it TRANSFORMED and FREE" is the proof),
+  -- and "converted", which CR 702.162a's more than meets the eye reaches
+  -- (data/scenarios/transform/cr-702-162a-712-8a-ratchet-cast-converted-costs-1-w-and-arrives-with-its-back-face-up.json
   -- is the proof).
   Layout.Transforming -> shown
   -- The arm CR 712.10 is written for in this pool: CR 712.8b let the caster
@@ -1555,46 +1527,29 @@ refusesFaceDown card = case Card.layout card of
   Layout.Meld {} -> True
 
 -- CR 709.5: what a Room permanent's characteristics ARE, given which of its
--- halves are unlocked (CR 709.5c). The shared type line "represents two static
--- abilities that function on the battlefield" -- "As long as this permanent
--- doesn't have the 'left half unlocked' designation, it doesn't have the name,
--- mana cost, or rules text of this object's left half", and its mirror -- so this
--- is CR 709.4's combined view (`combined` above) with every LOCKED half's name,
--- mana cost and rules text taken back out.
+-- halves are unlocked (CR 709.5c): CR 709.4's combined view (`combined` above)
+-- with every LOCKED half's name, mana cost and rules text taken back out.
 --
--- A SUBSTITUTION and not a pair of real static abilities, which is the reading CR
--- 709.5's own last sentence gives: "These abilities, as well as which half of that
--- permanent a characteristic is in, are part of that object's copiable values."
--- Copiable values are what layer 1 leaves (CR 613.2c), so the subtraction has to
--- be done in the seed rather than inside layer 3 or 6 -- and doing it as layers
--- would be wrong twice over. It would let a later timestamp or a dependency
--- reorder it, which copiable values cannot be; and CR 707.2 would then copy a
--- Room's whole text and leave the copy's doors unsubtractable, where the rule
--- says the abilities and the halves are copied. This is exactly the position CR
--- 708.2 puts a face-down permanent's characteristics in, and faceDownFace above
--- is substituted at the same seam (Parun.Engine.Game.faceOf).
+-- A SUBSTITUTION and not a pair of real static abilities: they are part of the
+-- object's copiable values (CR 709.5), which layer 1 leaves (CR 613.2c).
+-- Subtracting in layer 3 or 6 would let a timestamp or a dependency reorder it,
+-- and CR 707.2 would copy a Room's whole text and leave the copy's doors
+-- unsubtractable. faceDownFace above is substituted at the same seam
+-- (Parun.Engine.Game.faceOf).
 --
--- The type line survives a locked half, and that is the rule rather than an
--- omission: CR 709.5 subtracts the name, the mana cost and the rules text, and
--- nothing else. CR 709.5a says why -- "Each half of a split card with a shared
--- type line shares the types and subtypes listed on that card's shared type
--- line" -- so a Room with both doors locked is still an Enchantment Room. The
--- printed P/T boxes and colour indicator stay for the same reason: neither is
--- rules text, and no printing has either.
+-- The type line survives a locked half: CR 709.5 subtracts the name, the mana
+-- cost and the rules text, and nothing else, so a Room with both doors locked
+-- is still an Enchantment Room (CR 709.5a).
 --
 -- parun stores that shared line on every face rather than once, so what holds the
 -- copies to being copies is a corpus lint -- Parun.EffectLintSpec's "CR 709.5a a Room's
 -- faces agree on their shared type line". Without it unionTypeLines above would
 -- merge two disagreeing halves into a line neither prints.
 --
--- The NAME is rebuilt rather than folded, because the rendering joins the
--- names the object HAS (CR 709.4a): a Room with one door open has one name, and
--- joining an emptied one would leave the "Roaring Furnace//" of a half that was
--- subtracted.
--- With no door open it has no name at all, which is the empty CardName
--- faceDownFace uses for CR 708.2a's "no name" -- the same value
--- Parun.Engine.Projection.View.baseCharacteristics gives an object with no card behind
--- it, and one that matches no printing.
+-- The NAME is rebuilt rather than folded, because the rendering joins the names
+-- the object HAS (CR 709.4a): joining an emptied one would leave "Roaring
+-- Furnace//". With no door open it is the empty CardName faceDownFace uses for
+-- CR 708.2a's "no name".
 roomFace :: Set.Set RoomHalf.RoomHalf -> Card.Card -> Face.Face Card.Card
 roomFace unlocked card =
   let folded = foldSplit (fmap (\(open, face) -> if open then face else subtractHalf face) (withOpenness unlocked card))

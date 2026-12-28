@@ -11,9 +11,6 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.ModeSelection as ModeSelection
 
--- | The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema. 'ChooseBetween' already wrote a named object, so giving it a
--- record left every card file alone.
 codec :: Codec.Codec ModeSelection.ModeSelection
 codec =
   Arm.tagged

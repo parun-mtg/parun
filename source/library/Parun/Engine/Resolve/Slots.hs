@@ -3689,11 +3689,12 @@ objectRefObjects legal resolving controller source gs ref = case ref of
   -- CR 701.23f's search triggers have nothing to reach.
   --
   -- effectContext and NOT Filter.contextFor, so the resolution's own slot
-  -- bindings and their CR 201.2a names ride along and a filter reading a slot is
-  -- not vacuously False here. PROVED by Parun.ResolveSpec's Hour of Glory cases:
-  -- its sweep is Filter.Shares Name Bound over the target the FIRST clause exiled,
-  -- so swapping in a bare Filter.contextFor exiles nothing. The sibling sweeps
-  -- are written the same way for the reason spelled out at EachMatching above.
+  -- bindings and their CR 201.2a names ride along and a filter reading a slot
+  -- is not vacuously False here. PROVED by data/scenarios/resolve's Hour of
+  -- Glory scenarios: its sweep is Filter.Shares Name Bound over the target the
+  -- FIRST clause exiled, so swapping in a bare Filter.contextFor exiles
+  -- nothing. The sibling sweeps are written the same way for the reason spelled
+  -- out at EachMatching above.
   ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone hidden scope mFilter) ->
     let context = effectContext gs resolving controller source legal (slotBindings resolving gs)
         inZone = case hidden of
@@ -4569,8 +4570,7 @@ targetSlotsOf obj oid gs face =
       --
       -- A REGRESSION FENCE rather than a proved line: the announcement leaves
       -- the slot unbound, so every reader here already answers the same with the
-      -- printed map -- mutating this arm away leaves Parun.CastSpec's Overload
-      -- group green. stackTargetSlots' copy road (CR 707.10d's retarget) is what
+      -- printed map. stackTargetSlots' copy road (CR 707.10d's retarget) is what
       -- would observe it, and no test copies an overloaded spell.
       Map.empty
     else

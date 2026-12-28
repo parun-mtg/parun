@@ -3,10 +3,9 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Parun.Engine.Trigger over keyword triggers on attacking and on other creatures
--- (CR 702): frenzy, exalted, mentor, training, decayed, provoke, evolve, and
--- the cards between. Split out of Parun.KeywordTriggerSpec, which keeps the
--- machinery.
+-- Parun.Engine.Event.Trigger over keyword triggers on attacking and on other
+-- creatures (CR 702): frenzy, exalted, mentor, training, decayed, provoke,
+-- evolve, and the cards between. The machinery is Parun.KeywordTriggerSpec.
 module Parun.AttackKeywordTriggerSpec where
 
 import qualified Data.Foldable as Foldable
@@ -517,24 +516,6 @@ provokeSpec s _ =
         [TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue), TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)]
       Spec.assertEqWith s "each with rule 702.39a's one slot" (Foldable.concatMap slotsOf abilities) [expectedSlot, expectedSlot]
 
--- CR 702.112a's renown, which rule 702 states as a triggered
--- ability -- and the first minted one carrying an intervening "if" (CR 603.4),
--- which is the whole of why it fires once and not once per connection.
---
--- Rhox Maulers {4}{G} Creature -- Rhino Soldier 4/4 is the card: trample and
--- renown 2. The 2 is what separates "N counters" from "a counter"; the trample is
--- why the blocked case needs a blocker that absorbs all four damage (Apprentice
--- Sharpshooter, 1/4), since a smaller one would let renown's own event through.
---
--- Valeron Wardens {2}{G} Creature -- Human Monk 1/3 is the second card, and a
--- printing that WATCHES the designation (as Relic Seeker does): renown 2 plus
--- "whenever a creature you control becomes renowned, draw a card" (CR
--- 702.112b's marker read by something other than renown itself).
---
--- CR 702.112b's "until it leaves the battlefield" is read on Object.newIncarnation
--- directly, below. Parun.SetupSpec's "no per-incarnation state survives" case does
--- NOT cover it -- that case asks whether the forgetting is idempotent, which is
--- blind to a field it never touches.
 -- CR 702.100d: each instance of evolve triggers separately, asserted of the MINT
 -- since no printing carries evolve twice. The gameplay cases are scenarios under
 -- data/scenarios/attack-keyword-trigger/ (cr-702-100a-*, cr-608-2a-*, cr-608-2h-*).

@@ -3,75 +3,30 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers Parun.Engine.Target: CR 115 target legality, and the rule-702 TARGETING
--- RESTRICTIONS that narrow it. Shroud (CR 702.18) is the pool's first, printed
--- by Blurred Mongoose, and hexproof (CR 702.11) is the second, printed by
--- Slippery Bogle (their card cases are scenarios under data/scenarios/target). Their cases sit together because the pair is only interesting
--- together: the two rules differ in exactly one thing, whether the restriction
--- reads WHO is targeting. One case covers the other side of the
--- restriction/admission split -- Parun.Engine.Sba's CR 303.4c re-check, which
--- asks what an enchant slot ADMITS and must not ask a targeting question --
--- a group of them covers rule 702.11's "hexproof from [quality]" variant (CR
--- 702.11d and 702.11e), the only restriction here that reads what the SOURCE is
--- rather than who controls it, ending on Knight of Grace's printing -- and the
--- rest cover CR 115.2's two escape hatches from "only permanents are legal
--- targets": its clause (b) as Cancel and Stifle, its clause (a) as Raise Dead,
--- Withered Wretch, Riftsweeper and Dwell on the Past (the card cases of the rest
--- are scenarios under data/scenarios/target). (Those letters are prose
--- inside rule 115.2, not subrule numbers; there is no CR 115.2a.)
+-- Covers Parun.Engine.Target: CR 115 target legality, and the rule-702 targeting
+-- restrictions that narrow it -- shroud (CR 702.18), hexproof (CR 702.11) and
+-- "hexproof from [quality]" (CR 702.11d, 702.11e). The other card cases are
+-- scenarios under data/scenarios/target.
 --
--- Raise Dead and Withered Wretch are the two halves of CR 400.1's per-player
--- axis -- "in your graveyard" against "from a graveyard" -- and the case that
--- reads their pools reads BOTH off one board, so neither is left to pass against
--- a pool that had stopped asking whose graveyard it was reading.
+-- Parun.Engine.Sba's CR 303.4c re-check is here too: it asks what an enchant
+-- slot ADMITS and must not ask a targeting question.
 --
--- Riftsweeper is the other side of that same rule: exile is one of the zones CR
--- 400.1 says are "shared by all players", so its pool has no per-player axis at
--- all, and the case that reads it reads Withered Wretch's off the same board so
--- neither off-battlefield pool can swallow the other.
+-- Off the battlefield (CR 115.2), the cases tell apart whose zone a pool reads
+-- (CR 400.1), each against another off the same board: "your graveyard" (Raise
+-- Dead), "a graveyard" (Withered Wretch), the shared exile (Riftsweeper) and
+-- "their graveyard", which is whoever the spell's OTHER slot targets (Dwell on
+-- the Past).
 --
--- Dwell on the Past is the third reading of that axis, and the only one no
--- perspective answers: "their graveyard" is whoever the spell's OTHER slot
--- targets, so its case is about CR 601.2c's one announcement over two slots
--- rather than about the pool alone.
+-- The synthetics carry that dependent slot where no printing does: a fixed
+-- count with no coherent split (Synthetic Exhume the Archive), and CR 700.2d's
+-- repeated mode, on a spell (Synthetic Recurring Reclamation) and on an
+-- activated ability (Synthetic Reclamation Engine), where the scope names its
+-- own occurrence's player slot. Fall of the Hammer and Synthetic Hammer Refrain
+-- are the same for a slot's FILTER ("another"), and Itzquinth, Firstborn of
+-- Gishath for a reflexive ability, judged as CR 603.3d puts it on the stack.
 --
--- Three synthetics sit with it: Synthetic Exhume the Archive fixes its card count
--- at two, so a board splitting two cards between two graveyards has no coherent
--- announcement at all; Synthetic Recurring Reclamation puts the mode in CR
--- 700.2d's repeat, where the scope has to name its own occurrence's player slot
--- rather than the first occurrence's; and Synthetic Reclamation Engine is that
--- same repeat one object type over, on an ACTIVATED ability, which re-checks CR
--- 608.2b down a path of its own.
---
--- Fall of the Hammer is beside it because it is the other way one slot can
--- depend on another: not the POOL a slot draws from but the FILTER it is
--- narrowed by, which is a printed "another" between two slots of one
--- announcement. Its case reads the same union-offer plus joint-check pair
--- Dwell's does, and turns on an announcement the joint check has to reject.
--- Synthetic Hammer Refrain is that card under CR 700.2d's repeat, where the
--- filter's slot name has to follow the occurrence the way the pool's does, and
--- Itzquinth, Firstborn of Gishath is the same pair on the road no spell takes:
--- a CR 603.12 reflexive ability, whose announcement is judged as CR 603.3d puts
--- it on the stack rather than as CR 601.2c casts it.
---
--- Cancel and Stifle's case has a third beside it, on the same pool one rule
--- over: CR 115.5's self-exclusion for an ABILITY, which Adric, Mathematical
--- Genius is the first card in the pool to make reachable. It is a fence rather
--- than a proof -- Parun.Engine.Target.legalRecipients' own note says why.
---
--- The last case is hexproof's other axis: not who is targeting but WHETHER THE
--- KEYWORD IS THERE AT ALL. Dawnglade Regent grants it through a CR 604.2 "as
--- long as you're the monarch" clause, so the same Doom Blade answers both ways
--- across CR 726.5's no-monarch window.
---
--- The last group is the other side of the split again, and the only one about a
--- slot's own FILTER rather than about a restriction or a pool: Razorfin
--- Abolisher's "target creature with a counter on it" is CR 122.1 asked
--- kind-agnostically, and it is here because what it narrows is admission.
---
--- Gameplay-level: every target slot under test is read out of a committed card rather
--- than hand-built, and the cases that turn on an effect cast and resolve through
--- the stack.
+-- CR 115.5's self-exclusion for an ability is a fence rather than a proof:
+-- Parun.Engine.Target.legalRecipients' own note says why.
 module Parun.TargetSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
@@ -885,14 +840,10 @@ stirTheGraveSpec s registry =
 -- data/cards/synthetic-borrowed-exhumation.json): "Return target creature card
 -- with mana value X or less from target player's graveyard to the battlefield."
 --
--- SYNTHETIC, and the search that settled it: Scryfall, 2026-08-31, with a
--- User-Agent -- o:"mana value X or less" (95 printings), o:"power X or less"
--- (8), and o:/X or less/ minus those two (7), every one read. Every X-bounded
--- target slot Magic has printed draws from a pool no other slot names and
--- carries a filter naming none either, so no printing pairs the two halves. Stir
--- the Grave above is the bound alone; Dwell on the Past is the sibling-slot pool
--- alone. Nothing in CR 202.3 or 601.2c forbids one card printing both, which is
--- what makes the synthetic legitimate rather than a shape the rules exclude.
+-- SYNTHETIC: Scryfall, 2026-08-31, o:"mana value X or less" (95 printings),
+-- o:"power X or less" (8) and o:/X or less/ minus those two (7), every one
+-- read, find no X-bounded target slot whose pool another slot names. Stir the
+-- Grave is the bound alone, Dwell on the Past the sibling-slot pool alone.
 --
 -- Those two halves on ONE slot are the whole point: the card slot is jointly
 -- judged (Target.jointlyJudged, because its pool is CR 400.1's graveyard scoped

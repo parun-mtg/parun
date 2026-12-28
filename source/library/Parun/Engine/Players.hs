@@ -310,12 +310,12 @@ namedUncut given gs ref =
         -- names, or of its host (CR 303.4b), as the position sees it -- layer 2
         -- decides who controls a permanent, and the clause naming the player
         -- generally moved it first, so a departed object's host is the one it
-        -- had. Parun.ResolveSpec's "bob, who controlled the bounced creature,
-        -- went 20 -> 19" (Vapor Snag) proves the resolution's last-known road,
-        -- Flunk's "that creature's controller's hand" (Parun.CountSpec) a
-        -- count's, and The Deck of Many Things' 20 band (Parun.DiceSpec) the
-        -- owner, which reanimating an opponent's creature parts from the
-        -- controller.
+        -- had. data/scenarios/resolve's "CR 608.2h Vapor Snag at an opponent's
+        -- creature: that opponent loses the life" proves the resolution's
+        -- last-known road, Flunk's "that creature's controller's hand"
+        -- (Parun.CountSpec) a count's, and The Deck of Many Things' 20 band
+        -- (Parun.DiceSpec) the owner, which reanimating an opponent's creature
+        -- parts from the controller.
         PlayerRef.HolderOfBound holder hop slot -> fmap pure (slotObject given slot >>= hopped hop >>= holderOf holder)
         -- The arm above over every object the slots name, each read the same
         -- way and the seats deduplicated, so a player holding objects in two
@@ -378,9 +378,9 @@ namedUncut given gs ref =
         -- CR 614.1c / CR 702.174b: the player the object a slot names chose,
         -- read off ObjectChoices.players rather than any view -- a choice is a
         -- record, not a characteristic (CR 707.2) -- through CR 608.2h's
-        -- look-back. Parun.CastSpec's Scrapshooter killed in response still has
-        -- the promised opponent draw.
-        -- CR 607.1: Targeted is read off the stack, not the record.
+        -- look-back.
+        -- data/scenarios/cast/cr-608-2h-a-scrapshooter-killed-in-response-still-has-the-promised-opponent-draw.json
+        -- proves it. CR 607.1: Targeted is read off the stack, not the record.
         PlayerRef.ChosenPlayerOfBound slot (PlayerChoice.Targeted ability target) -> do
           oid <- slotObject given slot
           Monad.mfilter (not . Foldable.null) (Just (Game.targetedBy ability target (acquisitionOf given oid) oid gs))

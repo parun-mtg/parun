@@ -15,8 +15,6 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.EntryExtent as EntryExtentType
 
--- | A bare object keyed by the record's field names, replacing the two-element
--- array this payload used to be (#1464).
 codec :: Codec.Codec ActOnPermanents.ActOnPermanents
 codec =
   Fields.object $

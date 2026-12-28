@@ -3,48 +3,25 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 101.2's COUNTER PROHIBITION on both axes -- the object axis
--- (Parun.Types.CounterRestriction, the Bool Parun.Engine.CounterRestriction
--- answers, and the two places it is asked: Parun.Engine.Event.Counters.settleCounters, the
--- door both of CR 122.6's roads share, and Parun.Engine.Resolve's
--- Effect.MoveCounters arm for rule 122.5's third impossibility) and the player
--- axis (Parun.Types.PlayerEffect's CantGetCounters, the Bool
--- Parun.Engine.PlayerEffect.prohibitsCounters answers, asked at
--- Parun.Engine.Event.Propose.putPlayerCounters).
+-- (Parun.Types.CounterRestriction, asked at
+-- Parun.Engine.Event.Counters.settleCounters, the door both of CR 122.6's roads
+-- share, and at Parun.Engine.Resolve's Effect.MoveCounters arm for rule 122.5's
+-- third impossibility) and the player axis (Parun.Types.PlayerEffect's
+-- CantGetCounters, asked at Parun.Engine.Event.Propose.putPlayerCounters).
 --
--- Two fixtures, chosen for the two ends of the scoping axis:
+-- Solemnity is the BROAD shape: every player, every kind, every permanent type
+-- a card can be. Melira, Sylvok Outcast is the NARROW one: one player, one kind
+-- on each axis and one controller, which proves the kind field and the affected
+-- filter are read at all.
 --
---   * Solemnity {2}{W} Enchantment (Hour of Devastation; name, cost, type line
---     and oracle text checked against Scryfall 2026-08-25):
+-- What makes the cases discriminating:
 --
---       Players can't get counters.
---       Counters can't be put on artifacts, creatures, enchantments, or lands.
---
---     The BROAD shape -- every player, every kind, every permanent type a card
---     can be.
---
---   * Melira, Sylvok Outcast {1}{G} Legendary Creature - Human Scout, 2/2 (New
---     Phyrexia; same check, same date):
---
---       You can't get poison counters.
---       Creatures you control can't have -1/-1 counters put on them.
---       Creatures your opponents control lose infect.
---
---     The NARROW shape -- one player, one player-counter kind, one object
---     counter kind, and one controller. It is what proves the kind field and the
---     affected filter are read at all: Solemnity alone leaves both at the value
---     an implementation ignoring them would produce.
---
--- THE BOARD SHAPE that makes these cases discriminating:
---
---   * A PAIRED BOARD for every refusal, differing in exactly that one permanent.
---     An absence passes for free on a board where the placement never happened.
---   * Melira's cases put the SAME spell on a creature alice controls and on one
---     bob controls, so "creatures you control" is read rather than assumed.
---   * Melira's -1/-1 case is paired with a +1/+1 case on THE SAME creature, so
---     the kind field is read rather than assumed.
---   * POWER AND TOUGHNESS are asserted beside the counter tally, since CR 613.4c
---     is what a player would actually see: a counter written and then ignored
---     would still move a 2/1 to 3/2.
+-- \* A PAIRED BOARD for every refusal, differing in that one permanent. An
+--   absence passes for free on a board where the placement never happened.
+-- \* Melira's spell is aimed at a creature of alice's and at one of bob's, and
+--   her -1/-1 case is paired with a +1/+1 case on THE SAME creature.
+-- \* POWER AND TOUGHNESS are asserted beside the tally (CR 613.4c): a counter
+--   written and then ignored would still move a 2/1 to 3/2.
 module Parun.CounterRestrictionSpec where
 
 import qualified Data.List as List

@@ -537,8 +537,8 @@ resolveCardBacked runSubgame oid rest printingId = do
           -- effect CarryOver.Carried re-keys onto it (below), not through
           -- this field; data/scenarios/special-action/cr-702-62a-the-baloth-*.json observe it.
           --
-          -- PROVED by Parun.CastRestrictionSpec's HostageTaker group: alice casts
-          -- bob's Goblin Piker out of the Taker's exile and the permanent
+          -- PROVED by data/scenarios/cast-restriction's Hostage Taker: alice
+          -- casts bob's Goblin Piker out of the Taker's exile and the permanent
           -- answers to alice, so Object.owner here goes red.
           controller = Projection.defaultControllerOf obj
           -- CR 702.140c: is this still a mutating creature spell with a legal

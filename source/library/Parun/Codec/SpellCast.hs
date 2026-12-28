@@ -18,13 +18,9 @@ import qualified Parun.Types.Comparison as Comparison.Type
 import qualified Parun.Types.Copies as Copies
 import qualified Parun.Types.SpellCast as SpellCast
 
--- | A bare object keyed by the record's field names, replacing the two-element
--- array this payload used to be. The first two keys are required: a cast of
--- this spell and a cast of a matching one are different cards, and so are an
--- unscoped trigger and a scoped one, not defaulted ones. The zone and the ordinal are
--- elided instead, because a trigger that names neither is what almost every
--- printing writes, and the phase, the copy choice and the while for the same
--- reason, and the comparison, which reads nothing without an ordinal.
+-- | The first two keys are required: a cast of this spell and a cast of a
+-- matching one are different cards, and so are an unscoped trigger and a scoped
+-- one. The rest are elided at the default most printings write.
 codec :: Codec.Codec SpellCast.SpellCast
 codec =
   Fields.objectWith comparesAnOrdinal $

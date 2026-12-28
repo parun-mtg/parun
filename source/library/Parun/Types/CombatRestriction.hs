@@ -11,48 +11,40 @@ import qualified Parun.Types.CantBlockCreatures as CantBlockCreatures
 import qualified Parun.Types.LimitUnless as LimitUnless
 
 -- | CR 508.1c / CR 509.1b: one printed COMBAT RESTRICTION -- an effect saying a
--- creature can't attack, can't attack alone, or can't attack unless some
--- condition is met, and the sentence CR 509.1b writes with "block" in place of
--- "attack". Pacifism states two of those in one line, and prints one of each of
--- the first two arms below.
+-- creature can't attack or block, alone or at all, or unless some condition is
+-- met.
 --
 -- One type where the requirements are two (Parun.Types.BlockRequirement,
--- Parun.Types.AttackRequirement), since every arm names its subject. Not a
--- Modification: "can't attack" is no characteristic (CR 613.11).
+-- Parun.Types.AttackRequirement), since every arm that names a creature names
+-- its subject. Not a Modification: "can't attack" is no characteristic (CR
+-- 613.11).
 --
--- Four shapes. CantAttack, CantBlock and CantBeAttacked are answered about one
--- creature, off CR 508.1a's and CR 509.1a's candidate lists. The two "alone" arms
--- (CR 506.5) and the two size bounds are facts about the finished DECLARATION, so
--- they subtract no candidate. CantBeBlockedBy, CantBlockCreatures and
--- CantAttackPlayer are about a PAIR.
+-- The shapes differ in what they are answered about. CantAttack and CantBlock
+-- take one creature off CR 508.1a's and CR 509.1a's candidate lists. The two
+-- "alone" arms (CR 506.5) and the two size bounds are facts about the finished
+-- DECLARATION, so they subtract no candidate. CantBeBlockedBy,
+-- CantBlockCreatures and CantAttackPlayer are about a PAIR.
 --
 -- A restriction a player may pay through (Ghostly Prison) is
 -- Parun.Types.AttackCost instead: the taxed creature stays a legal candidate.
 --
--- A restriction whose CONDITION is about the DEFENDING PLAYER (Armored Galleon,
--- Crown-Hunter Hireling) needs no arm of its own: the condition below says it,
--- through Parun.Types.Filter.ControlledByRole Defending, and
--- Parun.Engine.CombatRestriction.inForce is what supplies CR 508.5's answer.
+-- A CONDITION about the DEFENDING PLAYER (Armored Galleon) needs no arm of its
+-- own: Parun.Types.Filter.ControlledByRole Defending says it,
+-- Parun.Engine.CombatRestriction.inForce supplying CR 508.5's answer.
 --
 -- Open-half card data, classified rather than identified:
--- Parun.Engine.CombatRestriction is the only module that may case on it. Casing
--- here is casing on which rulebook declaration a restriction forbids and in what
--- shape, not on an effect's identity.
---
--- Rule 702 mints some of these from keywords
+-- Parun.Engine.CombatRestriction is the only module that may case on it. Rule
+-- 702 mints some of these from keywords
 -- (Parun.Engine.Keyword.mintedCombatRestrictionsFor).
 --
 -- Gathered LIVE on every read, from the battlefield and the command zone (CR
 -- 114.4), and never captured, so nothing is unwound when the source leaves.
 --
--- The LAST field of each arm is the gate, the condition the creature can't attack
--- (or block) UNLESS; Nothing is unconditional. On CantBeBlockedBy,
--- CantAttackPlayer and CantAttackMoreThan it gates the whole sentence.
---
--- The "you" inside the condition is CR 109.5's: the controller of the permanent
--- the restriction is printed on, which is not necessarily the controller of the
--- creature it restricts. Blind-Spot Giant is its own source and cannot tell them
--- apart; a conditional Aura would.
+-- The LAST field of each arm is the gate, the condition the creature can't
+-- attack (or block) UNLESS; Nothing is unconditional. On CantBeBlockedBy,
+-- CantAttackPlayer and CantAttackMoreThan it gates the whole sentence. The
+-- "you" inside it is CR 109.5's: the controller of the permanent the
+-- restriction is printed on, not of the creature it restricts.
 data CombatRestriction
   = -- | CR 508.1c: these creatures can't attack, unless the gate holds.
     CantAttack AffectedUnless.AffectedUnless

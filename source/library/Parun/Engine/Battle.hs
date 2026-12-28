@@ -10,20 +10,12 @@
 -- that module gives: Sba owns WHEN a state-based action is checked, not what any
 -- one of them means.
 --
--- Casing on Subtype.Siege here is casing on the RULEBOOK, exactly as
--- Parun.Engine.Saga cases on Subtype.Saga: rule 310.12 is as much a part of the
--- comprehensive rules as rule 704. Nothing here asks which EFFECT a battle's text
--- carries -- only which battle type its type line prints.
+-- Casing on Subtype.Siege here is casing on the RULEBOOK (CR 310.12), exactly
+-- as Parun.Engine.Saga cases on Subtype.Saga, and never on an EFFECT.
 --
--- Imports no Parun.Engine.Projection: every function here takes the projection it
--- needs as an argument, so a caller that has already projected does not pay for a
--- second one. NOT Saga's reason -- rule 715's module is imported BY Projection,
--- which calls Saga.entryReplacementsOf, so a dependency the other way really would
--- be a cycle there. Projection imports THIS module, for `protectorOf` alone:
--- the designation (CR 310.9) its attacked-permanent fields compare (CR 506.4e).
--- CR 310.4b's clause in intrinsicReplacementsOf still tests
--- `Set.member CardType.Battle` inline, exactly as CR 306.5b's planeswalker clause
--- beside it tests its own card type.
+-- Imports no Parun.Engine.Projection: Projection imports THIS module, for
+-- `protectorOf` (CR 310.9, CR 506.4e), so every function here takes the
+-- projection it needs as an argument.
 --
 -- What a protector is FOR lives in Parun.Engine.Combat, not here: CR 310.5's
 -- attackable battle (Combat.attackableBattles), CR 310.9b's "any attacking player
@@ -31,15 +23,12 @@
 -- (Defender.playerOf). This module owns the designation; that one owns what
 -- reads it.
 --
--- CR 310.6's damage removing defense counters is NOT here: rule 120.3h is one arm
--- of CR 120.3 among several, and it lives beside the others in Parun.Engine.Damage.
--- What this module owns is what the rest of rule 310 makes of the result.
+-- CR 310.6's damage removing defense counters is NOT here: it is rule 120.3h,
+-- beside CR 120.3's other arms in Parun.Engine.Damage.
 --
--- CR 310.12b's sentence is whole here, but only its first half is rule 310: the
--- second half is three rules this module names and does not own -- CR 608.2g's
--- cast during a resolution, CR 712.8a's transformed face and CR 118.9's
--- alternative cost -- carried as an Effect.OfferCast the DSL states and
--- Parun.Engine.Resolve performs.
+-- CR 310.12b's second half -- CR 608.2g's cast during a resolution, CR 712.8a's
+-- transformed face and CR 118.9's alternative cost -- is carried as an
+-- Effect.OfferCast, which Parun.Engine.Resolve performs.
 module Parun.Engine.Battle where
 
 import qualified Control.Monad.Trans.State.Strict as State

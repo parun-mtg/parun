@@ -3,38 +3,21 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 102.3's teammates, CR 804's deploy creatures option
--- (Parun.Engine.Deploy) and CR 808's Team vs. Team variant --
--- Parun.Types.Teams, the Parun.Types.GameSettings field that carries them, and the
--- readers that answer "who are my opponents", one case each: Parun.Engine.Combat's
--- attackableOpponents (CR 506.2a), Parun.Engine.Resolve's playerRefPlayers
--- (PlayerRef.Relative Opponent), Parun.Engine.Target's slot filter (the
--- Filter.IsPlayer atom, which reads Parun.Engine.Filter's Context), Parun.Engine's
--- PlayerEffect.inScope (PlayerScope.Related Opponent), Parun.Engine.Replacement's
--- matchesZoneOwner (CR 400.3's owner, for a zone-change redirect) and
--- matchesController (CR 102.4's "your team", for a counter replacement), and
--- Parun.Engine.Count's playersFor (the same PlayerRef under a Count).
--- The card cases (Leyline of Sanctity, Leyline of the Void, Pir, Khabál Ghoul,
--- Norn's Decree, Curse of Vitality, Undercity) are scenarios in data/scenarios/team/.
--- Parun.BattleSpec holds the seventh, CR 310.12a's protector candidates, beside
--- its siblings.
+-- (Parun.Engine.Deploy) and CR 808's Team vs. Team variant -- Parun.Types.Teams
+-- and the readers that answer "who are my opponents", one case each. The card
+-- cases are scenarios in data/scenarios/team; CR 310.12a's protector candidates
+-- are Parun.BattleSpec's.
 --
--- FOUR SEATS IN TWO TEAMS throughout, which is the smallest board on which CR
--- 102.3 and CR 806.1 disagree: at three seats in two teams a player has one
--- teammate and one opponent, so "every other player" and "every player not on my
--- team" differ by one seat and a reading that answered the WRONG one seat looks
--- like a reading that answered none. Four seats leave alice two opponents and one
--- teammate, so the count, the poison counters and the attack all separate three
--- readings: CR 102.3's, CR 806.1's free-for-all, and one that names nobody.
--- CR 808.4's odd case is the exception, needing three seats a team.
+-- FOUR SEATS IN TWO TEAMS, the smallest board that separates CR 102.3's reading
+-- from CR 806.1's free-for-all and from one that names nobody. CR 808.4's odd
+-- case is the exception, needing three seats a team.
 --
--- The teams are CR 808.2's -- each team sits together, so turn order
--- [alice, bob, carol, dave] puts alice's teammate bob in the seat a free-for-all
--- reading reaches FIRST. That is deliberate: a defective reading takes bob before
--- it takes anybody else, so no case here can pass by stopping early.
+-- Each team sits together (CR 808.2), so turn order [alice, bob, carol, dave]
+-- puts alice's teammate bob in the seat a free-for-all reading reaches FIRST,
+-- and no case can pass by stopping early.
 --
 -- CR 808.3a needs nothing from these boards: the attack multiple players option
--- is already the one in use by default (Parun.Types.GameSettings.attackOption),
--- which is why the combat case can read the whole defending group.
+-- is the default (Parun.Types.GameSettings.attackOption).
 module Parun.TeamSpec where
 
 import qualified Control.Monad as Monad

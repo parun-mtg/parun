@@ -265,29 +265,25 @@ data Filter keyword
     -- candidate as its every target (Beamsplitter Mage's "other creatures that
     -- spell could target").
     CouldBeTargetedBy SlotName.SlotName
-  | -- | CR 110.2 asked of TWO objects: the candidate's controller stands in this
-    -- relation (CR 102.2 / 102.3) to the controller of the object this slot
-    -- holds, to the player it holds (Portal Manipulator's "their opponents
-    -- control"), or under Hop.Host of the permanent that object is attached to (CR
-    -- 303.4b), that controller taking the relation's "you" -- Bioshift's "another
-    -- target creature with the same controller" is You Itself, Necrotic Plague's
-    -- "target creature one of their opponents controls" Opponent Itself, and
-    -- Simic Guildmage's "another permanent with the same controller" You Host,
-    -- whose 2006-05-01 ruling settles the antecedent as the host.
+  | -- | CR 110.2 asked of TWO objects: the candidate's controller stands in
+    -- this relation (CR 102.2 / 102.3) to the controller of the object this
+    -- slot holds, to the player it holds, or under Hop.Host to that of the
+    -- permanent the object is attached to (CR 303.4b) -- Bioshift's "another
+    -- target creature with the same controller" is You Itself, Simic
+    -- Guildmage's "another permanent with the same controller" You Host.
     --
-    -- The vacuous direction where the slot names no object is the HOP's. Itself
-    -- is VACUOUSLY TRUE, alone among these atoms: CR 601.2c's offer is made
-    -- before either target is chosen, so Parun.Engine.Target.legalSetsGiven
-    -- widens and selectionLegal's joint check narrows, exactly as CR 608.2b will
-    -- at resolution. Host is VACUOUSLY FALSE, as it is for an object attached to
-    -- nothing, to a player or to a host no longer on the battlefield: the host is
-    -- read as the ability resolves, and no joint check stands behind an attach
-    -- destination to narrow a widened offer. Parun.FilterPositionLintSpec's "CR
-    -- 110.2 no card asks ControllerRelatesToBound outside a mode's target slot,
-    -- an attach destination, a stored class, an effect's object, a clause's if
-    -- or a resolution's amount" and "CR 110.2
-    -- no card asks a hopped ControllerRelatesToBound outside a resolution's own
-    -- positions" keep each to the positions that fill it.
+    -- Where the slot names no object, Itself is VACUOUSLY TRUE, alone among
+    -- these atoms: CR 601.2c's offer is made before either target is chosen, so
+    -- Parun.Engine.Target.legalSetsGiven widens and selectionLegal's joint
+    -- check narrows. Host is VACUOUSLY FALSE, no joint check standing behind an
+    -- attach destination.
+    --
+    -- Parun.FilterPositionLintSpec's "CR 110.2 no card asks
+    -- ControllerRelatesToBound outside a mode's target slot, an attach
+    -- destination, a stored class, an effect's object, a clause's if or a
+    -- resolution's amount" and "CR 110.2 no card asks a hopped
+    -- ControllerRelatesToBound outside a resolution's own positions" keep each
+    -- to the positions that fill it.
     ControllerRelatesToBound PlayerRelation.PlayerRelation Hop.Hop SlotName.SlotName
   | -- | CR 201.4: the candidate has a name the SOURCE has chosen earlier in the
     -- same resolution (CR 608.2c) -- Ancient Vendetta's "cards with that name" --
@@ -634,11 +630,11 @@ data Filter keyword
     AttachedNoLaterThanSource
   | -- | CR 701.3a's last sentence: the candidate is one the SUBJECT of the
     -- surrounding attach could legally be attached to -- Aura Graft's "another
-    -- permanent IT CAN ENCHANT". Answered by Parun.Engine.Attach.attachmentFor, so
-    -- CR 303.4's other limits arrive with the subject's own enchant ability --
-    -- Parun.AuraSpec's "Aura Graft will not move an Aura onto a land Consecrate
-    -- Land protects" is what proves the two arrive together. Parun.CardSpec
-    -- rejects the atom outside an attach's destination.
+    -- permanent IT CAN ENCHANT". Answered by Parun.Engine.Attach.attachmentFor,
+    -- so CR 303.4's other limits arrive with the subject's own enchant ability
+    -- -- proved by data/scenarios/aura's "CR 303.4/701.3a whole cards: Aura
+    -- Graft will not move an Aura onto a land Consecrate Land protects".
+    -- Parun.CardSpec rejects the atom outside an attach's destination.
     CanHostSubject
   | -- | CR 701.3a from the other side: could THIS CANDIDATE legally be attached
     -- to the object the surrounding instruction fixes? Auratouched Mage's "an
@@ -731,18 +727,14 @@ data Filter keyword
   | -- | CR 702.185b / 702.143c: the candidate carries this exile mark (a warped
     -- card, a foretold card or spell).
     HasExileMark ExileMark.ExileMark
-  | -- | CR 701.27h: the candidate is a "transformed permanent" -- a double-faced
-    -- permanent on the battlefield with its back face up. Both of the rule's
-    -- exclusions are in the answer: a permanent showing its front face is never
-    -- transformed however it turned before, and neither is one represented by
-    -- more than one card.
+  | -- | CR 701.27h: the candidate is a "transformed permanent" -- a
+    -- double-faced permanent on the battlefield with its back face up, and
+    -- represented by one card (Parun.Engine.Game.componentsOf).
     --
-    -- The second exclusion's other half, CR 731.2's merged permanent, is the
-    -- same read: Parun.Engine.Game.componentsOf answers for both. Parun.MeldSpec's
-    -- "CR 701.27h a melded permanent is not a transformed permanent" is what
-    -- proves the melded half; no board in the suite puts a double-faced
-    -- component under a merged permanent, so the merged half is a regression
-    -- fence rather than a proof.
+    -- data/scenarios/meld's "CR 701.27h a melded permanent is not a transformed
+    -- permanent" case proves the melded half; no board in the suite puts a
+    -- double-faced component under a merged permanent (CR 731.2), so that half
+    -- is a regression fence rather than a proof.
     Transformed
   | -- | CR 712.1: the candidate is represented by a double-faced card or token
     -- (Overgrown Pest's "a land or double-faced card").

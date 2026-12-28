@@ -3,49 +3,26 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers CR 702.140's mutate and CR 731's merged permanents: Parun.Types.Keyword's
--- Mutate arm, the target slot and cost Parun.Engine.Keyword mints from it,
--- Parun.Engine.Cast's CR 601.2b stamp and CR 601.2c target, Parun.Engine.Stack's
--- CR 702.140b/702.140c fork, Parun.Engine.Event.Merge.merge, Parun.Types.Source's
--- OfMerge arm and the projection read Parun.Engine.Projection.View's
--- withMergedAbilities adds for CR 702.140e. CR 731.2d's token components come
--- through Parun.Types.MergeComponent, whose arms are what a merged permanent's
--- token-ness and CR 731.3's departure each read -- and whose melded arm is what
--- lets a melded permanent be mutated onto at all.
+-- Covers CR 702.140's mutate and CR 731's merged permanents: the target slot
+-- and cost Parun.Engine.Keyword mints, Parun.Engine.Cast's CR 601.2b stamp,
+-- Parun.Engine.Stack's CR 702.140b/702.140c fork,
+-- Parun.Engine.Event.Merge.merge, Parun.Types.Source's OfMerge arm,
+-- Parun.Engine.Projection.View's withMergedAbilities (CR 702.140e), and
+-- Parun.Types.MergeComponent, which a merged permanent's token-ness (CR 731.2d)
+-- and its departure (CR 731.3) read.
 --
--- Cubwarden is the producer: {3}{W} 3\/5 Creature -- Cat, "Mutate {2}{W}{W}",
--- lifelink, "Whenever this creature mutates, create two 1\/1 white Cat creature
--- tokens with lifelink". One existing keyword makes the topmost component's
--- ability observable, and the trigger makes rule 702.140d's own event
--- observable.
+-- Cubwarden is the producer: its lifelink makes the topmost component's ability
+-- observable, and its trigger CR 702.140d's own event. Falcon Abomination is
+-- the usual host: non-Human (CR 702.140a), differing in every characteristic
+-- (CR 731.2a), with a keyword of its own (CR 702.140e) and an enters trigger
+-- that must not fire (CR 731.2b). The two make distinct token kinds, so one
+-- count can never stand in for the other.
 --
--- Misthoof Kirin is the FACE-DOWN host CR 731.2e's cases merge with: {2}{W} 2/1
--- Creature -- Kirin, flying, vigilance, "Megamorph {1}{W}". Cast face down for
--- CR 702.37a's {3} it is a nameless 2/2 with no abilities, so every reading of a
--- face-down component differs on it, and CR 702.37e's special action is what
--- turns the merged permanent back over.
---
--- Akki Lavarunner // Tok-Tok, Volcano Born is the FLIP host CR 731.2h needs, and
--- data/cards/'s only Flip printing: a {3}{R} 1/1 Goblin Warrior with haste whose
--- combat damage to an opponent flips it into the legendary 2/2 Goblin Shaman
--- Tok-Tok, Volcano Born. CR 710's own coverage of it is Parun.FlipSpec's.
---
--- Blightreaper Thallid // Blightsower Thallid is the DOUBLE-FACED host CR
--- 731.2i needs, turned over by its own activated ability.
---
--- Synthetic Graftling // Synthetic Graftbeast is the double-faced MUTATE card
--- CR 731.2i's two-component cases need (Scryfall `keyword:mutate is:dfc
--- include:extras`, 2026-10-12, no hit): a {1}{G} 2/2 Beast with "Mutate {G}" and "{2}{G}: Transform this
--- permanent. Activate only as a sorcery.", whose back face is a 4/4 Beast with
--- trample.
---
--- Falcon Abomination is the creature it merges with: {2}{U} 2\/2 Creature --
--- Bird Zombie, flying, "When this creature enters, create a 2\/2 black Zombie
--- creature token with decayed". Non-Human (CR 702.140a), a DIFFERENT name, box
--- and subtypes from Cubwarden (CR 731.2a), one keyword of its own (CR 702.140e)
--- and an enters-the-battlefield trigger whose token is what CR 731.2b's "isn't
--- considered to have just entered the battlefield" is read off. The two token
--- kinds are distinct, so one count can never stand in for the other.
+-- The other hosts: Misthoof Kirin face down (CR 731.2e), Akki Lavarunner
+-- flipped (CR 731.2h) and Blightreaper Thallid double-faced (CR 731.2i).
+-- Synthetic Graftling is the double-faced MUTATE card CR 731.2i's two-component
+-- cases need (Scryfall `keyword:mutate is:dfc include:extras`, 2026-10-12, no
+-- hit).
 module Parun.MutateSpec where
 
 import qualified Control.Monad as Monad

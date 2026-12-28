@@ -14,36 +14,13 @@
 -- what stays here is what a scenario cannot express (a unit call on a type, or
 -- a state no card reaches).
 --
--- Ainok Tracker is the SUBSTITUTION's card. {5}{R} Creature -- Dog Scout 3/3,
--- "First strike / Morph {4}{R}". Every axis CR 708.2a substitutes is observable
--- on it and none of them coincides with the face-down value: 3/3 against the
--- rule's 2/2, two subtypes against none, a keyword against none, a name against
--- none, and a mana value of 6 against CR 202.3a's 0. A 2/2 morph creature would
--- leave the headline assertion passing whether the substitution happened or not.
---
--- Break Open asks CR 110.5's face-down status of one candidate at a time
--- (Filter.IsFaceDown, data/scenarios/face-down); Primal Whisperer counts it over
--- the battlefield.
---
--- Defenestrated Phantom is DISGUISE's card, and the reason the disguise group
--- below says the rest: {4}{W}{W} Creature -- Spirit 4/3, "Flying / Disguise
--- {4}{W}", the pool's plainest disguise creature. It is the only card here whose
--- face-down listing is not CR 708.2a's default, the ward {2} CR 702.168b names.
---
--- Soul Summons is MANIFEST's card, one of the two whose permanent never passes
--- through the stack (Manifest Dread, in data/scenarios/face-down, is the
--- other). {1}{W} Sorcery, "Manifest the top card of your library" (CR
--- 701.40a) -- one clause,
--- transcribed whole, and preferred over Write into Being, whose
--- look-at-two-and-choose prompt is beside CR 708.3.
--- Thragtusk is the card underneath it; summonsBoard says why that one, and
--- Ainok Tracker is the card underneath it again for CR 701.40c, where the
--- Tracker's {5}{R} against its morph {4}{R} is the only thing that tells the
--- rule's two turn-face-up procedures apart.
---
--- Ethereal Ambush is CR 701.40e's card, the one manifest here that moves more
--- than one card, and Synthetic Encircling Net is what makes "one at a time"
--- readable off a board; data/scenarios/face-down holds both.
+-- Ainok Tracker is the SUBSTITUTION's card: every axis CR 708.2a substitutes is
+-- observable on it and none coincides with the face-down value. A 2/2 morph
+-- creature would leave the headline assertion passing either way. Under Soul
+-- Summons its {5}{R} against its morph {4}{R} is what tells CR 701.40c's two
+-- turn-face-up procedures apart. Defenestrated Phantom is the only card here
+-- whose face-down listing is not CR 708.2a's default (the ward {2} CR 702.168b
+-- names).
 --
 -- Synthetic Veiled Witness is the watcher of CR 701.27b's turned-face-down
 -- event: Scryfall `o:"turned face down" include:extras`, 2026-09-10, answers
@@ -650,8 +627,8 @@ manifestSpec s registry = Spec.describe s "Manifest" $ do
 -- loop, which is the narrowest path that reaches CR 701.40a and leaves the tapped
 -- count answering for the sorcery alone.
 --
--- The Piker under `top` keeps CR 104.3c off the board and leaves the library
--- non-empty, summonsBoard's reason.
+-- The Piker under `top` leaves the library non-empty, which keeps CR 104.3c off
+-- the board.
 --
 -- The two Plains are the sorcery's own {1}{W} and are counted against it: the
 -- board has `extra` + 2 lands and the cast takes two, so what is left for a
@@ -1098,7 +1075,7 @@ wardedBoard s registry name facing = do
 
 -- CR 708.9: Synthetic Unmasking Witness, "Whenever a face-down permanent is
 -- revealed as it leaves the battlefield, draw a card". alice's library count is
--- the observable: nothing else on unmaskBoard draws.
+-- the observable: nothing else on these boards draws.
 unmaskingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 unmaskingSpec s registry = Spec.describe s "Revealed as it leaves (CR 708.9)" $ do
   -- CR 708.9's third sentence and CR 800.4a: bob concedes a three-player game,

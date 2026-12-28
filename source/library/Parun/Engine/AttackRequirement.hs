@@ -82,12 +82,12 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 -- so attacking anything attains that requirement's maximum.
 --
 -- What the instance multiset is NOT is CR 508.1d's maximum. Its total is an
--- upper bound on it, and Combat.attackCeilingGiven is what turns the bound into the
--- number: a creature restricted by its declaration's SIZE (Bonded Construct) is
--- a candidate and mints an instance, yet the declaration obeying every instance
--- at once can be one no player may make. The bound and the maximum coincide on a
--- board with no such card, which is the case attackCeiling's search reduces to
--- when no restriction binds.
+-- upper bound on it, and Combat.attackCeilingGiven is what turns the bound into
+-- the number: a creature restricted by its declaration's SIZE (Bonded
+-- Construct) is a candidate and mints an instance, yet the declaration obeying
+-- every instance at once can be one no player may make. The bound and the
+-- maximum coincide on a board with no such card, which is the case
+-- attackCeilingGiven's search reduces to when no restriction binds.
 --
 -- The GROUP half is Parun.Types.RequirementArity.AnySubject -- "each opponent
 -- must attack with at least one creature each combat if able", one requirement
@@ -99,15 +99,15 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 -- Trove of Temptation is the printing that is both at once, and
 -- data/scenarios/combat-cost/cr-508-1d-trove-of-temptation-is-obeyed-by-attacking-its-controller-s-planeswalker-not-carol.json proves it.
 --
--- A FENCE on both halves, because nothing else is one: attackCeiling's flow is
--- over the pairs, and exact only while a pair requirement is a weight on
--- ONE (creature, target) pair, so that the pair half of a declaration's
+-- A FENCE on both halves, because nothing else is one: attackCeilingGiven's
+-- flow is over the pairs, and exact only while a pair requirement is a weight
+-- on ONE (creature, target) pair, so that the pair half of a declaration's
 -- obedience is a sum of independent non-negative terms. The group half is exact
 -- only because the search pins a WITNESS announcement per group and scans the
 -- rest, which costs a factor per DISTINCT group. A third arity -- one obeyed by
 -- some number of subjects between one and all -- is neither, and -Werror would
--- say nothing. Re-derive the argument at Combat.attackCeilingGiven before adding
--- one.
+-- say nothing. Re-derive the argument at Combat.attackCeilingGiven before
+-- adding one.
 --
 -- No `able` predicate BESIDE the candidate list, where the blocking twin has
 -- one: there, CR 509.1b's restrictions are pairwise (flying, fear) and cannot
@@ -409,28 +409,17 @@ gathering candidates targets gs =
               if begun then creatures else [],
               []
             )
-      -- CR 701.15b, off the THIRD carrier (Object.goadedBy): a goaded creature
-      -- "attacks each combat if able and attacks a player other than the
-      -- controller of the permanent, spell, or ability that caused it to be
-      -- goaded if able". TWO requirements per goader and not one, which is what
-      -- CR 701.15c counts ("doing so creates additional combat requirements"),
-      -- and neither of them is a CR 508.1c restriction: both say "if able", so
-      -- CR 508.1's maximization is what decides them, and a board admitting no
-      -- announcement that obeys the second leaves it unmet rather than making
-      -- the declaration illegal.
+      -- CR 701.15b, off the THIRD carrier (Object.goadedBy). TWO requirements
+      -- per goader (CR 701.15c), and neither is a CR 508.1c restriction: both
+      -- say "if able", so a board admitting no announcement that obeys the
+      -- second leaves it unmet rather than making the declaration illegal.
       --
-      -- The first mints a pair per target, the posture a requirement naming no
-      -- object takes above. The second mints one per target that IS another
-      -- player: attacking a planeswalker or a battle is not attacking a player
-      -- (CR 508.1b lists the three separately), so it obeys the first
-      -- requirement and not the second. CR 802.2's several defending players are
-      -- the other thing that makes the second observable: a goaded creature that
-      -- must attack a player other than its goader now has another player to
-      -- attack.
+      -- The first mints a pair per target. The second mints one per target that
+      -- IS another player: attacking a planeswalker or a battle is not
+      -- attacking a player (CR 508.1b).
       --
-      -- Per GOADER, since CR 701.15b names "the controller of the permanent,
-      -- spell, or ability that caused it to be goaded" and two goaders exclude
-      -- two different seats. Deduplication is Object.goadedBy's, by CR 701.15d.
+      -- Per GOADER, since two goaders exclude two different seats.
+      -- Deduplication is Object.goadedBy's, by CR 701.15d.
       --
       -- No CR 305.7 or CR 604.2 gate and no CR 612.1 rewrite, fromStored's
       -- reasons: goad is a designation the game remembers rather than text a

@@ -61,78 +61,39 @@ data Pool
     -- and the PermanentPartner's candidates in one slot (CR 601.2c).
     PermanentsAnd PermanentPartner.PermanentPartner
   | -- | CR 404.1: the cards in a graveyard (ToObject) -- Raise Dead's "target
-    -- creature card in your graveyard". CR 115.2's OTHER escape hatch, the one
-    -- Spells and Abilities above are not: those are its clause (b), and Players
-    -- is already clause (a)'s "or a player" half, so this is the first pool
-    -- admitted by clause (a)'s OTHER-ZONE half. (Those letters are prose inside
-    -- rule 115.2, not subrule numbers -- there is no CR 115.2a.)
+    -- creature card in your graveyard" (CR 115.2). "Creature" here is a Filter
+    -- over an untagged card, CR 109.2's battlefield default not applying to
+    -- text that says "card", so the pool is DISJOINT from Creatures.
     --
-    -- ToObject, not ToCreature, because the candidates are CARDS: CR 109.2's
-    -- battlefield default does not apply to text that says the word "card"
-    -- outright. So "creature" here is a Filter (HasCardType Creature) over an
-    -- untagged card, exactly as it is for Permanents, and the pool is DISJOINT
-    -- from Creatures rather than a widening of it.
+    -- The ZoneScope says whose graveyard (CR 400.1). It cannot be pushed down
+    -- into the Filter: a card in a graveyard has no controller (CR 108.4), so
+    -- Filter.HeldBy Holder.Controller is vacuously False for every one of them.
     --
-    -- The ZoneScope is the axis no battlefield pool needs and this one
-    -- cannot do without: CR 400.1 gives each player their own graveyard, so
-    -- "your graveyard" (Raise Dead), "an opponent's", "a graveyard" (Withered
-    -- Wretch) and "their graveyard" (Dwell on the Past) are different candidate
-    -- sets. It cannot be pushed down into the Filter, because CR 108.4 gives a
-    -- card in a graveyard no controller at all -- Filter.HeldBy Holder.Controller is
-    -- vacuously False for every one of them.
-    --
-    -- Unprinted: a target in a hand or a library. No pool reaches either, so a
-    -- graveyard and exile below are the only other zones clause (a) can name
-    -- here.
+    -- Unprinted: a target in a hand or a library. No pool reaches either.
     CardsInGraveyard ZoneScope.ZoneScope
-  | -- | CR 406.1: the cards in the exile zone (ToObject) -- Riftsweeper's "choose
-    -- target face-up exiled card". Clause (a)'s other-zone half again. Public
-    -- (CR 400.2), so every candidate is visible to the chooser -- that rule's
-    -- own exception for the cards an effect exiles face down being what the
-    -- last paragraph here disposes of.
+  | -- | CR 406.1: the cards in the exile zone (ToObject) -- Riftsweeper's
+    -- "choose target face-up exiled card". DISJOINT from every other pool.
     --
-    -- NO PlayerScope, and the asymmetry with CardsInGraveyard above is the whole
-    -- point: CR 400.1 makes exile a SHARED zone, so there is no per-player copy
-    -- of it for a scope to select among. A CardsInExile PlayerScope would be
-    -- filtering candidates by their OWNER while wearing a type that reads as
-    -- naming a zone; owner-filtering is a Filter's job, and Runic Repetition's
-    -- "you own" is where a card asks.
+    -- NO ZoneScope: exile is a SHARED zone (CR 400.1), and "you own" (Runic
+    -- Repetition) is a Filter's job.
     --
-    -- DISJOINT from every battlefield pool, and from CardsInGraveyard, for the
-    -- reason that pool's own note gives: the candidates are CARDS in another
-    -- zone, and CR 109.2's battlefield default is switched off by the card's own
-    -- word.
-    --
-    -- "FACE-UP" is a Filter (Filter.IsExiledFaceDown), and the two questions it
-    -- sits beside are different ones. CR 406.4 keeps a face-down exiled card from
-    -- being NAMED by a chooser not allowed to look at it, offering them the pile
-    -- it sits in instead, which the rules core applies to this pool for every card
-    -- that names it; Riftsweeper's printed qualifier then narrows what remains,
-    -- and it is not redundant -- the owner of a foretold card MAY look at it, so
-    -- rule 406.4 offers it by name and Riftsweeper's own words refuse it.
+    -- "FACE-UP" is a Filter (Filter.IsExiledFaceDown), and not redundant beside
+    -- CR 406.4, which the rules core applies to this pool for every card: the
+    -- owner of a foretold card MAY look at it, so rule 406.4 offers it by name
+    -- and Riftsweeper's own words refuse it.
     CardsInExile
   | -- | CR 115.2 / 407: the cards in the ante (ToObject), Darkpact's target.
     CardsInAnte
-  | -- | CR 115.2 clause (a) exercised TWICE in one slot: CardsInGraveyard above
-    -- and a second zone's candidates, the GraveyardPartner -- Savior of
-    -- Ollenbock's "up to one other target creature from the battlefield or
-    -- creature card from a graveyard", Sorceress's Schemes's "target instant or
-    -- sorcery card from your graveyard or exiled card with flashback you own",
-    -- Endless Detour's "target spell, nonland permanent, or card in a
-    -- graveyard". Each half is tagged as its own pool tags it (ToCreature for
-    -- battlefield creatures, ToObject otherwise).
+  | -- | CR 115.2: CardsInGraveyard above and a second zone's candidates, the
+    -- GraveyardPartner, in one slot -- Savior of Ollenbock's "up to one other
+    -- target creature from the battlefield or creature card from a graveyard".
+    -- Each half is tagged as its own pool tags it.
     --
-    -- ONE slot and not two, because the printed count covers both halves at once:
-    -- two slots would let a card take one of each where the card allows one
-    -- altogether, and CR 601.2c fixes a count per slot.
+    -- ONE slot and not two, because the printed count covers both halves at
+    -- once (CR 601.2c).
     --
-    -- The Filter is asked of both halves, as the printed words are -- "creature"
-    -- of the battlefield half under CR 109.2, "creature card" of the graveyard
-    -- half under CR 109.2a. A filter that can only hold of one zone's members
-    -- empties the other half, and a card whose halves ask different things says
-    -- so with Filter.IsInZone (Sorceress's Schemes).
-    --
-    -- The ZoneScope is the graveyard half's, for CardsInGraveyard's reason (CR
-    -- 400.1's per-player graveyards): neither partner needs one.
+    -- The Filter is asked of both halves, and a card whose halves ask different
+    -- things says so with Filter.IsInZone (Sorceress's Schemes). The ZoneScope
+    -- is the graveyard half's.
     CardsInGraveyardAnd GraveyardPartner.GraveyardPartner ZoneScope.ZoneScope
   deriving (Eq, Ord, Show)

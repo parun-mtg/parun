@@ -74,25 +74,20 @@ data PayGate = MkPayGate
     -- opponents ... they may sacrifice two creatures", which its ruling makes
     -- one payment by the opposing team (Parun.Engine.Resolve.Effect.payGatePaid).
     grouping :: PayerGrouping.PayerGrouping,
-    -- | What that player is offered the chance to pay. Whole Costs and not a
-    -- bare ManaCost, so Parun.Engine.Cost.canPay and .pay are the one payment
-    -- path, and so a non-mana cost of this family (CR 118.12's own "sacrifice
-    -- this enchantment") needs no second field. Mana Leak's is {3}, Merfolk
-    -- Seer's {1}{U}.
+    -- | CR 118.12: what that player is offered the chance to pay -- Mana Leak's
+    -- {3}, or a non-mana cost. Whole Costs, so Parun.Engine.Cost.canPay and
+    -- .pay are the one payment path.
     --
-    -- NOT routed through CR 601.2f's totalling: that rule totals the cost of a
-    -- spell being CAST or an ability being ACTIVATED, and a cost paid during
-    -- resolution is neither, so no cost increase or reduction applies to it.
+    -- NOT totalled through CR 601.2f, a cost paid during resolution being
+    -- neither a cast's nor an activation's, so no increase or reduction
+    -- applies. An {X} in it is the one announced at CR 601.2b (CR 107.3a,
+    -- 118.4; Parun.Engine.Resolve.Common.announcedXOn), unless `x` below says
+    -- otherwise.
     --
-    -- An {X} in it IS resolved, which is a different rule: CR 118.4 sends X to
-    -- CR 107.3a, whose value is the one the object's controller announced at
-    -- CR 601.2b. Clash of Wills' is {X}; Parun.Engine.Resolve.Common.announcedXOn is
-    -- where it is substituted in, unless `x` below says otherwise.
-    --
-    -- A CHOICE of whole costs, in printed order, because the "something else"
-    -- may be a disjunction: Torment of Venom's "unless they sacrifice another
-    -- nonland permanent of their choice or discard a card". The payer picks one
-    -- payable option or declines (Parun.Engine.Resolve.Common.payGateAgreed).
+    -- A CHOICE of whole costs, in printed order: Torment of Venom's "unless
+    -- they sacrifice another nonland permanent of their choice or discard a
+    -- card". The payer picks one payable option or declines
+    -- (Parun.Engine.Resolve.Common.payGateAgreed).
     cost :: CostChoice.CostChoice,
     -- | CR 118.6's other kind of cost: one the card DESCRIBES in terms of
     -- another object rather than printing -- Flash's "unless you pay its mana
@@ -123,38 +118,20 @@ data PayGate = MkPayGate
     obligation :: PayObligation.PayObligation,
     -- | The "for each" the cost above is multiplied by, one whole copy of the
     -- cost per thing counted -- Rakshasa's Disdain's "pays {1} for each card in
-    -- your graveyard", CR 702.24a's "for each age counter on it". A count the
-    -- payer names, Intrepid Adversary's "{1}{W} any number of times", is
-    -- Effect.PayAny's instead, which bounds it by what they can pay (CR
-    -- 118.3). Nothing is the unmultiplied case Mana Leak and every other
-    -- unscaled gate writes.
+    -- your graveyard", CR 702.24a's "for each age counter on it". Nothing is
+    -- unmultiplied. A count the payer names (Intrepid Adversary) is
+    -- Effect.PayAny's.
     --
-    -- ZERO leaves no copies of the cost, which Parun.Engine.Cost.repeated answers
-    -- for in the cost's own terms: {0} when the cost has a mana part, which CR
-    -- 118.5 makes payable and which admits the IfPaid branch, and CR 118.6's
-    -- unpayable Nothing when it has none, which Cost.canPay refuses. Zero copies
-    -- of an unpayable cost is not a free one; see #2875. A quantity that will not
-    -- evaluate is zero too (CR 107.2).
+    -- ZERO, or a quantity that will not evaluate (CR 107.2), leaves no copies:
+    -- {0} when the cost has a mana part, payable by CR 118.5, and CR 118.6's
+    -- unpayable Nothing when it has none (Parun.Engine.Cost.repeated); see
+    -- #2875.
     --
-    -- ONE COST, not several offers: rule 702.24a says "either the entire set of
-    -- costs is paid, or none of them is paid. Partial payments aren't allowed",
-    -- which is exactly what multiplying Cost.mana's symbol list and replicating
-    -- Cost.components produces -- and replicating the components is also the
-    -- rule's "each choice is made separately for each age counter", since
-    -- Parun.Engine.Cost pays a component list one element at a time.
-    --
-    -- A Quantity and not a counter kind, Parun.Types.CostReduction.perEach's
-    -- reason: rule 702.24a's own count is Quantity.ObjectCounters, and every
-    -- other printing of the family counts something else entirely -- Rakshasa's
-    -- Disdain a graveyard, Oppressive Will a hand, Override a board. A CR 612.1
-    -- text change reaches it through
-    -- Parun.Engine.Projection.Rewrite.rewriteQuantity, as rewriteEffect's own
-    -- descent already does.
+    -- ONE COST, not several offers: CR 702.24a allows no partial payment.
     --
     -- Evaluated against the RESOLUTION and not against the payer
-    -- (Parun.Engine.Resolve.Effect.payGatePaidBy): CR 109.5 makes Rakshasa's Disdain's
-    -- "your graveyard" the countering spell's controller's, while its payer is
-    -- the targeted spell's controller.
+    -- (Parun.Engine.Resolve.Effect.payGatePaidBy): CR 109.5 makes "your
+    -- graveyard" the countering spell's controller's.
     perEach :: Maybe Quantity.Quantity,
     -- | The value of an {X} in `cost` when it was not announced: chosen by the
     -- payer as the offer is made (CR 107.3f), Flameblast Dragon's "you may pay

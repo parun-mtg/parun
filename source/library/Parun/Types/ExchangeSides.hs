@@ -4,19 +4,15 @@ module Parun.Types.ExchangeSides where
 
 import qualified Parun.Types.SlotName as SlotName
 
--- | Which two players an exchange runs between (CR 701.12a: an exchange has
--- exactly two sides, and CR 701.12c is the life-total one). Read by
--- Parun.Types.LifeExchange.
+-- | Which two players an exchange runs between (CR 701.12a, CR 701.12c). Read
+-- by Parun.Types.LifeExchange.
 --
--- Its own sum rather than a pair of Parun.Types.PlayerRefs: a PlayerRef may name
--- every player at once, which an exchange has nowhere to put, and the two sides
--- of "two target players" come out of ONE instance of the word "target" (CR
--- 601.2c), which no pair of separate references can spell.
+-- Its own sum rather than a pair of PlayerRefs: a PlayerRef may name every
+-- player at once, and the two sides of "two target players" come out of ONE
+-- instance of the word "target" (CR 601.2c).
 --
--- The two arms are the two printed shapes, and they differ in how many
--- recipients the slot holds -- which is why the choice is DATA rather than
--- something resolution could infer from the binding: a slot's count is card
--- data, and a Mirror Universe whose one target had gone illegal would otherwise
+-- Which shape is DATA rather than inferred from how many recipients the slot
+-- holds: a Mirror Universe whose one target had gone illegal would otherwise
 -- read as an unfillable Soul Conduit instead of as CR 701.12a's incomplete
 -- exchange.
 data ExchangeSides

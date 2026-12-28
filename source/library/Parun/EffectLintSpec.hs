@@ -5284,7 +5284,6 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- What makes Parun.Engine.Card.faceNamed's answer unique, and so what makes
   -- referring to a face BY NAME well-defined (CR 709.4a). Held over the whole
   -- pool rather than by construction, because a card file is data.
-  --
   Spec.it s "a card's face names are pairwise distinct" $ do
     ps <- S.allPrintings s corpus
     let offenders = filter (distinctFaceNamesOffends . Printing.card) ps

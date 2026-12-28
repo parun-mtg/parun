@@ -75,7 +75,7 @@ cardStaysPut riders card =
 -- face-down entry and CR 110.2a's controller -- rather than taking the rules' defaults.
 --
 -- Handed to the funnel rather than applied after it: CR 614.1c's entry
--- replacements run inside this call and read both.
+-- replacements run inside this call and read the status and the controller.
 --
 -- CR 712.11a: which face "transformed" means comes from the card's layout
 -- (Card.backFace), and a card that isn't double-faced stays in its current zone
@@ -192,15 +192,12 @@ changeZoneEnteringIn settle asOf batch seed seat source oid requestedDest positi
 -- spell it resolves, most of which show nothing (Parun.Engine.Card.enteringFace).
 -- Nothing here is exactly changeZoneReturning.
 --
---
 -- Handed to the funnel rather than written onto the object the move returned,
 -- for the reason CR 709.3a states: "only that half is considered to be put onto
 -- the stack", so the CR 400.7 incarnation must never exist without it -- and,
 -- since only a writer inside the move knows where the move actually landed, a
--- CR 616.1 redirect to another zone drops the face instead of carrying it there.
--- See the `face` note in changeZoneAttaching's mkObj, and
--- Parun.CastRestrictionSpec's "a cast redirected off the stack keeps both halves"
--- for the case that proves it.
+-- CR 616.1 redirect to another zone drops the face instead of carrying it
+-- there. See `entryFace` in changeZoneAttaching.
 --
 -- CR 110.2's entry controller rides along: a land's player is not always its
 -- owner (Sen Triplets, CR 305.1).

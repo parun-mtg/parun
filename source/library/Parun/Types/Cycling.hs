@@ -5,7 +5,7 @@ module Parun.Types.Cycling where
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Filter as Filter
 
--- | The payload of Parun.Types.Keyword's Cycling arm (#1305): CR 702.29a's
+-- | The payload of Parun.Types.Keyword's Cycling arm: CR 702.29a's
 -- discard-and-draw, plus CR 702.29e's typecycling as one field on it.
 --
 -- PARAMETRIC in the keyword, for Parun.Types.Cost's reason and one of its own:

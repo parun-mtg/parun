@@ -8,9 +8,6 @@
 -- Parun.Engine.ObjectRestriction and Parun.Engine.UntapRestriction). None is a
 -- layer, and no layer of Parun.Engine.Projection rewrites them.
 --
--- The only reader of Parun.Types.AttachRestriction. Its callers ask about a PAIR
--- and never learn which card produced the answer.
---
 -- FOUR places ask, and all four are needed for the reason
 -- Parun.Engine.ObjectRestriction's header gives about its own two: CR 101.2
 -- makes the "can't" beat the "can", so a refused pairing must neither be
@@ -42,11 +39,10 @@
 -- Parun.Engine.Target.targetable answers off Keyword.Protection -- and, for a
 -- player, off Parun.Engine.PlayerEffect.protectedFrom.
 --
--- TWO SOURCES of rows, where every sibling above reads printed card data alone:
--- a face's own Face.attachRestrictions, and the rows rule 702 MINTS for a
--- permanent holding a keyword (Parun.Engine.Keyword.mintedAttachRestrictionsOf).
--- Protection is the pool's minter, rule 702.16c and rule 702.16d being the
--- rulebook's own instances of this type's shape.
+-- TWO SOURCES of rows: a face's own Face.attachRestrictions, and the rows rule
+-- 702 MINTS for a permanent holding a keyword
+-- (Parun.Engine.Keyword.mintedAttachRestrictionsOf), which is protection's CR
+-- 702.16c and CR 702.16d.
 --
 -- Rule 702.16c's PLAYER half is not here and cannot be: this type's two
 -- positions are ObjectIds, and a player has no keywords to mint from. It rides

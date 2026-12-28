@@ -20,26 +20,14 @@ data Ward keyword = MkWard
     -- Titania, Rugged Rumbler's "Ward--Discard a card or pay {2}" is two, every
     -- other ward one. Not a CostChoice, which is monomorphic in the keyword.
     cost :: NonEmpty.NonEmpty (Cost.Cost keyword),
-    -- | CR 702.21b's "some ward abilities include an X in their cost and state
-    -- what X is equal to", as a multiplier on the cost above rather than as an
-    -- {X} symbol inside it: ward {X} is X copies of {1}, and one copy of a cost
-    -- per thing counted is exactly Parun.Types.PayGate's perEach, which
-    -- Parun.Engine.Resolve.Effect.payGatePaidBy evaluates against the RESOLUTION. CR
-    -- 107.4b is why the two spellings are one charge -- every generic symbol is
-    -- payable with any type of mana, so X copies of {1} and a {X} standing for
-    -- the same number take the same mana. That
-    -- is what rule 702.21b asks for -- "this value is determined at the time the
-    -- ability resolves, not locked in as the ability triggers" -- and it is why
-    -- the value cannot ride Cost's own {X}, whose value CR 107.3a fixes at what
-    -- CR 601.2b announced (Parun.Engine.Resolve.Common.announcedXOn).
+    -- | CR 702.21b's X, as a multiplier on the cost above: ward {X} is X copies
+    -- of {1} (CR 107.4b), evaluated as the ability RESOLVES
+    -- (Parun.Engine.Resolve.Effect.payGatePaidBy). It cannot ride Cost's own
+    -- {X}, whose value is fixed at CR 601.2b's announcement. Nothing for a ward
+    -- whose cost is a printed number.
     --
-    -- A Parun.Types.KeywordCount, the N mobilize and firebending restate, and
-    -- NOT the Parun.Types.Quantity that Parun.Engine.Keyword.keywordCount widens
-    -- it into: Quantity names Keyword, and Keyword names this. Minthara,
-    -- Merciless Soul's counts player counters; Phyrexian Fleshgorger's "pay life
-    -- equal to this creature's power" is PayLife 1 per point of Power.
-    --
-    -- Nothing is every other printing: a ward whose cost is a printed number.
+    -- A Parun.Types.KeywordCount and NOT a Quantity: Quantity names Keyword,
+    -- and Keyword names this.
     --
     -- The "CR 702.21b" scenarios under data/scenarios/ prove the
     -- resolution-time read.

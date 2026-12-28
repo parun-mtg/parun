@@ -84,10 +84,9 @@ costsOn blocker blocked gs =
           -- 305.7's basic-land subtype set, and CR 604.2 against a CR 613.1f
           -- layer-6 removal.
           --
-          -- Proved by Parun.CombatEffectSpec's LandSubtypeStrip case "an
-          -- animated Hollow Warrior set to Mountain costs nothing to block",
-          -- which is where the group's per-reader case for this copy of the
-          -- guard lives.
+          -- Proved by data/scenarios/combat-cost's
+          -- cr-305-7-an-animated-hollow-warrior-set-to-mountain-costs-nothing-to-block--control
+          -- pair.
           if Projection.liveAfterLayers anySetter source gs
             && not (removed source)
             then

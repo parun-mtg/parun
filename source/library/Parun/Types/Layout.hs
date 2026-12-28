@@ -16,57 +16,28 @@ data Layout
   | -- | CR 709.1: "Split cards have two card faces on a single card. The back
     -- of a split card is the normal Magic card back."
     Split
-  | -- | CR 709.5: "Some split cards are permanent cards with a single shared type
-    -- line." A Room -- the opposite shape to Split above, and not a narrowing of
-    -- it. CR 709.3b makes an ordinary split card's other half stop existing once
-    -- one half is on the stack; CR 709.5b says the reverse of this one ("The
-    -- existence of each half of an object with a shared type line is part of that
-    -- object's copiable values, even if that object is a spell on the stack. This
-    -- is an exception to rule 709.3b."), and both halves go on being halves of the
-    -- one permanent that results.
+  | -- | CR 709.5: a Room, a split card with a shared type line. The opposite of
+    -- Split above: both halves go on existing, on the stack and on the
+    -- permanent (CR 709.5b's exception to CR 709.3b).
     --
-    -- What separates the two everywhere else is that a Room's halves are
-    -- SUBTRACTED rather than combined. CR 709.5's shared type line "represents two
-    -- static abilities that function on the battlefield" -- "As long as this
-    -- permanent doesn't have the 'left half unlocked' designation, it doesn't have
-    -- the name, mana cost, or rules text of this object's left half", and the
-    -- mirror of it for the right -- so CR 709.4's combined view is where a Room
-    -- STARTS and the locked halves are then taken back out
-    -- (Parun.Engine.Card.roomFace). Off the battlefield no half is locked, because
-    -- CR 709.5c's designations are ones "a permanent on the battlefield can have",
-    -- and there the combined view is all there is.
+    -- Its halves are SUBTRACTED rather than combined: CR 709.4's combined view
+    -- is where a Room STARTS, and a permanent's locked halves are taken back
+    -- out (Parun.Engine.Card.roomFace). Off the battlefield no half is locked
+    -- (CR 709.5c).
     --
-    -- LEFT and RIGHT are Parun.Types.Card.faces' printed order, the same positional
-    -- reading Adventure and the two double-faced arms below take. CR 709.5d
-    -- ("given the 'left half unlocked' designation as it enters the battlefield if
-    -- its left half was cast as a spell") is what makes the order load-bearing
-    -- here rather than decorative.
+    -- LEFT and RIGHT are Parun.Types.Card.faces' printed order, which CR 709.5d
+    -- makes load-bearing.
     Room
-  | -- | CR 710.1: a card with "a two-part card frame on a single card", whose
-    -- alternative characteristics are printed upside down and are used "only if
-    -- the permanent is on the battlefield and only if the permanent is flipped"
-    -- (CR 710.1b).
+  | -- | CR 710.1: a flip card, whose alternative characteristics a PERMANENT
+    -- has only while flipped (CR 710.1b).
     --
-    -- Neither of the two-frame shapes above. CR 716.2's inset frame gives a SPELL
-    -- alternative characteristics, where this one gives them to a PERMANENT, and
-    -- reaching them is a change of STATUS (CR 110.5) rather than a way of casting
-    -- -- so nothing about a flip card is a second cast, and Card.castableFaces
-    -- offers only the normal half. It is not Transforming either: CR 710.1's
-    -- "the back of a flip card is the normal Magic card back" excludes it from
-    -- CR 712.1's double-faced cards, and CR 701.27d therefore withholds a
-    -- transform from it.
+    -- Reaching them is a change of STATUS (CR 110.5), not a way of casting, so
+    -- Card.castableFaces offers only the normal half. Not Transforming: a flip
+    -- card is not double-faced (CR 701.27d, 712.1), and it keeps its color and
+    -- mana cost when flipped (CR 710.1c), so the flipped read is
+    -- PER-CHARACTERISTIC and not a face swap (Parun.Engine.Card.flippedFace).
     --
-    -- Its own arm rather than a reading of Transforming for a second reason the
-    -- rules state outright. CR 710.1c: "a flip card's color and mana cost don't
-    -- change if the permanent is flipped", where CR 712.6d gives a turned-over
-    -- permanent "only the characteristics of its back face". So the flipped
-    -- read is PER-CHARACTERISTIC and not a face swap, which is
-    -- Parun.Engine.Card.flippedFace.
-    --
-    -- FIRST face normal, the rest alternative -- the positional reading Adventure
-    -- and the double-faced arms below take. CR 710.1a puts the normal half at the
-    -- TOP of the frame and CR 710.1b the alternative at the bottom, which is a
-    -- printing fact Parun.Types.Card.faces' order stands in for.
+    -- FIRST face normal, the rest alternative (CR 710.1a).
     Flip
   | -- | CR 716.1: a card with "a two-part card frame, with a smaller frame
     -- inset within their text box". CR 716.2 makes the inset frame's text a set
@@ -81,48 +52,22 @@ data Layout
     -- carries is what says which is which -- the same positional reading CR
     -- 712.6a's front face takes below.
     Adventure
-  | -- | CR 721.1: a card with "a two-part card frame, with a smaller frame inset
-    -- within their text box", whose inset text is a set of ALTERNATIVE
-    -- characteristics the object may have while it is a spell (CR 721.2). The
-    -- same shape as Adventure above, and CR 721.4 states the same claim CR 716.4
-    -- does: everywhere but the stack, and on the stack when not cast as an Omen,
-    -- an omen card has only its normal characteristics.
+  | -- | CR 721.1: an omen card, Adventure's shape above: everywhere but the
+    -- stack, and on the stack when not cast as an Omen, it has only its normal
+    -- characteristics (CR 721.4). Its own constructor because a resolving Omen
+    -- is shuffled into its owner's library (CR 721.3d) where an Adventure is
+    -- exiled (CR 716.3d).
     --
-    -- Its own constructor rather than a second reading of Adventure, because of
-    -- one sentence. CR 721.3d: "As an Omen spell resolves, its controller
-    -- shuffles it into its owner's library instead of putting it into its
-    -- owner's graveyard as it resolves", where CR 716.3d exiles the adventurer
-    -- card instead -- two different destinations that the layout, not the card's
-    -- printed text, decides.
-    --
-    -- FIRST face normal, the rest alternative -- the positional reading Adventure
-    -- above takes. CR 721.2 puts the inset frame on the LEFT where CR 716.2 puts
-    -- an Adventure's on the left too; either way position is a printing fact and
-    -- Parun.Types.Card.faces' order is what says which is which.
+    -- FIRST face normal, the rest alternative (CR 721.2).
     Omen
-  | -- | CR 723.1: a card with "a two-part card frame, with a smaller frame inset
-    -- within their text box", whose inset text -- CR 723.2a's "prepare spell" --
-    -- defines ALTERNATIVE characteristics the object may have while it is a
-    -- spell (CR 723.2). The frame Adventure and Omen above print, and the one
-    -- sentence that makes it a third arm rather than a reading of either is CR
-    -- 723.3: "preparation cards can't be cast using the alternative
-    -- characteristics found within their inset frames". Where CR 716.3 and CR
-    -- 721.3 offer the inset half at cast time, this layout never does; the half
-    -- is reached only through the COPY CR 723.3c mints in exile, which
-    -- Parun.Engine.Prepare creates and Parun.Engine.Card.prepareFace supplies the
-    -- characteristics of.
+  | -- | CR 723.1: a preparation card, whose inset frame holds its prepare
+    -- spell. Unlike Adventure and Omen above, the inset half is never offered
+    -- at cast time (CR 723.3): it is reached only through the COPY CR 723.3c
+    -- mints in exile (Parun.Engine.Prepare, Parun.Engine.Card.prepareFace). In
+    -- every zone the card has only its normal characteristics (CR 723.4), the
+    -- stack included.
     --
-    -- CR 723.4 is the second separation and is stricter than either sibling:
-    -- "in every zone, a preparation card has only its normal characteristics",
-    -- where CR 716.4 and CR 721.4 both carve the stack out. So every layout case
-    -- in Parun.Engine.Card answers for this arm the way it answers for Flip --
-    -- the head face and nothing else -- and castableFaces in particular offers
-    -- only the normal half.
-    --
-    -- FIRST face normal, the rest alternative -- the positional reading Adventure
-    -- above takes. CR 723.2 puts the inset frame on the right and the card's own
-    -- on the left, which is a printing fact Parun.Types.Card.faces' order stands
-    -- in for.
+    -- FIRST face normal, the rest alternative (CR 723.2).
     Preparation
   | -- | CR 712.2: a NONMODAL double-faced card -- one Magic card face on each
     -- side, with an ability on one or both faces that turns the card over. The
@@ -142,52 +87,23 @@ data Layout
     -- for them, and CR 712.6a/712.6c is what makes the front face the one
     -- Parun.Engine.Card.combined answers with.
     Transforming
-  | -- | CR 712.3: a MODAL double-faced card -- "Modal double-faced cards have a
-    -- Magic card face on each side. These faces are usually independent from one
-    -- another, but they may have an ability that allows them to 'transform' or
-    -- 'convert' on either face."
+  | -- | CR 712.3: a MODAL double-faced card. Unlike Transforming above, a
+    -- player chooses which face they are casting (CR 712.8b), and CR 712.6d's
+    -- mana-value exception does not apply (CR 712.6e).
     --
-    -- Independent is the whole of what separates it from Transforming above.
-    -- CR 712.8b lets a player choose which face they are casting where CR
-    -- 712.8 gives a nonmodal card its front face by default (CR 712.8a's
-    -- "converted" cast being the printed exception, more than meets the eye), and
-    -- CR 712.6e gives the
-    -- resulting spell or permanent "only the characteristics of the face that's
-    -- up" with none of CR 712.6d's mana-value exception carried over.
+    -- FIRST face front, the rest back (CR 712.3a, 712.3b).
     --
-    -- FIRST face front, the rest back -- the positional reading Adventure and
-    -- Transforming above already take, and CR 712.3a/712.3b's printed symbols
-    -- are what Parun.Types.Card.faces' printed order stands in for.
-    --
-    -- Named in full rather than `Modal`, because "modal" already means CR 700.2's
-    -- modal spells everywhere else in parun (Parun.Types.Modal, Parun.Engine.Modal,
-    -- Face.spell's modes) and the two have nothing to do with each other.
+    -- Named in full because "modal" means CR 700.2's modal spells everywhere
+    -- else.
     ModalDoubleFaced
-  | -- | CR 713.1: "Meld cards have a Magic card face on one side and half of an
-    -- oversized card face on the other." A COMPONENT card of a meld pair -- CR
-    -- 713.1a's "one card in each meld pair has an ability that exiles both that
-    -- object and its counterpart and melds them", and its counterpart -- and
-    -- never the combined back face, which is that rule's "resulting permanent"
-    -- rather than a printing.
+  | -- | CR 713.1: a COMPONENT card of a meld pair, never the combined back
+    -- face. ONE face: CR 713.1b keeps the half of the oversized face from
+    -- determining anything but a melded permanent's characteristics, and the
+    -- combined face lives on the ability that melds.
     --
-    -- ONE face, where the two double-faced arms above carry two, and CR 713.1b is
-    -- why nothing is lost: a meld card's half of the oversized face "fails to
-    -- determine its characteristics" anywhere but on a melded permanent, so there
-    -- is nothing for parun to store and no reader that could ask for it. Where the
-    -- combined face DOES live is the ability that melds, which is where the
-    -- printed text names it.
-    --
-    -- Two rules need the classification, and they are the whole of what this
-    -- constructor buys over Normal. CR 701.42b: "Tokens, cards that aren't meld
-    -- cards, or meld cards that don't form a meld pair can't be melded" -- the
-    -- payload is the counterpart's printed name (CR 713.2's pairs, the printed
-    -- "(Melds with ...)"), and two cards form a pair when each names the other. CR
-    -- 713.1c: "Meld cards cannot be transformed or converted. Any instructions
-    -- to do so are ignored" -- which CR 712.7 states again from the permanent's
-    -- side, and which is what keeps this arm off
+    -- The payload is the counterpart's printed name: two cards form a pair when
+    -- each names the other (CR 701.42b, 713.2), which
+    -- Parun.Engine.Event.Meld.meld reads. CR 713.1c / 712.7 keep this arm off
     -- Parun.Engine.Card.turnedOver's permitted pair.
-    --
-    -- The keyword action itself (CR 701.42a) is Parun.Types.Effect's Meld, and
-    -- Parun.Engine.Event.Meld.meld reads this arm to answer CR 701.42b.
     Meld CardName.CardName
   deriving (Eq, Ord, Show)

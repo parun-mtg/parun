@@ -126,8 +126,8 @@ phaseTogether fallback ending phasesIn leaving returning gs
 -- | CR 702.26b: `hosts` phase out, and everything attached to them (CR
 -- 702.26g). Shared by the turn-based action and Effect.PhaseOut.
 --
--- `fallback` is unreachable: everything in `leaving` is on the battlefield, so
--- heldBy answers.
+-- `fallback` is the player a row names should heldBy place no controller;
+-- unreachable, since everything in `leaving` is on the battlefield.
 --
 -- Takes the SET in one call, and must: rules 702.26g and 702.26h ask whether a
 -- permanent's host is leaving in this same event.

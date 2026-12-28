@@ -5,46 +5,22 @@
 
 -- Covers: Parun.Engine.Daytime (CR 732, "Day and Night", and CR 702.145's
 -- daybound and nightbound), the CR 502.2 turn-based action Parun.Engine.Engine
--- runs from it, the CR 117.5 settle arm beside it, Parun.Types.Daytime, and
--- GameState's daytime field and Game.spellsCastLastTurn.
+-- runs from it, the CR 117.5 settle arm beside it, and Game.spellsCastLastTurn.
 --
--- Also CR 702.145b's FIRST static ability -- "if it is night and this permanent
--- is represented by a double-faced card, it enters transformed" -- which is a
--- replacement effect (CR 614.1d) ranked by CR 616.1d,
--- Parun.Types.EntryRewrite's EntersTransformed, minted from rule 702.145b by
--- Parun.Engine.Keyword.mintedReplacementsFor and applied by Parun.Engine.Event's
--- arm. NOT CR 701.27j, which governs a resolving double-faced spell and is the
--- stack road alone -- the case citations below are on that road and say so. See
--- entrySpec, whose fixture is Infestation Expert // Infested Werewolf, and the
--- synthetic Dusklit Conjurer for an instant back face (CR 701.27j, 304.4).
+-- Also CR 702.145b's FIRST static ability, "it enters transformed": a
+-- replacement effect (CR 614.1d) ranked by CR 616.1d, minted by
+-- Parun.Engine.Keyword.mintedReplacementsFor as Parun.Types.EntryRewrite's
+-- EntersTransformed. NOT CR 701.27j, which governs a resolving double-faced
+-- spell and is the stack road alone.
 --
--- Also CR 702.145b's third static ability and CR 702.145e's second -- "this
--- permanent can't transform except due to its daybound/nightbound ability" --
--- which is Parun.Engine.Event.Status.restrictsTransform read by Parun.Engine.Resolve's
--- `turnOver`. See data/scenarios/daytime.
+-- The rest is data/scenarios/daytime's, "can't transform except due to its
+-- daybound/nightbound ability" (Parun.Engine.Event.Status.restrictsTransform)
+-- included.
 --
--- CR 502.2's day-to-night check and CR 701.27j's night entry of an ordinary
--- double-faced spell are data/scenarios/daytime's (cr-502-2-the-untap-step-counts-
--- the-spells..., cr-701-27j-702-145b-and-the-transformed-permanent-s-own).
---
--- Gameplay-level throughout. Tovolar, Dire Overlord // Tovolar, the Midnight
--- Scourge is the whole fixture, and one card supplies every half of the rule: a
--- daybound front face (so a board with it on it becomes day, CR 702.145d), an
--- upkeep trigger that says "it becomes night" (CR 732.1), and a nightbound back
--- face for the night to turn it over onto (CR 702.145c). Russet Wolves is here
--- only to reach the trigger's "three or more Wolves and/or Werewolves";
--- data/scenarios/daytime adds Moonmist, Forest, Humility and Daybreak Ranger //
--- Nightfall Predator.
---
--- Tovolar's second sentence -- "Then transform any number of Human Werewolves
--- you control" -- is modeled and proved by data/scenarios/daytime's CR 608.2d
--- scenarios. It needs a
--- SECOND card for a rules reason rather than a fixture one: CR 702.145b's third
--- static ability makes the clause inert on every daybound Human Werewolf,
--- Tovolar himself included, so Daybreak Ranger // Nightfall Predator -- a Human
--- Werewolf with no daybound -- is the only permanent the clause can reach. His
--- combat-damage trigger IS modeled, and is read by
--- data/scenarios/counter-keyword-trigger rather than here.
+-- Tovolar, Dire Overlord supplies every half of the rule: a daybound front face
+-- (CR 702.145d), an upkeep trigger that says "it becomes night" (CR 732.1), and
+-- a nightbound back face (CR 702.145c). Russet Wolves only reaches that
+-- trigger's "three or more Wolves and/or Werewolves".
 module Parun.DaytimeSpec where
 
 import qualified Control.Monad as Monad

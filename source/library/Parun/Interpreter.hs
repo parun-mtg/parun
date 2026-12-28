@@ -35,21 +35,14 @@ import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 
--- CR 201.4: is this a name in the Oracle card reference, and -- CR 201.4a --
--- does the card it names match the characteristics the effect asked for?
+-- CR 201.4: is this a name in the Oracle card reference, which the registry IS,
+-- and does the card it names match the characteristics the effect asked for (CR
+-- 201.4a)?
 --
--- The registry IS the reference the rule speaks of: a name it does not answer to
--- is not a name a player may choose. That makes the answer a claim about the
--- pool a caller pointed the registry at, the same posture Parun.Registry's own
--- header takes about what a registry is for.
---
--- Answered by the registry AND by the card it hands back, which is not one
--- question but two: a file registry looks a name up by its SLUG
--- (Parun.Registry.slugFor), so "goblin-piker" and "GOBLIN PIKER" both fetch the
--- Goblin Piker, and neither is a name in the reference. Card.faceNamed is the
--- exact comparison that refuses them -- the same comparison
--- Parun.Engine.Filter's HasChosenName makes later, so a name this admits is one
--- the rest of the engine can act on rather than one it silently ignores.
+-- A file registry looks a name up by its SLUG (Parun.Registry.slugFor), so
+-- "goblin-piker" fetches the Goblin Piker without being a name in the
+-- reference. Card.faceNamed is the exact comparison that refuses it, the one
+-- Parun.Engine.Filter's HasChosenName makes later.
 --
 -- That face IS the judgement's subject, which is CR 201.4b and CR 201.4d in one
 -- step: a split card's half and a double-faced card's back face are each keyed
@@ -149,15 +142,11 @@ chosenCard registry name = do
 -- interpreter's own answerer: an illegal name is not recorded, the same question
 -- is put again, and only a legal answer reaches the engine.
 --
--- ASKED AGAIN rather than replaced, which is the one posture available here.
--- Prompt.ChooseCardName offers no candidate list -- rule 201.4's offer is every
--- card in the reference -- so there is nothing to fall back to the way
--- Parun.Engine.Target.drawFromPiles falls back to the first card of a pile, and
--- picking a legal name on the answerer's behalf would be making a player's
--- choice. An answerer that never answers legally never returns, which is the
--- contract a client's own prompt loop already has --
--- Parun.Engine.Replay.defaultAnswer is the one answerer in the tree that must not
--- be wrapped, its own arm saying why it answers rule 201.4 illegally on purpose.
+-- ASKED AGAIN rather than replaced: Prompt.ChooseCardName offers no candidate
+-- list to fall back to, and picking a legal name on the answerer's behalf would
+-- be making a player's choice. An answerer that never answers legally never
+-- returns, so Parun.Engine.Replay.defaultAnswer, which answers rule 201.4
+-- illegally on purpose, must not be wrapped.
 --
 -- A wrapper an interpreter installs rather than a check inside the engine: the
 -- engine holds no reference to judge a name against, and asks one

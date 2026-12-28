@@ -37,40 +37,18 @@ data SpellCast = MkSpellCast
     -- other than their hand" negates in the Filter, off Filter.WasCastFrom.
     zone :: Maybe Zone.Zone,
     -- | Clarion Spirit's "your SECOND spell each turn": the cast fires the
-    -- ability only when it is the nth one of the turn matching everything
-    -- above. Nothing for every trigger that watches each matching cast alike,
-    -- which is almost all of them.
+    -- ability only when it is the nth one of the turn (CR 601.2i) matching
+    -- everything above. Nothing watches each matching cast alike.
     --
-    -- There is no comprehensive rule for the phrase, exactly as
-    -- Parun.Types.TriggerFrequency's haddock says of "for the first time each
-    -- turn": it is plain card text narrowing a CR 601.2i trigger event, and
-    -- this field says so rather than manufacturing a citation.
+    -- Counted over the casts the rest of this record admits, narrowed to the
+    -- caster's own, so the number is per CONDITION and not stamped on
+    -- GameEvent.SpellCast; Parun.Engine.Event.Match.castOrdinal counts it.
+    -- INCLUSIVE of the cast being matched, which CR 601.2i has already filed --
+    -- the opposite of Parun.Types.CostReduction.perEach, CR 601.2f running
+    -- before the filing.
     --
-    -- Counted over the casts the rest of this record ALREADY admits rather than
-    -- over every cast in the log -- the printed sentence puts the ordinal
-    -- inside the description ("your second spell", "your first spell during
-    -- each opponent's turn"), so the set counted is the set matched, narrowed to
-    -- the caster's own ("an opponent casts their second spell").
-    --
-    -- Which is why the number is not stamped on GameEvent.SpellCast the way CR
-    -- 121.1's is stamped on GameEvent.Drew: a draw's ordinal is per player and
-    -- can be counted as the event is filed, and a cast's is per CONDITION, since
-    -- two abilities watching the same cast can be counting different sets. The
-    -- count is taken where the Filter is, at Parun.Engine.Event.Match.castOrdinal.
-    --
-    -- Parun.Types.PlayerDrawsNthCard is the same question over CR 121's draw;
-    -- both default to EQUALITY, so a turn with four casts fires a second-spell
-    -- trigger once. The comparison below widens it.
-    --
-    -- INCLUSIVE of the cast being matched, which is what makes the second cast
-    -- the one that answers 2: CR 601.2i has already filed the event by the time
-    -- CR 603.2 checks the condition against it. The opposite reading of the same
-    -- ordering is Parun.Types.CostReduction.perEach's, and it comes out the other
-    -- way for the honest reason -- CR 601.2f runs BEFORE rule 601.2i files
-    -- anything.
-    --
-    -- Zero has no printing and needs no rejection: an inclusive count starts at
-    -- one, so an ordinal of zero matches no cast.
+    -- EQUALITY by default, so a turn with four casts fires a second-spell
+    -- trigger once; the comparison below widens it.
     ordinal :: Maybe Natural.Natural,
     -- | How the cast's place among the turn's matching casts relates to
     -- `ordinal`: Exactly for Clarion Spirit, AtLeast 2 for Ichneumon Druid's

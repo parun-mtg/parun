@@ -1818,7 +1818,7 @@ kamiResolved branch decision gs ability kamiId pikerId =
 -- Alice's Synthetic Split Reliquary over a graveyard of one creature card and
 -- one land card: each exiling ability takes its one candidate on its own
 -- resolution, then the third ability is activated and resolved. Event.untap
--- between them is twiceSphinx's road to a real second {T}.
+-- between them is the road to a real second {T}.
 splitReliquary :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 splitReliquary s registry = do
   reliquary <- S.printingOf s registry "Synthetic Split Reliquary"

@@ -929,10 +929,10 @@ hatredSpec s registry =
     -- The fence one keyword action further over, and the half that differs: a
     -- waterbend cost's demand is the {X} in its own MANA part, so the cost
     -- Katara, Water Tribe's Hope states does grow with the value and the board
-    -- can refuse one -- Parun.CostSpec's "an announced waterbend X larger than the
-    -- board is not paid at all" is that refusal at gameplay level. The component
-    -- alone still carries no demand, which is what leaves this pair about CR
-    -- 601.2b's announcement and nothing else.
+    -- can refuse one
+    -- (data/scenarios/cost/cr-701-67b-an-announced-waterbend-x-larger-than-the-board-is-not-paid-at-all.json).
+    -- The component alone still carries no demand, which is what leaves this
+    -- pair about CR 601.2b's announcement and nothing else.
     Spec.it s "CR 601.2b an unannounced waterbend X is unpayable, and the mana beside it is what the board refuses" $ do
       swamp <- S.printingOf s registry "Swamp"
       piker <- S.printingOf s registry "Goblin Piker"
@@ -2596,9 +2596,8 @@ assisting helper amount forestId plainsIds p =
         _ -> S.identityAnswer p
 
 -- `assisting` with bob chosen to pay as much as his tapped Plains made, and CR
--- 734.1's question answered `alice` or `bob` by whoever is asked, the askers
--- recorded in order.
--- Records the game bob is asked in.
+-- 734.1's question answered `alice` or `bob` by whoever is asked. Records the
+-- game bob is asked in.
 seeingAssist :: OptionalDecision.OptionalDecision -> OptionalDecision.OptionalDecision -> ObjectId.ObjectId -> [ObjectId.ObjectId] -> Asked.Asked GameState.GameState r -> State.State [GameState.GameState] r
 seeingAssist alice bob forestId plainsIds asked = case Asked.prompt asked of
   Prompt.ReverseManaAbilities _ player _

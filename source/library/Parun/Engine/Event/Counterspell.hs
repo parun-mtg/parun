@@ -52,7 +52,7 @@ import qualified Parun.Types.Zone as Zone
 --
 -- Each branch records its OWN event: Baral, Chief of Compliance asks about
 -- countering A SPELL and must stay silent on the ability branch.
--- Parun.BoardEffectSpec's GlenElendrasAnswer groups are the fence.
+-- data/scenarios/board-effect's Glen Elendra's Answer cases are the fence.
 --
 -- THREE "can't be countered" gates (CR 101.2), all before the zone change. None
 -- is targeting immunity, so they are here and not in Target. CR 613.11's

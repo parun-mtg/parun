@@ -92,29 +92,22 @@ recordTransformed oids gs = case oids of
 -- mirror; or CR 101.2's printed prohibition (RestrictedAction.Transform, Bound
 -- by Moonsilver). True when this permanent refuses an instruction's transform.
 --
--- Stated as a question about the PERMANENT rather than about the instruction,
--- because that is how both rules are worded and because it is what makes the
--- exception fall out for free: the transform the rules DO permit is CR 702.145c's
--- and CR 702.145f's own sweep, Parun.Engine.Daytime's `turnDue`, which reaches
--- Parun.Engine.Game.turnFaceOver directly and never asks this. Every other road to
--- a turn goes through an instruction: Parun.Engine.Resolve.Common.turnsOver, or
--- a replacement's (transformSource).
+-- Asked of the PERMANENT, as both rules are worded: the transform the rules DO
+-- permit is CR 702.145c's and CR 702.145f's own sweep, Parun.Engine.Daytime's
+-- `turnDue`, which reaches Parun.Engine.Game.turnFaceOver directly and never
+-- asks this. Every other road to a turn goes through an instruction:
+-- Parun.Engine.Resolve.Common.turnsOver, or a replacement's (transformSource).
 --
--- Daybound and nightbound together, in one predicate, because the two rules
--- forbid the same thing in the same words and neither one's clause reads the
--- designation or the face: CR 702.145c and CR 702.145f do that, and they are
--- Parun.Engine.Daytime's `dueToTurn`. Which of the pair a permanent has decides
--- which of THOSE fires, and decides nothing here.
+-- Daybound and nightbound together: neither clause reads the designation or the
+-- face, which are Parun.Engine.Daytime's `dueToTurn`.
 --
 -- The PROJECTED keywords, as Parun.Engine.Daytime's sweep reads them: a
 -- permanent stripped by Humility (CR 613.1f) has no daybound ability left, so it
 -- has no restriction either -- the restriction IS part of the ability. A GRANTED
 -- daybound brings its restriction with it by the same read.
 --
--- Read by CR 701.28's convert too, and CR 701.28g is why it must be: "if a spell
--- or ability states that a permanent can't transform, that permanent also can't
--- convert". The two opcodes share one Parun.Engine.Resolve.Common.turnPermanentsOver, so
--- that holds by construction rather than by a second check.
+-- Read by CR 701.28's convert too(CR 701.28g), both opcodes sharing
+-- Parun.Engine.Resolve.Common.turnPermanentsOver.
 --
 -- The prohibition has no exception, so Parun.Engine.Daytime's sweep asks it too
 -- (CR 101.2 beats CR 702.145c/f).
@@ -293,30 +286,22 @@ writeUntappedIn :: ObjectId.ObjectId -> Map.Map ObjectId.ObjectId Object.Object 
 writeUntappedIn = Map.adjust (\o -> o {Object.tapped = TapState.Untapped})
 
 -- CR 709.5f / 709.5c: give this permanent the unlocked designations for the
--- halves named -- the single door every unlock goes through, and the only writer
--- of Object.unlockedHalves after the entry designation the move itself writes
--- (CR 709.5d, changeZoneAttaching's mkObj).
+-- halves named -- the single door every unlock goes through, and the only
+-- writer of Object.unlockedHalves after the entry designation the move itself
+-- writes (CR 709.5d, changeZoneAttaching's mkObj).
 --
--- A SET and not one half, which is CR 709.5i's second branch: "when it has
--- neither designation and gains both" is a transition only a write that gives
--- both at once can produce, and rule 709.5f's own singular wording is the
--- instruction's shape rather than this writer's. Every designation lands in one
--- State.modify', so nothing can observe the permanent midway.
+-- A SET and not one half: CR 709.5i's second branch, "when it has neither
+-- designation and gains both", needs a write that gives both at once. Every
+-- designation lands in one State.modify', so nothing can observe the permanent
+-- midway.
 --
 -- ONE EVENT PER DESIGNATION, since CR 709.5h asks its question about a
 -- particular half; CR 709.5i's flag rides on exactly one of them, for the reason
 -- Parun.Types.HalfUnlocked's own comment gives.
 --
--- IDEMPOTENT, and that is CR 709.5h rather than defensiveness: the trigger fires
--- "when that permanent IS GIVEN the appropriate unlocked designation", so a
--- permanent that already has it is given nothing and nothing fires. CR 709.5e's
--- special action and CR 709.5f's keyword action both choose a LOCKED half, so
--- neither reaches this with a door already open; an effect that unlocks without
--- choosing can, and the difference is filtered out here rather than by a caller.
---
--- The EVENT is recorded here rather than by the caller, so the two cannot drift:
--- CR 709.5h is a fact about the designation being given, and this is where it is
--- given.
+-- IDEMPOTENT by CR 709.5h: a permanent that already has the designation is
+-- given nothing and nothing fires. An effect that unlocks without choosing a
+-- LOCKED half can reach this with a door already open.
 --
 -- The ACTOR is CR 709.5h/709.5i's "a player unlocks", passed in because only the
 -- caller knows it: rule 709.5e's payer, or the controller of the resolving
@@ -371,31 +356,18 @@ lockHalf oid half =
 -- of the two unlocked designations and gets the other, or when it has neither
 -- designation and gains both."
 --
--- Taking the designation set rather than the object, so both writers of
+-- Takes the designation set rather than the object, so both writers of
 -- Object.unlockedHalves -- unlockHalves above and changeZoneAttaching's mkObj
--- below, which is CR 709.5d's entry designation -- can hand over the set they are
--- about to store rather than re-reading a GameState that has or has not been
--- modified yet. THE SAME helper at both, so the two cannot drift apart about what
--- "fully" means; that shared call is the only cover the ENTRY site has, and no
--- board can change that -- CR 709.3 makes a player cast one half, so rule 709.5d
--- gives at most one designation and a two-door Room can never arrive fully
--- unlocked. Only unlockHalves reaches CR 709.5i's second branch, which
--- data/scenarios/room's "CR 709.5i a Room that gains both designations at once fires
--- once" proves. Computed AT THE WRITE and carried on GameEvent.HalfUnlocked for
--- the reason that event's own comment gives: by the time a trigger is matched the
--- board has moved on.
+-- (CR 709.5d) -- hand over the set they are about to store. An entry gives at
+-- most one designation, so only unlockHalves reaches CR 709.5i's second branch,
+-- which data/scenarios/room's "CR 709.5i a Room that gains both designations at
+-- once fires once" proves. Computed AT THE WRITE and carried on
+-- GameEvent.HalfUnlocked: by the time a trigger is matched the board has moved
+-- on.
 --
--- ALL the halves and not merely two, though CR 709.5 knows only a left and a
--- right: the question the rule asks is whether any half is still locked (CR
--- 709.5c), and asking it of every face is the same answer for a two-faced card
--- and an honest one for anything else. `all` and not `any` is the whole content
--- of this function -- one designation on a two-door Room is exactly the case CR
--- 709.5i does not fire on.
+-- ALL the halves: the rule asks whether any half is still locked (CR 709.5c).
 --
--- False for a card with no shared type line, which is CR 709.5's own scope: a
--- card with one face would otherwise be "fully unlocked" by having no locked
--- halves, and it has no halves at all. Nothing calls this for one, but the guard
--- is the rule rather than defensiveness.
+-- False for a card with no shared type line, which has no halves (CR 709.5).
 --
 -- Nothing -- an object with no halves (Game.halvesOf) -- answers False, there
 -- being no faces to compare against.

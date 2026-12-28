@@ -1068,17 +1068,6 @@ entryHandover legal resolving source controller gs under =
           let handed = Map.findWithDefault Set.empty slot (Filter.slotObjects (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)))
           Just (\oid -> handedTo putter (if Set.member oid handed then other else putter))
 
--- The askers below (namesChooser, askedChooser) read the ONE seat a choice
--- opcode's chooser reference names, through decidersOf. A RELATION goes through
--- Players.chooserOffer (CR 801.5c: the scenario "CR 801.5c a departed opponent's
--- choice goes to the nearest opponent out of range"); any other reference naming
--- nobody or several answers Nothing (CR 101.3).
---
--- CR 800.4g: a departed chooser is replaced by a seat the controller picks
--- (Players.answering), as data/scenarios/departure's "CR 800.4g a departed player's
--- choice is made by another opponent" proves. For a COST CR 800.4f leaves it
--- unpaid instead (payGatePaidBy).
-
 -- CR 101.4b: the picks made so far in the enclosing loop that this seat knows
 -- of, each beside its chooser: Scratch.loopPicks less another player's secret
 -- ones (Call to the Void), which only Decide.privyTo's seats have seen.
@@ -1225,6 +1214,15 @@ namesChooser legal resolving source controller gs ref = case ref of
   PlayerRef.Relative relation -> not (Foldable.null (Players.chooserOffer controller gs relation))
   _ -> Foldable.length (decidersOf legal resolving source controller gs ref) == 1
 
+-- The ONE seat a choice opcode's chooser reference names, through decidersOf. A
+-- RELATION goes through Players.chooserOffer (CR 801.5c: the scenario "CR 801.5c
+-- a departed opponent's choice goes to the nearest opponent out of range"); any
+-- other reference naming nobody or several answers Nothing (CR 101.3).
+--
+-- CR 800.4g: a departed chooser is replaced by a seat the controller picks
+-- (Players.answering), as data/scenarios/departure's "CR 800.4g a departed
+-- player's choice is made by another opponent" proves. For a COST CR 800.4f
+-- leaves it unpaid instead (payGatePaidBy).
 askedChooser :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerRef.PlayerRef -> Game.Type.Game (Maybe PlayerId.PlayerId)
 askedChooser resolving source controller legal ref = do
   gs <- State.get
@@ -1903,18 +1901,19 @@ objectRefRecipients legal resolving controller source gs ref =
         -- CR 120.3a: a player is a damage recipient, at whatever width the
         -- reference has -- "each player" (CR 102.1), "each opponent" (CR 102.2,
         -- 109.5), the seat Stuffy Doll chose (CR 614.12a), Deflecting Palm's
-        -- HolderOfBound -- in APNAP order (CR 608.2f), so CR 801.10's range and CR 102.1's departed seat are cut
-        -- where every other reference cuts them. Parun.RangeOfInfluenceSpec's and
-        -- Parun.DepartureSpec's Fanatic of Mogis prove both, and
-        -- the scenario
-        -- range-of-influence/cr-801-10-a-chosen-player-outside-the-controller-s-range-is-dealt-no-damage the chosen seat. The player Filter
-        -- narrows them as the sweep beside it is read, as the effect executes (CR
-        -- 608.2h): Disorder's "each player who controls a white creature", proved by
-        -- the scenario
+        -- HolderOfBound -- in APNAP order (CR 608.2f), so CR 801.10's range and
+        -- CR 102.1's departed seat are cut where every other reference cuts
+        -- them. The Fanatic of Mogis scenarios of
+        -- data/scenarios/range-of-influence and data/scenarios/departure prove
+        -- both, and the scenario
+        -- range-of-influence/cr-801-10-a-chosen-player-outside-the-controller-s-range-is-dealt-no-damage
+        -- the chosen seat. The player Filter narrows them as the sweep beside
+        -- it is read, as the effect executes (CR 608.2h): Disorder's "each
+        -- player who controls a white creature", proved by the scenario
         -- cr-608-2c-disorder-deals-damage-to-each-player-who-controls-a-white-creature.
-        -- The Condition narrows them at the same moment, PlayerRef.Candidate read as
-        -- each: Outpace Oblivion's "each player who doesn't have max speed" (CR
-        -- 702.179e), proved by the scenario
+        -- The Condition narrows them at the same moment, PlayerRef.Candidate
+        -- read as each: Outpace Oblivion's "each player who doesn't have max
+        -- speed" (CR 702.179e), proved by the scenario
         -- outpace-oblivion-deals-two-to-each-player-without-max-speed.
         ObjectRef.Players (PlayersWho.MkPlayersWho playerRef who whose) ->
           let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
@@ -2033,10 +2032,11 @@ recipientSeat source gs recipient = case recipient of
 -- different rather than two spellings of one thing.
 --
 -- EffectController names this effect's controller and lets the funnel REFUSE,
--- which is the printed "sacrifice it": Ray of Command stealing a Thatcher Revolt
--- token before its delayed "sacrifice those tokens" turns on leaves the token on
--- the battlefield, and Parun.ResolveSpec's "CR 701.21a a stolen token is not
--- sacrificed by the player who was told to sacrifice it" is the proof.
+-- which is the printed "sacrifice it": Ray of Command stealing a Thatcher
+-- Revolt token before its delayed "sacrifice those tokens" turns on leaves the
+-- token on the battlefield, and data/scenarios/resolve's "CR 701.21a a stolen
+-- token is not sacrificed by the player who was told to sacrifice it" is the
+-- proof.
 --
 -- PermanentController reads the controller off the permanent instead (CR 613.1b's
 -- layer 2), which is the printed "[that permanent]'s controller sacrifices it" --
@@ -2116,9 +2116,10 @@ entryAttack legal resolving entry gs = case EntryRiders.attacking entry of
   Just (EntryAttack.UnderPlayer slot) -> fmap AttackChoice.Under (onePlayerNamed legal slot resolving gs)
   Just (EntryAttack.ThatPlayer slot) -> fmap (AttackChoice.Specified . AttackTarget.OfPlayer) (onePlayerNamed legal slot resolving gs)
 
--- CR 707.12: the copy `offerCast` offers in the original's place, created in the
--- original's zone, so the original stays where it lies: Parun.CopySpec's Mizzix's
--- Mastery case proves it. Source.OfCardCopy, not OfCard, so CR 704.5e sweeps it.
+-- CR 707.12: the copy `offerCast` offers in the original's place, created in
+-- the original's zone, so the original stays where it lies:
+-- data/scenarios/copy's Mizzix's Mastery scenario proves it. Source.OfCardCopy,
+-- not OfCard, so CR 704.5e sweeps it.
 --
 -- The SAME PRINTING as the original, its CR 707.2 snapshot riding along where it
 -- has one, a REGRESSION FENCE. Object.newIncarnation resets everything else (CR
@@ -2221,13 +2222,14 @@ preventionRider legal controller source kind obligation riderEffects =
 --
 -- A recipient side the card DESCRIBES instead is the other shape and is not
 -- folded: `describedRecipient` below is written onto ONE row, which CR 615.7's
--- "such effects count only the amount of damage; the number of events or sources
--- dealing it doesn't matter" makes a single shared pool over every recipient it
--- admits. Divine Deflection is the countdown's producer, and Parun.Engine.Replacement's
--- rewriteRemaining is where one row spends per point rather than per recipient.
--- CR 615.1's UNBOUNDED shield (Pack Leader) has no amount for that rule to be
--- about, so one row there is simply the row a description needs: with nothing to
--- count down, a row per admitted recipient would prevent exactly the same damage.
+-- "such effects count only the amount of damage; the number of events or
+-- sources dealing it doesn't matter" makes a single shared pool over every
+-- recipient it admits. Divine Deflection is the countdown's producer, and
+-- Parun.Engine.Replacement is where one row spends per point rather than per
+-- recipient. CR 615.1's UNBOUNDED shield (Pack Leader) has no amount for that
+-- rule to be about, so one row there is simply the row a description needs:
+-- with nothing to count down, a row per admitted recipient would prevent
+-- exactly the same damage.
 --
 -- The `rider` is CR 615.5's additional effect, Nothing for a row that has none;
 -- a redirection is not a prevention, so RedirectDamage never passes one.
@@ -2502,11 +2504,12 @@ chooseDamageSource controller resolving context gs filter_ = case filter_ of
 -- Parun.Engine.Replacement.matchesDamageSource rechecks with under CR 609.7b, so
 -- the choice and the recheck cannot read one source two ways.
 --
--- The fallback is what Parun.ReplacementSpec's "a departed source is narrowed by
--- its last known information" proves: Synthetic Turn the Blade narrows to Humans
--- and the Ghitu Fire-Eater its controller names has already paid itself as a
--- cost, so under the bare viewOfObject it satisfies no subtype filter, is never
--- offered, and the redirection watches a source nobody chose.
+-- The fallback is what data/scenarios/prevention's "CR 608.2h a departed source
+-- is narrowed by its last known information, so a Human that has left is
+-- choosable" proves: Synthetic Turn the Blade narrows to Humans and the Ghitu
+-- Fire-Eater its controller names has already paid itself as a cost, so under
+-- the bare viewOfObject it satisfies no subtype filter, is never offered, and
+-- the redirection watches a source nobody chose.
 --
 -- DEDUPED, the classes overlapping wherever a spell's living target is also a
 -- permanent, and ASCENDING out of the same Set, so both the single-candidate
@@ -3046,8 +3049,7 @@ onePerAdmits legal resolving source controller gs per =
 -- ONE function rather than one per opcode, because it is ONE choice: Carth the
 -- Lion's "you may reveal a planeswalker card from among them and put it into
 -- your hand" reveals and moves the SAME card, so the reveal asks this and binds
--- what it showed, and the move reads that binding. Two opcodes each asking their
--- own would be two independent choices, which the printed "and" forbids.
+-- what it showed, and the move reads that binding.
 --
 -- The candidates are read from the state the instruction is reached in (CR
 -- 608.2c) through slotBoundObjects, so every reader of the group sees the same
@@ -3457,13 +3459,14 @@ onStackKind resolving gs = if Game.zoneOf resolving gs == Just Zone.Stack then G
 -- EntryRewrite.ExileFromGraveyard arm files as the entry replacement applies --
 -- inside this window, since the permanent enters as a spell resolves, and the
 -- card belongs to the entering permanent rather than to that spell (Living
--- Lore). It keeps CR 607.2b's link the same way, which Parun.Engine.Event.Core files
--- at the move itself: a card this window saw arrive because somebody else's
--- replacement effect redirected it there was not put in exile by an instruction
--- in the resolving ability, so 607.2a does not claim it and this diff must not
--- overwrite the funnel's entry with `source`. Load-bearing, not incidental --
--- Parun.ZoneTriggerSpec's "CR 607.2b the card Rest in Peace's replacement exiles
--- is linked to IT" is what proves it.
+-- Lore). It keeps CR 607.2b's link the same way, which Parun.Engine.Event.Core
+-- files at the move itself: a card this window saw arrive because somebody
+-- else's replacement effect redirected it there was not put in exile by an
+-- instruction in the resolving ability, so 607.2a does not claim it and this
+-- diff must not overwrite the funnel's entry with `source`. Load-bearing, not
+-- incidental --
+-- data/scenarios/leaves-trigger/cr-607-2b-the-card-rest-in-peace-exiles-is-linked-to-it-not-to-promise.json
+-- proves it.
 --
 -- Filed for a SPELL's effects too, where CR 607.2a scopes the link to an
 -- activated or triggered ability -- unreadable as a link, since CR 608.2n puts
@@ -3600,16 +3603,16 @@ exiledFromStack source = case source of
 -- Game.isAbility read -- never which card it is.
 --
 -- A copy of a SPELL gets a Source of its own (CR 112.1a's spell with no card),
--- while a copy of an ABILITY keeps the original's Source unchanged: CR 707.10b's
--- "a copy of an ability has the same source as the original ability", which that
--- payload already carries (the source object and the ability itself). So the
--- rule's second sentence -- an ability referring to its source by name refers to
--- that same object -- and its third -- the copy counts as the same ability for
--- effects counting resolutions -- both hold by construction rather than by
--- anything written here: the OfAbility arm below answers with the very
--- ActivatedAbilitySource it was handed, which is the key
+-- while a copy of an ABILITY keeps the original's Source unchanged: CR
+-- 707.10b's "a copy of an ability has the same source as the original ability",
+-- which that payload already carries (the source object and the ability
+-- itself). So the rule's second sentence -- an ability referring to its source
+-- by name refers to that same object -- and its third -- the copy counts as the
+-- same ability for effects counting resolutions -- both hold by construction
+-- rather than by anything written here: the OfAbility arm below answers with
+-- the very ActivatedAbilitySource it was handed, which is the key
 -- Parun.Engine.Resolve.recordAbilityResolution files a resolution under.
--- Parun.CopySpec's Longtusk Cub case proves the second and its Ashling the
+-- data/scenarios/copy's Longtusk Cub proves the second and its Ashling the
 -- Pilgrim case the third.
 --
 -- A copy of a copy answers with the copy's own printing: CR 707.2's copiable
@@ -3619,12 +3622,13 @@ copyOnStackOf :: Source.Source -> Maybe (Source.Source, StackObjectKind.StackObj
 copyOnStackOf source = case source of
   Source.OfCard pid -> Just (Source.OfSpellCopy pid, StackObjectKind.Spell)
   Source.OfSpellCopy pid -> Just (Source.OfSpellCopy pid, StackObjectKind.Spell)
-  -- CR 723.3c's copy is a spell once cast, so copying it is CR 707.10's ordinary
-  -- case and the result is a copy of a SPELL -- the arm above's answer, off this
-  -- copy's own printing (CR 707.2's copiable values). That is also CR 723.3d's
-  -- "if a prepare spell is copied, the copy is also a prepare spell", in the only
-  -- reading parun can observe; Parun.PreparationSpec's "CR 723.3d Twincast copies
-  -- the cast Jump and the copy is a Jump of its own" is what proves it.
+  -- CR 723.3c's copy is a spell once cast, so copying it is CR 707.10's
+  -- ordinary case and the result is a copy of a SPELL -- the arm above's
+  -- answer, off this copy's own printing (CR 707.2's copiable values). That is
+  -- also CR 723.3d's "if a prepare spell is copied, the copy is also a prepare
+  -- spell", in the only reading parun can observe; data/scenarios/preparation's
+  -- "CR 723.3d Twincast copies the cast Jump and the copy is a Jump of its own"
+  -- is what proves it.
   Source.OfCardCopy pid -> Just (Source.OfSpellCopy pid, StackObjectKind.Spell)
   Source.OfAbility a -> Just (Source.OfAbility a, StackObjectKind.ActivatedAbility)
   Source.OfTrigger t -> Just (Source.OfTrigger t, StackObjectKind.TriggeredAbility)
@@ -3747,11 +3751,11 @@ copyStackSubjects legal resolving controller source gs ref =
 --
 -- THREE SEATS. `controller` reads the effect's own text ("each other creature
 -- YOU control" is Zada's controller). `copier` controls the copies (CR 707.10),
--- so orders them: Precursor Golem's ruling, "That player chooses the order". And
--- "could target" is the ORIGINAL's, judged from ITS controller (CR 109.5):
+-- so orders them: Precursor Golem's ruling, "That player chooses the order".
+-- And "could target" is the ORIGINAL's, judged from ITS controller (CR 109.5):
 -- Ink-Treader Nephilim's ruling has a copy aimed where only the caster's "an
 -- opponent" reached, and countered for it on resolution (CR 608.2b).
--- Parun.CopySpec's Precursor Golem and Radiate groups prove all three.
+-- data/scenarios/copy's Precursor Golem and Radiate scenarios prove all three.
 copyForEachTargets :: PlayerId.PlayerId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectRef.ObjectRef -> Game.Type.Game [Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)]
 copyForEachTargets controller copier resolving source legal original candidateRef = do
   live <- State.get
@@ -3764,22 +3768,19 @@ copyForEachTargets controller copier resolving source legal original candidateRe
       picks = foldMap (\seat -> Slots.copyRetargets seat original gs candidates) caster
   fmap (fmap snd) (askOrder resolving copier fst picks)
 
--- CR 707.10c: "the player may leave any number of the targets unchanged, even if
--- those targets would be illegal. If the player chooses to change some or all of
--- the targets, the new targets must be legal." CR 115.7d says the same of an
--- original spell or ability, which Effect.ChooseNewTargets re-aims.
+-- CR 707.10c: a target may be left unchanged even if it would be illegal, and a
+-- changed one must be legal. CR 115.7d says the same of an original spell or
+-- ability, which Effect.ChooseNewTargets re-aims.
 --
 -- TWO SEATS: `chooser` is asked and draws any CR 406.4 pile, and `controller`
--- -- the object's own -- is CR 109.5's "you" that legality is judged from, since
--- the targets stay the object's. They differ only under Effect.ChooseNewTargets,
--- whose resolving controller chooses for an object someone else may control.
--- Parun.TargetSpec's Redirect group proves both seats.
+-- -- the object's own -- is CR 109.5's "you" that legality is judged from,
+-- since the targets stay the object's. They differ only under
+-- Effect.ChooseNewTargets, whose resolving controller chooses for an object
+-- someone else may control. data/scenarios/target's Redirect scenarios prove
+-- both seats.
 --
--- ONE prompt, not a "may" followed by a choice: leaving every target where it is
--- is an answer to the same question, so a second prompt would ask nothing the
--- first cannot say. Prompt.ChooseTargets is the shape -- per slot, how many
--- targets and which recipients -- and this is the second place it is raised;
--- Parun.Engine.Target.chooseTargets raises it for CR 601.2c's announcement.
+-- ONE prompt, not a "may" followed by a choice: leaving every target where it
+-- is is an answer to the same question.
 --
 -- The OFFERED set per slot is the recipients legal on the board NOW, unioned
 -- with what the copy already targets, which is the rule's two halves: a changed
@@ -3797,10 +3798,8 @@ copyForEachTargets controller copier resolving source legal original candidateRe
 -- exactly what is already chosen -- because then the options are
 -- indistinguishable.
 --
--- Reject-not-repair, as every other announcement is: an answer that names a slot
--- it was not offered, the wrong number of targets, or a recipient outside the
--- offered set leaves the copied targets standing rather than being patched into
--- something the player did not choose.
+-- Reject-not-repair, as every other announcement is: a malformed answer leaves
+-- the copied targets standing.
 --
 -- CR 601.2c's joint check reaches this answer as it reaches a cast's: the offer
 -- above is the UNION over what a sibling slot could take, so two slots that
@@ -3809,14 +3808,10 @@ copyForEachTargets controller copier resolving source legal original candidateRe
 -- re-derivation reads is the card CR 406.4 picked out of a pile -- the order
 -- Parun.Engine.Cast.castProposed takes, chooseTargets drawing before it asks.
 --
--- CR 734.1 is what a rejection falls to, and it is a REVERSAL rather than a
--- remedy of its own: the choice is undone, and the copy is left holding the
--- targets CR 707.10 already gave it. Not rule 707.10c's "may leave any number of
--- the targets unchanged", which is the player's option and not the rules'
--- handling of an illegal one -- the two coincide here only because undoing this
--- particular choice restores exactly that state. CR 734.2's redo has no analogue
--- inside a resolution: nobody holds priority, and a pure prompt-to-answer
--- decider re-asked would loop on a stubborn answer.
+-- CR 734.1 is what a rejection falls to: undoing the choice leaves the copy
+-- holding the targets CR 707.10 already gave it. CR 734.2's redo has no
+-- analogue inside a resolution: nobody holds priority, and a pure
+-- prompt-to-answer decider re-asked would loop on a stubborn answer.
 chooseNewTargetsFor :: Bool -> ObjectId.ObjectId -> PlayerId.PlayerId -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 chooseNewTargetsFor unannounced source chooser controller copyId = do
   gs <- State.get
@@ -3862,10 +3857,10 @@ chooseNewTargetsFor unannounced source chooser controller copyId = do
         -- -- the object CR 113.7a's source reads (power, owner, CR 607.2d's
         -- chosen colour) are asked of -- and a copied ability keeps its
         -- original's source (Game.abilitySourceOf). A spell copy is its own
-        -- source. Parun.TargetSpec's "a Lithoform Engine copy of the Paladin's
-        -- ability" is the proof.
+        -- source.
+        -- data/scenarios/target/cr-707-10c-a-lithoform-engine-copy-of-the-paladin-s-ability-aims-at-the-chosen-colour.json
+        -- is the proof.
         aimer = Maybe.fromMaybe copyId (Game.abilitySourceOf copyId gs)
-        --
         -- A target the object already has keeps the tag it was chosen under, so
         -- one whose types have changed is offered once (CR 115.3) and is the
         -- same recipient throughout this choice. CR 608.2b re-tags it. The
@@ -3916,9 +3911,9 @@ chooseNewTargetsFor unannounced source chooser controller copyId = do
         --
         -- CR 115.7d's joint half: the new targets "must not cause any unchanged
         -- targets to become illegal". So the joint check refuses only what was
-        -- NOT already refused under the object's current targets -- an unchanged
-        -- target already illegal stands, one legal before must stay legal.
-        -- Parun.TargetSpec's Bioshift cases prove both halves.
+        -- NOT already refused under the object's current targets -- an
+        -- unchanged target already illegal stands, one legal before must stay
+        -- legal. data/scenarios/target's Bioshift scenarios prove both halves.
         let stands slot picked = Set.isSubsetOf picked (Set.union (Map.findWithDefault Set.empty slot current) (Map.findWithDefault Set.empty slot fresh))
             already = Target.jointlyIllegal (Slots.resolvingKind copyId gs) (Slots.resolvingAbilityName copyId gs) (Slots.resolvingRequirements copyId gs) (Just controller) seed aimer slots current gs
             caused slot refused = not (Set.isSubsetOf refused (Map.findWithDefault Set.empty slot already))
@@ -3960,19 +3955,17 @@ retargetOne reaim picked source oid = do
       -- (docs/decisions/which-targets-trigger-psychic-battle.md). By object, a
       -- kept target's types perhaps having changed (the scenario
       -- cr-115-7e-a-target-kept-among-new-ones-is-not-targeted-anew-though-its-types-changed).
-      -- Parun.TargetSpec's Redirect group proves the rest. Stamped with `source`, the
-      -- change's own (BecameTarget.changedBy). Chosen only where `picked`:
-      -- data/scenarios/psychic-battle's Grip of Chaos and Spellskite cases
-      -- prove it.
+      -- data/scenarios/target's Redirect scenarios prove the rest. Stamped with
+      -- `source`, the change's own (BecameTarget.changedBy). Chosen only where
+      -- `picked`: data/scenarios/psychic-battle's Grip of Chaos and Spellskite
+      -- cases prove it.
       after <- State.get
       let changed = Map.differenceWith (\new old -> let fresh = Recipient.withoutReferents new old in if Set.null fresh then Nothing else Just fresh) (Slots.targetsOnStack oid after) before
       Monad.unless (Map.null changed) (Event.becameTarget after oid kind aimer (Just source) picked changed)
       pure answer
 
--- CR 115.7a: "each target can be changed only to another legal target", a
--- target that can't be "is unchanged, even if the original target is itself
--- illegal by then", and "if all the targets aren't changed to other legal
--- targets, none of them are changed". Effect.ChangeTargets' re-aim, with
+-- CR 115.7a: each target may be changed only to another legal one, and if they
+-- cannot all be, none is. Effect.ChangeTargets' re-aim, with
 -- chooseNewTargetsFor's two seats and range cut: `chooser` is asked,
 -- `controller` -- the object's own -- is who legality is judged from.
 --
@@ -4226,14 +4219,14 @@ divisionMoves bindings movable slot =
 -- "choices made when casting or activating it (mode, targets, the value of X,
 -- whether it was kicked ...)", replacing its own -- and has none when the
 -- original is not on the stack, as Transcantation's ruling reads it ("it stops
--- having any targets"), which Parun.CopySpec's Transcantation cases prove.
--- CopyStackObject's arm carries the same decisions by copying the
--- whole object (CR 707.10); here the object stays, so the decisions are named:
--- every binding but the reserved ones that are the subject's own (its
--- controller, itself, its copy stamp), and the cast records rule 707.2 lists.
--- With no original on the stack it is Object.unannounced, which CR 608.2b's
--- Resolve.targetsAllIllegal reads.
--- data/scenarios/copy's "CR 707.2 a spell that becomes a copy of a Bolt" proves it.
+-- having any targets"), which data/scenarios/copy's Transcantation scenarios
+-- prove. CopyStackObject's arm carries the same decisions by copying the whole
+-- object (CR 707.10); here the object stays, so the decisions are named: every
+-- binding but the reserved ones that are the subject's own (its controller,
+-- itself, its copy stamp), and the cast records rule 707.2 lists. With no
+-- original on the stack it is Object.unannounced, which CR 608.2b's
+-- Resolve.targetsAllIllegal reads. data/scenarios/copy's "CR 707.2 a spell that
+-- becomes a copy of a Bolt" proves it.
 acquireChoices :: Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Acquisition.Acquisition -> Maybe Object.Object -> Object.Object -> Object.Object
 acquireChoices copiedSpell acquisition mOriginal subject =
   let own = Set.fromList [Binding.you, Binding.triggerSource, Binding.copySource, Binding.ownCopySource, Binding.turnedCopySource, Binding.upMergeSource, Binding.shownMergeSource, Binding.beneathShape]
@@ -5289,7 +5282,6 @@ countersHad viewOf resolving legal gs fromSlot kind =
       narrow m = maybe m (Map.restrictKeys m . Set.singleton) kind
       had oid = maybe Map.empty Filter.counters (viewOf oid)
    in -- A kind recorded at zero is dropped: it is not a kind the object HAD.
-      --
       -- A slot binding a tally of its own (Binding.thoseKinds) names no object:
       -- the counters are the ones the trigger's event put (CR 122.6), not all
       -- the permanent has -- Captain Marvel, Apex Avenger's "the same number
@@ -5435,11 +5427,12 @@ bindEarthbentLand resolving land gs =
 -- timestamps where the rule states one effect: every part is an APPEND to a
 -- layer-6 list, so no board tells them apart.
 --
--- Read off the COPIABLE characteristics (CR 707.2, 702.165b), less every ability
--- an effect gave it (CR 702.165c, Projection.View.withoutExceptedAbilities), and
--- as they were when the ability was put on the stack (CR 702.165d,
--- Binding.placedSourceCopyOf), the live read being the fallback.
--- Parun.KeywordTriggerSpec's Backup group's two CR 702.165d cases prove it.
+-- Read off the COPIABLE characteristics (CR 707.2, 702.165b), less every
+-- ability an effect gave it (CR 702.165c,
+-- Projection.View.withoutExceptedAbilities), and as they were when the ability
+-- was put on the stack (CR 702.165d, Binding.placedSourceCopyOf), the live read
+-- being the fallback. data/scenarios/keyword-trigger's two cr-702-165d
+-- scenarios prove it.
 --
 -- A keyword is granted once per written instance, less backup's own family and
 -- every keyword printed ABOVE this line. A static ability travels as one
@@ -7224,9 +7217,9 @@ gateOptionsFor resolving source payer options gs =
 -- only the payable ones are offered (CR 118.3), and the payer picks among them
 -- with Prompt.ChooseCost, asked only where two or more are payable; an answer
 -- outside them pays nothing. Then Prompt.ChooseToPay over the option picked, so
--- an optional cost can still be declined. Proved by Parun.ResolveSpec's "CR
--- 118.12 a choice of costs" group. Both prompts carry `earlier`, what the
--- payers before this one answered (CR 101.4b).
+-- an optional cost can still be declined. Proved by data/scenarios/resolve's
+-- Torment of Venom scenarios. Both prompts carry `earlier`, what the payers
+-- before this one answered (CR 101.4b).
 payGateAgreed :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayOffer.PayOffer -> Seq.Seq (PlayerId.PlayerId, PayerAnswer.PayerAnswer) -> PlayerId.PlayerId -> PayGate.PayGate -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Cost.Type.Cost Keyword.Type.Keyword) -> NonEmpty.NonEmpty (Cost.Type.Cost Keyword.Type.Keyword) -> Game.Type.Game (Maybe (Cost.Type.Cost Keyword.Type.Keyword))
 payGateAgreed resolving source controller offer earlier payer gate slots owed options = do
   gs <- State.get

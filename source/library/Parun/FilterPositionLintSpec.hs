@@ -461,11 +461,9 @@ canHostSubjectCounts card =
    in (total True, total False)
 
 -- Every occurrence of one atom's codec tag in an ENCODED face. The completeness
--- witness for the traversal above: Parun.Codec.Face.toJson visits every field
--- of a Face and every type under it, is round-tripped by
--- Parun.CardsSpec's per-card round trip, and was
--- written for another purpose entirely -- so a Filter position cardFilters forgets
--- is one this still sees.
+-- witness for the traversal above: Parun.Codec.Face visits every field of a Face
+-- and every type under it, and Parun.CardsSpec round-trips it per card, so a
+-- Filter position cardFilters forgets is one this still sees.
 --
 -- A tag and not a name: Parun.Codec.Filter spells a nullary atom
 -- `Common.nullary "CanHostSubject"`, so the only string equal to one of these in
@@ -4200,99 +4198,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- NOT vacuous: the pool authors the operand, and every card that does is
     -- ACCEPTED here rather than skipped.
     --
-    -- At most, against the mana value: Celestine, the Living Saint; Moseo,
-    -- Vein's New Dean, in an up-to-one slot; Rodolf Duskbringer, in a reflexive
-    -- trigger's slot bounded by the life gained this turn; Ratchet, Field Medic, through a
-    -- DELAYED ability (CR 603.12's reflexive, whose slot is baked and matched
-    -- exactly as an ordinary trigger's is); Venerable
-    -- Warsinger, whose X is CR 603.2's own event amount; Stir the Grave, the first
-    -- on a SPELL, whose X CR 601.2b announces one step before CR 601.2c chooses the
-    -- target, and Blue Sun's Twilight, Confront the Past, Profane Command and Kozilek's Command (each in one mode) and Agadeem's
-    -- Awakening (in an any-number slot) likewise; Dune Drifter, on an ENTERS trigger, whose X CR 107.3m inherits
-    -- from the spell that became its source, as does Kinetic Ooze's in an
-    -- up-to-one slot, and Thieving Skydiver, whose X is its kicker's; Synthetic Borrowed Exhumation, the first whose slot is also JOINTLY
-    -- JUDGED (Parun.Engine.Target.jointlyJudged); Synthetic Measured Refrain, whose
-    -- bound folds over what a sibling slot names (data/scenarios/target's "CR 700.2d a
-    -- repeated mode's computed bound measures its own occurrence's sibling
-    -- slot"); Blighted Nightmare, Fabrication Foundry and
-    -- Tameshi, Reality Architect and Minamo Sightbender, on ACTIVATED abilities, whose X CR 602.2b
-    -- announces; Sundering Archaic, whose bound is the colors of mana spent to
-    -- cast its source (CR 601.2h); Astelli Reclaimer, whose bound is the
-    -- amount of it; Squirming Emergence, whose bound counts the permanent
-    -- cards in its controller's graveyard; and Lay Down Arms, whose bound
-    -- counts the Plains its controller controls; Drown in the Loch, in both
-    -- modes, whose bound counts the graveyard of each candidate's controller;
-    -- and Entrancing Lyre, against power, on an ACTIVATED ability.
-    --
-    -- Exactly, against the mana value: HELIOS One, Chthonian Nightmare, Shelob, Dread
-    -- Weaver, Ink-Eyes, Servant of Oni Avatar, Jet Collector, Gelatinous Cube, Sequence Engine, Bronzebeak Foragers, Geth, Lord of the Vault, Likeness Looter, Lazav, the Multifarious, League Guildmage (a spell's), Linessa, Zephyr Mage (an activated ability's announced X), The Mycosynth Gardens, Rydia, Summoner of Mist, Tamiyo, Compleated Sage, Sorin, Vengeful Bloodlord (an activated ability's announced X), Synthetic Counted, Announced, Wide, Paired, Total and Divided
-    -- Verdict, Synthetic Wide Muster on a modal trigger, Spell Blast, Detonate, Disembowel, Kaervek's Purge, Deepfire Elemental, Ent-Draught Basin, Gorilla Shaman, Hearth Kami and Plaguebearer (an activated ability's announced X), Molder, Lullmage's Domination, Entrancing Melody, Dominate and Stolen by the Fae in a slot, and Fear of Change and Ornate Imitations in a reference
-    -- pick, at the top level and
-    -- inside a ForEachNumber body; Momir Vig, Simic Visionary Avatar and Sliver
-    -- Queen Avatar in a copy's reference pick, whose bounds are the X paid and
-    -- the cast spell's mana value; Isareth the Awakener and Halo Forager in a
-    -- reflexive delayed ability's slot, whose amount the arming resolution's
-    -- chosen X binds; Wishing
-    -- Well in one, whose amount is its source's coin counters; Sidisi,
-    -- Regent of the Mire, whose bound is X plus 1.
-    --
-    -- At most and less than, against the mana value on a SPELL whose X shares the
-    -- cost with a count announced beside it: March of Otherworldly Light and March
-    -- of Burgeoning Life.
-    --
-    -- At most, against the power: Spawnbroker's `theirs` slot, Nihiloor's,
-    -- Grishnákh, Brash Instigator's (a reflexive trigger's slot counting the
-    -- amassed Army's power), and Custodi Peacekeeper's, whose bound is a draft note (CR 905.2b). At most,
-    -- against the mana value, in the same exchange's slot: Puca's Mischief.
-    --
-    -- Greater than, against the power, in a combat restriction's affected set:
-    -- Ensnaring Bridge. Less than, against the power, in a pairwise
-    -- restriction's blockers: Kraken of the Straits.
-    --
-    -- At most, against the mana value, in a free-cast grant's spells: Omnipresence and As Foretold.
-    --
-    -- At most, against the mana value, in a cast permission's criterion:
-    -- Maralen, Fae Ascendant and Arcade Gannon.
-    --
-    -- At most, against the mana value, in an enter-as-copy offer's eligible
-    -- filter: Mockingbird.
-    --
-    -- Less than, against the mana value, in a sacrifice trigger's slot, whose
-    -- amount reads the sacrificed creature as it last was: Riveteers Ascendancy.
-    -- The same in an enters trigger's slot, totalling the creature that
-    -- entered: Clement, the Worrywort. The same in a copy's reference pick,
-    -- totalling the creature that entered: Stonehewer Giant Avatar.
-    -- The same in a dies-or-artifact-leaves trigger's slot: Scrap Trawler.
-    --
-    -- At most, against power, in an enters trigger's slot counting your lands:
-    -- Invasion of Lorwyn. At most, against the mana value, in a reflexive
-    -- trigger's slot counting the creatures its parent tapped: Invasion of New
-    -- Phyrexia's back face. At most, against toughness, in a reflexive
-    -- trigger's slot counting your Shrines: Go-Shintai of Hidden Cruelty. At most,
-    -- against the mana value, in a reflexive trigger's slot totalling the counters
-    -- among your permanents: Dimension X Pizzasaur. At
-    -- most, against the mana value, in an attack trigger's slot counting your
-    -- modified creatures: Unforgiving One. At most, against the mana value, in
-    -- an enters trigger's slot counting your Vampires: Dominating Vampire. At
-    -- most, against the mana value, in an enters trigger's slot counting your
-    -- Faeries: Spellstutter Sprite. At
-    -- most, against power, in an attack trigger's slot counting your
-    -- Warriors: Goma Fada Vanguard.
-    -- At most, against power, in an activated ability's slot counting your
-    -- Islands: Vedalken Shackles.
-    -- Less than, against power, in a spell's slot counting your graveyard:
-    -- Temporary Insanity.
-    -- At most, against the mana value, in an attack trigger's slot counting the
-    -- opponents attacked: Custodi Soulcaller.
-    --
-    -- Less than, against a count of +1/+1 counters (Filter.HasCounters), on an
-    -- ACTIVATED ability whose X CR 602.2b announces: Figure of Destiny Avatar.
-    --
-    -- At most, against the mana value, in a dies trigger's slot counting the
-    -- counters on the creature that died: Puca's Covenant.
-    -- At most, against the mana value, in an end-step trigger's slot counting
-    -- life lost: Betor, Ancestor's Voice. The same in a cast trigger's slot
-    -- reading the spell's mana value: Hammerhead Tyrant.
+    -- Synthetic Measured Refrain's bound folds over what a sibling slot names,
+    -- proved by data/scenarios/target's "CR 700.2d a repeated mode's computed
+    -- bound measures its own occurrence's sibling slot".
     assertAuthors
       s
       registry

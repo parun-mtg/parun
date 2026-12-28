@@ -437,10 +437,11 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- exiled card, the ordinary case, sums to itself.
         --
         -- The membership test is the relation, not a zone sweep:
-        -- Parun.PowerToughnessSpec's "CR 607.2a/613.4c the static ability
-        -- reads the card its own trigger exiled" proves it.
-        -- Game.linkedPile's GameState.exile intersection is a REGRESSION
-        -- FENCE.
+        -- data/scenarios/power-toughness's "CR 607.2a/613.4c Phyrexian Ingester
+        -- gets +X/+Y of the card its own imprint trigger exiled" proves it.
+        -- Game.linkedPile's GameState.exile intersection is a REGRESSION FENCE:
+        -- the pile is the cards in exile now, and CR 400.7 mints a new object as
+        -- one leaves.
         --
         -- An empty pile is 0; a member that cannot answer makes the whole
         -- read Nothing, Plus' posture.
@@ -1444,22 +1445,21 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           owner <- Filter.owner =<< viewOf oid
           let entered = Foldable.any (\zc -> ZoneChange.from zc == InZone.zone inZone) (entriesOf oid)
           pure (if Foldable.elem owner pids && entered then 1 else 0)
-        -- CR 601.2a / 400.3, WasCastFrom's arm below, a 0/1: was the
-        -- object this evaluation is aimed at cast, by a player `caster`
-        -- names, out of a copy of the zone `from` names, if it names one?
-        --
-        -- Two hops, because CR 400.7 puts a new object between the cast
-        -- and the entry: the spell is ZoneChange.departed of the
-        -- stack-to-battlefield entry, and GameEvent.SpellCast files the
-        -- zone under that id. `caster` and `from` come apart (Tinybones,
-        -- the Pickpocket); Parun.ConditionSpec's ForeignGraveyardCast
-        -- proves every conjunct. An object that arrived any OTHER way
-        -- answers 0, not Nothing.
         -- CR 601.2i: read on the board the source spell became cast on
         -- (Projection.withCastBoard frames it). An object never cast, a spell
         -- copy included, answers 0: Draconic Roar's ruling of 2015-02-25 has a
         -- copy's caster get no bonus for controlling a Dragon.
         Quantity.AsCast inner -> Filter.asCast context inner
+        -- CR 601.2a / 400.3, a 0/1: was the object this evaluation is aimed at
+        -- cast, by a player `caster` names, out of a copy of the zone `from`
+        -- names, if it names one?
+        --
+        -- Two hops, because CR 400.7 puts a new object between the cast and the
+        -- entry: the spell is ZoneChange.departed of the stack-to-battlefield
+        -- entry, and GameEvent.SpellCast files the zone under that id. `caster`
+        -- and `from` come apart (Tinybones, the Pickpocket);
+        -- Parun.ConditionSpec's ForeignGraveyardCast proves every conjunct. An
+        -- object that arrived any OTHER way answers 0, not Nothing.
         Quantity.WasCastFrom castFrom -> do
           oid <- mOid
           -- An absent zone constrains neither the zone nor its owner (CR 603.4).
@@ -2288,6 +2288,8 @@ landPlayedOf event = case event of
   GameEvent.LandPlayed played -> Just played
   _ -> Nothing
 
+-- CR 702.30a's clock for one object, live or by last known information (CR
+-- 608.2h); empty for an id naming neither, which reads as "no window".
 controlClockOf :: GameState.GameState -> ObjectId.ObjectId -> Map.Map PlayerId.PlayerId ControlClock.ControlClock
 controlClockOf gs oid = Maybe.fromMaybe Map.empty (Game.liveOrLastKnown Object.controlClock LastKnown.controlClock oid gs)
 

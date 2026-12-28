@@ -83,30 +83,21 @@ data EntryRewrite ability effect
   | -- | CR 614.1c / 122.1 / Blue, Loyal Raptor: "enters with a counter of that kind"
     -- for each kind of counter among the permanents matching the Filter.
     WithCounterOfEachKind (Filter.Filter Keyword.Keyword)
-  | -- | CR 614.1c / Faerie Squadron: "[This permanent] enters with [counters] ...
-    -- and with [keywords or quoted abilities]" or "as a [creature type]", one
-    -- printed sentence as ONE row
-    -- -- the counter half rides in the payload rather than in a WithCounters row
-    -- beside it, which CR 616.1 would count as a second replacement effect and
-    -- offer an order for.
+  | -- | CR 614.1c / Faerie Squadron: "[This permanent] enters with [counters]
+    -- ... and with [keywords or quoted abilities]" or "as a [creature type]",
+    -- one printed sentence as ONE row -- a WithCounters row beside it would be
+    -- a second replacement effect CR 616.1 offers an order for.
     --
-    -- Granted as a stored CR 611.2 continuous effect with CR 611.2a's
-    -- rest-of-the-game duration, which is where riot's own grant lands and for
-    -- its reason (Parun.Engine.Event's Riot arm states it). NOT into the copiable
-    -- snapshot ChoiceOf writes, which would be a different rule: CR 707.2 makes
-    -- an "as . . . enters" ability copiable only where it SETS POWER AND
-    -- TOUGHNESS, and this clause sets neither, so a copy of the entered permanent
-    -- does not have the keyword. data/scenarios/replacement's "CR 707.2 a token copy
-    -- of the kicked Squadron has neither the flying nor the counters" is what
-    -- proves the two apart.
+    -- The grant is a stored CR 611.2 continuous effect lasting the rest of the
+    -- game, NOT part of the copiable snapshot: CR 707.2 makes an "as . . .
+    -- enters" ability copiable only where it SETS POWER AND TOUGHNESS.
+    -- data/scenarios/replacement's "CR 707.2 a token copy of the kicked
+    -- Squadron has neither the flying nor the counters" proves the two apart.
     --
-    -- A quoted ability rides the same payload and lands the same way, as a
-    -- stored layer-6 grant (Degavolver's "with 'Pay 3 life: Regenerate this
-    -- creature.'"); Parun.ReplacementSpec's Degavolver group proves it. A
-    -- creature type does too, as a stored layer-4 one (Master Biomancer's "as a
-    -- Mutant in addition to its other types"); the scenario
+    -- Parun.ReplacementSpec's Degavolver group proves a quoted ability, and the
+    -- scenario
     -- master-biomancer-other-creatures-enter-with-counters-equal-to-its-power-and-as-mutants
-    -- proves it.
+    -- a creature type.
     EntersWith (EntersWith.EntersWith ability)
   | -- | CR 616.1b: the object enters under the control of a player in this
     -- relation to the effect's source's controller, chosen by that controller

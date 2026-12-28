@@ -14,8 +14,6 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 
--- | A bare object keyed by the record's field names, replacing the two-element
--- array this payload used to be (#1464).
 codec ::
   (Typeable.Typeable effect, Eq effect) =>
   Codec.Codec effect ->

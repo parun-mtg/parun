@@ -19,24 +19,9 @@
 -- player is the seat recorded as it joined combat.
 -- Those are attackSpec below; Parun.CombatSpec keeps rule 508's own cases.
 --
--- Also the pieces rule 310 needed underneath it, exercised here because this is
--- where a card reaches them: Parun.Types.Defense, CounterKind.Defense,
--- Event.designateProtector, Object.protector and AttackTarget.OfBattle.
---
 -- Invasion of Dominaria // Serra Faithkeeper is the battle every case here is
--- built on. {2}{W} Battle -- Siege,
--- defense 5, "When this Siege enters, you gain 4 life and draw a card",
--- transforming into a 4/4 Angel with flying and vigilance.
---
--- It is deliberately not Invasion of Kaladesh. That card's front face is simpler
--- still, but its BACK face is a Legendary Artifact -- Vehicle with a
--- characteristic-defining power and crew, and a card file must carry both faces
--- honestly. Serra Faithkeeper is two printed keywords, so every line of this card
--- is representable and these cases exercise rule 310 rather than the card.
---
--- Goblin Piker and Bog Wraith join it for the combat cases, and are the pool's
--- plainest bodies: a vanilla 2/1 and a 3/3 whose entire text is swampwalk. Neither
--- is a battle, so attackSpec's cases read rule 310 rather than the attacker.
+-- built on, its back face two printed keywords; Goblin Piker and Bog Wraith are
+-- plain bodies for the combat cases.
 --
 -- And how a battle is defeated: CR 310.12b's intrinsic Siege ability, and CR
 -- 310.7 / 704.5v's state-based action. That is defeatSpec below.
@@ -580,13 +565,9 @@ siegePC s registry = do
   (after, oid) <- castInvasion s registry
   pure (Projection.project oid after)
 
--- Name a protector and answer everything else the ordinary way, the shape
--- S.attackTo takes for CR 507.1's defending player.
 -- CR 310.9a is not a replacement effect (see Event.designateProtector), so nothing
--- competes with CR 310.4b's counters for a CR 616.1e ordering. An answerer that
--- refuses to order replacements is how that is asserted rather than assumed: when
--- the protector choice WAS an EntryRewrite, both rows landed in
--- ReplacementBucket.Other and entering a battle raised this prompt every time.
+-- competes with CR 310.4b's counters for a CR 616.1e ordering: an answerer that
+-- refuses to order replacements asserts that.
 refusesToOrder :: (Stack.HasCallStack) => Prompt.Prompt r -> r
 refusesToOrder p = case p of
   Prompt.ChooseReplacement {} -> error "entering a battle must not ask CR 616.1e to order anything"

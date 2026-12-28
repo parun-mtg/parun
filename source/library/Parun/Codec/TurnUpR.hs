@@ -13,11 +13,8 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.TurnUpR as TurnUpR
 
--- | A bare object keyed by the record's field names, replacing the two-element
--- array this payload used to be (#1464).
---
--- `requiring` and `paying` are engine-baked -- Parun.Types.TurnUpR says why -- so
--- each defaults to Nothing and no card file writes either, the posture
+-- | `requiring` and `paying` are engine-baked -- Parun.Types.TurnUpR says why
+-- -- so each defaults to Nothing and no card file writes either, the posture
 -- Parun.Codec.PhasePattern's Among takes.
 codec ::
   (Typeable.Typeable ability, Eq ability, Typeable.Typeable effect, Eq effect) =>

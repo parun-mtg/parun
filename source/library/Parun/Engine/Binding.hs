@@ -119,20 +119,14 @@ placedSourceCopy = SlotName.MkSlotName (Text.pack "placedSourceCopy")
 -- "exile Chronomantic Escape with three time counters on it" is the read a
 -- kinship card's "this creature" is. A COPY of a spell re-stamps it with the
 -- copy's own id, where a copy of an ABILITY keeps the original's under CR
--- 707.10b -- Parun.Engine.Resolve.Arms.Objects's CopyStackObject arm draws that line,
--- and Parun.ResolveSpec's "CR 201.5 a resolving spell naming itself" proves both.
+-- 707.10b -- Parun.Engine.Resolve.Arms.Objects's CopyStackObject arm draws that
+-- line, and data/scenarios/resolve's cr-201-5-the-escape-exiles-itself-* and
+-- cr-707-10-a-copy-of-the-escape-* prove both.
 --
--- Hazard this comment used to only predict, and which #1043 then resolved.
--- CardSpec.hs's "declared slots == read slots" equality lint now walks a card's
--- ABILITY modes as well as its spell's, and it would indeed be unsatisfiable
--- stated naively -- Resolve.slotsOf returns this slot for an effect that reads
--- it, while the rule above forbids the matching targetSlots entry. What makes it
--- statable is the discipline this comment named: CardSpec.modalSlotsOffend
--- SUBTRACTS the reserved names its carrier binds (this one, variableX,
--- chosenModes, copySource, you, thatPlayer, became, thatSpell, thisAbility) from the READ side
--- before comparing, rather than adding them to the declared side. Loosening it
--- back to a subset check would silently retire its "declared but never read"
--- half, which is the shape the ability lints carried until #1043.
+-- Parun.CardSpec's lint of declared slots against read ones covers abilities' modes
+-- too, so modalSlotsOffend SUBTRACTS the reserved names its carrier binds from
+-- the READ side before comparing. Loosening it to a subset check would silently
+-- retire its "declared but never read" half.
 triggerSource :: SlotName.SlotName
 triggerSource = SlotName.MkSlotName (Text.pack "self")
 
@@ -158,7 +152,8 @@ triggerSource = SlotName.MkSlotName (Text.pack "self")
 -- opcode carrying a PlayerRef, which Parun.Engine.Resolve answers from the
 -- resolving controller with no slot involved. The shape that needs the slot is
 -- damage, whose recipient is an ObjectRef whose only player-reaching arm is a
--- bound one -- Char's "and 2 damage to you" (Parun.CastSpec's Char case).
+-- bound one -- Char's "and 2 damage to you" (data/scenarios/cast's "CR
+-- 109.5/120.3a Char deals 4 to bob and 2 to its caster").
 --
 -- "No card's targetSlots may name it" is lint-enforced as for the names above,
 -- and reaches spells and abilities alike: a card declaring a "you" target slot
@@ -222,22 +217,21 @@ chosenDefendingPlayers = SlotName.MkSlotName (Text.pack "chosenDefendingPlayers"
 -- clause's own instructions read an ordinary slot rather than a "the players who
 -- didn't pay" opcode.
 --
--- Which players are in it depends on Parun.Types.PayBranch: the IfNotPaid branch
--- gets the offered players who did not pay, the IfPaid branch the ones who did,
--- and the IfNonePaid branch every offered player, when none paid.
--- One slot for all three, because the printed word is the same word and which
--- branch a clause is is a fact about the CLAUSE.
+-- Which players are in it depends on Parun.Types.PayBranch: the IfNotPaid
+-- branch gets the offered players who did not pay, the IfPaid branch the ones
+-- who did, and the IfNonePaid branch every offered player, when none paid. One
+-- slot for all three: the printed word is the same.
 --
--- SEVERAL players, which is the whole point and what parts it from
--- `triggerPlayer`: CR 118.12a's rewriting is per player, so a gate whose payer
--- names each opponent makes one offer per opponent and this slot holds every
--- seat whose answer selected the branch. A reader that takes one recipient
--- (Parun.Types.SlotArity.One) therefore reads NOTHING out of it once two seats
--- are in it; PlayerRef.EachInSlot is the reader that takes them all. Bellowing Mauler
--- aims a life-total opcode at this slot -- "each player loses 4 life unless
--- they sacrifice a nontoken creature of their choice" -- and Parun.TriggerSpec's
--- "CR 118.12a only the seats that did not pay lose the life" is where the
--- plural read is proved, on a board where one of three seats paid.
+-- SEVERAL players, unlike `triggerPlayer`: CR 118.12a's rewriting is per
+-- player, so a gate whose payer names each opponent makes one offer per
+-- opponent and this slot holds every seat whose answer selected the branch. A
+-- reader that takes one recipient (Parun.Types.SlotArity.One) therefore reads
+-- NOTHING out of it once two seats are in it; PlayerRef.EachInSlot is the
+-- reader that takes them all. Bellowing Mauler aims a life-total opcode at this
+-- slot -- "each player loses 4 life unless they sacrifice a nontoken creature
+-- of their choice" -- and Parun.TriggerSpec's "CR 118.12a only the seats that
+-- did not pay lose the life" is where the plural read is proved, on a board
+-- where one of three seats paid.
 --
 -- Not a target (nothing was chosen), so CR 608.2b has nothing to re-validate --
 -- Resolve's legalSlot answers True for any slot that declares no target. `you`'s
@@ -290,16 +284,12 @@ mayPlayers = SlotName.MkSlotName (Text.pack "thoseWhoMay")
 facingPlayers :: SlotName.SlotName
 facingPlayers = SlotName.MkSlotName (Text.pack "thoseFacing")
 
--- CR 400.7e / CR 603.6c: the reserved slot under which a zone-change trigger's
--- ARRIVING incarnation is bound -- and, since turned-face-up triggers (CR 603.2)
--- took it, the slot for the object an event trigger's event NAMES more generally.
---
--- ONE slot for "it", the object the EVENT names, whichever condition placed the
--- ability: a departure's new incarnation (Endless Cockroaches), an entrant
--- (Aether Flash), a permanent turned face up (Pine Walker) or given counters
--- (Auntie Ool, Cursewretch), and CR 400.7f's Aura card (Screams from Within).
--- It may be gone by resolution (CR 608.2h), so an effect reading it must
--- tolerate a dead id.
+-- CR 400.7e / CR 603.6c: the reserved slot for "it", the object the EVENT
+-- names, whichever condition placed the ability: a departure's new incarnation
+-- (Endless Cockroaches), an entrant (Aether Flash), a permanent turned face up
+-- (Pine Walker) or given counters (Auntie Ool, Cursewretch), and CR 400.7f's
+-- Aura card (Screams from Within). It may be gone by resolution (CR 608.2h), so
+-- an effect reading it must tolerate a dead id.
 --
 -- For a departure it is not `triggerSource`: that is CR 113.7a's SOURCE as it
 -- last existed, for what the ability says ABOUT itself; this is the CARD where
@@ -1185,13 +1175,14 @@ permanentRecord bindings = Map.restrictKeys bindings (Set.insert devoured paidCo
 -- CR 400.7d / 609.7a: what of permanentRecord an ability the permanent TRIGGERS
 -- carries, given the slots the ability reads. emergeSacrifice and devoured only
 -- where it reads them: bound unread, they would be sources the ability refers
--- to (cr-609-7a-an-emerged-permanents-trigger-does-not-refer-to-the-creature-sacrificed).
--- Not returnedPermanent: only the entry replacement reads it, and an
--- ability on the stack holding it would refer to the returned creature, which
--- no triggered text names. Parun.ScenarioSpec's "CR 609.7a a web-slung
--- permanent's trigger does not refer to the creature returned for its cost"
--- proves it. Not discardedCard either, for the same reason: only Dralnu's Pet's
--- entry replacement reads it.
+-- to
+-- (cr-609-7a-an-emerged-permanents-trigger-does-not-refer-to-the-creature-sacrificed).
+-- Not returnedPermanent: only the entry replacement reads it, and an ability on
+-- the stack holding it would refer to the returned creature, which no triggered
+-- text names. data/scenarios/prevention's "CR 609.7a a web-slung permanent's
+-- trigger does not refer to the creature returned for its cost" proves it. Not
+-- discardedCard either, for the same reason: only Dralnu's Pet's entry
+-- replacement reads it.
 triggeredRecord :: Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 triggeredRecord reads_ bindings =
   Map.withoutKeys
@@ -1284,25 +1275,23 @@ producedMana = SlotName.MkSlotName (Text.pack "thatProducedMana")
 -- even where CR 400.7e withholds the arrival.
 --
 -- Bound for the BYSTANDER conditions only -- a TriggerCondition.Leaves whose
--- subject is not the source, any destination, where Cleopatra, Exiled
--- Pharaoh's "draw a card for each counter on it" reads it, and, for CR 303.4b's
--- enchanted creature, an Attached Leaves, where Banewasp Affliction's "that
--- creature's controller loses life equal to its toughness" reads it, and
--- CR 701.21a's PermanentSacrificed, where Prowling Geistcatcher's "if that
--- creature was a token" reads it. A batched TriggerCondition.LeavesZone binds
--- its departed CARDS here as a group, Spirit of Resilience's "those cards"
--- (Parun.Engine.Event.Binding.leavesZoneSlots). Under a self TriggerCondition.Leaves the
--- departed id already IS CR 113.7a's `triggerSource`, so a second name for one
--- object would be the redundancy a Self PutIntoZone's empty floor
--- declines.
+-- subject is not the source, any destination, where Cleopatra, Exiled Pharaoh's
+-- "draw a card for each counter on it" reads it, and, for CR 303.4b's enchanted
+-- creature, an Attached Leaves, where Banewasp Affliction's "that creature's
+-- controller loses life equal to its toughness" reads it, and CR 701.21a's
+-- PermanentSacrificed, where Prowling Geistcatcher's "if that creature was a
+-- token" reads it. A batched TriggerCondition.LeavesZone binds its departed
+-- CARDS here as a group, Spirit of Resilience's "those cards"
+-- (Parun.Engine.Event.Binding.leavesZoneSlots). Under a self
+-- TriggerCondition.Leaves the departed id already IS CR 113.7a's
+-- `triggerSource`.
 --
 -- Every read of it is CR 608.2h's last known information --
--- Parun.Engine.Resolve.Slots.effectViewOf is what licenses that for this slot, exactly
--- as it does for `sacrificedPermanent`, and for the same reason: the object is
--- gone by construction, so viewWithLastKnown's blank answer for a non-source id
--- would leave the clause permanently unanswerable. The trigger's own intervening
--- "if" needs no arm there, Parun.Engine.Event.Trigger.interveningHolds and
--- Parun.Engine.Stack's CR 608.2a re-check both reading the unscoped view already.
+-- Parun.Engine.Resolve.Slots.effectViewOf is what licenses that for this slot,
+-- as for `sacrificedPermanent`: the object is gone by construction. The
+-- trigger's own intervening "if" needs no arm there,
+-- Parun.Engine.Event.Trigger.interveningHolds and Parun.Engine.Stack's CR
+-- 608.2a re-check both reading the unscoped view already.
 --
 -- Not a target (CR 115.10a; nothing was chosen), so the same CR 608.2b posture
 -- and the same "no card's targetSlots may name it" sweep as `became` and
@@ -1483,11 +1472,9 @@ castSpellX = SlotName.MkSlotName (Text.pack "thatSpellsX")
 -- Parun.Engine.Engine.placeBorne as the ability is put on the stack, alongside
 -- `triggerSource` and `you`.
 --
--- Distinct from `triggerSource` (CR 113.7), which names the ability's SOURCE:
--- rule 602.2a creates the ability as an object that is not the source, and the
--- two carry different records -- CR 400.7d's mana is the source's for the spell
--- that became it and the ability's for the activation. Reading the source would
--- answer about the wrong payment.
+-- Distinct from `triggerSource` (CR 113.7), which names the ability's SOURCE,
+-- an object with its own records: CR 400.7d's mana is the source's, the
+-- activation's the ability's.
 --
 -- Not a target, so the same CR 608.2b posture as `castSpell`; the "no card's
 -- targetSlots may name it" rule and Parun.CardSpec's binding sweep apply here
@@ -1547,15 +1534,12 @@ withAnnouncedTargets aiming =
 -- spell or ability"), and a permanent the bearer watches becoming one (a
 -- Matching subject, Diffusion Sliver's). The object bound is the same field of the same event each way.
 --
--- Distinct from `castSpell` even though both name a stack object: that one is the
--- spell a CAST event named, and an activated ability targeting a warded permanent
--- records no cast event at all. A payload naming the wrong one would still
--- typecheck, so two slots make the mismatch a dead name instead.
+-- Distinct from `castSpell`, the spell a CAST event named: an activated ability
+-- targeting a warded permanent records no cast event. Two slots make a
+-- mismatched payload a dead name.
 --
--- Distinct from `triggerSource` (CR 113.7a) for `castSpell`'s reason: the bearer
--- is a permanent watching the stack, and the targeting object is another object
--- entirely -- one an opponent controls under the relation both readers' printings
--- narrow to.
+-- Distinct from `triggerSource` (CR 113.7a): the bearer is a permanent watching
+-- the stack.
 --
 -- ONE object, never a group: each chosen object becomes a target once (CR
 -- 601.2c; Unsettled Mariner's ruling), so a spell naming the bearer twice is
@@ -1642,16 +1626,12 @@ blockingOrBlocked = SlotName.MkSlotName (Text.pack "thatBlockingOrBlockedCreatur
 -- `triggerPlayer`, though this condition binds only the creature: rule 702.83a
 -- names no player.
 --
--- NOT `triggerSource` (CR 113.7a), and that is the whole reason it exists: rule
--- 702.83a's condition is "a creature YOU CONTROL attacks alone", so the bearer
--- watches the declaration and is routinely a different permanent from the
--- attacker -- an untapped Aven Squire held back while another creature attacks
--- is the ordinary case, not the corner one.
+-- NOT `triggerSource` (CR 113.7a): rule 702.83a's condition is "a creature YOU
+-- CONTROL attacks alone", so the bearer is routinely a different permanent from
+-- the attacker.
 --
--- Distinct from `blockedCreature` even though both name an attacking creature:
--- that one is the attacker a BLOCK named (CR 509.3b), read from the blocker's
--- side, and a payload naming the wrong one would still typecheck. Two slots make
--- the mismatch a dead name instead.
+-- Distinct from `blockedCreature`, the attacker a BLOCK named (CR 509.3b), read
+-- from the blocker's side. Two slots make a mismatched payload a dead name.
 --
 -- Also CR 508.4's creature put onto the battlefield attacking, under a Matching
 -- Enters whose Filter requires it (Parun.Engine.Event.Binding.entersSlots), so

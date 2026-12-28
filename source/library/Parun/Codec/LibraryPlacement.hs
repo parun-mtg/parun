@@ -11,20 +11,10 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 
 -- | A stated placement writes its OWN tag and carries the position as the
--- payload, rather than passing the position's tag through as the placement's.
--- Passing it through read as though a placement were a widened position, and it
--- cost the schema the claim 'Arm.tagged' otherwise makes: a decoder dispatching
--- on the JSON type of what it was handed cannot be stated as @oneOf@ over
--- branches a reader can tell apart (#1304).
+-- payload, so the schema's @oneOf@ branches stay apart (#1304).
 --
--- The two tags were also what told a placement from a zone in
--- 'Parun.Codec.Effect'\'s @moveTail@. That function is gone (#1305): a placement
--- is now a NAMED KEY on 'Parun.Types.MoveToZone', so nothing has to tell the two
--- apart by shape.
---
--- 'LibraryPlacement.EndChosenBy' writes two tags: @OwnerChooses@ for the owner's
--- choice, the spelling every card wrote before a chooser could be named, and
--- @EndChosenBy@ carrying the named chooser.
+-- 'LibraryPlacement.EndChosenBy' writes two tags: @OwnerChooses@ for the
+-- owner's choice, and @EndChosenBy@ carrying the named chooser.
 codec :: Codec.Codec LibraryPlacement.LibraryPlacement
 codec =
   Arm.tagged

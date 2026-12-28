@@ -9,11 +9,10 @@ import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.Discard as Discard
 
--- | Tagged like every other sum. Each arm carries a payload of its own rather
--- than a positional array (#1464): Counted's is the record CR 701.9b's two
--- questions make -- who, and how many -- and These' is the ref that names the
--- set outright, with the slot it may bind. AnyNumber's is CountedDiscard's
--- with the count left to the discarding player.
+-- | Counted's payload is the record CR 701.9b's two questions make -- who, and
+-- how many -- and These' is the ref that names the set outright, with the slot
+-- it may bind. AnyNumber's is CountedDiscard's with the count left to the
+-- discarding player.
 codec :: Codec.Codec Discard.Discard
 codec =
   Arm.tagged

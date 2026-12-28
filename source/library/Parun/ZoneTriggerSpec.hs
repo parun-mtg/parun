@@ -4,7 +4,7 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Parun.Engine.Trigger over zone changes: the graveyard, exile and command
+-- Parun.Engine.Event.Trigger over zone changes: the graveyard, exile and command
 -- zones, entering and leaving the battlefield, and CR 603.10a's look-back at
 -- the game state the leaving object left behind. The machinery is
 -- Parun.TriggerSpec.
@@ -330,28 +330,6 @@ graveyardTriggerSpec s registry =
           Spec.assertBool s (Set.member (CardName.MkCardName $ Text.pack "Soul Warden") (namesIn Zone.Graveyard S.alice entered)) "the Warden is in the graveyard"
           Spec.assertEqWith s "and a creature entering fires nothing" (fmap PendingTrigger.source (gathered entered)) []
 
--- CR 113.6m for a TRIGGERED ability: "an ability whose cost or effect specifies
--- that it moves the object it's on out of a particular zone functions only in
--- that zone". The rule says "an ability", not "an activated ability", and
--- Parun.ActivateSpec's Reassembling Skeleton is the same sentence read off an
--- activated one.
---
--- Squee, Goblin Nabob {2}{R} Legendary Creature -- Goblin 1/1, "At the beginning
--- of your upkeep, you may return this card from your graveyard to your hand."
--- (name, cost, type line, P/T and oracle text checked against Scryfall.) The
--- printing that makes the rule bite, because CR 113.6k cannot reach it: "at the
--- beginning of your upkeep" is a condition that triggers perfectly well from the
--- battlefield, so the only thing that says "graveyard" is the effect's own
--- words.
---
--- The controls are built to leave the zone derivation as the sole difference:
---
---   * Bitterblossom sits in the SAME graveyard, with the SAME condition, and its
---     effect names no zone. CR 113.6's default keeps it on the battlefield, so
---     the upkeep that fires Squee must pass it over. Without it, a scan that
---     simply offered every graveyard card's every ability would pass.
---   * Squee ON the battlefield at the same upkeep fires nothing, which is the
---     "functions ONLY in that zone" half.
 -- Drought's FIRST sentence, "At the beginning of your upkeep, sacrifice this
 -- enchantment unless you pay {W}{W}" (Oracle text checked against Scryfall) --
 -- CR 118.12a's gate over a MANA cost, where Circling Vultures' is over a
@@ -400,6 +378,11 @@ droughtUpkeepSpec s registry =
           Spec.assertEqWith s "both Plains paid for it" (S.tappedCount S.alice after) 2
           Spec.assertEqWith s "and nothing reached her graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
 
+-- CR 113.6m for a TRIGGERED ability: Squee, Goblin Nabob, whose condition fires
+-- from the battlefield too (CR 113.6k), so only the effect's own words say
+-- "graveyard". Bitterblossom in the SAME graveyard with the same condition is
+-- the control: a scan that offered every graveyard card's abilities would fire
+-- it.
 graveyardEffectZoneTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 graveyardEffectZoneTriggerSpec s registry =
   let squeeName = CardName.MkCardName (Text.pack "Squee, Goblin Nabob")
@@ -835,21 +818,10 @@ diesTriggerSpec s registry =
 -- gets a falsifier below, because a condition that ignored any one of them
 -- would still pass the whole-card case.
 --
--- The dying permanent is read from CR 608.2h last known information, which is
--- not an implementation convenience but CR 603.10a ("some zone-change triggers
--- look back in time. These are leaves-the-battlefield abilities ...") read
--- through CR 603.10's own definition of looking back: "using the existence of
--- those abilities and the appearance of objects immediately prior to the
--- event." By the CR 117.5 boundary the creature is a card in a graveyard,
--- CR 108.4 says "a card doesn't have a controller unless that card represents a
--- permanent or spell", and CR 108.4a would hand a matcher reading the graveyard
--- card its OWNER instead -- so a creature its controller had stolen would be
--- credited back to the player who no longer had it. The Control Magic case at
--- the end is that falsifier.
---
--- Meren's SECOND ability -- the end-step reanimation -- is `merenEndStepSpec`
--- below; the last assertion in this group is what keeps the two from drifting
--- onto different cards.
+-- The dying permanent is read from CR 608.2h last known information, as CR
+-- 603.10a has it. A matcher reading the graveyard card instead would get its
+-- OWNER (CR 108.4a), crediting a stolen creature back to the player who no
+-- longer had it: the Control Magic case at the end.
 --
 -- Two cases here kill the bearer and another creature in one batch, and they are
 -- a PAIR: CR 704.3 makes Day of Judgment's deaths one event, so Meren sees the
@@ -921,6 +893,9 @@ permanentDiesSpec s registry =
 --   * a SECOND batch later, a second counter, or firing once per TURN would pass.
 --   * two death GROUPS inside ONE CR 117.5 scan, two counters:
 --     data/scenarios/zone-trigger/cr-704-3-two-death-groups-in-one-trigger-scan-are-two-trigger-events.json.
+--
+-- A sweep of Effect.MoveToZone is one event likewise:
+-- data/scenarios/zone-trigger/cr-608-2f-four-goblins-swept-into-graveyards-give-the-townsfolk-one-counter.json.
 --
 -- Lethal damage rather than a sweeper, which would kill the bearer the counter is
 -- read off. The Filter and CR 603.10a boards below each change one thing.
@@ -1294,14 +1269,12 @@ leavesBattlefieldSpec s registry =
 -- rather than through its `_ -> Map.empty` fallthrough. A pair that did not
 -- match would pin nothing: both sides would read empty for every condition.
 --
--- The INHERENT conditions are the exception, and it is the rules' rather than an
--- oversight: CR 726.2's and CR 702.179d's abilities hang on no card, so
--- Event.matchesTrigger answers False for them whatever the event and their real
--- matchers live in Parun.Engine.Monarch and Parun.Engine.Speed. Their arms below
--- name the event the RULE names anyway. What the pin says of those two is
--- therefore weaker but not vacuous -- that neither claims a slot the log could
--- never bind -- and it is what fails if either grows a binding arm here without
--- eventBindingSlots being told.
+-- The INHERENT conditions are the exception: CR 726.2's and CR 702.179d's
+-- abilities hang on no card, so Event.matchesTrigger answers False for them
+-- whatever the event, and their matchers are in Parun.Engine.Monarch and
+-- Parun.Engine.Speed. Their arms below name the event the RULE names, so the
+-- pin still fails if either grows a binding arm without eventBindingSlots being
+-- told.
 --
 -- A NON-EMPTY LIST rather than one event, because Event.eventBindingSlots
 -- answers the guaranteed FLOOR -- the slots bound for every event a condition
@@ -2363,29 +2336,6 @@ everyTriggerCondition =
       batching <- [minBound .. maxBound]
       pure (TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action subject Nothing () Nothing Nothing) batching))
 
--- CR 702.46 soulshift N, the first minted keyword ability that TARGETS A CARD IN
--- A GRAVEYARD -- CR 115.2's clause (a) pool, which until now only card data
--- (Raise Dead) reached. Its dies condition is afterlife's and its optional
--- targeted clause is provoke's; what is new is the pool and the filter.
---
--- Kami of Empty Graves, {3}{B} Creature -- Spirit 4/1, whose entire text box is
--- "Soulshift 3". Murder does the killing, modularSpec's reason.
---
--- Alice's graveyard is seeded so that every way the minted filter could be wrong
--- picks a DIFFERENT card, and each wrong card has a SMALLER ObjectId than the
--- right one -- S.identityAnswer takes the least legal recipient, so a widened
--- filter is not merely permitted to go wrong, it is made to:
---
---   * Goblin Piker -- in the graveyard, not a Spirit. Drops out on the subtype.
---   * Shimatsu the Bloodcloaked -- a Spirit, mana value 4. Drops out on rule
---     702.46a's "N or less", which here is 3.
---   * bob's own Disowned Ancestor -- a Spirit of mana value 1 in the WRONG
---     graveyard (CR 400.1), which is what makes PlayerScope.Related You load-bearing.
---
--- leaving alice's Disowned Ancestor ({B} Creature -- Spirit Warrior) as the only
--- legal target. The dead Kami's own graveyard incarnation is a Spirit too and is
--- excluded by its mana value of 4 rather than by an "another" the rule does not
--- print.
 -- Pays wherever `who` is offered a resolution cost, and answers everything else
 -- as S.identityAnswer does -- so a transcript with no ChooseToPay in it says the
 -- prompt was never raised rather than that the offer was refused. The Decider is

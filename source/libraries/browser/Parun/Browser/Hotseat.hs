@@ -112,7 +112,7 @@ data Start
 -- A seat out of time loses (Web.Clock.timed), and one conceding ends the game
 -- where that decides it (Conceded.MkConceded) or else leaves it, the rest playing
 -- on (Leaving.MkLeaving). A seat handed over is its new player's from its next
--- question. It leaves for the home screen through `leave`.
+-- question. Leaving for the home screen goes through `leave`.
 --
 -- The game picks up after the steps in `stored`, each reply made again
 -- (Protocol.resumed). Every step from there is given to `kept` with the time

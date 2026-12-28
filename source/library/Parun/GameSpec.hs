@@ -611,55 +611,22 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
     Spec.assertEqWith s "and his library is whole" (Foldable.length (Game.zoneMembers Zone.Library S.bob after)) 3
     Spec.assertEqWith s "the drawn subgame did not decide the main game (CR 730.1a)" (GameState.result after) Nothing
 
-  -- CR 730.1a #137: "the spell or ability that created the subgame" -- the rule
-  -- names both kinds of object, and Shahrazad and Sindbad (Unknown Event,
-  -- Creature -- Human, type line and Oracle text checked against
-  -- api.scryfall.com) is the printing that reaches the ability half: "whenever
-  -- this creature deals combat damage to an opponent, ... players play a Magic
-  -- subgame ... Each player who doesn't win the subgame loses half their life,
-  -- rounded up." Scryfall o:subgame include:extras (2026-08-19) returns five
-  -- cards, and the other four -- Shahrazad, Enter the Dungeon, The Countdown Is
-  -- at One, Tug of War -- are Sorceries; a sixth that played one from an ability
-  -- would refute nothing here, but would be the better-ranked producer if it were
-  -- black border (docs/design.md section 6).
+  -- CR 730.1a: Shahrazad and Sindbad's trigger is the one printing whose
+  -- ABILITY creates a subgame (Scryfall o:subgame include:extras, 2026-08-19:
+  -- the other four are Sorceries); see #137. The trigger playing its subgame on
+  -- this board is the scenario
+  -- game/cr-730-1a-730-1b-gameplay-a-triggered-ability-plays-the-subgame-and-cr-730-1b-s-winner-is-bound.json,
+  -- and its second ability is Parun.ZoneChangeSpec's.
   --
-  -- THREE SEATS, and the subgame's winner is CAROL -- neither the ability's
-  -- controller nor the player the combat damage was dealt to, so "the player
-  -- CR 730.1b excludes" is a different seat from either of the two the trigger
-  -- itself names.
+  -- "An opponent" is not transcribed, being a rules equivalence: only the
+  -- active player's creatures attack (CR 508.1a), the defending player is an
+  -- opponent (CR 506.2, 506.2a), and an unblocked creature damages what it
+  -- attacks (CR 510.1b).
   --
-  -- THREE DISTINCT LIFE TOTALS and three distinct library sizes: who wins the
-  -- subgame is decided by the libraries (CR 730.3), and the halving is read
-  -- against each payer's own total. 20, 10 (13 less the Sindbad's 3) and 9 halve
-  -- to 10, 5 and 5-rounded-up-from-4.5 -- so a subgame that bound no winner
-  -- charges carol 5 and leaves her on 4, which her printed 9 cannot be confused
-  -- with.
-  --
-  -- The second ability, "{T}: Draw a card and reveal it. If it isn't a land
-  -- card, discard it.", IS transcribed; Parun.ZoneChangeSpec is where it is
-  -- proven.
-  --
-  -- The intervening "if there haven't been any subgames this match" (CR 603.4)
-  -- IS transcribed, over MatchScope.subgamesThisMatch; the case below proves it,
-  -- on this board with the tally already at 1.
-  --
-  -- "An opponent" is not transcribed either, and that one IS a rules equivalence:
-  -- CR 508.1a lets only the active player's creatures attack, CR 506.2 and CR
-  -- 506.2a make the defending player one of the attacking player's opponents, and
-  -- CR 510.1b assigns an unblocked creature's damage to what it is attacking, so
-  -- combat damage a creature deals to a player is always dealt to its
-  -- controller's opponent (Parun.KeywordTriggerSpec's Questing Beast case makes
-  -- the same reading of the same printed phrase).
-  --
-  -- The trigger playing its subgame on this board is the scenario
-  -- game/cr-730-1a-730-1b-gameplay-a-triggered-ability-plays-the-subgame-and-cr-730-1b-s-winner-is-bound.json.
-  --
-  -- CR 603.4 over CR 100.6a: the SAME board as that scenario with exactly one
-  -- thing different -- the match has already had a subgame -- so Shahrazad and
-  -- Sindbad's intervening "if there haven't been any subgames this match" is
-  -- false and the ability does not trigger at all. Same combat, same damage,
-  -- same mana and the same three libraries, so nothing but the tally can be
-  -- what stops it.
+  -- CR 603.4 over CR 100.6a: the SAME board as that scenario, except that the
+  -- match has already had a subgame, so the intervening "if there haven't been
+  -- any subgames this match" (MatchScope.subgamesThisMatch) is false and the
+  -- ability does not trigger. Nothing but the tally can be what stops it.
   Spec.it s "CR 603.4/100.6a gameplay: Shahrazad and Sindbad does not trigger once the match has had a subgame" $ do
     mountain <- S.printingOf s registry "Mountain"
     sindbad <- S.printingOf s registry "Shahrazad and Sindbad"
@@ -1167,10 +1134,7 @@ turnOrderSpec s registry = Spec.describe s "TurnOrder (CR 800.4)" $ do
     -- 104.2a ends a two-player game the instant alice leaves it, so
     -- Engine.priorityLoop and Engine.runStep can never call
     -- runTurnBasedActions for her again. This case calls it directly
-    -- instead, the same way the CR 800.4b sibling further above isolates
-    -- the promotion guard for a state CR 800.4a makes unreachable in play.
-    -- Deleting the hasActive guard here does not just change what is
-    -- asked -- her Piker actually attacks.
+    -- instead. Without the still-playing guard there her Piker attacks.
     --
     -- The stated defending player is what keeps that load-bearing: a board at
     -- the declare attackers step with Combat.defenders still empty cannot

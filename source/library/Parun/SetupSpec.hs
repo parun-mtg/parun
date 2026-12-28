@@ -718,7 +718,7 @@ restartSpec s registry = Spec.describe s "restart (CR 728)" $ do
     -- restart, so the "back to 20 life / no counters" assertions below are
     -- load-bearing -- Setup.emptyGame already starts players at 20 life with
     -- no counters, so without this mutation the assertions would pass even
-    -- if resetPlayer did nothing.
+    -- if the restart reset nothing.
     mountain <- S.printingOf s registry "Mountain"
     let g0 = addMany mountain 8 S.bob (addMany mountain 8 S.alice (Setup.emptyGame S.bothPlayers))
         g1 = S.addPlayerCounter PlayerCounterKind.Poison 3 S.bob g0
@@ -750,8 +750,7 @@ restartSpec s registry = Spec.describe s "restart (CR 728)" $ do
     -- following the procedures set forth in rule 103" -- bob left BEFORE it
     -- ended, so he is not one of them. CR 730.4 says the same for a subgame:
     -- "All players not currently in the subgame are considered outside the
-    -- subgame." Today both rebuild paths set every player's status to Playing
-    -- unconditionally, so bob comes back at 20 life.
+    -- subgame."
     --
     -- Alice's life is knocked down too, so "alice is back to 20" is a real
     -- assertion and not something Setup.emptyGame already produced.

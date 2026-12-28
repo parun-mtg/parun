@@ -35,23 +35,18 @@ data CopyStackObject ability = MkCopyStackObject
     -- | How many copies of each named object: CR 702.40a's "copy it for each
     -- other spell that was cast before it this turn"; a printed "copy" is one.
     quantity :: Quantity.Quantity,
-    -- | CR 707.10: who puts the copy onto the stack, and so owns and controls it
-    -- -- Meletis Charlatan's "the controller of target instant or sorcery spell
-    -- copies it", where the seat is the one that controls a targeted slot's
-    -- object (PlayerRef.HolderOfBound).
+    -- | CR 707.10: who puts the copy onto the stack, and so owns and controls
+    -- it -- Meletis Charlatan's "the controller of target instant or sorcery
+    -- spell copies it" (PlayerRef.HolderOfBound). CR 109.5's "you" is the value
+    -- the codec elides.
     --
-    -- A PlayerRef and not a PlayerId, since only a resolution knows a seat, and
-    -- CR 109.5's "you" -- the resolving ability's own controller -- is the value
-    -- the codec elides, which is what every other producer in the pool means.
+    -- PLURAL where the reference names several seats: one copy per named
+    -- player, in turn order from the active player (CR 405.3), Curse of Echoes'
+    -- "each other player".
     --
-    -- PLURAL where the reference names several seats: one copy per named player,
-    -- in turn order from the active player (CR 405.3), Curse of Echoes' "each
-    -- other player".
-    --
-    -- The copy's controller is also CR 707.10c's chooser (Meletis Charlatan's "That
-    -- player may choose new targets for the copy"), which is the half a board can see:
-    -- Parun.CopySpec's "CR 707.10 the Charlatan's copy is bob's, and bob chooses
-    -- its new target" proves it.
+    -- The copy's controller is also CR 707.10c's chooser: data/scenarios/copy's
+    -- "CR 707.10 the Charlatan's copy is bob's, and bob chooses its new target"
+    -- proves it.
     copier :: PlayerRef.PlayerRef,
     -- | CR 707.9's "except ..." clause, empty for a copy effect that states none.
     -- The SAME list EntryRewrite.AsCopy's clauses, Parun.Types.BecomeCopy and

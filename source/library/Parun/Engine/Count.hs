@@ -274,8 +274,8 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
           -- playerView rather than Filter.playerView, which leaves
           -- Filter.dealtDamageThisTurn empty: Blitzball's source-filtered
           -- Filter.DealtDamageThisTurn under a count over players is the proof
-          -- (Quantity.PlayersDealtDamage asks the unfiltered question, #1577), and
-          -- Parun.DamageSpec's Needle Drop case covers the target road.
+          -- (Quantity.PlayersDealtDamage asks the unfiltered question, #1577),
+          -- and data/scenarios/damage's Needle Drop covers the target road.
           let matching = Maybe.mapMaybe (\pid -> fmap ((,) pid) (keep (bakePerspective viewOf context gs pid predicate) context (Just (playerView gs pid)))) pids
               -- CR 810.10a: a sum of the counters "your opponents have" counts what
               -- opposing TEAMS have, and every member holds the team's count
@@ -462,7 +462,6 @@ boundMember gs aggregation predicate oid =
 -- bottom of the discarding player's library, so the spell returns in both;
 -- under Library of Leng it goes to the top of that library unrevealed, and the
 -- spell does not.
---
 findableAfterMove :: GameState.GameState -> ObjectId.ObjectId -> Bool
 findableAfterMove gs oid = case Game.lookupObject oid gs of
   -- The id is one that DEPARTED, which is the shape a slot bound before the
@@ -966,13 +965,14 @@ aggregate quantityOf evaluated aggregation members =
                         then max without (1 + best (Set.union these used) others)
                         else without
            in toInteger (best Set.empty multiple)
-        -- CR 107.2: a member whose quantity cannot be determined counts 0, and so does
-        -- the maximum over an EMPTY matched set (Arni Brokenbrow's and In Search of
-        -- Greatness' rulings of 2021-02-05). A real negative maximum stays negative.
+        -- CR 107.2: a member whose quantity cannot be determined counts 0, and
+        -- so does the maximum over an EMPTY matched set (Arni Brokenbrow's and
+        -- In Search of Greatness' rulings of 2021-02-05). A real negative
+        -- maximum stays negative.
         -- data/scenarios/activate/arni-brokenbrow-boasts-alone-to-base-power-one.json
-        -- is the proof of the empty set. Parun.CountSpec's Rootha, Mastering the
-        -- Moment group is what proves the objectless member really is read off its
-        -- snapshot.
+        -- is the proof of the empty set. data/scenarios/count's Rootha,
+        -- Mastering the Moment proves the objectless member really is read off
+        -- its snapshot.
         Aggregation.Greatest quantity -> case memberValues quantity of
           [] -> 0
           value : rest -> Foldable.foldl' max value rest
@@ -991,9 +991,10 @@ aggregate quantityOf evaluated aggregation members =
 -- caller's view, since CR 613.1b makes control a layer-2 question.
 --
 -- Observable through Scope.OverPlayers, which folds the players this returns
--- rather than their objects, and Parun.CountSpec's Tyranid Invasion group is
--- what proves CR 102.1's departed seat stays out. Through Scope.InZone a
--- departed seat named outright reads departedHoldings.
+-- rather than their objects, and data/scenarios/count's "CR 800.4a a player who
+-- has conceded is not one of alice's opponents" proves CR 102.1's departed seat
+-- stays out. Through Scope.InZone a departed seat named outright reads
+-- departedHoldings.
 playersFor :: ViewOf -> Filter.Context -> GameState.GameState -> PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]
 playersFor viewOf context gs =
   Players.named
@@ -1831,12 +1832,12 @@ viewOfRecipient peers gs r = case Recipient.playerOf r of
 -- the counters CR 122.2 destroyed and CR 613.4c had already consumed, the combat
 -- status CR 506.4 took away as it left, and the costs paid for it (CR 400.7d).
 --
--- Proved where a trigger reads each: Parun.ConditionSpec's "the entrant killed
--- between the two checks still grows the Knight" (owner), Parun.CountSpec's Dimir
+-- Proved where a trigger reads each: data/scenarios/condition's "CR 608.2i the
+-- entrant killed between the two checks still grows the Knight" (owner), Dimir
 -- Strandcatcher, Sunpearl Kirin (token status), Guildsworn Prowler (blocking),
--- Garna, Bloodfist of Keld (attacking), Mangara, the Diplomat (attack target) and
--- data/scenarios/cryptic-pursuit (face down). attackingBattle and `blockStatus`
--- answer Nothing, and PROTECTOR is unproved: no card asks.
+-- Garna, Bloodfist of Keld (attacking), Mangara, the Diplomat (attack target)
+-- and data/scenarios/cryptic-pursuit (face down). attackingBattle and
+-- `blockStatus` answer Nothing, and PROTECTOR is unproved: no card asks.
 --
 -- `oid` is the id it had, so the turn's log still answers what it did while it
 -- existed (CR 608.2i) -- it attacked, it was dealt damage, it entered -- and

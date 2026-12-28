@@ -154,13 +154,10 @@ waxWaneSpec s registry = Spec.describe s "WaxWane" $ do
   -- The observer for CR 709.3a's half being part of the CR 601.2a MOVE rather
   -- than a stamp applied once the move has landed.
   --
-  -- Synthetic Stack Interdiction is "If a green card would be put onto the stack,
-  -- exile it instead" -- a CR 614.1a replacement of the one zone change CR 601.2a
-  -- makes. Nothing printed watches that event: a sweep of Scryfall's oracle bulk
-  -- data (38,542 cards) for "onto the stack" returns two, and neither replaces
-  -- anything -- Grip of Chaos is a TRIGGER on the same moment, and Ertai's
-  -- Meddling only says where a delayed card goes. So the redirect is synthetic
-  -- while the split card it reads is a printing.
+  -- Synthetic Stack Interdiction: "If a green card would be put onto the stack,
+  -- exile it instead" (CR 614.1a). Nothing printed watches that event:
+  -- Scryfall's oracle bulk data has two cards saying "onto the stack", and
+  -- neither replaces anything.
   --
   -- Two readings of the same card, one case:
   --
@@ -175,13 +172,10 @@ waxWaneSpec s registry = Spec.describe s "WaxWane" $ do
   --     shows -- both names, and the colours of the combined mana cost (CR
   --     709.4b).
   --
-  -- CR 614.6 is what makes the second reading follow from the first: the
-  -- modified event is the event that happens, so the destination the CR 616.1
-  -- loop settled on is the destination the move must answer for. Only a writer
-  -- INSIDE the move can, which is what this proves -- restoring the pre-#781
-  -- ordering (Event.changeZoneAttaching setting no face, Cast.castSpell stamping
-  -- the chosen half onto whatever the move handed back) exiles a card named
-  -- "Wane" whose only colour is white, and fails this case.
+  -- CR 614.6 makes the second reading follow from the first: the destination
+  -- the CR 616.1 loop settled on is the one the move must answer for. Stamping
+  -- the chosen half onto whatever the move handed back would exile a card named
+  -- "Wane" whose only colour is white.
   Spec.it s "CR 709.4 a cast redirected off the stack keeps both halves" $ do
     plains <- S.printingOf s registry "Plains"
     ghostlyPrison <- S.printingOf s registry "Ghostly Prison"

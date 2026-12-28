@@ -218,10 +218,9 @@ import qualified Parun.Types.Zone as Zone
 -- spells this way" is what admits the repeat.
 --
 -- The card a round took is dropped from the next round's candidates rather than
--- the round re-reading the whole set: CR 400.7 has already made the cast card a
--- new object, so it would be dropped anyway, and dropping it HERE is what bounds
--- the recursion -- a round that somehow left its card where it was cannot offer
--- it for ever.
+-- the round re-reading the whole set. CR 400.7 has already made the cast card a
+-- new object; dropping it HERE is what bounds the recursion should a round
+-- somehow leave its card where it was.
 --
 -- A cast taken back twice the same way (offerCastOnce) drops that half of its
 -- card (CR 709.3a) for the same bound, and spends no part of the offer: CR 601.2
@@ -369,8 +368,7 @@ instructionGatePaid runSubgame resolving source controller legal gate = do
 -- mandatory branch back into a may, classified by Cost.statesHiddenQuality.
 --
 -- The caster is a parameter and not the resolving controller: CR 608.2g says "a
--- player". Everything above is a CLASSIFICATION carried by the opcode's
--- CastOffer and its CastObligation; nothing here asks which card is offered.
+-- player".
 --
 -- Under PermissionVerb.Play a named land is offered too, as CR 305.2a's land
 -- play during a resolution (CR 601.1a's "play"), under the special action's
@@ -556,7 +554,6 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
             -- proves it.
             proposed = Cast.asProposed oid name facing (Cast.underHeld oid Nothing gs)
             here = Projection.project oid proposed
-            --
             -- CR 113.6d / 612.1: its costs as the spell states them
             -- (Projection.faceAsCast).
             pricedOn board = Projection.faceAsCast (Cost.asSpellProjected caster oid board) (if Facing.isFaceDown facing then Maybe.fromMaybe face (Cast.proposedFace oid name proposed) else face)
@@ -2328,8 +2325,8 @@ performManaPayGate runSubgame source controller cIdx gate answers = do
 -- Unprinted: a modal triggered mana ability, which would want the CR 700.2b
 -- prompt Engine.placeBorne raises where CR 605.4a leaves no stack object; only
 -- a FORCED selection is applied. Parun.CardSpec's "CR 605.1b no card writes a
--- trigger limit or a mode choice on a triggered mana ability" keeps it out of
--- card data.
+-- trigger limit, a mode choice or an unread clause rider on a triggered mana
+-- ability" keeps it out of card data.
 --
 -- CR 605.4a: its resolution is recorded as an activated one's is
 -- (GameEvent.ManaAbilityResolved), with the mana it added to every pool, the
@@ -2890,14 +2887,13 @@ jointOffer resolving source controller offer legal committed gate team = do
 -- Each payer pays everything they agreed to as ONE payment (Cost.together), and
 -- every payer's is one event once all have chosen what they pay with
 -- (payRehearsed), CR 101.4's "Then the actions happen simultaneously" -- but
--- for an offer of mana alone, paid in turn: Killing Wave paid for
--- three creatures is one loss of 3X life, not three. A payer whose combined
--- payment fails has paid for none of them, and is asked again (CR 734.1,
--- payAgain): the scenario "CR 734.1 a Spirit owner whose payment for Cut the
--- Tethers fails is asked again" proves it. No body runs until every payment
--- is made, and what the payments bound is folded on first (foldPaid). Proved
--- by Parun.ResolveSpec's "an offer per member" group, whose Exquisite Blood case
--- counts the life-loss events.
+-- for an offer of mana alone, paid in turn: Killing Wave paid for three
+-- creatures is one loss of 3X life, not three. A payer whose combined payment
+-- fails has paid for none of them, and is asked again (CR 734.1, payAgain): the
+-- scenario "CR 734.1 a Spirit owner whose payment for Cut the Tethers fails is
+-- asked again" proves it. No body runs until every payment is made, and what
+-- the payments bound is folded on first (foldPaid). data/scenarios/resolve's
+-- Cut the Tethers and Killing Wave prove an offer per member.
 --
 -- A loop over numbers (CR 608.2c) offers the same way, one offer per number
 -- (numberOffers), the players each number's branch selects handed back for the
@@ -2929,8 +2925,8 @@ numberOffers runSubgame resolving source controller legal consequence numbers ga
 --
 -- Unprinted: a gate reading what an earlier loop bound for the member
 -- (Binding.perMember), which the offer does not put in scope;
--- Parun.EffectLintSpec's "no pay-gated ForEach's gate reads an earlier
--- loop's per-member amount" keeps it out of card data.
+-- Parun.EffectLintSpec's "no pay-gated ForEach's gate reads an earlier loop's
+-- or vote's per-member amount" keeps it out of card data.
 loopOffers :: (Eq member) => Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> (member -> PayOffer.PayOffer) -> (member -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)) -> Maybe (Consequence.Consequence [(member, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]) -> [member] -> PayGate.PayGate -> Game.Type.Game [(member, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]
 loopOffers runSubgame resolving source controller offerOf legalFor consequence members gate = do
   gs <- State.get
@@ -3123,16 +3119,17 @@ payRehearsed runSubgame source subjectOf inTurn looped rehearse joined payers = 
 --
 -- Measured against the RESOLUTION, not against the payer: the context is the
 -- resolving controller's (`effectContext`, never Filter.contextFor), so
--- Rakshasa's Disdain's "for each card in your graveyard" counts the
--- graveyard of the player who cast it while the payer is the targeted spell's
--- controller. The quantity is evaluated against the ability's SOURCE through
--- `effectViewOf`, so CR 113.7a's last known record answers for a source that has
--- already left, with the announcement id CR 601.2b stamped on the RESOLVING
+-- Rakshasa's Disdain's "for each card in your graveyard" counts the graveyard
+-- of the player who cast it while the payer is the targeted spell's controller.
+-- The quantity is evaluated against the ability's SOURCE through
+-- `effectViewOf`, so CR 113.7a's last known record answers for a source that
+-- has already left, with the announcement id CR 601.2b stamped on the RESOLVING
 -- object -- Resolve.Slots' TopOfLibrary depth is the same pair. An unevaluable
--- or negative count is zero copies (CR 107.2, 107.1b). Whether such an ability should
--- be offering anything at all is its own text's business: rule 702.24a's
+-- or negative count is zero copies (CR 107.2, 107.1b). Whether such an ability
+-- should be offering anything at all is its own text's business: rule 702.24a's
 -- intervening "if" is what stops it (CR 603.4), proved at
--- Parun.KeywordTriggerSpec's "a Unicorn murdered in response".
+-- Parun.CounterKeywordTriggerSpec's "CR 603.4 a Unicorn murdered in response is
+-- never offered the cost".
 --
 -- CR 800.4f, asked BEFORE CR 118.3 and before the offer: a payer who has left
 -- the game does not pay, and is not asked whether to. That is an answer of False

@@ -85,11 +85,12 @@ freshCandidates affecting asOf gs batch allowances applied prevented split event
       -- name one.
       --
       -- THE ONLY SEAM the exclusion is enforced at for a permanent's entering
-      -- counters, which used to reach it a second time through the counter funnel:
-      -- those counters are settled by rows offered against WouldEnter here (see
-      -- addEnteringCounters), so a sibling's Corpsejack Menace is filtered out
-      -- once, in this loop. Parun.ReplacementSpec's "a Corpsejack Menace reanimated
-      -- beside a modular creature doubles nothing" is the proof.
+      -- counters, which used to reach it a second time through the counter
+      -- funnel: those counters are settled by rows offered against WouldEnter
+      -- here (see addEnteringCounters), so a sibling's Corpsejack Menace is
+      -- filtered out once, in this loop. data/scenarios/replacement's "CR
+      -- 614.12 a Corpsejack Menace reanimated beside a modular creature doubles
+      -- nothing" is the proof.
       notSibling candidate = not (Set.member (ReplacementCandidate.source candidate) batch)
       -- CR 731.3e: once every card component is split off, a row reaching only
       -- them has nothing left to move.

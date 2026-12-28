@@ -85,9 +85,8 @@ arrangeComponents pid dest components =
 -- Every stored ContinuousEffect qualifies: each CR 613.1 layer changes a
 -- characteristic or the controller, which is what this rule carries over.
 --
--- Only Affected.TheseObjects is re-keyed, because that is the only arm a
--- resolution effect ever stores (CR 611.2c locks the set); the dynamic arms
--- belong to static abilities and are re-derived each projection.
+-- Only Affected.TheseObjects is re-keyed, the one arm a resolution effect
+-- stores (CR 611.2c); the dynamic arms are re-derived each projection.
 --
 -- CR 400.7c / 609.7a rides the same re-keying: a prevention effect on a
 -- permanent spell's damage follows the permanent it becomes (Auriok Replica).
@@ -246,14 +245,11 @@ rewatch oldId newId row = case ActiveReplacement.effect row of
          in row {ActiveReplacement.effect = ReplacementEffect.DamageR damage {DamageR.matching = pattern_ {DamagePattern.whichSource = Just newId}}}
   _ -> row
 
--- Alchemy's "perpetually": the stored effects that FOLLOW their objects across a
--- zone change, re-anchored to every incarnation that just arrived. No rule of the
--- CR names the word -- it is digital-only, and the printed sentence is the
--- authority -- so the citation here is for what the rules DO settle: CR 400.7
--- makes the arriving object a new one with no memory of the old, which is why
--- every other stored effect is left pointing at an id nothing answers to, and CR
--- 611.2c is why there is a FIXED id set here to rewrite rather than a filter to
--- re-derive. Neither rule licenses the rewrite; only the printed word does.
+-- Alchemy's "perpetually": the stored effects that FOLLOW their objects across
+-- a zone change, re-anchored to every incarnation that just arrived. No rule of
+-- the CR names the word -- it is digital-only, and the printed sentence is the
+-- authority -- which alone licenses the rewrite: CR 400.7 makes the arriving
+-- object a new one, and CR 611.2c gives a FIXED id set to rewrite.
 --
 -- carryOver's shape and reanchor's rewrite, with two differences. It is not
 -- gated on Parun.Types.CarryOver or on the destination, because the sentence
@@ -265,15 +261,9 @@ rewatch oldId newId row = case ActiveReplacement.effect row of
 -- Parun.Engine.Expiry.follows is asked rather than a case on the arm, since that
 -- module is the only one that may case on Parun.Types.Expiry.
 --
--- EVERY arrival and not just the leading one, which is CR 713.8c: "if an effect
--- can find the new object that a melded permanent becomes as it leaves the
--- battlefield, it finds both cards ... if that effect causes actions to be taken
--- upon those cards, the same actions are taken upon each of them". Following an
--- object across the zone change is finding what it became, so a CR 713.8a
--- arrangement's trailing card is named as well as its leading one. That is a
--- THIRD difference from carryOver beside it, which names the head alone because
--- CR 400.7a's exception is about the permanent a SPELL becomes and a spell melds
--- into nothing. data/scenarios/meld/'s CR 713.8c cases are the proof.
+-- EVERY arrival and not just the leading one (CR 713.8c), unlike carryOver,
+-- which names the head alone because a spell melds into nothing.
+-- data/scenarios/meld/'s CR 713.8c cases are the proof.
 -- docs/decisions/how-perpetual-effects-follow-a-meld.md.
 --
 -- meld calls this too, one component at a time -- the same shape read backwards,

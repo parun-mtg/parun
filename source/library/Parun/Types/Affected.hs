@@ -39,71 +39,42 @@ data Affected
     -- is visible to a later layer. A card's own "each other" text is
     -- Filter.Not Filter.IsSource inside the Filter rather than a separate field.
     Matching (Filter.Filter Keyword.Keyword)
-  | -- | Matching, without the battlefield gate. Painter's Servant's "all cards
-    -- that aren't on the battlefield, spells, and permanents" is the first
-    -- affected set in the pool that is not scoped to the battlefield, and the
-    -- ONLY reason this is a separate arm rather than a zone payload on Matching:
-    -- most of the pool depends on that gate, since Bad Moon's "black creatures
-    -- get +1/+1" must not reach a creature card in a graveyard.
+  | -- | Matching, without the battlefield gate: every matching OBJECT in every
+    -- zone -- Painter's Servant's "all cards that aren't on the battlefield,
+    -- spells, and permanents". A separate arm because Bad Moon's "black
+    -- creatures get +1/+1" must not reach a creature card in a graveyard.
     --
-    -- The gate is a THREE-way question, not a flag, which is why
-    -- MatchingOffBattlefield below is a third arm rather than a Bool here.
-    --
-    -- The set the CR describes is every object in every zone, and both readers
-    -- now answer that way: Projection.viewOfObject has never had a zone gate, and
-    -- Projection.viewUpTo -- the reader inside the CR 613 fold -- projects a card
-    -- in a hand, library, graveyard or exile rather than falling back to its
-    -- printed characteristics. Parun.ProjectionSpec's Maskwood Nexus pair is what
-    -- proves the second.
-    --
-    -- The set is every OBJECT, so what a card scoped to fewer kinds of thing
-    -- says is said by its Filter instead: Painter's "all cards that aren't on
-    -- the battlefield, spells, and permanents" writes CR 109.1's remaining two
-    -- kinds out with Not (Or [IsAbility, IsEmblem]), and Parun.ColorSpec's Koth
-    -- and Synthetic Prismatic Silence cases prove each exclusion.
+    -- A card scoped to fewer kinds of thing says so in its Filter: Painter's
+    -- writes Not (Or [IsAbility, IsEmblem]) (CR 109.1), and Parun.ColorSpec's
+    -- Koth and Synthetic Prismatic Silence cases prove each exclusion.
+    -- Parun.ProjectionSpec's Maskwood Nexus pair proves the reach inside the CR
+    -- 613 fold.
     MatchingAnywhere (Filter.Filter Keyword.Keyword)
   | -- | Matching with the battlefield gate INVERTED: any object matching the
-    -- Filter that is not on the battlefield. Teferi, Mage of Zhalfir's "creature
-    -- cards you own that aren't on the battlefield" is the pool's first such
-    -- clause standing alone, which is why it is an arm of its own. Maskwood
-    -- Nexus and Arcane Adaptation print the same words beside "creatures you
-    -- control" and "creature spells you control", so theirs is one
-    -- MatchingAnywhere whose Filter asks the controller on the battlefield and
-    -- the stack, and the owner of a card anywhere else or on the stack (CR
-    -- 112.1).
+    -- Filter in any other zone, the stack included -- Teferi, Mage of Zhalfir's
+    -- "creature cards you own that aren't on the battlefield". Maskwood Nexus,
+    -- which prints the same words beside "creatures you control", is one
+    -- MatchingAnywhere.
     --
-    -- Reaches every zone but the battlefield -- a hand, a library, a graveyard,
-    -- exile, the command zone and the stack -- which is what the printed phrase
-    -- says. CR 400.1 lists the zones; nothing narrows the phrase further.
-    --
-    -- Given an ordinal, only the spell that is, or is being cast as, the
-    -- turn's nth cast matching the Filter, on a turn the scope admits, as
+    -- Given an ordinal, only the spell that is, or is being cast as, the turn's
+    -- nth cast matching the Filter, on a turn the scope admits, as
     -- Parun.Types.CostModifier.onlyNth reads (TARDIS Bay).
     --
     -- Given an amount, the number the Filter's EnclosingAmount operand compares
-    -- against, read for the SOURCE at each projection (CR 611.3a) --
-    -- Parun.Types.AffectedUnless's `amount` on a static ability (Abaddon the
+    -- against, read for the SOURCE at each projection (CR 611.3a; Abaddon the
     -- Despoiler).
     MatchingOffBattlefield (Filter.Filter Keyword.Keyword) (Maybe TurnOrdinal.TurnOrdinal) (Maybe Quantity.Quantity)
-  | -- | CR 303.4m: the object this ability's SOURCE is attached to -- "enchanted
-    -- creature". Neither a fixed id set nor a predicate over candidates:
-    -- TheseObjects is fixed at resolution (CR 611.2c) and the three Matching arms
-    -- are predicates re-derived per candidate, while this is re-derived from the
-    -- SOURCE's own state.
+  | -- | CR 303.4m: the object this ability's SOURCE is attached to --
+    -- "enchanted creature" -- and EMPTY when it is unattached, re-derived from
+    -- the source's own state.
     --
-    -- The set is {o} when the source is attached to o, and EMPTY when it is
-    -- unattached -- an Aura in the graveyard, or one the CR 704.5m sweep has not
-    -- reached yet. An Aura's "enchanted [object]" is this bare atom whatever its
-    -- object names, Control Magic's "enchanted creature" included (CR 303.4m):
-    -- the host is whatever the source is attached to, and the word's own
-    -- narrowing is carried by the Aura's enchant ability, at cast legality and at
-    -- CR 704.5m's falls-off check, not by this affected set. "equipped
-    -- creature"/"fortified land" ARE typed (CR 301.5f, CR 301.6), and spell the
-    -- type out beside this atom's own content: @Matching (And [HasCardType
-    -- Creature, HasAttached IsSource])@, as Bonesplitter's card data does --
-    -- unless the ability also changes control, name or text: that set is asked
-    -- below layer 4 (CR 613.6), before a host is a creature by a type change, so
-    -- it is this bare atom (Psychic Paper). Parun.FilterPositionLintSpec's
+    -- An Aura's "enchanted [object]" is this bare atom whatever its object
+    -- names, its enchant ability carrying the word's narrowing. "Equipped
+    -- creature" and "fortified land" ARE typed (CR 301.5f, 301.6): @Matching
+    -- (And [HasCardType Creature, HasAttached IsSource])@ -- unless the ability
+    -- also changes control, name or text, whose set is asked below layer 4 (CR
+    -- 613.6), before a host is a creature by a type change, so it is this bare
+    -- atom (Psychic Paper). Parun.FilterPositionLintSpec's
     -- earlyTypedHostOffends keeps the typed form out of such an ability.
     --
     -- Proven by data/scenarios/aura's "CR 613.1b/704.5m Control Magic keeps a
@@ -111,22 +82,7 @@ data Affected
     Attached
   | -- | CR 303.4b / 303.4m: the objects matching the Filter that the ENCHANTED
     -- PLAYER controls -- Curse of Death's Hold's "creatures enchanted player
-    -- controls". The player-side twin of Attached, and a separate arm rather
-    -- than a payload on it because the two name different things: Attached names
-    -- the attached-to object ITSELF, while an enchant-player Aura (CR 702.5d) is
-    -- attached to no object at all and reaches the battlefield only through the
-    -- player it enchants.
-    --
-    -- Dynamic in BOTH of its inputs, and re-derived each projection: the source's
-    -- attachment can change, and so can who controls a candidate (CR 613.1b's
-    -- layer 2 applies before the layers this set feeds).
-    --
-    -- The set is EMPTY when the source is unattached or attached to an object
-    -- rather than a player.
-    --
-    -- Filtered rather than payload-free, unlike Attached: "creatures enchanted
-    -- player controls" narrows by card type, where CR 303.4m's phrase names only
-    -- whose permanents they are.
+    -- controls". EMPTY when the source is unattached or attached to an object.
     AttachedPlayerControls (Filter.Filter Keyword.Keyword)
   | -- | CR 611.3d: the card the source's own permission was used for, for this long (Serra Paragon).
     PlayedThisWay Duration.Duration

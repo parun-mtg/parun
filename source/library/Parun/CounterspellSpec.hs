@@ -1190,16 +1190,10 @@ weighTheTriggerSpec s registry = Spec.describe s "Synthetic Weigh the Trigger" $
 
 fizzleSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 fizzleSpec s registry = Spec.describe s "Fizzle" $ do
-  -- CR 608.2b pins the `targeted` restriction (Resolve.hs's
-  -- resolveEffects/resolveSpellWith): a reserved slot (Binding.triggerSource)
-  -- is vacuously legal, since CR 608.2b is about TARGETS and a reserved
-  -- slot was never one -- but its vacuous legality must not rescue a
-  -- fizzle whose one genuinely-targeted slot IS illegal. This needs an
-  -- ability with BOTH kinds of slot at once, plus a second, targetless
-  -- effect (Draw) whose execution is the only way to observe whether the
-  -- fizzle happened: with a single targeted slot alone, fizzling and
-  -- resolving-with-the-slot-skipped are indistinguishable (Destroy's own
-  -- per-slot legality check already no-ops it either way).
+  -- CR 608.2b is about TARGETS, so a reserved slot (Binding.triggerSource) is
+  -- vacuously legal, but that must not rescue a fizzle whose one real target IS
+  -- illegal (Resolve.fizzles). The targetless Draw is the only way to observe
+  -- the fizzle: Destroy no-ops on an illegal slot either way.
   Spec.it s "CR 608.2b the reserved trigger-source slot does not rescue a fizzle: the targetless Draw after the ability's only real target dies does not run" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     forest <- S.printingOf s registry "Forest"

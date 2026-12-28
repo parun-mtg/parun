@@ -805,9 +805,9 @@ search settle performManaAbility runSubgame resolving source controller legal (S
   -- CR 701.23a: each candidate is matched through its own CR 613 projection, in
   -- whichever zone is searched, under effectContext rather than
   -- Filter.contextFor so a filter naming one of the resolution's slots or CR
-  -- 201.4's chosen names is answerable: Parun.ResolveSpec's Bifurcate cases
-  -- prove it. A FUNCTION of the board, so a slot an earlier clause bound is
-  -- read (CR 608.2c).
+  -- 201.4's chosen names is answerable: data/scenarios/resolve's Bifurcate
+  -- scenarios prove it. A FUNCTION of the board, so a slot an earlier clause
+  -- bound is read (CR 608.2c).
   --
   -- CR 701.3a: the candidate's VIEW also carries whether it could be attached
   -- to the object or player Search.subject names, the ability's SOURCE where it
@@ -1724,14 +1724,14 @@ chooseCastSpell resolving source controller legal (ChooseCastSpell.MkChooseCastS
 -- division, and the rest of the matching permanents the other, each bound --
 -- Raging River's "left" and "right". Proved by the raging-river scenarios.
 --
--- CR 101.4b: inside a loop, the pick joins Scratch.loopPicks beside its
--- chooser -- the seat asked, or where nobody was, the one seat the chooser ref
--- names -- so a later pick's prompt carries it. Proved by
--- Parun.BoardEffectSpec's "CR 101.4b each player is told the earlier players'
--- picks" (Covetous Elegy) and "CR 101.4b the later opponent is told the earlier
--- one's pick, asked or not" (Summon: Valefor). A pick from a hand is
--- recorded unnamed (CR 101.4a), proved by the worldpurge scenario's View of
--- bob's prompt. A pile chooser's take is Common.takePile's to record.
+-- CR 101.4b: inside a loop, the pick joins Scratch.loopPicks beside its chooser
+-- -- the seat asked, or where nobody was, the one seat the chooser ref names --
+-- so a later pick's prompt carries it. Proved by
+-- data/scenarios/board-effect/cr-101-4b-covetous-elegy-tells-each-player-the-earlier-players-picks.json
+-- and Parun.BoardEffectSpec's "CR 101.4b the later opponent is told the earlier
+-- one's pick, asked or not" (Summon: Valefor). A pick from a hand is recorded
+-- unnamed (CR 101.4a), proved by the worldpurge scenario's View of bob's
+-- prompt. A pile chooser's take is Common.takePile's to record.
 --
 -- A secret pick is shown to its chooser and whoever controls them (CR 724.4)
 -- alone, until the loop ends (Zones.forEach). Proved by
@@ -2108,17 +2108,12 @@ rerollStoredResults throwDice runSubgame resolving source controller legal slot 
 
 -- CR 705.1's flip, its tally bound as RollDie's result is.
 --
--- ONE INSTRUCTION, however many coins: CR 705.1 and CR 705.2 speak only of one
--- coin's flip, and Flock of Rabid Sheep's "flip X coins" is one
--- instruction. The slot binds a TALLY over them -- how many flips the flipper
--- won, or how many coins came up heads, per Parun.Types.CoinReading -- which on
--- the one-coin instruction Winter Sky prints is the 1 or 0 it always was. Mirror
--- March's "flip a coin until you lose a flip" is one instruction too, its slot
--- the flips won before the loss.
+-- ONE INSTRUCTION, however many coins: the slot binds a TALLY over them -- how
+-- many flips the flipper won, or how many coins came up heads, per
+-- Parun.Types.CoinReading. Mirror March's "flip a coin until you lose a flip"
+-- is one instruction too, its slot the flips won before the loss.
 --
--- No filtering back, unlike RollDie: CR 705.1's coin has exactly two sides and
--- Parun.Types.CoinFace has exactly two constructors, so every answer is in
--- range.
+-- No filtering back, unlike RollDie: every CoinFace is in range.
 --
 -- The flippers are the seats `flipper` names in APNAP order (CR 101.4) --
 -- `controller`, CR 109.5's "you", for most printings, Mana Clash's two players
@@ -2127,18 +2122,12 @@ rerollStoredResults throwDice runSubgame resolving source controller legal slot 
 -- coin. The tallies sum over them.
 --
 -- CR 705.1's flip is also the event TriggerCondition.FlipsCoin watches (Tavern
--- Scoundrel, Karplusan Minotaur), recorded
--- under the flipper: the instruction is aimed at that player, and CR 705.2's
--- last sentence keeps every other seat out of it. EVERY coin is recorded, won or lost -- Parun.Types.CoinFlipped
--- says why the outcome is a field rather than the presence of an entry -- and
--- one entry per coin, since the event is the log of flips rather than of
--- instructions.
+-- Scoundrel, Karplusan Minotaur), recorded under the flipper (CR 705.2). EVERY
+-- coin is recorded, won or lost (Parun.Types.CoinFlipped), one entry per coin.
 --
--- THREE WRITERS, three roads. Parun.Engine.Event's ChoiceByCoinFlip arm is the
--- flip made as a permanent enters (Molten Sentry) and Parun.Engine.Cost's
--- CostComponent.FlipCoin arm is the flip a COST names (Karplusan Minotaur),
--- each recording its own CoinFlipped. Every road that flips records, which is
--- what keeps this event the log of CR 705.1 flips rather than of one opcode.
+-- Two other roads flip, each recording its own CoinFlipped:
+-- Parun.Engine.Event's ChoiceByCoinFlip arm (Molten Sentry) and
+-- Parun.Engine.Cost's CostComponent.FlipCoin arm (Karplusan Minotaur).
 --
 -- Recorded per coin and so BEFORE the binding, where the roll above records
 -- after it: the tally is not settled until the last coin, and nothing observes
@@ -2146,12 +2135,11 @@ rerollStoredResults throwDice runSubgame resolving source controller legal slot 
 -- resolution finishes.
 --
 -- CR 705.3's second clause is the `stated` half: an effect may state that this
--- player WINS the flip, and then the call and the face are both ignored
--- ("ignore the actual results of that flip and use the indicated results
--- instead"). Its first clause -- the stated FACE -- is applied inside
--- Parun.Engine.Event.Flip.flipSettled, before the comparison here sees the face at
--- all, which is why a statement of heads alone still loses this flip against a
--- call of tails.
+-- player WINS the flip, and then the call and the face are both ignored. Its
+-- first clause -- the stated FACE -- is applied inside
+-- Parun.Engine.Event.Flip.flipSettled, before the comparison here sees the face
+-- at all, which is why a statement of heads alone still loses this flip against
+-- a call of tails.
 flipCoinArm :: (Game.Type.Game Result.Result -> Settle.Settle) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> FlipCoin.FlipCoin -> Game.Type.Game ()
 flipCoinArm settleWith runSubgame resolving source controller legal chosen flipCoin = do
   gs <- State.get

@@ -38,44 +38,33 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 -- one pair where the sentence states a requirement per creature, and as a SET of
 -- pairs where it states one over them all.
 --
--- Keyed by the pair, because CR 509.1c counts requirements being OBEYED by a
--- particular declaration, and a declaration obeys an instance exactly when it
--- has that blocker blocking that attacker -- so each one must stay identifiable
--- against the declaration it is checked against. Per BLOCKER, not per ability:
--- CR 509.1c checks each creature the defending player controls, so one Lure
--- over three able creatures is three requirements.
+-- Keyed by the pair, because a declaration obeys an instance exactly when it
+-- has that blocker blocking that attacker. Per BLOCKER, not per ability: one
+-- Lure over three able creatures is three requirements.
 --
 -- A MULTISET and not a set, because the rule counts requirements rather than
 -- pairs: a Razorgrass Screen ("this creature blocks each combat if able") under
--- a Lure aimed at one of two attackers is two requirements on that pair and one
--- on the other, so blocking the Lured attacker obeys two and blocking the plain
--- one obeys a single requirement and is illegal. Proved by blockRequirementSpec's
--- "two requirements on ONE pair count twice".
+-- a Lure is two requirements on the Lured attacker's pair and one on another's.
+-- Proved by blockRequirementSpec's "two requirements on ONE pair count twice".
 --
 -- The multiplicity counts DISTINCT REQUIREMENTS, not gathering events: every
--- carrier is walked once (the battlefield is a Set and the stored rows are their
--- own carriers), and within one of them `attackers` and `candidates` are
--- duplicate-free, so a pair is emitted once per requirement that names it.
+-- carrier is walked once, and within one of them `attackers` and `candidates`
+-- are duplicate-free.
 --
 -- The GROUP half is Parun.Types.RequirementArity.AnySubject -- "this creature
--- must be blocked if able", one requirement obeyed by any single able blocker
--- -- and its COUNTED third, obeyed only by as many blockers as it asks for
--- (Parun.Types.RequiredBlockers).
--- It is a set of pairs and not a weight because CR 509.1c counts it once
--- however many creatures block, and Combat.blockCeilingGiven's search reads it
--- that way. Combat.bestBlockDeclaration is where widening either half is
--- re-derived: its bound assumes a pair is worth its weight to whichever blocker
--- takes it and a group is worth its weight once.
+-- must be blocked if able", obeyed by any single able blocker and counted once
+-- however many block -- and its COUNTED third, obeyed only by as many blockers
+-- as it asks for (Parun.Types.RequiredBlockers). Widening either half is
+-- re-derived at Combat.bestBlockDeclaration: its bound assumes a pair is worth
+-- its weight to whichever blocker takes it and a group is worth its weight
+-- once.
 --
--- `able` is the caller's CR 509.1b restriction check, which is what Lure's
--- "able to block" means. Passed IN rather than computed here, so this module
--- never learns the restrictions. Pruning by it changes no answer -- a pair that
--- disobeys a restriction is obeyed by no legal declaration -- but it keeps the
--- maximization's search space to the pairs that can actually happen.
+-- `able` is the caller's CR 509.1b restriction check, passed IN so this module
+-- never learns the restrictions. Pruning by it changes no answer, only the size
+-- of the search.
 --
 -- `candidates` is CR 509.1a's chosen-from set and `attackers` the attacking
--- creatures. Both are handed in because they are the defending player's, and
--- only the caller knows who that is.
+-- creatures; only the caller knows the defending player.
 instances ::
   (ObjectId.ObjectId -> ObjectId.ObjectId -> Bool) ->
   [ObjectId.ObjectId] ->

@@ -337,13 +337,9 @@ modalCountsOffend modal =
 -- MoveToZone arm moves nothing for a slot that names no object); without the
 -- second, an ability announces a target it ignores.
 --
--- The spell lint's EQUALITY, which modalSlotsOffend now applies to every carrier
--- (#1043). It was a subset check for as long as the bound side was UNIONED into
--- the declared one, which Parun.Engine.Binding.triggerSource's comment shows is
--- mutually unsatisfiable with the "a reserved slot is never a declared target
--- slot" rule; subtracting the bound names from the READ side instead -- what the
--- spell lint always did with its cast-time pair -- is what makes the equality
--- statable here.
+-- The spell lint's EQUALITY (modalSlotsOffend). The bound names are subtracted
+-- from the READ side: adding them to the declared one would contradict the "a
+-- reserved slot is never a declared target slot" rule.
 --
 -- What answers a read, and why each part of it answers one:
 --
@@ -409,33 +405,20 @@ triggeredAbilityOffendsGiven armed inherited ability =
 -- CR 109.5's `you` loads, activates, misses the lookup and silently no-ops,
 -- exactly as an unbound `became` does above.
 --
--- The same EQUALITY as every other carrier (#1043); see modalSlotsOffend and the
--- triggered lint above for why subtracting the bound names from the read side is
--- what makes it statable.
+-- The same EQUALITY as every other carrier; see the triggered lint above.
 --
 -- What answers a read is what Parun.Engine.Activate.activateAbility stamps on the
 -- ability object as it goes on the stack, and nothing else:
 --
---   * Binding.triggerSource. CR 113.7: "The source of an activated ability on
---     the stack is the object whose ability was activated" -- stamped for every
---     activation, so Longtusk Cub's "put a +1/+1 counter on Longtusk Cub" is a
---     slot read.
---   * the ability's own declared target slots, one MODE's at a time
---     (modalSlotsOffend). CR 602.2b: "The remainder of the process for
---     activating an ability is identical to the process for casting a spell
---     listed in rules 601.2b-i", which is what routes an activation through CR
---     601.2c's target announcement -- and CR 700.2c scopes it to the chosen
---     mode.
---   * Binding.you. CR 109.5: "For an activated ability, this is the player who
---     activated the ability" -- stamped for every activation alongside the
---     source slot, so Brothers of Fire's "and 1 damage to you" is a slot read.
---     Cast.castSpell stamps it for every SPELL as well (Char), which the spell
---     lint takes on its read side.
---   * Binding.thisAbility. CR 602.2a: "That ability is created on the stack as
---     an object that's not a card" -- stamped for every activation beside the
---     two above, so Forsworn Paladin's "if mana from a Treasure was spent to
---     activate this ability" is a slot read. Not `triggerSource`, which names
---     the ability's SOURCE and carries the record of a different payment.
+--   * Binding.triggerSource (CR 113.7), stamped for every activation: Longtusk
+--     Cub's "put a +1/+1 counter on Longtusk Cub".
+--   * the ability's own declared target slots (CR 602.2b, 601.2c), one MODE's
+--     at a time (CR 700.2c, modalSlotsOffend).
+--   * Binding.you (CR 109.5), stamped for every activation: Brothers of Fire's
+--     "and 1 damage to you".
+--   * Binding.thisAbility (CR 602.2a), stamped for every activation: Forsworn
+--     Paladin's "if mana from a Treasure was spent to activate this ability".
+--     Not `triggerSource`, which carries the record of a different payment.
 --   * Binding.attachedHost: what the source was attached to as the ability was
 --     activated, where it refers to that (Referent.hostReferredTo), so Plasma Caster's target is still judged against that creature
 --     once the Caster has moved.
@@ -469,14 +452,11 @@ triggeredAbilityOffendsGiven armed inherited ability =
 --     which is the failure this lint exists to catch.
 --
 -- SCOPE: the abilities that reach Activate. CR 605.3b's mana abilities take
--- another road -- one "doesn't go on the stack, so it can't be targeted,
--- countered, or otherwise responded to. Rather, it resolves immediately after it
--- is activated" -- so Cost.tapForManaWith pays the route's cost, adds the mana
--- and runs the rest through Resolve.performManaAbility (CR 405.6c). The
--- payment's bound slots price the YIELD -- Priest of Yawgmoth's "the sacrificed
--- artifact's mana value" -- and their amounts reach the rest beside
--- Binding.triggerSource and Binding.you -- Springjack Pasture's "You gain X
--- life".
+-- another road: Cost.tapForManaWith pays the route's cost, adds the mana and
+-- runs the rest through Resolve.performManaAbility (CR 405.6c). The payment's
+-- bound slots price the YIELD (Priest of Yawgmoth's "the sacrificed artifact's
+-- mana value"), and their amounts reach the rest beside Binding.triggerSource
+-- and Binding.you (Springjack Pasture's "You gain X life").
 --
 -- Unprinted: the objects they name reaching the rest, so an object exemption
 -- this lint grants is wider than a mana ability's other effects get;
@@ -589,11 +569,10 @@ rollsAsCost =
    in Foldable.any isRoll . Cost.Type.components
 
 -- Does this cost put an exiled card into a graveyard? Parun.CardSpec's
--- exilesCardAsCost's shape:
--- CR 601.2h's payment binds Binding.graveyardedCard (Cost.payComponent's
--- PutExiledIntoGraveyard arm, folded on by Activate), so Jester's Scepter's
--- "that card" is an ordinary slot read. Not offered on the CAST side: no
--- printing carries this component as an additional cost to cast.
+-- exilesCardAsCost's shape: CR 601.2h's payment binds Binding.graveyardedCard
+-- (Cost.payComponent's PutExiledIntoGraveyard arm, folded on by Activate), so
+-- Jester's Scepter's "that card" is an ordinary slot read. Not offered on the
+-- CAST side: no printing carries this component as an additional cost to cast.
 graveyardsExiledAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
 graveyardsExiledAsCost =
   let isGraveyarding component = case component of
@@ -858,9 +837,6 @@ onsetOffends card =
         _ -> False
    in not (Foldable.all scoped (Set.toList (Resolve.onsetGatedAbilities (CardSpec.cardAuthoredEffects card)))) || Foldable.any carriedOffends (CardSpec.cardAuthoredEffects card)
 
--- modalActivated's TRIGGERED twin, so the per-mode lint can be shown to hand
--- `abilityBound` -- the condition's event slots and CR 109.5's `you` -- to EVERY
--- mode rather than only the first.
 -- Does any of these abilities DECLARE a target slot under a name already in
 -- `defined`? Split from the sweep below so the rejecting direction can be put to
 -- a hand-built ability, which no committed card supplies.
@@ -1684,13 +1660,9 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- that arms, not only in a spell mode.
   --
   -- Through modalSlotsOffend, so a delayed ability with modes is read PER MODE
-  -- (#570) -- and so a mode's own declared target slots count, which this lint
-  -- omitted entirely. CR 603.3d puts a delayed ability on the stack "identical
-  -- to the process for casting a spell listed in rules 601.2c-d", so a slot it
-  -- declares really is announced; declaredTargetSlots already counts delayed
-  -- abilities' target slots on the DECLARING side, and this is the matching read
-  -- side. Since #1043 that comparison is the spell lint's EQUALITY, so a delayed
-  -- ability declaring a slot no effect of its reads fails here too.
+  -- and its own declared target slots count: CR 603.3d announces them as CR
+  -- 601.2c-d does. The comparison is an EQUALITY, so declaring a slot no effect
+  -- reads fails here too.
   --
   -- Over withMinted, each face against its OWN cardBound: a token arms from its
   -- own abilities and is minted with empty bindings (Resolve.Slots), so
@@ -2946,9 +2918,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- exile, command) must pair with PlayerRef.Relative AnyPlayer -- the type
   -- permits any PlayerRef there, but only Relative AnyPlayer is meaningful for a
   -- zone no player owns individually, see #161. A REGRESSION FENCE rather than
-  -- the guard: the decoder refuses such a file, so an offender would abort the
-  -- whole corpus load before this sweep ran. Parun.RegistrySpec's "CR 400.1 a
-  -- corpus dividing a shared zone between players" is where that is proved.
+  -- the guard: the decoder refuses such a file (Parun.RegistrySpec's "CR 400.1 a
+  -- lookup reaching a card dividing a shared zone between players fails").
   Spec.it s "every InZone Count over a shared zone pairs with Relative AnyPlayer" $ do
     ps <- S.allPrintings s corpus
     let offenders =

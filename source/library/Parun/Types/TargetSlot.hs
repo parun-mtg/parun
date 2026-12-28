@@ -53,54 +53,35 @@ data TargetSlot = MkTargetSlot
     filter :: Maybe (Filter.Filter Keyword.Keyword),
     count :: SlotCount.SlotCount,
     -- | CR 202.3 / 601.2c: the COMPUTED number this slot's Filter compares a
-    -- candidate's mana value against -- Celestine, the Living Saint's "creature
-    -- card with mana value X or less ... where X is the amount of life you gained
-    -- this turn". Filter.Measures' EnclosingAmount operand is what reads it --
-    -- at equality too, Chthonian Nightmare's "with mana value X" -- and against a
-    -- candidate's POWER as well (Spawnbroker), and Filter.HasCounters' against
-    -- a count of counters (Figure of Destiny Avatar).
-    -- Parun.Engine.Target.slotContext is where it is evaluated and handed over.
+    -- candidate's mana value (Celestine, the Living Saint's "mana value X or
+    -- less"), power (Spawnbroker) or count of counters (Figure of Destiny
+    -- Avatar) against, read by Filter.Measures' and Filter.HasCounters'
+    -- EnclosingAmount and evaluated at Parun.Engine.Target.slotContext.
     --
     -- On the slot, since a Quantity inside Filter would close a module cycle.
+    -- The operand is vacuously False against a Nothing here, and
+    -- Parun.CardSpec's position lint keeps a card from writing one into a slot
+    -- that names no amount.
     --
-    -- Nothing on every slot but the ones that print such a bound, which is all but
-    -- a handful: the operand is vacuously False against a Nothing here, and
-    -- Parun.CardSpec's position lint is what keeps a card from writing one into a
-    -- slot that names no amount.
-    --
-    -- A bound that reads a SLOT is answered off the ANNOUNCEMENT rather than off
-    -- CR 113.7's source, which carries no such binding: Parun.Engine.Target's
-    -- slotContext hands the environment to Parun.Engine.Quantity through
-    -- Filter.Context's boundAmounts. Both announcements reach it -- CR 603.2's
-    -- trigger event (Venerable Warsinger's "where X is the amount of damage this
-    -- creature dealt to that player", proved by data/scenarios/target's "CR 603.2 whole
-    -- card: the bound is the damage the event carried") and CR 601.2b's announced
-    -- X on a spell (Stir the Grave's "mana value X or less", proved by that
-    -- module's "CR 601.2c whole card: the bound is the X the caster announced").
+    -- A bound that reads a SLOT is answered off the ANNOUNCEMENT, through
+    -- Filter.Context's boundAmounts, rather than off CR 113.7's source:
+    -- data/scenarios/target's "CR 603.2 whole card: the bound is the damage the
+    -- event carried" and "CR 601.2c whole card: the bound is the X the caster
+    -- announced" prove both announcements.
     amount :: Maybe Quantity.Quantity,
     -- | CR 115.1 / 601.2c: WHO announces this slot's targets -- Cuombajj
-    -- Witches' "1 damage to any target of an opponent's choice", Curse of
-    -- Inertia's "that attacking player may tap or untap target permanent of
-    -- their choice" -- and the slot that seat is bound under for the slot's
-    -- own Filter (SlotChooser.slot; Evangelize's "of an opponent's choice they
-    -- control"). Nothing is the rule's default, the controller, which is every
-    -- other slot in the corpus.
+    -- Witches' "any target of an opponent's choice" -- and the slot that seat
+    -- is bound under for the slot's own Filter (SlotChooser.slot; Evangelize).
+    -- Nothing is the controller.
     --
     -- Never a seat by id: a slot names its chooser by relation to the
-    -- controller or through a binding the announcement holds by then -- CR
-    -- 603.2's trigger-event bindings, there before CR 603.3d's announcement,
-    -- or a slot the controller announced first (CR 602.3b; Mogg Assassin's
-    -- "that opponent").
-    -- Resolving it to a seat is Parun.Engine.Target.chooserOf's.
+    -- controller, or through a binding the announcement holds by then (CR
+    -- 603.2's trigger event, or a slot the controller announced first, CR
+    -- 602.3b). Parun.Engine.Target.chooserOf resolves it.
     --
-    -- ON THE SLOT rather than on the ability, because Cuombajj Witches prints
-    -- both readings in one activation: its first target is the controller's and
-    -- its second an opponent's.
-    --
-    -- Whose choice it is does NOT move CR 109.5's "you". Legality is still judged
-    -- from the ability's controller -- hexproof asks who controls the ability (CR
-    -- 702.11b), not who points it -- so only the prompt's seat changes, and
-    -- what the slot admits only where SlotChooser.slot binds that seat:
+    -- It does NOT move CR 109.5's "you": legality is still judged from the
+    -- ability's controller (CR 702.11b). What the slot admits changes only
+    -- where SlotChooser.slot binds that seat:
     -- Parun.Engine.Target.admittedListGiven offers the union over every seat
     -- that could announce, askChooser narrows it to the one that does, and
     -- stampChoosers binds that seat for CR 608.2b's re-check.

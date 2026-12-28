@@ -233,11 +233,12 @@ data TriggerCondition
     -- (Aegis of the Legion). Attachment-scoped, so vacuously False while
     -- attached to nothing or to a player (CR 303.4).
     AttachedCreatureMentors
-  | -- | CR 702.110b: a creature exploited a creature (Qarsi Sadist, Skull Skaab).
+  | -- | CR 702.110b: a creature exploited a creature (Qarsi Sadist, Skull
+    -- Skaab).
     --
-    -- Parun.CardTriggerSpec's "CR 702.110b Profaner of the Dead bounces the
-    -- creatures under the exploited creature's toughness" is what proves the
-    -- exploited creature's slot is readable.
+    -- Parun.CardTriggerSpec's "CR 702.110b bounces the opponents' creatures
+    -- under the exploited creature's toughness" proves the exploited creature's
+    -- slot is readable.
     Exploits ExploitTrigger.ExploitTrigger
   | -- | CR 702.122b / 702.122e / 702.171c: the bearer crewed a Vehicle (Gearshift
     -- Ace) or saddled a Mount (Canyon Vaulter), or, as a Vehicle, became crewed
@@ -326,9 +327,10 @@ data TriggerCondition
   | -- | CR 705.2: a player won or lost a coin flip (Tavern Scoundrel, Karplusan
     -- Minotaur).
     --
-    -- The two outcomes are not exhaustive: CR 705.2's first sentence describes a
-    -- flip nobody wins or loses, which neither matches -- proved by
-    -- Parun.ReplacementSpec's "CR 705.2 nobody loses Molten Sentry's flip either".
+    -- The two outcomes are not exhaustive: CR 705.2's first sentence describes
+    -- a flip nobody wins or loses, which neither matches -- proved by
+    -- data/scenarios/card-trigger's "CR 705.2 a winnerless flip fires neither
+    -- trigger".
     FlipsCoin CoinFlipTrigger.CoinFlipTrigger
   | -- | CR 702.170a / 702.170c: "when this card becomes plotted" (Aloe
     -- Alchemist). Self-scoped, and watched for from exile.

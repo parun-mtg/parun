@@ -17,8 +17,8 @@
 -- Gameplay-level throughout. Muraganda Raceway is the fixture for everything on
 -- the battlefield: a Land printing "Start your engines!", "{T}: Add {C}" and "Max
 -- speed — {T}: Add {C}{C}", so one card supplies both halves -- the resource and
--- something whose presence depends on it. maxSpeedZoneSpec needs a second
--- printing, because rule 702.178b is only observable off the battlefield.
+-- something whose presence depends on it. Rule 702.178b's cases, observable only
+-- off the battlefield, are data/scenarios/speed's.
 --
 -- Every case about how speed CHANGES gets there through the rules: started by the
 -- state-based action, raised by an opponent losing life to a Sign in Blood or a

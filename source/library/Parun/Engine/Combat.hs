@@ -196,21 +196,15 @@ skipEmptyCombat gs =
 -- that order. Game.turnOrderFrom is the SEATING roster rotated, so it still names
 -- a departed seat; stillPlaying is what drops one.
 --
--- CR 803.1a and CR 803.1b are that same list cut to ONE SEAT: under attack left
--- only the opponent seated immediately to the attacking player's left may be
--- attacked, and under attack right only the one immediately to their right. The
--- planeswalker and battle halves of those two rules need no clause of their own
--- -- they name what the same one opponent controls or protects, and every
--- attackable planeswalker and battle in this module is already derived from the
+-- CR 803.1a and CR 803.1b cut that list to ONE SEAT, the one immediately to the
+-- attacking player's left or right. Their planeswalker and battle halves need
+-- no clause: every attackable planeswalker and battle here is derived from the
 -- defending players.
 --
--- The seat and not the nearest survivor: CR 803.1a's second sentence says that
--- if the nearest opponent to the left is more than one seat away the player
--- can't attack, so the adjacent SEAT being empty is no attack rather than a
--- fallback to whoever is beyond it. That is what filtering the neighbouring
--- seat through the still-playing list expresses -- Game.turnOrderFrom keeps a
--- departed seat, so it is the emptied seat itself that is named and then
--- dropped. Later turns too:
+-- The seat and not the nearest survivor (CR 803.1a's second sentence):
+-- filtering the neighbouring seat through the still-playing list names an
+-- emptied seat and then drops it, since Game.turnOrderFrom keeps a departed
+-- seat. Later turns too:
 -- docs/decisions/whether-attack-left-closes-up-over-a-seat-that-emptied.md.
 --
 -- CR 801.3 cuts the same list to the opponents within the attacking player's range
@@ -707,13 +701,11 @@ withinLimit limit size = case limit of
 --     controller or the battle's protector as readily as off the seat attacked
 --     directly. So it bars every kind at that seat at once.
 --
--- Both halves go through targetDefender, which is CR 508.5's reading, and
--- Game.attackTargetKind is exhaustive over CR 506.3's three things, so a fourth of
--- them fails to compile.
+-- Both go through targetDefender, CR 508.5's reading.
 --
--- targetDefender answering Nothing is an announcement naming no defending player
--- at all, which CR 508.1b's candidate list cannot produce: the gate has nobody to
--- be about, so nothing is forbidden.
+-- targetDefender answers Nothing for an announcement naming no defending
+-- player, which CR 508.1b's candidate list cannot produce, so nothing is
+-- forbidden.
 barredAnnouncements :: [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget)
 barredAnnouncements candidates gs =
   let defenders = Defender.defendingPlayers gs
@@ -796,19 +788,14 @@ barredAnnouncements candidates gs =
             pure (oid, target)
         )
 
--- CR 508.1d's two halves, computed together because neither is usable alone: the
--- requirement instances in force, and a declaration obeying the maximum number of
--- them that could be obeyed without disobeying any restriction. blockCeiling
--- answers CR 509.1c's twin question, but not the same way: the argument below
--- turns on the attacking restrictions all being set-shaped, and CR 509.1b's are
--- not, so that side is a bounded search rather than a flow.
+-- CR 508.1d's two halves: the requirement instances in force, and a declaration
+-- obeying the maximum number of them that could be obeyed without disobeying
+-- any restriction. blockCeiling answers CR 509.1c's twin question by a bounded
+-- search instead, since CR 509.1b's restrictions are not all set-shaped.
 --
--- A DECLARATION here is CR 508.1a's set and CR 508.1b's announcement together --
--- Map ObjectId AttackTarget, the shape Combat.attackers itself takes -- because
--- CR 508.1d's requirements name both axes: Alluring Siren's "attacks you if able"
--- is obeyed by attacking that player and not by attacking their planeswalker.
--- Nothing else in the maximization changed with that widening; a requirement that
--- names no object mints a pair per target and is obeyed by any announcement.
+-- A DECLARATION here is CR 508.1a's set and CR 508.1b's announcement together,
+-- because CR 508.1d's requirements name both axes: Alluring Siren's "attacks
+-- you if able" is not obeyed by attacking that player's planeswalker.
 --
 -- ONE SEARCH, and it is a FLOW: a maximum-weight assignment (heaviestBySize,
 -- successive shortest paths), polynomial in candidates and targets; see #714.
@@ -833,14 +820,11 @@ barredAnnouncements candidates gs =
 --      the search once per system of witnesses (`pinnings` below) -- exact, at a
 --      factor per DISTINCT group in force.
 --
--- What restricts which target ONE creature may be announced against -- an attack
--- cost (CR 508.1d) or CR 508.1c's aimed-at restriction -- is a fact about that
--- creature and that target alone, so it removes an arc (`announceable`) rather
--- than adding a constraint. A seat-scoped bound (CR 802.3a, Crawlspace) couples
--- two creatures' announcements, which is why each creature's announcement is
--- chosen by the search and not ahead of it: with three creatures required to
--- attack, bob's Crawlspace and carol also defending, two attack bob and the third
--- is re-aimed at carol.
+-- What restricts which target ONE creature may be announced against -- an
+-- attack cost (CR 508.1d) or CR 508.1c's aimed-at restriction -- removes an arc
+-- (`announceable`) rather than adding a constraint. A seat-scoped bound (CR
+-- 802.3a, Crawlspace) couples two creatures' announcements, so each
+-- announcement is chosen by the search and not ahead of it.
 --
 -- Either failing silently invalidates this: a restriction naming WHICH
 -- creatures may attack together, a pair requirement keyed by something other
@@ -850,19 +834,15 @@ barredAnnouncements candidates gs =
 -- whole declaration. attackDeclarationAllowed and AttackRequirement.instances
 -- both carry a comment saying so, because -Werror cannot.
 --
--- The search ranges over the announcements that can be made FREELY, which is CR
--- 508.1d's cost clause: a player is never required to pay to attack. A
--- declaration that does pay is judged against a wider search (`paid`, at
--- attackCeilingGiven). The clause is
--- applied per (creature, target) PAIR rather than per creature, which is what CR
--- 508.1b's announcement makes of it -- a Ghostly Prison taxes attacking its
--- controller and not attacking a planeswalker they control, so a requirement to
--- attack the PLAYER is excused while a requirement to attack the planeswalker
--- stands.
+-- The search ranges over the announcements that can be made FREELY, CR 508.1d's
+-- cost clause; a declaration that does pay is judged against a wider search
+-- (`paid`). Applied per (creature, target) PAIR: a Ghostly Prison excuses a
+-- requirement to attack its controller but not one to attack a planeswalker
+-- they control.
 --
--- Asked against the restrictions the caller already gathered: each caller
--- also asks attackDeclarationAllowed of the player's own declaration, and the two
--- must be judging the same board.
+-- Asked against the restrictions the caller already gathered, since the caller
+-- also asks attackDeclarationAllowed of the player's own declaration and the
+-- two must judge the same board.
 --
 -- `paid` is the announcements a declaration being judged makes: for a creature
 -- it has attacking at a cost, every announcement costing no more is searched too
@@ -1998,25 +1978,23 @@ declaredPairs declaration =
 --
 -- A bounded depth-first search rather than an enumeration. Each blocker's
 -- options are the subsets, up to its arity, of the attackers it is REQUIRED to
--- block -- by a pair requirement or as a member of a GROUP -- plus the attackers
--- with menace that some blocker is required to block (CR 702.111b: the extra
--- blocker is what makes the required block legal). A
--- block of any other attacker adds no requirement obeyed and can be dropped
--- from a legal declaration without making it illegal -- dropping every block of
--- an unwanted menace attacker together, and a counted group names every
--- able block of its attacker, so none of its blocks is dropped. So the answer
--- lies in this smaller space, and the drop only moves a declaration earlier, so the first maximum is
--- unchanged. A partial declaration is abandoned once what it has obeyed plus
--- the most its remaining blockers could obey -- the largest values that fit
--- under CR 509.1b's blocker limit -- cannot exceed the best found, which is the
--- same "strictly better" test the fold applies, so no leaf that could replace
--- the best is skipped. Lure over N blockers visits O(N^2) nodes where the
--- enumeration built (attackers + 1)^N declarations.
+-- block -- by a pair requirement or as a member of a GROUP -- plus the
+-- attackers with menace that some blocker is required to block (CR 702.111b:
+-- the extra blocker is what makes the required block legal). A block of any
+-- other attacker adds no requirement obeyed and can be dropped from a legal
+-- declaration without making it illegal -- dropping every block of an unwanted
+-- menace attacker together, and a counted group names every able block of its
+-- attacker, so none of its blocks is dropped. So the answer lies in this
+-- smaller space, and the drop only moves a declaration earlier, so the first
+-- maximum is unchanged. A partial declaration is abandoned once what it has
+-- obeyed plus the most its remaining blockers could obey -- the largest values
+-- that fit under CR 509.1b's blocker limit -- cannot exceed the best found,
+-- which is the same "strictly better" test the fold applies, so no leaf that
+-- could replace the best is skipped. Lure over N blockers visits O(N^2) nodes.
 --
--- Nothing caps it and nothing samples it: a cap would answer CR 509.1c's
--- maximum with a number that is not the maximum. The worst case is still
--- exponential -- an unbounded arity against wanted menace attackers -- but it
--- is now the worst case rather than every case.
+-- Nothing caps it: a cap would answer CR 509.1c's maximum with a number that is
+-- not the maximum. The worst case is still exponential -- an unbounded arity
+-- against wanted menace attackers.
 --
 -- `payable` is a further test of each leaf: declarableBlockers' CR 509.1f
 -- payment and CR 509.1c legality, and the ceiling's budget. Dropping a block
@@ -3612,20 +3590,16 @@ attemptAttackDeclaration perform pid asked forced rejected = do
         -- ONE offer per instance of the keyword, each independent, so the roster
         -- is Projection.keywordsOf's count rather than hasKeyword's yes-or-no.
         --
-        -- The candidates are rule 702.154a's three conjuncts plus battlefield
-        -- MEMBERSHIP, canAttackGiven's reading of CR 506.3: a phased-out
-        -- permanent is one the game treats as not existing (CR 702.26b) whose
-        -- zone still reads Zone.Battlefield. Recomputed inside the loop so a
-        -- creature a previous instance already tapped is gone from the next
-        -- offer, and so a second attacker's offer sees the first one's tap.
+        -- The candidates are rule 702.154a's conjuncts plus battlefield
+        -- MEMBERSHIP, for a phased-out permanent's sake (CR 702.26b, 702.26d).
+        -- Recomputed inside the loop so a creature already tapped for an
+        -- earlier offer is gone from the next.
         --
-        -- `attacking` is what "you didn't choose to attack with" reads, and only
-        -- an attacker rule 508.1f left untapped can tell that conjunct from the
-        -- untapped one: vigilance's (CR 702.20b) or a RuleWaiver.AttackTap
-        -- waiver's (Johan). It is also what rule
-        -- 702.154c's "it isn't possible for a creature to enlist itself" needs:
-        -- the bearer is in that list. CR 101.2: never one an effect says can't
-        -- become tapped (Event.tapPermitted), which no cost may tap.
+        -- `attacking` is "you didn't choose to attack with", which only an
+        -- attacker left untapped (CR 702.20b, or a RuleWaiver.AttackTap
+        -- waiver's) can tell from the untapped conjunct. It also keeps a
+        -- creature from enlisting itself (CR 702.154c). CR 101.2: never one an
+        -- effect says can't become tapped (Event.tapPermitted).
         --
         -- The tap is Event.tap, Cost.tapObject's route, so a card watching for a
         -- creature becoming tapped (CR 701.26a) sees it. Inside `before`'s span,
@@ -3741,13 +3715,12 @@ attemptAttackDeclaration perform pid asked forced rejected = do
               -- arms answers a player for one of those.
               --
               -- It carries CR 508.1b's announcement too, beside that player and
-              -- not derived from it: rule 508.3a's second sentence asks what the
-              -- creature was declared attacking, which for a battle is a
+              -- not derived from it: rule 508.3a's second sentence asks what
+              -- the creature was declared attacking, which for a battle is a
               -- permanent whose protector is the defending player (CR 310.9d).
-              -- data/scenarios/battle's "CR 508.3a whole card: Thrashing Frontliner
-              -- declared at the Siege gets +1/+1" is what proves the two are read
-              -- apart, its falsifier being the same board with the announcement
-              -- aimed at the protector instead.
+              -- data/scenarios/battle's "CR 508.3a whole card: Thrashing
+              -- Frontliner declared at the Siege gets +1/+1" proves the two are
+              -- read apart.
               --
               -- And each creature as it attacked, whose power a total-power
               -- attack trigger sums (Desert Were-Worm's ruling) and whose
@@ -4007,17 +3980,11 @@ partChooser parts pid payer = case Foldable.find (Foldable.elem payer . snd) par
   _ -> Nothing
 
 -- CR 508.4: a creature put onto the battlefield attacking has its controller
--- choose what it is attacking as it enters. Resolve calls this for each permanent
--- an effect's EntryRiders say is attacking, and for each creature an effect
--- states is attacking a specified player; joinAttack, for one it states is
--- attacking what a player chooses.
+-- choose what it is attacking as it enters.
 --
--- The creature was never DECLARED, and this function's whole difference from
--- declareAttackers follows: neither GameEvent.AttackerDeclared nor
--- GameEvent.BecameAttacked, so CR 508.3a's exclusion and rule 508.3b's last
--- sentence both hold by construction; no tapping, CR 508.1f tapping what is
--- declared;
--- and none of canAttack's questions, per CR 508.4c.
+-- The creature was never DECLARED, so neither GameEvent.AttackerDeclared nor
+-- GameEvent.BecameAttacked is recorded (CR 508.3a, 508.3b), nothing is tapped
+-- (CR 508.1f), and none of canAttack's questions is asked (CR 508.4c).
 --
 -- The guards are the ways the rules say the creature enters WITHOUT being an
 -- attacking creature -- CR 506.3a, CR 506.3b, CR 506.3c / CR 508.4a, CR 506.3f,
@@ -4027,10 +3994,9 @@ partChooser parts pid payer = case Foldable.find (Foldable.elem payer . snd) par
 -- the offer from the board AT THIS MOMENT, and CR 508.4d holds by construction:
 -- the creature gets no key in Combat.blockers.
 --
--- CR 508.4's CHOICE is prompted per permanent over CR 508.1b's candidates -- CR
+-- CR 508.4's CHOICE is prompted per permanent over CR 508.1b's candidates, CR
 -- 802.3's every defending player within its controller's reach (CR 801.3)
--- included, this being the same announcement -- which Hanweir Garrison's and
--- Meandering Towershell's rulings both require; elided at one candidate.
+-- included; elided at one candidate.
 --
 -- `choice` is rule 508.4's parenthetical and rule 702.116a's narrowing, over the
 -- one candidate list: `Specified` is an effect that says what the creature
@@ -4240,37 +4206,24 @@ redirectAttack target oid = do
 -- data/scenarios/combat-cost's Synthetic Sudden Interposition scenario proves
 -- the prompt and its filter.
 --
--- putOntoBattlefieldAttacking's twin, and its difference from
--- attemptBlockDeclaration is the same shape as that function's from
--- declareAttackers. The creature was never DECLARED, so:
+-- putOntoBattlefieldAttacking's twin. The creature was never DECLARED, so:
 --
---   * no GameEvent.BlocksDeclared is recorded, which is CR 509.3a's last
---     sentence ("It won't trigger if the creature is put onto the battlefield
---     blocking"), and the GameEvent.BecameBlocking that IS recorded carries
---     BlockProducer.PutOntoBattlefield, which is CR 509.3b's identical last
---     sentence: rule 509.3d's "In addition, it will trigger if a creature is put
---     onto the battlefield blocking that creature" is why the event is recorded
---     at all, and that producer is what keeps rule 509.3b off it;
+--   * no GameEvent.BlocksDeclared is recorded (CR 509.3a), and the
+--     GameEvent.BecameBlocking that IS recorded, for CR 509.3d, carries
+--     BlockProducer.PutOntoBattlefield, which keeps CR 509.3b off it;
 --   * no CR 509.1b restriction and no CR 509.1c requirement is checked, and
---     canBlock is never asked, per CR 509.4b in as many words -- so a Saproling
---     put onto the battlefield blocking a flier really does block it,
---     CR 702.9b's restriction being one of those;
---   * nothing is tapped and nothing is required to be untapped, CR 509.1a's
---     condition belonging to the declaration CR 509.4b exempts this creature
---     from.
+--     canBlock is never asked (CR 509.4b);
+--   * nothing is tapped and nothing is required to be untapped (CR 509.4b).
 --
 -- GameEvent.AttackerBlocked IS recorded, CR 509.3c's third producer, when the
 -- attacker was unblocked until now (`wasBlocked`). Not CR 509.1h, which is
 -- about creatures DECLARED as blockers.
 --
--- The guards are the ways the rules say the creature enters WITHOUT ever being a
--- blocking creature, each a silent no-op because that is what those rules say:
--- CR 506.3a (not a creature), CR 506.3f (also a battle), CR 509.4a's first
--- clause (the named creature is no longer attacking), and CR 506.3e / CR
--- 509.4a's second clause -- which is Defender.playerOfAttacker, that function
--- answering CR 508.5's three cases and so exactly rule 506.3e's "attacking the
--- entering creature's controller, a planeswalker that player controls, or a
--- battle that player protects". Parun.CombatSpec's Synthetic Siege Muster pair
+-- Each guard is a way the rules say the creature enters WITHOUT ever being a
+-- blocking creature, so a silent no-op: CR 506.3a (not a creature), CR 506.3f
+-- (also a battle), CR 509.4a's first clause (the named creature is no longer
+-- attacking), and CR 506.3e / 509.4a's second clause, which is
+-- Defender.playerOfAttacker. Parun.CombatSpec's Synthetic Siege Muster pair
 -- proves CR 506.3f.
 --
 -- The last two guards are `blockable`: the AnyAttacker road's candidate filter,
@@ -4455,12 +4408,12 @@ declareBlockers perform = do
     -- exactly the board on which every attacker is unblocked. Rule 509.1h carries
     -- no such condition.
     --
-    -- Recorded ONCE and never sampled again -- the rule's last sentence keeps an
-    -- attacker blocked after every creature blocking it leaves combat, and
-    -- TriggerSpec's "losing every blocker does not make the Eternal unblocked"
-    -- proves that timing. Testing the KEY rather than the set is isBlocked's own
-    -- reading, but a regression fence here: swapping the two leaves the suite
-    -- green.
+    -- Recorded ONCE and never sampled again -- the rule's last sentence keeps
+    -- an attacker blocked after every creature blocking it leaves combat, and
+    -- data/scenarios/keyword-trigger's "CR 509.1h losing every blocker does not
+    -- make the Eternal unblocked" proves that timing. Testing the KEY rather
+    -- than the set is isBlocked's own reading, but a regression fence here:
+    -- swapping the two leaves the suite green.
     --
     -- Each event carries CR 508.5's defending player for that attacker, read
     -- and defaulted as becomeBlocked reads it; Parun.KeywordTriggerSpec's
@@ -4699,7 +4652,6 @@ attemptBlockDeclaration perform pid parts attacking rejected = do
     let allowed = legalBlockDeclaration pid chosen gs1
         -- Whether the preamble's rewind still has a fresh declaration to ask for.
         again = not (Set.member chosen rejected)
-    --
     -- data/scenarios/combat-cost/cr-509-1c-an-illegal-block-declaration-is-rewound-and-asked-again-not-replaced-by-the-ceiling-s.json
     -- is the proof.
     -- The chooser asked again is told why (Bookkeeping.undone).
@@ -4746,16 +4698,16 @@ attemptBlockDeclaration perform pid parts attacking rejected = do
         -- is the one thing written earlier, and CR 509.1a rather than CR 509.1g is
         -- why it may be.
         paid <- payTolls perform (partChooser parts pid) before [] owed
-        -- CR 509.1's preamble: a declaration the defending player cannot pay for
-        -- is illegal and CR 734.1 reverses it, which Cost.payToll has done back
-        -- to `before`, less what CR 734.1 keeps. The blocks themselves are recorded below, so the only
-        -- thing of this function's that undoes is the declaredBlockers write
-        -- above -- which has to go, since the retry and the CR 509.1c
-        -- degradation both ask the same toll again and would otherwise see stale
-        -- ids. Then the rewind is the declaration being made again.
-        -- CombatEffectSpec's "CR 509.1 the rewound declaration is made again:
-        -- the taxed blocker is dropped and the free one blocks" is the proof; the
-        -- case beside it is what a repeated answer does instead.
+        -- CR 509.1's preamble: a declaration the defending player cannot pay
+        -- for is illegal and CR 734.1 reverses it, which Cost.payToll has done
+        -- back to `before`, less what CR 734.1 keeps. The blocks themselves are
+        -- recorded below, so the only thing of this function's that undoes is
+        -- the declaredBlockers write above -- which has to go, since the retry
+        -- and the CR 509.1c degradation both ask the same toll again and would
+        -- otherwise see stale ids. Then the rewind is the declaration being
+        -- made again. data/scenarios/combat-cost's "CR 509.1 the rewound
+        -- declaration is made again: the taxed blockers are dropped and the
+        -- free one blocks" is the proof.
         gs2 <- State.get
         if not paid && again
           then do

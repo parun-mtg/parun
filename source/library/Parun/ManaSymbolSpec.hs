@@ -768,8 +768,7 @@ borealOutriderSpec s registry = Spec.describe s "BorealOutrider" $ do
 -- `genericLand` the {1}; those two names decide NOTHING else about the board.
 --
 -- The cast trigger goes on the stack above the spell that fired it (CR 603.3)
--- and so resolves first (CR 608.1), which is the order the two resolveTops run
--- in.
+-- and so resolves first (CR 608.1).
 outriderBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> String -> m GameState.GameState
 outriderBoard s registry greenLand genericLand = do
   green <- S.printingOf s registry greenLand

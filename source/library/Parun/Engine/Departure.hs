@@ -306,25 +306,15 @@ continuesAfterDeparture gs = Foldable.length (GameState.seating gs) > 2
 --
 -- Nor does it touch, CR 800.4a not reaching them:
 --
-
--- * the stored continuous effects, player effects and replacements, none of which
-
--- is an object (CR 109.1); the control-granting ones are controlEffectsEnd's.
---
-
--- * StoredEffects.delayedTriggers, no objects either; CR 800.4d stops one
-
--- reaching the stack (Engine.apnapPlayers).
---
-
--- * a CR 726 crowning watch in GameState.movedUntil whose controller is
-
--- departing: Parun.Engine.Monarch.crown settles it.
---
-
--- * any other row whose VALUE names a departing object; Event.leaveTheGame says
-
--- why.
+--   * the stored continuous effects, player effects and replacements, none of
+--     which is an object (CR 109.1); the control-granting ones are
+--     controlEffectsEnd's.
+--   * StoredEffects.delayedTriggers, no objects either; CR 800.4d stops one
+--     reaching the stack (Engine.apnapPlayers).
+--   * a CR 726 crowning watch in GameState.movedUntil whose controller is
+--     departing: Parun.Engine.Monarch.crown settles it.
+--   * any other row whose VALUE names a departing object; Event.leaveTheGame
+--     says why.
 objectsLeaveWith :: GameState.GameState -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 objectsLeaveWith asOf pid gs =
   let -- CR 800.4n: objects the player owns in the ante do not leave the game,
@@ -406,30 +396,30 @@ objectsLeaveWith asOf pid gs =
 --
 -- That fourth carrier is a reading of CR 800.4a:
 -- docs/decisions/whether-a-player-leaving-ends-a-control-on-entry-replacement.md.
+-- CR 800.4b stays the backstop for an entry that names a departed player for
+-- some other reason (Event.createTokens' guard).
 --
--- Control has a FIFTH source that is deliberately absent from that list: a
--- layer-2 control-granting STATIC ability (Control Magic's
+-- Control has another source, deliberately absent from that list: a layer-2
+-- control-granting STATIC ability (Control Magic's
 -- Modification.SetControllerToSource, CR 613.1b), which
 -- Projection.controlGrants re-derives from the battlefield at every projection
 -- and never stores. There is nothing here to filter, and filtering is not what
 -- the rule wants either: CR 611.3a/611.3b keep a static ability's effect from
--- being locked in, and CR 109.5 makes its "you" the source's current controller.
--- So the effect stops giving the departing player control exactly when its
--- SOURCE stops being theirs, which the other clauses already do -- if they OWN
--- the source it left with the first clause, and if they merely CONTROLLED it,
--- the effect that gave them the source is a stored carrier this clause just
--- ended. One naming a designation (Fealty to the Realm) hands the object to
--- its next holder as the crown passes (CR 726.4).
+-- being locked in, and CR 109.5 makes its "you" the source's current
+-- controller. So the effect stops giving the departing player control exactly
+-- when its SOURCE stops being theirs, which the other clauses already do -- if
+-- they OWN the source it left with the first clause, and if they merely
+-- CONTROLLED it, the effect that gave them the source is a stored carrier this
+-- clause just ended. One naming a designation (Fealty to the Realm) hands the
+-- object to its next holder as the crown passes (CR 726.4).
 --
--- Object.enteredUnder is a SIXTH place a player's name is recorded against an
--- object, and it is not a carrier at all -- it must never be swept here, however
--- much it looks like one. CR 110.2a's entry controller is the player who
--- controls the permanent BY DEFAULT (CR 110.2), which is the other side of the
--- line CR 800.4c draws, and no effect is giving it to them: the one-shot that
--- put the permanent there finished resolving. Clearing it would put the
+-- Object.enteredUnder is not a carrier at all, and must never be swept here,
+-- however much it looks like one. CR 110.2a's entry controller is the player
+-- who controls the permanent BY DEFAULT (CR 110.2), which is the other side of
+-- the line CR 800.4c draws, and no effect is giving it to them: the one-shot
+-- that put the permanent there finished resolving. Clearing it would put the
 -- permanent back under its owner and leave the fourth clause with nothing to
--- exile, which is the bug this engine had; Parun.DepartureSpec's Meandering
--- Towershell case is what catches it coming back.
+-- exile, as data/scenarios/departure's cr-800-4a-110-2a scenario proves.
 --
 -- A stored SetControllerToSource is inert, so there is nothing here for CR 800.4a
 -- to end (#199).
@@ -481,12 +471,17 @@ givesControlOnEntryTo pid active =
 
 -- CR 800.4a, third clause: objects on the stack the departing player controlled
 -- that are not represented by cards cease to exist -- an activated or triggered
--- ability, or a token somehow there. A SPELL is a card and left with the first
--- clause.
+-- ability, a copy, or a token somehow there. A spell that is a card left with
+-- the first clause, or is the fourth's.
 --
--- Expected to be empty once the first two clauses have run, `pid`'s own objects
--- and control effects being gone by then. Written anyway, so a new source of
--- control could not silently skip a clause of this rule.
+-- Usually empty: the first two clauses took `pid`'s own objects and stored
+-- control effects, an ability's owner is its controller, and
+-- Resolve.Arms.Objects.copyStackObject makes the copier both. Two of
+-- Projection.controllerOf's sources can still answer `pid`. Object.enteredUnder
+-- can, on a cast copy of a card: Prepare.mint gives the copy to the prepared
+-- permanent's controller, a later controller may cast it (CR 723.3c), and
+-- Event.changeZoneCasting stamps the caster. So can a control-granting static
+-- ability (CR 613.1b) whose source `pid` still controls (CR 109.5).
 nonCardStackObjectsCease :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 nonCardStackObjectsCease pid gs =
   let notACard oid = case Game.lookupObject oid gs of
@@ -527,40 +522,26 @@ nonCardStackObjectsCease pid gs =
 -- so the search covers those two and needs no others; the battlefield's half
 -- includes phased-out permanents (CR 702.26n), exiled by exilePhasedOut.
 --
--- Both have real work to do, and for the one reason: source 1 is the DEFAULT
--- controller, and Object.enteredUnder can carry `pid` for an object `pid`
--- neither owns nor holds by any stored effect. On the battlefield that is a
--- Meandering Towershell a thief returned under their own control (CR 110.2a) or
--- Gather Specimens' victim (CR 616.1b); on the stack it is a spell `pid` cast off
--- a card somebody else owns (CR 405.4, Dire Fleet Daredevil). In both, clause 1
--- does not delete it (the owner is someone else) and clause 2 ends no effect
--- (there is none), so it arrives here still controlled by the departing player.
+-- Both have real work to do: Object.enteredUnder can carry `pid` for an object
+-- `pid` neither owns nor holds by any stored effect. On the battlefield that is
+-- a Meandering Towershell a thief returned under their own control (CR 110.2a)
+-- or Gather Specimens' victim (CR 616.1b); on the stack it is a spell `pid`
+-- cast off a card somebody else owns (CR 405.4, Dire Fleet Daredevil). In both,
+-- clause 1 does not delete it (the owner is someone else) and clause 2 ends no
+-- effect (there is none), so it arrives here still controlled by the departing
+-- player.
 --
--- Two premises of nonCardStackObjectsCease's induction live here, at the sites
--- that would break them:
+-- Clause 2 is exhaustive because every STORED layer-2 grant carries a baked
+-- player, which it matches by payload. SetControllerToSource carries none, and
+-- card JSON could reach it through Effect.ModifyTarget; no card does, and
+-- Parun.CardSpec lints the pool to keep it that way (#199).
 --
---   * Object.owner is baked in at creation for every kind of stack object and
---     never mutated afterward (CR 113.8, CR 603.3a), so clause 1's deletion is
---     exhaustive and stays so. Object.enteredUnder is the one thing that can make
---     an object read as controlled by a non-owner without a stored effect saying
---     so, and on the stack only a CAST writes it -- which is why that clause's
---     proof is about non-cards and this search is about everything.
---   * Clause 2 recognizes a control-granting effect by its PAYLOAD, not by where
---     it was built, so the NUMBER of construction sites is irrelevant and adding
---     one cannot weaken the induction. What the induction needs is that every
---     STORED layer-2 grant carries a baked player, so matching on the payload is
---     exhaustive over them. The one shape that would not is
---     SetControllerToSource, which carries no player and which card JSON could
---     reach through Effect.ModifyTarget; no card does, and Parun.CardSpec lints
---     the pool to keep it that way (#199).
---
--- NOT empty by construction, unlike nonCardStackObjectsCease, and no longer
--- unreached: Parun.DepartureSpec drives a Meandering Towershell stolen with
--- Control Magic through its own exile-and-return and then has its thief concede,
--- which is a permanent this clause exiles. Three or more seats are needed for
--- any of it -- at two, CR 104.2a ends the game the moment a player leaves and
--- continuesAfterDeparture skips all of CR 800.4a, which that spec's paired case
--- pins.
+-- data/scenarios/departure's cr-800-4a-110-2a scenario drives a Meandering
+-- Towershell stolen with Control Magic through its own exile-and-return and
+-- then has its thief concede, which is a permanent this clause exiles. Three or
+-- more seats are needed for any of it -- at two, CR 104.2a ends the game the
+-- moment a player leaves and continuesAfterDeparture skips all of CR 800.4a,
+-- which that spec's paired case pins.
 --
 -- Through Event.changeZoneInBatch, and that is the whole reason `depart` is
 -- monadic: the exile is a permanent moving from the battlefield to exile, so CR

@@ -1166,25 +1166,18 @@ settleExcess board events =
            in (Map.insert oid after dealtSoFar, ev {DamageEvent.excess = Natural.minusSaturating after (max bar before)})
    in snd (Traversable.mapAccumL share Map.empty events)
 
--- CR 120.3: carry out a batch of damage events' results -- mark damage on
--- creatures (CR 120.3e), drain life from players (CR 120.3a), take loyalty and
--- defense counters off (CR 120.3c, CR 120.3h), place the counters infect, wither
--- and toxic cause (CR 120.3b, CR 120.3d, CR 120.3g) -- AND record each event into
--- TurnRegisters.events. The change-and-emit funnel for combat's two waves and
--- resolving effects alike.
+-- CR 120.3: carry out a batch of damage events' results AND record each event
+-- into TurnRegisters.events. The change-and-emit funnel for combat's two waves
+-- and resolving effects alike.
 --
--- CR 615 / 616: EACH event in the batch runs its OWN CR 616.1 loop, and the
--- survivors are applied together. Simultaneity is preserved as a SCHEDULING
--- property; the loop's unit stays one event, uniform with the other five
--- classes, which is what CR 614.5 and CR 615.10 both describe.
+-- CR 615 / 616: EACH event in the batch runs its OWN CR 616.1 loop (CR 614.5,
+-- CR 615.10), and the survivors are applied together.
 --
--- The whole batch goes through Event.resolveDamageBatch rather than
--- through resolveDamage one event at a time, and CR 615.7 is one reason: a
+-- The whole batch goes through Event.resolveDamageBatch rather than through
+-- resolveDamage one event at a time, and CR 615.7 is one reason: a
 -- prevent-the-next-N shield (Mending Hands) is ONE resource allocated across
 -- several simultaneous events, and the shielded side chooses which damage it
--- prevents. Those loops still run sequentially and the shield is still spent by
--- whichever runs first -- what changed is that the shielded side, not the batch's
--- gather order, says which that is.
+-- prevents.
 --
 -- CR 616.1's APNAP clause is the other: the batch is the only place two players
 -- can owe a replacement choice at the same time, so the batch is where turn
@@ -1194,10 +1187,9 @@ settleExcess board events =
 -- half of what resolveDamageBatch answers: one Prevention per prevention effect
 -- that applied to this batch, carrying the total it prevented.
 --
--- CR 120.4b and CR 120.4c only. CR 120.4a runs BEFORE this, on the event list
--- rather than on the batch: redirectExcess above has already split any event
--- whose effect stated where its excess goes, so what arrives here is what CR
--- 120.4b deals. data/scenarios/damage/'s CR 120.4a scenarios are the proof.
+-- CR 120.4b and CR 120.4c only: redirectExcess above has already split any
+-- event whose effect stated where its excess goes (CR 120.4a).
+-- data/scenarios/damage/'s CR 120.4a scenarios are the proof.
 --
 -- Two halves, so a caller that brackets the batch as one event can keep CR
 -- 702.15e's separate life gain events OUT of the bracket: `processDamage` is the
@@ -1470,9 +1462,10 @@ processDamage settle events = do
       -- Read against `board` for both the putter and the recipient's card types,
       -- so every event in the batch answers CR 510.2's questions off one state.
       --
-      -- Parun.ReplacementSpec's "Counters damage causes" group is the proof, on both
-      -- axes: that a replacement reaches these at all, and that it is the SOURCE's
-      -- controller and not the recipient who is putting them.
+      -- Parun.EntryReplacementSpec's "Counters damage causes" group is the
+      -- proof, on both axes: that a replacement reaches these at all, and that
+      -- it is the SOURCE's controller and not the recipient who is putting
+      -- them.
       counterResults ev =
         let poison =
               -- CR 120.3b's poison REPLACES the life loss and CR 120.3g's is IN
@@ -1531,14 +1524,12 @@ processDamage settle events = do
               (ListUtils.nubOrd (fmap fst shares))
   -- CR 120.3f: lifelink damage gains its source's controller that much life, IN
   -- ADDITION to the damage's other results. A pass of its own over the same
-  -- survivors, deliberately not a branch inside `markOne`: "in addition" is then
-  -- structural, and no arm of CR 120.3 above can be turned into "instead" by an
-  -- edit here.
+  -- survivors, deliberately not a branch inside `markOne`, so no edit to an arm
+  -- of CR 120.3 can turn it into "instead".
   --
-  -- Every survivor, whatever it was dealt to. CR 702.15b hangs the gain off the
-  -- SOURCE, so which of CR 120.3's results the damage had is none of this pass's
-  -- business. Over `survivors`, so CR 615.6's prevented event gains nobody
-  -- anything -- the same reading toxic's arm above takes.
+  -- Every survivor, whatever it was dealt to: CR 702.15b hangs the gain off the
+  -- SOURCE. Over `survivors`, so CR 615.6's prevented event gains nobody
+  -- anything.
   --
   -- Performed HERE and not in the fold below, because CR 120.4c processes the
   -- damage into ALL of its results as one event and the life-loss pass that
@@ -1557,12 +1548,10 @@ processDamage settle events = do
   -- Player.life. The RECORD lands later still, in recordLifelinkGains, after
   -- the damage that caused it.
   --
-  -- Over `lifelinkGains` -- one proposal per (source, gainer) -- rather than per
-  -- damage event, which is CR 702.15e's grain: one source dealing damage to
-  -- several recipients at the same time causes ONE life gain event, so it is one
-  -- event a LifeGainR row is spent on under CR 614.5, and two sources are two.
-  -- The pure fold this replaced adjusted per event, which no board could tell
-  -- apart while nothing watched the gain; a replacement can.
+  -- Over `lifelinkGains` -- one proposal per (source, gainer) -- rather than
+  -- per damage event (CR 702.15e): one source dealing damage to several
+  -- recipients at once causes ONE life gain event, which a LifeGainR row is
+  -- spent on once under CR 614.5.
   --
   -- Through Event.resolveLifeGain, CR 614.1's funnel for the class, and the
   -- SETTLED amount is what moves the total and what the record names.
@@ -1578,16 +1567,13 @@ processDamage settle events = do
       settled <- Event.resolveLifeGain settle pid total
       Monad.when (settled > 0) (State.modify' (Game.adjustLife pid (toInteger settled)))
       pure (pid, settled)
-  -- CR 120.4c: "damage that's been dealt is processed into its results, as
-  -- modified by replacement effects that interact with those results (such as
-  -- life loss or counters)". This is that step for CR 120.3a's life loss, and the
-  -- counter half of the same sentence is `counterResults` below.
+  -- CR 120.4c's processing of damage into its results, for CR 120.3a's life
+  -- loss; the counter half is `counterResults` below.
   --
-  -- A monadic pass rather than an arm of `markOne`, because Event.resolveLifeLoss
-  -- runs the CR 616.1 loop and that fold is pure -- `counterResults`' split
-  -- exactly. It runs BEFORE the fold, which reorders the player write against the
-  -- object marks and nothing else; the two touch disjoint maps, and nothing
-  -- observes the board in between.
+  -- A monadic pass rather than an arm of `markOne`, because
+  -- Event.resolveLifeLoss runs the CR 616.1 loop and that fold is pure. It runs
+  -- BEFORE the fold; the two touch disjoint maps, and nothing observes the
+  -- board in between.
   --
   -- The guard is CR 120.3a's own wording, and it is `lifeLostBy`'s below: infect
   -- replaces the life loss with poison (CR 120.3b), which `counterResults` places.
@@ -1595,20 +1581,17 @@ processDamage settle events = do
   -- recipient only, so a wither source drains a player like any other. A 0-damage
   -- event needs no guard here: Event.resolveLifeLoss declines a zero itself.
   --
-  -- ONE proposal per player, of the batch's whole damage to them: CR 120.4d's
-  -- Worship example processes "[10 damage is dealt to the defending player]" from
-  -- two attackers into one loss, so a replacement applies to it once (CR 614.5)
-  -- and judges "would be reduced to 0 or less" on the sum. Per source, Enduring
-  -- Angel turned once per lethal hit and its life set read as a gain.
+  -- ONE proposal per player, of the batch's whole damage to them (CR 120.4d's
+  -- Worship example), so a replacement applies to it once (CR 614.5) and judges
+  -- "would be reduced to 0 or less" on the sum. Per source, Enduring Angel
+  -- would turn once per lethal hit.
   --
   -- The proposal reads the live board, and that is why CR 120.3f's gain is
-  -- written ABOVE rather than in the fold below: the board it reads has to be
-  -- the one the WHOLE damage event's results leave, gains included. CR 120.4d's
-  -- second Example is that board -- at 2, with results "loses 5 life" and
-  -- "gains 5 life", "Worship's effect sees that the damage event would not reduce
-  -- the player's life total to less than 1, so Worship's effect is not applied"
-  -- -- and Parun.ReplacementSpec's
-  -- Worship group proves it with a lifelink blocker in place of its Awe Strike.
+  -- written ABOVE rather than in the fold below: the board has to be the one
+  -- the WHOLE damage event's results leave, gains included (CR 120.4d's second
+  -- Example).
+  -- data/scenarios/life-replacement/cr-120-4c-a-simultaneous-life-gain-keeps-the-same-event-off-the-floor.json
+  -- proves it with a lifelink blocker.
   --
   -- The DAMAGE is untouched: the lifelink gain pass, `tallyOne` and the
   -- DamageDealt record below all still read DamageEvent.amount. CR 120.4b dealt it, and this
@@ -1771,11 +1754,11 @@ tallyPrevention p gs = case Replacement.printedBy (Prevention.by p) of
 -- the same time, they cause separate life gain events". dealWave brackets a
 -- combat damage step as one Parun.Types.EventGroup (CR 510.2), and a gain
 -- recorded inside that bracket shares it, which fused two attackers' gains into
--- one trigger event for a OneOrMore TriggerCondition.LifeChanges. At depth 0 -- every
--- caller today -- each record is a group of its own; a bracket an outer caller
--- left open would take them all, as it takes everything. Parun.EventTriggerSpec's
--- lifelinkGainEventsSpec is the proof, and its damage-group assertion pins that
--- the damage stayed bracketed.
+-- one trigger event for a OneOrMore TriggerCondition.LifeChanges. At depth 0 --
+-- every caller today -- each record is a group of its own; a bracket an outer
+-- caller left open would take them all, as it takes everything.
+-- data/scenarios/life-trigger's "CR 702.15e two lifelink attackers connecting
+-- at once are two life gain events" is the proof.
 --
 -- Logged after the damage, its loss and its counter results, which is the
 -- order a cause reads before its consequence. All of it lands inside one CR
@@ -1795,7 +1778,9 @@ tallyPrevention p gs = case Replacement.printedBy (Prevention.by p) of
 -- be two gains however few sources caused them.
 --
 -- First-appearance order, so the records read in the order the batch dealt its
--- damage. Parun.EventTriggerSpec's lifelinkGainEventsSpec is the proof of both
+-- damage. data/scenarios/life-trigger's "CR 702.15e two lifelink attackers
+-- connecting at once are two life gain events" and "CR 119.9 one lifelink
+-- source damaging two blockers at once is one life gain event" prove both
 -- directions.
 --
 -- Whom the damage was dealt to is none of this function's business, exactly as

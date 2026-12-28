@@ -210,13 +210,14 @@ settleCounters placements = do
 -- dropped.
 --
 -- The AMOUNT is CR 614.12's "how they apply", so it counts over
--- Projection.boardAsEntering rather than the live battlefield -- Squad Captain's
--- "a +1/+1 counter on it for each other creature you control" must not count a
--- creature arriving in the same batch, and Undergrowth Scavenger returning from
--- a graveyard counts itself there. Parun.ReplacementSpec's Squad Captain pair
--- proves it, over a Rise of the Dark Realms sweep: mutating this call back to
--- the live board reddens "no +1/+1 counter". The VIEW is Projection.viewAsEntering's,
--- so the entrant's own static abilities reach no other object it reads.
+-- Projection.boardAsEntering rather than the live battlefield -- Squad
+-- Captain's "a +1/+1 counter on it for each other creature you control" must
+-- not count a creature arriving in the same batch, and Undergrowth Scavenger
+-- returning from a graveyard counts itself there.
+-- data/scenarios/entry-replacement's "CR 614.12 the two creatures reanimated in
+-- the same sweep are not on the battlefield yet, so its own count is zero"
+-- proves it. The VIEW is Projection.viewAsEntering's, so the entrant's own
+-- static abilities reach no other object it reads.
 --
 -- The view answers a GONE object from last known information (CR 608.2h), since
 -- a slot can name one: web-slinging's returned creature, a new object in a hand

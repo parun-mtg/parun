@@ -118,44 +118,26 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- AsDamageSource colour change reaches it (Ghostly Flame); Nothing reads
     -- `colors`.
     damageColors :: Maybe (Set.Set Color.Color),
-    -- | CR 202.1: the object's mana cost, copiable (CR 707.2 names it outright)
-    -- -- so a card that is a copy of something else is priced off what it
-    -- copies. Read for a granted keyword's "[cost] equal to its mana cost"
-    -- (Parun.Engine.Projection.applyModification's
-    -- Modification.GainKeywordAtManaCost), which data/scenarios/cast's "CR 707.2 a
-    -- graveyard card that is a copy is priced at the copy's mana cost" proves,
-    -- and by Parun.Engine.Stack.carryGrants, which stores such a grant priced at
-    -- the resolving spell's.
+    -- | CR 202.1: the object's mana cost, copiable (CR 707.2). Read for a
+    -- granted keyword's "[cost] equal to its mana cost"
+    -- (Modification.GainKeywordAtManaCost), which data/scenarios/cast's "CR
+    -- 707.2 a graveyard card that is a copy is priced at the copy's mana cost"
+    -- proves, and by Parun.Engine.Stack.carryGrants.
     --
-    -- Beside manaValue below rather than replacing it: every other reader wants
-    -- the derived number, and CR 202.3b/c's back-face and melded overrides
-    -- (Parun.Engine.Event.Copy.copiedAlone) rewrite the VALUE while leaving the cost
-    -- the face gives.
-    --
-    -- Carried, not folded: no Modification writes a mana cost, so no layer
-    -- touches this after the seed. Nothing when the object has no card behind it
-    -- and when the card's face prints no cost (Ancestral Vision), which CR 118.6
-    -- makes an unpayable cost rather than a free one.
+    -- Beside manaValue below because CR 202.3b/c's overrides rewrite the VALUE
+    -- and leave the cost. No layer touches this after the seed. Nothing when
+    -- the object has no card behind it or its face prints no cost (Ancestral
+    -- Vision), an unpayable cost rather than a free one (CR 118.6).
     manaCost :: Maybe ManaCost.ManaCost,
-    -- | CR 202.3 / 613.2a: the object's mana value, DERIVED at the seed rather
-    -- than computed by each reader off manaCost above -- colors takes the same
-    -- posture towards the cost, and for the same reason: almost every reader
-    -- wants the number.
+    -- | CR 202.3 / 613.2a: the object's mana value, DERIVED at the seed from
+    -- manaCost above, and copiable with it (CR 707.2). Not redundant: a copy of
+    -- a back-face-up nonmodal double-faced permanent or of a melded one has
+    -- mana value 0 whatever cost the snapshot carries (CR 202.3b/c,
+    -- Parun.Engine.Event.Copy.copiedAlone).
     --
-    -- Not redundant beside manaCost, and CR 202.3b/c is why: a copy of a
-    -- back-face-up nonmodal double-faced permanent or of a melded one has mana
-    -- value 0 whatever cost the snapshot carries, which
-    -- Parun.Engine.Event.Copy.copiedAlone writes here and nowhere else.
-    --
-    -- Copiable (CR 707.2 names mana cost in its list), which is what earns it a
-    -- place here rather than a read of the printed card: a Clone entering as a
-    -- copy of Darksteel Myr has mana value 3, not the 4 its own {3}{U} would
-    -- give.
-    --
-    -- Carried, not folded: no Modification writes a mana cost, so no layer
-    -- touches this after the seed. Nothing means "no object to ask": every object
-    -- has an answer, an ability on the stack included, since CR 202.3a gives one
-    -- with no mana cost a mana value of 0.
+    -- No Modification writes a mana cost, so no layer touches this after the
+    -- seed. Nothing means "no object to ask": an object with no mana cost has 0
+    -- (CR 202.3a).
     manaValue :: Maybe Integer,
     power :: Maybe Integer,
     toughness :: Maybe Integer,
@@ -200,24 +182,17 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     subtypes :: Set.Set Subtype.Subtype,
     -- | CR 205.3a / 707.2: the subtypes the copiable type line prints, in printed order (Parun.Engine.Subtype.inPrintedOrder).
     printedSubtypes :: [Subtype.Subtype],
-    -- | CR 604.1 / 613 layer 6: the object's static abilities. Seeded from the
-    -- card and touched by no layer but CR 612.5's exchange and CR 612.6's full
-    -- text (hasFullText), unlike the three
-    -- ability lists below: a static ability's continuous effect is what the
-    -- layers apply, so the fold reads this field rather than writing it, and CR
-    -- 613.1f's removal and CR 305.7's strip are asked of the GATHER
-    -- (Parun.Engine.Projection.gather) at CR 613.6's per-ability decision point
-    -- instead of by emptying a list here.
+    -- | CR 604.1 / 613 layer 6: the object's static abilities, seeded from the
+    -- card and written by no layer but CR 612.5's exchange and CR 612.6's full
+    -- text (hasFullText): the fold reads this field, and CR 613.1f's removal
+    -- and CR 305.7's strip are asked of the GATHER
+    -- (Parun.Engine.Projection.gather) at CR 613.6's per-ability decision
+    -- point.
     --
-    -- Here at all because CR 707.2 names rules text among the copiable values:
-    -- without it Parun.Engine.Projection.View.copiableCharacteristics has nowhere to
-    -- put the copied object's static abilities, and a copy reads the COPIER's
-    -- printed face (CR 707.2a). A GRANTED instance is not copiable, which falls
-    -- out of where each is written -- the seed here, the grant in the gathered
-    -- list -- exactly as `enchant` below argues.
-    --
-    -- Parun.Engine.Projection.View.staticAbilitiesOf is the reader, and it answers
-    -- this field without building the rest of the record.
+    -- Here because rules text is copiable (CR 707.2, 707.2a); a GRANTED
+    -- instance is not, and lives in the gathered list. Read through
+    -- Parun.Engine.Projection.View.staticAbilitiesOf, which answers without
+    -- building the rest of the record.
     staticAbilities :: [StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Card)],
     -- | CR 613.10 / 613.11: the object's player-affecting static abilities --
     -- the axis Parun.Types.Face.playerAbilities carries, applied AFTER the seven
@@ -310,47 +285,33 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- 305.7's strip.
     castingPermissions :: [CastingPermission.CastingPermission],
     -- | CR 613.11: the ability families that affect game rules rather than
-    -- objects -- combat, attack, block, untap, entry, sacrifice, counter,
-    -- crew, attach and activation restrictions, requirements, costs and
-    -- permissions.
-    -- Parun.Types.RuleAbilities says why the sixteen ride one field.
+    -- objects, one field for all (Parun.Types.RuleAbilities says why). Applied
+    -- outside the layer system, so no layer but CR 612.5's exchange and CR
+    -- 612.6's full text writes this, but copiable (CR 707.2, 707.2a), and CR
+    -- 702.140e's union rides it
+    -- (Parun.Engine.Projection.View.withMergedAbilities).
     --
-    -- Here for playerAbilities' reason exactly: CR 613.11 applies them outside
-    -- the layer system, so no layer but CR 612.5's exchange and CR 612.6's full
-    -- text writes this, but CR
-    -- 707.2 names rules text among the copiable values and CR 707.2a copies the
-    -- abilities derived from it -- so a permanent that became a copy of Silent Arbiter limits attackers
-    -- and its own printed face is never consulted. CR 702.140e's union rides the
-    -- same field (Parun.Engine.Projection.View.withMergedAbilities), which is
-    -- what gives a mutated permanent every component's.
-    --
-    -- Read through Parun.Engine.Projection.ruleAbilitiesOf, which the sixteen
-    -- gatherer modules share; data/scenarios/mutate/cr-702-140e-a-silent-arbiter-under-a-cubwarden-still-holds-alice-to-one-attacker.json
-    -- is what proves the union reaches them.
+    -- Read through Parun.Engine.Projection.ruleAbilitiesOf;
+    -- data/scenarios/mutate/cr-702-140e-a-silent-arbiter-under-a-cubwarden-still-holds-alice-to-one-attacker.json
+    -- proves the union reaches the gatherers.
     ruleAbilities :: RuleAbilities.RuleAbilities,
     -- | CR 613.1f: the kinds (CR 605.1) of ability a layer-6 "loses all
-    -- abilities" effect has removed from this object, empty where none applied;
-    -- Blood Sun's removes NonManaAbility alone, so CR 305.6's mana ability
-    -- stays. Recorded rather than left implicit because the intrinsic
-    -- abilities -- CR 305.6's "{T}: Add [mana symbol]", CR 306.5b's, CR
-    -- 310.4b's, CR 310.12b's and CR 715.3's -- are minted from `cardTypes` and
-    -- `subtypes` instead of being stored in a list above, so emptying the lists
-    -- says nothing about them.
+    -- abilities" effect has removed from this object; Blood Sun's removes
+    -- NonManaAbility alone. Recorded because the intrinsic abilities (CR 305.6,
+    -- 306.5b, 310.4b, 310.12b, 715.3) are minted from `cardTypes` and
+    -- `subtypes` rather than stored in a list above, so emptying the lists says
+    -- nothing about them.
     --
-    -- Layer order and not timestamp order is what makes one record enough: rule
-    -- 613.1 applies layer 4 before layer 6, so the type that mints the ability
-    -- is always in place before a wipe can reach it. An ability
-    -- GRANTED at layer 6 after the wipe still survives, which this field says
-    -- nothing about -- Parun.Engine.Projection.applyModification empties the
-    -- lists in timestamp order and sets this beside them.
+    -- One record is enough because layer 4 applies before layer 6. An ability
+    -- GRANTED at layer 6 after the wipe still survives;
+    -- Parun.Engine.Projection.applyModification empties the lists in timestamp
+    -- order and sets this beside them.
     --
-    -- Not copiable, for wordChanges' reason and by the same construction:
-    -- CR 707.2's list of copiable values holds no layer-6 effect, and this is
-    -- written by the fold rather than by the seed, so
-    -- Parun.Engine.Projection.View.copiableCharacteristics never carries it.
+    -- Not copiable (CR 707.2), being written by the fold rather than by the
+    -- seed.
     --
-    -- data/scenarios/mana's "CR 613.1f Humility strips Dryad Arbor's CR 305.6 mana
-    -- ability" proves it reaches the mana routes, and the scenario
+    -- data/scenarios/mana's "CR 613.1f Humility strips Dryad Arbor's CR 305.6
+    -- mana ability" proves it reaches the mana routes, and the scenario
     -- gideon-blackblade/cr-613-1f-cast-under-humility-on-his-turn-enters-with-no-loyalty
     -- the entry rows.
     lostAbilities :: Set.Set AbilityKind.AbilityKind,

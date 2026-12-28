@@ -558,11 +558,9 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           -- CR 701.40e is the one exception in the rules: cards
           -- manifested from a library go one at a time, each its own
           -- event with its own board and riders, so the second card's
-          -- CR 614.12 determination counts the first
-          -- (Parun.FaceDownSpec's Ethereal Ambush under Synthetic
-          -- Encircling Net). The board each leaves is filed before the
-          -- next enters (CR 603.4): data/scenarios/trigger's Ethereal
-          -- Ambush scenario proves it. The gate reads the RIDER, the
+          -- CR 614.12 determination counts the first. The board each
+          -- leaves is filed before the next enters (CR 603.4):
+          -- data/scenarios/trigger's Ethereal Ambush scenario proves it. The gate reads the RIDER, the
           -- destination and where the cards are, never the effect's
           -- identity; several cards out of the manifester's own library
           -- only (CR 400.3).
@@ -717,17 +715,17 @@ exchangeCardZones settle resolving source controller legal chosen (ExchangeCardZ
 --
 -- Every object the ref names moves as ONE event (CR 608.2f / 603.2c), so
 -- Timetwister's hand and graveyard are one arrival and one shuffle -- proved by
--- Parun.MassEffectSpec's Timetwister group.
+-- data/scenarios/mass-effect's Timetwister scenario.
 --
 -- A PlayerRef naming nobody moves and shuffles nothing: an illegal target
 -- can't be made to shuffle (CR 608.2b), per Memory's Journey's ruling
 -- (2011-09-22). Proved by the scenario
 -- memorys-journey-moves-nothing-once-its-player-is-hexproof.
 --
--- The slot binds the library incarnations (CR 400.7), for a later count:
--- Winds of Change's "draws that many", each player's own -- proved by
--- Parun.MassEffectSpec's Winds of Change group. One per object moved, the
--- move's leading arrival, since that count is of objects: CR 713.8e and The
+-- The slot binds the library incarnations (CR 400.7), for a later count: Winds
+-- of Change's "draws that many", each player's own -- proved by
+-- data/scenarios/mass-effect's Winds of Change scenario. One per object moved,
+-- the move's leading arrival, since that count is of objects: CR 713.8e and The
 -- Great Aurora's and Warp World's rulings count a melded or merged permanent
 -- once -- proved by the scenario
 -- the-great-aurora-counts-a-melded-permanent-once.
@@ -1542,8 +1540,8 @@ forEachNumber settle applyLoopBody numberOffers announce runSubgame resolving so
 -- askedChooser so CR 800.4g hands a departed chooser's ask to another player.
 -- A reference naming anything but one player asks nobody and ends the loop.
 --
--- Parun.ZoneChangeSpec's Kindle the Carnage group proves both the second run and
--- the rescope, and its Trade Secrets group the chooser. The CR 800.4g
+-- data/scenarios/zone-change's Kindle the Carnage proves both the second run
+-- and the rescope, and its Trade Secrets the chooser. The CR 800.4g
 -- reassignment is a fence here: no printing's body makes its chooser leave, and
 -- CR 104.3a's concession is asked only at priority (see #144).
 --
@@ -1676,9 +1674,9 @@ discover applyLoopBody runSubgame resolving source controller legal chosen (Disc
 -- CR 104.4b: runs that ask nobody anything are counted, and a process that
 -- reaches the limit is a loop of mandatory actions (Departure.checkAfterRun).
 --
--- Parun.PlaneswalkerSpec's GristLoyalty group proves the run count, and the
--- Thieves' Auction scenarios with a stranded card the condition and, for an
--- Aura, the refusal.
+-- data/scenarios/planeswalker's Grist, the Hunger Tide proves the run count,
+-- and the Thieves' Auction scenarios with a stranded card the condition and,
+-- for an Aura, the refusal.
 repeatIf :: (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RepeatIf.RepeatIf (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 repeatIf applyLoopBody runSubgame resolving source controller legal chosen (RepeatIf.MkRepeatIf process condition ifHolds across) = do
   let bound = foldMap Slots.boundSlots (process <> ifHolds)
@@ -1904,11 +1902,12 @@ mill settle resolving source controller legal (Mill.MkMill ref quantity mTally m
   -- matches the pre-move ids these views carry, and Filter.Shares Name Bound
   -- reads names off the arrival ids through CR 608.2h's last-known reader.
   --
-  -- The chosen-name half is PROVED (Parun.ResolveSpec's "Predict's mill tally
-  -- reads the name its own first clause chose"); the SLOT half is a regression
-  -- fence, since no card in the pool names an earlier clause's slot from a
-  -- tally, and swapping effectContext back for a bare Filter.contextFor leaves
-  -- the whole suite green. It is written because CR 608.2c states it.
+  -- The chosen-name half is PROVED (data/scenarios/resolve's "CR 201.4/608.2c
+  -- whole card: Predict's mill tally reads the name its own first clause
+  -- chose"); the SLOT half is a regression fence, since no card in the pool
+  -- names an earlier clause's slot from a tally, and swapping effectContext
+  -- back for a bare Filter.contextFor leaves the whole suite green. It is
+  -- written because CR 608.2c states it.
   --
   -- A card counts wherever it landed:
   -- aberrant-researcher-transforms-for-an-instant-yawgmoths-testament-hid. One
@@ -2415,12 +2414,12 @@ loseLife settle resolving source controller legal (LifeLoss.MkLifeLoss ref quant
   --
   -- Through Event.loseTogether and so Event.resolveLifeLoss, CR 614.1's funnel
   -- for the class, carrying the opcode's own cause -- CR 119.3's ByEffect for
-  -- every printing, CR 729.1a's ByRadiation for the one ability Parun.Engine.Rad
-  -- mints: a row scoped to damage does not reach this road, which is Worship's
-  -- own ruling ("Worship does not prevent loss of life, so loss of life bypasses
-  -- Worship") and what Parun.ReplacementSpec's Worship group proves on a board
-  -- where the same player at the same life survives 3 damage and dies to
-  -- Stronghold Discipline's 3.
+  -- every printing, CR 729.1a's ByRadiation for the one ability
+  -- Parun.Engine.Rad mints: a row scoped to damage does not reach this road,
+  -- which is Worship's own ruling ("Worship does not prevent loss of life, so
+  -- loss of life bypasses Worship") and what
+  -- data/scenarios/life-replacement/cr-119-3-life-loss-from-an-effect-bypasses-the-clause.json
+  -- proves with Stronghold Discipline.
   --
   -- A loop of losses makes them all as it ends (Common.poolFor), but for one
   -- that counts its own, which must know them now.
@@ -2470,7 +2469,9 @@ gainLife settle resolving source controller legal (PlayerQuantity.MkPlayerQuanti
 -- BOTH sides go through changeLifeByDelta, so each is proposed -- the lowered
 -- one as a life loss, the raised one as a life gain -- and CR 701.12c's
 -- "replacement effects may modify these gains and losses" is reachable;
--- ReplacementSpec's Bloodletter group proves the loss half, the
+-- data/scenarios/life-replacement's
+-- cr-701-12c-an-exchange-s-lowered-side-is-a-life-loss-the-row-resizes proves
+-- the loss half, the
 -- mister-negative-draws-the-loss-tainted-remedy-made-of-its-gain scenario the
 -- gain half.
 --
@@ -2520,7 +2521,8 @@ exchangeLifeTotals settle resolving controller legal (LifeExchange.MkLifeExchang
 --
 -- CR 701.12a's all-or-nothing: a side naming no single player, or no creature
 -- on the battlefield, or a life total CR 119.7-8 forbids reaching, cancels the
--- whole exchange. Parun.ZoneChangeSpec's ExchangeValues group is the proof.
+-- whole exchange. data/scenarios/zone-change's cr-701-12 scenarios are the
+-- proof.
 exchangeValues :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ExchangeValues.ExchangeValues -> Game.Type.Game ()
 exchangeValues settle resolving source controller legal (ExchangeValues.MkExchangeValues one other duration) = do
   gs <- State.get
@@ -2686,10 +2688,10 @@ drawGame source controller = do
 -- CR 119.7-8's own restrictions ride beside `isPermutation` below, both rules
 -- saying a player "can't receive a new life total" that a "can't" forbids: an
 -- assignment naming one is not a legal answer, so the existing all-or-nothing
--- filter is where it belongs. Parun.ZoneChangeSpec's RedistributeLifeTotals
--- group is the proof. So does CR 810.9f's "not more than one member of each
--- team" under a shared team total (Game.lifeSharers): an assignment naming two
--- is refused, which the scenario "CR 810.9f Reverse the Sands may not touch
+-- filter is where it belongs. data/scenarios/zone-change's Reverse the Sands
+-- scenarios are the proof. So does CR 810.9f's "not more than one member of
+-- each team" under a shared team total (Game.lifeSharers): an assignment naming
+-- two is refused, which the scenario "CR 810.9f Reverse the Sands may not touch
 -- two members of a team" proves.
 redistributeLifeTotals :: Settle.Settle -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 redistributeLifeTotals settle source controller = do
@@ -2755,11 +2757,12 @@ increaseSpeed resolving source controller legal (PlayerQuantity.MkPlayerQuantity
 -- filter is judged once against the state resolution BEGAN in (Resolve's
 -- legalSlot closes over that snapshot), so a permanent an earlier clause of
 -- this same resolution moved is still in `legal` and CR 608.2h's last known
--- information answers for it -- Parun.ResolveSpec's "bob, who controlled the
--- bounced creature, went 20 -> 19" (Vapor Snag) is what proves it. This arm's
--- own board, Parun.SpeedSpec's "bob's 4 became 3", cannot tell the two maps
--- apart: Spikeshell Harrier targets once, so a target already illegal when the
--- trigger began resolving fizzles it (CR 608.2b) instead.
+-- information answers for it -- data/scenarios/resolve's "CR 608.2h Vapor Snag
+-- at an opponent's creature: that opponent loses the life" proves it. This
+-- arm's own board, data/scenarios/speed's "CR 702.179 the fastest player's
+-- speed drops by one", cannot tell the two maps apart: Spikeshell Harrier
+-- targets once, so a target already illegal when the trigger began resolving
+-- fizzles it (CR 608.2b) instead.
 decreaseSpeed :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SpeedDecrease.SpeedDecrease -> Game.Type.Game ()
 decreaseSpeed resolving source controller legal d = do
   gs <- State.get
@@ -2792,10 +2795,10 @@ playerSacrifices settle resolving source controller legal edict = do
   doomed <- pickSacrifices resolving source controller legal edict
   picked <- State.get
   -- CR 101.4's "then the actions happen simultaneously", which its own Example
-  -- writes out for this very instruction, so the picks from every seat go to the
-  -- funnel as ONE batch against one board. Parun.EventSpec's Rishadan Cutpurse
-  -- case is the proof, on three seats: a Rest in Peace sacrificed by one
-  -- opponent still exiles what the other's pick would otherwise bury.
+  -- writes out for this very instruction, so the picks from every seat go to
+  -- the funnel as ONE batch against one board. data/scenarios/event's Rishadan
+  -- Cutpurse scenario is the proof, on three seats: a Rest in Peace sacrificed
+  -- by one opponent still exiles what the other's pick would otherwise bury.
   moved <- Event.sacrificeAllReturning settle (Foldable.concatMap (\(victim, oids) -> fmap (\oid -> (victim, oid)) oids) doomed)
   -- The PERMANENTS the funnel sacrificed, under their battlefield ids, for a
   -- later clause to read through CR 608.2h's last known information --

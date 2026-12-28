@@ -30,73 +30,38 @@ import qualified Parun.Types.Zone as Zone
 -- only module that may case on it, and Parun.Engine.Cost on its payment rules. Casing here is casing on a RESTRICTION's
 -- classification, not on an effect's identity.
 data CastingRestriction
-  = -- | CR 500.1: castable only while the game is in the window the rider names,
-    -- on a turn its scope admits. Rally the Troops' "only during the declare
-    -- attackers step" (any player's, so @Relative AnyPlayer@) and Necrologia's
-    -- "only during your end step" (@Relative You@).
+  = -- | CR 500.1: castable only while the game is in the window the rider
+    -- names, on a turn its scope admits: Rally the Troops' "only during the
+    -- declare attackers step", Necrologia's "only during your end step".
+    -- Parun.Types.ActivationRestriction's arm of this name carries the same
+    -- bundle.
     --
-    -- The same Parun.Types.DuringPhase bundle Parun.Types.ActivationRestriction's
-    -- arm of this name carries, and for the same reasons: a
-    -- Parun.Types.PhaseSelector rather than a bare Parun.Types.Phase, so a phase
-    -- that HAS steps is nameable without naming five steps at once, and a
-    -- Parun.Types.TurnScope beside it, since CR 109.5's "your" narrows the window
-    -- by turn independently of which window it is.
-    --
-    -- The PhaseSelector.CombatPhase window's producer is Mandate of Peace, whose
-    -- CR 725.2 clause is Parun.Types.Effect's EndCombatPhase; Parun.TurnSpec's
-    -- "EndTheCombatPhase" group asserts both directions of the rider on one
-    -- board, and Parun.Engine.Activate's Jade Statue cases keep the same
-    -- Parun.Engine.Turn.inWindow containment honest on the activation side. The
-    -- other cards printing "Cast this spell only during combat" (checked against
-    -- Scryfall 2026-08-16) each drag in machinery parun lacks: a CONDITIONAL
-    -- alternative cost that taps another creature (Angelic Favor), an effect
-    -- putting a chosen card from a HAND onto the battlefield (Cauldron Dance,
-    -- Surprise Deployment), or a delayed ability naming a spell mode's TARGET
-    -- slot, which CardSpec's delayed-ability lint rejects (Spinal Embrace).
+    -- Parun.TurnSpec's "EndTheCombatPhase" group asserts both directions of the
+    -- PhaseSelector.CombatPhase rider on one board (Mandate of Peace).
     DuringPhase DuringPhase.DuringPhase
-  | -- | "and only if you've been attacked this step" -- the second clause every
-    -- printed instant carrying these words puts on a CAST, Rally the Troops
-    -- among them (Scryfall `o:"been attacked this step"`, 2026-08-21: fourteen
-    -- instants, and all fourteen also print "only during the declare attackers
-    -- step"). (Kongming's Contraptions prints the same words on an activated
-    -- ability, where the arm of this name lives on
-    -- Parun.Types.ActivationRestriction; the two share
-    -- Parun.Engine.Turn.attackedThisStep as their reader.)
+  | -- | "And only if you've been attacked this step" -- Rally the Troops,
+    -- beside its declare attackers window. A question about the combat record
+    -- asked of the CASTING player (CR 506.2, 508.1k),
+    -- Parun.Engine.Turn.attackedThisStep's: a creature needs to have attacked
+    -- YOU (Eightfold Maze's ruling). Parun.Types.ActivationRestriction has the
+    -- same arm.
     --
-    -- data/cards/synthetic-belated-rally.json is the one card without the
-    -- step clause beside it, which is what lets a test tell CR 500.1's step from
-    -- the combat phase.
-    --
-    -- Not a timing window at all, which is why it is its own arm rather than a
-    -- field on DuringPhase: it is a question about what the combat record already
-    -- holds (CR 506.2's defending player, CR 508.1k's attacking creatures),
-    -- asked of the CASTING player.
-    --
-    -- Eightfold Maze's ruling pins the interpretation: a creature needs to have
-    -- attacked YOU, not merely a combat to have happened.
+    -- data/cards/synthetic-belated-rally.json is the one card without the step
+    -- clause beside it, which is what lets a test tell CR 500.1's step from the
+    -- combat phase.
     AttackedThisStep
   | -- | CR 506.8b: "Cast this spell only during combat after blockers are
-    -- declared" (Curtain of Light). Neither a step nor a phase, so DuringPhase
-    -- above cannot say it and neither could a Parun.Types.PhaseSelector: the
-    -- window opens as the declare blockers step begins and runs to the end of
-    -- the combat phase, spanning that step, the combat damage step and the end
-    -- of combat step.
+    -- declared" (Curtain of Light): from the declare blockers step to the end
+    -- of the combat phase, a window no Parun.Types.PhaseSelector names.
     --
-    -- The mirror of Parun.Types.ActivationRestriction's arm of this name, sharing
-    -- Parun.Engine.Turn.afterBlockersDeclared as its reader -- which is CR
-    -- 506.8g, the rule that says CR 506.8's points govern an activation exactly
-    -- as they govern a cast.
+    -- Parun.Engine.Turn.afterBlockersDeclared asks the combat record rather
+    -- than the phase, so CR 506.8f's skipped step admits the spell nowhere in
+    -- that phase, and every combat phase of the turn has its own window (CR
+    -- 506.8c). Parun.Types.ActivationRestriction's arm of this name shares it
+    -- (CR 506.8g).
     --
-    -- NULLARY, rather than an after half beside BeforeStep below: the printed
-    -- "during combat" gives it CR 506.8c's every-combat reading, which BeforeStep
-    -- does not have.
-    --
-    -- Two clauses of CR 506.8 ride along rather than needing gates of their own,
-    -- because the reader asks about the combat record instead of about the phase
-    -- the game is in. CR 506.8f: a combat phase whose declare blockers step is
-    -- skipped admits the spell nowhere in that phase. CR 506.8c: the printed
-    -- "during combat" gives every combat phase of the turn its own window rather
-    -- than only the first (CR 506.8d).
+    -- NULLARY, rather than an after half beside BeforeStep below, which lacks
+    -- CR 506.8c's every-combat reading.
     AfterBlockersDeclared
   | -- | CR 506.8 / 506.8d: "Cast this spell only after combat" (Jabari's
     -- Influence): once the turn's first combat phase has ended. Nullary
@@ -111,8 +76,8 @@ data CastingRestriction
     BeforeStep Phase.Phase
   | -- | CR 506.8b / 506.8c: only during a combat phase, short of this step:
     -- Panic's "during combat before blockers are declared". Reader:
-    -- Parun.Engine.Turn.duringCombatBefore. Proved by Parun.CastRestrictionSpec's
-    -- "DuringCombatBefore" group.
+    -- Parun.Engine.Turn.duringCombatBefore. Proved by data/scenarios' "Panic:
+    -- the window is shut from the declare blockers step on" case.
     DuringCombatBefore CombatStep.CombatStep
   | -- | CR 102.1: castable only on a turn the scope admits, in any phase or
     -- step of it -- Siren's Call's "during an opponent's turn". The mirror of

@@ -3,40 +3,17 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers: Parun.Engine.Event's CR 400.11 group -- `eligible`, `bringInto`,
--- `bringIn` and `bringInFrom`, the pool and the roads into the game -- the two
--- fields that carry it -- Parun.Types.Deck's sideboard (CR 103.2a)
--- and Parun.Types.Player's outsideTheGame -- Parun.Engine.Setup.createDeck's copy
--- between them, and Parun.Engine.Resolve's two arms:
--- Effect.FromOutsideTheGame and Effect.ExileThisSpell (CR 608.2n). Also
--- CR 730.4's second place a card can be outside the game: the main game as a
--- subgame sees it, which is Parun.Engine.Setup's subgameStateFrom and
--- applyCrossings with Parun.Engine.Engine.playSubgame between them.
+-- Covers: Parun.Engine.Event's CR 400.11 group (`eligible`, `bringInto`,
+-- `bringIn`, `bringInFrom`), Parun.Types.Deck's sideboard (CR 103.2a) and its
+-- copy into Parun.Types.Player's outsideTheGame, and Parun.Engine.Resolve's
+-- Effect.FromOutsideTheGame and Effect.ExileThisSpell arms (CR 608.2n). Also CR
+-- 730.4's second place a card can be outside the game, the main game as a
+-- subgame sees it: Parun.Engine.Setup's subgameStateFrom and applyCrossings.
 --
--- Gameplay-level but for the CR 103.2a setup case and the CR 730.4 group that
--- follows it, which reach Event.eligible and Event.bringInto directly on a board
--- Setup.subgameStateFrom built -- the main game those cases
--- read is played out through the stack, but the wish inside the subgame is
--- called rather than cast. Every other case casts a printed wish and resolves it
--- through the stack, so what is asserted is the whole path from card JSON to the
--- card in the zone the wish names -- Burning Wish ({1}{R} sorcery, "You may
--- reveal a sorcery card you own from outside the game and put it into your hand.
--- Exile Burning Wish.")
--- for the pool, with The Raven's Warning for a destination that
--- is not the hand, Research for a count other than one, Extrapolate the
--- Impossible for CR 201.2b's different names and an opponent's pick among the
--- revealed cards, Turtles Forever for a search's finds out there revealed
--- for an opponent to split, and a Shahrazad subgame for CR 730.4's main
--- game -- Burning Wish reaching a main-game graveyard (CR 730.4a). Living
--- Wish reaching two main-game creatures, Death Wish reaching a main-game
--- Titania's Song and Burning Wish reaching the resolving Shahrazad are
--- scenarios under data/scenarios/outside-the-game.
---
--- The last group takes the OTHER road in: Ring of Ma'rûf's CR 614.6 draw
--- replacement, whose rewrite reaches the same `bringInto` the resolution arm
--- does, and Synthetic Wishful Djinn's, two of which put CR 616.1's choice.
---
--- The cases a board with cards outside the game can play are scenarios, under
+-- The setup case and the CR 730.4 group reach Event.eligible and Event.bringInto
+-- directly; every other case resolves a printed wish through the stack. The last
+-- group takes the OTHER road in, Ring of Ma'rûf's CR 614.6 draw replacement. The
+-- cases a board with cards outside the game can play are scenarios under
 -- data/scenarios/outside-the-game.
 module Parun.OutsideTheGameSpec where
 

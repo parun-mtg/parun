@@ -419,12 +419,10 @@ questingBeastSpec s registry = Spec.describe s "Questing Beast (CR 615.12)" $ do
       Spec.assertEqWith s "so only its 3 is marked" (S.damageOf victim after) (Just 3)
       Spec.assertEqWith s "and only alice's Piker's 2 came off the shield" (PreventionSpec.shieldsLeft after) [2]
 
--- CR 615.1 / 609.7b again, on two axes at once: a shield that names its source by
--- CHARACTERISTIC and narrows by DAMAGE KIND. Its producer is Moonmist ({1}{G}
--- Instant, "Transform all Humans. Prevent all combat damage that would be dealt
--- this turn by creatures other than Werewolves and Wolves"). Luminesce with a
--- subtype EXCLUSION where Luminesce has a colour list, plus the kind narrowing
--- Luminesce's card has not.
+-- CR 615.1 / 609.7b again, on two axes at once: a shield that names its source
+-- by CHARACTERISTIC and narrows by DAMAGE KIND: Moonmist's "Prevent all combat
+-- damage that would be dealt this turn by creatures other than Werewolves and
+-- Wolves".
 --
 -- THE VACUITY TRAP is that "prevented" and "prevents everything" leave the same
 -- board when every source matches or none does, so the batch carries THREE
@@ -553,9 +551,9 @@ selflessSquireSpec s registry = Spec.describe s "Selfless Squire (CR 615.13)" $ 
     Spec.assertEqWith s "so the Squire counts alice's 2, not alice-and-bob's 6" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne squire after) 2
     Spec.assertEqWith s "leaving the 1/1 a 3/3" (S.powerToughnessOf squire after) (Just (3, 3))
 
--- Every floating COUNTED redirection row, as (remaining, source side, destination,
--- watched source): redirectRows' twin for DamageRewrite.RedirectNext, read back
--- off the store so a case can tell a spent row from one never installed.
+-- Every floating COUNTED redirection row, as (remaining, source side,
+-- destination, watched source), read back off the store so a case can tell a
+-- spent row from one never installed.
 countedRedirectRows :: GameState.GameState -> [(Natural.Natural, Maybe Recipient.Recipient, RedirectDestination.RedirectDestination Recipient.Recipient, Maybe ObjectId.ObjectId)]
 countedRedirectRows gs = do
   active <- StoredEffects.replacements (GameState.stored gs)

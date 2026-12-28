@@ -79,10 +79,8 @@ assuming amounts quantity =
 --
 -- The Scope says whose zone, which players or which bound slot, a nested
 -- quantity may hide a reference of its own, and a nested Count's filter names
--- slots of its own (countFilterSlots). Proved by
--- data/scenarios/cr-700-2d-a-repeated-mode-s-computed-bound-measures-its-own-occurrence-s-sibling-slot.json,
--- the Count arm by Parun.AbilitySlotLintSpec's "the lint itself catches a
--- chained sibling count".
+-- slots of its own (countFilterSlots). Parun.AbilitySlotLintSpec's "the lint
+-- itself catches a chained sibling count" proves the Count arm.
 renameSlots :: (SlotName.SlotName -> SlotName.SlotName) -> Quantity.Quantity -> Quantity.Quantity
 renameSlots rename =
   let go quantity =

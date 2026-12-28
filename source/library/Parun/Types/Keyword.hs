@@ -98,27 +98,21 @@ data Keyword
     -- its mana cost", read off the front face (CR 712.8d).
     MoreThanMeetsTheEye (Cost.Cost Keyword)
   | -- | 702.16a: four prohibitions under one key -- targeting (702.16b), damage
-    -- (702.16e), blocking (702.16f), and attachment (702.16c, 702.16d).
+    -- (702.16e), blocking (702.16f), and attachment (702.16c, 702.16d). None of
+    -- the rule's variants has a constructor:
     --
-    -- Rule 702.16j's "protection from everything" is Filter.And [], no variant
-    -- constructor: Progenitus writes it, and Parun.TargetSpec's "CR 702.16j" and
-    -- Parun.DamageSpec's "CR 702.16j" prove the targeting and damage halves.
-    --
-    -- Rule 702.16k's "protection from [a player]" is Filter.OfChosenPlayer, no
-    -- variant constructor either: True-Name Nemesis writes it, and its four
-    -- prohibitions are proved by data/scenarios/damage/'s and
-    -- data/scenarios/combat/'s, Parun.TargetSpec's and Parun.AuraSpec's "CR
-    -- 702.16k" cases.
-    --
-    -- Rule 702.16h's "protection from each [characteristic]" is one instance
-    -- per quality, no variant constructor: Spectra Ward and Iridescent Angel
-    -- write it, and Parun.CardSpec's "CR 702.16h" lint checks that each names
-    -- its whole domain.
-    --
-    -- Rule 702.16n's exception is the payload's second field rather than a
-    -- variant constructor: Spectra Ward and White Ward write it, and
-    -- Parun.AuraSpec's "CR 702.16n" cases prove that the spared Aura stays and
-    -- an unspared attachment still goes.
+    -- - 702.16h's "protection from each [characteristic]" is one instance per
+    --   quality (Spectra Ward); Parun.CardSpec's "CR 702.16h" lint checks that
+    --   each names its whole domain.
+    -- - 702.16j's "protection from everything" is Filter.And [], proved by
+    --   data/scenarios/target's and data/scenarios/cast-prohibition's "CR 702.16j"
+    --   cases.
+    -- - 702.16k's "protection from [a player]" is Filter.OfChosenPlayer (True-Name
+    --   Nemesis), proved by the "CR 702.16k" cases of data/scenarios/damage, combat
+    --   and target, and by Parun.AuraSpec's.
+    -- - 702.16n's exception is the payload's second field (Spectra Ward, White
+    --   Ward), proved by the "CR 702.16n" cases of data/scenarios/aura and
+    --   Parun.AuraSpec.
     Protection (Protection.Protection Keyword)
   | Reach -- 702.17
   | -- | 702.18a: this permanent or player can't be the target of spells or
@@ -526,18 +520,14 @@ data Keyword
     -- if it isn't renowned, put N +1/+1 counters on it and it becomes renowned;
     -- renowned itself is a designation (CR 702.112b).
     Renown Natural.Natural
-  | -- | 702.113a: awaken N--[cost] -- an alternative cost, plus a spell ability
-    -- that runs only if that cost was paid, putting N +1/+1 counters on a target
-    -- land you control and animating it.
+  | -- | 702.113a: awaken N--[cost], an alternative cost.
     --
-    -- THE COST ALONE is the payload, Cleave's shape: nothing in parun mints a
-    -- SPELL ability from a keyword, so the card states that half itself, as a
-    -- clause gated on Quantity.CastUsing, and rule 702.113a's N is written where
-    -- the counters are put rather than copied here. No printing grants awaken to
-    -- another object, which is what makes the two spellings observably the same.
-    -- Rule 702.113b's "the spell is cast as if it didn't have that target" is
-    -- Parun.Engine.Cast.trimModal, proved by Parun.CastSpec's "CR
-    -- 702.113b the awaken-only land target is asked only on the awakened cast".
+    -- THE COST ALONE is the payload, Cleave's shape: the card states the spell
+    -- ability itself, as a clause gated on Quantity.CastUsing, and N is written
+    -- where the counters are put. No printing grants awaken to another object,
+    -- so the two spellings are observably the same. Rule 702.113b's missing
+    -- target is Parun.Engine.Cast.trimModal, proved by data/scenarios/cast's
+    -- "CR 702.113b" cases.
     Awaken (Cost.Cost Keyword)
   | Devoid -- 702.114
   | -- | 702.115a: whenever this creature deals combat damage to a player, that

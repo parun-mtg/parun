@@ -611,11 +611,10 @@ data View = MkView
     -- names a characteristic forces exactly one further projection per link.
     --
     -- Laziness is the COST argument, not the termination one. A forced nest
-    -- terminates because the builder's reader is bounded at its caller's own
-    -- depth (Projection.viewOfCharacteristics' `peers`), so a nest reached from
-    -- inside the fold reads the host through that fold's layers rather than
-    -- re-entering `gather`; and a nest descends the filter, which is finite, so
-    -- an attachment CYCLE terminates too.
+    -- terminates, an attachment CYCLE included, because the builder's reader is
+    -- bounded at its caller's own depth (Projection.viewOfCharacteristics'
+    -- `peers`) rather than re-entering `gather`, and a nest descends the
+    -- filter, which is finite.
     --
     -- View has no derived Eq, Ord or Show because of this field: a structural
     -- walk would not terminate on an attachment cycle.
@@ -650,12 +649,7 @@ data View = MkView
     -- each as it last existed (Count.lastKnownView, CR 603.10a).
     --
     -- Recursive, and therefore LAZY, for `attachedToView`'s reason and with its
-    -- termination argument unchanged: the elements come from the same `peers`
-    -- reader, bounded at the caller's own depth
-    -- (Projection.viewOfCharacteristics' peers), so an attacher reached from
-    -- inside the layer fold is read through that fold's layers rather than by
-    -- re-entering `gather`. Descending into a nest descends the FILTER, which is
-    -- finite, so an attachment cycle terminates too.
+    -- termination argument.
     attachedViews :: [View],
     -- CR 701.3a / 301.5a / 303.4b: WHICH object or player this candidate is
     -- attached to, for IsAttachedTo to compare against its anchor -- the
@@ -1061,32 +1055,27 @@ data View = MkView
     -- Measure.ActivatedAbilityCount ask and this module holds no board to
     -- measure an ability against.
     --
-    -- Filled by the builders that hold an ability list -- Parun.Engine.Projection's
-    -- two and Parun.Engine.Count.viewOfSnapshot -- which is what keeps CR 605.1a's
-    -- test out of here: classifying an ability means importing
-    -- Parun.Engine.ManaAbility, and this module holds no abilities to classify.
+    -- Filled by the builders that hold an ability list --
+    -- Parun.Engine.Projection's two and Parun.Engine.Count.viewOfSnapshot --
+    -- since classifying an ability (CR 605.1a) means importing
+    -- Parun.Engine.ManaAbility.
     --
     -- LAZY, for attachedToView's cost reason: filling it re-asks CR 702.178a's
-    -- grant condition, which reaches a second projection, and `affects` builds a
-    -- view from inside a projection already. Nothing forces it unless a Filter
-    -- actually contains the atom: Tsabo's Web reads it outside the layer fold,
-    -- while Synthetic Artificers' Ascent, Synthetic Ability Audit and Synthetic
-    -- Tinker's Conversion read it from inside one, which the bounded reader
-    -- below is what makes safe.
+    -- grant condition, which reaches a second projection, and `affects` builds
+    -- a view from inside a projection already.
     --
-    -- Bounded like attachedToView, and for the same reason: the condition is
-    -- asked through the reader Parun.Engine.Projection.View.viewOfCharacteristics was
-    -- handed, so a filter forcing this from inside the fold reads the board at
-    -- that caller's own layer rather than restarting the projection (CR 613.1).
+    -- Bounded like attachedToView: the condition is asked through the reader
+    -- Parun.Engine.Projection.View.viewOfCharacteristics was handed, so a
+    -- filter forcing this from inside the fold reads the board at that caller's
+    -- own layer (CR 613.1).
     --
-    -- WIDER than the ability list, by exactly CR 305.6's intrinsic "{T}: Add
-    -- [mana symbol]", which no ability list holds and which adds
-    -- AbilityKind.ManaAbility at a cost of {T}: every builder answers it through
-    -- Parun.Engine.Subtype's intrinsicMana -- intrinsicManaOf where
-    -- there is a projection to read CR 613.1f's layer-6 removal off -- and
-    -- Parun.ProjectionSpec's "CR 305.6 / 602.1 a Mountain has an activated ability
-    -- in every view builder" is what holds the three to one answer. Named apart
-    -- from `activatedAbility` above, which asks whether the candidate IS one.
+    -- WIDER than the ability list, by exactly CR 305.6's intrinsic mana
+    -- ability, which no ability list holds: every builder answers it through
+    -- Parun.Engine.Subtype's intrinsicMana -- intrinsicManaOf where there is a
+    -- projection to read CR 613.1f's layer-6 removal off.
+    -- Parun.ProjectionSpec's "CR 305.6 / 602.1 a Mountain has an activated
+    -- ability in every view builder" holds them to one answer. Named apart from
+    -- `activatedAbility` above, which asks whether the candidate IS one.
     activatedAbilityCosts :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)],
     -- CR 113.1a / 113.3: does the candidate have any ability at all, of any of
     -- CR 113.3's four kinds, keywords and intrinsic abilities included? What
@@ -1877,32 +1866,24 @@ data Context = MkContext
     -- (Parun.Engine.Binding.variableX), and the amount an effect of the resolution
     -- itself stamped on a slot (Parun.Engine.Resolve.Common.bindAmountSlot).
     --
-    -- TWO readers. It is a channel THROUGH the context to Parun.Engine.Quantity's
-    -- InSlot arm, which Parun.Engine.Target.slotContext evaluates a target slot's
-    -- CR 202.3 computed bound in, and which has no other way to reach an
-    -- announcement not yet stamped on an object: CR 603.3d chooses a trigger's
-    -- targets before the ability object carries any binding at all, and CR 601.2c
-    -- chooses a spell's before Cast.castProposed stamps the X onto it. It is
-    -- also what the Measures atom's AmountInSlot operand reads, which is a read
-    -- `matches` makes directly.
+    -- TWO readers. Parun.Engine.Quantity's InSlot arm, in which
+    -- Parun.Engine.Target.slotContext evaluates a target slot's computed bound,
+    -- has no other way to reach an announcement not yet stamped on an object:
+    -- CR 603.3d chooses a trigger's targets before the ability object carries
+    -- any binding, and CR 601.2c a spell's before Cast.castProposed stamps the
+    -- X onto it. The Measures atom's AmountInSlot operand is the other.
     --
     -- The other fillers: Parun.Engine.Resolve.Slots.effectContext supplies the
-    -- resolving object's own stamped amounts, which is the position that operand
-    -- is written in, and CR 603.4's two intervening-"if" checks
-    -- (Parun.Engine.Event.Trigger.interveningHolds and CR 608.2a's re-check,
-    -- Parun.Engine.Stack.interveningStillHolds) supply the amounts the trigger
-    -- event bound and CR 107.3m's announced X through
-    -- Parun.Engine.Condition.interveningAmounts -- the X an enters-the-battlefield
-    -- trigger's alone, and off the entering PERMANENT, which CR 400.7 left with no
-    -- bindings to stamp it on.
+    -- resolving object's own stamped amounts, and CR 603.4's intervening-"if"
+    -- checks the amounts the trigger event bound and CR 107.3m's announced X,
+    -- through Parun.Engine.Condition.interveningAmounts -- the X off the
+    -- entering PERMANENT, which CR 400.7 left with no bindings to stamp it on.
     -- Parun.Engine.Projection.printedRowLives supplies the same X to a printed
     -- entry replacement's "if" clause.
     --
-    -- Empty in contextFor below, so a bound evaluated
-    -- outside a target slot and outside a resolution reads no announcement. What that unfilled read
-    -- then ANSWERS is Parun.Engine.Quantity's InSlot arm's call, not this record's:
-    -- each reader of each field here picks its own vacuous direction, and
-    -- slotControllers above is the one that picks the widening one.
+    -- Empty in contextFor below, so a bound evaluated outside a target slot and
+    -- outside a resolution reads no announcement; what that ANSWERS is
+    -- Parun.Engine.Quantity's InSlot arm's call.
     boundAmounts :: Map.Map SlotName.SlotName Integer,
     -- | CR 123.6e's "that sticker": the sticker an earlier instruction bound at
     -- each slot. Empty in contextFor; filled by Resolve.Slots.effectContext and
@@ -2087,8 +2068,8 @@ data Context = MkContext
     --
     -- Empty in contextFor below, so the atom is vacuously False wherever no
     -- source frames the read. What keeps a card out of those positions is
-    -- Parun.FilterPositionLintSpec's "CR 607.2d no card asks HasChosenColor or
-    -- HasChosenSubtype outside an admitted position".
+    -- Parun.FilterPositionLintSpec's "CR 607.2d no card asks HasChosenColor,
+    -- HasChosenSubtype or HasChosenCardType outside an admitted position".
     sourceChosenColors :: Set.Set Color.Color,
     -- CR 905.2b: what each player noted during the draft (Player.draftNotes),
     -- for Noted, which asks the perspective player's. Filled by contextIn;
@@ -2244,9 +2225,10 @@ data Context = MkContext
   }
 
 -- A Context for every match whose Filter cannot name a context-relative atom.
--- Each field a card's atom could read is empty here, so the atom matches
--- nothing, and Parun.FilterPositionLintSpec's lints keep a card to the
--- positions that fill it; each field's own comment lists those.
+-- An atom reading a field left empty here matches nothing, and
+-- Parun.FilterPositionLintSpec's lints keep a card to the positions that fill
+-- it; each field's own comment lists those. `activePlayers` and `designee` have
+-- no lint: contextIn fills them for every Context built over a game.
 --
 -- `slotControllers` is the exception: ControllerRelatesToBound ADMITS every
 -- candidate when its slot has no key, so only the lint "CR 110.2 no card asks
@@ -3220,7 +3202,6 @@ matches context view predicate = case predicate of
   -- don't own" is the two holders conjoined. Vacuously False where `heldBy`
   -- reads Nothing.
   Filter.ControllerIs holder -> Maybe.isJust (controller view) && controller view == heldBy holder view
-  --
   -- CR 303.4b's enchanted player is read off the context's source,
   -- IsAttackingPlayer's reading.
   --
@@ -4130,10 +4111,8 @@ bakeCost slot object =
 -- rather than a Context field carrying the bindings into every match that will
 -- never ask.
 --
--- The atom is LEFT STANDING when the slot names no one player, which is the
--- honest answer rather than a defensive one: `matches` reads it as False, so a
--- slot nothing bound admits no candidate, exactly as an absent perspective makes
--- HeldBy Controller vacuous.
+-- The atom is LEFT STANDING when the slot names no one player: `matches` reads
+-- it as False, so a slot nothing bound admits no candidate.
 --
 -- Every nest is descended into, the descent Parun.Engine.BoundSlots.overBoundSlotsWith makes: a slot
 -- named inside one must be baked before the match or it can never be answered.
@@ -4145,12 +4124,9 @@ bakeCost slot object =
 -- IsControllerOfBound's and HoldsBoundAtLeast's slots hold objects, answered
 -- by Parun.Engine.Count.bakePerspective.
 --
--- NO DESCENT INTO A KEYWORD, unlike WordSwap.rewrite, and the difference is
--- load-bearing: HasKeyword compares its keyword against the PROJECTION's keyword
--- map as written, so baking a player into a Filter one carries would produce a
--- key the projection can never hold. There is no reading of a card under which a
--- keyword's own criterion names a trigger's player anyway -- CR 702.14c's
--- criterion is a land description.
+-- NO DESCENT INTO A KEYWORD, unlike WordSwap.rewrite: HasKeyword compares its
+-- keyword against the PROJECTION's keyword map as written, so baking a player
+-- into a Filter one carries would produce a key the projection can never hold.
 bakeBound :: Map.Map SlotName.SlotName PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId) -> Map.Map SlotName.SlotName (PlayerRelation.PlayerRelation -> Set.Set PlayerId.PlayerId) -> (Operand.Operand -> Maybe Integer) -> Filter.Filter Keyword.Type.Keyword -> Filter.Filter Keyword.Type.Keyword
 bakeBound players objects controllers measures predicate = case predicate of
   Filter.HeldByBound holder slot -> maybe predicate (Filter.HeldByPlayer holder) (Map.lookup slot players)

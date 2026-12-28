@@ -388,12 +388,11 @@ conjure settle resolving source controller legal chosen payload =
       conjureFor gs attached (Conjure.MkConjure quantity cards selection drafted destination _ _) conjuring = do
         let viewOf = Slots.effectViewOf resolving source legal gs
             context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-            -- Four of the five arrivals are no zone change (CR 400.6,
-            -- 603.6), so nothing triggers and nothing is revealed:
-            -- the scenario data/scenarios/conjure/cr-603-6-*, a
-            -- Planar Void, proves it. The BATTLEFIELD takes its own
-            -- road below, since CR 616.1's entry loop and CR 603.6a's
-            -- scan both have to see a permanent enter.
+            -- Four of the five arrivals are no zone change (CR 400.6, 603.6),
+            -- so nothing triggers and nothing is revealed: the scenario
+            -- data/scenarios/conjure/cr-603-6-*, a Planar Void, proves it. The
+            -- BATTLEFIELD takes its own road below, since CR 616.1's entry loop
+            -- and CR 603.6a's scan both have to see a permanent enter.
             --
             -- A stated library DEPTH is settled per card, as each lands, so a later
             -- card of the same conjure is placed in a library already holding the
@@ -404,11 +403,10 @@ conjure settle resolving source controller legal chosen payload =
             -- prove the two. The clamp of an answer outside the places is a
             -- regression fence: no case there answers outside them.
             --
-            -- The CANDIDATES of a WRITTEN conjure are picked over
-            -- once per card conjured, and a random pick is ASKED
-            -- rather than rolled (docs/design.md section 2.2). A
-            -- one-candidate list raises no prompt; a name matching no
-            -- candidate takes the head.
+            -- The CANDIDATES of a WRITTEN conjure are picked over once per card
+            -- conjured, and a random pick is ASKED rather than rolled
+            -- (docs/design.md section 2.2). A one-candidate list raises no
+            -- prompt; a name matching no candidate takes the head.
             --
             -- WHICH question is asked is the opcode's own field, and the two are not
             -- interchangeable (CR 701.9b): a random pick goes through Game.ask,
@@ -430,13 +428,13 @@ conjure settle resolving source controller legal chosen payload =
             -- swept ONCE off the pre-effect board (CR 608.2f), as CreateCopy's arm
             -- below sweeps its own.
             --
-            -- Duplicated is the object's COPIABLE values (CR 707.2),
-            -- not the card printed under it. The PAIR of reads is
-            -- CreateCopy's and has to move together; both take CR
-            -- 608.2h's last-known branch. Every later incarnation
-            -- keeps those values (Object.duplicate); the scenario
-            -- a-duplicate-of-a-clone-cast-and-resolved-is-the-piker
-            -- proves it.
+            -- Duplicated is the object's COPIABLE values (CR 707.2), not the
+            -- card printed under it. The PAIR of reads is CreateCopy's, less
+            -- the CR 731.2i cut its token takes (Event.copiedTokenCard), and
+            -- has to move together; both take CR 608.2h's last-known branch.
+            -- Every later incarnation keeps those values (Object.duplicate);
+            -- the scenario
+            -- a-duplicate-of-a-clone-cast-and-resolved-is-the-piker proves it.
             duplicatesOf ref = Maybe.mapMaybe (\oid -> fmap (\card -> (card, Just (Event.copiedSnapshotWithLastKnown oid gs))) (Game.cardOfWithLastKnown oid gs)) (Slots.objectRefObjects legal resolving controller source gs ref)
             answered written answer = Maybe.fromMaybe (NonEmpty.head written) (Foldable.find (\candidate -> Common.conjuredName candidate == answer) (NonEmpty.toList written))
             -- The question `selection` names, put over a list of NAMES of two or
@@ -935,26 +933,19 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
               -- data/scenarios/gogo-master-of-mimicry prove it.
               each (Foldable.toList (Common.copyOnStackOf (Object.source obj))) $ \(copySource, kind) -> do
                 let -- CR 707.10's copy, built once for the real mint below and once for
-                    -- CR 707.10e's legality check
-                    -- (Common.copyStatedTargets). It IS the
-                    -- copied object with the few things CR
-                    -- 707.10 names overwritten, so a new
-                    -- decision field is copied by
-                    -- construction. Owner and controller
-                    -- are the seat `copier` named; an
-                    -- ability object's owner is its
-                    -- controller. Damage, counters and
-                    -- designations are zeroed, though
-                    -- nothing on the stack carries any.
+                    -- CR 707.10e's legality check (Common.copyStatedTargets). It
+                    -- IS the copied object with the few things CR 707.10 names
+                    -- overwritten, so a new decision field is copied by
+                    -- construction. Owner and controller are the seat `copier`
+                    -- named; an ability object's owner is its controller. Damage,
+                    -- counters and designations are zeroed, though nothing on the
+                    -- stack carries any.
                     --
-                    -- CR 707.2's copiable values are
-                    -- stamped for a SPELL only; an ABILITY
-                    -- has no card behind it (CR 405.1),
-                    -- which is a REGRESSION FENCE. The LIVE
-                    -- reader, not the last-known one,
-                    -- except that an ARCHIVED spell
-                    -- re-stamps the snapshot it was filed
-                    -- with.
+                    -- CR 707.2's copiable values are stamped for a SPELL only, an
+                    -- ABILITY having no card behind it (CR 405.1); that no
+                    -- ability copy is stamped is a REGRESSION FENCE. Read LIVE,
+                    -- not last-known, except that an ARCHIVED spell re-stamps the
+                    -- snapshot it was filed with.
                     --
                     -- CR 707.9's exceptions are folded into the snapshot on the way
                     -- in, exactly as the BecomeCopy arm above folds them, so Double
@@ -990,17 +981,13 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
                       StackObjectKind.Spell -> maybe id (\pc -> Binding.setTurnedCopy (fmap except (Binding.turnedCopyOf (Object.bindings obj))) . Binding.setOwnCopy (except pc)) (Game.copyStampOf obj)
                       StackObjectKind.ActivatedAbility -> id
                       StackObjectKind.TriggeredAbility -> id
-                    -- CR 201.5's slot. A copy of an ABILITY
-                    -- keeps the original's `self` (CR
-                    -- 707.10b); a copy of a SPELL is itself
-                    -- the object its text is on, so its
-                    -- `self` is the copy. CR 602.2a's
-                    -- thisAbility slot is re-stamped with
-                    -- the copy's id: data/scenarios/copy's
-                    -- Forsworn Paladin case proves the aim
-                    -- moved, and its CR 707.10b Stifle
-                    -- cases that it answers once the
-                    -- original has left the stack.
+                    -- CR 201.5's slot. A copy of an ABILITY keeps the original's
+                    -- `self` (CR 707.10b); a copy of a SPELL is itself the object
+                    -- its text is on, so its `self` is the copy. CR 602.2a's
+                    -- thisAbility slot is re-stamped with the copy's id:
+                    -- data/scenarios/copy's Forsworn Paladin case proves the aim
+                    -- moved, and its CR 707.10b Stifle cases that it answers once
+                    -- the original has left the stack.
                     stampSelf copyId = case kind of
                       StackObjectKind.Spell -> Binding.setTriggerSource copyId
                       StackObjectKind.ActivatedAbility -> Binding.setThisAbility copyId
@@ -1094,7 +1081,8 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
                           -- announcement. `announcedX` beside it is carried because CR
                           -- 707.10 names the value of X outright, and CR 107.3m reads
                           -- it off the spell without asking who cast it.
-                          -- Parun.CopySpec's Tamiyo, Compleated Sage case is the proof.
+                          -- data/scenarios/copy/cr-707-10-702-150a-a-copy-of-a-compleated-planeswalker-spell-enters-with-printed-loyalty.json
+                          -- is the proof.
                           Object.phyrexianLifePaid = 0,
                           -- CR 109.5's "you" is RE-STAMPED: Parun.Engine.Cast and
                           -- Parun.Engine.Activate write the caster or activator into it
@@ -1189,11 +1177,13 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
                             [] -> pure Nothing
                       Traversable.for (Foldable.toList placed) $ \copyId -> do
                         Monad.when (kind == StackObjectKind.Spell) (State.modify' (Game.sharePaidExiles acquired original copyId))
-                        -- CR 707.10c's chooser is the COPY's controller and not the copying
-                        -- effect's: Meletis Charlatan's "that player may choose new targets
-                        -- for the copy". Proved by Parun.CopySpec's Charlatan group. An
-                        -- additional copy is offered it whatever the effect says (Twinning
-                        -- Staff's ruling).
+                        -- CR 707.10c's chooser is the COPY's controller and not the
+                        -- copying effect's: Meletis Charlatan's "that player may
+                        -- choose new targets for the copy". Proved by
+                        -- data/scenarios/copy's
+                        -- cr-707-10-the-charlatan-s-copy-is-bob-s-and-bob-chooses-its.
+                        -- An additional copy is offered it whatever the effect says
+                        -- (Twinning Staff's ruling).
                         Monad.when (additional || targets == CopyTargets.ChosenByController) (Common.chooseNewTargetsFor False source copier copier copyId)
                         -- CR 115.1: "these targets are declared as part of the process of
                         -- putting the spell or ability on the stack", and CR 707.10c puts the

@@ -515,12 +515,11 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- CR 613.1f layer 6 / CR 601.3: an APPEND beside the printed ones.
         Modification.GainCastingPermission permission ->
           pc {PC.castingPermissions = PC.castingPermissions pc <> [permission]}
-        -- CR 613.1f layer 6: one whole quoted ability. Appended to the card's own
-        -- printed abilities, which is what makes it the RECEIVER's (CR 113.7, CR
+        -- CR 613.1f layer 6: one whole quoted ability. Appended to the card's
+        -- own printed abilities, which makes it the RECEIVER's (CR 113.7, CR
         -- 602.2, CR 603.3a, CR 303.4e) and lets two grants stack in CR 613.7
-        -- timestamp order. The case is on CR 113.3's ability KIND, which decides
-        -- only which list the ability joins -- nothing here reads what the
-        -- ability does.
+        -- timestamp order. The case is on CR 113.3's ability KIND, which
+        -- decides only which list it joins.
         --
         -- An object-affecting STATIC ability a resolution granted joins only
         -- storedStaticAbilities, which says that the object has it (CR 113.12):
@@ -1000,9 +999,8 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- rewritten here.
         --
         -- The REWRITTEN counts also go to PC.textChangedKeywords, the keywords
-        -- as layer 3 leaves them, before layer 6 grants any. Taken here rather
-        -- than later so it lands after the key remap above. Later text changes
-        -- overwrite it, which is right: layer 3 finishes before layer 6 begins.
+        -- as layer 3 leaves them, before layer 6 grants any. Taken after the
+        -- key remap above; later text changes overwrite it.
         --
         -- rewriteWithCounters below guards the same hazard on an ENTRY ROW's
         -- counter kinds, where the values are Quantities and the combiner is
@@ -2081,25 +2079,16 @@ departedDamageColors gs oid record =
         _ -> cs
    in Foldable.foldl' step (Filter.colors record) (List.sortOn gTimestamp (gather gs))
 
--- `context` with every SLOT-derived field filled from one map of what each
--- slot names (Parun.Engine.Binding.recipientsBySlot): the objects, the players,
--- and what the board says about those objects -- CR 201.2a's names, CR 110.2's
--- controllers, CR 205.3m's creature types, CR 208.1's toughness and CR
--- 303.4b's host's controller. The slot-derived half of what
--- Parun.Engine.SourceContext.framedBy is for the source: one filler, so a
--- target slot's filter (Parun.Engine.Target.slotContext), a resolution's
--- (Parun.Engine.Resolve.Slots.effectContext), CR 603.4's two intervening-"if"
--- checks, a cost's candidate pools and a waiting replacement cannot answer
--- "that creature" differently.
+-- `context` with every SLOT-derived field filled from one map of what each slot
+-- names (Parun.Engine.Binding.recipientsBySlot): the objects, the players, and
+-- what the board says about those objects. The slot-derived half of what
+-- Parun.Engine.SourceContext.framedBy is for the source: one filler, so every
+-- match reading a slot answers "that creature" alike.
 --
--- Through CR 608.2h's last-known reader, because a bound object is a reference
--- the spell or ability already made: Bifurcate's creature may have left by the
--- time its search runs, Heirloom Blade's has died (CR 603.10a), Harness the
--- Storm's spell may have been countered, and Unbury's departed target still
--- lends its creature types to the one that stayed. Not the HOST's
--- controller, which is read live off the battlefield -- "the permanent the
--- Aura is attached to" is a question about the board now, and a host that has
--- left or phased out gives an empty set, as Filter.attachedToView does; and the
+-- Through CR 608.2h's last-known reader, because a bound object may have left
+-- by the time it is read (Bifurcate, Heirloom Blade). Not the HOST's
+-- controller, which is read live off the battlefield, a host that has left or
+-- phased out giving an empty set as Filter.attachedToView does; and it is the
 -- PROJECTED controller (CR 613.1b), which the scenario "CR 613.1b the host's
 -- controller is the projected one, not its owner" in data/scenarios/aura
 -- proves.
@@ -3737,17 +3726,14 @@ effectModifications cands c = gModification c :| fmap gModification (filter (\d 
 -- not covered: runEntry writes enteringBeside.
 --
 -- Every determination made WHILE an entry loop runs reads this board, not only
--- the one about the entering permanent: a rewrite that runs a sacrifice or
--- resolves a card's effects can reach another replacement, and the permanent is
--- no more on the battlefield for that one than for its own.
+-- the one about the entering permanent: a rewrite that sacrifices or resolves a
+-- card's effects can reach another replacement.
 --
 -- The subject, and every sibling that has already moved (Scratch.enteredFrom),
--- is put back in the zone it left (Game.returnToOrigin), since the count is made
--- before it moves: Undergrowth Scavenger's ruling, "if Undergrowth Scavenger
--- enters the battlefield from a graveyard, it will count itself". Restored
--- newest first, so each index reads the pile as the one restored after it left
--- it. The scenarios
--- undergrowth-scavenger-returned-from-a-graveyard-counts-itself,
+-- is put back in the zone it left (Game.returnToOrigin), since the count is
+-- made before it moves (Undergrowth Scavenger's ruling). Restored newest first,
+-- so each index reads the pile as the one restored after it left it. The
+-- scenarios undergrowth-scavenger-returned-from-a-graveyard-counts-itself,
 -- embodiment-of-agonies-returned-from-a-graveyard-counts-its-own-mana-cost and
 -- undergrowth-scavengers-returned-together-count-each-other prove it.
 --
@@ -3766,8 +3752,7 @@ effectModifications cands c = gModification c :| fmap gModification (filter (\d 
 -- proves. The subjects keep their objects: each is
 -- mid-entry, and its own replacements read them.
 --
--- Answers `gs` unchanged outside an entry loop, where both sets are empty, so
--- the ordinary board is untouched.
+-- Answers `gs` unchanged outside an entry loop.
 boardAsEntering :: GameState.GameState -> GameState.GameState
 boardAsEntering gs =
   let subjects = Scratch.enteringSubjects (GameState.scratch gs)
@@ -4166,12 +4151,10 @@ statesZone zone = Set.member zone . StaticAbility.functionsFrom
 -- printed replacement rows, and Parun.Engine.Event.Trigger of the triggered
 -- abilities (CR 113.6b throughout).
 --
--- A SUPERSET, and that is the whole of its correctness argument. Every face an
--- object shows is one of its card's faces (CR 709.3b, CR 712.6a, CR 716.4) or a
--- merge of several (CR 709.4's combined view, CR 709.5's subtracted one), and
--- Card.merge2 builds a merge out of the halves' own fields -- so no shown face
--- carries an ability that no printed face carries. A True answer decides
--- nothing; a False answer means the exact test below cannot keep anything.
+-- A SUPERSET: every face an object shows is one of its card's faces (CR 709.3b,
+-- CR 712.6a, CR 716.4) or a merge of several (CR 709.4, CR 709.5), and
+-- Card.merge2 builds a merge out of the halves' own fields. So a False answer
+-- means the exact test below cannot keep anything, while True decides nothing.
 --
 -- Here because it is CHEAP where the exact test is not: a field read and a set
 -- membership, against BUILDING the face the object shows --
@@ -4600,9 +4583,10 @@ removesAbilities m = case m of
   Modification.GainCastingPermission _ -> False
   -- The other direction of CR 613.1f: a grant is not a removal, so timestamp
   -- order alone decides whether a granted ability survives Humility. Proven
-  -- through the FOLD by Parun.ActivateSpec's "Presence of Gond" pair; this arm's
-  -- own answer is a regression fence -- flipping it to True leaves the suite
-  -- green.
+  -- through the FOLD by data/scenarios/activate's "CR 613.7 Humility before the
+  -- Aura leaves the granted ability standing" and "CR 613.7 Humility after the
+  -- Aura takes the granted ability with the rest"; this arm's own answer is a
+  -- regression fence -- flipping it to True leaves the suite green.
   Modification.GainAbility _ -> False
   Modification.GainAbilitiesOfSource _ -> False
   Modification.GainKeywordsAmong {} -> False
@@ -4794,12 +4778,12 @@ waitsOnRemoval sa lowest = lowest == Layer.Ability && Foldable.any removesAbilit
 -- timestamp order (CR 613.8b). A removal that waited reaches nothing, so the
 -- rest are re-asked without it (CR 613.8c).
 --
--- Judged against `cands`, as abilitiesRemovedBy is. Each is asked as an
--- unnamed ability: no ability-removing static ability in data/cards carries a
--- name. data/scenarios/yixlid-jailer-losing-its-abilities-gives-think-twice-flashback-back.json
--- proves the wait on a stored removal, and Parun.ProjectionSpec's "CR 613.8b a
--- removal losing its own source's abilities" group the wait on another static
--- removal, the loop and the re-ask.
+-- Judged against `cands`, as abilitiesRemovedBy is. Each is asked as an unnamed
+-- ability: no ability-removing static ability in data/cards carries a name.
+-- data/scenarios/yixlid-jailer-losing-its-abilities-gives-think-twice-flashback-back.json
+-- proves the wait on a stored removal, and data/scenarios/projection's
+-- cr-613-8b-yixlid-jailer-waits-for-humility-and-takes-nothing-* the wait on
+-- another static removal.
 removerWaits :: [Gathered] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, Natural.Type.Natural)
 removerWaits cands gs =
   let removers = filter (removesAbilities . gModification) cands
@@ -5161,40 +5145,31 @@ counterGathered gs =
         <> foldZoneCards GameState.graveyard fromObject gs
 
 -- CR 702.103b: a BESTOWED object -- a spell cast bestowed, or the permanent it
--- became -- "becomes an Aura enchantment and gains enchant creature". The three
--- modifications are Parun.Engine.Keyword.bestowModifications, stated beside the
--- keyword they come from; this walk only decides WHICH objects carry them, at
--- what timestamp, and in which layers.
+-- became. The modifications are Parun.Engine.Keyword.bestowModifications; this
+-- walk only decides WHICH objects carry them, at what timestamp, and in which
+-- layers.
 --
 -- Read off Object.bestowed on every projection rather than stored as a
--- ContinuousEffect when the cast completes, and that is what makes the rule's
--- own duration fall out: the effects last "until the spell or the permanent it
--- becomes ceases to be bestowed", CR 400.7 would have left a stored effect
--- naming the SPELL's id behind at CR 608.3c's move, and Parun.Types.Expiry can
--- say no such thing. designationGathered below is the same posture toward CR
--- 701.60c's "for as long as it's suspected".
+-- ContinuousEffect when the cast completes, which makes the rule's own duration
+-- fall out: a stored effect would name the SPELL's id, left behind at CR
+-- 608.3c's move (CR 400.7), and Parun.Types.Expiry has no such duration.
 --
 -- The STACK as well as the battlefield: the effect starts as the spell is put
 -- there (CR 702.103b).
 --
--- AND THE ZONES A CAST IS PROPOSED FROM (Parun.Engine.Cast.castZones), which is CR
--- 702.103d: "when casting a spell bestowed, only its characteristics as modified
--- by the bestow ability are evaluated to determine if it can be cast". That gate
--- runs one step ahead of rule 601.2a's move, on the card where it lies, so
--- Parun.Engine.Cast.proposedFor stamps a candidate-local copy of the board there
--- and this walk is what makes the stamp visible. The LIBRARY is one of them,
--- for a CR 601.3 permission to cast while searching
--- (Parun.Engine.Cast.castableWhileSearching): Parun.AuraSpec's "CR 702.103d a
--- bestow card cast while searching is judged as an Aura" proves it.
+-- AND THE ZONES A CAST IS PROPOSED FROM (Parun.Engine.Cast.castZones), CR
+-- 702.103d: that gate runs ahead of rule 601.2a's move, on the card where it
+-- lies, so Parun.Engine.Cast.proposedFor stamps a candidate-local copy of the
+-- board there. The LIBRARY is one of them, for a CR 601.3 permission to cast
+-- while searching (Parun.Engine.Cast.castableWhileSearching): Parun.AuraSpec's
+-- "CR 702.103d a bestow card cast while searching is judged as an Aura" proves
+-- it.
 --
 -- Such a card takes its OWN timestamp here, where the stack incarnation gets CR
 -- 613.7d's new one; nothing in the engine or suite distinguishes them.
 --
--- CR 613.7a: rule 702.103a makes bestow a STATIC ability, so the effect it
--- generates takes the timestamp of the object that ability is on -- and takes a
--- new one when that object does, which is what CR 608.3c's move gives the
--- permanent. So Object.timestamp is the reading the rule asks for rather than a
--- convenience, and designationGathered below reads it for the same reason.
+-- CR 613.7a: bestow is a STATIC ability (CR 702.103a), so its effect takes the
+-- timestamp of the object that ability is on, Object.timestamp.
 bestowGathered :: GameState.GameState -> [Gathered]
 bestowGathered gs =
   let fromObject oid = case Game.lookupObject oid gs of
@@ -7198,24 +7173,18 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                                              && writtenPT o (uApply a view lenders o p) /= writtenPT o (uApply a afterView lenders o p)
                                        )
                                        boards
-                          -- CR 613.8a clause (b)'s last limb again, for an
-                          -- effect that reads the TEXT of the things it applies
-                          -- to rather than a magnitude: applying `b` can change
-                          -- what `a` does to an object by changing the text `a`
-                          -- rewrites there.
+                          -- CR 613.8a clause (b)'s last limb again: applying
+                          -- `b` can change what `a` does to an object by
+                          -- changing the text `a` rewrites there.
                           --
-                          -- Between two CR 612 word swaps the test is exact: `b`
-                          -- changes what `a` does exactly when it rewrites
-                          -- something and its word in or out is the one `a`
-                          -- replaces. Over-admitting there turns a one-way
-                          -- dependency into a loop that CR 613.8b hands back to
-                          -- timestamp order, which data/scenarios/projection's "CR
-                          -- 613.8b a swap waits for the later one that makes
-                          -- its word" proves wrong. Against an exchange it still
-                          -- over-admits, not asking whether `a`'s word is among
-                          -- what `b` moved; where the word is in neither text
-                          -- `a` does nothing either way, so the edge moves no
-                          -- result.
+                          -- Between two CR 612 word swaps the test is exact:
+                          -- over-admitting there turns a one-way dependency
+                          -- into a loop that CR 613.8b hands back to timestamp
+                          -- order, which data/scenarios/projection's "CR 613.8b
+                          -- a swap waits for the later one that makes its word"
+                          -- proves wrong. Against an exchange it over-admits,
+                          -- but where `a`'s word is in neither text `a` does
+                          -- nothing either way, so the edge moves no result.
                           --
                           -- The compared fields are the TEXT BOX (CR 612.1),
                           -- not the whole record: PC.wordChanges and
@@ -8267,15 +8236,13 @@ type AffectingRow = (Bool, (ObjectId.ObjectId, ReplacementProvenance.Replacement
 -- data/scenarios/mutate/cr-702-140e-a-replacement-effect-under-the-topmost-component-still-applies.json
 -- proves it.
 --
--- The three grantor limbs (grantorHas) are asked of the BATTLEFIELD, which is
--- not where every grant comes from, so the gate mirrors the REST of
--- gatherGiven's arms beside them: storedWrites is its `stored` arm (CR
--- 611.2a) and elsewhereGrants its emblem, stack, graveyard, hand and library
--- arms (CR 114.4, CR 113.6).
--- Parun.ProjectionSpec's three "still prevents the damage" boards are one each.
--- A third disjunct sits beside them for a question that is not about a grant at
--- all -- an emblem carrying its OWN printed row -- and the walk widens with it;
--- both are argued where they are written.
+-- The grantor limbs (grantorHas) are asked of the BATTLEFIELD, which is not
+-- where every grant comes from, so the gate mirrors the REST of gatherGiven's
+-- arms: storedWrites is its `stored` arm (CR 611.2a) and elsewhereGrants its
+-- emblem, stack, graveyard, hand and library arms (CR 114.4, CR 113.6).
+-- Parun.ProjectionSpec's "still prevents the damage" boards prove them. An
+-- emblem carrying its OWN printed row has a disjunct of its own
+-- (commandZoneHas).
 --
 -- gatherGiven's remaining arms need no disjunct: `designations` emits only
 -- menace, `bestows` only a type line and enchant, and `counters` only CR
@@ -8340,45 +8307,33 @@ replacementsAffecting gs =
       -- (stickerWrites, CR 123.7) is the third.
       mints m = grantsKeywordWhere Keyword.mintsReplacement m || grantsMintingType m || grantsReplacement m
       elsewhereHas = storedWrites mints gs || elsewhereGrants mints gs || stickerWrites mints gs
-      -- CR 604.2's second limb: a static ability's replacement effect stays
-      -- active while the object with the ability remains "in the appropriate
-      -- zone, as described in rule 113.6", and CR 113.6p is the arm of that list
-      -- which names emblems and vanguard cards -- CR 114.4 and CR 902.7 again,
-      -- from each object's own rule. So an
-      -- emblem's own printed rows are gathered here, where the two grantor
-      -- disjuncts above find nothing: an emblem that grants nobody anything
-      -- writes no Modification for either of them to read, and CR 114.5 keeps it
-      -- off the battlefield `baseHas` walks.
+      -- CR 604.2 / 113.6p: an emblem's own printed rows (CR 114.4) are gathered
+      -- here. The two grantor disjuncts above find nothing of them, since an
+      -- emblem that grants nobody anything writes no Modification, and CR 114.5
+      -- keeps it off the battlefield `baseHas` walks.
       --
       -- CR 902.7 puts a face-up VANGUARD card's printed rows here on the same
-      -- terms, which is why the test is Vanguard.functionsFromCommandZone -- rule
-      -- 113.6p's own list -- and not Source.OfEmblem. It is a narrowing all the
-      -- same, and the same one Parun.Engine.CombatRestriction.inForce and
-      -- Parun.Engine.Event's `inCommand` make: the command zone also holds a
-      -- commander and a dungeon card, whose printed abilities CR 113.6's default
-      -- leaves functioning on the battlefield. Reading rule 113.6p's list is
-      -- reading the rulebook, not an effect's identity.
+      -- terms, hence the test Vanguard.functionsFromCommandZone, rule 113.6p's
+      -- own list, and not Source.OfEmblem. The command zone also holds a
+      -- commander and a dungeon card, whose printed abilities CR 113.6's
+      -- default leaves functioning on the battlefield.
       -- data/scenarios/vanguard/cr-902-7-a-vanguard-s-replacement-effect-doubles-its-owner-s-creature-damage.json
-      -- proves the admitting half, and Parun.CommanderSpec's Anafenza board
-      -- the excluding one: her row states no zone, so a commander in the zone
-      -- replaces nothing.
+      -- proves the admitting half, and Parun.CommanderSpec's Anafenza board the
+      -- excluding one.
       --
       -- The gate disjunct is NOT folded into elsewhereGrants, which
       -- CombatRestriction.inForce shares and which asks only what a
       -- Modification WRITES. Nor is copiability asked: no copy effect reaches
       -- an emblem, vanguard or conspiracy.
       --
-      -- CR 113.6b is the OTHER limb this zone meets, and it sits BESIDE rule
-      -- 113.6p in that list rather than under it: a commander's or a dungeon
-      -- card's printed row that NAMES this zone functions from it too, its own
-      -- rule deciding only where the row states no zone. So the zone's objects
-      -- are SPLIT rather than filtered -- rule 113.6p's take the projecting walk
-      -- below, whose functionsFromZoneOfRow keeps their unstated rows, and
-      -- everything else in the zone reaches `stated` through statesZoneOfRow
-      -- alone. gatherGiven's fromCommandZone makes the same split with the same
-      -- two tests. Parun.CommanderSpec's "CR 113.6b a commander's replacement row
-      -- that states the command zone functions from there" proves both halves,
-      -- one board apiece.
+      -- CR 113.6b: a commander's or a dungeon card's printed row that NAMES
+      -- this zone functions from it too. So the zone's objects are SPLIT rather
+      -- than filtered: rule 113.6p's take the projecting walk below, whose
+      -- functionsFromZoneOfRow keeps their unstated rows, and everything else
+      -- reaches `stated` through statesZoneOfRow alone. gatherGiven's
+      -- fromCommandZone makes the same split. Parun.CommanderSpec's "CR 113.6b
+      -- a commander's replacement row that states the command zone functions
+      -- from there" proves both halves.
       (inCommand, statingCommand) = List.partition (\oid -> Vanguard.functionsFromCommandZone oid gs) (Set.toList (GameState.command gs))
       commandZoneHas oid = case View.abilityFaceOfId oid gs of
         Nothing -> False

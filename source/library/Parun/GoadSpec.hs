@@ -7,38 +7,24 @@
 -- requirements Parun.Engine.AttackRequirement mints from it, and the duration,
 -- which is Parun.Engine.Expiry's clearedGoads in dropAtTurnOf.
 --
--- Jeering Homunculus ("When this creature enters, you may goad target creature")
--- is the fixture and the only card in the pool this file needs: rule 701.15a
--- supplies the duration and rule 701.15b the two requirements, so the card
--- states nothing the rulebook does not.
+-- THREE SEATS, because rule 701.15b's second requirement names a player other
+-- than the goading permanent's controller, and two seats collapse that onto
+-- nobody. bob goads a creature ALICE controls with Jeering Homunculus, and
+-- carol is the player the requirement is about.
 --
--- THREE SEATS, because rule 701.15b's second requirement names "a player other
--- than the controller of the permanent, spell, or ability that caused it to be
--- goaded", and two seats collapse that onto nobody. bob goads a creature ALICE
--- controls, and carol is the player the requirement is about.
+-- TWO BOARDS, differing in which player `attacking` records as the single
+-- defending player (stated, so CR 507.1's turn-based action does not pick it):
 --
--- TWO BOARDS, differing only in which player `attacking` records as the single
--- defending player -- stated rather than run, so CR 507.1's turn-based action is
--- not what picks it -- because that is what decides whether the second
--- requirement can be obeyed at all:
+-- \* against CAROL both requirements are live, and they part on the
+--   PLANESWALKER: attacking one carol controls is not attacking carol (CR
+--   508.1b), so it obeys the first requirement and not the second.
+-- \* against BOB no announcement can obey the second, so CR 508.1's "if able"
+--   leaves it unmet. Reading that clause as a CR 508.1c RESTRICTION would
+--   instead forbid the only attacks available.
 --
--- \* against CAROL, both requirements are live, and they part company on the
---   PLANESWALKER -- attacking a planeswalker carol controls is not attacking
---   carol (CR 508.1b lists player, planeswalker and battle separately), so it
---   obeys the first requirement and not the second. That is the only board on
---   which the object axis is observable.
---
--- \* against BOB, the second requirement can be obeyed by no announcement CR
---   508.1b admits, so CR 508.1's "if able" leaves it unmet and the first
---   requirement alone decides the declaration. This is the case a reading that
---   made rule 701.15b's second clause a CR 508.1c RESTRICTION would get wrong:
---   it would forbid the only attacks available and make the goaded creature
---   unable to attack at all.
---
--- THE PAIRED CONTROL for every case is the same board with the Homunculus's
--- "may" DECLINED (CR 601.2c still chose the target, so the two boards differ in
--- exactly the goad). alice also controls a second creature the Homunculus never
--- named, so no assertion below can pass because the whole board was forced.
+-- THE PAIRED CONTROL is the same board with the Homunculus's "may" DECLINED.
+-- alice also controls a second creature the Homunculus never named, so no
+-- assertion can pass because the whole board was forced.
 module Parun.GoadSpec where
 
 import qualified Data.Sequence as Seq

@@ -8,9 +8,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.StepBegan as StepBegan
 
--- | A bare object keyed by the record's field names, replacing the two-element
--- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
--- never card data.
+-- | Runtime-only: GameEvent serialises transcripts, never card data.
 codec :: Codec.Codec StepBegan.StepBegan
 codec =
   Fields.object $

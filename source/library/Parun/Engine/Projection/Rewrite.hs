@@ -606,16 +606,16 @@ replaceWholeWord from to =
                       else go (done <> Text.take 1 match) (Text.drop 1 match)
    in go Text.empty
 
--- CR 612.1 over an ability record's children: Parun.Engine.Children's
--- traversal at Identity, shared by every kind of ability below. Every Cost takes
+-- CR 612.1 over an ability record's children: Parun.Engine.Children's traversal
+-- at Identity, shared by every kind of ability below. Every Cost takes
 -- WordSwap.rewriteCost (CR 118.1, CR 602.1a), so a Magical Hack naming Forest
 -- moves which land Dark Heart of the Wood's cost demands. Every Condition takes
 -- rewriteCondition: CR 702.178a's "as long as" gate, CR 603.4's intervening
 -- "if", a reduction's or an alternative cost's. CR 602.5's "activate only if"
--- rider is printed text like any other: Parun.ManaSpec's "Nimbus Maze text
--- change" is what proves it, a Magical Hack naming Island moving which land the
--- {W} route's rider counts. A CR 603.8 trigger condition is where a triggered
--- ability's word usually is.
+-- rider is printed text like any other: data/scenarios/mana's "CR 612.1 a swap
+-- naming the rider's own word moves which land it counts" is what proves it, a
+-- Magical Hack naming Island moving which land the {W} route's rider counts. A
+-- CR 603.8 trigger condition is where a triggered ability's word usually is.
 --
 -- CR 101.1's ceiling on an activated ability's X and CR 107.3c's defined X are
 -- Quantities, rewritten as faceRewrites' faceQuantity is. A regression fence: no

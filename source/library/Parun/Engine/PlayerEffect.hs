@@ -447,19 +447,19 @@ printedRows gs =
                         stamped = fmap ((,) (Projection.staticTimestampOf oid object gs)) kept
                      in rowsOf gs changes oid controller stamped
                   else []
-      -- CR 613.1f / 613.10 / 613.11: the player abilities layer 6 GRANTED a permanent
-      -- (Nerd Rage's "You have no maximum hand size"), read off the finished
-      -- projection because only the fold knows who a static ability's grant
-      -- reaches. The ability is the RECEIVER's (CR 113.7), so its "you" is the
-      -- receiver's controller, and its timestamp is the later of the
+      -- CR 613.1f / 613.10 / 613.11: the player abilities layer 6 GRANTED a
+      -- permanent (Nerd Rage's "You have no maximum hand size"), read off the
+      -- finished projection because only the fold knows who a static ability's
+      -- grant reaches. The ability is the RECEIVER's (CR 113.7), so its "you"
+      -- is the receiver's controller, and its timestamp is the later of the
       -- receiver's and the granting effect's (CR 613.7a) -- the receiver's own,
-      -- since a text-box exchange leaves a grant where it is (CR 612.3).
-      -- None of the printed gates above applies: the
-      -- fold's own removal already took any grant a later removal reaches (CR
-      -- 613.7), CR 305.7 strips only a land's rules text, and CR 612.3 keeps a
-      -- text change out of a granted ability. One whole-board projection, and
-      -- only on a board where something grants a player ability.
-      -- Parun.PlayerEffectSpec's NerdRage group proves it.
+      -- since a text-box exchange leaves a grant where it is (CR 612.3). None
+      -- of the printed gates above applies: the fold's own removal already took
+      -- any grant a later removal reaches (CR 613.7), CR 305.7 strips only a
+      -- land's rules text, and CR 612.3 keeps a text change out of a granted
+      -- ability. One whole-board projection, and only on a board where
+      -- something grants a player ability. data/scenarios/player-effect's Nerd
+      -- Rage scenarios prove it.
       pcs = Projection.projectAll gs
       grantedFrom oid = case PC.grantedPlayerAbilities (Projection.projectGiven pcs oid gs) of
         [] -> []
@@ -836,11 +836,12 @@ prohibitsCasting pid oid variable gs =
         -- than stylistic. That disjunction is asked by `castable` alone;
         -- `castableWhenOffered` deliberately omits it, because CR 608.2g's cast
         -- and Panglacial Wurm's mid-search cast are the rules' own window being
-        -- excepted -- and keeps CR 601.3's PROHIBIT limb, which is the limb this
-        -- clause is. A timingOk conjunct would therefore let an opponent's
-        -- mid-search Wurm out from under Teferi, which CR 101.2 forbids.
-        -- Parun.CastSpec's "CR 307.5 the offered path: an opponent's mid-search
-        -- cast is refused too" is the case that holds it here.
+        -- excepted -- and keeps CR 601.3's PROHIBIT limb, which is the limb
+        -- this clause is. A timingOk conjunct would therefore let an opponent's
+        -- mid-search Wurm out from under Teferi, which CR 101.2 forbids. The
+        -- scenario
+        -- cast-restriction/cr-307-5-the-offered-path-an-opponent-s-mid-search-cast-is-refused-under-teferi
+        -- holds it here.
         --
         -- Both call sites ask this BEFORE CR 601.2a moves the card to the stack,
         -- which is what keeps the empty-stack conjunct honest: were it asked
@@ -2037,10 +2038,10 @@ contextFor you row gs =
    in slotted (maybe id frame src ((Filter.contextIn gs you src) {Filter.ranger = RowSource.controller row}))
 
 -- CR 601.3a's LOOKAHEAD: could a choice still to be made during this spell's
--- proposal leave the criterion not naming it? A True here is the rule's "the
--- player may begin to cast the spell, ignoring the effect", so prohibitsCasting
--- negates it. The spell as it stands is one of the views asked, except under
--- CR 107.3c's defined X, where it is no view the cast can reach.
+-- proposal leave the criterion not naming it? True means the player may begin
+-- to cast the spell ignoring the effect, so prohibitsCasting negates it. The
+-- spell as it stands is one of the views asked, except under CR 107.3c's
+-- defined X, where it is no view the cast can reach.
 --
 -- X is the ONE choice SEARCHED for: CR 202.3e counts it as zero off the stack,
 -- so Void Winnower's "even mana values" may land on opposite sides for the card
@@ -2049,22 +2050,18 @@ contextFor you row gs =
 -- changes a characteristic this criterion can read.
 --
 -- Over the PRINTED MANA COST's variables alone, where CR 202.3 reads a mana
--- value from.
---
--- And only where X is the caster's to announce: CR 107.3b leaves 0 as the only
--- legal X for a spell cast while paying neither its mana cost nor an alternative
--- cost including X, so under that candidate there is no choice to search and
--- the printed mana value is the one the prohibition judges. data/scenarios/cast-permission's
--- "CR 107.3b a free cast fixes X at 0, so the {X} spell is refused as even" is
--- the proof, off Omniscience.
+-- value from, and only where X is the caster's to announce: CR 107.3b leaves 0
+-- as the only legal X for a spell cast while paying neither its mana cost nor
+-- an alternative cost including X. data/scenarios/cast-permission's "CR 107.3b
+-- a free cast fixes X at 0, so the {X} spell is refused as even" is the proof,
+-- off Omniscience.
 --
 -- Sampled by reachableManaValues below. Lenience to BEGIN only: CR 601.2e
 -- judges the announced X, which prohibitsAtManaValue below asks.
 --
--- Against the SAME context the match was made in (castBanContext), and it has
--- to be: this asks whether that match could flip, so a context that answered an
--- atom differently would be asking about a different criterion -- the caster's
--- perspective and the ban's amount included.
+-- `context` must be the one the match was made in (castBanContext), the
+-- caster's perspective and the ban's amount included, since this asks whether
+-- that match could flip.
 --
 -- A ban on the one mana value its source's chosen number names needs no
 -- threshold: reachableXs samples three or more, and at most one is banned
@@ -2072,10 +2069,10 @@ contextFor you row gs =
 --
 -- Unprinted: a ban whose amount or chosen number bounds the mana value from
 -- above ("less than the number of ..."), or which bans every mana value but the
--- chosen one, which X could escape past a bound reachableManaValues
--- does not sample to. Parun.FilterPositionLintSpec's "CR 601.3a no player
--- effect compares a mana value against anything but a literal" keeps it out of
--- card data.
+-- chosen one, which X could escape past a bound reachableManaValues does not
+-- sample to. Parun.FilterPositionLintSpec's "CR 601.3a no player effect
+-- compares a mana value against anything but a literal" keeps it out of card
+-- data.
 choiceCouldEscape :: Filter.Context -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> VariableChoice.VariableChoice -> GameState.GameState -> Bool
 choiceCouldEscape context criterion oid variable gs = not (Foldable.all (\view -> Filter.matches context view criterion) (proposedViews (Projection.viewOfObject oid gs) criterion oid variable gs))
 
@@ -2529,11 +2526,11 @@ perTargetMatches peers pid source gs wanted =
    in maybe False (\view -> Filter.matches context view wanted) . Count.viewOfRecipient peers gs
 
 -- CR 109.5: the "you" a cost modifier's TARGET criteria are read with -- the
--- row's controller, which is Kopala, Warden of Waves' "a Merfolk
--- you control" under a row scoped to that controller's opponents. Not the
--- target's own controller, which would make Professor Hojo's "a creature you
--- control" true of every creature, and not the paying player, who is Kopala's
--- opponent. Parun.CostSpec's kopalaSpec on three seats proves it.
+-- row's controller, which is Kopala, Warden of Waves' "a Merfolk you control"
+-- under a row scoped to that controller's opponents. Not the target's own
+-- controller, which would make Professor Hojo's "a creature you control" true
+-- of every creature, and not the paying player, who is Kopala's opponent.
+-- Parun.CostSpec's "Kopala, Warden of Waves" group proves it on three seats.
 --
 -- perEachCount reads a ChangeSource count with the same "you".
 --
@@ -2824,11 +2821,13 @@ activationCostAdjustmentsGiven effects pid targets facts srcId gs =
 -- The typed question Cast.timingOk asks BESIDE Cast.instantSpeed rather than
 -- inside it, and that is the point of the constructor. Flash is a permission a
 -- CARD carries about casting ITSELF, so folding this into instantSpeed -- let
--- alone into the CR 307.1 window under it (Turn.sorcerySpeedWindow) -- would make
--- an equip ability on the same board instant-speed, which CR 307.5 does not say.
--- Parun.PlayerEffectSpec's Vedalken Orrery group proves both halves on one board:
--- the creature spell is castable on the opponent's turn, and the Equipment's CR
--- 307.5 equip ability is still not offered.
+-- alone into the CR 307.1 window under it (Turn.sorcerySpeedWindow) -- would
+-- make an equip ability on the same board instant-speed, which CR 307.5 does
+-- not say. The scenarios
+-- cast-permission/cr-601-3b-with-vedalken-orrery-the-piker-is-castable-on-bob-s-turn-until-it-is-destroyed
+-- and
+-- cast-permission/cr-307-5-vedalken-orrery-does-not-give-it-back-on-bob-s-turn
+-- prove the two halves.
 --
 -- The criterion is asked of the spell as it stands AND of what a choice still
 -- to be made during the proposal could make of it (choiceCouldApply below).
@@ -3954,36 +3953,26 @@ playLandPiles effects pid gs =
    in Foldable.concatMap (piles . snd) effects
 
 -- CR 702.18a / 702.11c: is `pid` protected from being the target of a spell or
--- ability controlled by `caster`?
---
--- The typed question Parun.Engine.Target.targetable asks for its
--- Recipient.ToPlayer arm, so that module never sees a PlayerEffect constructor.
--- It answers the PLAYER halves of shroud and hexproof; the permanent halves are
--- keywords and stay where the other keyword reads are.
+-- ability controlled by `caster`? The PLAYER halves of shroud and hexproof,
+-- asked by Parun.Engine.Target.targetable; the permanent halves are keywords.
 --
 -- The scope is read against `pid`, the PROTECTED player: CR 702.11c's "you" is
--- the player who has hexproof, and "your opponents" are theirs. That is a
--- DIFFERENT anchor from the one PlayerStaticAbility.scope uses (the effect's
--- controller), which is why the two player arguments here read (caster,
--- protected) and inScope's read (asked-about, controller). See
--- Parun.Types.PlayerEffect.CantBeTargetedBy for where the two would come apart.
+-- the player who has hexproof. That is a DIFFERENT anchor from the one
+-- PlayerStaticAbility.scope uses (the effect's controller), which is why the
+-- two player arguments here read (caster, protected) and inScope's read
+-- (asked-about, controller).
 --
--- A Nothing caster is a question with no CR 109.5 "you" in it. Hexproof does not
--- stop it -- nobody's opponent -- while shroud stops it anyway, because
--- AnyPlayer never asks the caster a question. That is exactly the carve-out
--- playersInScope above already makes for the same constructor, and it is the
--- rules answer too: CR 702.18a names no player at all.
---
--- MEMBERSHIP, never a tally: CR 702.18b and CR 702.11h make multiple instances
--- redundant for the player half as well as the permanent half.
+-- A Nothing caster is nobody's opponent, so hexproof does not stop it, while
+-- shroud does: CR 702.18a names no player, and AnyPlayer never asks the caster
+-- a question.
 --
 -- Takes the gathered rows because Parun.Engine.Target.targetable asks this and
 -- protectedFromGiven below about the SAME player, and `applying` can force a
 -- whole-board gather (Projection.abilityRemoval).
 --
 -- `pastHexproof` is CR 702.11e's exemption for the caster (Detection Tower,
--- hexproofExemptions): it lifts CR 702.11c's scope, Related Opponent, and leaves
--- shroud's.
+-- hexproofExemptions): it lifts CR 702.11c's scope, Related Opponent, and
+-- leaves shroud's.
 --
 -- A quality (CR 702.11d) is asked of the aiming object, `source` and its view,
 -- as Target.targetable's `stops` asks it for a permanent; CR 109.5's "you" is
@@ -4208,34 +4197,23 @@ protectedFromGiven rows aimer view gs =
    in Foldable.any stops rows
 
 -- CR 702.16e's damage half, as the (protected player, carrier, quality) rows
--- Parun.Engine.Replacement.collect mints a CR 615.1 shield from: "any damage that
--- would be dealt by sources that have the stated quality to a permanent or player
--- with protection is prevented."
+-- Parun.Engine.Replacement.collect mints a CR 615.1 shield from. Protection's
+-- other consequences for a player are gates a caller asks
+-- (Parun.Engine.Target.targetable, Parun.Engine.Sba.fallsOff), where a
+-- prevention has to exist as a row before an event is proposed.
 --
--- The third consequence of the one relation protectedFrom above answers, and the
--- only one this module cannot answer itself: the other two are gates a caller
--- asks (Parun.Engine.Target.targetable, Parun.Engine.Sba.fallsOff), where a
--- prevention is a replacement effect that has to exist as a row before an event
--- is proposed. So this returns the CARRIER and leaves the row to that module,
--- which is where every other prevention shield is built.
+-- The QUALITY as the row wrote it, never the set of things it currently
+-- matches: for Runed Halo that is Filter.HasChosenName, which the shield's
+-- Context answers off the carrier, so CR 201.4's names stay a LIVE read at the
+-- damage event (CR 702.16e). A STORED row hands over the choices it baked as it
+-- began (CR 608.2h) for that Context to use instead; the Synthetic Name Ward
+-- scenario under data/scenarios/cast-prohibition proves it.
 --
--- The QUALITY as the row wrote it, never the set of things it currently matches:
--- for Runed Halo that quality is Filter.HasChosenName, which the shield's
--- Context answers off the carrier, so CR 201.4's names stay a LIVE read
--- at the damage event (CR 702.16e) rather than a set frozen when the row
--- was gathered. A STORED row hands over the choices it baked as it began (CR
--- 608.2h) for that Context to use instead; the Synthetic Name Ward scenario
--- under data/scenarios/cast-prohibition proves it. A card-stated quality needs
--- the same treatment for CR 613's sake and gets it for free, being a Filter
--- either way.
+-- A row with no carrier makes no row here; both carriers on this axis name
+-- their source (see `applying`).
 --
--- A row with no carrier makes no row here, which costs nothing today -- both
--- carriers on this axis name their source (see `applying`) -- and is the honest
--- answer rather than a shield from nowhere.
---
--- ONE ROW PER (player, carrier), which is CR 702.16m's redundancy arriving for
--- free on the far side: two carriers naming one card give the player two
--- PreventAll rows, and the second has nothing left to prevent.
+-- ONE ROW PER (player, carrier): two carriers naming one card give the player
+-- two PreventAll rows, and the second has nothing left to prevent (CR 702.16m).
 --
 -- A walk per SEAT, which is what `applying` is, rather than one gather over the
 -- axis: CR 116.2d's ignore and every scope in Parun.Types.PlayerScope are asked
@@ -4952,34 +4930,25 @@ maximumHandSize pid gs =
    in Foldable.foldl' apply (Just (Vanguard.handSize defaultMaximumHandSize pid gs)) (applying pid gs)
 
 -- CR 500.5 / 106.4 / 613.11: which of the unspent mana in this player's pool do
--- they keep as a step or phase ends (Upwelling, Omnath Locus of Mana)? The typed
--- question Parun.Engine.Mana.emptiedManaPools asks, so the turn-based action of CR
--- 703.4q never learns which effect answered it.
+-- they keep as a step or phase ends (Upwelling, Omnath Locus of Mana)? Asked by
+-- Parun.Engine.Mana.emptiedManaPools (CR 703.4q).
 --
--- A PER-UNIT predicate rather than a Bool about the whole pool, because CR 106.4
--- says the player loses "this mana" and a card may name only some of it: Omnath,
--- Locus of Mana
--- keeps green and drops the rest of the same pool. The pid and the state are
--- taken FIRST so a caller sweeping a pool resolves the applicable effects once
--- and asks the units afterwards.
+-- A PER-UNIT predicate rather than a Bool about the whole pool, because a card
+-- may name only some of it: Omnath, Locus of Mana keeps green and drops the
+-- rest. The pid and the state are taken FIRST so a caller sweeping a pool
+-- resolves the applicable effects once and asks the units afterwards.
 --
--- A DISJUNCTION over the applicable effects: two retention effects that name
--- different mana are not in conflict, so a unit either effect keeps is kept, and
--- an empty list keeps nothing. CR 613.11's timestamp order has nothing to order
--- here -- unlike a cost adjustment, no answer depends on which ran first.
+-- A DISJUNCTION over the applicable effects, so CR 613.11's timestamp order has
+-- nothing to order.
 --
--- Read LIVE through `applying`, like every other question here, so an Upwelling
--- destroyed earlier in the step is simply not found and the pools empty with
--- nothing to unwind (CR 604.2).
+-- A card that keeps only the mana it just added (Shizuko, Caller of Autumn)
+-- says different things about two manas of one pool, which no player-axis
+-- filter can express, so its retention rides the UNIT instead
+-- (Parun.Types.ManaRetention). Parun.Engine.Mana.emptiedManaPools takes the
+-- disjunction of the two carriers.
 --
--- NOT the whole of what the pool keeps, and deliberately not. A card that keeps
--- only the mana it just added (Shizuko, Caller of Autumn) says different things
--- about two manas of one pool, which no player-axis filter can express, so its
--- retention rides the UNIT instead (Parun.Types.ManaRetention).
--- Parun.Engine.Mana.emptiedManaPools takes the disjunction of the two carriers.
---
--- Only the rows naming NO type. One that names a type keeps nothing as it is:
--- it replaces the loss (lostManaBecomes below), so there must be a loss first.
+-- Only the rows naming NO type. One that names a type replaces the loss
+-- (lostManaBecomes below), so there must be a loss first.
 keepsUnspentMana :: PlayerId.PlayerId -> GameState.GameState -> ManaUnit.ManaUnit -> Bool
 keepsUnspentMana pid gs =
   let named = Maybe.mapMaybe (\row -> case row of (_, names, Nothing) -> Just names; (_, _, Just _) -> Nothing) (unspentManaRows pid gs)
@@ -5273,8 +5242,8 @@ forbids reaches pid live =
 --
 -- CR 120.3a is what makes this reach DAMAGE: damage dealt to a player causes
 -- that player to lose life, and it is the RESULT that this stops. The damage is
--- still dealt, so a lifelink gain, a wither counter and an infect poison counter
--- all still happen -- Parun.DamageSpec's Platinum Emperion case is the proof.
+-- still dealt, so a lifelink gain, a wither counter and an infect poison
+-- counter all still happen.
 --
 -- CR 810.9h: asked of every player sharing this one's life total, the
 -- prohibitsGainingLife reading; data/scenarios/team/cr-810-9h-* prove it. One
@@ -6106,10 +6075,8 @@ unpreventable gs =
 -- Parun.Engine.Replacement.applies filters the redirection out of CR 616.1's
 -- choice rather than applying it inertly.
 --
--- Gathered from EVERY still-playing player, and read LIVE, for the two reasons
--- `unpreventable` gives: PlayerScope.Related AnyPlayer is the only scope a card may
--- pair with this carrier (Parun.CardSpec lints it), so "some player has it
--- applying" and "it applies" are the same fact.
+-- Gathered from EVERY still-playing player for the reason `unpreventable`
+-- gives, the same lint holding this carrier to PlayerScope.Related AnyPlayer.
 unredirectable :: GameState.GameState -> [(Maybe ObjectId.ObjectId, DamagePattern.DamagePattern)]
 unredirectable gs =
   let says (src, effect) = case effect of

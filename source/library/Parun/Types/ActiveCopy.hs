@@ -8,49 +8,37 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Timestamp as Timestamp
 
--- | CR 613.1a / 611.2: a stored COPY EFFECT with a stated
--- duration, held in StoredEffects.copyEffects. Mirrorweave's "each other creature
--- becomes a copy of target nonlegendary creature until end of turn" is one
--- producer, and Vesuvan Shapeshifter's "until this creature is turned face
--- down" (Parun.Types.AsCopy's `duration`) another. Metamorphic Alteration's
--- "enchanted creature is a copy of the chosen creature" is the third, a static
--- ability's effect: CR 707.2c fixes its copiable values as it first applies,
--- which is as the Aura enters (CR 611.3c), so they are stored as the
--- as-enters choice is made, and only what the effect covers is read live
--- (CopyCoverage.SourceHost, CR 611.3a). Dinosaur Headdress's "equipped creature
--- is a copy of the last chosen card" is another, stored afresh at each choice
--- made as it becomes attached (CR 607.2d).
+-- | CR 613.1a / 611.2: a stored COPY EFFECT with a stated duration, held in
+-- StoredEffects.copyEffects (Mirrorweave). A static ability's copy effect is
+-- stored too (Metamorphic Alteration): CR 707.2c fixes its copiable values as
+-- it first applies, and only what it covers is read live
+-- (CopyCoverage.SourceHost, CR 611.3a).
 --
--- Read at Parun.Engine.Projection.View.stampedSnapshotOf, which layers a live row
--- over the copy stamp underneath it -- so every one of the seven readers that
--- accessor serves sees the copy, and CR 707.3's "objects that copy the object
--- will use the new copiable values" keeps holding for a copy taken while the row
--- stands. What the row does that a stamp cannot is END: `expiry` decides when a
--- Parun.Engine.Expiry sweep drops it (CR 514.2, 611.2a, 611.2b), and the read
--- falls back to the stamp -- delete-and-recompute, so nothing is explicitly
--- undone (design.md 2.5).
+-- Read at Parun.Engine.Projection.View.stampedSnapshotOf, which layers a live
+-- row over the copy stamp underneath it, so every reader of that accessor sees
+-- the copy (CR 707.3). What the row does that a stamp cannot is END: `expiry`
+-- decides when a Parun.Engine.Expiry sweep drops it (CR 514.2, 611.2a, 611.2b),
+-- and the read falls back to the stamp, nothing being explicitly undone.
 --
--- Its own carrier rather than a StoredEffects.continuousEffects row: the payload
--- is a ProjectedCharacteristics, which Parun.Types.Modification cannot name
--- without a module cycle.
+-- Its own carrier rather than a StoredEffects.continuousEffects row: the
+-- payload is a ProjectedCharacteristics, which Parun.Types.Modification cannot
+-- name without a module cycle.
 --
--- A resolved effect covers a bare id SET where the printed carrier holds an
--- ObjectRef, for ActiveObjectProhibition's reason and CR 611.2c's: the ref is
--- swept ONCE, as the ability resolves, and the objects it named are what the
--- effect covers thereafter.
+-- A resolved effect covers a bare id SET, swept ONCE as the ability resolves
+-- (CR 611.2c).
 --
 -- `snapshot` is the copiable values CR 707.2 read off the original, exceptions
 -- already folded in (CR 707.9a) -- the same value the no-duration road stamps
--- into Binding.copyOf, so the two roads cannot disagree about what a copy is.
+-- into Binding.copyOf.
 --
--- `timestamp` orders two live rows over one object (CR 613.7): the latest one is
--- what layer 1a leaves, since a copy effect REPLACES copiable values rather than
--- adding to them; a SourceHost row's is its source's, restamped as it becomes
--- attached (CR 613.7e, Parun.Engine.Game.copyRowTimestamp). A stamp made later
--- takes its object out of `covers` (Parun.Engine.Game.supersedeStoredCopies),
--- which is how a row is ordered
--- against a stamp that carries no timestamp -- proved by Parun.CopySpec's "CR
--- 613.7 a copy effect made after Mirrorweave's outranks it (Dimir Doppelganger)".
+-- `timestamp` orders two live rows over one object (CR 613.7): the latest one
+-- is what layer 1a leaves, since a copy effect REPLACES copiable values; a
+-- SourceHost row's is its source's, restamped as it becomes attached (CR
+-- 613.7e, Parun.Engine.Game.copyRowTimestamp). A stamp made later takes its
+-- object out of `covers` (Parun.Engine.Game.supersedeStoredCopies), which is
+-- how a row is ordered against a stamp that carries no timestamp -- proved by
+-- data/scenarios/copy's "CR 613.7 a copy effect made after Mirrorweave's
+-- outranks it (Dimir Doppelganger)".
 data ActiveCopy = MkActiveCopy
   { source :: ObjectId.ObjectId,
     timestamp :: Timestamp.Timestamp,

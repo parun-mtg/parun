@@ -172,18 +172,17 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- Called only for a pair `matchesTrigger` already accepted, so an arm may assume
 -- its condition's shape matched; a mismatched pair contributes nothing.
 --
--- Separate from `matchesTrigger` rather than folded into a `Maybe bindings`
--- return, the two having different customers: a DELAYED ability matches several
+-- Separate from `matchesTrigger` because a DELAYED ability matches several
 -- events at once and carries the environment captured when it was armed (CR
--- 603.7c). A sourceless inherent ability (Event.Trigger.inherentTriggers)
--- gets the same call, with an id naming no object as its bearer.
+-- 603.7c). A sourceless inherent ability (Event.Trigger.inherentTriggers) gets
+-- the same call, with an id naming no object as its bearer.
 --
--- THE SECOND AND THIRD ARGUMENTS ARE NOT READ OFF THE EVENT, and are the two
--- data here that are not. Both come off the same CR 117.5 batch, which
--- `eventTriggers` scans once and hands in; `delayedPending` has no batch scan of
--- its own and hands in Nothing and the empty map. Kept here rather than unioned
--- in at the call site so that eventBindingSlots below stays the single statement
--- of which slots a condition makes available, which is what the card lint reads.
+-- THE SECOND AND THIRD ARGUMENTS ARE NOT READ OFF THE EVENT. Both come off the
+-- same CR 117.5 batch, which `eventTriggers` scans once and hands in;
+-- `delayedPending` has no batch scan of its own and hands in Nothing and the
+-- empty map. Kept here rather than unioned in at the call site so that
+-- eventBindingSlots below stays the single statement of which slots a condition
+-- makes available, which is what the card lint reads.
 --
 -- The SECOND is CR 400.7f's "the new object that each Aura enchanting that
 -- permanent became in its owner's graveyard", a fact about the BEARER's own zone
@@ -296,12 +295,14 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   -- CR 603.2 / 120.1's damage, three slots unconditional given a match, since
   -- every GameEvent.DamageDealt carries a source and an amount:
   --
-  -- HOW MUCH: Questing Beast's "that much" and Shroofus Sproutsire's "that many"
-  -- count the damage the event carried, under the slot CR 615.13's prevention
-  -- and CR 119.9's life gain stamp (Binding.eventAmount), summed by
+  -- HOW MUCH: Questing Beast's "that much" and Shroofus Sproutsire's "that
+  -- many" count the damage the event carried, under the slot CR 615.13's
+  -- prevention and CR 119.9's life gain stamp (Binding.eventAmount), summed by
   -- batchBindings across a batch. The AMOUNT the event recorded and never the
   -- damager's power: CR 702.19b lets a trampler assign part of its power to a
-  -- blocker, so the two come apart on Parun.TriggerSpec's shroofusSpec board.
+  -- blocker, so the two come apart, as data/scenarios/counter-keyword-trigger's
+  -- "CR 510.2 whole card: that many is the damage dealt, not the damager's
+  -- power" proves.
   --
   -- The DAMAGER, CR 120.1's source: Aragorn, Hornburg Hero's "it", read off the
   -- field matchesTrigger applied the actor to, and what `batchPartition` splits
@@ -444,18 +445,11 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   -- WATCHER, and on Pine Walker's own board the two are different permanents --
   -- so the subject needs a name of its own.
   --
-  -- THE SAME SLOT the zone-change arms above stamp, deliberately widened rather
-  -- than a fresh one. Turning face up is NOT a zone change: CR 708.8 restores the
-  -- permanent's copiable values and leaves it on the battlefield, so CR 400.7
-  -- mints no new id and nothing here is an incarnation a card became. What carries
-  -- the widening is that CR 400.7e's slot is the printed word "it"/"that
-  -- creature" -- the thing the event names, which the ability's source is not --
-  -- and Resolve, where the slot is read, never learns which condition placed the
-  -- ability, so a second slot would be two names for one notion kept apart by
-  -- every reader for a distinction no rule draws. It is also the only choice that
-  -- serves CR 603.1b's AnyOf, whose slots eventBindingSlots INTERSECTS: a fresh
-  -- name would make the intersection with Matching Enters empty forever, and
-  -- Case of the Pilfered Proof reads exactly that intersection.
+  -- THE SAME SLOT the zone-change arms above stamp, though turning face up is
+  -- not a zone change (CR 708.8) and mints no new id: the slot is the printed
+  -- "it" / "that creature", the thing the event names. A fresh name would also
+  -- empty CR 603.1b's AnyOf intersection with Matching Enters, which Case of
+  -- the Pilfered Proof reads.
   --
   -- Unconditional given a match, which is what eventBindingSlots' per-condition
   -- promise needs: every GameEvent.TurnedFaceUp carries exactly one permanent.
@@ -626,32 +620,19 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   -- which nothing else on the ability does. Presence of the Master's "whenever a
   -- player casts an enchantment spell, counter it" is the reader.
   --
-  -- The STACK object, not a card in a hand or a library -- see GameEvent.SpellCast
-  -- for why the two are different objects and why this is the one the rule is
-  -- about. Guaranteed to be a real id when the binding is made: CR 601.2a leaves
-  -- the spell on the stack "until it resolves, it's countered, or a rule or
-  -- effect moves it elsewhere", and none of those can have happened before the
-  -- gather, the cast being the last thing Parun.Engine.Cast does. By RESOLUTION
-  -- it can be gone -- the case CR 608.2h is about -- which is the payload's
-  -- business rather than this function's: CR 701.6a's funnel no-ops on a dead id.
+  -- The STACK object (see GameEvent.SpellCast). By RESOLUTION it can be gone
+  -- (CR 608.2h); CR 701.6a's funnel no-ops on a dead id.
   --
   -- The CASTER alongside it, under the reserved slot CR 701.9a's discard trigger
   -- and CR 702.70a's poisonous already stamp: Kambal, Consul of Allocation's
   -- "that player loses 2 life" is the reader, and CR 112.2 makes that player the
   -- spell's controller -- "by default, the player who put it on the stack".
   --
-  -- A SLOT rather than a reader that derives the controller from the bound
-  -- spell, and CR 608.2h is the argument: the spell can be GONE by the time this
-  -- ability resolves (another trigger counters it first), and a derivation would
-  -- then have to fall back to last known information for a fact the event
-  -- carried outright. The LifeChanges arm binds both halves of its event for
-  -- the same reason.
+  -- A SLOT rather than a reader deriving the controller from the bound spell,
+  -- which can be GONE by the time this ability resolves.
   --
-  -- Bound whatever the Filter admitted, which is what eventBindingSlots'
-  -- per-condition promise needs -- that function answers with no event and no
-  -- Filter in hand, so a slot it names has to hold for every cast the condition
-  -- can match. Both do: GameEvent.SpellCast carries an ObjectId and a PlayerId
-  -- unconditionally, so no shape of the event withholds either.
+  -- Bound whatever the Filter admitted, as eventBindingSlots' per-condition
+  -- promise needs: GameEvent.SpellCast carries both ids unconditionally.
   --
   -- A Self subject binds nothing (eventBindingSlots' arm says why), so it falls
   -- to the fallthrough.
@@ -1018,13 +999,11 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   -- beside it, which is CR 120.1's "an object that deals damage is the source
   -- of that damage" -- Belltower Sphinx's "that source's controller mills that
   -- many cards", read through PlayerRef.HolderOfBound. Also unconditional given
-  -- a match: DamageEvent.source is an ObjectId outright, so there is nothing to
-  -- fail. Not under OneOrMore, whose batch may name several sources.
+  -- a match. Not under OneOrMore, whose batch may name several sources.
   --
-  -- The slot is not combat-scoped here even though its name is: CR 120.1 makes
-  -- every damage event name a source, and Belltower Sphinx's trigger admits a
-  -- Prodigal Sorcerer's ping as readily as a blocker's. Pinned by
-  -- Parun.TriggerSpec's noncombat board.
+  -- The slot is not combat-scoped here even though its name is: Belltower
+  -- Sphinx's trigger admits a Prodigal Sorcerer's ping as readily as a
+  -- blocker's. Pinned by data/scenarios/life-trigger's Belltower Sphinx cases.
   --
   -- The RECIPIENT under `became`, the object the event names: Death Pits of
   -- Rath's "destroy it". For a Self reading it is the bearer again. Also
@@ -1588,11 +1567,9 @@ entersBindings board atEvent gs t moved =
           Batching.OneOrMore -> Binding.setBecameGroup (Seq.singleton entrant) Map.empty
 
 -- CR 601.2c / 603.2c: which slots a becomes-targeted trigger binds on every
--- match (eventBindingSlots' floor) and which only sometimes. Every one binds the
--- targeting object and, under `triggerPlayer`, its controller as it targeted,
--- both guaranteed given a match: every GameEvent.BecameTarget carries them, so
--- unlike a departure's `became` there is no shape of the event that withholds
--- either.
+-- match (eventBindingSlots' floor) and which only sometimes. Every one binds
+-- the targeting object and, under `triggerPlayer`, its controller as it
+-- targeted, both carried by every GameEvent.BecameTarget.
 --
 -- The event's player rather than the object's holder, so a spell countered or
 -- stolen before the trigger resolves changes nothing: ward's "unless that
@@ -1609,11 +1586,9 @@ entersBindings board atEvent gs t moved =
 -- is Diffusion Sliver's "counter that spell or ability unless its controller
 -- pays {2}".
 --
--- A Player subject per occurrence binds nothing else, as a Self one does: Amulet
--- of Safekeeping's "counter that spell or ability unless its controller pays
--- {1}". With a PLAYER targeted there is no bearer-shaped slot that would already
--- name it. Dormant Gomazoa's "untap this creature" reads the
--- bearer and never this slot; a slot promised but unread is harmless.
+-- A Player subject per occurrence binds nothing else, as a Self one does:
+-- Amulet of Safekeeping's "counter that spell or ability unless its controller
+-- pays {1}".
 --
 -- A OneOrMore batch adds nothing: CR 603.2c makes the whole announcement the
 -- trigger event, so no one permanent it named is the thing the condition is
@@ -1710,8 +1685,8 @@ turnedFaceUpSlots subject = case subject of
 -- 603.2c), and only for a bystander subject, entersBindings' reason: The
 -- Skullspore Nexus's "the total power of those creatures", each read by CR
 -- 608.2h's last known information, and Rinoa, Angel Wing's "return one of
--- them". No singular slot: one naming one of several departed permanents is no
--- partial binding but a wrong one.
+-- them". No singular slot: naming one of several departed permanents would be
+-- wrong.
 leavesSlots :: LeavesTrigger.LeavesTrigger -> (Set.Set SlotName.SlotName, Set.Set SlotName.SlotName)
 leavesSlots t =
   let destinations = LeavesTrigger.destinations t
@@ -1887,13 +1862,9 @@ attackCausers board atEvent gs bearer you condition event = case condition of
 -- battlefield, it finds both cards... If that effect causes actions to be taken
 -- upon those cards, the same actions are taken upon each of them."
 --
--- ONE arrival is bound exactly as it always was -- Binding.toObject, a recipient
--- -- so every ordinary move produces the byte-identical binding it did before
--- this rule landed, and no reader of the slot in data/cards/ can tell the
--- difference. TWO OR MORE are bound as a GROUP (Binding.toObjects), which is
--- the shape Parun.Types.Binding documents for "every object one instruction
--- produced or acted on" and which Parun.Engine.Resolve.Slots.objectRefObjects reads
--- ahead of the recipient path for ObjectRef.InSlot.
+-- ONE arrival is bound as a recipient (Binding.toObject), TWO OR MORE as a
+-- GROUP (Binding.toObjects), which Parun.Engine.Resolve.Slots.objectRefObjects
+-- reads ahead of the recipient path for ObjectRef.InSlot.
 --
 -- The shape is conditional because the two readers are: an ObjectRef reads
 -- either, while a bare SlotName read through Parun.Engine.Resolve's legalOne
@@ -1926,16 +1897,13 @@ watchedAbilityBindings record = case AbilityTriggered.source record of
   TriggerSource.OfObject source -> maybe id Binding.setThatAbility (AbilityTriggered.stackObject record) (Binding.setBecame source (Binding.setTriggerPlayer (AbilityTriggered.controller record) Map.empty))
 
 -- Which slots eventBindings above can stamp for a condition, as a set. A
--- CLASSIFICATION of a rule 603 trigger condition -- the sibling of
--- zonesTriggeredFrom below, which asks the other structural question about the
--- same closed type -- so it never reaches an ability's payload and no reader of
--- it learns what any effect IS.
+-- CLASSIFICATION of a rule 603 trigger condition, never of an ability's
+-- payload.
 --
--- Its customer is the card lint (CardSpec's "every slot a triggered ability
--- reads is bound for its condition"): an effect naming CR 400.7e's `became` or
--- CR 702.70a's `thatPlayer` under a condition that binds neither would place its
--- trigger, miss the lookup and silently do nothing, which is the worst failure
--- mode card data has.
+-- Its customer is the card lint (Parun.AbilitySlotLintSpec's "every slot a
+-- triggered ability reads is bound for its condition"): an effect naming CR
+-- 400.7e's `became` or CR 702.70a's `thatPlayer` under a condition that binds
+-- neither would place its trigger, miss the lookup and silently do nothing.
 --
 -- Exhaustive with no wildcard, deliberately unlike eventBindings' own
 -- `_ -> Map.empty`: that case is over (condition, event) PAIRS, where a wildcard
@@ -1944,14 +1912,10 @@ watchedAbilityBindings record = case AbilityTriggered.source record of
 -- that would silently un-lint whatever slot the new condition binds.
 --
 -- A PARALLEL STATEMENT, PINNED BY A TEST. This says in one dimension what
--- eventBindings says in two, so the two can drift out of agreement. Deriving
--- this from that would mean fabricating a representative GameEvent per condition
--- inside the rules core, which is fixture work the engine has no other use for;
--- the agreement is therefore pinned from the test side instead, by Parun.LeavesTriggerSpec's
--- "CR 603.2 eventBindingSlots names exactly the keys eventBindings stamps for
--- EVERY event a condition admits", which runs every condition against the events
--- that genuinely fire it and intersects the Map.keysSet of each result against
--- the answer here.
+-- eventBindings says in two, and deriving it would mean fabricating a GameEvent
+-- per condition. The agreement is pinned by Parun.LeavesTriggerSpec's "CR 603.2
+-- eventBindingSlots names exactly the keys eventBindings stamps for EVERY event
+-- a condition admits".
 --
 -- Every slot named here is GUARANTEED given a match, the only reading that makes a
 -- per-CONDITION set sound: the answer must hold for every event the condition
@@ -2396,13 +2360,10 @@ stateBindingSlots cond = case cond of
 -- instead -- an Attached Leaves with a destination on CR 400.7f's arrival, a bystander Leaves' owner on CR 608.2h's
 -- record -- the floor claims outright, for the reasons leavesSlots gives.
 --
--- A WILDCARD here where eventBindingSlots forbids one, the asymmetry being which
--- way each default fails. Defaulting a new condition to "binds nothing" there
--- would silently un-lint a slot it does bind; defaulting to "nothing extra" here
--- only makes the lint STRICTER, and a card rejected at the corpus sweep fails
--- loudly. Pinned even so, by Parun.LeavesTriggerSpec's "CR 603.2 eventBindingSlots
--- and eventBindingSlotsSometimes together name every key eventBindings stamps",
--- which unions where the floor's pin intersects.
+-- A WILDCARD here where eventBindingSlots forbids one: defaulting to "nothing
+-- extra" only makes the lint STRICTER. Pinned by Parun.LeavesTriggerSpec's "CR
+-- 603.2 eventBindingSlots and eventBindingSlotsSometimes together name every
+-- key eventBindings stamps".
 eventBindingSlotsSometimes :: TriggerCondition.TriggerCondition -> Set.Set SlotName.SlotName
 eventBindingSlotsSometimes cond = case cond of
   -- The host a Self entrant entered attached to: entersSlots has it.

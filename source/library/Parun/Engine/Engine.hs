@@ -1142,9 +1142,7 @@ placeBorne srcId pending = do
       -- of which would otherwise see an empty map and admit nothing.
       bound = PendingTrigger.bindings pending
       -- CR 601.2c's number of targets, at the value of X this ability reads.
-      -- Zero for almost every trigger: CR 601.2b's announcement is made while
-      -- casting a spell or activating an ability, and a triggered ability is
-      -- neither.
+      -- Zero for almost every trigger, which announces nothing (CR 601.2b).
       --
       -- CR 107.3m is one exception: an object's
       -- enters-the-battlefield triggered ability reads the X announced for the
@@ -1327,10 +1325,9 @@ placeBorne srcId pending = do
       -- proves.
       let slots = Target.announcedSlots controller srcId gs (Modal.modesTargetSlots chosenModes modal)
           sets = Target.legalSets StackObjectKind.TriggeredAbility (TriggeredAbility.name ability) (Target.requirementsOf Map.empty (TriggeredAbility.modal ability)) (Just controller) False seed srcId slots gs
-          -- CR 603.3d: an answer whose slots read each other is judged
-          -- WHOLE, as a cast's is (Target.selectionLegal); membership
-          -- in `sets` alone would admit one Dinosaur in both of
-          -- Itzquinth's slots.
+          -- CR 603.3d: an answer whose slots read each other is judged WHOLE,
+          -- as a cast's is (Target.selectionLegal); membership in `sets` alone
+          -- would admit one Dinosaur in both of Itzquinth's slots.
           --
           -- RE-ASKED rather than reversed: CR 603.3d imports rules
           -- 601.2c-d and not 601.2e. `rejected` bounds the recursion,
@@ -2065,19 +2062,16 @@ unrecordedDecision now handed trail = do
                           -- A host limit narrows the menu before anything
                           -- reads it (Limit.offered).
                           (actions, offersAChoice) = Limit.offered offering (Action.legalMenuGiven snapshot p offering)
-                          -- CR 104.4b: a menu that is only Pass offers no
-                          -- optional action, so it does not break a loop of
-                          -- mandatory actions -- still ASKED, just not
-                          -- RECORDED as a choice. Asked of legalMenu's probe,
-                          -- not the menu's length: the menu is lazy, and
-                          -- forcing its spine at every grant cost a 70%
-                          -- slowdown on Parun.ReplaySpec.
-                          -- CR 733.3: a fragmented loop narrows the named
-                          -- player's menu, and refuses the completions
-                          -- an activation on it may not repeat, asked only
-                          -- where the raw menu offered a choice, so a
-                          -- Pass-only grant pays nothing for it. Narrowed
-                          -- to Pass alone, the menu goes the way any
+                          -- CR 104.4b: a menu that is only Pass offers no optional
+                          -- action, so it does not break a loop of mandatory actions --
+                          -- still ASKED, just not RECORDED as a choice. Asked of
+                          -- legalMenu's probe, not the menu's length: the menu is lazy,
+                          -- and forcing its spine at every grant cost a 70% slowdown on
+                          -- Parun.ReplaySpec. CR 733.3: a fragmented loop narrows the
+                          -- named player's menu, and refuses the completions an
+                          -- activation on it may not repeat, asked only where the raw
+                          -- menu offered a choice, so a Pass-only grant pays nothing
+                          -- for it. Narrowed to Pass alone, the menu goes the way any
                           -- Pass-only menu does.
                           here = Fragmented.digest gs
                           settled = if offersAChoice then Fragmented.settle here trail else trail
@@ -2181,20 +2175,15 @@ unrecordedDecision now handed trail = do
                                 Stack.resolveTopWith playSubgame
                                 ended <- State.gets (TurnRegisters.endTurnSignal . GameState.turn)
                                 case ended of
-                                  -- CR 725.1f / CR 725.2f: an effect ended
-                                  -- the turn, or the combat phase, as that
-                                  -- object resolved, so no player gets
-                                  -- priority for the rest of this process.
-                                  -- Returning BEFORE settleForPriority is
-                                  -- the point: both rules put the abilities
-                                  -- that triggered during the process onto
-                                  -- the stack at the step CR 725.1d or CR
-                                  -- 725.2d jumped to, and settling here
-                                  -- would place them now. That rule has
-                                  -- already ended this step, so
-                                  -- endStep sweeps it
-                                  -- exactly as it would a step that ended by
-                                  -- itself.
+                                  -- CR 725.1f / CR 725.2f: an effect ended the turn, or the
+                                  -- combat phase, as that object resolved, so no player gets
+                                  -- priority for the rest of this process. Returning BEFORE
+                                  -- settleForPriority is the point: both rules put the
+                                  -- abilities that triggered during the process onto the stack
+                                  -- at the step CR 725.1d or CR 725.2d jumped to, and settling
+                                  -- here would place them now. That rule has already ended this
+                                  -- step, so endStep sweeps it exactly as it would a step that
+                                  -- ended by itself.
                                   EndTurnSignal.Ended ->
                                     (PriorityWindow.Closed, Nothing)
                                       <$ State.modify'
@@ -2249,20 +2238,18 @@ unrecordedDecision now handed trail = do
                           Event.takingSpecialAction $ Cast.playLand (Resolve.settleWith playSubgame) False p oid mName
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         Action.Type.Cast oid name facing -> do
-                          -- CR 611.2a's spend is Cast.castSpellWith's own,
-                          -- so the two other doors into a cast -- a search's
-                          -- CR 601.3 offer and Parun.Engine.Resolve's -- spend
-                          -- the same grant this one does.
+                          -- CR 611.2a's spend is Cast.castSpellWith's own, so the two
+                          -- other doors into a cast -- a search's CR 601.3 offer and
+                          -- Parun.Engine.Resolve's -- spend the same grant this one
+                          -- does.
                           --
-                          -- CR 733.3: completed as the state it leaves, the
-                          -- spell's announcement and payment on it
-                          -- (Fragmented.paid), and reversed as an illegal
-                          -- action (CR 734.1) where a fragmented loop has
-                          -- already completed it so here -- the
-                          -- ActivateManaAbility arm's shape, and its
-                          -- exclusion of a cast that touched a library.
-                          -- data/scenarios/fragmented's Blinking Spirit
-                          -- scenarios prove the refusal.
+                          -- CR 733.3: completed as the state it leaves, the spell's
+                          -- announcement and payment on it (Fragmented.paid), and
+                          -- reversed as an illegal action (CR 734.1) where a fragmented
+                          -- loop has already completed it so here -- the
+                          -- ActivateManaAbility arm's shape, and its exclusion of a
+                          -- cast that touched a library. data/scenarios/fragmented's
+                          -- Blinking Spirit scenarios prove the refusal.
                           pre <- State.get
                           Game.byStackObject (Cast.castSpell performManaAbility p oid name facing)
                           post <- State.get
@@ -2288,18 +2275,17 @@ unrecordedDecision now handed trail = do
                         Action.Type.TurnFaceUp oid procedure -> do
                           Event.takingSpecialAction $ FaceDown.turnFaceUp performManaAbility p procedure oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 116.2m / 709.5e: a special action too, the
-                        -- TurnFaceUp arm's shape. What CR 709.5h's trigger
-                        -- sees is the DESIGNATION, which settleForPriority
-                        -- gathers like any other.
+                        -- CR 116.2m / 709.5e: a special action too, the TurnFaceUp
+                        -- arm's shape. What CR 709.5h's trigger sees is the
+                        -- DESIGNATION, which settleForPriority gathers like any
+                        -- other.
                         Action.Type.Unlock oid half -> do
                           Event.takingSpecialAction $ Room.unlock performManaAbility p oid half
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 116.2e: a special action too, the TurnFaceUp
-                        -- arm's shape. The discard goes through the CR
-                        -- 701.9a funnel rather than a zone move, so an
-                        -- ability that triggers on a discard sees it --
-                        -- Ordinary and not ToPayCyclingCost, CR 702.29c's
+                        -- CR 116.2e: a special action too, the TurnFaceUp arm's
+                        -- shape. The discard goes through the CR 701.9a funnel rather
+                        -- than a zone move, so an ability that triggers on a discard
+                        -- sees it -- Ordinary and not ToPayCyclingCost, CR 702.29c's
                         -- cause being a cycling ability's cost.
                         Action.Type.DiscardFromHand oid -> do
                           Event.takingSpecialAction $ Event.discard (Resolve.settleWith playSubgame) DiscardCause.Ordinary p oid
@@ -2319,10 +2305,10 @@ unrecordedDecision now handed trail = do
                         Action.Type.Suspend oid -> do
                           Event.takingSpecialAction $ Suspend.suspend performManaAbility p oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 116.2g / 702.139a: a special action too, and
-                        -- the one that takes no object -- Player.companion
-                        -- names the card, outside the game having no
-                        -- object to name it with (CR 400.11).
+                        -- CR 116.2g / 702.139a: a special action too, and the one
+                        -- that takes no object -- Player.companion names the card,
+                        -- outside the game having no object to name it with (CR
+                        -- 400.11).
                         Action.Type.PutCompanionIntoHand -> do
                           Event.takingSpecialAction $ Companion.take performManaAbility p
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
@@ -2343,9 +2329,9 @@ unrecordedDecision now handed trail = do
                           Event.takingSpecialAction $ Conspiracy.turnFaceUp p oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2c: a special action too, and the one whose
-                        -- permission came from a resolution rather than
-                        -- from printed text. CR 613.1's next projection is
-                        -- what makes the ending visible; nothing is undone.
+                        -- permission came from a resolution rather than from printed
+                        -- text. CR 613.1's next projection is what makes the ending
+                        -- visible; nothing is undone.
                         Action.Type.EndEffect _ resolution -> do
                           Event.takingSpecialAction $ EndEffect.endEffect performManaAbility p resolution
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
@@ -2369,33 +2355,31 @@ unrecordedDecision now handed trail = do
                         Action.Type.Ignore oid name -> do
                           Event.takingSpecialAction $ Ignore.ignore performManaAbility p oid name
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 605.3a's first window, and CR 605.3b's
-                        -- immediacy: the ability does not go on the stack,
-                        -- so activating it is over by the time this returns.
-                        -- Cost.tapForMana is the same activation CR 605.3a's
-                        -- other two windows take, so this arm decides only
-                        -- WHEN it may happen, and notes one whose cost went
-                        -- unpaid as reversed (CR 734.1).
+                        -- CR 605.3a's first window, and CR 605.3b's immediacy: the
+                        -- ability does not go on the stack, so activating it is over
+                        -- by the time this returns. Cost.tapForMana is the same
+                        -- activation CR 605.3a's other two windows take, so this arm
+                        -- decides only WHEN it may happen, and notes one whose cost
+                        -- went unpaid as reversed (CR 734.1).
                         --
                         -- CR 733.3: completed as the state it leaves
-                        -- (Fragmented.paid), and reversed as an illegal
-                        -- action (CR 734.1) where a fragmented loop has
-                        -- already completed it so here. One that touched a
-                        -- library is never refused, since CR 734.1's last
-                        -- sentence forbids reversing it. One that activated
-                        -- another mana ability to pay its cost is never
-                        -- refused either, a deliberate under-detection: the
-                        -- loop is caught a step later. Both exclusions are
-                        -- a REGRESSION FENCE: no test loops such a mana
-                        -- ability. data/scenarios/fragmented's Freed from
-                        -- the Real scenarios prove the refusal.
+                        -- (Fragmented.paid), and reversed as an illegal action (CR
+                        -- 734.1) where a fragmented loop has already completed it so
+                        -- here. One that touched a library is never refused, since CR
+                        -- 734.1's last sentence forbids reversing it. One that
+                        -- activated another mana ability to pay its cost is never
+                        -- refused either, a deliberate under-detection: the loop is
+                        -- caught a step later. Both exclusions are a REGRESSION
+                        -- FENCE: no test loops such a mana ability.
+                        -- data/scenarios/fragmented's Freed from the Real scenarios
+                        -- prove the refusal.
                         --
-                        -- Compared by the state it leaves, so a tap for
-                        -- another colour is not refused, though CR 605.3b
-                        -- and 608.2d make the colour a resolution choice,
-                        -- which `Fragmented.forbidden` otherwise ignores.
-                        -- Another deliberate under-detection: parun asks for
-                        -- the colour at activation (Prompt.ChooseManaYield).
+                        -- Compared by the state it leaves, so a tap for another
+                        -- colour is not refused, though CR 605.3b and 608.2d make the
+                        -- colour a resolution choice, which `Fragmented.forbidden`
+                        -- otherwise ignores. Another deliberate under-detection:
+                        -- parun asks for the colour at activation
+                        -- (Prompt.ChooseManaYield).
                         Action.Type.ActivateManaAbility oid -> do
                           pre <- State.get
                           (activated, (nested, _), _, _) <- Cost.tapForManaWith performManaAbility id (const False) Set.empty Set.empty p oid

@@ -25,27 +25,17 @@ data Chooser
     -- battlefield tapped", and Extract from Darkness' "a graveyard", where the
     -- scope widens and the chooser does not.
     TheController
-  | -- | Each player the scope names, choosing in THEIR OWN graveyard -- Exhume's
-    -- "each player puts a creature card from their graveyard onto the
-    -- battlefield". The scope does double duty here, which is what the sentence
-    -- itself does: "each player ... their graveyard" names the choosers and the
-    -- graveyards with one phrase, and a player is never offered a card out of
-    -- somebody else's.
+  | -- | Each player the scope names, choosing in THEIR OWN graveyard --
+    -- Exhume's "each player puts a creature card from their graveyard onto the
+    -- battlefield".
     --
-    -- The ref's COUNT per player in scope -- Fall of the Thran's two land cards
-    -- each -- so the ref names that many cards times the players who have them.
-    -- A player with fewer matching cards than the count gives what they have (CR
-    -- 609.3) and one with none is not asked at all, which is CR 101.3 applied to
-    -- that player's share of the instruction rather than to the whole of it.
+    -- The ref's COUNT is per player in scope (Fall of the Thran's two land
+    -- cards each). A player with fewer matching cards gives what they have (CR
+    -- 609.3), and one with none is not asked (CR 101.3).
     --
-    -- WHO CONTROLS what arrives is not this type's question: CR 110.2a gives a
-    -- battlefield arrival to the player the effect instructed, which for this
-    -- arm is the graveyard's own player, and Parun.Types.EntryRiders' `under` rider
-    -- is what a card says to get that -- a graveyard is filed under the card's
-    -- owner (CR 400.3), so the two name the same seat. Dredge the Mire's "each
-    -- opponent chooses a creature card in their graveyard. Put those cards onto
-    -- the battlefield under YOUR control" is the same chooser with the rider
-    -- left off.
+    -- WHO CONTROLS what arrives is Parun.Types.EntryRiders' `under` rider (CR
+    -- 110.2a): Dredge the Mire's "under YOUR control" is this chooser with the
+    -- rider left off.
     EachInScope
   | -- | The resolving controller, choosing once in each graveyard the scope names (CR 608.2c).
     TheControllerInEach

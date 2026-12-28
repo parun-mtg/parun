@@ -204,24 +204,18 @@ data Prompt r where
   ReferenceNames :: NameReading.NameReading -> Filter.Filter Keyword.Keyword -> Prompt [CardName.CardName]
   -- | CR 706.4: which result of one roll instruction the roller uses (Valiant
   -- Endeavor's "roll two d6 and choose one result"); the answer indexes the
-  -- results, which are in roll order and may compare equal. A choice and not a
-  -- roll, so unlike RollDie above it carries a Decider and the seat. Not
-  -- raised where every result is the same number, which no card can tell from
-  -- either answer. Also which d20 of several Pokey, the Scallywagg rolled for
-  -- Krark's Thumb's coins is kept (the Thumb's "ignore one"), and which of
-  -- rolls tied for the lowest CR 706.6 ignores where they differ in thrower,
-  -- call, the rerolls they carry or, inside a reroll, face
-  -- (Parun.Engine.Dice.ignoreLowest), where no resolving object is at hand;
-  -- and which planar die Ichor Elixir's "ignore one" ignores. The Bool is
-  -- whether the result chosen is ignored rather than used.
+  -- results, in roll order. Not raised where every result is the same number.
+  --
+  -- Also which die is ignored, the Bool saying so: which d20 of several Pokey,
+  -- the Scallywagg rolled for Krark's Thumb's coins, which of rolls tied for
+  -- the lowest CR 706.6 ignores where they differ observably
+  -- (Parun.Engine.Dice.ignoreLowest), where no resolving object is at hand, and
+  -- which planar die Ichor Elixir's "ignore one" ignores.
   --
   -- Each result is its number, the player who threw it, the events the die
-  -- carries (the natural results it came up, a coin flipped for it), and the
-  -- place of each reroll it carries among those the roll's dice carry,
-  -- counted from 1 in the order made, which tell apart results reading the
-  -- same number (a planar die's event tells its face, CR 901.3a): two
-  -- rerolls differing only in the board they came up on, or
-  -- in the group they record under, differ in place.
+  -- carries (a planar die's tells its face, CR 901.3a), and the place of each
+  -- reroll it carries among those the roll's dice carry, counted from 1 in the
+  -- order made, which tells apart results reading the same number.
   ChooseDieResult :: Decider.Decider -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Bool -> NonEmpty.NonEmpty (Natural.Natural, PlayerId.PlayerId, [GameEvent.GameEvent], [Natural.Natural]) -> Prompt Natural.Natural
   -- | CR 706.8b: how many of each stored result on the object the seat
   -- rerolls (Centaur of Attention's "reroll any number of this creature's
@@ -231,33 +225,21 @@ data Prompt r where
   -- "any number" including none.
   ChooseStoredRerolls :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map StoredResult.StoredResult Natural.Natural -> Prompt (Map.Map StoredResult.StoredResult Natural.Natural)
   -- | CR 706.2b's first step: whether a reroll a permanent offers is taken
-  -- (Clam-I-Am's "you may reroll that die"), or whether a coin just flipped
-  -- is reflipped (CR 705.1, Goblin Bookie). A choice and not a roll, so it
-  -- carries a Decider and the seat where RollDie above carries neither.
+  -- (Clam-I-Am's "you may reroll that die"), or whether a coin just flipped is
+  -- reflipped (CR 705.1, Goblin Bookie).
   --
   -- The seat is the MODIFIER's "you" (CR 109.5) and not always the roller: Wall
-  -- of Fortune reaches every player's roll and puts the "may" -- and the cost --
-  -- on the Wall's controller.
+  -- of Fortune reaches every player's roll and puts the "may" and the cost on
+  -- the Wall's controller.
   --
-  -- The ThrowResults are what every die of the roll came up, in roll order,
-  -- the NATURAL result each shows now, or the planar die's face (CR 901.3a),
-  -- and the Natural indexes the one the
-  -- offer rerolls: rule 706.2b hands the offer that die's result, and Night
-  -- Shift of the Living Dead's ruling lets the seat see all of them before
-  -- deciding. A coin is the face it landed on, beside every coin its flipper
-  -- flipped at once. Each is beside the object or player it was thrown for,
-  -- where it was for one (Rakdos, the Showstopper). What other players threw at
-  -- once is in Parun.Types.Scratch's thrownBeside. The die's SIZE is not
-  -- here: every offer in force has already been matched against it, so it
-  -- narrows nothing the seat is deciding.
+  -- The ThrowResults are what every die or coin thrown at once came up, in
+  -- order, the NATURAL result each shows now, beside the object or player it
+  -- was thrown for; the Natural indexes the one the offer rerolls. What other
+  -- players threw at once is in Parun.Types.Scratch's thrownBeside.
   --
-  -- The Cost is CR 706.2a's "associated cost", Nothing where the modifier states
-  -- none -- or the activation cost of an ability activated inside the roll
-  -- (Goblin Bookie, ActivationRestriction.DuringThrow). Raised only once the payer can afford it, Prompt.ChooseToPay's posture
-  -- for CR 118.12 -- so an accepted offer is one that goes through.
-  --
-  -- Never elided. CR 706.2a's "may" makes one offer a real fork, and the two
-  -- answers are two different numbers on the board.
+  -- The Cost is CR 706.2a's "associated cost", or that of an ability activated
+  -- inside the roll (Goblin Bookie, ActivationRestriction.DuringThrow). Raised
+  -- only once the payer can afford it. Never elided.
   Rethrow :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, ThrowResult.ThrowResult) -> Natural.Natural -> Maybe (Cost.Cost Keyword.Keyword) -> Prompt OptionalDecision.OptionalDecision
   -- | CR 706.2b's first step over several dice: which of the natural results
   -- the payer rolled at the same time a reroll modifier reaching any number of
@@ -1030,27 +1012,26 @@ data Prompt r where
   -- printed "you may attach it"; never elided, declining leaving it to CR
   -- 704.5m.
   ChooseTurnUpAttachment :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Prompt OptionalDecision.OptionalDecision
-  -- | Which of several costs the named player pays. Asked at six moments, all
-  -- of them "which cost", which is why one constructor serves all: CR 118.12\'s
-  -- choice among a resolution-time cost\'s options, ahead of Prompt.ChooseToPay
-  -- (Parun.Engine.Resolve.Common.payGateAgreed); CR 601.2b\'s payable alternative and additional costs, after modes and
-  -- before X and targets (CR 118.9b makes an alternative cost optional); CR
-  -- 702.51b\'s, CR 702.66b\'s, CR 702.126b\'s and CR 701.67a\'s substitutes once the
-  -- total cost is locked in and CR 601.2g\'s mana window has closed
-  -- (Parun.Engine.Cost.announceSubstitutions); CR 702.37e\'s morph cost, for a
-  -- card printing more than one (Parun.Engine.FaceDown.turnFaceUp); and CR
-  -- 616.1\'s choice of which CR 702.35a madness ability exiled a discarded card,
-  -- offered as the costs they settle to and unfiltered, since nothing is paid yet
-  -- (Parun.Engine.Event.Caused.madnessChoice); and which part of a total
-  -- cost's generic mana CR 702.132a's assisting player pays, where some of it is
-  -- an X only some mana may pay (Parun.Engine.Cost.payAssist). The candidates are
-  -- filtered by payability at all but the fifth, and an answer outside them is
-  -- rejected.
-  -- Each carries the keyword ability that offered it, so two equal costs
-  -- offered by different abilities are two answers (CR 601.2b, 702.152a), and so
-  -- are two equal instances of blitz (CR 702.152b).
-  -- The Seq is ChooseToPay's, empty at every moment but the first; the
-  -- CostStep says whether this is CR 601.2b's moment.
+  -- | Which of several costs the named player pays: CR 118.12's choice among a
+  -- resolution-time cost's options, ahead of Prompt.ChooseToPay
+  -- (Parun.Engine.Resolve.Common.payGateAgreed); CR 601.2b's payable
+  -- alternative and additional costs, after modes and before X and targets; CR
+  -- 702.51b's, 702.66b's, 702.126b's and 701.67a's substitutes, once CR
+  -- 601.2g's mana window has closed (Parun.Engine.Cost.announceSubstitutions);
+  -- CR 702.37e's morph cost (Parun.Engine.FaceDown.turnFaceUp); which CR
+  -- 702.35a madness ability exiled a discarded card
+  -- (Parun.Engine.Event.Caused.madnessChoice); and which part of a total cost's
+  -- generic mana CR 702.132a's assisting player pays
+  -- (Parun.Engine.Cost.payAssist).
+  --
+  -- The candidates are filtered by payability at all but madness's, where
+  -- nothing is paid yet, and an answer outside them is rejected. Each carries
+  -- the keyword ability that offered it, so equal costs offered by different
+  -- abilities, or by two instances of blitz, are two answers (CR 601.2b,
+  -- 702.152a, 702.152b).
+  --
+  -- The Seq is ChooseToPay's, empty at every moment but the first; the CostStep
+  -- says whether this is CR 601.2b's moment.
   ChooseCost :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CandidateCost.CandidateCost] -> Seq.Seq (PlayerId.PlayerId, PayerAnswer.PayerAnswer) -> CostStep.CostStep -> Prompt CandidateCost.CandidateCost
   -- | CR 601.3 / 305.1: which of the permissions admitting a play of the
   -- ObjectId it is made under (Nothing = none of them); asked only where two

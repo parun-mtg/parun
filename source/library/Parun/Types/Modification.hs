@@ -69,35 +69,19 @@ data Modification ability
     -- its own mana cost (Varolz, the Scar-Striped's scavenge), or at its mana
     -- value where the payload says so.
     GainKeywordAtManaCost CostKeyword.CostKeyword
-  | -- | layer 6, CR 613.1f / CR 702.5a: this object gains an enchant ability --
-    -- "becomes an Aura enchantment WITH ENCHANT CREATURE", the clause every
-    -- printing that turns a permanent into an Aura carries.
+  | -- | Layer 6, CR 613.1f / CR 702.5a: this object gains an enchant ability --
+    -- "becomes an Aura enchantment WITH ENCHANT CREATURE".
     --
-    -- Its own arm rather than GainAbility, and legitimately so: enchant is a rule
-    -- 702 keyword, hence a closed-half CITATION exactly as the Keyword GainKeyword
-    -- carries is.
+    -- A whole TargetSlot, Parun.Types.Face.enchant's shape, since CR 702.5d's
+    -- enchant-player Auras need the Pool axis. APPENDED to the printed
+    -- instances (CR 702.5c, Parun.Engine.Card.foldEnchant), which keeps a
+    -- granted one off the copiable values (CR 707.2).
     --
-    -- Carries a whole TargetSlot rather than a Filter, for Parun.Types.Face.enchant's
-    -- reason: CR 702.5d's enchant-player Auras need the Pool axis, so the printed
-    -- field and the granted one are the same shape and
-    -- Parun.Engine.Card.foldEnchant folds them together under CR 702.5c.
-    --
-    -- APPENDED to the projection's list rather than replacing it (CR 702.5c: "if
-    -- an Aura has multiple instances of enchant, all of them apply"), which is
-    -- also what keeps a granted instance off the copiable values: the seed carries
-    -- the printed instances alone (CR 707.2), the same posture activatedAbilities
-    -- takes.
-    --
-    -- Its Filter is matched by Parun.Engine.Target.admittedGiven, which fills
-    -- `perspective` and `source`, and fills `slotObjects` and `slotNames` from
-    -- whatever the announcement has already bound -- so a granted enchant naming
-    -- IsBound or Shares Name Bound is judged against exactly the context a PRINTED
-    -- one is, and each of those two answers False where the announcement bound
-    -- nothing. Which way an unfilled read answers is per ATOM rather than a
-    -- property of that context: CR 110.2's ControllerRelatesToBound widens instead,
-    -- and Parun.CardSpec's Framing keeps it out of this slot and the printed one
-    -- alike. A "HeldBy Controller You" conjunct, the shape
-    -- Old-Growth Troll prints, is answered honestly.
+    -- Its Filter is judged against the same context a printed enchant's is
+    -- (Parun.Engine.Target.admittedGiven): IsBound and Shares Name Bound answer
+    -- False where the announcement bound nothing, but ControllerRelatesToBound
+    -- widens instead, so Parun.CardSpec's Framing keeps that one out of both
+    -- slots.
     GainEnchant TargetSlot.TargetSlot
   | -- | layer 6, CR 613.1f / CR 702.5a: this object loses every enchant instance
     -- equal to this one (Animate Dead's "loses 'enchant creature card in a
@@ -106,71 +90,36 @@ data Modification ability
   | -- | layer 6, CR 613.1f / 601.3: this object gains a permission to be cast
     -- (a granted Panglacial Wurm clause).
     GainCastingPermission CastingPermission.CastingPermission
-  | -- | layer 6, CR 613.1f: this object gains a whole quoted ability, authored on
-    -- the granting card (Presence of Gond's "Enchanted creature has '{T}: Create
-    -- a 1/1 green Elf Warrior creature token.'", Sixth Sense's "Enchanted
-    -- creature has 'Whenever this creature deals combat damage to a player, you
-    -- may draw a card.'").
+  | -- | Layer 6, CR 613.1f: this object gains a whole quoted ability, authored
+    -- on the granting card (Presence of Gond) or stored by a resolution through
+    -- Parun.Types.ModifyTarget (Retraction Helix).
     --
-    -- A RESOLUTION reaches this arm too, through Parun.Types.ModifyTarget's own
-    -- ability variable: Retraction Helix's "Until end of turn, target creature
-    -- gains '{T}: Return target nonland permanent to its owner's hand.'" stores
-    -- exactly what an Aura's static ability grants.
+    -- It becomes an ability OF THE RECEIVING OBJECT: that object is its source
+    -- (CR 113.7), and that object's controller activates it (CR 303.4e, 602.2)
+    -- or controls the trigger (CR 603.3a). The granting permanent supplies only
+    -- the text, the timestamp (CR 613.7a), and its id to a cost, an effect or a
+    -- condition naming it (Binding.grantingPermanent).
     --
-    -- Folded into the ProjectedCharacteristics list CR 113.3 puts its kind in,
-    -- which is what decides everything about the granted ability's identity: it
-    -- becomes an ability OF THE RECEIVING OBJECT, so CR 113.7 makes that object
-    -- the ability's source, CR 602.2 makes that object's controller the default
-    -- activator of an activated one, CR 603.3a makes that same player the controller of a
-    -- triggered one, CR 113.8 makes them the controller of the ability on the
-    -- stack, and every binding it names -- the tap cost, IsSource, the counter it
-    -- puts on "this creature", the "you" that draws -- resolves against the
-    -- receiver. The granting permanent supplies only the text, via CR 613.7a the
-    -- timestamp, and its id to a cost, an effect or a condition naming it
-    -- (Binding.grantingPermanent).
-    --
-    -- CR 303.4e says as much outright for the Aura case: "if the Aura grants an
-    -- ability to the enchanted object (with 'gains' or 'has'), the enchanted
-    -- object's controller is the only one who can activate that ability".
-    --
-    -- Rejected: keeping the ability anchored to the GRANTER and activating it
-    -- there. Presence of Gond on an opponent's creature is the board that refutes
-    -- that -- the opponent taps their own creature and gets the token, both of
-    -- which a granter-anchored ability gets backwards. Sixth Sense refutes it in
-    -- the other half: the card that draws is the enchanted creature's
-    -- controller's.
-    --
-    -- Rejected: an arm per ability kind. The ability variable is the one this
-    -- module cannot name, so two arms would need two variables, and every
-    -- position instantiating them -- StaticAbility, ContinuousEffect,
-    -- ModifyTarget -- would carry both. The sum lives one module out
-    -- instead, in Parun.Types.GrantedAbility.
+    -- One arm rather than one per ability kind, which would need a type
+    -- variable apiece at every position; the sum is Parun.Types.GrantedAbility.
     GainAbility ability
-  | -- | layer 6, CR 613.1f \/ 702.165a: this object gains the non-backup
-    -- abilities of THIS effect's SOURCE, the grant backup's minted trigger makes
-    -- ("it also gains the non-backup abilities of this creature").
-    --
-    -- The source is read rather than named, for SetControllerToSource's
-    -- reason: a keyword's mint is card-independent data and cannot name the
-    -- abilities of a card it has not met. What it carries is the keywords the
-    -- card prints ABOVE the backup line (Parun.Types.Backup's printedAbove),
-    -- which rule 702.165a's "printed below this one" keeps out.
+  | -- | Layer 6, CR 613.1f / 702.165a: this object gains the non-backup
+    -- abilities of THIS effect's SOURCE, the grant backup's minted trigger
+    -- makes. The payload is the keywords the card prints ABOVE the backup line
+    -- (Parun.Types.Backup's printedAbove), which "printed below this one" keeps
+    -- out.
     --
     -- EXPANDED AS THE ABILITY RESOLVES, by Parun.Engine.Resolve.Effect's
-    -- ModifyTarget arm, into one ordinary GainKeyword or GainAbility per ability
-    -- (the CR 613.11 rule abilities as one bundle) the source's COPIABLE
-    -- characteristics (CR 707.2) carried as the ability
-    -- was put on the stack (CR 702.165d), which is when Parun.Engine.Engine's
-    -- placeBorne stamps them. So this arm never
-    -- reaches Parun.Engine.Projection, and the grant outlives the source: a
-    -- projection-time read would evaporate when the creature with backup died,
-    -- where CR 702.165a's "until end of turn" keeps it.
+    -- ModifyTarget arm, into one GainKeyword or GainAbility per ability the
+    -- source's COPIABLE characteristics (CR 707.2) carried as the ability was
+    -- put on the stack (CR 702.165d, Parun.Engine.Engine's placeBorne). So this
+    -- arm never reaches Parun.Engine.Projection, and the grant outlives the
+    -- source.
     --
-    -- The copiable values and not the printed face, which is CR 702.165b and CR
-    -- 702.165c together: a permanent that entered as a COPY of a card with
-    -- backup grants what it copied, and an ability any effect gave the
-    -- creature with backup, a CR 707.9a copy exception included, is not
-    -- granted. Parun.KeywordTriggerSpec's Backup group proves both halves.
+    -- The copiable values are CR 702.165b and 702.165c together: a copy of a
+    -- card with backup grants what it copied, and an ability an effect gave the
+    -- creature is not granted. Parun.KeywordTriggerSpec's Backup group proves
+    -- both halves.
     GainAbilitiesOfSource (Set.Set Keyword.Keyword)
   | -- | layer 6, CR 613.1f / 702.1c: this object gains every keyword the
     -- designator names that one of the objects named, and matched by the
@@ -190,60 +139,30 @@ data Modification ability
     -- stickers (Pin Collection, Clandestine Chameleon).
     GainAbilitiesOfStickers (Filter.Filter Keyword.Keyword)
   | -- | layer 6, CR 613.1f: this object loses its abilities of the kind named
-    -- (CR 605.1), every one where none is (Humility; Blood Sun: NonManaAbility).
+    -- (CR 605.1), every one where none is (Humility; Blood Sun:
+    -- NonManaAbility).
     --
     -- Unprinted: losing only the mana abilities; Parun.FilterPositionLintSpec's
     -- "CR 613.1f no card loses only its mana abilities" keeps it out of card
     -- data.
     LoseAllAbilities (Maybe AbilityKind.AbilityKind)
-  | -- | layer 6, CR 613.1f: this object loses the abilities carrying this name
-    -- -- "this creature loses this ability", the clause every Licid prints ahead
-    -- of animating itself into an Aura.
+  | -- | Layer 6, CR 613.1f: this object loses the abilities carrying this name
+    -- -- a Licid's "this creature loses this ability". A NAME and not an index,
+    -- so the removal survives a card whose list of abilities is reordered.
     --
-    -- A NAME and not an index, Parun.Types.ActivatedAbility's own posture: that
-    -- type's header rules an index out for Action.Activate, and the same argument
-    -- rules it out here. The name is written on the ability by its own card and
-    -- joined back here, so the removal survives a card whose list of abilities is
-    -- reordered.
-    --
-    -- An ACTIVATED ability (ActivatedAbility.name), a TRIGGERED ability
-    -- (TriggeredAbility.name), a PRINTED REPLACEMENT (PrintedReplacement.name)
-    -- and a STATIC ability (StaticAbility.name) are the carriers of a name, so
-    -- those are what this reaches: Gliding Licid removes the first, Synthetic
-    -- Silenced Sentinel the second, Glittering Lion the third, Synthetic Muted
-    -- Captain the fourth. So are the rule and player abilities CR 116.2d's
-    -- ignore names (AffectedUnless.name, PlayerStaticAbility.name,
-    -- ActivationProhibition.name), read per row by
-    -- Projection.namedAbilityRemoval: Synthetic Grounded Sentry removes a
-    -- "can't block", Synthetic Hushed Warden a "can't gain life".
-    --
-    -- Distinct from LoseAllAbilities above, and observably so: a Licid keeps its
-    -- other printed ability ("Enchanted creature has flying") while losing the
-    -- one it activated, which a wipe gets wrong in both directions.
+    -- It reaches every carrier of a name: an activated, a triggered or a static
+    -- ability, a PrintedReplacement, and the rule and player abilities CR
+    -- 116.2d's ignore names (AffectedUnless.name, PlayerStaticAbility.name,
+    -- ActivationProhibition.name; Projection.namedAbilityRemoval).
     LoseNamedAbility AbilityName.AbilityName
   | -- | layer 6, CR 613.1f: this object loses this rule-702 keyword -- Sky
-    -- Tether's "enchanted creature has defender and loses flying", the clause an
-    -- Aura or Equipment prints beside a drawback.
+    -- Tether's "loses flying".
     --
-    -- The MIRROR of GainKeyword above, and a closed-half CITATION for the same
-    -- reason: the payload is a Keyword, which rule 702 defines, so casing on it
-    -- is the act CLAUDE.md licenses rather than the effect-identity case it
-    -- forbids.
-    --
-    -- Distinct from both removals above, and observably so. LoseAllAbilities
-    -- would take the enchanted creature's other abilities with the flying, and
-    -- LoseNamedAbility reaches only an ability the card that prints it named,
-    -- which no printed keyword carries.
-    --
-    -- Carries a WRITTEN Keyword rather than a KeywordFamily, which is what the
-    -- printings ask for: every one that removes a single keyword names the
-    -- instance, payload and all -- "loses flying", "loses defender", "loses
-    -- protection from black" (Cephalid Snitch), "loses forestwalk" (Scarwood
-    -- Hag) -- so a family designator would be a second spelling of the same
-    -- removal, the objection KeywordFamily's own header raises against widening
-    -- HasKeyword. The removal that DOES name a family is the arm below, which
-    -- reaches every written instance at once. Protection is matched by its
-    -- quality, not its whole payload (Parun.Engine.Keyword.leftAfterLosing).
+    -- A WRITTEN Keyword rather than a KeywordFamily, every printing that
+    -- removes a single keyword naming the instance, payload and all; the arm
+    -- below reaches every written instance of a family at once. Protection is
+    -- matched by its quality, not its whole payload
+    -- (Parun.Engine.Keyword.leftAfterLosing).
     LoseKeyword Keyword.Keyword
   | -- | layer 6, CR 613.1f / 702.14a: this object loses every keyword of one
     -- FAMILY, Hammerheim's "target creature loses all landwalk abilities".
@@ -353,20 +272,14 @@ data Modification ability
     -- Licid stops being a Creature by becoming an Enchantment, which is the
     -- Replace mode and not the removal below.
     CardType ChangeMode.ChangeMode CardType.CardType
-  | -- | layer 4, CR 613.1d / 205.1a removal: this card type is taken away and no
-    -- other put in its place -- CR 702.151b's "attaching an Equipment with
-    -- reconfigure to another creature causes the Equipment to stop being a
-    -- creature". The third layer-4 card-type arm, and the only one that leaves
-    -- the object with FEWER types than it had: CardType's Replace mode replaces
-    -- every type, and its InAddition mode removes none.
+  | -- | layer 4, CR 613.1d / 205.1a removal: this card type is taken away and
+    -- no other put in its place (CR 702.151b's reconfigure).
     --
-    -- CR 205.1a's own consequence for subtypes rides along, exactly as it does
-    -- on CardType's Replace mode: a subtype correlated only with the removed card type goes with
-    -- it (an attached Rabbit Battery is no longer a Rabbit), and one correlated
-    -- with a card type the object still has stays (it is still an Equipment,
-    -- Equipment being an artifact type). Parun.Engine.Projection.cardTypesAfter
-    -- threads the whole unit's answer into that check, so both arms ask one
-    -- predicate.
+    -- A subtype correlated only with the removed card type goes with it (an
+    -- attached Rabbit Battery is no longer a Rabbit), and one correlated with a
+    -- card type the object still has stays.
+    -- Parun.Engine.Projection.cardTypesAfter answers for this arm and
+    -- CardType's Replace mode alike.
     LoseCardType CardType.CardType
   | -- | layer 4, CR 613.1d / 205.4b: this object gains a supertype (Leyline of
     -- Singularity's "All nonland permanents are legendary"). An ADD and never a
@@ -386,26 +299,18 @@ data Modification ability
   | ChangeWord ChangeWord.ChangeWord -- layer 3, CR 612 (Magical Hack, Sleight of Mind: from -> to)
   | -- | layer 3, CR 612.2: every colour word becomes the one chosen for this effect's source (Swirl the Mists).
     ChosenColorWord
-  | -- | layer 3, CR 613.1c / 612.5: the two objects in this effect's affected set
-    -- exchange their text boxes (Exchange of Words, Deadpool, Trading Card).
+  | -- | layer 3, CR 613.1c / 612.5: the two objects in this effect's affected
+    -- set exchange their text boxes (Exchange of Words, Deadpool, Trading
+    -- Card).
     --
-    -- NULLARY and MUTUAL: the two sides are the effect's own affected set, which
-    -- CR 611.2c froze to exactly two ids at resolution, so one continuous effect
-    -- with one timestamp produces both rewrites and neither can be applied twice
-    -- or half-undone. What each side receives is in the stored effect's
-    -- ContinuousEffect.textBoxes, taken as it began
+    -- NULLARY and MUTUAL: CR 611.2c froze the affected set to exactly two ids,
+    -- so one continuous effect with one timestamp produces both rewrites. What
+    -- each side receives is in ContinuousEffect.textBoxes, taken as it began
     -- (Parun.Engine.Projection.exchangedTextBoxes).
     --
-    -- Layer 3 and not layer 1: CR 612.5 replaces the RULES TEXT alone, where a
-    -- copy effect (CR 707) would take the name, types and P/T with it. So a
-    -- 5/5 Dragon given a 1/1 Bird's text box stays a 5/5 Dragon, and CR 707.2
-    -- leaves the copiable values untouched, so a Clone of either creature copies
-    -- the PRINTED text.
-    --
-    -- The text moved is the receiving object's, so CR 113.7 makes the receiver
-    -- the source of every ability that arrives and each "this permanent"
-    -- self-reference re-binds to it -- the same posture GainAbility takes, and
-    -- for the same reason.
+    -- Layer 3 and not layer 1: CR 612.5 replaces the RULES TEXT alone, and
+    -- leaves the copiable values untouched (CR 707.2). The receiver is the
+    -- source of every ability that arrives (CR 113.7), as for GainAbility.
     ExchangeTextBoxes
   | -- | layer 3, CR 613.1c / 612.7: this object also has the name of every card
     -- whose face matches the Filter (Spy Kit).

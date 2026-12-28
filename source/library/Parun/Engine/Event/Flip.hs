@@ -113,20 +113,19 @@ substitutes candidate = case ReplacementCandidate.controller candidate of
 -- to have never happened", and the coin stands for that roll.
 --
 -- The coins, once every coin has landed, are open to Goblin Bookie's "reflip
--- any coin" (`reflip`, Parun.Engine.Resolve.Effect.reflipWindow): the coin at the
--- place it answers is flipped again, its first face discarded, and the window
--- opens again over the faces then showing, until it answers none -- all before
--- Krark's Thumb's ignore is chosen, whose ruling has every simultaneous flip
--- known first. It is offered the places of the coins told apart: a coin is not
--- one where an earlier coin shows its face under the same call, in a unit and a
--- flip showing the same, reflipping either leaving the same flips, `keepCoin`'s
--- posture; the scenario
+-- any coin" (`reflip`, Parun.Engine.Resolve.Effect.reflipWindow): the coin at
+-- the place it answers is flipped again, its first face discarded, and the
+-- window opens again over the faces then showing, until it answers none -- all
+-- before Krark's Thumb's ignore is chosen, whose ruling has every simultaneous
+-- flip known first. It is offered only the coins told apart, `keepCoin`'s
+-- posture: one showing what an earlier coin shows, under the same call and in a
+-- like unit and flip, is not offered; the scenario
 -- coin/cr-705-1-goblin-bookie-is-asked-once-over-krark-s-thumb-s-coins-showing-the-same-face
 -- proves it. Each flip is beside its member, the object or player it is for
 -- (Rakdos, the Showstopper's creatures): two members' flips are always told
 -- apart, and every question over the coins names whose each is (CR 608.2d).
--- docs/decisions/what-goblin-bookies-reflip-is.md, says why a reflip is
--- neither a new flip nor called again.
+-- docs/decisions/what-goblin-bookies-reflip-is.md says why a reflip is neither
+-- a new flip nor called again.
 flipSettled :: (PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)) -> PlayerId.PlayerId -> [StatedFlip.StatedFlip] -> [(Maybe Recipient.Recipient, Throw.Throw, Maybe CoinFace.CoinFace)] -> Game.Type.Game (Game.Type.Game (LandedThrow.LandedThrow [[(CoinFace.CoinFace, Bool, GameEvent.GameEvent)]]))
 flipSettled reflip flipper stated flips = do
   called <- Traversable.for flips $ \(member, settled, call) -> do

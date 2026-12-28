@@ -558,11 +558,10 @@ representatives picked pcs gs candidates =
 -- (namedByStored) although their rows name a class rather than an object (CR
 -- 611.2c): the class is a Filter, and filterNames answers for it.
 --
--- The Scratch fields and GameState.detachedBindings and GameState.broughtIn
--- below hold ObjectIds but no board reaches this with one non-empty: each is
--- empty outside an entry loop, a CR 608.2f action, an arrival, a state-based
--- action check or CR 730's subgame bookkeeping. Listed because requiring a
--- field empty is the direction that cannot make a player's choice.
+-- The Scratch fields, GameState.detachedBindings and GameState.broughtIn below
+-- hold ObjectIds, but each is empty outside the event, check or subgame it
+-- tracks, so no board reaches this with one naming an object. Listed because
+-- requiring a field empty is the direction that cannot make a player's choice.
 --
 -- Scratch.arrivals is required to hold no arrival rather than to be closed: an
 -- open scope with none names no object, and every simultaneous move opens one
@@ -926,8 +925,10 @@ affectedNames oid source gs affected = case affected of
 -- (data/scenarios/mana-source/), the last turn's attacks by halls-of-mist's
 -- ...-a-distinct-mana-source, and GameState.notes' by
 -- cr-607-2e-a-sigardas-splendor-is-a-mana-source-of-its-own-by-the-life-total-it-noted.
--- Every other arm, and the KEY side, is a regression fence: do not read a green
--- suite as coverage.
+--
+-- The KEY side, exiledWith's value side, the encoded, exilePiles and
+-- counteredWith arms, and the other budgets, notes and logs are regression
+-- fences: do not read a green suite as coverage.
 namedByRelation :: ObjectId.ObjectId -> GameState.GameState -> Bool
 namedByRelation oid gs =
   let relates :: (v -> Set.Set ObjectId.ObjectId) -> Map.Map ObjectId.ObjectId v -> Bool

@@ -546,12 +546,6 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
       TriggerCondition.codec
       (TriggerCondition.RoomFullyUnlocked PlayerRelation.Opponent)
       " {\"type\":\"RoomFullyUnlocked\",\"value\":\"Opponent\"} "
-  -- CR 603.1b's "more than one trigger condition": one ability, two clauses. The
-  -- only RECURSIVE condition, so both directions of the codec call themselves.
-  --
-  -- Balemurk Leech's own pair, which is neither empty nor a singleton on purpose:
-  -- a codec that kept only the first branch, or that dropped the list entirely,
-  -- would round-trip a one-element list unchanged and pass.
   -- CR 609.1's narrowing, which holds the condition it narrows.
   Spec.it s "CausedBy round-trips its relation, its toController, its keyword, its kind, its filter and its condition" $
     CommonSpec.assertCodec
@@ -559,6 +553,10 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
       TriggerCondition.codec
       (TriggerCondition.CausedBy CausedBy.MkCausedBy {CausedBy.controller = PlayerRelation.Opponent, CausedBy.toController = True, CausedBy.sourceKeyword = Just KeywordFamily.Champion, CausedBy.sourceKind = Just StackObjectKind.Spell, CausedBy.sourceFilter = Just (Filter.HasCardType CardType.Instant), CausedBy.condition = TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger (DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.And []))) DiscardWay.AnyDiscard Batching.EachOccurrence TriggerFrequency.EveryTime)})
       " {\"type\":\"CausedBy\",\"value\":{\"controller\":\"Opponent\",\"toController\":true,\"sourceKeyword\":\"Champion\",\"sourceKind\":\"Spell\",\"sourceFilter\":{\"type\":\"HasCardType\",\"value\":\"Instant\"},\"condition\":{\"type\":\"Discards\",\"value\":{\"subject\":{\"type\":\"Discarder\",\"value\":{\"player\":\"You\",\"filter\":{\"type\":\"And\",\"value\":[]}}}}}}} "
+  -- CR 603.1b's "more than one trigger condition": one ability, two clauses.
+  -- Balemurk Leech's own pair, neither empty nor a singleton on purpose: a
+  -- codec that kept only the first branch would round-trip a one-element list
+  -- unchanged and pass.
   Spec.it s "AnyOf round-trips both of its branches" $
     CommonSpec.assertCodec
       s

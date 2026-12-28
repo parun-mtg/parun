@@ -272,20 +272,12 @@ yourRingBearer =
 -- draw a card, then discard a card." Minted here rather than carried in card data
 -- for theRingIsLegendary's reason.
 --
--- AttackTrigger.Declaration's AttackCount is CR 508.3c ("whenever [a player] attacks
--- with [a creature]") where rule 701.54c prints CR 508.3a ("whenever [a creature]
--- attacks"), and the two coincide HERE for a reason the rules give rather than for
--- one parun's model gives. Rule 508.3c fires once per DECLARATION over the
--- creatures the Filter admits; rule 508.3a fires once per admitted creature. CR
--- 701.54a gives a player at most one Ring-bearer ("until another creature becomes
--- your Ring-bearer"), which `designate`'s scoped clear enforces, and
--- `yourRingBearer` admits only a creature carrying that designation under the
--- emblem's controller -- so the admitted set is empty or a singleton and, at the
--- printed floor of one, the two arities are the same number. CR 508.3a's last
--- sentence holds too -- "such abilities won't trigger if a creature is put onto
--- the battlefield attacking" -- because that arm is read off
--- Combat.declaredAttackers, which CR 508.4 keeps
--- Parun.Engine.Combat.putOntoBattlefieldAttacking out of.
+-- AttackTrigger.Declaration's AttackCount is CR 508.3c, once per DECLARATION,
+-- where rule 701.54c prints CR 508.3a, once per creature. The two coincide HERE
+-- because a player has at most one Ring-bearer (CR 701.54a), which
+-- `designate`'s scoped clear enforces and `yourRingBearer` reads. CR 508.3a's
+-- last sentence holds too, that arm being read off Combat.declaredAttackers,
+-- which CR 508.4 keeps Parun.Engine.Combat.putOntoBattlefieldAttacking out of.
 --
 -- The declaring player is PlayerRelation.You, CR 109.5's -- the emblem's
 -- controller, whom CR 114.2 makes the tempted player. That is the same seat

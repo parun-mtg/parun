@@ -124,14 +124,11 @@ destructible oid gs = not (Projection.hasKeyword Keyword.Type.Indestructible oid
 -- silences the ward of what it saw become a target. Proved by data/scenarios's
 -- nowhere-to-run-sacrificed-to-pay-still-keeps-ward-from-triggering.
 --
--- BRACKETED, which is what makes CR 603.2c's first sentence readable: rule
--- 601.2c makes the chosen objects targets in one announcement, so every event
--- this loop records shares one Parun.Types.EventGroup and
--- Event.Trigger.oncePerBatch can collapse a batch condition to one firing.
--- Unbracketed, a batch-scoped arm is inert -- each recipient gets a group of its
--- own and fires the ability again. Per-occurrence siblings are unaffected:
--- eventTriggers keys them Nothing, so ward on two creatures still fires twice.
--- An outer bracket can hold several announcements (Hive Mind's copies);
+-- BRACKETED: rule 601.2c makes the chosen objects targets in one announcement,
+-- so its events share one Parun.Types.EventGroup and Event.Trigger.oncePerBatch
+-- can collapse a batch condition to one firing (CR 603.2c). Per-occurrence
+-- siblings are unaffected, so ward on two creatures still fires twice. An outer
+-- bracket can hold several announcements (Hive Mind's copies);
 -- Event.Binding.batchPartition splits those by targeting object.
 --
 -- ONE EVENT PER OBJECT OR PLAYER, however many of rule 601.2c's "target" words
@@ -447,9 +444,10 @@ performing cause paidFor body = do
   State.modify' (under causing paying)
   pure result
 
--- Why a resolving instruction's discard happens: ByEffect (CR 609.1), unless
--- it is CR 118.12's cost (payingOnResolution) -- Library of Leng's ruling,
--- "costs aren't effects". Parun.ZoneChangeSpec's Tweeze case proves it.
+-- Why a resolving instruction's discard happens: ByEffect (CR 609.1), unless it
+-- is CR 118.12's cost (payingOnResolution) -- Library of Leng's ruling, "costs
+-- aren't effects". data/scenarios/zone-change's "CR 118.12 Library of Leng does
+-- not reach Tweeze's discard, a cost" proves it.
 resolvingDiscardCause :: GameState.GameState -> DiscardCause.DiscardCause
 resolvingDiscardCause gs
   | Scratch.payingOnResolution (GameState.scratch gs) = DiscardCause.Ordinary
@@ -497,8 +495,7 @@ exileProhibited live gs oid =
 -- and this question. The options are the SETTLED costs, since two madness
 -- abilities alike in cost are indistinguishable answers (Asylum Visitor's
 -- {1}{B} beside the Gorger's), and the prompt is raised only where two differ.
--- Parun.CastSpec's "CR 616.1 Bloodmad Vampire under the Gorger casts for the
--- madness cost chosen" proves it.
+-- data/scenarios/cast's cr-616-1-bloodmad-vampire-* pair proves it.
 --
 -- Unprinted: a card with two madness abilities and two faces to cast, whose
 -- options would differ by face.

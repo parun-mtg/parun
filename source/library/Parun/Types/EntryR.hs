@@ -6,7 +6,7 @@ import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 
--- | The payload of Parun.Types.ReplacementEffect's EntryR arm (#1305): which
+-- | The payload of Parun.Types.ReplacementEffect's EntryR arm: which
 -- objects entering the battlefield are intercepted, and how their entry is
 -- rewritten.
 --

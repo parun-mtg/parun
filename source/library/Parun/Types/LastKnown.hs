@@ -65,19 +65,13 @@ data LastKnown = MkLastKnown
     -- Magic was controlled by the thief right up to the moment it died, and
     -- CR 603.3a hands that player its trigger.
     controller :: !PlayerId.PlayerId,
-    -- | CR 108.3: who OWNED it as it ceased. No projection moves an owner --
-    -- only CR 407.3's ante cards write one, through Game.setOwner -- so unlike
-    -- `controller` this is the player the live object carried, filed because the
-    -- object it was read off no longer exists.
-    --
-    -- CR 400.3's reader is what wants it: "your graveyard" names the copy a
-    -- card's owner has, so an intervening "if" asking where a permanent came from
-    -- (Parun.Engine.Quantity's EnteredFrom and WasCastFrom) needs the owner of an
-    -- entrant CR 603.4 re-checks after it has died. That it is ANSWERABLE is
-    -- proved by Parun.ConditionSpec's "the entrant killed between the two checks
-    -- still grows the Knight"; WHICH player it names is a regression fence, the
-    -- Knight's clause reading "a graveyard" over every player and so never asking.
-    -- Parun.Engine.Count.lastKnownView is the one reader.
+    -- | CR 108.3: who OWNED it as it ceased, for an intervening "if" asking
+    -- where a permanent came from (Parun.Engine.Quantity's EnteredFrom and
+    -- WasCastFrom) of an entrant CR 603.4 re-checks after it has died: CR
+    -- 400.3's "your graveyard" is an owner's. data/scenarios/condition's "CR
+    -- 608.2i the entrant killed between the two checks still grows the Knight"
+    -- proves it is ANSWERABLE; WHICH player it names is a regression fence, the
+    -- Knight's clause reading every player's graveyard.
     owner :: !PlayerId.PlayerId,
     -- | CR 608.2h: what KIND of object it was and the card behind it -- the same
     -- Object.source the live object carried, copied as it ceased.
@@ -124,29 +118,18 @@ data LastKnown = MkLastKnown
     -- | CR 707.8a: the face it showed, which a token copying it after it has
     -- left enters with up. Nothing for its front face, and where `turned` is.
     face :: !(Maybe CardName.CardName),
-    -- | CR 303.4b / CR 301.5a: the permanents that were attached TO it as it
-    -- left -- Object.attachedTo with the arrow turned round, swept off the
-    -- battlefield by Parun.Engine.Game.attachments as the object ceased. What
-    -- "enchanted creature" and "equipped creature" mean once the creature is
-    -- gone. Each beside itself as it stood then, since a bestowed Aura stops
+    -- | CR 303.4b / 301.5a: the permanents that were attached TO it as it left,
+    -- swept off the battlefield by Parun.Engine.Game.attachments as the object
+    -- ceased, each beside itself as it stood then, since a bestowed Aura stops
     -- being one as its host leaves (CR 702.103f).
     --
-    -- Not a characteristic either (CR 109.3 names "what an Aura enchants" as an
-    -- example of what is not one), and not recoverable from anything above, so
-    -- it sits beside the projection for `controller`'s reason.
-    --
-    -- CR 603.10a's look-back for LeavingPermanent.Attached, and CR
-    -- 608.2h's for Parun.Types.ObjectRef's AttachedToBound and for a count of
-    -- what is attached to a host (Parun.Engine.Count.lastAttached) --
-    -- off the HOST rather than the bearer because that is the only
-    -- side the answer survives on: the SBA batch that kills the host buries an
-    -- Aura (CR 704.5m) and clears an Equipment's link (CR 704.5n) before CR
-    -- 117.5 places any trigger, and the Equipment, still standing, files no
-    -- record of its own. Proved by Parun.ZoneTriggerSpec's Skullclamp and
-    -- ScreamsFromWithin groups, and by data/scenarios/aura's Rhuk, Hexgold Nabber
-    -- and Fumble scenarios.
-    --
-    -- Empty for everything nothing was attached to, which is most objects.
+    -- CR 603.10a's look-back for LeavingPermanent.Attached, and CR 608.2h's for
+    -- AttachedToBound and Parun.Engine.Count.lastAttached. On the HOST because
+    -- the SBA batch that kills it buries an Aura (CR 704.5m) and clears an
+    -- Equipment's link (CR 704.5n) before CR 117.5 places any trigger, and the
+    -- Equipment, still standing, files no record of its own. Proved by
+    -- Parun.ZoneTriggerSpec's Skullclamp and ScreamsFromWithin groups, and by
+    -- data/scenarios/aura's Rhuk, Hexgold Nabber and Fumble scenarios.
     attached :: !(Map.Map ObjectId.ObjectId ObjectSnapshot.ObjectSnapshot),
     -- | CR 303.4b: the object or player it was attached to as it left --
     -- Object.attachedTo, the other direction of `attached` above. What

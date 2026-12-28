@@ -11,29 +11,20 @@
 -- Parun.Types.Action's PutCompanionIntoHand with Parun.Engine.Action's offer and
 -- Parun.Engine.Engine's arm for it.
 --
--- Zirda, the Dawnwaker (IKO companion cycle) is the fixture: its condition is
--- "each permanent card in your starting deck has an activated ability", written
--- in card data as @Or [Not permanentCard, HasActivatedAbility]@.
--- Jegantha, the Wellspring is the repeated-symbol condition's. The deck-size,
--- distinct-names, shared-type and mana-value conditions (Yorion, Lutri, Umori,
--- Lurrus), the crew-ability deck and CR 116.2g's offer and use are scenarios
--- under data/scenarios/companion/.
+-- Zirda, the Dawnwaker is the fixture: its condition is written in card data as
+-- @Or [Not permanentCard, HasActivatedAbility]@. The other conditions but
+-- Jegantha's, and CR 116.2g's offer and use, are scenarios under
+-- data/scenarios/companion.
 --
--- THE BOARD SHAPE that makes the condition case discriminating. Both decks hold
--- Mountains, Birds of Paradise and Lightning Bolts; bob's holds one Doomed
--- Traveler and alice's does not, and that is the whole difference between them.
--- Each card is a control of its own:
+-- What makes the condition case discriminating: the decks differ only in bob's
+-- one Doomed Traveler, which has no activated ability. The rest are controls:
 --
--- \* the Mountain is CR 305.6's intrinsic ability, printed on no card, so an
---   implementation reading only Face.activatedAbilities rejects every real deck;
--- \* Birds of Paradise's only activated ability is a MANA ability, so an
---   implementation reading the NonManaAbility kind instead rejects
---   alice's deck too -- which is rule 605.1a's exclusion, and Zirda does not
---   write it;
--- \* the Lightning Bolt is not a permanent card, so an implementation dropping
---   the condition's @Not@ disjunct rejects both decks;
--- \* the Doomed Traveler has no activated ability at all, which is the one card
---   that is supposed to fail bob's deck.
+-- \* the Mountain has CR 305.6's intrinsic ability, so an implementation
+--   reading only Face.activatedAbilities rejects every real deck;
+-- \* Birds of Paradise has only a MANA ability, so one reading the
+--   NonManaAbility kind rejects alice's deck too;
+-- \* the Lightning Bolt is not a permanent card, so one dropping the condition's
+--   @Not@ disjunct rejects both decks.
 module Parun.CompanionSpec where
 
 import qualified Data.Foldable as Foldable

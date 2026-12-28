@@ -33,13 +33,11 @@ import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.PlayerRelation as PlayerRelation.Type
 import qualified Parun.Types.TapState as TapState
 
--- | @AsCopy@ takes a required object payload: the eligible filter has no default
--- (#1512), so the bare tag a plain Clone used to write is no longer a legal
--- rewrite. CR 707.9's exceptions stay optional INSIDE that object.
+-- | @AsCopy@'s object payload is required, the eligible filter having no
+-- default. CR 707.9's exceptions stay optional INSIDE it.
 --
--- The effect codec is a PARAMETER rather than an import, for the reason
--- Parun.Codec.DamageR gives: @RunEffects@ carries a card's effects and neither
--- module may name the other.
+-- The effect codec is a PARAMETER, since @RunEffects@ carries a card's effects
+-- and neither module may name the other.
 codec ::
   (Typeable.Typeable ability, Eq ability, Typeable.Typeable effect, Eq effect) =>
   Codec.Codec ability ->

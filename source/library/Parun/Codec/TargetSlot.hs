@@ -64,6 +64,6 @@ codec =
       <*> Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec TargetSlot.selection
       <*> Fields.defaulted "illegal" IllegalTarget.Type.Removes IllegalTarget.codec TargetSlot.illegal
 
--- | A slot-keyed map as a JSON object keyed by the slot name (#1303).
+-- | A slot-keyed map as a JSON object keyed by the slot name.
 codecMap :: Codec.Codec (Map.Map SlotName.SlotName TargetSlot.TargetSlot)
 codecMap = Common.textMap SlotName.unwrap (Right . SlotName.MkSlotName) codec

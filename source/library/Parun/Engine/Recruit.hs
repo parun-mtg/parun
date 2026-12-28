@@ -186,7 +186,7 @@ recruit settle pid = do
     [sole] -> pure [sole]
     first : second : more -> do
       -- CR 701.9b: the discarding player chooses which card. Filtered,
-      -- completed and deduplicated, Parun.Engine.Resolve.Effect.conniveOne's
+      -- completed and deduplicated, Parun.Engine.Resolve.Common.conniveOne's
       -- posture; this branch is reached only when the hand holds more than one,
       -- so every omitted card is one the player could have discarded.
       let offered = first : second : more

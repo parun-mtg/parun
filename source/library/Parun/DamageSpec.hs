@@ -132,20 +132,9 @@ permanentNamed name gs =
 -- still offers it as ONE candidate, since that rule lists what may be chosen
 -- rather than how many ways there are to choose it.
 --
--- Four cards already in the pool compose the board, chained through CR 205.1b's
--- retention clause:
---
---   * Liquimetal Coating: "{T}: Target permanent becomes an artifact IN ADDITION
---     to its other types until end of turn" -- CR 205.1b's first sentence, so
---     Jace Beleren keeps the planeswalker card type while gaining artifact.
---   * March of the Machines: "Each noncreature artifact is an artifact creature
---     with power and toughness each equal to its mana value" -- CR 205.1b's third
---     sentence ("some effects state that an object becomes an 'artifact
---     creature'; these effects also allow the object to retain all of its prior
---     card types"), so the planeswalker type survives again. Jace's mana value is
---     3, so he is a 3/3.
---   * Prodigal Sorcerer: "{T}: Prodigal Sorcerer deals 1 damage to any target" is
---     both CR 115.4's pool and the damage.
+-- Liquimetal Coating makes Jace Beleren an artifact and March of the Machines
+-- makes that a 3/3 artifact creature; CR 205.1b lets him keep planeswalker both
+-- times. Prodigal Sorcerer is both CR 115.4's pool and the damage.
 --
 -- The whole sequence stays inside one turn, because the Coating's effect is
 -- UntilEndOfTurn.
@@ -1690,19 +1679,15 @@ m2cPropertySpec s =
 -- which Parun.Engine.Event.Binding.eventBindings tags Recipient.ToObject because
 -- the trigger condition says nothing about the entrant's card types.
 --
--- All three clauses of that rule are live: the creature one always was, CR
--- 306.8's loyalty removal made the planeswalker one so (#494), and CR 120.3h's
--- defense-counter removal made the battle one so.
+-- It has four answers for a permanent -- ToCreature, ToPlaneswalker, ToBattle or
+-- Nothing -- whatever tag the recipient arrives under.
 --
--- So the function has four answers for a permanent -- ToCreature,
--- ToPlaneswalker, ToBattle, or Nothing -- whatever tag it arrives under.
---
--- Two of them happen in real games. Aether Flash reaches both (TriggerSpec's
--- aetherFlashSpec): a creature entrant becomes ToCreature, and an entrant
--- already dead by the time the ability resolves (CR 608.2h) becomes Nothing.
--- Corrosive Gale reaches the first from the other direction (ResolveSpec's
--- CorrosiveGale group), since every member of an ObjectRef.EachMatching sweep
--- arrives here tagged ToObject.
+-- Two of them happen in real games. Aether Flash reaches both
+-- (LeavesTriggerSpec's aetherFlashSpec): a creature entrant becomes ToCreature,
+-- and an entrant already dead by the time the ability resolves (CR 608.2h)
+-- becomes Nothing. Corrosive Gale reaches the first from the other direction
+-- (data/scenarios/board-effect), since every member of an
+-- ObjectRef.EachMatching sweep arrives here tagged ToObject.
 --
 -- The PLANESWALKER answer to a ToObject is pinned here and nowhere else, because
 -- no card in the pool can produce it. A DealDamage takes its recipient from an AnyTarget,

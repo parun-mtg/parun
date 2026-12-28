@@ -14,9 +14,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Affected as Affected
 
--- | The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema. MatchingOffBattlefield's payload is keyed, its ordinal and
--- amount optional.
+-- | MatchingOffBattlefield's payload is keyed, its ordinal and amount optional.
 codec :: Codec.Codec Affected.Affected
 codec =
   let filterCodec = Filter.codec Keyword.codec

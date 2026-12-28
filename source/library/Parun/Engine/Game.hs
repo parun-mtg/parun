@@ -357,10 +357,11 @@ castOrigin = maybe CastOrigin.OutsideTheGame CastOrigin.FromZone
 -- source there, a legal candidate for its own cost, and no reading of this can
 -- reach it.
 --
--- Parun.CostSpec's "CR 601.2a the cast is not offered: the Arbiter is not fuel for
--- the Bloom" and Parun.CastSpec's "CR 601.2a with two other cards the cast is not
--- offered" are the two that prove it. withoutBeingCast below is the same
--- reading lifted onto the whole board, for a condition rather than a pool.
+-- data/scenarios/cost's "CR 118.3 one fuel card in hand is one activation, and
+-- {B}{B} does not pay {4}" and
+-- data/scenarios/cast/cr-702-138a-a-graveyard-two-cards-deep-cannot-pay-the-escape-cost.json
+-- prove it. withoutBeingCast below is the same reading lifted onto the whole
+-- board, for a condition rather than a pool.
 beingCast :: GameState.GameState -> ObjectId.ObjectId -> Bool
 beingCast gs candidate = case lookupObject candidate gs of
   Nothing -> False
@@ -576,13 +577,12 @@ printingOf pid gs = Map.lookup pid (KnownPrintings.byId (Bookkeeping.printings (
 -- It exists because the difference is an allocation on the layer fold's hot
 -- path: this hands back the Maybe the table lookup already built, where cardOf
 -- fmaps Printing.card into a SECOND one. A caller that goes straight on to read
--- a field of the card wants this and pays for the unwrap in nothing.
--- Enumerated rather than delegated to printingIdOfSource below, and the duplication
--- is deliberate: routing this through it measured 130376 -> 167528 bytes per
--- permanent on Parun.PerformanceSpec's Sorcerer board, which is the whole
--- optimisation. No wildcard arm, so -Werror still reports both sites when a
--- card-shaped Source constructor is added -- the silent-absorption hazard is the
--- `_`, not the second enumeration.
+-- a field of the card wants this and pays for the unwrap in nothing. Enumerated
+-- rather than delegated to printingIdOfSource below, and the duplication is
+-- deliberate: routing this through it measured 130376 -> 167528 bytes per
+-- permanent, which is the whole optimisation. No wildcard arm, so -Werror still
+-- reports both sites when a card-shaped Source constructor is added -- the
+-- silent-absorption hazard is the `_`, not the second enumeration.
 printingOfObject :: ObjectId.ObjectId -> GameState.GameState -> Maybe Printing.Printing
 printingOfObject oid gs = case fmap Object.source (lookupObject oid gs) of
   Nothing -> Nothing
@@ -1691,7 +1691,8 @@ eventBoard gs = Maybe.fromMaybe gs (withDeparted gs)
 -- CR 608.2f / 614.12: what enters beside `oid`: the `given` siblings, and
 -- inside one action (Parun.Engine.Event.Record.together) what an EARLIER call
 -- put onto the battlefield -- Ornate Imitations' later numbers and Mirror
--- Match's later tokens. Parun.RestampSpec's Tayam boards prove both.
+-- Match's later tokens. data/scenarios/restamp's cr-614-12-608-2f-* scenarios
+-- prove both.
 entryBatch :: Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
 entryBatch given oid gs =
   Set.delete oid (given <> foldMap (Set.fromList . Foldable.toList . EnteringTogether.arrivals) (Scratch.enteringTogether (GameState.scratch gs)))
@@ -2672,10 +2673,10 @@ cardsOfWithLastKnown oid gs =
 sourceOfWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe Source.Source
 sourceOfWithLastKnown = liveOrLastKnown Object.source LastKnown.source
 
--- CR 108.3's owner through CR 608.2h: the live object's, else the one its record
--- kept. Read off the object rather than a projected view, since nothing moves
--- ownership. Parun.CountSpec's Daredevil pair drives both arms; PlayerRef.HolderOfBound
--- (The Deck of Many Things' 20 band) is another reader.
+-- CR 108.3's owner through CR 608.2h: the live object's, else the one its
+-- record kept. Read off the object rather than a projected view, since nothing
+-- moves ownership. data/scenarios/count's cr-108-3-* scenarios drive both arms;
+-- PlayerRef.HolderOfBound (The Deck of Many Things' 20 band) is another reader.
 ownerWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 ownerWithLastKnown = liveOrLastKnown Object.owner LastKnown.owner
 
@@ -2737,8 +2738,8 @@ announcedXOf oid gs = Maybe.fromMaybe 0 (Monad.join (liveOrLastKnown Object.anno
 -- data/scenarios/conspiracy/ proves the command-zone stamp.
 --
 -- CR 613.7k: the stickers on it take new timestamps right after its own.
--- Parun.StickerSpec's "a turned-up permanent's name sticker restamps after an
--- earlier Witness Protection" proves it.
+-- data/scenarios/sticker/cr-613-7k-a-turned-up-permanent-s-name-sticker-restamps-after-an-earlier-witness-protection.json
+-- proves it.
 turnFacing :: Facing.Facing -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 turnFacing facing oid gs =
   let (ts, stamped) = freshTimestamp gs
@@ -5008,8 +5009,8 @@ movedChange event = case event of
 -- Recipient.objectOf, so the exhaustive GameEvent case and CR 120.8's fence are
 -- written once and neither reader can drift from the other.
 --
--- castOf's, discardOf's and enteredBattlefield's sibling, and here for their
--- import-graph reason: the callers are Parun.Engine.Quantity's
+-- castOf's, discardOf's and enteredBattlefieldChange's sibling, and here for
+-- their import-graph reason: the callers are Parun.Engine.Quantity's
 -- PlayersDealtDamage arm, Parun.Engine.Projection's fold for
 -- Filter.DealtDamageThisTurn, Parun.Engine.Count.dealtDamageTo's for
 -- Filter.DealtDamageTo, and damageInLog's for the finished turns.
@@ -5320,9 +5321,9 @@ damageDealtThisTurn direction measure admits gs oid =
 -- The player an event describes gaining or losing life, as the direction asks,
 -- and how much (CR 119.3).
 --
--- castOf's, discardOf's, enteredBattlefield's and damageRecipient's sibling, and
--- here for their import-graph reason: the caller is Parun.Engine.Quantity's
--- LifeChanged arm.
+-- castOf's, discardOf's, enteredBattlefieldChange's and damageRecipient's
+-- sibling, and here for their import-graph reason: the caller is
+-- Parun.Engine.Quantity's LifeChanged arm.
 --
 -- The AMOUNT rides along because the question the caller asks is "how much", not
 -- "how many times" -- CR 702.15e keeps two simultaneous lifelink gains separate

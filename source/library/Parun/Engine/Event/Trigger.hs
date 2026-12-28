@@ -281,17 +281,17 @@ abilitiesOf pc = PC.triggeredAbilities pc <> Projection.mintedTriggeredAbilities
 -- so the zone CR 113.6m compares against is the battlefield either way.
 --
 -- Safe for `leftBattlefield` because `zonesFunctionedIn`'s
--- `conditionPutsSelfInto` reads the rule's own exception: a dies trigger
--- whose effect names the graveyard it just died into is exempted back to
--- the battlefield default, the same way `enchantedObjectLeaves` exempts an
--- Aura's own death trigger. Endless Cockroaches ("when this creature dies,
--- return it to its owner's hand") is the shape the rule means, though its
--- own payload never reaches the exception today: its effect states no
--- ORIGIN, which is the zone CR 113.6m pins to, so
--- Parun.Engine.EffectZone.zonesFunctionedFrom already names no zone for it
--- (Parun.ZoneTriggerSpec's `becameSlotSpec` proves the trigger fires either
--- way). Ivory Gargoyle's delayed-trigger pair (CR 113.6m's final
--- sentence, #2500) is what reaches the exception instead, its delayed
+-- `conditionPutsSelfInto` reads the rule's own exception: a dies trigger whose
+-- effect names the graveyard it just died into is exempted back to the
+-- battlefield default, the same way `enchantedObjectLeaves` exempts an Aura's
+-- own death trigger. Endless Cockroaches ("when this creature dies, return it
+-- to its owner's hand") is the shape the rule means, though its own payload
+-- never reaches the exception today: its effect states no ORIGIN, which is the
+-- zone CR 113.6m pins to, so Parun.Engine.EffectZone.zonesFunctionedFrom
+-- already names no zone for it (data/scenarios/leaves-trigger's
+-- cr-603-6c-whole-card-lightning-bolt-kills-endless-cockroaches-* proves the
+-- trigger fires either way). Ivory Gargoyle's delayed-trigger pair (CR 113.6m's
+-- final sentence, #2500) is what reaches the exception instead, its delayed
 -- payload stating the graveyard it moves the card out of:
 -- `Parun.LeavesTriggerSpec.ivoryGargoyleSpec` proves a mutation dropping the
 -- exception empties this event's own candidate list.
@@ -308,14 +308,13 @@ battlefieldAbilitiesOf :: PC.ProjectedCharacteristics -> [(TriggerCondition.Trig
 battlefieldAbilitiesOf pc = Maybe.mapMaybe (functionsIn (PC.subtypes pc) (PC.delayedAbilities pc) Zone.Battlefield) (abilitiesOf pc)
 
 -- CR 603.10's first sentence, per EVENT GROUP: the permanents that existed
--- immediately after the event, with the abilities and the CR 603.3a
--- controller each of them had THEN. The three readings the live board gets
--- wrong are the three this recovers, and each has a board that tells them
--- apart: a permanent that entered later in the batch was not there to be
--- checked against an earlier event, one whose abilities were stripped after
--- the event still triggered on it (Parun.TriggerSpec's "abilities as of the
--- event"), and one whose layer-2 controller changed after it (CR 514.2's
--- "until end of turn" ending between CR 514.1's discard and CR 514.3a's
+-- immediately after the event, with the abilities and the CR 603.3a controller
+-- each of them had THEN. The three readings the live board gets wrong are the
+-- three this recovers, and each has a board that tells them apart: a permanent
+-- that entered later in the batch was not there to be checked against an
+-- earlier event, one whose abilities were stripped after the event still
+-- triggered on it, and one whose layer-2 controller changed after it (CR
+-- 514.2's "until end of turn" ending between CR 514.1's discard and CR 514.3a's
 -- placement) triggered under the old one.
 --
 -- Out of the record and into the pair the rest of the scan's unions use.
@@ -365,15 +364,16 @@ standingOf gs =
       -- entries.
       --
       -- The abilities offered are the PROJECTION's (CR 613.1 names no zone), so
-      -- Yixlid Jailer's "cards in graveyards lose all abilities" silences them --
-      -- Parun.ZoneTriggerSpec's "CR 613.1f Yixlid Jailer keeps a milled Narcomoeba
-      -- from triggering" proves it. A card whose ability face has no such
-      -- ability is projected only while a keyword grant or a triggered-ability
-      -- grant is in force (`graveyardGrantInForce`), which is how Kami of
-      -- Mourning's perpetual grant is seen -- data/scenarios/zone-trigger's "CR 113.6m a
-      -- Kami of Mourning grant returns the card when a greater creature dies".
-      -- The controller is the OWNER, CR 113.8's second clause: a card in a
-      -- graveyard has no controller (CR 108.4).
+      -- Yixlid Jailer's "cards in graveyards lose all abilities" silences them
+      -- -- data/scenarios/zone-trigger's "CR 613.1f Yixlid Jailer keeps a
+      -- milled Narcomoeba from triggering" proves it. A card whose ability face
+      -- has no such ability is projected only while a keyword grant or a
+      -- triggered-ability grant is in force (`graveyardGrantInForce`), which is
+      -- how Kami of Mourning's perpetual grant is seen --
+      -- data/scenarios/zone-trigger's "CR 113.6m a Kami of Mourning grant
+      -- returns the card when a greater creature dies". The controller is the
+      -- OWNER, CR 113.8's second clause: a card in a graveyard has no
+      -- controller (CR 108.4).
       --
       -- CR 603.10a does not apply to what this serves -- a card ENTERING a
       -- graveyard is on none of its look-back list -- so CR 603.10's normal first
@@ -417,22 +417,15 @@ standingOf gs =
       inGraveyards =
         Map.fromList
           (Foldable.concatMap (Maybe.mapMaybe graveyardCandidate . Foldable.toList) (Map.elems (GameState.graveyard gs)))
-      -- CR 113.6k's third zone, `inGraveyards` one zone over: every card in exile
-      -- carrying an ability that functions from there. Rule 702.55c is the
-      -- sentence it exists for -- "triggered abilities of cards with haunt that
-      -- refer to the haunted creature can trigger in the exile zone" -- and CR
-      -- 113.6k's own example is the card that bears one.
+      -- CR 113.6k in exile: every card there carrying an ability that functions
+      -- from there, haunt's (CR 702.55c) being the case it exists for.
       --
-      -- FILTERED BY `functionsIn`, unlike the command zone's source: there the rule
-      -- at issue is CR 113.6p, which is about the OBJECT, and every emblem or
-      -- vanguard ability would fail a condition test; here the rule at issue IS CR
-      -- 113.6k, so the filter is the gate itself. Without it an exiled Doomed
-      -- Traveler would be offered its dies trigger, and an exiled Desolation Twin
-      -- its cast trigger, from a zone CR 113.6 says neither functions in.
+      -- FILTERED BY `functionsIn`, unlike the command zone's source, whose CR
+      -- 113.6p is about the OBJECT. Without it an exiled Doomed Traveler would
+      -- be offered its dies trigger.
       --
-      -- ONE STANDING SCAN over the whole zone, computed outside the event loop for
-      -- `inGraveyards`' reason: a haunting card sits in exile indefinitely and no
-      -- event names it, so nothing narrower could find it.
+      -- ONE STANDING SCAN over the whole zone, computed outside the event loop:
+      -- a haunting card sits in exile indefinitely and no event names it.
       --
       -- Abilities come from the PROJECTION (CR 613.1 names no zone), so Delay's
       -- "it gains suspend" mints suspend's two triggered abilities on the card it
@@ -442,27 +435,17 @@ standingOf gs =
       -- such an ability, some grantor writes a keyword that mints one,
       -- or some grantor hands out a triggered ability (`exileGrantInForce`).
       --
-      -- The controller is the OWNER (CR 108.4a), for `inGraveyards`' reason: CR
-      -- 108.4 gives a card in exile no controller at all, so Blind Hunter's "you
-      -- gain 2 life" pays the player who owns the haunting card.
-      -- A card exiled FACE DOWN is skipped: CR 406.3a leaves it no
-      -- characteristics, so it bears no ability to function from anywhere. The
-      -- sibling gates are Parun.Engine.Projection's, which drop the same card's
-      -- static abilities and replacement rows. A REGRESSION FENCE rather than a
-      -- proof: no card in data/cards both reaches exile face down and prints a
-      -- triggered ability that functions there -- parun's face-down exilers are
-      -- foretell (CR 702.143a), Ignorant Bliss and Extract Power -- so removing
-      -- this guard leaves the suite green.
+      -- The controller is the OWNER (CR 108.4a), whom Blind Hunter's "you gain
+      -- 2 life" pays. A card exiled FACE DOWN is skipped: CR 406.3a leaves it
+      -- no characteristics, so it bears no ability to function from anywhere. A
+      -- regression fence: no card in data/cards both reaches exile face down
+      -- and prints a triggered ability that functions there.
       --
-      -- The KEYWORD-MINTED abilities join the printed ones and are NOT filtered
-      -- by `functionsIn`, which is the whole difference between the two halves
-      -- of this list: CR 702.62a states the zone itself -- "the second and third
-      -- are triggered abilities that FUNCTION IN THE EXILE ZONE" -- so rule
-      -- 113.6's default has already been overridden by the rule that mints them,
-      -- and asking again would only re-derive it from a condition (an upkeep)
-      -- that says nothing about exile. Parun.Engine.Keyword.exileTriggeredAbilitiesOf
-      -- is what decides which keywords reach this: suspend. CR 702.35a's
-      -- madness trigger is `exiledForMadness`'s, off the discard event.
+      -- The KEYWORD-MINTED abilities are NOT filtered by `functionsIn`: CR
+      -- 702.62a states their zone itself, and their condition (an upkeep) says
+      -- nothing about exile. Parun.Engine.Keyword.exileTriggeredAbilitiesOf is
+      -- what decides which keywords reach this: suspend. CR 702.35a's madness
+      -- trigger is `exiledForMadness`'s, off the discard event.
       exileCandidate oid = case Game.lookupObject oid gs of
         Just obj
           | not (Object.exiledFaceDown obj),
@@ -553,31 +536,24 @@ standingOf gs =
       -- so CR 113.6's default sends it there and the emblem would never be asked.
       --
       -- EMBLEMS AND VANGUARDS, where a graveyard walk takes the whole zone, for
-      -- the reason Parun.Engine.CombatRestriction.inForce narrows the same walk:
-      -- the command zone also holds a commander and a dungeon card, whose
+      -- the reason Parun.Engine.CombatRestriction.inForce narrows the same
+      -- walk: the command zone also holds a commander and a dungeon card, whose
       -- abilities CR 113.6 leaves functioning on the battlefield and CR 309.4c
-      -- mints rather than prints. Vanguard.functionsFromCommandZone is that list
-      -- (CR 113.6p), read the same way by all four walks over this zone, and
-      -- reading the rulebook's own list is not casing on an effect's identity. CR
-      -- 313.4 / CR 902.7 put the vanguard card on it in the same words -- "its
-      -- triggered abilities may trigger" -- so it takes the same unfiltered walk
-      -- and for the same reason.
+      -- mints rather than prints. Vanguard.functionsFromCommandZone is that
+      -- list (CR 113.6p, 313.4, 902.7).
       --
       -- The controller is the OWNER: CR 114.2 makes an emblem both owned and
       -- controlled by the player it was created for, and createEmblem leaves
       -- Object.enteredUnder empty so Projection.defaultControllerOf answers the
-      -- same. CR 603.3a's control sample is not consulted, and cannot disagree:
-      -- CR 110.2 gives a PERMANENT a controller, and CR 114.5 says an emblem is
-      -- not one, so no layer-2 effect (CR 613.1b) has an emblem to move.
+      -- same. An emblem is no permanent (CR 114.5), so no layer-2 effect moves
+      -- it.
       --
       -- Abilities come from the emblem's own card, which is the whole of it (CR
-      -- 114.3) -- no projection is involved: an emblem
-      -- is not a creature, so the pool's CR 613.1f removers never reach it.
-      -- CR 902.6 gives the vanguard card the same owner-is-controller answer CR
-      -- 114.2 gives an emblem, so the two share this line as well: rule 902.6's
-      -- "the controller of a face-up vanguard card is its owner". A face-up
-      -- plane card's is the planar controller instead (CR 901.6), which
-      -- Plane.commandControllerOf answers.
+      -- 114.3) -- no projection is involved: an emblem is not a creature, so
+      -- the pool's CR 613.1f removers never reach it. A face-up vanguard card's
+      -- controller is its owner too (CR 902.6). A face-up plane card's is the
+      -- planar controller instead (CR 901.6), which Plane.commandControllerOf
+      -- answers.
       commandCandidate oid = case Game.lookupObject oid gs of
         Nothing -> Nothing
         Just obj ->
@@ -1148,7 +1124,7 @@ looksBack condition = case condition of
   -- CR 603.10a's second family: rule 702.110b's exploit IS a sacrifice, so these
   -- trigger when a player sacrifices a permanent -- and the sacrificed creature
   -- may be the bearer itself, which the Colonel Autumn ruling says still
-  -- triggers. Proved by data/scenarios/card-trigger's "CR 702.110b Skull Skaab
+  -- triggers. Proved by data/scenarios/card-trigger's "CR 603.10a Skull Skaab
   -- exploiting itself still triggers".
   TriggerCondition.Exploits {} -> True
   -- Not on the list: rule 702.122e's Vehicle is on the battlefield when its own
@@ -1526,11 +1502,10 @@ batchScoped matches condition = case condition of
   -- event, so an activation that names three of them contains one occurrence.
   --
   -- This arm answers for nothing unless Event.becameTarget BRACKETS its
-  -- per-recipient loop: oncePerBatch collapses within one Parun.Types.EventGroup,
-  -- and an unbracketed loop gives each recipient a group of its own. That
-  -- bracket is what makes rule 601.2c's one announcement one group, and the two
-  -- lines are proved together -- Parun.LeavesTriggerSpec's "one card drawn, not
-  -- two" reads three when either is undone.
+  -- per-recipient loop: oncePerBatch collapses within one
+  -- Parun.Types.EventGroup, and an unbracketed loop gives each recipient a
+  -- group of its own. data/scenarios/leaves-trigger's "CR 603.2c one activation
+  -- naming two of your creatures draws once" proves the two together.
   --
   -- The BEARER there is Synthetic Target Scryer and not Professor Hojo: Hojo
   -- prints "this ability triggers only once each turn", and
@@ -1702,13 +1677,13 @@ stepCopies gs bearer you cond event ability one =
    in maybe [one] (fmap for) (stepTriggerPlayers gs bearer you cond event ability)
 
 -- CR 603.2c's second sentence for an event recorded once for several
--- occurrences: "whenever a [kind] counter is removed from this" triggers once for
--- each counter one event moved (an EachCounter CountersChange, Protean Hydra's
--- ruling), and "whenever a player mills a nonland card" once for each such card
--- (Glowing One's ruling). `matches` is the matcher over this event and
--- `admitted` how many cards a mill trigger admits, so an AnyOf counts only a
--- branch that matched. Nothing for every other condition, which keeps its single
--- trigger. Parun.EventSpec's Protean Hydra cases and data/scenarios/mill-trigger's
+-- occurrences: "whenever a [kind] counter is removed from this" triggers once
+-- for each counter one event moved (an EachCounter CountersChange, Protean
+-- Hydra's ruling), and "whenever a player mills a nonland card" once for each
+-- such card (Glowing One's ruling). `matches` is the matcher over this event
+-- and `admitted` how many cards a mill trigger admits, so an AnyOf counts only
+-- a branch that matched. Nothing for every other condition, which keeps its
+-- single trigger. data/scenarios/event's Protean Hydra cases and mill-trigger's
 -- Glowing One prove it.
 eventOccurrences :: (TriggerCondition.TriggerCondition -> Bool) -> (MillTrigger.MillTrigger -> Milled.Milled -> Natural.Type.Natural) -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Maybe Natural.Type.Natural
 eventOccurrences matches admitted cond event = case cond of
@@ -1768,14 +1743,10 @@ eventOccurrences matches admitted cond event = case cond of
 -- of `arrivedLater` one zone over.
 --
 -- Events outer, permanents inner (ascending by id): the deterministic canonical
--- order the CR 603.3b ordering prompt indexes into. Groups do not disturb it --
--- they decide which permanents an event is offered, never in what order.
+-- order the CR 603.3b ordering prompt indexes into.
 --
--- CR 603.2c's batch conditions do not disturb it either, which is why they are a
--- DEDUP (`oncePerBatch` below) rather than a second pass: dropping every match
--- after a group's first leaves each surviving trigger at the position its earliest
--- matching event gave it, where appending the batch's triggers to the block would
--- have moved them.
+-- CR 603.2c's batch conditions are a DEDUP (`oncePerBatch` below), so each
+-- surviving trigger keeps the position of its earliest matching event.
 eventTriggers :: [LoggedEvent.LoggedEvent] -> GameState.GameState -> [PendingTrigger.PendingTrigger]
 eventTriggers events gs = eventTriggersGiven Nothing (standingOf gs) events gs
 
@@ -2047,34 +2018,24 @@ eventTriggersGiven scope standing events gs =
       -- permanent removed by this same event does not exist immediately after it,
       -- and reaches it only through the look-back below.
       --
-      -- Strictly later GROUP, never strictly later index: two events of one group
-      -- happened at the same time, so neither is "after" the other, and ordering
-      -- them by the order the implementation happened to record them in is the
-      -- order-dependence this whole binding exists to remove (#615).
+      -- Strictly later GROUP, never strictly later index: the events of one
+      -- group are simultaneous, whatever order they were recorded in.
       --
-      -- A right scan over the groups rather than a lookup table: scanr shares each
-      -- suffix's union with the one before, so the batch costs one pass, and a
-      -- whole-board combat death batch that collapses into ONE group now costs one
-      -- union rather than one per death. `drop 1` is the alignment, shifting
-      -- scanr's "from i onward" to "from i+1 onward".
+      -- A right scan over the groups shares each suffix's union with the one
+      -- before; `drop 1` shifts scanr's "from i onward" to "from i+1 onward".
       --
       -- The controller and abilities here are the ones the permanent had as it
-      -- LEFT, one moment after the event that triggered them rather than at it --
-      -- so this is the SECOND reading of such a permanent, and loses to the first.
-      -- `onBattlefieldOf` above already holds it, sampled at the event itself,
-      -- because a permanent that departs at a later group was still standing when
-      -- this group's sample was taken; Map.unions is left-biased and that entry
-      -- comes first. What is left for this binding is the group the sample does not
-      -- name, where last known information is the only reading there is.
+      -- LEFT, one moment after the event that triggered them rather than at it
+      -- -- so this is the SECOND reading of such a permanent, and loses to the
+      -- first. `onBattlefieldOf` above, sampled at the event itself, already
+      -- holds it, and Map.unions is left-biased. This binding decides only for
+      -- a group the sample does not name.
       --
-      -- CR 113.6m applies here the same way it applies to `leftBattlefield` now:
-      -- this permanent WAS on the battlefield when the event happened, so one of
-      -- its abilities that functions only in a graveyard was no more watching
-      -- then than it is now. The behaviour's proving case is Squee, Goblin Nabob
-      -- leaving the battlefield after an upkeep began in the same batch, in
-      -- Parun.TriggerSpec's `bystanderZoneSpec` -- which reaches the same answer
-      -- through the sample above, that being the reading that wins. The filter is
-      -- kept identical here so the two cannot disagree on the fallback path.
+      -- CR 113.6m applies here the same way it applies to `leftBattlefield`
+      -- now: this permanent WAS on the battlefield when the event happened, so
+      -- one of its abilities that functions only in a graveyard was no more
+      -- watching then than it is now. Where the sample above holds the
+      -- permanent, that reading wins.
       --
       -- NARROWED by `arrivedOnBattlefieldLater` below, the mirror question this
       -- recovery does not otherwise ask: a permanent the batch put onto the
@@ -2103,23 +2064,13 @@ eventTriggersGiven scope standing events gs =
       -- alongside the event did exist immediately after it and keeps its place --
       -- the simultaneous newcomer the whole grouping exists to preserve.
       --
-      -- That boundary is UNOBSERVABLE on any board this module recorded, and no
-      -- card can be found that reaches it: the only id the `drop 1` keeps is one
-      -- that arrived at this very group and departed at a later one, and such an
-      -- id is on the battlefield when `recordEvent` samples the group's last
-      -- member -- so `onBattlefieldOf` already holds it, and Map.unions' left
-      -- bias makes the sample outrank whatever this narrowing does to `later`.
-      -- The one path where it decides anything is the sample's fallback to the
-      -- LIVE board, which is a fixture appending to the log directly. Written
-      -- strictly all the same: the two narrowings have to state the same
-      -- boundary, since the day a sample goes missing on a real board is not the
-      -- day to discover they disagreed about simultaneity.
+      -- That boundary is UNOBSERVABLE on any recorded board: `onBattlefieldOf`
+      -- already holds an id that arrived at this very group and departed later.
+      -- It decides only where the sample falls back to the LIVE board, a
+      -- fixture appending to the log directly.
       --
-      -- Narrowing `laterGroups` alone, never the sample: `battlefieldAt` already
-      -- reads the board as it stood at each group, so a permanent that had not
-      -- arrived is missing from it. What is left is this recovery, which is per
-      -- BATCH -- it asks only whether an id departed later, never whether it had
-      -- arrived yet.
+      -- Narrowing `laterGroups` alone, never the sample, which already lacks a
+      -- permanent that had not arrived.
       --
       -- Not applied to `sameGroup`, which is CR 603.10a's look-back at "the
       -- appearance of objects immediately prior to the event": a permanent that
@@ -2164,12 +2115,14 @@ eventTriggersGiven scope standing events gs =
       --
       -- A card that was there before the batch and one the batch put there are
       -- served alike; the second is narrowed by `arrivedLater` in `zoneAt`
-      -- below, so it reaches no event before its own arrival. Parun.ZoneTriggerSpec's
-      -- Travel Through Caradhras case is the proving board. Both boundaries --
-      -- strictly later, and that narrowing -- are regression fences: loosening
-      -- either leaves the suite green, since no board in the suite offers a
-      -- first-sentence graveyard condition the event that removes its card, and
-      -- none buries a watcher after the event it would wrongly see.
+      -- below, so it reaches no event before its own arrival.
+      -- data/scenarios/zone-trigger's "CR 603.10 Bloodghast sees a land enter
+      -- before the same resolution returns it to hand" is the proving board.
+      -- Both boundaries -- strictly later, and that narrowing -- are regression
+      -- fences: loosening either leaves the suite green, since no board in the
+      -- suite offers a first-sentence graveyard condition the event that
+      -- removes its card, and none buries a watcher after the event it would
+      -- wrongly see.
       leftLater zone = drop 1 (List.scanr (Map.union . Map.unions . fmap (leftZone zone . LoggedEvent.event)) Map.empty groups)
       -- CR 603.10a's third family, `sameGroup`'s twin: a card that left `zone`
       -- at the event's OWN group, offered for its look-back abilities
@@ -2250,9 +2203,10 @@ eventTriggersGiven scope standing events gs =
       -- CR 603.10a's own Example is this and nothing else: an artifact watching
       -- creatures die "triggers twice, even though the artifact goes to its
       -- owner's graveyard at the same time as the creatures". Meren of Clan Nel
-      -- Toth dying to Day of Judgment beside a Goblin Piker is that Example with
-      -- an experience counter in place of the life, and Parun.TriggerSpec proves
-      -- it for BOTH object-id orders.
+      -- Toth dying to Day of Judgment beside a Goblin Piker is that Example
+      -- with an experience counter in place of the life, and
+      -- data/scenarios/zone-trigger's cr-603-10a-meren-sees-the-piker-* pair
+      -- proves it for BOTH object-id orders.
       --
       -- Narrowed to the conditions that rule lists, by `looksBack` below, and
       -- narrowed HERE rather than at the match: admitting the bearer for a
@@ -2296,12 +2250,13 @@ eventTriggersGiven scope standing events gs =
                       Nothing -> Map.empty
                       Just lk -> offered (LastKnown.owner lk) (LastKnown.zone lk) (LastKnown.characteristics lk)
         _ -> Map.empty
-      -- A card this event took OUT of a graveyard, or of exile, recovered from CR
-      -- 608.2h last known information: the twin of `leftBattlefield`, and what
-      -- `leftLater` above offers to the batch's earlier events. Corpse
-      -- Churn milling Narcomoeba and returning it in one resolution is the board
-      -- for a card the batch itself put there, in Parun.ZoneTriggerSpec's
-      -- `graveyardTriggerSpec`.
+      -- A card this event took OUT of a graveyard, or of exile, recovered from
+      -- CR 608.2h last known information: the twin of `leftBattlefield`, and
+      -- what `leftLater` above offers to the batch's earlier events. Corpse
+      -- Churn milling Narcomoeba and returning it in one resolution is the
+      -- board for a card the batch itself put there, in
+      -- data/scenarios/zone-trigger's "CR 603.10 Corpse Churn mills Narcomoeba
+      -- and returns it in one resolution; the trigger still fires".
       --
       -- Keyed by `ZoneChange.departed`, the incarnation in that zone: the id
       -- `ZoneChange.object` named when it ARRIVED, which is the id `arrivedLater`
@@ -2890,13 +2845,11 @@ eventTriggersGiven scope standing events gs =
 -- per land). Each entry carries its batch key, Nothing for a per-occurrence
 -- match; the key names the ability and `batchPartition`'s seats.
 --
--- The FIRST match keeps its place rather than the last, which keeps the
--- canonical order intact: this drops later duplicates and reorders nothing, so
--- a batch trigger sits exactly where its earliest matching event would have put
--- it. Its BINDINGS are every duplicate's, joined by batchBindings, and its
--- EVENTS (PendingTrigger.firedBy) every duplicate's too, since the trigger
--- event is the whole group -- Rakshasa Vizier's "that many" counts every
--- card the group moved.
+-- The FIRST match keeps its place, so the canonical order stands. Its BINDINGS
+-- are every duplicate's, joined by batchBindings, and its EVENTS
+-- (PendingTrigger.firedBy) every duplicate's too, since the trigger event is
+-- the whole group -- Rakshasa Vizier's "that many" counts every card the group
+-- moved.
 --
 -- `joinOn` names which keys share those: every CR 603.2d instance of
 -- one batch trigger is a trigger of the whole batch, though only the instances
@@ -3029,10 +2982,10 @@ inherentTriggers held events gs =
    in Maybe.mapMaybe (asTriggered gs) (Foldable.concatMap forBlock (eventGroups events))
 
 -- CR 113.6m read off a TRIGGERED ability, AbilityZone.zonesFunctionedIn being
--- the activated half: the zones its effect moves its own object out of. Read
--- over ALL MODES (CR 700.2), conjoined as there (EffectZone.conjoin); that two
--- leave it functioning nowhere is a regression fence, no triggered ability in
--- the pool naming two.
+-- the activated half: the zones its effect moves its own object out of. No cost
+-- half (CR 603.1). Read over ALL MODES (CR 700.2) and conjoined as there
+-- (EffectZone.conjoin), so two such zones leave it functioning nowhere: a
+-- regression fence, no triggered ability in the pool naming two.
 --
 -- CR 113.6m's "unless" clause is read here in the one half a trigger condition
 -- can satisfy -- the Aura half, `enchantedObjectLeaves` below, gated on the
@@ -3049,7 +3002,7 @@ inherentTriggers held events gs =
 -- Screams from Within does not test the clause: its payload names
 -- Binding.became, which `selfNamingSlots` does not read as its own object
 -- there. data/cards/synthetic-widowed-blade.json does, and
--- Parun.ZoneTriggerSpec proves it.
+-- Parun.LeavesTriggerSpec's `widowedBladeSpec` proves it.
 --
 -- The clause's "a previous part of its cost or effect" half is the fold's, by
 -- CR 400.7's fresh id (Parun.Engine.AbilityZone.zonesFunctionedIn).
@@ -3135,8 +3088,8 @@ selfNamingSlots condition =
 -- bearer's projected subtypes (CR 205.3) with it. CR 301.5f is why the split is
 -- not a distinction without a difference -- an Equipment's "equipped creature"
 -- is the same attachment link and the same TriggerCondition, and the exception
--- still does not reach it. Parun.ZoneTriggerSpec's Synthetic Widowed Blade pair
--- proves it.
+-- still does not reach it. Parun.LeavesTriggerSpec's `widowedBladeSpec` proves
+-- it.
 --
 -- The `_` is a decision, not an omission: CR 113.6m's exception names exactly one
 -- family of conditions, so a condition that says nothing about the enchanted
@@ -3168,10 +3121,8 @@ enchantedObjectLeaves condition = case condition of
 -- False here for that reason -- the enchanted creature dying does not put the
 -- Aura itself anywhere.
 --
--- A ZONE argument rather than a bare predicate, because the rule compares the
--- condition against the effect's OWN zone: a self "dies" only ever puts the object
--- in the graveyard, so it answers True for that zone and False for any other a
--- (card-data-error) effect might have named.
+-- A ZONE argument rather than a bare predicate: the rule compares the condition
+-- against the effect's OWN zone.
 --
 -- The discard arm is what lets an ability returning the card "from your
 -- graveyard" trigger where a replacement exiled the card instead, as the
@@ -3189,9 +3140,8 @@ enchantedObjectLeaves condition = case condition of
 -- The AnyOf arm serves `selfNamingSlots`; `zonesFunctionedIn` asks each
 -- disjunct on its own.
 --
--- The `_` is otherwise a decision, `enchantedObjectLeaves`'s reason: every other
--- condition says nothing about the object's own arrival anywhere, so the rule's
--- main sentence stands.
+-- The `_` is otherwise a decision: every other condition says nothing about the
+-- object's own arrival anywhere.
 conditionPutsSelfInto :: TriggerCondition.TriggerCondition -> Zone.Zone -> Bool
 conditionPutsSelfInto condition zone = case condition of
   -- CR 700.4's "dies" puts the object in the graveyard and nowhere else, and any
@@ -3232,10 +3182,8 @@ conditionPutsSelfInto condition zone = case condition of
 -- CR 113.6's own default last: "abilities of all other objects usually function
 -- only while that object is on the battlefield".
 --
--- The two rules cannot presently disagree: no printing states an origin zone on
--- an ability whose condition already answers CR 113.6k, and if one did they
--- would both say graveyard. The order is written down so a future card meets a
--- decision rather than an accident.
+-- CR 113.6m and 113.6k cannot presently disagree: no printing states an origin
+-- zone on an ability whose condition already answers CR 113.6k.
 --
 -- The answer is the CONDITION AS IT FUNCTIONS THERE beside the ability as
 -- printed, or Nothing. CR 113.6k's second sentence cuts an AnyOf down to the
@@ -3318,8 +3266,9 @@ zonesTriggeredFrom cond =
         -- standing there when its own exert is recorded.
         TriggerCondition.PermanentActs _ -> battlefield
         -- CR 113.6's default. A Good Day to Pie functions from the graveyard by
-        -- CR 113.6m instead, its return naming that zone; Parun.StickerSpec's
-        -- A Good Day to Pie group proves it.
+        -- CR 113.6m instead, its return naming that zone;
+        -- data/scenarios/sticker's cr-113-6m-a-good-day-to-pie-* pair proves
+        -- it.
         TriggerCondition.PlacesSticker _ -> battlefield
         -- CR 113.6's default again: nothing about rolling a die is a condition
         -- that cannot trigger from the battlefield.
@@ -3485,18 +3434,18 @@ zonesTriggeredFrom cond =
         -- CR 113.6's default: the linked static functions on the battlefield, and
         -- so does its trigger (Rowen).
         TriggerCondition.RevealedThisWay _ -> battlefield
-        -- CR 113.6k's exception: CR 701.9a discards a card from a HAND, so a Self
-        -- discard can never trigger from the battlefield, and the zone the card
-        -- winds up in is the one the scan meets it in: the graveyard rule 701.9a
-        -- moves it to, or the exile, library or command zone (CR 903.9b) a
-        -- replacement sent it to instead (Quagnoth's 2007-05-01 ruling), cycling's
-        -- included (rule 702.29c's second sentence). standingOf's `inGraveyards`
-        -- and `inExile` and
-        -- eventTriggersGiven's `discardedCard` serve them, and Parun.TriggerSpec's
-        -- Bartered Cow cases go red if this answers the battlefield. For
-        -- ExiledForMadness it is the exile rule 702.35a's
-        -- replacement put it in -- unread in practice, since the exile scan takes
-        -- keyword-minted abilities without asking `functionsIn` (`exileCandidate`).
+        -- CR 113.6k's exception: CR 701.9a discards a card from a HAND, so a
+        -- Self discard can never trigger from the battlefield, and the zone the
+        -- card winds up in is the one the scan meets it in: the graveyard rule
+        -- 701.9a moves it to, or the exile, library or command zone (CR 903.9b)
+        -- a replacement sent it to instead (Quagnoth's 2007-05-01 ruling),
+        -- cycling's included (rule 702.29c's second sentence). standingOf's
+        -- `inGraveyards` and `inExile` and eventTriggersGiven's `discardedCard`
+        -- serve them, and data/scenarios/event-trigger's "CR 701.9a whole card:
+        -- discarding Bartered Cow creates a Food token" proves it. For
+        -- ExiledForMadness it is the exile rule 702.35a's replacement put it in
+        -- -- unread in practice, since the exile scan takes keyword-minted
+        -- abilities without asking `functionsIn` (`exileCandidate`).
         --
         -- A Discarder is CR 113.6's default: the bearer is a permanent watching a
         -- hand, not the discarded card, so where that card winds up is nothing to
@@ -4186,25 +4135,28 @@ delayedPending grouped gs =
           && case eventGroups (occurrences entry) of
             block : _ -> not (Foldable.null (NonEmpty.tail block)) && Foldable.elem (DelayedTrigger.controller entry) (Game.stillPlaying gs)
             [] -> False
-      -- CR 603.7b's exception, read through CR 603.2c. A stated duration lifts the
-      -- one shot, and 603.2c then applies unmodified -- "it can trigger repeatedly
-      -- if one event contains multiple occurrences" -- so every occurrence in the
-      -- batch fires the entry once. Centaur Peacemaker's "each player gains 4 life"
-      -- is that batch for False Cure, and Parun.EventTriggerSpec's three-seat board
-      -- proves the count. What an OCCURRENCE is is `occurrences` above: three for
-      -- False Cure's per-seat condition on that batch, one for Forth Eorlingas!'s
-      -- batch condition on a combat damage step where two of its tokens connect.
+      -- CR 603.7b's exception, read through CR 603.2c. A stated duration lifts
+      -- the one shot, and 603.2c then applies unmodified -- "it can trigger
+      -- repeatedly if one event contains multiple occurrences" -- so every
+      -- occurrence in the batch fires the entry once. Centaur Peacemaker's
+      -- "each player gains 4 life" is that batch for False Cure, and
+      -- data/scenarios/life-trigger's "CR 603.2c three seats gain in one batch,
+      -- so the entry fires three times" proves the count. What an OCCURRENCE is
+      -- is `occurrences` above: three for False Cure's per-seat condition on
+      -- that batch, one for Forth Eorlingas!'s batch condition on a combat
+      -- damage step where two of its tokens connect.
       --
-      -- For a one-shot entry, CR 603.7b's two sentences read as two steps over the
-      -- GROUPED batch. The first sentence -- "the next time its trigger event
-      -- occurs" -- commits the entry to the EARLIEST Parun.Types.EventGroup that
-      -- holds an occurrence, so taking the first block stays right. The second
-      -- then decides WITHIN that group: occurrences sharing one group are
-      -- simultaneous (CR 608.2f), and "the controller of the delayed triggered
-      -- ability chooses which event causes the ability to trigger". A batch of
-      -- simultaneous occurrences is producible: Parun.Engine.Resolve's life arms
-      -- share one EventGroup across the seats they name, which is what Synthetic
-      -- Singular Cure reads in Parun.EventTriggerSpec.
+      -- For a one-shot entry, CR 603.7b's two sentences read as two steps over
+      -- the GROUPED batch. The first sentence -- "the next time its trigger
+      -- event occurs" -- commits the entry to the EARLIEST
+      -- Parun.Types.EventGroup that holds an occurrence, so taking the first
+      -- block stays right. The second then decides WITHIN that group:
+      -- occurrences sharing one group are simultaneous (CR 608.2f), and "the
+      -- controller of the delayed triggered ability chooses which event causes
+      -- the ability to trigger". A batch of simultaneous occurrences is
+      -- producible: Parun.Engine.Resolve's life arms share one EventGroup
+      -- across the seats they name, which is what Synthetic Singular Cure reads
+      -- (data/scenarios/life-trigger's cr-603-7b-* cases).
       --
       -- That second sentence turns on "its trigger event occurs MORE THAN ONCE",
       -- so a batch-scoped condition reaches it only when one group holds two of
@@ -4286,12 +4238,11 @@ delayedPending grouped gs =
         -- Per controller and not per phase, so that a player makes ALL of their
         -- choices before the next player makes any (CR 101.4, CR 101.4b).
         --
-        -- The ASKING is all that is reordered. `outcomes` is reassembled in store
-        -- order, because CR 101.4 governs neither of the two things it feeds: the
-        -- pending list is CR 603.3b's to order, which Engine.orderPending does,
-        -- and the surviving store's order is the arming order every later pass
-        -- reads. Parun.EventTriggerSpec's "the store still holds it" is what pins
-        -- that second half.
+        -- The ASKING is all that is reordered. `outcomes` is reassembled in
+        -- store order, because CR 101.4 governs neither of the two things it
+        -- feeds: the pending list is CR 603.3b's to order, which
+        -- Engine.orderPending does, and the surviving store's order is the
+        -- arming order every later pass reads.
         let seated = List.sortOn (Replacement.seatOf (Game.apnapOrder gs) . DelayedTrigger.controller . snd) (zip [0 :: Int ..] (Foldable.toList store))
             controllers = ListUtils.nubOrd (fmap (DelayedTrigger.controller . snd) seated)
             -- CR 603.3b's entry, built from a STORE entry: the question is asked
@@ -4327,33 +4278,25 @@ delayedPending grouped gs =
 -- "if your speed is less than 4" and CR 729.1's "if that player has one or more
 -- rad counters" are intervening clauses like any printed one.
 --
--- CR 608.2h supplies the view rather than fullView, which for a look-back trigger
--- is the difference between reading the clause and reading nothing: CR 603.10a
--- makes the source the permanent as it was immediately before the event, whose id
--- CR 400.7 has since deleted -- and fullView describes a deleted id as an object
--- with no characteristics, quietly answering False to every clause. Stack's CR
--- 608.2a re-check reads the same way, and the two must agree or a trigger would be
--- placed and then removed for disagreeing with itself.
+-- CR 608.2h supplies the view: a look-back trigger's source (CR 603.10a) has an
+-- id CR 400.7 has since deleted, which fullView describes as an object with no
+-- characteristics. Stack's CR 608.2a re-check must read the same way, or a
+-- trigger would be placed and then removed for disagreeing with itself.
 --
 -- The trigger's own bindings ride in as the context's slots, BOTH halves, which
 -- is what lets CR 702.100a's "if THAT CREATURE's power is greater" read the
 -- entrant through Quantity.AgainstSlot rather than the bearer, and CR 603.2's
 -- "if THAT PLAYER has seven or more cards in hand" read the seat the event
--- stamped rather than the source's controller (Ebony Owl Netsuke): an
--- intervening "if" may be about the event and not only about the source. Stack's
--- re-check reads the same slots off the placed ability, for the reason the view
--- above must match.
+-- stamped rather than the source's controller (Ebony Owl Netsuke). Stack's
+-- re-check reads the same slots off the placed ability.
 --
--- Which is why the view is the UNSCOPED viewWithLastKnownAnywhere: CR 608.2h is
--- owed to every object the clause reads, and a slot naming an object that has
--- since left would otherwise be described as one with no characteristics.
+-- Hence the UNSCOPED viewWithLastKnownAnywhere: a slot may name an object that
+-- has since left.
 --
--- Nothing OBSERVES that at this end of the rule, and scoping the view back to the
--- source here leaves the suite green: every ability whose "if" reads an OBJECT
+-- Nothing OBSERVES that at this end: every ability whose "if" reads an OBJECT
 -- slot (evolve, Breathless Knight) has its entrant on the battlefield by
--- construction while its own entry is being gathered, and a PLAYER slot needs no
--- view at all. So this is a fence keeping the two checks reading alike, not a
--- proved behaviour -- the proved one is Stack's re-check.
+-- construction, and a PLAYER slot needs no view. A fence keeping the two checks
+-- alike; the proved one is Stack's re-check.
 interveningHolds :: GameState.GameState -> PendingTrigger.PendingTrigger -> Bool
 interveningHolds live pending =
   let (gs, oid, context) = triggerFrame live pending

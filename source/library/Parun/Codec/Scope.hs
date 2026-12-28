@@ -13,8 +13,7 @@ import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.ZonePosition as ZonePosition
 
--- | The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema. OverBound's reading is its tag, so a slot stays a bare string.
+-- | OverBound's reading is its tag, so a slot stays a bare string.
 codec :: (Typeable.Typeable keyword, Ord keyword) => Codec.Codec keyword -> Codec.Codec (Scope.Scope keyword)
 codec keywordCodec =
   Arm.tagged

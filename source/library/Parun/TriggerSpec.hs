@@ -1,13 +1,14 @@
--- Parun.Engine.Trigger's machinery, and the part of Parun.Engine.Event.Core that
--- feeds it: the turn-scoped event log and its per-reader watermarks, the CR
--- 603.2b step-beginning event, the CR 603.6a scan, CR 608.2i turn history, CR
--- 603.7 delayed triggers and their object slots, the CR 603.3b ordering prompt,
--- and the CR 603.4 / 608.2a intervening "if".
+-- Parun.Engine.Event.Trigger's machinery, and the part of
+-- Parun.Engine.Event.Core that feeds it: the turn-scoped event log and its
+-- per-reader watermarks, the CR 603.2b step-beginning event, the CR 603.6a
+-- scan, CR 608.2i turn history, CR 603.7 delayed triggers and their object
+-- slots, the CR 603.3b ordering prompt, and the CR 603.4 / 608.2a intervening
+-- "if".
 --
--- The triggers themselves live in three sibling modules --
+-- The triggers themselves live in sibling modules, each reached from
 -- Parun.KeywordTriggerSpec (CR 702 keywords), Parun.ZoneTriggerSpec (zone
--- changes) and Parun.EventTriggerSpec (everything else). All four report under
--- the same describe name, so the split is invisible to a pattern.
+-- changes) or Parun.EventTriggerSpec (everything else). All report under the
+-- same describe name, so the split is invisible to a pattern.
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE Safe #-}

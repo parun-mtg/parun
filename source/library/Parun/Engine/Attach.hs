@@ -60,45 +60,32 @@ import qualified Parun.Types.Zone as Zone
 
 -- CR 701.3a/701.3b: may `src` legally be attached to `destination` right now?
 --
--- CR 701.3a's last sentence is the MOVING permanent's half -- an Aura, Equipment
--- or Fortification can't be attached to something it couldn't enchant, equip or
--- fortify -- so the two guarded branches below dispatch on which `src` is, read
--- through the PROJECTION, so that an Equipment that lost the subtype (CR 301.5c)
--- and a permanent animated into a creature both answer correctly. CR 303.4's
--- last sentence and CR 301.5 are the DESTINATION's half, and the guard above
--- them is where the two meet.
+-- CR 701.3a's last sentence is the MOVING permanent's half, so the guarded
+-- branches below dispatch on which `src` is, read through the PROJECTION: an
+-- Equipment that lost the subtype (CR 301.5c) and a permanent animated into a
+-- creature both answer correctly. CR 303.4's last sentence and CR 301.5 are the
+-- DESTINATION's half, which the guard above them asks.
 --
--- Equipment is CR 301.5's creature test. Aura is CR 303.4's enchant ability, asked
--- through Target.admittedRecipients rather than a hand-rolled creature test, which
--- honours an enchant slot that narrows further for free. Admission and not target
--- legality: CR 702.5a gives the enchant ability both jobs and this is the second,
--- so rule 702's targeting restrictions do not reach here. CR 109.5's "you" on that
--- enchant slot is the AURA's controller, not the moving effect's. An Aura with no
--- enchant ability answers Nothing here rather than admitting everything: printed
--- Auras cannot be in that shape (the CardSpec lint holds the biconditional), but a
--- permanent that gained the Aura subtype without gaining enchant can be
--- (Modification.Subtype without Modification.GainEnchant), and CR 303.4c gives
--- such a permanent nothing it may legally enchant.
+-- Equipment is CR 301.5's creature test. Aura is CR 303.4's enchant ability,
+-- asked through Target.admittedRecipients: admission and not target legality,
+-- so rule 702's targeting restrictions do not reach here (CR 702.5a gives the
+-- enchant ability both jobs). CR 109.5's "you" on that enchant slot is the
+-- AURA's controller, not the moving effect's. An Aura with no enchant ability
+-- answers Nothing (CR 303.4c); no printed Aura is one (the CardSpec lint), but
+-- a permanent that gained the subtype without Modification.GainEnchant can be.
 --
--- Read off the PROJECTION rather than the printed face, which is what lets an
--- enchant ability be GRANTED (CR 613.1f, Modification.GainEnchant) --
--- exactly as the Aura subtype it is gated on already is. CR 708.2a's substitution
--- still applies, since Projection.baseCharacteristics seeds this field through
--- Game.faceOf: a permanent that is still face down has no enchant ability and no
--- Aura subtype, and this answers Nothing for every destination. That is not an
--- edge case here but the content of CR 303.4k -- see turnUpHosts below.
+-- Read off the PROJECTION, so an enchant ability can be GRANTED (CR 613.1f,
+-- Modification.GainEnchant). A permanent still face down has no enchant ability
+-- and no Aura subtype (CR 708.2a), so this answers Nothing for every
+-- destination; that is the content of CR 303.4k -- see turnUpHosts below.
 --
--- The Aura branch's first test is CR 303.4d's "an Aura that's also a creature
--- can't enchant anything", whose state-based half is Sba.cannotBeAttached.
--- data/scenarios/aura's cr-303-4i-a-role-token-that-would-be-a-creature-is-not-created
--- proves it. The Equipment branch has the same shape with CR 301.5c's exception on
--- it -- "an Equipment that's also a creature can't equip a creature unless that
--- Equipment has reconfigure" -- asked as the FAMILY (CR 702.151a's cost is not
--- part of the question) and off the projection, so a granted reconfigure counts and Humility
--- takes it away. The Fortification branch has a third, and rule 301.6 states it
--- outright rather than by reference: "a Fortification that's also a creature (not
--- a land) can't fortify a land". No reconfigure exception attaches to that one,
--- so it is written here in full.
+-- The Aura branch's first test is CR 303.4d's creature exclusion, whose
+-- state-based half is Sba.cannotBeAttached. data/scenarios/aura's
+-- cr-303-4i-a-role-token-that-would-be-a-creature-is-not-created proves it. The
+-- Equipment branch has the same test with CR 301.5c's reconfigure exception,
+-- asked as the FAMILY (CR 702.151a's cost is not part of the question) and off
+-- the projection, so a granted reconfigure counts and Humility takes it away.
+-- The Fortification branch's has no exception (CR 301.6).
 --
 -- The first guard -- the destination naming `src` itself -- is CR 301.5c and CR
 -- 303.4d at once. Nothing for a source that is none of the three, per CR 701.3b.
@@ -282,10 +269,8 @@ attachableWithLastKnown player src host before =
 -- The destinations a Filter admits for a permanent being attached: battlefield
 -- permanents matching it, ascending, less the one the subject already holds.
 --
--- That exclusion is CR 701.3b's second sentence -- attaching a permanent to what
--- it is already attached to "does nothing" -- and it is also how Crown of the
--- Ages' "ANOTHER creature" is spelled, so a card omitting the word would behave
--- identically.
+-- That exclusion is CR 701.3b's second sentence, and so Crown of the Ages'
+-- "ANOTHER creature" needs no spelling of its own.
 --
 -- One candidate's VIEW carries the one field a projection cannot fill: whether
 -- the SUBJECT could legally be attached here (CR 701.3a). Answered by
@@ -306,17 +291,12 @@ attachableWithLastKnown player src host before =
 -- subject's, because the destination filter is that ability's card text. The two
 -- coincide for CR 303.4k, where the Aura's own rider is asking about the Aura.
 --
--- Passed in rather than built here because the two kinds of caller need
--- different ones and this function cannot tell them apart: a RESOLUTION hands
--- over Parun.Engine.Resolve.Slots.effectContext, so a destination filter naming a
--- slot an earlier clause bound is answered (CR 608.2c) -- Simic Guildmage's
--- "with the same controller" over its target Aura's host; CR 303.4f's entry
--- (entryHostsFor builds its own), CR 614.1c's EntryRewrite.EntersAttachedTo row
--- and turnUpHosts below use a bare Filter.contextFor, which is honest there
--- because an Aura's own enchant ability, an entry replacement's own text and a
--- CR 303.4k rider are card text with no resolution's slots behind them. Threading a resolution's `legal` map
--- and bindings through here for the two callers that have neither is what the
--- shared signature would otherwise force.
+-- Passed in rather than built here: a RESOLUTION hands over
+-- Parun.Engine.Resolve.Slots.effectContext, so a destination filter naming a
+-- slot an earlier clause bound is answered (CR 608.2c; Simic Guildmage's "with
+-- the same controller"). CR 303.4f's entry (entryHostsFor), CR 614.1c's
+-- EntryRewrite.EntersAttachedTo row and turnUpHosts below use a bare
+-- Filter.contextFor, being card text with no resolution's slots behind it.
 hostsFor :: Filter.Context -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 hostsFor context subject filter_ gs = hostsAmong (Set.toList (GameState.battlefield gs)) context subject filter_ gs
 

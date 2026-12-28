@@ -8,13 +8,9 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.DuringPhase as DuringPhase
 
--- | A bare object keyed by the record's field names, replacing the two-element
--- array this payload used to be.
---
--- The window is a PhaseSelector, so a rider naming a step nests it inside that
--- type's own `Step` tag. The codec does not also accept the older bare-phase
--- spelling: two spellings of one window is the thing Parun.Types.PhaseSelector
--- exists to prevent.
+-- | The window is a PhaseSelector, so a rider naming a step nests it inside
+-- that type's own `Step` tag. A bare phase is not accepted: two spellings of
+-- one window is what Parun.Types.PhaseSelector exists to prevent.
 codec :: Codec.Codec DuringPhase.DuringPhase
 codec =
   Fields.object $

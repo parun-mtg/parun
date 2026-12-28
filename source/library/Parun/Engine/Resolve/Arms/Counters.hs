@@ -282,8 +282,7 @@ counter settle resolving source controller legal (Counter.MkCounter ref mSlot mS
   --
   -- The battlefield conjunct is the rule's word "permanent" and a REGRESSION
   -- FENCE rather than a proved behaviour: Event.destroy refuses a card in a
-  -- graveyard on its own, so dropping the conjunct leaves the suite green
-  -- (Parun.CounterspellSpec's Golden Egg case).
+  -- graveyard on its own, so dropping the conjunct leaves the suite green.
   Foldable.for_ mSources $ \slot -> do
     after <- State.get
     let permanents = Set.toList (Set.fromList (filter (\src -> Set.member src (GameState.battlefield after)) (Maybe.mapMaybe (\oid -> Map.lookup oid sourceOf) countered)))
@@ -852,20 +851,19 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
         _
           -- "This may occur if the first and second objects are the same object".
           | Common.movablePair gs from to ->
-              -- "... or if either object is no longer in the
-              -- correct zone": the battlefield, every producer in
-              -- data/cards/ naming permanents on both sides. The
-              -- read also catches a phased-out `from`, which is off
-              -- GameState.battlefield still bearing its counters
-              -- (CR 702.26d): Parun.MoveCounterSpec's Reality
-              -- Ripple case proves it, and its sacrifice case CR
-              -- 122.2's.
+              -- "... or if either object is no longer in the correct zone": the
+              -- battlefield, every producer in data/cards/ naming permanents on
+              -- both sides. The read also catches a phased-out `from`, which is
+              -- off GameState.battlefield still bearing its counters (CR
+              -- 702.26d): data/scenarios/move-counter's cr-702-26b scenario
+              -- proves it, and its
+              -- an-artifact-sacrificed-in-response-to-its-own-trigger-moves-nothing
+              -- CR 122.2's.
               --
-              -- "... if the first object doesn't have the
-              -- appropriate kind of counter on it". `onFrom` also
-              -- leaves out a kind that can't be removed (CR 101.2;
-              -- Fear of Sleep Paralysis's ruling of 2024-09-20) and
-              -- one the destination refuses.
+              -- "... if the first object doesn't have the appropriate kind of
+              -- counter on it". `onFrom` also leaves out a kind that can't be
+              -- removed (CR 101.2; Fear of Sleep Paralysis's ruling of
+              -- 2024-09-20) and one the destination refuses.
               let onFrom = Common.movableCounters gs from to
                   -- CR 609.3 for a count larger than the object has: "it does only
                   -- as much as possible". The clamp is load-bearing --
@@ -1152,10 +1150,9 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
                       -- Every offered kind that one recipient alone can take:
                       -- a settled batch then has one legal distribution.
                       --
-                      -- The `takes` reads here and in
-                      -- `topUp` are a regression fence: no
-                      -- prohibition in the pool refuses a
-                      -- kind on one recipient alone.
+                      -- The `takes` reads here and in `topUp` are a regression
+                      -- fence: no prohibition in the pool refuses a kind on one
+                      -- recipient alone.
                       forced offered = Foldable.all (\kind -> Foldable.length (filter (takes kind) others) == 1) (Map.keys offered)
                       -- The first `n` counters of an allocation, recipients in
                       -- offered order and kinds ascending, so a transcript is
@@ -1178,33 +1175,27 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
                                   then pure (topUp offered Map.empty)
                                   else do
                                     answer <- Game.choose (Prompt.ChooseDistributedMovedCounters (Decide.deciderFor controller gs) controller fromOne spread offered (firstTo :| moreTo))
-                                    -- FILTERED, NOT TRUSTED: an object that was
-                                    -- not offered is dropped (the fold is over
-                                    -- `others`), a kind that was not offered is
-                                    -- dropped, a kind the recipient itself
-                                    -- refuses is dropped, and the tallies are
-                                    -- clamped in offered order to what the
-                                    -- first object actually holds (CR 609.3's
-                                    -- "only as much as possible"). Clamping in
-                                    -- an order rather than proportionally is
-                                    -- what keeps a transcript deterministic; an
+                                    -- FILTERED, NOT TRUSTED: an object that was not offered is
+                                    -- dropped (the fold is over `others`), a kind that was not
+                                    -- offered is dropped, a kind the recipient itself refuses is
+                                    -- dropped, and the tallies are clamped in offered order to
+                                    -- what the first object actually holds (CR 609.3's "only as
+                                    -- much as possible"). Clamping in an order rather than
+                                    -- proportionally is what keeps a transcript deterministic; an
                                     -- honest answer never reaches it.
                                     let step (remaining, acc) to =
                                           let wanted = Map.restrictKeys (Map.findWithDefault Map.empty to answer) (Map.keysSet offered)
                                               granted = Map.filter (> 0) (Map.mapMaybeWithKey (\kind n -> if takes kind to then Just (min n (Map.findWithDefault 0 kind remaining)) else Nothing) wanted)
                                            in (Map.differenceWith (\held n -> Just (held - n)) remaining granted, if Map.null granted then acc else Map.insert to granted acc)
                                         (unplaced, filtered) = Foldable.foldl' step (offered, Map.empty) others
-                                    -- An answer outside the spread is then
-                                    -- REPAIRED, Chosen's fallback posture: a
-                                    -- floor answered with nothing takes one
-                                    -- counter of the first kind offered
-                                    -- (Map.lookupMin); a settled batch places
-                                    -- what the answer left over, each onto the
-                                    -- first recipient taking it; one kind keeps
-                                    -- the lowest kind answered (else the first
-                                    -- offered), capped and topped up to its
-                                    -- count; and "up to one" keeps the first
-                                    -- counter answered.
+                                    -- An answer outside the spread is then REPAIRED, Chosen's
+                                    -- fallback posture: a floor answered with nothing takes one
+                                    -- counter of the first kind offered (Map.lookupMin); a
+                                    -- settled batch places what the answer left over, each onto
+                                    -- the first recipient taking it; one kind keeps the lowest
+                                    -- kind answered (else the first offered), capped and topped
+                                    -- up to its count; and "up to one" keeps the first counter
+                                    -- answered.
                                     pure $ case spread of
                                       MoveSpread.AnyNumber -> filtered
                                       MoveSpread.AtLeastOne
@@ -1219,11 +1210,10 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
                                                 kept = capAt owed (Map.filter (not . Map.null) (fmap (\x -> Map.restrictKeys x (Set.singleton kind)) filtered))
                                              in topUp (Map.singleton kind (owed - Foldable.sum (fmap Foldable.sum kept))) kept
                                       MoveSpread.UpToOne -> capAt 1 filtered
-                              -- The REMOVAL half, once per kind for this first
-                              -- object however many recipients share it:
-                              -- movePair's batching, CR 608.2f's first branch.
-                              -- The placements are below the sweep with the
-                              -- single-destination ones, and cannot batch across
+                              -- The REMOVAL half, once per kind for this first object
+                              -- however many recipients share it: movePair's batching, CR
+                              -- 608.2f's first branch. The placements are below the sweep
+                              -- with the single-destination ones, and cannot batch across
                               -- recipients, an arrival being on one object.
                               Foldable.for_ (Map.toList (Map.unionsWith (+) (Map.elems allocated))) $ \(kind, n) ->
                                 Monad.when (n > 0) (Event.removeCounters (Just controller) fromOne kind n)
@@ -1917,7 +1907,8 @@ removePlayerCounters resolving source controller legal (RemovePlayerCounters.MkR
 -- A linked payment (CR 607.2d) records the amount PAID on the source, as
 -- Effect.ChooseQuality's linked number is recorded, for Quantity.ChosenNumber
 -- to read; even at zero, so a later reading finds 0 rather than an earlier
--- payment. Parun.VanguardSpec's Maralen of the Mornsong Avatar cases prove it.
+-- payment. data/scenarios/vanguard's Maralen of the Mornsong Avatar scenarios
+-- prove it.
 payAny :: Settle.Settle -> (PlayerId.PlayerId -> ManaCost.ManaCost -> Natural.Type.Natural -> Game.Type.Game (Bool, [Response.Response])) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PayAny.PayAny -> Game.Type.Game ()
 payAny settle payMana resolving source controller legal (PayAny.MkPayAny resource slot linked payerRef upTo) = do
   gs0 <- State.get

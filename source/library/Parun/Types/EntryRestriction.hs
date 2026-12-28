@@ -45,37 +45,23 @@ data EntryRestriction = MkEntryRestriction
     -- sibling restriction spells, and for its reason: it names the RESTRICTED
     -- objects, never something they act on.
     affected :: Affected.Affected,
-    -- | Which zones the object must be LEAVING for the prohibition to reach it.
-    -- Grafdigger's Cage names the graveyard and the library; Worms of the Earth's
-    -- "lands can't enter the battlefield" names none, i.e. every zone, which is
-    -- the full set.
+    -- | Which zones the object must be LEAVING for the prohibition to reach it,
+    -- read as the zone it is in when the move is judged (CR 400.4a).
+    -- Grafdigger's Cage names the graveyard and the library; Worms of the
+    -- Earth's "lands can't enter the battlefield" names none, which is the full
+    -- set.
     --
-    -- Whether the set holds Zone.Battlefield is also what decides whether a
-    -- restriction reaches CR 111.5's token, since Parun.Engine.Event.Create.createTokens
-    -- asks about a token already minted onto the battlefield: a restriction that
-    -- names zones names off-battlefield ones, and only a zone-unscoped one carries
-    -- the full set.
+    -- Whether the set holds Zone.Battlefield also decides whether a restriction
+    -- reaches CR 111.5's token, since Parun.Engine.Event.Create.createTokens
+    -- asks about a token already minted onto the battlefield.
     --
-    -- A FIELD rather than an atom of the affected filter above, and this is the
-    -- difference between the card and a bug: @Affected.MatchingOffBattlefield@
-    -- alone reaches every zone but the battlefield -- INCLUDING THE STACK, where
-    -- an ordinary hardcast creature spell sits on its way to becoming a
-    -- permanent. Grafdigger's Cage does not touch that spell, and
-    -- Parun.EntryRestrictionSpec's "a hardcast creature spell still enters" is the
-    -- control leg that proves it.
-    --
-    -- Not Filter.IsInZone in the filter either, though that atom exists: it asks
-    -- where a candidate IS, and this asks where a MOVE is FROM. The two coincide
-    -- only while the object has not yet been re-homed, and CR 400.4a's "remains in
-    -- its previous zone" is a sentence about the move.
-    --
-    -- A Set rather than a Maybe: the pool's printings name two zones and none,
-    -- and Parun.Types.Zone is a small closed enum, so the empty-set case never has
-    -- to mean "all".
-    --
-    -- Read as the zone the object is in when the move is judged, which is CR
-    -- 400.4a's "its previous zone" -- the same zone it remains in when the
-    -- prohibition applies.
+    -- A FIELD rather than an atom of the affected filter:
+    -- @Affected.MatchingOffBattlefield@ alone reaches THE STACK too, where a
+    -- hardcast creature spell sits on its way to becoming a permanent.
+    -- data/scenarios/entry-restriction's "CR 101.2 a hardcast creature spell is
+    -- not in a graveyard or a library, so it still enters" proves the Cage
+    -- spares it. Filter.IsInZone asks where a candidate IS, and this asks where
+    -- a MOVE is FROM.
     origins :: Set.Set Zone.Zone
   }
   deriving (Eq, Ord, Show)

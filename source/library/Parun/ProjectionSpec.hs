@@ -333,22 +333,6 @@ gildedTrellis piker bonesplitter pacifism trellis =
       enchanted = S.attach pacifismId pikerId g3
    in (splitterId, snd (S.addPermanent trellis S.alice enchanted), snd (S.addPermanent trellis S.alice equipped))
 
--- Life and Limb, Blood Moon, a Bayou and a Shroofus Sproutsire, all under alice.
--- `limbFirst` controls the timestamp order (fresh timestamps ascend with
--- placement).
---
--- CR 613.8b's dependency LOOP, and it takes both permanents to see it. Life and
--- Limb depends on Blood Moon at the Bayou: CR 305.7's set deletes the Forest
--- subtype, so the Bayou leaves "all Forests". Blood Moon depends on Life and Limb
--- at Shroofus: the Saproling becomes a nonbasic land, so it enters "nonbasic
--- lands". Neither edge is visible at the other permanent, so only a relation
--- decided over the whole board sees the loop at all: asked one permanent at a
--- time, each reports a different one-way dependency, and the pair of answers is
--- one no single order of the two effects produces.
---
--- Shroofus is the pool's only printed nontoken Saproling. His combat-damage token
--- trigger never fires here: these cases read a projection off a board that runs
--- no combat.
 -- Synthetic Ferocious Chorus, Bad Moon, a Bog Wraith and a Child of Night, all
 -- alice's. `chorusFirst` controls the timestamp order (fresh timestamps ascend
 -- with placement).
@@ -420,25 +404,15 @@ bannerVehicle banner wurm kenrith dreadnought march =
 -- edge is one-way and CR 613.8b gives grant-then-Ascent in EITHER timestamp
 -- order.
 --
--- The Goblin Piker is vanilla, so the only activated ability on the enchanted one
--- is the granted one, and the bare one is what stops the Ascent reading as "every
--- creature". The granted ability is never activated: these cases read a
--- projection off a board that gives nobody priority.
+-- The bare Piker is what stops the Ascent reading as "every creature". The
+-- granted ability is never activated: these cases read a projection.
 --
--- The Ascent is SYNTHETIC -- {2}{U} Enchantment, whole text: "Creatures with an
--- activated ability that isn't a mana ability have flying." -- because no printed
--- continuous effect's affected set asks whether a permanent has an activated
--- ability. Scryfall o:"with activated abilities", o:/with an activated abilit/
--- and o:/(has|have) an activated abilit/, 2026-08-29: Ravager Wurm, Tsabo's Web,
--- Magewright's Stone, Zirda, the Dawnwaker and Tazri, Stalwart Survivor are the
--- whole pool, and each uses the question as a targeting restriction, an untap
--- restriction, a cost reduction or an activation restriction inside a granted
--- ability rather than as a layer's affected set. A card that would refute this:
--- any layer-6 effect phrased "creatures with an activated ability ...".
---
--- Presence of Gond is PRINTED -- {2}{G} Enchantment - Aura, "Enchant creature.
--- Enchanted creature has '{T}: Create a 1/1 green Elf Warrior creature token.'"
--- -- Oracle text verified against Scryfall, 2026-08-29.
+-- The Ascent ("Creatures with an activated ability that isn't a mana ability
+-- have flying.") is SYNTHETIC: Scryfall o:"with activated abilities", o:/with
+-- an activated abilit/ and o:/(has|have) an activated abilit/, 2026-08-29, find
+-- the question only as a targeting, untap or activation restriction or a cost
+-- reduction, never as a layer's affected set. Any layer-6 effect phrased
+-- "creatures with an activated ability ..." would replace it.
 ascentGond :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Bool -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState, GameState.GameState)
 ascentGond ascent gond piker ascentFirst =
   let (pikerId, g1) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)

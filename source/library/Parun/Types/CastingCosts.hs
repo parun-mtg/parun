@@ -53,36 +53,24 @@ data CastingCosts = MkCastingCosts
     -- paid" read; no keyword offers them, so they never make a spell kicked
     -- (CR 702.33d).
     optionalCosts :: [OptionalCost.OptionalCost],
-    -- | CR 118.9: this face's printed alternative costs, which its controller MAY
-    -- pay rather than the spell's mana cost (Fireblast). CR 118.9c: this does not
-    -- change the card's mana cost.
+    -- | CR 118.9: this face's printed alternative costs, which its controller
+    -- MAY pay rather than the spell's mana cost (Fireblast).
     --
-    -- A LIST because a card may print more than one, not because more than one may
-    -- be paid: CR 118.9a applies only one alternative cost to any one spell, which
-    -- is what makes Parun.Engine.Cost.costsFor's list a list of CANDIDATES the
-    -- caster picks from. Each carries its OWN mana part, which is how CR 118.6a's
-    -- second sentence falls out of the shape -- Fireblast's is Just [], a real,
-    -- taxable {0}, not Nothing, and Asmoranomardicadaistinaculdacar pays a {B/R}
-    -- for a printed cost that is Nothing.
+    -- A LIST of CANDIDATES the caster picks one from (CR 118.9a;
+    -- Parun.Engine.Cost.costsFor). Each carries its OWN mana part (CR 118.6a):
+    -- Fireblast's is Just [], a real, taxable {0}, not Nothing.
     --
-    -- Printed-only, and deliberately so: an effect that APPLIES an alternative
-    -- cost to a spell carries it elsewhere -- one-shot in Parun.Types.CastOffer,
-    -- standing in Parun.Types.PlayerEffect's PayRatherThanManaCost --
-    -- and one that GRANTS the card one rides the projection
-    -- (ProjectedCharacteristics.grantedAlternativeCosts, Mine Security), and
-    -- Parun.Engine.Cost.candidateCostsFor offers them all side by side. CR
-    -- 118.9 is about SPELLS, so this lives on a face and never on
-    -- ActivatedAbility -- a rules fact, not an elision.
+    -- Printed only. An alternative cost an effect applies is in
+    -- Parun.Types.CastOffer or Parun.Types.PlayerEffect's
+    -- PayRatherThanManaCost, and one an effect grants the card is
+    -- ProjectedCharacteristics.grantedAlternativeCosts;
+    -- Parun.Engine.Cost.candidateCostsFor offers them all side by side.
+    -- Flashback's rides its keyword, its gate being a ZONE (CR 702.34a). CR
+    -- 118.9 is about SPELLS, so ActivatedAbility has none.
     --
     -- An ability (CR 113.6d), so Parun.Engine.Cost.candidateCostsGiven offers
     -- none once a layer-6 wipe is in force on the card where it lies (CR
     -- 613.1f).
-    --
-    -- CONDITIONED only where the card states a condition (CR 611.3a), which is
-    -- Parun.Types.AlternativeCost's own field. Rule 702.34a's flashback cost is
-    -- still deliberately NOT one of these: its gate is a ZONE rather than a
-    -- condition over game state, so it rides its keyword and
-    -- Parun.Engine.Cost.costsFor offers it by zone.
     alternativeCosts :: [AlternativeCost.AlternativeCost],
     -- | CR 601.2f / 113.6d: this face's printed reductions of ITS OWN cost to
     -- cast -- Thrasta, Tempest's Roar's "This spell costs {3} less to cast for

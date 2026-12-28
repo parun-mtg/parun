@@ -120,23 +120,21 @@ meldable victims gs = do
 -- face-down characteristics, so that is what it gives the pile until CR
 -- 731.2f turns it up with the rest (Binding.setMergeCopy).
 --
--- CR 731.2h's flip components are stamped as a SECOND reading of the same merge,
--- both sides read again through Projection.copiableCharacteristicsFlipped and
--- nested in the stamp as PC.flipped, and Projection.stampedSnapshotOf spends it
--- once the merged permanent is flipped -- off a rewoven stored copy row's
--- PC.flipped while one covers the permanent. Two readings rather than one because CR 110.5a keeps status out of the
--- characteristics: flipping is no CR 613 layer to fold in later, and CR 731.2a
--- fixes this stamp's timestamp at the merge, so what the flip may reach is
--- decided here or nowhere.
+-- CR 731.2h's flip components are stamped as a SECOND reading of the same
+-- merge, both sides read again through
+-- Projection.copiableCharacteristicsFlipped and nested in the stamp as
+-- PC.flipped, and Projection.stampedSnapshotOf spends it once the merged
+-- permanent is flipped -- off a rewoven stored copy row's PC.flipped while one
+-- covers the permanent. Stamped here because flipping is no CR 613 layer to
+-- fold in later (CR 110.5a).
 --
 -- CR 731.2i's double-faced components are stamped as a TURNED reading beside
--- it, both sides read again with Game.withFaceTurned's double-faced card
--- turned over and its own flipped reading nested the same way, which Game.turnFaceOver
--- swaps in when the merged permanent transforms -- for the flipped reading's
--- reason, and flipped reading and all, since a flip component stays flipped (CR
--- 710.4).
--- Each component keeps the face it showed (Parun.Types.ShownComponent), and
--- Object.face is left to an unmerged permanent: Game.shownFace reads the pile's.
+-- it, both sides read again with Game.withFaceTurned's double-faced card turned
+-- over and its own flipped reading nested the same way, which Game.turnFaceOver
+-- swaps in when the merged permanent transforms (a flip component stays
+-- flipped, CR 710.4). Each component keeps the face it showed
+-- (Parun.Types.ShownComponent), and Object.face is left to an unmerged
+-- permanent: Game.shownFace reads the pile's.
 --
 -- CR 123.5b / 613.7k / 731.2b: the spell's stickers take new timestamps at the
 -- merge, in their order, after the host's, which keep theirs (CR 731.2c).

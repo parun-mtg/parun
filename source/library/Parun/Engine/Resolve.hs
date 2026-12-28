@@ -650,7 +650,8 @@ noteResolved oid controller = do
 -- The keyword is read off the PROJECTION, applyEpic's reading. The ability is
 -- armed with Expiry.Never for "for the rest of the game", epic's reason, and
 -- binds this id for Keyword.paradigmCopy to find in Snapshots.stackArchive.
--- Parun.CastSpec's "Paradigm" group proves both abilities.
+-- data/scenarios/echocasting-symposium-has-its-target-player-create-a-copy-of-your-creature.json
+-- proves the delayed ability.
 applyParadigm :: Settle.Settle -> ObjectId.ObjectId -> PlayerId.PlayerId -> Bool -> Game.Type.Game Bool
 applyParadigm settle oid controller firstOfName = do
   gs <- State.get
@@ -901,12 +902,10 @@ resolveChosenModes runSubgame stackId srcId modes = do
                   foldActions
                     (Resolve.Effect.settleWith runSubgame)
                     ( \(answers, picked, ran) (cIdx, clause) -> do
-                        -- CR 118.12's "If you do" first, off the same fold the
-                        -- spell path keeps. Proved on this path, not merely
-                        -- fenced: Aetherplasm's second clause hangs on its first,
-                        -- and Parun.CombatEffectSpec's "declining to return
-                        -- Aetherplasm skips the clause its 'If you do' hangs on"
-                        -- reddens when this conjunct is defeated.
+                        -- CR 118.12's "If you do" first, off the same fold the spell
+                        -- path keeps. Proved on this path by
+                        -- data/scenarios/combat-cost's "CR 608.2c declining to return
+                        -- Aetherplasm skips the clause its 'If you do' hangs on".
                         let hangs = IfTaken.Engine.holds ran clause
                         -- CR 701.46a's printed "if" next, read against `srcId` --
                         -- the rule says "this permanent", which is also why
@@ -1744,10 +1743,10 @@ resolveAbilityWith runSubgame abilId srcId ability = do
       -- Keyword.mintedBy writes, not on an effect's identity.
       --
       -- The crew rides on the event, so an intervening "if" reads only the
-      -- activation that caused the trigger (Parun.CrewSpec's Mighty Servant
-      -- of Leuk-o group). Read off the `obj` this resolution opened with:
-      -- resolveModesWith ends with CR 608.2n's cease, so a fresh lookup
-      -- answers Nothing.
+      -- activation that caused the trigger (data/scenarios/crew's cr-702-122e-*
+      -- scenarios). Read off the `obj` this resolution opened with:
+      -- resolveModesWith ends with CR 608.2n's cease, so a fresh lookup answers
+      -- Nothing.
       case ActivatedAbility.keyword ability of
         Just (Keyword.Crew _) ->
           State.modify'

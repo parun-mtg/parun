@@ -142,24 +142,25 @@ resolveTokens pid lots = do
   pure (outcome >>= Replacement.asTokens)
 
 -- CR 111.2: create tokens with the given effect-defined characteristics, each
--- shape at its own count, under `controller`'s control, summoning-sick (CR 302.6). A token is created from
--- nothing, so changeZone cannot mint it. Uses from = Battlefield, where to == from
--- can never read as a leave, and emits the enters event so CR 603.6a triggers fire
--- on the path a resolved permanent uses.
+-- shape at its own count, under `controller`'s control, summoning-sick (CR
+-- 302.6). A token is created from nothing, so changeZone cannot mint it. Its
+-- event uses from = Battlefield, which can never read as a leave, and it emits
+-- the enters event so CR 603.6a triggers fire on the path a resolved permanent
+-- uses.
 --
--- Plural by rules requirement, not convenience: CR 614.1/614.16 replacements scope
--- to the CREATION EVENT rather than each token, so the count is settled once up
--- front. Every token is then materialized, and only then does each run its OWN
--- entry loop -- CR 616.1g's containment, since creating a token contains that
--- token entering. Each entry loop is handed the whole batch, which excludes
+-- Plural because CR 614.1/614.16 replacements scope to the CREATION EVENT
+-- rather than each token, so the count is settled once up front. Every token is
+-- then materialized, and only then does each run its OWN entry loop -- CR
+-- 616.1g's containment, since creating a token contains that token entering.
+-- Each entry loop is handed the whole batch, which excludes
 -- simultaneously-entering siblings from any copy choice (CR 614.12a; see
 -- applyReplacementsIn for why 614.12a and not 614.13a).
 --
 -- A token whose text is GIVEN has empty `replacementEffects`, so its entry loop
--- returns immediately; a token copy of a Clone carries the copied permanent's own
--- `EntryR AsCopy`, which is CR 616.1g's worked example and what makes the nesting
--- observable. Parun.CopySpec's "none may copy a sibling" is the proof: deleting
--- the loop below leaves five 0/0 Clones for CR 704.5f to bury.
+-- returns immediately; a token copy of a Clone carries the copied permanent's
+-- own `EntryR AsCopy`, which is CR 616.1g's worked example and what makes the
+-- nesting observable. data/scenarios/copy's "five token Clones enter at once,
+-- each choosing, and none may copy a sibling" is the proof.
 --
 -- ANSWERS [] on three roads, which every caller must read: a departed player,
 -- CR 111.5's prohibition below, and resolveTokens declining.
@@ -169,31 +170,24 @@ resolveTokens pid lots = do
 -- row that could give a token to a departed player
 -- (Departure.givesControlOnEntryTo).
 --
--- Inline rather than delegating to a `createTokensFor` body: the project writes no
--- export lists, so a second top-level name would be a public door past the check.
+-- Inline, since the project writes no export lists: a second top-level name
+-- would be a public door past the check.
 --
--- The Maybe snapshot is CR 707.1's other kind of token -- one whose text is a
--- copy of a permanent rather than given (`copiedToken`) -- and it comes
--- through this one funnel rather than a second so that CR 614.16's count
--- replacement, CR 800.4b's departed-player guard and each token's own CR 614.12
--- entry loop are the same code for both kinds.
+-- The Maybe snapshot is CR 707.1's other kind of token, one whose text is a
+-- copy of a permanent (`copiedToken`).
 --
 -- `entering` is CR 122.6a's counters the effect says each token enters the
--- battlefield with -- CR 701.53a's incubate -- and it is passed beside `tapped`
--- rather than as a whole EntryRiders for the reason changeZoneAttaching keeps them
--- apart too: the record's other riders are answered elsewhere or are inert here
--- (CR 111.2 for `under`, CR 508.4 for `attacking`, CR 712.11a's card-only
--- scope for `transformed`), and handing this funnel the record would read as
--- though it applied them.
+-- battlefield with -- CR 701.53a's incubate. Not a whole EntryRiders: the
+-- record's other riders are answered elsewhere or inert here (CR 111.2 for
+-- `under`, CR 508.4 for `attacking`, CR 712.11a for `transformed`).
 --
--- `attached` is CR 303.4i's and CR 301.5e's "attached to", the same way round:
--- the EntryRiders field names a slot, and the caller has already read it, so what
--- arrives here is the answer. Nothing where the effect said nothing about an
--- attachment (every other token in the pool), and otherwise the objects it
--- named: one for Preston Garvey, Minuteman's target, several for Dunbarrow
--- Revivalist's "one of them", and none for rule 303.4i's "an object ... that
--- is undefined", which Preston Garvey reaches when the seat announces zero
--- targets for its "up to one target land you control".
+-- `attached` is CR 303.4i's and CR 301.5e's "attached to", the slot already
+-- read by the caller. Nothing where the effect said nothing about an
+-- attachment, and otherwise the objects it named: one for Preston Garvey,
+-- Minuteman's target, several for Dunbarrow Revivalist's "one of them", and
+-- none for rule 303.4i's "an object ... that is undefined", which Preston
+-- Garvey reaches when the seat announces zero targets for its "up to one target
+-- land you control".
 --
 -- `marks` is CR 702.128b's embalmed, which the creating ability gives the
 -- tokens (Keyword.createdMarks); empty from every other creator.
@@ -345,10 +339,9 @@ createTokens settle controller shapes die tapped entering attached marks = do
 -- conjure/cr-303-4i-perforator-crocodile-conjures-nothing-for-a-creature-with-protection-from-black
 -- proves the second.
 --
--- ASKED OF THE MINTED OBJECT: the legality reading is about its subtypes and its
--- enchant ability, and Parun.Engine.Projection answers for an object that is on
--- the board. Only the original lot's token can be an Aura, and then the event
--- can't happen, so an unhostable one refuses all of it.
+-- ASKED OF THE MINTED OBJECT, since Parun.Engine.Projection answers for an
+-- object that is on the board. Only the original lot's token can be an Aura,
+-- and then the event can't happen, so an unhostable one refuses all of it.
 --
 -- THE AURA TEST is the rule's own scope and not a card-identity read: CR 303.4i
 -- refuses the Aura, while CR 301.5e says an Equipment in the same position

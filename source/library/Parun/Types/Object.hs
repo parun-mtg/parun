@@ -167,23 +167,17 @@ data Object = MkObject
     -- claim when the derived controller stops matching it.
     sickness :: Sickness.Sickness,
     -- | CR 702.30a's window, per player: for a seat that has come to control
-    -- this permanent, how far the rule's "since the beginning of your last
-    -- upkeep" has run. A seat with no entry has no open window;
-    -- Parun.Types.ControlClock says why two states are needed where a flag is not
-    -- enough, and why there is no third.
+    -- this permanent, how far "since the beginning of your last upkeep" has
+    -- run. A seat with no entry has no open window; see
+    -- Parun.Types.ControlClock.
     --
-    -- SAMPLED rather than hooked, for `sickness` above's reason -- control is
-    -- DERIVED (CR 613.1b) and nothing announces a change. Event.sampleControl
-    -- opens a seat's window wherever it finds the permanent has arrived under
-    -- them, and Engine.advanceControlClock moves that seat's window on at the
-    -- beginning of their upkeep. Its one reader is
-    -- Parun.Engine.Quantity's ControlGained SinceLastUpkeep arm, through
-    -- Quantity.controlClockOf, which falls back to the CR 608.2h record
-    -- (Parun.Types.LastKnown.controlClock) for a permanent this one has left with.
+    -- SAMPLED rather than hooked, since control is DERIVED (CR 613.1b) and
+    -- nothing announces a change: Event.sampleControl opens a seat's window,
+    -- and Engine.advanceControlClock moves it on at the beginning of their
+    -- upkeep. Read through Quantity.controlClockOf, which falls back to
+    -- Parun.Types.LastKnown.controlClock (CR 608.2h).
     --
-    -- Per-incarnation: reset by newIncarnation (CR 400.7), which is rule 702.30a
-    -- read straight -- the permanent that comes back came under your control
-    -- then, and echo is owed again.
+    -- Per-incarnation (CR 400.7): echo is owed again.
     controlClock :: Map.Map PlayerId.PlayerId ControlClock.ControlClock,
     -- | CR 601.2: the choices bound while casting, by slot name. Empty for
     -- everything but a spell or ability on the stack. Per-incarnation: reset by
@@ -443,31 +437,25 @@ data Object = MkObject
     -- duration made since, which Parun.Engine.Game.acquisitionOf answers where
     -- no stored copy effect covers it. Per-incarnation, as the binding is.
     acquisition :: Acquisition.Acquisition,
-    -- | CR 601.2b: how many times did this SPELL's controller declare each
-    -- optional additional cost a keyword ability offers -- kicker and multikicker
-    -- (CR 702.33a/c), squad (CR 702.157a), offspring (CR 702.175a)? Stamped by
-    -- Parun.Engine.Cast onto the stack incarnation, and empty where none was.
+    -- | CR 601.2b: how many times this SPELL's controller declared each
+    -- optional additional cost a keyword offers -- kicker and multikicker (CR
+    -- 702.33a/c), squad (CR 702.157a), offspring (CR 702.175a). Stamped by
+    -- Parun.Engine.Cast onto the stack incarnation.
     --
-    -- KEYED BY THE KEYWORD, and a COUNT per INSTANCE of it: CR 702.33b's "kicker
-    -- [cost 1] and/or [cost 2]" has payoffs naming one of them (CR 702.33f), the
-    -- count is CR 702.33c's multikicker and squad's "for each time", and CR
-    -- 702.56b and CR 702.157b give each identical instance its own payments. The
-    -- ith entry in KeywordInstance order is the ith instance's
-    -- (KeywordDesignator.OfInstance), the ordinal Parun.Engine.Keyword.perPayment
-    -- mints its triggers by, and an Own key is a payment for one of the object's
-    -- own instances, which CR 607.2i links its own payoffs to
-    -- (KeywordDesignator.Printed).
-    -- Quantity.TimesPaid and Filter.Paid read the keys a KeywordDesignator
-    -- names. Stored
-    -- rather than projected, since it records a choice rather than a
-    -- characteristic, and so NOT a copiable value (CR 707.2): data/scenarios/cast's
-    -- "CR 707.2 a Clone of a paid Mage makes no token" is the proof.
+    -- KEYED BY THE KEYWORD, and a COUNT per INSTANCE of it (CR 702.33b,
+    -- 702.33f, 702.56b, 702.157b). The ith entry in KeywordInstance order is
+    -- the ith instance's (KeywordDesignator.OfInstance), the ordinal
+    -- Parun.Engine.Keyword.perPayment mints its triggers by; an Own key is a
+    -- payment for one of the object's own instances, which CR 607.2i links its
+    -- own payoffs to (KeywordDesignator.Printed).
     --
-    -- Per-incarnation, save for CR 400.7d's exception -- "an ability of a
-    -- permanent can reference information about the spell that became that
-    -- permanent as it resolved, including what costs were paid" -- which CR
-    -- 702.33e's payoff needs, so Parun.Engine.Event.Core.changeZoneAttaching carries it
-    -- across that one move, and Parun.Types.LastKnown keeps it for CR 608.2h.
+    -- NOT a copiable value (CR 707.2), recording a choice:
+    -- data/scenarios/cast's "CR 707.2 a Clone of a paid Mage makes no token"
+    -- proves it.
+    --
+    -- Per-incarnation, save for CR 400.7d's exception, across which
+    -- Parun.Engine.Event.Core.changeZoneAttaching carries it;
+    -- Parun.Types.LastKnown keeps it for CR 608.2h.
     paidCosts :: Map.Map Keyword.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Natural),
     -- | CR 702.104b: was tribute paid -- did the opponent this permanent's
     -- controller chose have it enter with the +1/+1 counters rule 702.104a's
@@ -486,26 +474,22 @@ data Object = MkObject
     -- Per-incarnation, and not copiable (CR 707.2): it records a choice rather
     -- than a characteristic, `paidCosts`'s argument.
     tributePaid :: Bool,
-    -- | CR 702.103b: is this object BESTOWED? Stamped by Parun.Engine.Cast at CR
-    -- 601.2b, and read by Parun.Engine.Projection.bestowGathered, which mints the
-    -- three modifications that rule names on every projection.
+    -- | CR 702.103b: is this object BESTOWED? Stamped by Parun.Engine.Cast at
+    -- CR 601.2b, and read by Parun.Engine.Projection.bestowGathered, which
+    -- mints that rule's modifications on every projection, under the object's
+    -- own timestamp (CR 613.7a, 702.103a).
     --
-    -- A Bool and not the effect's timestamp: CR 702.103a makes bestow a static
-    -- ability, so CR 613.7a gives its effect the object's own timestamp, which
-    -- bestowGathered reads instead. Carried across the stack-to-battlefield move
-    -- by Parun.Engine.Event.Core.changeZoneAttaching, `paidCosts`'s route, for a stronger
-    -- reason than rule 400.7d's: rule 702.103b's effects last until the permanent
-    -- the spell becomes ceases to be bestowed.
-    --
-    -- One-way, and cleared where "ceases to be bestowed" happens: CR 702.103f's
+    -- Carried across the stack-to-battlefield move by
+    -- Parun.Engine.Event.Core.changeZoneAttaching: rule 702.103b's effects last
+    -- until the permanent ceases to be bestowed. Cleared by CR 702.103f's
     -- unattachment (Parun.Engine.Event.Caused.detachIn), CR 702.103g's phasing
-    -- in unattached (Parun.Engine.Phasing.phaseIn) and CR 702.103e's illegal target
-    -- (Parun.Engine.Stack.resolveTopWith). CR 702.103c's copy is bestowed by
-    -- construction, which data/scenarios/copy's "CR 702.103c a copy of a bestowed
-    -- Rollicker resolves as a token Aura attached to the same host" proves; CR
-    -- 702.103g's phasing in unattached (CR 702.26i) the scenario
+    -- in unattached (Parun.Engine.Phasing.phaseIn) and CR 702.103e's illegal
+    -- target (Parun.Engine.Stack.resolveTopWith).
+    --
+    -- data/scenarios/copy's "CR 702.103c a copy of a bestowed Rollicker
+    -- resolves as a token Aura attached to the same host" and the scenario
     -- phasing/cr-702-103g-a-bestowed-aura-that-phases-in-unattached-is-a-creature-again
-    -- proves.
+    -- prove those rules.
     bestowed :: Bool,
     -- | CR 702.140a: is this SPELL a mutating creature spell? Stamped by
     -- Parun.Engine.Cast at CR 601.2b once the announcement settles on the
@@ -519,24 +503,13 @@ data Object = MkObject
     -- (Parun.Engine.Stack.resolveCardBacked).
     mutating :: Bool,
     -- | CR 719.3: was this object cast as a PROTOTYPED spell? Stamped by
-    -- Parun.Engine.Cast at CR 601.2b once the announcement settles on the
-    -- candidate CR 702.160a offers, and read by
-    -- Parun.Engine.Projection.View.withPrototype, which swaps CR 719.3b's
-    -- alternative mana cost, power, toughness and colours in for the printed
-    -- ones.
+    -- Parun.Engine.Cast at CR 601.2b, and read by
+    -- Parun.Engine.Projection.View.withPrototype, which swaps in CR 719.3b's
+    -- alternative values from Parun.Types.Keyword's Prototype arm. The swap
+    -- happens in the base characteristics, so a copy carries it (CR 719.2a).
     --
-    -- A Bool, `bestowed` above's shape: the values themselves live on the card,
-    -- in Parun.Types.Keyword's Prototype arm, so nothing about them has to be
-    -- copied onto the object. That also settles CR 719.2a -- the alternative set
-    -- is a copiable value because the swap happens in the base characteristics,
-    -- which is what Parun.Engine.Event.Copy.copiedSnapshot freezes.
-    --
-    -- CR 719.4 is the clearing rule: "in every zone except the stack or the
-    -- battlefield ... a prototype card has only its normal characteristics". So
-    -- this survives exactly the stack-to-battlefield move
-    -- (Parun.Engine.Event.Core.changeZoneAttaching, `bestowed`'s line) and no other,
-    -- CR 400.7's new incarnation taking it everywhere else.
-    --
+    -- CR 719.4 clears it everywhere but the stack and the battlefield, so it
+    -- survives exactly that move (Parun.Engine.Event.Core.changeZoneAttaching).
     -- Filter.IsPrototyped reads it, beside the copiable PC.prototyped that
     -- answers for a copy (CR 719.3c / 719.3d).
     prototyped :: Bool,
@@ -594,49 +567,32 @@ data Object = MkObject
     -- and carried across the one move CR 400.7d admits, `paidCosts`'s route.
     phyrexianLifePaid :: Natural.Natural,
     -- | CR 107.4h with CR 601.2h and CR 602.2b: the mana that was SPENT to pay
-    -- the cost of casting the SPELL that became this object, or of activating the
-    -- ability this object is. Berg Strider's "if {S} was spent to cast this
-    -- spell" and Forsworn Paladin's "if mana from a Treasure was spent to
-    -- activate this ability" are the readers.
-    --
-    -- THE UNITS and not the answer to one question, Parun.Types.ManaUnit already
-    -- carrying everything a card can ask, which leaves "was it snow?" and "was it
-    -- snow of one of the spell's own colours?" as reads rather than fields --
-    -- Parun.Engine.Filter.View.manaSpentTagColors is where the two are taken.
+    -- the cost of casting the SPELL that became this object (Berg Strider), or
+    -- of activating the ability this object is (Forsworn Paladin). THE UNITS
+    -- and not the answer to one question:
+    -- Parun.Engine.Filter.View.manaSpentTagColors reads them.
     --
     -- Written by Parun.Engine.Cost.recordPayment, for the caster's payment and
     -- CR 702.132a's assisting player's alike, and only once the payment has
-    -- settled: an unpaid cost is unwound to a state older than this write, even
-    -- where CR 734.1 lets the payer keep what the mana window did, so a rejected
-    -- cast records nothing. An ACTIVATION's units land on the ability object and
-    -- never on its source -- Parun.ManaSpec's "CR 400.7d an activation's record
-    -- goes on the ability object, not on its source" is the proof. Carried
-    -- across the one move CR 400.7d admits, `paidCosts`'s route, which is what Berg
-    -- Strider's clause needs.
+    -- settled, so a rejected cast (CR 734.1) records nothing. An ACTIVATION's
+    -- units land on the ability object and never on its source:
+    -- data/scenarios/mana-symbol's "CR 602.2a whole card: Forsworn Paladin's
+    -- target gains deathtouch" case reads them there. Carried across the one
+    -- move CR 400.7d admits, as `paidCosts` is.
     manaSpent :: Mana.Mana,
     -- | CR 107.3m: the value of X chosen for the SPELL that became this
-    -- permanent, which is the value of X for the permanent's
-    -- enters-the-battlefield replacement effects and for its
-    -- enters-the-battlefield triggered abilities. The replacement readers are CR
-    -- 306.5b's intrinsic loyalty ability (Nissa, Steward of Elements) and a CR
-    -- 614.1c row a CARD writes (Protean Hydra), both through
-    -- Parun.Engine.Quantity.substituteAnnouncedX, a CR 614.1d row's "if" clause
-    -- (Slumbering Trudge), through Parun.Engine.Projection.printedRowLives, and
-    -- a CR 614.1c "as [this]
-    -- enters" row's effects (Neverwinter Hydra), bound only while
-    -- Parun.Engine.Resolve.Effect.runEntryEffect runs them; the trigger's is CR 601.2c's
-    -- target count (Lost in the Maze), through Parun.Engine.Engine.placeBorne,
-    -- CR 603.4's intervening "if" on that same ability (Jacked Rabbit), through
-    -- Parun.Engine.Condition.interveningAmounts, and its effects (Pin Collection's cap),
-    -- through placeBorne's enteredX.
+    -- permanent, for its enters-the-battlefield replacement effects and
+    -- triggered abilities. Read through
+    -- Parun.Engine.Quantity.substituteAnnouncedX (Protean Hydra, CR 306.5b),
+    -- Parun.Engine.Projection.printedRowLives (Slumbering Trudge),
+    -- Parun.Engine.Resolve.Effect.runEntryEffect (Neverwinter Hydra),
+    -- Parun.Engine.Engine.placeBorne (Lost in the Maze) and
+    -- Parun.Engine.Condition.interveningAmounts (Jacked Rabbit).
     --
-    -- A SNAPSHOT copied across the move by Parun.Engine.Event.Core.changeZoneAttaching
-    -- off the departing spell's own `bindings`, never a live read, CR 601.2b
-    -- having fixed the number as the spell was cast. NOT the permanent's own X,
-    -- which rule 107.3m puts at 0 -- which is why substituteAnnouncedX puts it
-    -- into an entry row's quantity rather than into the permanent's text, and why
-    -- placeBorne reads it on CR 107.3m's own condition rather than for every
-    -- ability the permanent triggers.
+    -- A SNAPSHOT copied across the move by
+    -- Parun.Engine.Event.Core.changeZoneAttaching off the departing spell's own
+    -- `bindings`. NOT the permanent's own X, which rule 107.3m puts at 0, so
+    -- nothing writes it into the permanent's text.
     announcedX :: Maybe Natural.Natural,
     -- | CR 107.3 / 601.2h: the pool of `manaSpent` that paid the spell's or
     -- ability's {X}, what is left once the rest of the total cost is paid
@@ -676,29 +632,23 @@ data Object = MkObject
     -- replacement sees it. Nothing for every other object; per-incarnation
     -- and NOT a copiable value (CR 707.2). Read by Holder.PlayedBy.
     landPlayedBy :: Maybe PlayerId.PlayerId,
-    -- | CR 601.2b: the keyword ability that offered the cost this SPELL was cast
-    -- for -- Parun.Types.CandidateCost's tag, stamped by Parun.Engine.Cast onto the
-    -- stack incarnation, an evoke as it was printed (Keyword.paidAsPrinted).
-    -- Nothing for a printed or effect-granted cost. Read by
-    -- Quantity.CastUsing: CR 702.74a's "if its evoke cost was paid", CR
-    -- 702.109a's and CR 702.152a's "as long as this permanent's [dash or blitz]
-    -- cost was paid", and CR 702.138b's "escaped". The rules core reads it once
-    -- too, for CR 702.96b's targetless overloaded spell
+    -- | CR 601.2b: the keyword ability that offered the cost this SPELL was
+    -- cast for -- Parun.Types.CandidateCost's tag, stamped by
+    -- Parun.Engine.Cast, an evoke as it was printed (Keyword.paidAsPrinted).
+    -- Nothing for a printed or effect-granted cost. Read by Quantity.CastUsing
+    -- (CR 702.74a, 702.109a, 702.138b, 702.152a), and once by the rules core
+    -- for CR 702.96b's targetless overloaded spell
     -- (Parun.Engine.Keyword.castOverloaded).
     --
-    -- One field for every such keyword rather than a Bool per keyword, beside
-    -- `bestowed` and `prototyped` above, which stay: each has its own clearing
-    -- rule (CR 702.103e/f, CR 719.4) that this record has not.
+    -- `bestowed` and `prototyped` stay apart, each having its own clearing rule
+    -- (CR 702.103e/f, CR 719.4).
     --
-    -- Per-incarnation, save for CR 400.7d's exception -- the permanent a spell
-    -- became may reference "what costs were paid" -- so
-    -- Parun.Engine.Event.Core.changeZoneAttaching carries it across that one move,
-    -- `paidCosts`'s route, and Parun.Engine.Event.Entry.unlinkLostPayments clears
-    -- one a copy effect overwrote as it entered (CR 607.5). NOT a copiable value
-    -- (CR 707.2): a Clone of an evoked permanent was not cast for that cost. A
-    -- copy of the SPELL copies the alternative cost (CR 707.10) but isn't cast,
-    -- so it keeps evoke's, dash's and blitz's record and drops escape's (CR
-    -- 702.138b) and web-slinging's -- Parun.Engine.Keyword.copiedCastUsing.
+    -- Per-incarnation, save for CR 400.7d's exception, `paidCosts`'s route;
+    -- Parun.Engine.Event.Entry.unlinkLostPayments clears one a copy effect
+    -- overwrote as it entered (CR 607.5). NOT a copiable value (CR 707.2). A
+    -- copy of the SPELL keeps evoke's, dash's and blitz's record (CR 707.10)
+    -- and drops escape's and web-slinging's, not being cast (CR 702.138b,
+    -- Parun.Engine.Keyword.copiedCastUsing).
     castUsing :: Maybe Keyword.Keyword,
     -- | CR 702.152b: which of the spell's instances of `castUsing` was paid
     -- for, where Parun.Types.CandidateCost's `instanced` says. Carried,
@@ -713,31 +663,24 @@ data Object = MkObject
     -- for a spell that resolved or a printed ability's move. Per-incarnation and
     -- NOT a copiable value (CR 707.2). Read by Filter.EnteredUsing.
     enteredUsing :: Maybe Keyword.Keyword,
-    -- | CR 400.7g: the ability an EFFECT granted this card that ALLOWED it to be
-    -- cast -- "that ability will continue to apply to the new object that card
-    -- became after it moved to the stack as a result of being cast this way".
-    -- Stamped by Parun.Engine.Cast at CR 601.2b's announcement and turned back
-    -- into a layer-6 grant on every projection of the spell by
+    -- | CR 400.7g: the ability an EFFECT granted this card that ALLOWED it to
+    -- be cast. Stamped by Parun.Engine.Cast at CR 601.2b's announcement and
+    -- turned back into a layer-6 grant on every projection of the spell by
     -- Parun.Engine.Projection.castGrantGathered, so "a spell with flashback"
-    -- finds a Bolt cast under a granted flashback (CR 601.2h, Altar of the
-    -- Lost).
+    -- finds a Bolt cast under a granted flashback (Altar of the Lost).
     --
     -- Beside it, CR 611.2f's keywords a PlayerEffect.SpellsYouCast row gives
-    -- the spell as it is cast (Wand of the Worldsoul's convoke), which
-    -- begin to apply as it is put on the stack and so have to be here for CR
-    -- 601.2h's payment. A list, so two Dark Apostles' rows give two cascades.
-    -- So do CR 400.7h's keywords the exile permission it was cast under gives
-    -- it (ExilePlayPermission.keywords, Durnan of the Yawning Portal's
-    -- undaunted).
+    -- the spell as it is cast (Wand of the Worldsoul's convoke), here for CR
+    -- 601.2h's payment, and CR 400.7h's keywords from the exile permission it
+    -- was cast under (ExilePlayPermission.keywords). A list, so two Dark
+    -- Apostles' rows give two cascades.
     --
-    -- Only a GRANTED one: a printed permission projects off the face in every
-    -- zone, and stamping it here would report two instances of one keyword (CR
-    -- 113.2c). Cast.grantedCastKeyword is that test, and it is what makes this
-    -- rule 400.7g's field rather than a second castUsing above.
+    -- Only a GRANTED one (Cast.grantedCastKeyword): a printed permission
+    -- projects off the face in every zone, and stamping it here would report
+    -- two instances (CR 113.2c).
     --
-    -- NOT a copiable value (CR 707.2), and not per-permanent either: rule 400.7g
-    -- carries the ability onto the STACK object, so newIncarnation below clears
-    -- it and Parun.Engine.Event.Core.changeZoneAttaching does not write it back.
+    -- NOT a copiable value (CR 707.2), and the STACK object's alone:
+    -- newIncarnation below clears it.
     castGrants :: [Keyword.Keyword],
     -- | CR 400.7h / 601.2f: the cost changes the CR 601.3 permission this SPELL
     -- was cast under applies to its total once its targets are announced -- Mavinda,

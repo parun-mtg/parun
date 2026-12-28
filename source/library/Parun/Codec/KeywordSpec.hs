@@ -101,8 +101,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       Keyword.Haste
       " {\"type\":\"Haste\"} "
   -- CR 702.11b's plain hexproof takes no parameter, so it encodes as the bare
-  -- tag -- the wire format Slippery Bogle's committed printing already carries,
-  -- unchanged by rule 702.11d's quality arriving beside it.
+  -- tag beside rule 702.11d's quality.
   Spec.it s "Hexproof" $
     CommonSpec.assertCodec
       s
