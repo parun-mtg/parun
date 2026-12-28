@@ -60,7 +60,7 @@ spec s dataRoot registry = Spec.describe s "Sealed" $ do
       opening = do
         booster <- boosters
         coloured <- sound (Sealed.colouring registry booster)
-        pure (Sealed.opened coloured booster, sound . Sealed.built registry booster)
+        pure (Sealed.opened Sealed.count coloured booster, sound . Sealed.built registry booster)
       deckOf list = do
         listed <- sound (DeckList.parse registry list)
         Spec.assertEqWith s "bad lines" (DeckList.problems listed) []

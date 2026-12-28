@@ -25,14 +25,14 @@ import qualified Parun.Types.Key as Key
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 
--- | How many packs each entrant opens.
+-- | How many packs each entrant opens, in an event of sealed decks.
 count :: Int
 count = 6
 
--- | The packs the entrant at this place opens in the event of this key, from
--- boosters whose printings are `coloured` so.
-opened :: (PrintingIdentity.PrintingIdentity -> Set.Set Color.Color) -> Booster.Type.Booster -> Key.Key -> Int -> [[PrintingIdentity.PrintingIdentity]]
-opened coloured booster key i = Tournament.drawn (Tournament.drawing key (Tournament.MkPacks (Int.toNaturalSaturating i))) (Monad.replicateM count (Booster.open coloured booster))
+-- | This many packs, which the entrant at this place opens in the event of
+-- this key, from boosters whose printings are `coloured` so.
+opened :: Int -> (PrintingIdentity.PrintingIdentity -> Set.Set Color.Color) -> Booster.Type.Booster -> Key.Key -> Int -> [[PrintingIdentity.PrintingIdentity]]
+opened many coloured booster key i = Tournament.drawn (Tournament.drawing key (Tournament.MkPacks (Int.toNaturalSaturating i))) (Monad.replicateM many (Booster.open coloured booster))
 
 -- | Each printing's colours, of those a set's boosters balance
 -- (Booster.drawn).

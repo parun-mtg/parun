@@ -91,8 +91,8 @@ rarityIn booster printing = Maybe.fromMaybe Rarity.MkSpecial $ do
 -- lands ('split'). The rest of the pool is its sideboard.
 build :: (Printing.Printing -> Rarity.Rarity) -> Map.Map Color.Color Printing.Printing -> Map.Map Printing.Printing Natural.Type.Natural -> Deck.Deck
 build rarityOf plenty held =
-  let rated = ranked rarityOf held
-      castable colors = filter (Foldable.any (const True) . CardColors.castableFaces colors . Printing.card . snd) rated
+  let ordered = ranked rarityOf held
+      castable colors = filter (Foldable.any (const True) . CardColors.castableFaces colors . Printing.card . snd) ordered
       best n cards = (Foldable.sum (fmap fst (take n cards)), Foldable.length cards)
       main = strongest (best spells . castable) pairs
       ours = chosen spells (castable main)
@@ -106,7 +106,7 @@ build rarityOf plenty held =
       splashed = fmap fst (take 1 third)
       count = 40 - Foldable.length deckSpells
       circled = circle main
-      both = filter (Set.isSubsetOf main . CardColors.landColors) (fmap (circled . snd) rated)
+      both = filter (Set.isSubsetOf main . CardColors.landColors) (fmap (circled . snd) ordered)
       duals = take (if Foldable.null splashed then count else count - 3) both
       sources color = Foldable.length (filter (Set.member color . CardColors.landColors) duals)
       symbols = symbolsIn (Set.union main (Set.fromList splashed)) (fmap (Printing.card . snd) deckSpells)
@@ -125,8 +125,11 @@ spells = 23
 -- printing.
 ranked :: (Printing.Printing -> Rarity.Rarity) -> Map.Map Printing.Printing Natural.Type.Natural -> [(Integer, Printing.Printing)]
 ranked rarityOf held =
-  let rate printing = (Rating.rate (rarityOf printing) (Printing.card printing), printing)
-   in List.sortOn place (Foldable.concatMap (\(printing, count) -> replicate (Natural.toIntSaturating count) (rate printing)) (Map.toList held))
+  List.sortOn place (Foldable.concatMap (\(printing, count) -> replicate (Natural.toIntSaturating count) (rated rarityOf printing)) (Map.toList held))
+
+-- | A printing with its rating, given each one's rarity.
+rated :: (Printing.Printing -> Rarity.Rarity) -> Printing.Printing -> (Integer, Printing.Printing)
+rated rarityOf printing = (Rating.rate (rarityOf printing) (Printing.card printing), printing)
 
 -- | Where a rated card stands among others.
 place :: (Integer, Printing.Printing) -> (Ord.Down Integer, CardName.CardName, Maybe PrintingIdentity.PrintingIdentity)

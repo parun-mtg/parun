@@ -534,7 +534,7 @@ openPacks shell you set styles =
     key <- Key.fresh
     began <- Clock.getMonotonicTime
     let entrant name = Tournament.MkEntrant (Name.text <$> name) title Text.empty
-        packs = Sealed.opened coloured booster key 0
+        packs = Sealed.opened Sealed.count coloured booster key 0
         bots = fmap (\name -> entrant (Just name) []) (Lobby.botsNamedFor key you)
     changeEvent shell (const (Just (Tournament.new key (Tournament.MkSealed set) styles (entrant you packs : bots))))
     timed "Opened your packs" began
@@ -572,7 +572,7 @@ nextRound shell = do
         Just bot <- Tournament.unbuilt event -> do
           onwards <- withBoosters shell set $ \reg booster coloured _ -> do
             began <- Clock.getMonotonicTime
-            let packs = Sealed.opened coloured booster (Tournament.seed event) bot
+            let packs = Sealed.opened Sealed.count coloured booster (Tournament.seed event) bot
             case (,) <$> Identity.runIdentity (Sealed.missing reg event) <*> Identity.runIdentity (Sealed.built reg booster packs) of
               Left corpus -> notice shell [Text.pack (Exception.displayException corpus)]
               Right (_ : _, _) -> pure Navigate.MkToEvents
