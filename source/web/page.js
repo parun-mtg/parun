@@ -25,7 +25,7 @@ const engine = new Worker(engineUrl, { type: "module" });
 // (Parun.Web.Link.saved), unless a link joins another browser's game.
 const deckKey = "parun-deck:";
 const gameKey = "parun-game";
-engine.postMessage({ saved: Object.fromEntries(Object.keys(localStorage).filter((key) => key.startsWith(deckKey)).map((key) => [key.slice(deckKey.length), localStorage.getItem(key)])), game: offered ? "" : (localStorage.getItem(gameKey) ?? "") });
+engine.postMessage({ saved: Object.fromEntries(Object.keys(localStorage).filter((key) => key.startsWith(deckKey)).map((key) => [key.slice(deckKey.length), localStorage.getItem(key)])), game: offered ? "" : (localStorage.getItem(gameKey) ?? ""), event: localStorage.getItem("parun-event") ?? "" });
 // Safari runs WebAssembly far slower outside a secure context (#8419), and
 // plain http from a network address is not one.
 if (!isSecureContext) document.getElementById("insecure").hidden = false;
@@ -1317,6 +1317,10 @@ engine.onmessage = ({ data }) => {
   else if ("name" in data) {
     if (data.name) localStorage.setItem("parun-name", data.name);
     else localStorage.removeItem("parun-name");
+  }
+  else if ("event" in data) {
+    if (data.event) localStorage.setItem("parun-event", data.event);
+    else localStorage.removeItem("parun-event");
   }
   else if ("link" in data) linkStep(data.link);
   else if ("game" in data) keepGame(data.game);

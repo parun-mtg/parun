@@ -141,6 +141,13 @@ spec s = Spec.describe s "Parun.Web.Ending" $ do
       holds (Html.toText shown) "The next game starts once the players are ready."
       Spec.assertEqWith s "the buttons" (fmap (pressing shown) ["Next game", "Rematch", "New game"]) [Nothing, Nothing, Just Ending.MkNewGame]
 
+    Spec.it s "goes back to its event in place of a rematch, its next game first while the match goes on" $ do
+      let shown games = Ending.view Wording.unnamed (Just (after games)) Ending.MkEntered True ending
+          tapping games label = Html.labelled (Text.pack "button") (Text.pack label) (shown games) >>= \path -> Html.handler (Text.pack "click") path (shown games)
+      Spec.assertEqWith s "going on" (fmap (tapping [wonBy one]) ["Next game", "Back to the event", "New game"]) [Just Ending.MkNext, Just Ending.MkToEvent, Nothing]
+      Spec.assertEqWith s "over" (fmap (tapping [wonBy one, wonBy one]) ["Next game", "Back to the event", "Rematch", "New game"]) [Nothing, Just Ending.MkToEvent, Nothing, Nothing]
+      Spec.assertBool s (Text.isInfixOf (Text.pack "<button class=\"primary\" type=\"button\">Back to the event") (Html.toText (shown [wonBy one, wonBy one]))) "the way on"
+
     Spec.it s "headlines a match's result and score once it is won, and offers a rematch" $ do
       let shown = Ending.view Wording.unnamed (Just (after [wonBy one, wonBy two, wonBy one])) Ending.MkGoingOn True ending
           lost = Ending.view Wording.unnamed (Just (after [wonBy two, wonBy two])) Ending.MkGoingOn True ending {Ending.verdict = Ending.MkLost}

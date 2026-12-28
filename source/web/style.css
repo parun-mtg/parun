@@ -1621,6 +1621,147 @@ main.lobby.new-game.play-on {
   }
 }
 
+/* The lobby's two sides, a game and an event (Lobby.sidesView). */
+.segmented.sides {
+  align-self: flex-start;
+}
+
+#app .segmented.sides button {
+  padding: 8px 18px;
+}
+
+/* An event in progress or finished (Parun.Web.Tournament): its head, then
+   its standings beside its rounds and deck, stacked on a phone. */
+main.lobby.event {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (min-width: 760px) {
+  main.lobby.event {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  main.lobby.event > .sides,
+  main.lobby.event > .confirm,
+  main.lobby.event > .event-head {
+    grid-column: 1 / -1;
+  }
+}
+
+main.lobby.event > .sides {
+  justify-self: start;
+}
+
+.event-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.event-head h1 {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.event-head .choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.event-standings,
+.event-round,
+.event-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+}
+
+.event-rounds {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.event-standings h2,
+.event-round h2,
+.event-deck h2 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+table.standings {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.standings th,
+.standings td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.standings th {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.standings .number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.standings th.number:first-child,
+.standings td.number:first-child {
+  width: 3.5em;
+  text-align: center;
+}
+
+.standings tr.you td {
+  background: var(--act-soft);
+  font-weight: 700;
+}
+
+.event-round ul,
+.event-deck ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-round li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.event-round li:last-child {
+  border-bottom: 0;
+}
+
+.event-round li strong {
+  font-weight: 400;
+}
+
+.event-round li.you strong {
+  font-weight: 700;
+}
+
+.event-deck h3 {
+  margin: 12px 0 4px;
+  font-size: 14px;
+}
+
 #app button.start.is-ready {
   background: var(--act-soft);
   color: var(--text);

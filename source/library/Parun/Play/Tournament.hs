@@ -1,0 +1,326 @@
+{-# LANGUAGE Safe #-}
+
+-- | An event: one player and seven bots over three Swiss rounds of matches
+-- (Parun.Play.Series), everything random in it drawn from its seed. It holds
+-- no engine state, so any build reads one another kept.
+module Parun.Play.Tournament where
+
+import qualified Control.Monad as Monad
+import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
+import qualified Data.List as List
+import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
+import qualified Data.Ord as Ord
+import Data.Ratio ((%))
+import Data.Sequence ((|>))
+import qualified Data.Set as Set
+import qualified Data.Text as Text
+import qualified Data.Word as Word
+import qualified Numeric.Natural as Natural.Type
+import qualified Parun.Extra.Int as Int
+import qualified Parun.Extra.Natural as Natural
+import qualified Parun.JsonCodec.Arm as Arm
+import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Play.Generator as Generator
+import qualified Parun.Play.Key as Key
+import qualified Parun.Play.Series as Series
+import qualified Parun.Types.Difficulty as Difficulty
+import qualified Parun.Types.Generator as Generator.Type
+import qualified Parun.Types.Key as Key.Type
+import qualified Parun.Types.Persona as Persona
+import qualified Parun.Types.PlayerId as PlayerId
+
+data Tournament = MkTournament
+  { -- | What everything random in it is drawn from ('drawing').
+    seed :: Key.Type.Key,
+    kind :: Kind,
+    -- | Everyone in it, the player first.
+    entrants :: [Entrant],
+    -- | How every bot plays.
+    bots :: (Difficulty.Difficulty, Persona.Persona),
+    -- | Each round paired so far, oldest first, the player's pairing first in
+    -- each. The next is paired as one ends, up to 'length''.
+    rounds :: [[Pairing]],
+    -- | How many games have been dealt in it ('dealing').
+    deals :: Natural.Type.Natural
+  }
+  deriving (Eq, Show)
+
+-- | Where the entrants' decks come from.
+data Kind
+  = -- | Each brought one.
+    MkConstructed
+  deriving (Bounded, Enum, Eq, Show)
+
+data Entrant = MkEntrant
+  { -- | What they are called; none for a player who gave no name.
+    called :: Maybe Text.Text,
+    -- | Their deck's name when they entered.
+    deck :: Text.Text,
+    -- | Its list then, which every match starts from.
+    list :: Text.Text
+  }
+  deriving (Eq, Show)
+
+-- | Two entrants, by their places in 'entrants', in one round.
+data Pairing = MkPairing
+  { one :: Int,
+    two :: Int,
+    -- | Their match, the first of them its first player.
+    series :: Series.Series,
+    -- | Their decks as last played in it, sideboarded, by player; none
+    -- between two bots.
+    lists :: [Text.Text]
+  }
+  deriving (Eq, Show)
+
+-- | Where an entrant stands.
+data Standing = MkStanding
+  { -- | Counting from one.
+    place :: Natural.Type.Natural,
+    -- | Their place in 'entrants'.
+    entrant :: Int,
+    -- | The matches they have won and lost.
+    won :: Natural.Type.Natural,
+    lost :: Natural.Type.Natural,
+    -- | Three a match won.
+    points :: Natural.Type.Natural,
+    -- | The Magic Tournament Rules' tiebreakers (appendix C), in the order
+    -- they apply: the opponents' match-win percentage, the entrant's
+    -- game-win percentage, and the opponents'.
+    tiebreakers :: (Rational, Rational, Rational)
+  }
+  deriving (Eq, Show)
+
+-- | How many enter.
+size :: Int
+size = 8
+
+-- | How many rounds are played.
+length' :: Int
+length' = 3
+
+-- | What a draw is for, each its own part of the seed.
+data Drawing
+  = -- | The bots' decks and names.
+    MkField
+  | -- | The order that settles what no tiebreaker does.
+    MkLots
+  | -- | The pairings of this round, from one.
+    MkPairings Natural.Type.Natural
+  | -- | The matches between bots in this round.
+    MkResults Natural.Type.Natural
+  | -- | The game dealt after so many.
+    MkDeal Natural.Type.Natural
+  deriving (Eq, Show)
+
+-- | The key this is drawn from.
+drawing :: Key.Type.Key -> Drawing -> Key.Type.Key
+drawing key what =
+  let part :: Word.Word64 -> Natural.Type.Natural -> Key.Type.Key
+      part which n = Generator.derive (Generator.derive key which) (Natural.toWord64Saturating n)
+   in case what of
+        MkField -> part 0 0
+        MkLots -> part 1 0
+        MkPairings n -> part 2 n
+        MkResults n -> part 3 n
+        MkDeal n -> part 4 n
+
+-- | What these draws make from that key.
+drawn :: Key.Type.Key -> State.State Generator.Type.Generator a -> a
+drawn key draws = State.evalState draws (Generator.fromKey key)
+
+-- | An event of these entrants, its first round paired.
+new :: Key.Type.Key -> Kind -> (Difficulty.Difficulty, Persona.Persona) -> [Entrant] -> Tournament
+new key kind' bots' entered = paired (MkTournament key kind' entered bots' [] 0)
+
+-- | The event with its next round paired, if it has one: each pairing
+-- equally likely, of those in which nobody meets an opponent twice and the
+-- fewest wins lie between opponents.
+paired :: Tournament -> Tournament
+paired event
+  | Foldable.length (rounds event) >= length' = event
+  | otherwise =
+      let wins = Map.fromList (fmap (\s -> (entrant s, toInteger (won s))) (standings event))
+          winsOf i = Map.findWithDefault 0 i wins
+          met = Set.fromList (fmap (\p -> (one p, two p)) (Foldable.concat (rounds event)))
+          every = matchings [0 .. Foldable.length (entrants event) - 1]
+          fresh = filter (Foldable.all (\pair -> Set.notMember pair met)) every
+          gap pairs = Foldable.sum (fmap (\(a, b) -> abs (winsOf a - winsOf b)) pairs)
+          -- Eight players always have one over three rounds.
+          among = if Foldable.null fresh then every else fresh
+          closest = filter ((== Foldable.minimum (fmap gap among)) . gap) among
+          number = Natural.length (rounds event) + 1
+          begun (a, b)
+            | a == 0 = let held = listsOf event [a, b] in MkPairing a b (Series.new held) held
+            | otherwise = MkPairing a b (Series.new []) []
+       in case NonEmpty.nonEmpty closest of
+            Nothing -> event
+            Just options -> event {rounds = rounds event <> [fmap begun (drawn (drawing (seed event) (MkPairings number)) (Generator.pick options))]}
+
+-- | The deck lists these entrants entered with.
+listsOf :: Tournament -> [Int] -> [Text.Text]
+listsOf event = fmap (foldMap list . entrantAt event)
+
+-- | The entrant at this place in 'entrants'.
+entrantAt :: Tournament -> Int -> Maybe Entrant
+entrantAt event i = Maybe.listToMaybe (drop i (entrants event))
+
+-- | Every way to split these into pairs, each pair, and the pairs, in the
+-- order given; an odd one is left out.
+matchings :: [a] -> [[(a, a)]]
+matchings among = case among of
+  first : rest@(_ : _) -> do
+    (before, other : after) <- fmap (\n -> splitAt n rest) [0 .. Foldable.length rest - 1]
+    ((first, other) :) <$> matchings (before <> after)
+  _ -> [[]]
+
+-- | The player's match still to win, if any, and its round, from one.
+current :: Tournament -> Maybe (Natural.Type.Natural, Pairing)
+current event = do
+  (_, pairings) <- List.unsnoc (rounds event)
+  yours <- Maybe.listToMaybe pairings
+  (Natural.length (rounds event), yours) <$ Monad.guard (Series.undecided (series yours))
+
+-- | Whether every round is played.
+finished :: Tournament -> Bool
+finished event = Foldable.length (rounds event) >= length' && Maybe.isNothing (current event)
+
+-- | Whether the event waits on this game of the player's match in this
+-- round, both counted from one: not one it has counted.
+awaits :: Natural.Type.Natural -> Natural.Type.Natural -> Tournament -> Bool
+awaits round' game event = case current event of
+  Just (at, yours) -> at == round' && Series.number (series yours) == game
+  Nothing -> False
+
+-- | The event once this game of the player's, in this round, came out so,
+-- `picked` the seat drawn to choose who played first, if one was, and played
+-- with these lists; as it was where it does not wait on that game
+-- ('awaits'). As the match ends the bots' matches of the round are drawn, and
+-- the next round is paired.
+report :: Natural.Type.Natural -> Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Series.Outcome -> [Text.Text] -> Tournament -> Tournament
+report round' game picked outcome played event
+  | not (awaits round' game event) = event
+  | otherwise = case List.unsnoc (rounds event) of
+      Just (before, yours : others) ->
+        let after = Series.after picked outcome (series yours)
+            counted = yours {series = after, lists = played}
+         in if Series.undecided after
+              then event {rounds = before <> [counted : others]}
+              else paired event {rounds = before <> [counted : drawn (drawing (seed event) (MkResults round')) (traverse simulated others)]}
+      _ -> event
+
+-- | A match between two bots, each game a fair coin's.
+simulated :: (Monad m) => Pairing -> State.StateT Generator.Type.Generator m Pairing
+simulated pairing
+  | Series.undecided (series pairing) = do
+      side <- Generator.between 0 1
+      let games = series pairing
+      simulated pairing {series = games {Series.winners = Series.winners games |> Just (PlayerId.MkPlayerId side)}}
+  | otherwise = pure pairing
+
+-- | The key of the next game dealt, and the event with it dealt: a game
+-- dealt again is another game.
+dealing :: Tournament -> (Key.Type.Key, Tournament)
+dealing event = (drawing (seed event) (MkDeal (deals event)), event {deals = deals event + 1})
+
+-- | An entrant's matches played out, each as the opponent, the entrant's
+-- place in the match, and the match.
+playedBy :: Tournament -> Int -> [(Int, PlayerId.PlayerId, Series.Series)]
+playedBy event i = do
+  pairing <- Foldable.concat (rounds event)
+  Monad.guard (not (Series.undecided (series pairing)))
+  ((two pairing, PlayerId.MkPlayerId 0, series pairing) <$ Monad.guard (one pairing == i))
+    <> ((one pairing, PlayerId.MkPlayerId 1, series pairing) <$ Monad.guard (two pairing == i))
+
+-- | A percentage as a tiebreaker counts it: at least a third.
+floored :: Rational -> Rational
+floored = max (1 % 3)
+
+-- | An entrant's match-win percentage.
+matchWins :: Tournament -> Int -> Rational
+matchWins event i =
+  let matches = playedBy event i
+      won' = filter (\(_, side, games) -> Series.winner games == Just side) matches
+   in floored (share (Foldable.length won') (Foldable.length matches))
+
+-- | An entrant's game-win percentage: three points a game won and one a game
+-- drawn, of three a game.
+gameWins :: Tournament -> Int -> Rational
+gameWins event i =
+  let games = foldMap (\(_, side, s) -> fmap ((,) side) (Foldable.toList (Series.winners s))) (playedBy event i)
+      worth (side, winner) = case winner of
+        Nothing -> 1
+        Just pid -> if pid == side then 3 else 0
+   in floored (share (Foldable.sum (fmap worth games)) (3 * Foldable.length games))
+
+-- | So many of so many; none of none is nothing.
+share :: Int -> Int -> Rational
+share part whole = if whole == 0 then 0 else toInteger part % toInteger whole
+
+-- | Every entrant where they stand, first place first: by points, then each
+-- tiebreaker, then the lots drawn for the event.
+standings :: Tournament -> [Standing]
+standings event =
+  let everyone = [0 .. Foldable.length (entrants event) - 1]
+      lots = Map.fromList (zip (drawn (drawing (seed event) MkLots) (Generator.shuffle everyone)) [0 :: Int ..])
+      averaged f opponents = if Foldable.null opponents then floored 0 else Foldable.sum (fmap f opponents) / toRational (Foldable.length opponents)
+      standing i =
+        let matches = playedBy event i
+            opponents = fmap (\(other, _, _) -> other) matches
+            won' = Int.toNaturalSaturating (Foldable.length (filter (\(_, side, games) -> Series.winner games == Just side) matches))
+         in MkStanding
+              { place = 0,
+                entrant = i,
+                won = won',
+                lost = Natural.length matches - won',
+                points = 3 * won',
+                tiebreakers = (averaged (matchWins event) opponents, gameWins event i, averaged (gameWins event) opponents)
+              }
+      order s = (Ord.Down (points s), Ord.Down (tiebreakers s), Map.lookup (entrant s) lots)
+   in zipWith (\n s -> s {place = n}) [1 ..] (List.sortOn order (fmap standing everyone))
+
+codec :: Codec.Codec Tournament
+codec =
+  Fields.object $
+    MkTournament
+      <$> Fields.required "seed" (reading "not a seed" Common.text Key.fromHex Key.toHex) seed
+      <*> Fields.required "kind" Arm.enum kind
+      <*> Fields.required "entrants" (Common.list entrantCodec) entrants
+      <*> ( (,)
+              <$> Fields.required "difficulty" Arm.enum (fst . bots)
+              <*> Fields.required "persona" Arm.enum (snd . bots)
+          )
+      <*> Fields.required "rounds" (Common.list (Common.list pairingCodec)) rounds
+      <*> Fields.required "deals" Common.natural deals
+
+-- | Another codec's values read as these, or refused for this reason.
+reading :: String -> Codec.Codec b -> (b -> Maybe a) -> (a -> b) -> Codec.Codec a
+reading refusal other from to =
+  Codec.MkCodec
+    { Codec.encode = Codec.encode other . to,
+      Codec.decode = Codec.decode other Monad.>=> maybe (Left (Text.pack refusal)) Right . from,
+      Codec.schema = Codec.schema other
+    }
+
+entrantCodec :: Codec.Codec Entrant
+entrantCodec =
+  Fields.object $
+    MkEntrant
+      <$> Fields.required "called" (Common.maybe Common.text) called
+      <*> Fields.required "deck" Common.text deck
+      <*> Fields.required "list" Common.text list
+
+pairingCodec :: Codec.Codec Pairing
+pairingCodec =
+  let index = reading "not a place" Common.natural Natural.toInt Int.toNaturalSaturating
+   in Fields.object $
+        MkPairing
+          <$> Fields.required "one" index one
+          <*> Fields.required "two" index two
+          <*> Fields.required "series" Series.codec series
+          <*> Fields.required "lists" (Common.list Common.text) lists

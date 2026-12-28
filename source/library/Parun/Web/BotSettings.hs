@@ -6,6 +6,7 @@
 module Parun.Web.BotSettings where
 
 import qualified Control.Monad as Monad
+import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Parun.Play.Opponent as Opponent
 import qualified Parun.Types.Difficulty as Difficulty
@@ -58,3 +59,11 @@ botView suffix pickLevel pickStyle (level, style) =
           Element.el "label" [] [Element.attr "for" (Text.pack styleId)] [Element.string "Style"],
           choice styleId "bot-persona" pickStyle Opponent.personaName style
         ]
+
+-- | A bot playing at the difficulty of this name, as it was where none has it.
+levelled :: Text.Text -> (Difficulty.Difficulty, Persona.Persona) -> (Difficulty.Difficulty, Persona.Persona)
+levelled typed (level, style) = (Maybe.fromMaybe level (Opponent.named Opponent.difficultyName (Text.unpack typed)), style)
+
+-- | A bot playing as the persona of this name, as it was where none has it.
+styled :: Text.Text -> (Difficulty.Difficulty, Persona.Persona) -> (Difficulty.Difficulty, Persona.Persona)
+styled typed (level, style) = (level, Maybe.fromMaybe style (Opponent.named Opponent.personaName (Text.unpack typed)))

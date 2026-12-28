@@ -10,6 +10,8 @@
 module Parun.Web.Lobby where
 
 import qualified Control.Monad as Monad
+import qualified Control.Monad.Trans.Class as Trans
+import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
@@ -39,7 +41,9 @@ import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Play.Command as Command
+import qualified Parun.Play.Generator as Generator
 import qualified Parun.Play.Opponent as Opponent
+import qualified Parun.Play.Tournament as Tournament
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.Types.AttackOption as AttackOption
@@ -54,6 +58,7 @@ import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
+import qualified Parun.Types.Key as Key
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -79,6 +84,7 @@ import qualified Parun.Web.Level as Level
 import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Name as Name
 import qualified Parun.Web.Route as Route
+import qualified Parun.Web.Tournament as Web.Tournament
 import qualified Text.Read as Read
 
 data Lobby = MkLobby
@@ -145,8 +151,20 @@ data Lobby = MkLobby
     refusal :: Maybe Text.Text,
     -- | The game to play on from a replay's position, which seats as the
     -- replay does; Nothing for a new game.
-    playingOn :: Maybe PlayOn
+    playingOn :: Maybe PlayOn,
+    -- | What a new game's lobby shows: this, or events ('tournament').
+    side :: Side,
+    -- | The event in progress, or one to start.
+    tournament :: Web.Tournament.Screen
   }
+  deriving (Eq, Show)
+
+-- | What the lobby is for.
+data Side
+  = -- | A game, or a match of a few.
+    MkGames
+  | -- | An event (Parun.Web.Tournament).
+    MkEvents
   deriving (Eq, Show)
 
 -- | A game to play on from a replay's position: its seats as the
@@ -843,6 +861,10 @@ data Event
   | -- | Makes the seat at the place at the table whose number is chosen,
     -- yours first, from zero, this team's emperor (CR 809.2).
     MkEmperorSeat Natural.Type.Natural
+  | -- | Shows the lobby's other side.
+    MkSide Side
+  | -- | Something done about an event.
+    MkTournament Web.Tournament.Event
   deriving (Eq, Show)
 
 -- | A lobby whose decks are still to read, nothing chosen yet, your seat
@@ -870,12 +892,47 @@ new =
       teams = Map.empty,
       emperors = Map.empty,
       refusal = Nothing,
-      playingOn = Nothing
+      playingOn = Nothing,
+      side = MkGames,
+      tournament = Web.Tournament.new
     }
 
 -- | A new lobby with this deck yours, on the shelf it is on.
 holding :: Text.Text -> Lobby
 holding name = browsed (\b -> b {DeckBrowser.shelf = DeckBrowser.shelfOf name}) new {mine = Just name}
+
+-- | The lobby on its side for events, the deck chosen for one yours unless
+-- one was already.
+forEvents :: Lobby -> Lobby
+forEvents lobby = lobby {side = MkEvents, tournament = (tournament lobby) {Web.Tournament.entering = Monad.mplus (Web.Tournament.entering (tournament lobby)) (mine lobby)}}
+
+-- | The lobby with this the event in progress or finished, if any.
+withEvent :: Maybe Tournament.Tournament -> Lobby -> Lobby
+withEvent running lobby = lobby {tournament = (tournament lobby) {Web.Tournament.running = running, Web.Tournament.leaving = False}}
+
+-- | The lobby as it opens: on its side for events while there are matches of
+-- one to play.
+opened :: Lobby -> Lobby
+opened lobby = if Web.Tournament.inProgress (tournament lobby) then forEvents lobby else lobby
+
+-- | Whether the lobby shows its side for events, which a game played on has
+-- none of.
+eventful :: Lobby -> Bool
+eventful lobby = side lobby == MkEvents && Maybe.isNothing (playingOn lobby)
+
+-- | The deck to start an event with chosen as yours is for a game alone:
+-- what the event's side shows of the decks.
+entering :: Lobby -> Lobby
+entering lobby =
+  new
+    { browser = browser lobby,
+      mine = Web.Tournament.entering (tournament lobby),
+      naming = foldMap (Map.singleton 0) (yourName lobby)
+    }
+
+-- | The lobby as its decks are chosen from on the side it shows.
+choosingDecks :: Lobby -> Lobby
+choosingDecks lobby = if eventful lobby then entering lobby else lobby
 
 -- | How the bot at this place in 'theirs' plays, of these 'bots'.
 botAt :: Int -> Map.Map Int (Difficulty.Difficulty, Persona.Persona) -> (Difficulty.Difficulty, Persona.Persona)
@@ -908,7 +965,7 @@ deleted :: Text.Text -> Lobby -> Lobby
 deleted name lobby =
   let emptied :: Maybe Text.Text -> Maybe Text.Text
       emptied = Monad.mfilter (/= name)
-   in browsed (DeckBrowser.deleted name) lobby {mine = emptied (mine lobby), theirs = fmap emptied (theirs lobby)}
+   in browsed (DeckBrowser.deleted name) lobby {mine = emptied (mine lobby), theirs = fmap emptied (theirs lobby), tournament = (tournament lobby) {Web.Tournament.entering = emptied (Web.Tournament.entering (tournament lobby))}}
 
 -- | The lobby holding these decks under these formats and these names, what
 -- was chosen and typed kept.
@@ -982,6 +1039,28 @@ dealt :: (Monad m) => (Seq.Seq Text.Text -> m (Maybe Text.Text)) -> (Text.Text -
 dealt roll keeps among =
   let next name = keeps name >>= \kept -> if kept then pure (Just name) else dealt roll keeps (Seq.filter (/= name) among)
    in roll among >>= maybe (pure Nothing) next
+
+-- | The bots of an event started with your deck, each with a listed name no
+-- other holds and a deck drawn from the 'opponents' of yours ('dealt'), none
+-- twice until every one is, all drawn from this key; none where no deck may
+-- meet yours.
+botsDrawn :: (Monad m) => Key.Key -> (Text.Text -> m Bool) -> Lobby -> m [(Name.Name, Text.Text)]
+botsDrawn key keeps lobby =
+  let among = opponents lobby
+      roll left
+        | Seq.null left = pure Nothing
+        | otherwise = (\i -> Seq.lookup (Natural.toIntSaturating i) left) <$> Generator.between 0 (Int.toNaturalSaturating (Seq.length left) - 1)
+      deckFrom = dealt roll (Trans.lift . keeps)
+      go held left n
+        | n <= 0 = pure []
+        | otherwise = do
+            first <- deckFrom left
+            drawn <- maybe (deckFrom among) (pure . Just) first
+            named <- roll (Seq.fromList (Name.free held))
+            case (,) <$> (named >>= Name.listed) <*> drawn of
+              Nothing -> pure []
+              Just (name, deck) -> ((name, deck) :) <$> go (Just name : held) (Seq.filter (/= deck) (if Maybe.isNothing first then among else left)) (n - 1)
+   in State.evalStateT (go [yourName lobby] among (Tournament.size - 1)) (Generator.fromKey (Tournament.drawing key Tournament.MkField))
 
 -- | A card a planar deck may hold (CR 901.3): its name and whether it is a
 -- phenomenon card; nothing for any other card, or a synthetic one.
@@ -1194,13 +1273,37 @@ update event typed lobby
 abandons :: Event -> Text.Text -> Lobby -> Bool
 abandons event typed lobby = case event of
   MkStart -> Maybe.isJust (playingOn lobby) || Either.isRight (startable lobby)
+  MkTournament Web.Tournament.MkPlay -> not (Web.Tournament.underway (tournament lobby))
   _ -> nextLink (updated event typed lobby) /= nextLink lobby
 
 -- | The lobby once the game in progress is abandoned, and the event asked
 -- about and its value typed, to do next; nothing where none was asked
 -- about.
 abandoned :: Lobby -> Maybe (Lobby, (Event, Text.Text))
-abandoned lobby = (,) lobby {paused = False, abandoning = Nothing} <$> abandoning lobby
+abandoned lobby = (,) (letGo lobby) <$> abandoning lobby
+
+-- | The lobby with no game set aside, or asked about.
+letGo :: Lobby -> Lobby
+letGo lobby = lobby {paused = False, abandoning = Nothing, tournament = (tournament lobby) {Web.Tournament.underway = False}}
+
+-- | The lobby shown with a game set aside, one of the event's where so.
+setAside :: Bool -> Lobby -> Lobby
+setAside entered lobby = lobby {paused = True, tournament = (tournament lobby) {Web.Tournament.underway = entered}}
+
+-- | 'updated' on the lobby's side for events, where the decks are chosen from
+-- for one.
+eventUpdated :: Event -> Text.Text -> Lobby -> Lobby
+eventUpdated event typed lobby =
+  let chose =
+        let after = newGameUpdated event typed (entering lobby)
+         in lobby {browser = browser after, tournament = (tournament lobby) {Web.Tournament.entering = mine after}}
+   in case event of
+        MkPick _ -> chose
+        MkBrowse _ -> chose
+        MkCancel -> newGameUpdated event typed lobby
+        MkSide _ -> newGameUpdated event typed lobby
+        MkTournament _ -> newGameUpdated event typed lobby
+        _ -> lobby
 
 -- | 'update' before any ready flag is cleared; a game played on changes
 -- only as 'seatedOn' has it, each invite following it ('invitedFor'), by
@@ -1224,7 +1327,7 @@ updated event typed lobby =
           _ ->
             let seated = seatedOn event typed table
              in invitedFor lobby {playingOn = Just seated, naming = renamed (begun table) (begun seated) (naming lobby)}
-        Nothing -> fresh
+        Nothing -> if eventful lobby then eventUpdated event typed lobby else fresh
 
 -- | The option whose value was chosen, among these, each with its value and
 -- its label.
@@ -1332,8 +1435,8 @@ newGameUpdated event typed lobby =
           | otherwise -> lobby
         MkFill _ -> lobby
         MkTakeSeat _ -> lobby
-        MkDifficulty i -> maybe lobby (\d -> styled i (\(_, p) -> (d, p))) (Opponent.named Opponent.difficultyName (Text.unpack typed))
-        MkPersona i -> maybe lobby (\p -> styled i (\(d, _) -> (d, p))) (Opponent.named Opponent.personaName (Text.unpack typed))
+        MkDifficulty i -> styled i (BotSettings.levelled typed)
+        MkPersona i -> styled i (BotSettings.styled typed)
         MkAbandon -> lobby
         MkResume -> lobby
         MkCancel -> lobby {abandoning = Nothing}
@@ -1354,6 +1457,9 @@ newGameUpdated event typed lobby =
         MkTeam place
           | place >= 0 && Int.toNaturalSaturating place < seatCount lobby, Just n <- Read.readMaybe (Text.unpack typed), Just team <- Integer.toNatural n, team < teamChoices lobby -> lobby {teams = Map.insert place team (teams lobby)}
           | otherwise -> lobby
+        MkSide MkEvents -> forEvents lobby
+        MkSide MkGames -> lobby {side = MkGames}
+        MkTournament event' -> lobby {tournament = Web.Tournament.update event' typed (tournament lobby)}
         MkEmperorSeat team
           | variantOf lobby == MkEmperor, Just place <- Read.readMaybe (Text.unpack typed), Foldable.elem place (membersOf lobby team) -> lobby {emperors = Map.insert team place (emperors lobby)}
           | otherwise -> lobby
@@ -1473,7 +1579,7 @@ linked invitee f lobby = settled lobby (reinvited invitee f lobby)
 -- connecting or dropping.
 settled :: Lobby -> Lobby -> Lobby
 settled before after =
-  let matchupOf l = (hostSees l, mine l, theirs l, locals l, options l, teams l, emperors l, playingOn l, fmap (\invite -> (connected invite, guestDeck invite)) (invites l), fmap sees (spectators l))
+  let matchupOf l = (side l, hostSees l, mine l, theirs l, locals l, options l, teams l, emperors l, playingOn l, fmap (\invite -> (connected invite, guestDeck invite)) (invites l), fmap sees (spectators l))
    in if matchupOf before == matchupOf after
         then after
         else (unready after) {refusal = Nothing}
@@ -1530,6 +1636,7 @@ rematch level seats invited handed came here (next, onlookers) =
 starts :: Lobby -> Bool
 starts lobby =
   not (Map.null (invites lobby))
+    && not (eventful lobby)
     && Maybe.isNothing (hostSees lobby)
     && Either.isRight (settings lobby)
     && ready lobby
@@ -1720,7 +1827,58 @@ pressable :: Lobby -> Bool
 pressable = Maybe.isNothing . blocking
 
 view :: Lobby -> Html.Html Event
-view lobby = maybe (newGameView lobby) (playOnView lobby) (playingOn lobby)
+view lobby = maybe (if eventful lobby then eventView lobby else newGameView lobby) (playOnView lobby) (playingOn lobby)
+
+-- | The switch between the lobby's sides.
+sidesView :: Lobby -> Html.Html Event
+sidesView lobby =
+  let tab which title =
+        let on = side lobby == which
+         in Element.el "button" (Monad.guard on *> ["on"]) [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if on then "true" else "false")), Element.on "click" (MkSide which)] [Element.string title]
+   in Element.el "div" ["segmented", "sides"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "What to play")] [tab MkGames "Game", tab MkEvents "Event"]
+
+-- | The lobby's side for events: the one in progress or finished, else
+-- starting one, its deck chosen as a game's is.
+eventView :: Lobby -> Html.Html Event
+eventView lobby =
+  let screen = tournament lobby
+      chooser = entering lobby
+      name = mine chooser
+      held =
+        Element.el
+          "div"
+          ["lobby-seat", "on"]
+          []
+          [ Element.el
+              "div"
+              ["seat-pick"]
+              []
+              [ Element.el "span" ["seat-deck"] [] $ case name of
+                  Just deck -> [DeckBrowser.pips (Map.findWithDefault Set.empty deck (DeckBrowser.palette (browser lobby))), Element.el "span" ["seat-deck-name"] [] [Element.text (snd (DeckBrowser.describe (DeckBrowser.titles (browser lobby)) deck))]]
+                  Nothing -> [Element.el "span" ["seat-deck-name"] [] [Element.string "No deck yet"]],
+                Element.el "span" ["seat-note", "muted"] [] [Element.string (maybe "Choose one to start" (DeckBrowser.counted (browser lobby)) name)]
+              ]
+          ]
+   in case Web.Tournament.running screen of
+        Just running ->
+          Element.el "main" ["lobby", "event"] [] $
+            sidesView lobby : foldMap (pure . abandoningView lobby) (abandoning lobby) <> fmap (fmap MkTournament) (Web.Tournament.view sectionsOf screen running)
+        Nothing ->
+          Element.keyed
+            "main"
+            ["lobby", "new-game", "new-event"]
+            []
+            [ (Text.pack "seats", Element.el "section" ["seats"] [Element.attr "aria-label" (Text.pack "Event")] (sidesView lobby : fmap (fmap MkTournament) (Web.Tournament.entry screen held (blocking chooser) (Either.fromLeft [] (startable chooser))))),
+              (Text.pack "browser", browserView chooser),
+              (Text.pack "detail", detailView chooser)
+            ]
+
+-- | A deck list's cards under each section it has, as the page titles it.
+sectionsOf :: Text.Text -> [(String, [(Natural.Type.Natural, Text.Text)])]
+sectionsOf contents = do
+  among <- NonEmpty.groupAllWith (\(section, _, _) -> section) (sectioned contents)
+  let (section, _, _) = NonEmpty.head among
+  pure (Text.unpack (DeckList.heading section), fmap (\(_, n, card) -> (n, CardName.unwrap card)) (NonEmpty.toList among))
 
 -- | The lobby of a new game: the seats, the decks and the deck chosen.
 newGameView :: Lobby -> Html.Html Event
@@ -1948,7 +2106,8 @@ seatsView lobby =
       plays = Maybe.isNothing (watching lobby)
       alone = plays && seatCount lobby == 1
    in Element.el "section" ["seats"] [Element.attr "aria-label" (Text.pack "Seats")] $
-        [ Element.el "h1" [] [] [Element.string "New game"],
+        [ sidesView lobby,
+          Element.el "h1" [] [] [Element.string "New game"],
           hostView lobby,
           Element.el "span" ["eyebrow"] [] [Element.string "At the table"]
         ]
@@ -2127,23 +2286,28 @@ optionsView lobby =
 -- | Start, or Ready with players invited, and what it waits on; else,
 -- asked about, whether to abandon the game in progress.
 startView :: Lobby -> Html.Html Event
-startView lobby = case abandoning lobby of
-  Just asked ->
-    Element.el
-      "section"
-      ["panel", "confirm"]
-      [Element.attr "role" (Text.pack "alertdialog"), Element.attr "aria-label" (Text.pack "Abandon the game in progress?")]
-      [ Element.el "p" [] [] [Element.string "Starting a new game abandons the one in progress, which Replays won't keep."],
-        Element.el
-          "div"
-          ["choices"]
-          []
-          [ Element.button ["primary", "resume"] MkResume [Element.string "Resume"],
-            Element.button [] MkAbandon [Element.string (if fst asked == MkStart then "Abandon and play" else "Abandon and invite")],
-            Element.button [] MkCancel [Element.string "Cancel"]
-          ]
-      ]
-  Nothing -> starting lobby
+startView lobby = maybe (starting lobby) (abandoningView lobby) (abandoning lobby)
+
+-- | Whether to abandon the game in progress for this event, asked.
+abandoningView :: Lobby -> (Event, Text.Text) -> Html.Html Event
+abandoningView lobby asked =
+  let kept
+        | Web.Tournament.underway (tournament lobby) = "Starting a new game abandons the one in progress. Your event stays: that game is dealt again when you go back to it."
+        | otherwise = "Starting a new game abandons the one in progress, which Replays won't keep."
+   in Element.el
+        "section"
+        ["panel", "confirm"]
+        [Element.attr "role" (Text.pack "alertdialog"), Element.attr "aria-label" (Text.pack "Abandon the game in progress?")]
+        [ Element.el "p" [] [] [Element.string kept],
+          Element.el
+            "div"
+            ["choices"]
+            []
+            [ Element.button ["primary", "resume"] MkResume [Element.string "Resume"],
+              Element.button [] MkAbandon [Element.string (if Foldable.elem (fst asked) [MkStart, MkTournament Web.Tournament.MkPlay] then "Abandon and play" else "Abandon and invite")],
+              Element.button [] MkCancel [Element.string "Cancel"]
+            ]
+        ]
 
 -- | Start, or Ready with players invited to a game the host plays, and what
 -- it waits on.

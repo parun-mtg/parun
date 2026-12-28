@@ -555,7 +555,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
   Spec.it s "CR 100.4 / 103.1 a whole best-of-three match with a guest who sideboards between its games, dropping and rejoining as they do: they are told its score from their side, and play on with the deck they left" $ do
     let mine = Text.pack "4 Grizzly Bears\n3 Forest\n\nSideboard\n1 Forest\n"
         swapped = Text.pack "3 Grizzly Bears\n4 Forest\n\nSideboard\n1 Grizzly Bears\n"
-    games <- wholeMatch s registry (const swapped) (Link.MkDealt ((Text.pack "Host", mine) :| [(Text.pack "Guest", mine)]) Nothing [] [0] Map.empty GameSettings.plain Nothing (Just (Series.new [mine, mine])))
+    games <- wholeMatch s registry (const swapped) (Link.MkDealt ((Text.pack "Host", mine) :| [(Text.pack "Guest", mine)]) Nothing [] [0] Map.empty GameSettings.plain Nothing (Just (Series.new [mine, mine])) Nothing)
     Spec.assertEqWith s "the decks of each game" (fmap (\(lists, _, _) -> lists) games) [[mine, mine], [mine, swapped]]
     Foldable.for_ (zip games ["Best of three: Player 1 leads 1-0.", "Player 1 wins the match 2-0"]) $ \((_, shown, _), said) ->
       Spec.assertBool s (Text.isInfixOf (Text.pack said) shown) (Text.unpack shown)
@@ -1440,7 +1440,7 @@ sameAgain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> NonEmpty.NonEmpty
 sameAgain s matchup script outcome whole counts = do
   let steps = fmap fst (made whole)
       handedAt = Foldable.length (takeWhile (not . isHanded) steps)
-      game stepped = Link.MkSaved (Generator.key (S.seeded 1)) (Link.MkLobby (Link.MkDealt (pure (Text.pack "one", Text.empty)) Nothing [] [] Map.empty GameSettings.plain Nothing Nothing)) Map.empty stepped Nothing
+      game stepped = Link.MkSaved (Generator.key (S.seeded 1)) (Link.MkLobby (Link.MkDealt (pure (Text.pack "one", Text.empty)) Nothing [] [] Map.empty GameSettings.plain Nothing Nothing Nothing)) Map.empty stepped Nothing
       after k = List.dropWhile (\(n, _, _) -> n < k) . prompts
   Spec.assertBool s (Foldable.length steps > handedAt + 1) "setup: the seat is handed over, and another answers"
   Foldable.for_ (fmap (handedAt +) counts) $ \k -> do

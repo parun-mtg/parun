@@ -176,6 +176,7 @@ import qualified Parun.Play.Match.FlagSpec
 import qualified Parun.Play.OpponentSpec
 import qualified Parun.Play.SeriesSpec
 import qualified Parun.Play.SideboardingSpec
+import qualified Parun.Play.TournamentSpec
 import qualified Parun.PlaySpec
 import qualified Parun.PlayerEffectSpec
 import qualified Parun.PlayerViewSpec
@@ -277,6 +278,7 @@ import qualified Parun.Web.SideboardingSpec
 import qualified Parun.Web.StopsMenuSpec
 import qualified Parun.Web.StopsSpec
 import qualified Parun.Web.TableSpec
+import qualified Parun.Web.TournamentSpec
 import qualified Parun.Web.WireSpec
 import qualified Parun.WebCardSpec
 import qualified Parun.WebManabrewHostSpec
@@ -402,6 +404,7 @@ spec s dataRoot reference corpus = do
   Parun.Play.GeneratorSpec.spec s
   Parun.Play.KeySpec.spec s
   Parun.Play.SeriesSpec.spec s
+  Parun.Play.TournamentSpec.spec s
   Parun.Play.SideboardingSpec.spec s
   Parun.Play.Ab.ConfigSpec.spec s
   Parun.Play.Ab.PoolSpec.spec s
@@ -579,6 +582,7 @@ spec s dataRoot reference corpus = do
   Parun.Web.StopsMenuSpec.spec s
   Parun.Web.StopsSpec.spec s
   Parun.Web.TableSpec.spec s
+  Parun.Web.TournamentSpec.spec s
   Parun.Web.ReplaySpec.spec s
   Parun.Web.RouteSpec.spec s
   Parun.Web.NavigateSpec.spec s
