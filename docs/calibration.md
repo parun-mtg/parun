@@ -228,6 +228,25 @@ side on one machine, the CPU time including loading the cards:
 
 `parun play` and the web client keep playing without finals.
 
+### The search tree at the play budget, 2026-12-28
+
+`--method 1=tree` against `flat` at `--cutoff 40 --finals 0`, over core-set
+precons, on four cores in one sitting of about an hour and a half, built from
+`87c51ded2`:
+
+```
+parun ab --jobs 4 --decks precon --batch 2 --max-batches 32 --limit 1200 \
+  --cutoff 40 --finals 0 --method 1=tree tree-against-flat
+```
+
+| Verdict | Deals | Won both ways | Lost both ways | Split | Left out | Game win rate | Sign test p |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| not better | 64 | 4 | 9 | 51 | 0 | 46.1% | 0.267 |
+
+The test stopped after 16 batches at a log likelihood ratio of -3.25, past
+"not better" at -2.94. 13 deals that count can't say the tree is worse. `flat`
+stays the default, and `--method tree` stays available.
+
 ## Fitting the evaluation weights
 
 `parun fit` fits the search bot's evaluation weights (`Parun.Types.Weights`)
