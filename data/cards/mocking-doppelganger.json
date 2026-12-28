@@ -63,10 +63,7 @@
                                       "type": "Shares",
                                       "value": {
                                         "anchor": {
-                                          "type": "AnyPermanent",
-                                          "value": {
-                                            "type": "IsSource"
-                                          }
+                                          "type": "Source"
                                         },
                                         "trait": {
                                           "type": "Name"

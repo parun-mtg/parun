@@ -3747,7 +3747,6 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Light-Paws, Emperor's Voice", 1), -- its search's filter, negated, at AnyPermanent
         ("Volo, Guide to Monsters", 2), -- its cast trigger's spell filter, negated, at AnyPermanent and AnyGraveyardCard
         ("Konda's Banner", 2), -- its two static abilities' affected sets, at AnyPermanent
-        ("Mocking Doppelganger", 1), -- its copy's static ability's affected set, Name at AnyPermanent
         ("Heroic Defiance", 1), -- its static ability's affected set, at MostCommonPermanent
         ("Common Cause", 1), -- its static ability's affected set, Color at CommonToEachPermanent
         ("Frostpyre Arcanist", 1), -- its search's filter, at AnyGraveyardCard
@@ -5754,8 +5753,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- answerable only where the CONTEXT supplies them:
   -- Parun.Engine.Projection.withCharacteristicsOf fills them together, for every context Projection.sourceContext frames and for CR
   -- 509.1b's pairwise walks, and they are empty inside the CR 613 layer fold
-  -- (but for the names Projection.applyModification fills, which Marvin,
-  -- Murderous Mimic's static lend reads) and in a bare Filter.contextFor -- so
+  -- (but for the names Projection.modificationContext fills, which Marvin,
+  -- Murderous Mimic's static lend reads, and what Projection.affectedContext
+  -- fills) and in a bare Filter.contextFor -- so
   -- the atom in a card's affected set or static condition would be a silent
   -- False. Outside a face's own pairwise position
   -- (Spitfire Handler's, Ironclaw Curse's, Okk's company), a wish's filter (Synthetic Wishful
@@ -5767,7 +5767,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- which Resolve.Slots.effectContext frames through Projection.framedWith),
   -- a static lend's lenders, names only
   -- (Marvin, Murderous Mimic's), and the affected set of a static applied
-  -- after every layer, measures only (Baeloth Barrityl, Entertainer's), and a
+  -- after every layer, measures and names only (Baeloth Barrityl,
+  -- Entertainer's and Mocking Doppelganger's), and a
   -- printed cost modifier's spells or permanents (Mistform Warchief's, which
   -- Parun.Engine.PlayerEffect.contextFor frames through Projection.framedWith),
   -- only Parun.Engine.Keyword's keywords and Parun.Engine.Ring's emblem write them, and
@@ -5810,15 +5811,16 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                     pure (occurrences needle (atomJson (CardAbilities.cards lend)))
                 )
         -- An affected set of a static ability applied after every layer (CR
-        -- 613.11), matched in Projection.affectedContext, which fills the
-        -- source's measures off the layers before; its other atoms stay out.
+        -- 613.11), printed or granted, matched in Projection.affectedContext,
+        -- which fills the source's measures and names off the layers before;
+        -- its other atoms stay out.
         inRulesStatics needle c =
-          if needle /= ofSource
+          if Foldable.notElem needle [ofSource, sameName]
             then 0
             else
               Foldable.sum
                 ( do
-                    a <- Face.staticAbilities (CardSpec.surveyedFace c)
+                    a <- Face.staticAbilities (CardSpec.surveyedFace c) <> CardSpec.grantedStaticAbilities (CardSpec.surveyedFace c)
                     Monad.guard (Foldable.all ((== Layer.Rules) . Projection.layer) (StaticAbility.modifications a))
                     Affected.Matching f <- [StaticAbility.affected a]
                     pure (occurrences needle (atomJson f))
@@ -5868,6 +5870,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Marvin, Murderous Mimic's is in a static lend's lenders" (admitted sameName (CardSpec.survey (S.combinedFace marvin)), outside sameName (CardSpec.survey (S.combinedFace marvin))) ((0, 0, 0, 0, 0, 1, 0, 0, 0), 0)
     baeloth <- S.printingOf s registry "Baeloth Barrityl, Entertainer"
     Spec.assertEqWith s "Baeloth Barrityl, Entertainer's is in a goad's affected set" (admitted ofSource (CardSpec.survey (S.combinedFace baeloth)), outside ofSource (CardSpec.survey (S.combinedFace baeloth))) ((0, 0, 0, 0, 0, 0, 1, 0, 0), 0)
+    doppelganger <- S.printingOf s registry "Mocking Doppelganger"
+    Spec.assertEqWith s "Mocking Doppelganger's is in its copy's goad's affected set" (admitted sameName (CardSpec.survey (S.combinedFace doppelganger)), outside sameName (CardSpec.survey (S.combinedFace doppelganger))) ((0, 0, 0, 0, 0, 0, 1, 0, 0), 0)
     -- The resolved row's blocker filter is pairwise too, and Space Beleren's +1
     -- writes one there.
     beleren <- S.printingOf s registry "Space Beleren"
@@ -5881,7 +5885,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- NOT vacuous the other way either: the same counter over a hand-built face
     -- that DOES carry each atom -- buried under all three combinators, in a
     -- layer-6 static ability's affected set, outside the after-every-layer
-    -- position Projection.affectedContext fills measures for -- finds it. An effect's ObjectRef would answer
+    -- position Projection.affectedContext is read in -- finds it. An effect's ObjectRef would answer
     -- (Resolve.Slots.effectContext frames it, as it does a search's filter), but
     -- no card writes one there, so the lint refuses it in the safe direction.
     piker <- S.printingOf s registry "Goblin Piker"
