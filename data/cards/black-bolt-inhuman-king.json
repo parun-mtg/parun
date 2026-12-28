@@ -114,7 +114,6 @@
           "condition": {
             "type": "BecomesTargeted",
             "value": {
-              "batching": "OneOrMore",
               "relation": "Opponent"
             }
           },

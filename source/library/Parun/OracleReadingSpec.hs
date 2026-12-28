@@ -110,6 +110,7 @@ import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
+import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
@@ -2843,6 +2844,70 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "removed this way" (Foldable.length (heard "{t}, remove one or more +1/+1 counters from ~: gain control of target creature with power less than or equal to the number of +1/+1 counters removed this way.")) 0
     -- No filter reads the cards in a hand but as an amount worked out for it.
     Spec.assertEqWith s "a rule on attacking" (Foldable.length (heard "creatures with power greater than the number of cards in your hand can't attack.")) 0
+
+  Spec.it s "reads \"that creature\", \"that card\" and \"that player\" for what was dealt with before" $ do
+    let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        standing = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        aura = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Enchantment), Scope.bearer = Set.singleton (Filter.HasCardType CardType.Creature)}
+        effects scope text = do
+          a <- Ability.parse scope (Text.pack text)
+          m <- case a of
+            Ability.Spell m -> [m]
+            Ability.Triggered t -> [TriggeredAbility.modal t]
+            _ -> []
+          Foldable.concatMap (Foldable.toList . Mode.allEffects) (Modal.modes m)
+        named = SlotName.MkSlotName . Text.pack
+    Foldable.for_
+      [ "Return target creature to its owner's hand. Create X 1/1 green Saproling creature tokens, where X is that creature's mana value.",
+        "~ deals 3 damage to target player or planeswalker. That player or that planeswalker's controller discards two cards.",
+        "Counter target spell unless its controller pays {3}. That player discards a card.",
+        "Destroy target land, then ~ deals damage to that land's controller equal to the number of land cards in that player's graveyard.",
+        "For each creature target player controls, create a token that's a copy of that creature.",
+        "Sacrifice a creature. When you do, all creatures get -X/-X until end of turn, where X is the sacrificed creature's toughness."
+      ]
+      (wanting Scope.empty)
+    Foldable.for_
+      [ "Whenever ~ becomes the target of a spell or ability an opponent controls, counter that spell or ability unless its controller pays {2}.",
+        "Whenever ~ becomes the target of a spell or ability an opponent controls, destroy target nonland permanent that player controls.",
+        "Whenever a creature with a fungus counter on it dies, create a 1/1 green Saproling creature token for each fungus counter on that creature.",
+        "Whenever a creature you control with a counter on it dies, you may return another target permanent card with mana value less than or equal to the number of counters on that creature from your graveyard to your hand.",
+        "Whenever you cast a creature spell, that creature enters with an additional +1/+1 counter on it.",
+        "Whenever you discard a card, exile that card from your graveyard.",
+        "When ~ becomes monstrous, it deals damage to each opponent equal to the number of cards in that player's hand.",
+        "As long as you control exactly one creature, that creature gets +3/+3 and has lifelink.",
+        "Whenever ~ becomes unattached from a permanent, destroy that permanent."
+      ]
+      (wanting standing)
+    -- The creature the spell or ability targets, not the spell or ability.
+    let gained e = case e of
+          Effect.GainControl g -> [GainControl.ref g]
+          _ -> []
+    Spec.assertEqWith s "that creature" (Foldable.concatMap gained (effects aura "whenever enchanted creature becomes the target of a spell or ability, that spell or ability's controller gains control of that creature.")) [ObjectRef.InSlot (named "became")]
+    -- The creature chosen, not the card revealed.
+    let dealt e = case e of
+          Effect.DealDamage d -> fmap DamagePart.ref (Foldable.toList (DealDamage.parts d))
+          _ -> []
+    Spec.assertEqWith s "that card and that creature" (Foldable.concatMap dealt (effects Scope.empty "choose target attacking creature. reveal the top card of your library. ~ deals damage equal to that card's mana value to that creature.")) [ObjectRef.InSlot (named "target")]
+    -- Another than the card the creature became, which ~ is not.
+    let others = do
+          a <- Ability.parse standing (Text.pack "whenever a creature you control dies, you may return another target permanent card from your graveyard to your hand.")
+          m <- case a of Ability.Triggered t -> Foldable.toList (Modal.modes (TriggeredAbility.modal t)); _ -> []
+          Foldable.concatMap (foldMap (\f -> case f of Filter.And fs -> filter (\x -> case x of Filter.Not _ -> True; _ -> False) fs; _ -> []) . TargetSlot.filter) (Mode.targetSlots m)
+    Spec.assertEqWith s "another card" others [Filter.Not (Filter.IsBound (named "became"))]
+    -- CR 608.2f: the copies are made at once.
+    let copied e = case e of
+          Effect.CreateCopy _ -> [True]
+          Effect.ForEach _ -> [False]
+          _ -> []
+    Spec.assertEqWith s "copies at once" (Foldable.concatMap copied (effects Scope.empty "for each creature you control, create a token that's a copy of that creature.")) [True]
+    -- What must be sacrificed may not be there to be.
+    let duties = do
+          a <- Ability.parse Scope.empty (Text.pack "sacrifice a creature. when you do, draw a card.")
+          m <- case a of Ability.Spell m -> Foldable.toList (Modal.modes m); _ -> []
+          Foldable.concatMap (Maybe.mapMaybe (fmap PayGate.obligation . Clause.payGate) . pure) (Mode.clauses m)
+    Spec.assertEqWith s "when you do" duties [PayObligation.Mandatory]
+    -- Fiery Annihilation's ruling: not where that creature is an illegal target.
+    Spec.assertEqWith s "attached to another target" (Foldable.length (Ability.parse Scope.empty (Text.pack "~ deals 5 damage to target creature. exile up to one target equipment attached to that creature."))) 0
 
   Spec.it s "reads numbers a player chooses, and two targets named together" $ do
     let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text

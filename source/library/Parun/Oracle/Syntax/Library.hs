@@ -162,7 +162,7 @@ held slot e = case e of
 -- library" (CR 701.40a, CR 701.58a), after which "it" is the permanent.
 facesDown :: PlayerRef.PlayerRef -> Grammar Effect
 facesDown who =
-  let theirs = Grammar.exactly (their who "library") who
+  let theirs = if who == Reference.you then Pile.whoseLibrary else Grammar.exactly (their who "library") who
       refOf e = case e of
         Effect.MoveToZone m -> Just (MoveToZone.ref m)
         _ -> Nothing

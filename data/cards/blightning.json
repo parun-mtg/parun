@@ -91,19 +91,6 @@
             ],
             "targetSlots": {
               "target": {
-                "filter": {
-                  "type": "Or",
-                  "value": [
-                    {
-                      "type": "IsPlayer",
-                      "value": "AnyPlayer"
-                    },
-                    {
-                      "type": "HasCardType",
-                      "value": "Planeswalker"
-                    }
-                  ]
-                },
                 "pool": {
                   "type": "PlayersAndPlaneswalkers"
                 }

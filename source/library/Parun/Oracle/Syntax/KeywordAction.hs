@@ -53,7 +53,7 @@ type Grammar = Grammar.Grammar Scope.Scope
 -- | "Counter target spell" (CR 701.6).
 stack :: Grammar Effect
 stack =
-  let spell = Reference.inSlot (Grammar.choice [Reference.targetSpell, Reference.source, Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it"), Reference.thatSpell])
+  let spell = Reference.inSlot (Grammar.choice [Reference.targetSpell, Reference.source, Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it"), Reference.thatSpell, Reference.asWorded])
       -- "If that spell is countered this way, exile it instead of putting it into
       -- its owner's graveyard" (CR 701.6a).
       going = Grammar.choice [Grammar.exactly "" Nothing, Grammar.exactly ". if that spell is countered this way, exile it instead of putting it into its owner's graveyard" (Just CounterDestination.MkCounterDestination {CounterDestination.zone = Zone.Exile, CounterDestination.position = CounteredEnd.defaultValue, CounterDestination.only = Nothing, CounterDestination.slot = Nothing})]
@@ -138,7 +138,7 @@ acts mood =
 -- 701.14a).
 pairing :: Grammar Effect
 pairing =
-  let both s = case fmap snd (Scope.duo s) of
+  let both s = case fmap snd (Scope.worded s) of
         [a, b] -> Grammar.choice (fmap (\w -> Grammar.exactly w (Effect.Fight Fight.MkFight {Fight.first = a, Fight.second = b, Fight.hop = Hop.Itself, Fight.excessTally = Nothing, Fight.paired = False})) ["those creatures fight each other", "the chosen creatures fight each other"])
         _ -> Grammar.choice []
    in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["those creatures ", "the chosen creatures "], Grammar.parse = \s t -> Grammar.parse (both s) s t, Grammar.render = \s e -> Grammar.render (both s) s e}
