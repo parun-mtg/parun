@@ -641,7 +641,7 @@ spec s registry =
           Spec.assertBool s (Foldable.all isCast cast) ("a spell cast in every seed: " <> show cast)
 
         Spec.it s "a menu's land plays are read without the actions after the first cast" $ do
-          menu <- fmap snd . capturing s registry 3 "a menu offering a land play" $ \asked -> case Asked.prompt asked of
+          (_, menu) <- capturing s registry 3 "a menu offering a land play" $ \asked -> case Asked.prompt asked of
             Prompt.ChooseAction _ _ menu | Foldable.any isPlay menu && Foldable.any isCast menu -> Just (Asked.game asked, menu)
             _ -> Nothing
           let lands = filter isPlay menu
