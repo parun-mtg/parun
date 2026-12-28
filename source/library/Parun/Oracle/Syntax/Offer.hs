@@ -13,8 +13,8 @@ import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Conditional as Conditional
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
+import qualified Parun.Oracle.Syntax.Exiled as Exiled
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
-import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -30,12 +30,17 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
+import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSpending as ManaSpending
+import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.Optionality as Optionality
@@ -62,16 +67,69 @@ type Grammar = Grammar.Grammar Scope.Scope
 -- its mana cost" (CR 608.2g).
 castFree :: Grammar Effect
 castFree =
-  let make (f, whence) = Effect.OfferCast (offerOf whence (free f))
+  let make ((f, whence), gratis) = Effect.OfferCast (offerOf whence (costing gratis f))
       match e = case e of
-        Effect.OfferCast o -> fmap ((,) (Maybe.fromMaybe (Filter.And []) (CastOffer.restriction (OfferCast.offer o)))) (OfferCast.ref o)
+        Effect.OfferCast o -> fmap (\r -> ((Maybe.fromMaybe (Filter.And []) (CastOffer.restriction (OfferCast.offer o)), r), CastOffer.withoutPayingManaCost (OfferCast.offer o))) (OfferCast.ref o)
         _ -> Nothing
       hand = ObjectRef.EachCardInHiddenZone EachCardInHiddenZone.MkEachCardInHiddenZone {EachCardInHiddenZone.zone = HiddenZone.Hand, EachCardInHiddenZone.scope = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You), EachCardInHiddenZone.filter = Nothing}
+      costing gratis f = (priced gratis) {CastOffer.restriction = Monad.guard (f /= Filter.And []) *> Just f}
+      origins = Grammar.choice [Grammar.exactly " from your hand" hand, linked]
       -- What the source's own abilities exiled (CR 607.2a).
-      pile = ObjectRef.EachCardInExiledPile EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Nothing, EachCardInExiledPile.top = False, EachCardInExiledPile.departed = False}
-      free f = (priced True) {CastOffer.restriction = Monad.guard (f /= Filter.And []) *> Just f}
-      origins = Grammar.choice [Grammar.exactly " from your hand" hand, Grammar.exactly (" from among cards exiled with " <> Reference.self) pile]
-   in Grammar.embed make match (Grammar.before "you may cast " (Grammar.after (Grammar.both (Noun.workedOut (Syntax.Cost.articled Noun.Spell)) origins) " without paying its mana cost"))
+      linked = Grammar.partial (\((), whose) -> Just (piled whose)) (\r -> Foldable.find ((== r) . piled) [[], [Exiled.owned]] >>= \whose -> Just ((), whose)) (Grammar.both (Grammar.word " from among cards") (Grammar.after Exiled.whose (" exiled with " <> Reference.self)))
+      piled whose = ObjectRef.EachCardInExiledPile EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Monad.guard (not (Foldable.null whose)) *> Just (Noun.conjunction whose), EachCardInExiledPile.top = False, EachCardInExiledPile.departed = False}
+      spell = Grammar.before "you may cast " (Grammar.both (Noun.workedOut (Syntax.Cost.articled Noun.Spell)) origins)
+   in Grammar.embed make match (Grammar.both spell (Grammar.choice [Grammar.exactly " without paying its mana cost" True, Grammar.exactly "" False]))
+
+-- | "You may look at that card for as long as it remains exiled", "you may look at
+-- and play those cards for as long as they remain exiled" (CR 406.3).
+viewed :: Grammar [Effect]
+viewed =
+  let looks ref = Effect.GrantLookAtExiled GrantLookAtExiled.MkGrantLookAtExiled {GrantLookAtExiled.cards = ref, GrantLookAtExiled.player = Reference.you, GrantLookAtExiled.followsExiler = False}
+      plays (ref, (duration, spending)) = [looks ref, Pile.permission duration PermissionVerb.Play ref spending]
+      seen es = case es of
+        [Effect.GrantLookAtExiled l] -> Monad.mfilter ((== es) . pure . looks) (Just (GrantLookAtExiled.cards l))
+        _ -> Nothing
+      played es = case es of
+        [Effect.GrantLookAtExiled l, Effect.GrantPlayFromExile g] -> Monad.mfilter ((== es) . plays) (Just (GrantLookAtExiled.cards l, (GrantPlayFromExile.duration g, GrantPlayFromExile.spending g)))
+        _ -> Nothing
+      exiled = Grammar.admitting (\s _ -> fmap Scope.act (Scope.pile s) == Just Scope.Exiled || Maybe.isJust (Scope.exiled s))
+      -- What was exiled from a hand is named as a move's card is.
+      named number = Grammar.choice [Pile.ofNumber number Pile.allowed, Reference.inSlot (Reference.banished (number == Oracle.Filter.Plural) (case number of Oracle.Filter.Singular -> ["it", "that card"]; Oracle.Filter.Plural -> ["them", "those cards"]))]
+      remaining number = case number of
+        Oracle.Filter.Singular -> " for as long as it remains exiled"
+        Oracle.Filter.Plural -> " for as long as they remain exiled"
+      nothing = Grammar.exactly "" ManaSpending.AsProduced
+      spent number = do
+        what <- case number of
+          Oracle.Filter.Singular -> ["it", "that spell"]
+          Oracle.Filter.Plural -> ["them", "those spells"]
+        [Grammar.exactly (", and mana of any type can be spent to cast " <> what) ManaSpending.AnyType, Grammar.exactly (", and you may spend mana as though it were mana of any color to cast " <> what) (ManaSpending.AnyColor ManaFilter.Any)]
+      worded number =
+        [ Grammar.partial (Just . pure . looks) seen (Grammar.before "you may look at " (Grammar.after (exiled (named number)) (remaining number))),
+          Grammar.partial (Just . plays) played $
+            Grammar.both
+              (Grammar.before "you may look at and play " (exiled (named number)))
+              (Grammar.both (Grammar.choice [Grammar.exactly (remaining number) Duration.Indefinite, Grammar.exactly " this turn" Duration.UntilEndOfTurn]) (Grammar.choice (nothing : spent number)))
+        ]
+   in Grammar.choice (foldMap worded [Oracle.Filter.Singular, Oracle.Filter.Plural])
+
+-- | What exiles a card face down where the card says elsewhere that you may look at
+-- those cards: the leave to look goes with it, for as long as you control the
+-- source. The paragraph that says so, as a standing rule, is not implemented
+-- (#16325).
+watching :: Grammar [Effect] -> Grammar [Effect]
+watching g =
+  let looks slot = Effect.GrantLookAtExiled GrantLookAtExiled.MkGrantLookAtExiled {GrantLookAtExiled.cards = ObjectRef.InSlot slot, GrantLookAtExiled.player = Reference.you, GrantLookAtExiled.followsExiler = True}
+      hiding e = case e of
+        Effect.MoveToZone m | EntryRiders.exiledFaceDown (MoveToZone.riders m) -> let slot = Maybe.fromMaybe Pile.exiledSlot (MoveToZone.slot m) in [Effect.MoveToZone m {MoveToZone.slot = Just slot}, looks slot]
+        _ -> [e]
+      bare es = case es of
+        e : rest | Effect.MoveToZone m <- e, Just slot <- MoveToZone.slot m, l : others <- rest, l == looks slot -> e : bare others
+        e : rest -> e : bare rest
+        [] -> []
+      watched = Grammar.partial (Just . foldMap hiding) (Just . bare) g
+      whole s = if Scope.veil s == Scope.Watched then watched else g
+   in Grammar.MkGrammar {Grammar.opens = Grammar.opens g, Grammar.parse = \s t -> Grammar.parse (whole s) s t, Grammar.render = \s es -> Grammar.render (whole s) s es}
 
 -- | "Copy that card. You may cast the copy without paying its mana cost" (CR
 -- 707.12): what was just exiled, or what the source's own abilities exiled.
@@ -81,7 +139,7 @@ copying =
       match e = case e of
         Effect.OfferCast o | OfferCast.copied o -> fmap (\ref -> ((ref, OfferCast.repetition o), CastOffer.withoutPayingManaCost (OfferCast.offer o))) (OfferCast.ref o)
         _ -> Nothing
-      one = Grammar.embed (\r -> (r, CastRepetition.Once)) (\(r, again) -> Monad.guard (again == CastRepetition.Once) *> Just r) . Reference.inSlot . Move.banished False
+      one = Grammar.embed (\r -> (r, CastRepetition.Once)) (\(r, again) -> Monad.guard (again == CastRepetition.Once) *> Just r) . Reference.inSlot . Reference.banished False
       pile = ObjectRef.EachCardInExiledPile EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Nothing, EachCardInExiledPile.top = False, EachCardInExiledPile.departed = False}
       linked = Grammar.admitting (\s _ -> Maybe.isNothing (Scope.exiled s))
       cards =

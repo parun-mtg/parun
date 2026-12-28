@@ -2902,6 +2902,7 @@ library
     Parun.Oracle.Syntax.Doubling
     Parun.Oracle.Syntax.Effect
     Parun.Oracle.Syntax.Engaged
+    Parun.Oracle.Syntax.Exiled
     Parun.Oracle.Syntax.Forbidding
     Parun.Oracle.Syntax.Grammar
     Parun.Oracle.Syntax.Hand

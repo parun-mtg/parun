@@ -5,6 +5,7 @@ module Parun.Oracle.Syntax.Conditional where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -109,7 +110,13 @@ liningBoth g = Grammar.partial (\(c, cs) -> Just (fmap (\x -> x {Clause.conditio
 
 -- | "Draw a card if you control an artifact", asked as this resolves.
 trailing :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
-trailing g = Grammar.partial (\(x, c) -> Monad.guard (Maybe.isNothing (Clause.condition x)) *> Just x {Clause.condition = Just c}) (\x -> fmap ((,) x {Clause.condition = Nothing}) (Clause.condition x)) (Grammar.both (Grammar.unbroken g) (Grammar.choice [Grammar.before " if " asked, Grammar.before " unless " (Grammar.partial Condition.opposite Condition.opposite asked)]))
+trailing g = Grammar.partial (\(x, c) -> Monad.guard (Maybe.isNothing (Clause.condition x) && not (permits x)) *> Just x {Clause.condition = Just c}) (\x -> fmap ((,) x {Clause.condition = Nothing}) (Clause.condition x)) (Grammar.both (Grammar.unbroken g) (Grammar.choice [Grammar.before " if " asked, Grammar.before " unless " (Grammar.partial Condition.opposite Condition.opposite asked)]))
+
+-- | Whether it ends in leave to play cards, of which an "if" after it is part.
+permits :: Clause.Clause Card.Card Ability -> Bool
+permits x = case List.unsnoc (Sentence.effects x) of
+  Just (_, Effect.GrantPlayFromExile _) -> True
+  _ -> False
 
 -- | What is done where a condition fails, the condition, and what is done where
 -- it holds.

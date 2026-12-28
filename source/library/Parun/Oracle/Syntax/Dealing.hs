@@ -17,7 +17,6 @@ import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Mood as Mood
-import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -138,7 +137,7 @@ damage mood =
       -- "It" stays what it was: "~ deals 2 damage to it".
       named = Reference.noting (\_ s -> s {Scope.spoken = True}) (Grammar.exactly Reference.self Target.selfSlot)
       it = Grammar.choice [Grammar.admitting (\s _ -> Scope.spoken s) (Grammar.exactly "it" Target.selfSlot), Grammar.admitting (\s _ -> not (Scope.spoken s)) (Reference.lastKnown (Reference.pronoun "it"))]
-      dealers = Grammar.choice [Reference.again named it, Reference.granting, Reference.lastKnown Reference.that, Move.banished False ["that card"], Reference.targetPermanent Oracle.Filter.Singular]
+      dealers = Grammar.choice [Reference.again named it, Reference.granting, Reference.lastKnown Reference.that, Reference.banished False ["that card"], Reference.targetPermanent Oracle.Filter.Singular]
    in dealing (Grammar.after dealers verb)
 
 -- | "One or two target creatures you control each deal damage equal to their

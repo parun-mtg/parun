@@ -15,6 +15,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Cost as Cost
+import qualified Parun.Oracle.Syntax.Exiled as Exiled
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
@@ -24,10 +25,12 @@ import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.Chooser as Chooser
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryAttack as EntryAttack
@@ -35,6 +38,7 @@ import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryHost as EntryHost
 import qualified Parun.Types.EntryRiders as EntryRiders
+import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HowMany as HowMany
@@ -84,14 +88,17 @@ taking number_ yours_ origin_ = Grammar.embed (MkTaken number_ yours_ origin_) (
 -- | How many cards a player picks as this happens (CR 608.2d), and of what kind:
 -- "a land card", "up to two creature cards".
 picked :: Oracle.Filter.Number -> Grammar (HowMany.HowMany, Noun.Conjunct)
-picked number_ =
-  let phrase = Noun.filtered (Noun.phrase Noun.Card number_)
-      exact = Grammar.embed HowMany.Exactly (\n -> case n of HowMany.Exactly q -> Just q; _ -> Nothing) Number.manifold
+picked number_ = pickedBy (Noun.filtered (Noun.phrase Noun.Card number_)) (Cost.articled Noun.Card) number_
+
+-- | The same of cards described so, and with an article so.
+pickedBy :: Grammar Noun.Conjunct -> Grammar Noun.Conjunct -> Oracle.Filter.Number -> Grammar (HowMany.HowMany, Noun.Conjunct)
+pickedBy phrase articled number_ =
+  let exact = Grammar.embed HowMany.Exactly (\n -> case n of HowMany.Exactly q -> Just q; _ -> Nothing) Number.manifold
       ceiling_ = Grammar.embed (HowMany.UpTo . Just) (\n -> case n of HowMany.UpTo q -> q; _ -> Nothing) (Grammar.before "up to " Number.manifold)
    in case number_ of
         Oracle.Filter.Singular ->
           Grammar.choice
-            [ Grammar.partial (\f -> Just (HowMany.one, f)) (\(n, f) -> Monad.guard (n == HowMany.one) *> Just f) (Cost.articled Noun.Card),
+            [ Grammar.partial (\f -> Just (HowMany.one, f)) (\(n, f) -> Monad.guard (n == HowMany.one) *> Just f) articled,
               Grammar.both (Grammar.exactly "up to one " (HowMany.UpTo (Just (Quantity.Literal 1)))) phrase
             ]
         Oracle.Filter.Plural -> Grammar.both (Grammar.after (Grammar.choice [exact, ceiling_, Grammar.exactly "any number of" (HowMany.UpTo Nothing)]) " ") phrase
@@ -151,6 +158,27 @@ fromGraveyards =
       named = Grammar.choice [Grammar.admitting (\s _ -> Maybe.isNothing (Scope.departed s)) Reference.source, Grammar.admitting (\s slot -> slot == Target.selfSlot || Foldable.elem Target.selfSlot (Scope.antecedent s)) (Reference.pronoun "it")]
       itself = taking Oracle.Filter.Singular True (Just Zone.Graveyard) (Reference.inSlot (Grammar.after named " from your graveyard"))
    in Grammar.choice (targets <> theirs <> others <> every <> [itself])
+
+-- | Cards another ability of the source has exiled (CR 607.2a).
+fromExile :: Grammar Taken
+fromExile =
+  let chosen (n, f) = ObjectRef.ChosenPermanents (Picking.pick n f) {ChosenPermanents.zone = Zone.Exile}
+      match r = case r of
+        ObjectRef.ChosenPermanents c | r == chosen (ChosenPermanents.count c, ChosenPermanents.filter c) -> Just (ChosenPermanents.count c, ChosenPermanents.filter c)
+        _ -> Nothing
+      blindly =
+        Grammar.embed
+          (ObjectRef.OneAmong CardSelection.AtRandom)
+          (\r -> case r of ObjectRef.OneAmong CardSelection.AtRandom p -> Just p; _ -> Nothing)
+          (Grammar.before "a " (Exiled.piled Oracle.Filter.Singular))
+      from n =
+        [ taking n False Nothing (Reference.inSlot (Reference.targetCardExiled n)),
+          -- Cards you may not look at are taken blindly.
+          Grammar.admitting (\s _ -> n == Oracle.Filter.Singular && Scope.veil s == Scope.Unseen) (taking n False Nothing (Reference.forgetting blindly)),
+          Grammar.admitting (\s _ -> Scope.veil s /= Scope.Unseen) . taking n False Nothing . Reference.forgetting $ Grammar.embed chosen match (pickedBy (Exiled.described n) (Grammar.choice [Grammar.before "a " (Exiled.described n), Grammar.before "an " (Exiled.described n)]) n),
+          taking n False Nothing (Reference.forgetting (Exiled.every n))
+        ]
+   in Grammar.choice (foldMap from numbers)
 
 -- | Cards you pick from your hand.
 fromHand :: Grammar Taken
@@ -247,6 +275,13 @@ elsewhere taken literal (zone, placement) =
       called s = if zone == Zone.Exile then s {Scope.called = []} else s
    in Reference.noting (const called) (moved taken zone placement (Grammar.exactly literal EntryRiders.defaultValue))
 
+-- | Whether the description says the cards in exile are yours.
+kept :: Taken -> Bool
+kept taken = case ref taken of
+  ObjectRef.ChosenPermanents c -> Foldable.elem Exiled.owned (Noun.conjuncts (ChosenPermanents.filter c))
+  ObjectRef.EachCardInExiledPile p -> Foldable.any (Foldable.elem Exiled.owned . Noun.conjuncts) (EachCardInExiledPile.filter p)
+  _ -> False
+
 -- | What an effect takes, in each way the words before may have named it.
 told :: Effect -> [Taken]
 told e = case e of
@@ -260,6 +295,7 @@ move :: Pile.Manner -> Grammar Effect
 move manner =
   let hand taken = fmap (\literal -> elsewhere taken literal (Zone.Hand, LibraryPlacement.defaultValue)) $ case number taken of
         _ | yours taken -> [" to your hand"]
+        _ | kept taken -> [" to your hand"]
         Oracle.Filter.Singular -> [" to its owner's hand"]
         Oracle.Filter.Plural -> [" to their owners' hands", " to their owner's hand"]
       ends = [(" on top of ", LibraryPosition.Top), (" on the bottom of ", LibraryPosition.Bottom)]
@@ -273,6 +309,16 @@ move manner =
         ObjectRef.InSlot _ | yours taken -> Scope.rarely
         _ -> id
       put taken = Grammar.choice (own taken (entering " onto the battlefield" taken) : (Monad.guard (yours taken) *> [own taken (elsewhere taken " into your hand" (Zone.Hand, LibraryPlacement.defaultValue))]) <> library taken)
+      -- Of cards in exile, whose owners may be several.
+      restored taken =
+        Grammar.choice $
+          entering " onto the battlefield" taken : do
+            (zone, one, many) <- [(Zone.Hand, "hand", "hands"), (Zone.Graveyard, "graveyard", "graveyards")]
+            words_ <- case number taken of
+              _ | kept taken -> [" into your " <> one]
+              Oracle.Filter.Singular -> [" into its owner's " <> one]
+              Oracle.Filter.Plural -> [" into their owners' " <> many, " into their owner's " <> one]
+            [elsewhere taken words_ (zone, LibraryPlacement.defaultValue)]
       exiled taken = elsewhere taken "" (Zone.Exile, LibraryPlacement.defaultValue)
       from :: Grammar Taken -> (Taken -> Grammar Effect) -> Grammar Effect
       from taken = Grammar.depending taken told
@@ -282,6 +328,8 @@ move manner =
           [ Grammar.before "return " (from fromGraveyards returned),
             Grammar.before "put " (from fromGraveyards put),
             Grammar.before "put " (from fromHand laid),
+            Grammar.before "return " (from fromExile returned),
+            Grammar.before "put " (from fromExile restored),
             Grammar.before "exile " (from (Grammar.choice [fromGraveyards, whole]) exiled),
             Grammar.exactly "put your commander into your hand from the command zone" (moving commander Zone.Hand LibraryPlacement.defaultValue EntryRiders.defaultValue),
             Grammar.exactly "exile all graveyards" Effect.ExileAllGraveyards,
@@ -385,7 +433,15 @@ returns who =
       gone r = moving (MkTaken Oracle.Filter.Plural True Nothing r) Zone.Exile LibraryPlacement.defaultValue EntryRiders.defaultValue
       exiles = Grammar.embed gone (\e -> case e of Effect.MoveToZone m -> Just (MoveToZone.ref m); _ -> Nothing) (Grammar.before "exiles " (Grammar.choice removed))
       tapped = Grammar.embed (laying TapState.Tapped) (\e -> case e of Effect.MoveToZone m -> Just (MoveToZone.ref m); _ -> Nothing) (Grammar.before "returns " (Grammar.after (Grammar.choice subjects) " to the battlefield tapped"))
-   in Reference.forgetting (Grammar.choice [exiles, tapped, to laid "returns " " to the battlefield", to laid "puts " " onto the battlefield", to held "returns " " to their hand"])
+      -- What the source's own abilities exiled of each player's (CR 607.2a).
+      linked = do
+        Monad.guard (who == PlayerRef.Relative PlayerRelation.AnyPlayer)
+        let pile = ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing False False)
+            all_exiled = Grammar.choice [Grammar.word ("all cards they own exiled with " <> Reference.self), Exiled.itselfAfter "all cards they own"]
+        [ Grammar.partial (const (Just (laid pile))) (\e -> Monad.guard (e == laid pile) *> Just ()) (Grammar.before "returns to the battlefield " all_exiled),
+          Scope.rarely (Grammar.partial (const (Just (held pile))) (\e -> Monad.guard (e == held pile) *> Just ()) (Grammar.before "returns to their hand " all_exiled))
+          ]
+   in Reference.forgetting (Grammar.choice (linked <> [exiles, tapped, to laid "returns " " to the battlefield", to laid "puts " " onto the battlefield", to held "returns " " to their hand"]))
 
 -- | Whom 'returns' says moves the cards of a reference.
 putting :: ObjectRef.ObjectRef -> [PlayerRef.PlayerRef]
@@ -397,4 +453,5 @@ putting r =
    in case r of
         ObjectRef.EachCardInGraveyard e -> holders (EachCardInGraveyard.graveyards e)
         ObjectRef.ChosenCardInGraveyard c -> holders (ChosenCardInGraveyard.players c)
+        ObjectRef.EachCardInExiledPile _ -> [PlayerRef.Relative PlayerRelation.AnyPlayer]
         _ -> []

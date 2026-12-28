@@ -217,6 +217,14 @@ scopeOf face =
         passage <- filter (\t -> Text.isPrefixOf (Text.pack "as ") t && Text.isInfixOf (Text.pack "enters, choose ") t) (passages face)
         Ability.Entering r <- take 1 (Ability.parse Scope.empty passage)
         [Static.choices r]
+      -- What its cards exiled face down are to you.
+      tells :: [String] -> Bool
+      tells = Foldable.any (\w -> Text.isInfixOf (Text.pack w) (Text.toLower printed))
+      veil
+        | not (tells ["face down"]) = Scope.Bare
+        | tells ["look at cards exiled with", "look at the cards exiled with"] = Scope.Watched
+        | tells ["look at"] = Scope.Bare
+        | otherwise = Scope.Unseen
       announced = Syntax.Cost.announcing paid || Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face)
       -- A conspiracy's name was chosen before the game (CR 702.106a).
       agenda = Monad.guard (Foldable.elem (Text.pack "hidden agenda") (passages face)) *> [Set.singleton Scope.CardName]
@@ -230,6 +238,7 @@ scopeOf face =
           Scope.cited = naming,
           Scope.victim = Syntax.Cost.victims paid,
           Scope.announced = announced,
+          Scope.veil = veil,
           -- An X in a cycling cost is that of what cycling triggers too.
           Scope.known = if announced || Text.isInfixOf (Text.pack "cycling {x}") (Text.toLower (Foldable.fold (Face.oracleText face))) then Scope.Announced else Scope.Unknown,
           Scope.host = ListUtils.nubOrd (fmap Text.toLower (attachedTo face) <> named),
@@ -503,7 +512,11 @@ describedBy heard named =
       stating x = do
         w <- wording (Ability.Static x)
         [w, firstOccurrence (Text.pack " gets ") (Text.pack " gets an additional ") w]
-      wording = fmap (ranged . bulleted) . Ability.render self (scopeOf face)
+      -- The standing rule that you may look at the cards exiled is not
+      -- implemented (#16325), so no wording leaves it to another paragraph.
+      own = scopeOf face
+      scope = if Scope.veil own == Scope.Watched then own {Scope.veil = Scope.Bare} else own
+      wording = fmap (ranged . bulleted) . Ability.render self scope
       -- A table whose ranges are printed with hyphens (Mathise, Surge Channeler).
       ranged = if Foldable.any (Foldable.any (\l -> Chance.tabled (Text.pack "roll ") l && Text.isInfixOf (Text.pack "-") (fst (Text.breakOn (Text.pack " | ") l))) . Text.lines) (Face.oracleText face) then Chance.hyphenated else id
       -- An ability word means nothing (CR 207.2c), so what it heads is the

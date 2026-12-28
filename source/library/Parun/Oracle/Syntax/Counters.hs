@@ -130,7 +130,7 @@ exiled =
 aboard :: Grammar ObjectRef.ObjectRef
 aboard =
   let -- A token made since is what "it" is.
-      banished several_ = Grammar.admitting (\s _ -> not (Scope.minted s)) . Reference.inSlot . Move.banished several_
+      banished several_ = Grammar.admitting (\s _ -> not (Scope.minted s)) . Reference.inSlot . Reference.banished several_
    in Grammar.choice
         [ banished False ["it", "that card"],
           banished True ["each of them"],

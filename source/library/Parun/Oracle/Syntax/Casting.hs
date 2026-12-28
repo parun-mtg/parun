@@ -20,6 +20,7 @@ import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
+import qualified Parun.Oracle.Syntax.Exiled as Exiled
 import qualified Parun.Oracle.Syntax.Forbidding as Forbidding
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
@@ -348,15 +349,43 @@ played =
   let castings = Grammar.embed (\(f, zone) -> [PlayerEffect.CastFrom (opened zone f)]) (\es -> case es of [PlayerEffect.CastFrom c] -> fmap ((,) (CastFromZone.matching c)) (CastFromZone.from c); _ -> Nothing)
       lands = Grammar.embed (pure . PlayerEffect.PlayLandsFrom) (\es -> case es of [PlayerEffect.PlayLandsFrom zone] -> Just zone; _ -> Nothing)
       both = Grammar.embed (\(f, zone) -> [PlayerEffect.PlayLandsFrom zone, PlayerEffect.CastFrom (opened zone f)]) (\es -> case es of [PlayerEffect.PlayLandsFrom _, PlayerEffect.CastFrom c] -> fmap ((,) (CastFromZone.matching c)) (CastFromZone.from c); _ -> Nothing)
-      exiled verb = [PlayerEffect.CastFrom (opened (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer)) (Filter.And [])) {CastFromZone.verb = verb, CastFromZone.pool = PermissionPool.InExiledPile ExiledPile.OwnAbilities}]
    in Grammar.choice
         [ castings (Grammar.before "cast " (Grammar.both spells places)),
           lands (Grammar.before "play lands" places),
           both (Grammar.before "play lands and cast " (Grammar.both spells places)),
-          Grammar.exactly ("play cards exiled with " <> Reference.self) (exiled PermissionVerb.Play),
-          Grammar.exactly ("play lands and cast spells from among cards exiled with " <> Reference.self) (exiled PermissionVerb.Play),
-          Grammar.exactly ("cast spells from among cards exiled with " <> Reference.self) (exiled PermissionVerb.Cast)
+          Grammar.embed (pure . PlayerEffect.CastFrom) (\es -> case es of [PlayerEffect.CastFrom c] -> Just c; _ -> Nothing) linked
         ]
+
+-- | "Cast a creature spell from among cards exiled with ~ without paying its mana
+-- cost", one alone.
+lone :: Grammar [PlayerEffect.PlayerEffect]
+lone =
+  let make (f, price) = [PlayerEffect.CastFrom (opened (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer)) f) {CastFromZone.limit = PermissionLimit.OncePerEffect, CastFromZone.alternativeCost = price, CastFromZone.pool = PermissionPool.InExiledPile ExiledPile.OwnAbilities}]
+      match es = case es of
+        [PlayerEffect.CastFrom c] -> Monad.mfilter ((== es) . make) (Just (CastFromZone.matching c, CastFromZone.alternativeCost c))
+        _ -> Nothing
+      free = Grammar.choice [Grammar.exactly "" Nothing, Grammar.exactly " without paying its mana cost" (Just (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [])))]
+   in Grammar.embed make match (Grammar.both (Grammar.before "cast " (Grammar.after (Cost.articled Noun.Spell) (" from among cards exiled with " <> Reference.self))) free)
+
+-- | "Play cards exiled with ~", "cast creature spells from among cards you own
+-- exiled with ~" (CR 607.2a).
+linked :: Grammar CastFromZone.CastFromZone
+linked =
+  let make (verb, fs) = (opened (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer)) (Noun.conjunction fs)) {CastFromZone.verb = verb, CastFromZone.pool = PermissionPool.InExiledPile ExiledPile.OwnAbilities}
+      match c = Monad.mfilter ((== c) . make) (Just (CastFromZone.verb c, filter (/= Filter.And []) (Noun.conjuncts (CastFromZone.matching c))))
+      divided (_, fs) = Just (List.partition (/= Exiled.owned) fs)
+      group verb said = Grammar.partial (\(f, whose) -> Just (verb, filter (/= Filter.And []) (Noun.conjuncts f) <> whose)) (\(v, fs) -> Monad.guard (v == verb) *> fmap (Bifunctor.first Noun.conjunction) (divided (v, fs))) (Grammar.both said (Grammar.after Exiled.whose (" exiled with " <> Reference.self)))
+      everything :: Grammar Noun.Conjunct
+      everything = Grammar.exactly "" (Filter.And [])
+      among g = Grammar.after g " from among cards"
+   in Grammar.embed make match $
+        Grammar.choice
+          [ group PermissionVerb.Play (Grammar.before "play cards" everything),
+            group PermissionVerb.Play (Grammar.before "play lands and cast spells from among cards" everything),
+            group PermissionVerb.Play (Grammar.exactly "play lands from among cards" (Filter.HasCardType CardType.Land)),
+            group PermissionVerb.Cast (Grammar.before "cast " (among spells)),
+            group PermissionVerb.Cast (Scope.rarely (Grammar.before "cast cards" everything))
+          ]
 
 -- | "Once during each of your turns, you may cast an artifact spell from your
 -- graveyard".
@@ -439,5 +468,5 @@ allowed =
       lands = Grammar.choice [Grammar.exactly "an additional land" (Quantity.Literal 1), Grammar.after (Grammar.choice [Number.literal Number.several, Grammar.before "up to " (Number.literal Number.several)]) " additional lands"]
    in Grammar.choice
         [ Grammar.before "you may " (Grammar.choice [extra (Grammar.before "play " (Grammar.after lands " this turn")), hastened " this turn", Grammar.after played " this turn"]),
-          Grammar.before "until end of turn, you may " (Grammar.choice [played, hastened ""])
+          Grammar.before "until end of turn, you may " (Grammar.choice [played, hastened "", lone])
         ]

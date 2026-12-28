@@ -3,14 +3,12 @@
 -- What moves an object to another zone (CR 400.7), and what names it after.
 module Parun.Oracle.Syntax.Move where
 
-import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
-import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -113,7 +111,7 @@ move =
       one = Reference.inSlot (Grammar.choice [Reference.remains, became, Reference.again itself (Reference.pronoun "it"), Grammar.admitting (\s _ -> Maybe.isJust (Scope.departed s)) (Reference.pronoun "that card"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular])
       picks = Grammar.choice [Picking.one, Picking.several]
       those = Grammar.choice [Reference.pronouns "them", Reference.pronouns "those creatures", Reference.thoseTokens]
-      many = Grammar.choice [Reference.targetsJoined, Reference.inSlot (Grammar.choice [Reference.targetPermanent Oracle.Filter.Plural, those]), Reference.every "all " Oracle.Filter.Plural]
+      many = Grammar.choice [Reference.targetsJoined, Reference.namesakes, Reference.inSlot (Grammar.choice [Reference.targetPermanent Oracle.Filter.Plural, those]), Reference.every "all " Oracle.Filter.Plural]
    in Grammar.choice
         [ destroy Regenerability.Regenerable (Grammar.before "destroy " Reference.objects),
           destroy Regenerability.CantBeRegenerated (unregenerated Reference.object ["it", "that creature"]),
@@ -174,30 +172,17 @@ returning =
       apiece literal = Grammar.admitting (\s _ -> Scope.permanent s && Scope.departed s == Just Target.selfSlot) (Grammar.exactly literal linked)
    in Reference.forgetting . Grammar.embed make match $
         Grammar.choice
-          [ returned Oracle.Filter.Singular (Reference.inSlot (banished False ["it", "that card"])),
-            Scope.rarely (returned Oracle.Filter.Singular (Reference.inSlot (banished False ["her"]))),
-            returned Oracle.Filter.Plural (Reference.inSlot (banished True ["them", "those cards"])),
-            Scope.rarely (returned Oracle.Filter.Singular (Reference.inSlot (banished False ["the exiled card"]))),
-            Scope.rarely (returned Oracle.Filter.Plural (Reference.inSlot (banished True ["the exiled cards"]))),
+          [ returned Oracle.Filter.Singular (Reference.inSlot (Reference.banished False ["it", "that card"])),
+            Scope.rarely (returned Oracle.Filter.Singular (Reference.inSlot (Reference.banished False ["her"]))),
+            returned Oracle.Filter.Plural (Reference.inSlot (Reference.banished True ["them", "those cards"])),
+            Scope.rarely (returned Oracle.Filter.Singular (Reference.inSlot (Reference.banished False ["the exiled card"]))),
+            Scope.rarely (returned Oracle.Filter.Plural (Reference.inSlot (Reference.banished True ["the exiled cards"]))),
             -- The source by name, which it exiled.
-            Scope.rarely (returned Oracle.Filter.Singular (Reference.inSlot (Grammar.admitting (\s _ -> Scope.antecedent s == [Target.selfSlot]) (banished False [Reference.self])))),
+            Scope.rarely (returned Oracle.Filter.Singular (Reference.inSlot (Grammar.admitting (\s _ -> Scope.antecedent s == [Target.selfSlot]) (Reference.banished False [Reference.self])))),
             returned Oracle.Filter.Singular (Reference.inSlot gone),
             returned Oracle.Filter.Singular (apiece "the exiled card"),
             returned Oracle.Filter.Plural (apiece "the exiled cards")
           ]
-
--- | What was exiled last, by the words given.
-banished :: Bool -> [String] -> Grammar SlotName.SlotName
-banished several_ literals =
-  let held s = foldMap (\(slot, number) -> Monad.guard (number == several_) *> [slot]) (Scope.exiled s)
-   in Grammar.MkGrammar
-        { Grammar.opens = Grammar.starting literals,
-          Grammar.parse = \s t -> do
-            slot <- Attempt.each (held s)
-            ((), after, rest) <- Grammar.parse (Grammar.choice (fmap Grammar.word literals)) s t
-            pure (slot, Reference.reading slot after, rest),
-          Grammar.render = \s slot -> Monad.guard (Foldable.elem slot (held s)) *> fmap (\w -> (Text.pack w, Reference.reading slot s)) literals
-        }
 
 -- | A move whose object later words may name: a card exiled, which may return,
 -- or one put onto the battlefield, which is then "it".

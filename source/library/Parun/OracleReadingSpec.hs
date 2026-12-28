@@ -65,6 +65,7 @@ import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.CastingCosts as CastingCosts
@@ -107,6 +108,8 @@ import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
+import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
+import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.InZone as InZone
@@ -2703,6 +2706,67 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- CR 113.3a: a permanent's paragraph is no spell ability.
     let ends kind = Foldable.length (Ability.parse Scope.empty {Scope.kinds = Set.singleton (Filter.HasCardType kind)} (Text.pack "at end of combat, draw a card."))
     Spec.assertEqWith s "a permanent" (ends CardType.Creature) 1
+
+  -- CR 607.2a, 406.3, 201.2a.
+  Spec.it s "reads cards exiled with the source, and things of one name" $ do
+    let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        standing = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        effects scope text = do
+          Ability.Spell m <- Ability.parse scope (Text.pack text)
+          mode <- Foldable.toList (Modal.modes m)
+          clause <- Foldable.toList (Mode.clauses mode)
+          Foldable.toList (Clause.effects clause)
+    Foldable.for_
+      [ "{T}: Put a creature card exiled with ~ onto the battlefield under your control.",
+        "{T}: Put a card you own exiled with ~ into your hand.",
+        "{T}: Return target card exiled with ~ to its owner's hand.",
+        "When ~ dies, return all cards exiled with it to the battlefield under their owners' control.",
+        "When ~ leaves the battlefield, put each card exiled with it into its owner's hand.",
+        "When ~ leaves the battlefield, each player returns to the battlefield all cards they own exiled with it.",
+        "Put a card exiled with ~ into its owner's graveyard: ~ gets +2/+2 until end of turn.",
+        "~ has all activated abilities of all creature cards exiled with it.",
+        "~ gets +3/+3 as long as there are three or more cards exiled with ~.",
+        "~ has flying as long as a card is exiled with ~.",
+        "You may play lands from among cards exiled with ~.",
+        "You may cast creature spells from among cards you own exiled with ~.",
+        "{T}: Until end of turn, you may cast a creature spell from among cards exiled with ~.",
+        "Whenever ~ attacks, you may cast an Ally spell from among cards you own exiled with ~.",
+        "{T}: Exile the top card of your library face down.",
+        "{T}: Exile a card from your hand face down. You may look at it for as long as it remains exiled.",
+        "{T}: Exile the top two cards of your library face down. You may look at and play those cards for as long as they remain exiled.",
+        "When ~ enters, exile target nonland permanent. For as long as that card remains exiled, its owner may play it.",
+        "{T}: Exile the top card of your library. For as long as that card remains exiled, you may play it if you control a Kavu."
+      ]
+      (wanting standing)
+    Foldable.for_
+      [ "Target creature and all other creatures with the same name as that creature get -3/-3 until end of turn.",
+        "Return target nonland permanent and all other permanents with the same name as that permanent to their owners' hands.",
+        "Destroy target land and all other lands with the same name as that land.",
+        "Exile target creature an opponent controls and all other creatures that player controls with the same name as that creature.",
+        "Exile target creature and all other creatures its controller controls with the same name as that creature."
+      ]
+      (wanting Scope.empty)
+    wanting standing "Whenever a player casts a spell, that player gains X life, where X is the number of cards in all graveyards with the same name as that spell."
+    -- CR 601.3: the condition is asked of each play, not once as it resolves.
+    let asked = do
+          Effect.GrantPlayFromExile g <- effects Scope.empty "exile the top card of your library. you may play it this turn if you control an artifact."
+          [Maybe.isJust (GrantPlayFromExile.condition g)]
+    Spec.assertEqWith s "a condition on playing" asked [True]
+    -- The leave to look another paragraph gives goes with the exile.
+    let followed veil = do
+          Effect.GrantLookAtExiled g <- effects Scope.empty {Scope.veil = veil} "exile the top card of your library face down."
+          [GrantLookAtExiled.followsExiler g]
+    Spec.assertEqWith s "watched" (fmap followed [Scope.Bare, Scope.Watched, Scope.Unseen]) [[], [True], []]
+    -- Cards nobody may look at are not chosen but taken at random.
+    let taken veil = do
+          Ability.Activated a <- Ability.parse standing {Scope.veil = veil} (Text.pack "{t}: put a card exiled with ~ into its owner's hand.")
+          mode <- Foldable.toList (Modal.modes (ActivatedAbility.modal a))
+          clause <- Foldable.toList (Mode.clauses mode)
+          Effect.MoveToZone m <- Foldable.toList (Clause.effects clause)
+          [case MoveToZone.ref m of ObjectRef.OneAmong CardSelection.AtRandom _ -> True; _ -> False]
+    Spec.assertEqWith s "unseen" (fmap taken [Scope.Bare, Scope.Unseen]) [[False], [True]]
+    -- A spell's exiled card out of reach is no pile of a source's.
+    Spec.assertEqWith s "no source" (Foldable.length (Ability.parse Scope.empty (Text.pack "search your library for a card with the same name as the exiled card, reveal it, put it into your hand, then shuffle."))) 0
 
   Spec.it s "reads about commanders" $ do
     Foldable.for_
