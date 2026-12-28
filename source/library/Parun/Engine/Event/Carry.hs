@@ -82,24 +82,15 @@ arrangeComponents pid dest components =
 -- id for that permanent, so an effect stored against the SPELL's id would stop
 -- naming it; this re-keys the ones that do.
 --
--- THE INVARIANT: no case on any effect's identity. Every stored
--- ContinuousEffect qualifies by CLASSIFICATION -- Projection.layer puts each
--- modification in one of CR 613.1's layers, and every layer either changes a
--- characteristic (CR 109.3) or the controller (CR 613.1b), which are exactly
--- what this rule carries over.
+-- Every stored ContinuousEffect qualifies: each CR 613.1 layer changes a
+-- characteristic or the controller, which is what this rule carries over.
 --
 -- Only Affected.TheseObjects is re-keyed, because that is the only arm a
 -- resolution effect ever stores (CR 611.2c locks the set); the dynamic arms
 -- belong to static abilities and are re-derived each projection.
 --
--- CR 400.7c is the SECOND half, and rides the same re-keying: a prevention
--- effect that applies to damage from a permanent spell keeps applying to damage
--- from the permanent it becomes. CR 609.7a says the same thing from the choice's
--- side -- "if the player chooses a permanent spell, the effect will apply to any
--- damage dealt by that spell and any damage dealt by the permanent that spell
--- becomes when it resolves" -- and that is the rule the pool's producer plays
--- to: Auriok Replica's chosen source, since Resolve.damageSourceCandidates
--- offers the spells on the stack.
+-- CR 400.7c / 609.7a rides the same re-keying: a prevention effect on a
+-- permanent spell's damage follows the permanent it becomes (Auriok Replica).
 --
 -- Called INSIDE changeZoneAttaching, before the CR 614.1c entry loop and only
 -- where the settled destination is the battlefield, and Parun.Types.CarryOver is

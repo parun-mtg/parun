@@ -213,33 +213,12 @@ namedAnyNumberSpec s registry = Spec.describe s "CR 122.5 moving any number of c
     Spec.assertEqWith s "and the Bandar kept all five counters" (tripleOn bandarId after) (3, 2, 0)
     Spec.assertEqWith s "and it was asked anyway, none being one of the numbers" asked 1
 
--- Goldberry, River-Daughter {1}{U} Legendary Creature - Nymph (The Lord of the
--- Rings: Tales of Middle-earth; name, cost, type line, power, toughness and
--- oracle text checked against Scryfall 2026-08-30),
--- data/cards/goldberry-river-daughter.json:
+-- Goldberry, River-Daughter's first ability, "a counter of each kind not on
+-- Goldberry": the DESTINATION's own tally narrows the kinds, and nothing is
+-- asked. Activated by position, so a Goldberry that lost it would fail.
 --
---   {T}: Move a counter of each kind not on Goldberry from another target
---   permanent you control onto Goldberry.
---   {U}, {T}: Move one or more counters from Goldberry onto another target
---   permanent you control. If you do, draw a card.
---
--- The first line is this group's subject, and the card is why "each absent kind"
--- exists: it names no kind, prints no count and asks nothing, yet it is neither
--- Fate Transfer's "all counters" (which takes the whole tally of every kind) nor
--- Agent's Toolkit's "a counter" (which takes one kind out of however many) --
--- the DESTINATION's own tally is what narrows the kinds, a read no other
--- spelling makes.
---
--- The second line is MovedKinds.AtLeastOne -- "any number of counters" with the
--- empty answer struck out -- and atLeastOneSpec below is where it is proved.
--- Every case here activates the FIRST of the card's two printed abilities by
--- position, so a Goldberry that lost one of them would fail this group rather
--- than quietly test the other.
---
--- The counter kinds are three that do not interact -- CR 122.1a's +1/+1, CR
--- 122.1c's shield and CR 122.1h's finality. Not CR 122.1a's -1/-1 beside its
--- +1/+1, which CR 122.3 would annihilate as a state-based action before any
--- assertion ran.
+-- The three kinds do not interact: +1/+1, shield and finality, not -1/-1, which
+-- CR 122.3 would annihilate against +1/+1 before any assertion ran.
 finalityTripleOn :: ObjectId.ObjectId -> GameState.GameState -> (Natural.Natural, Natural.Natural, Natural.Natural)
 finalityTripleOn oid gs =
   ( S.counterOf CounterKind.PlusOnePlusOne oid gs,

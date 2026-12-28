@@ -551,44 +551,21 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
               -- CR 110.2a: whose control each object enters under and who puts
               -- it there. Read once, off the pre-move board.
               handover = Common.entryHandover legal resolving source controller before (EntryRiders.under entry)
-          -- ONE event, which is what Event.simultaneously stamps on everything the
-          -- fold records: CR 608.2f processes an action taken on multiple objects
-          -- simultaneously, and one opcode is one such action however many objects
-          -- the ref swept. The fold's own comments already rest on that sentence --
-          -- `before` and the frozen riders are there because no member may observe
-          -- another -- so the bracket adds no claim they do not, and CR 603.2c's
-          -- batch conditions are what a board can finally read it with.
+          -- ONE event: CR 608.2f processes one action on several
+          -- objects simultaneously, which CR 603.2c's batch conditions
+          -- read. Around the FOLD alone; the gathers above only ask.
           --
-          -- The per-member CR 616.1 loop inside Event.changeZoneEnteringIn is no
-          -- argument for N groups: Event.destroyIn runs exactly such a loop inside
-          -- one bracket, and Parun.Engine.Sba's CR 704.3 pass nests deeper still.
-          -- CR 616.1g is where the rules say events nest at all -- a replacement
-          -- may apply to "an event contained within the first event" -- so a
-          -- replacement opportunity per member is not a second event.
-          --
-          -- Around the FOLD alone. The gathers above ask CR 608.2d choices and CR
-          -- 401.4 arrangements, which move nothing and record nothing; a bracket
-          -- reaching over them would only widen what the group means.
-          --
-          -- CR 701.40e is the one exception the rules write to that reading: "if
-          -- an effect instructs a player to manifest multiple cards from their
-          -- library, those cards are manifested one at a time." Then the opcode
-          -- is not one action taken on several objects but several actions, so
-          -- each card gets its own event -- its own board, its own frozen riders,
-          -- and no sibling to exclude, which is what lets the second card's CR
-          -- 614.12 determination count the first one (Parun.FaceDownSpec's
-          -- Ethereal Ambush under Synthetic Encircling Net). The board each leaves
-          -- is filed before the next enters (CR 603.4): data/scenarios/trigger's
-          -- Ethereal Ambush scenario proves it.
-          --
-          -- The gate reads the RIDER (CR 708.2's manifest reason), the
-          -- destination and where the cards are, never the effect's identity:
-          -- CR 701.40's keyword action is what a face-down battlefield arrival
-          -- out of a library IS. Both of the rule's own restrictions are in it --
-          -- MULTIPLE, so a single card takes the ordinary path, and THEIR
-          -- LIBRARY, which CR 400.3 makes the owner's, so a manifest out of
-          -- another player's library or out of exile (Ghastly Conscription) stays
-          -- one event.
+          -- CR 701.40e is the one exception in the rules: cards
+          -- manifested from a library go one at a time, each its own
+          -- event with its own board and riders, so the second card's
+          -- CR 614.12 determination counts the first
+          -- (Parun.FaceDownSpec's Ethereal Ambush under Synthetic
+          -- Encircling Net). The board each leaves is filed before the
+          -- next enters (CR 603.4): data/scenarios/trigger's Ethereal
+          -- Ambush scenario proves it. The gate reads the RIDER, the
+          -- destination and where the cards are, never the effect's
+          -- identity; several cards out of the manifester's own library
+          -- only (CR 400.3).
           --
           -- Laelia, the Blade Reforged's ruling of 2024-06-07 adds a second
           -- exception, which reads the REF: cards moved "until" one of them
@@ -636,10 +613,9 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
 -- hand-off to make: what is attached is an Aura, Equipment or Fortification
 -- permanent (CR 701.3a), and none of these zones holds a permanent.
 --
--- Cards entering a library go to its default end in the order read, which is
--- no player's choice to take: every printing shuffles that library at once
--- (Scryfall o:"exchange your" -o:"life total" -o:control, 2026-09-26: Harness
--- Infinity, Morality Shift, Mordenkainen). An exchange into a library with no
+-- Cards entering a library go to its default end in the order read, unasked:
+-- every printing shuffles that library at once (Scryfall o:"exchange your"
+-- -o:"life total" -o:control, 2026-09-26). An exchange into a library with no
 -- shuffle would refute this.
 exchangeZones :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ExchangeZones.ExchangeZones -> Game.Type.Game ()
 exchangeZones settle resolving source controller legal (ExchangeZones.MkExchangeZones player pair) = do
@@ -732,18 +708,12 @@ exchangeCardZones settle resolving source controller legal chosen (ExchangeCardZ
         _ -> pure ()
     _ -> pure ()
 
--- CR 701.24: shuffle the objects the refs name into their OWNERS' libraries. Two
--- steps: CR 400.7's move through the same changeZone funnel every destination
--- uses, so a library-entry replacement gets its CR 616.1 opportunity (CR 400.3
--- files the arrival under Object.owner), then CR 701.24a's randomisation.
---
--- The owners are read before either, because the shuffle runs whether or not the
--- move did (CR 701.24c), an object already gone by its last known information
--- (CR 608.2h). The effect's own PlayerRef covers a ref naming no object: CR
--- 701.24d's empty set. The UNION of the two, since CR 400.3 sends rule 701.24's
--- objects to their owners' libraries and the named player need not be one of
--- them. Each library is shuffled ONCE (CR
--- 608.2f), and CR 701.24a makes WHO shuffles unobservable.
+-- CR 701.24: shuffle the objects the refs name into their OWNERS' libraries, each
+-- moved through the changeZone funnel (CR 616.1, 400.3) and each library shuffled
+-- ONCE. The owners are read before the move, since the shuffle runs whether or
+-- not it did (CR 701.24c), an object already gone by its last known information
+-- (CR 608.2h). The effect's own PlayerRef is added for a ref naming no object (CR
+-- 701.24d).
 --
 -- Every object the ref names moves as ONE event (CR 608.2f / 603.2c), so
 -- Timetwister's hand and graveyard are one arrival and one shuffle -- proved by
@@ -766,8 +736,6 @@ shuffleIntoLibrary settle resolving source controller legal (ShuffleIntoLibrary.
   gs <- State.get
   let shufflers = fmap (Slots.playerRefPlayers legal resolving source controller gs) named
       targets = if fmap Foldable.null shufflers == Just True then [] else ListUtils.nubOrd (Slots.objectRefObjects legal resolving controller source gs ref)
-      -- The owners are read before the move, a departed object's off its last
-      -- known information (CR 701.24c / 608.2h).
       owners =
         Set.fromList (Maybe.mapMaybe (\target -> Game.ownerWithLastKnown target gs) targets)
           <> Set.fromList (Foldable.fold shufflers)

@@ -19,34 +19,17 @@ import qualified Parun.Types.Zone as Zone
 -- prohibited manifest; both readings of "an object that can't enter" get the same
 -- answer, which is why this type answers only a Bool.
 --
--- Parun.Types.ObjectRestriction's shape and its filing, one game action over:
--- CR 613.11 puts a continuous effect that "affects game rules rather than
--- objects" outside the layer system, CR 101.2a holds rule 101.2 clear of adding
--- abilities to objects and removing them, and no layer of Parun.Engine.Projection rewrites them.
--- Every step of that type's argument for why it cannot be a
--- Parun.Types.Modification holds here unchanged.
+-- Not a Parun.Types.Modification, for Parun.Types.ObjectRestriction's reason (CR
+-- 613.11, 101.2a).
 --
--- NOT a Parun.Types.ReplacementEffect, and that is the distinction this type
--- exists to draw. CR 614.1b's "skip" is a replacement with nothing, but the
--- printed cards do not say "instead" or "skip" -- they say "can't", which is CR
--- 101.2's word, and CR 614.17 says such an effect is not a replacement effect.
--- Widening Parun.Types.ReplacementEffect's ZoneChangeR arm with a
--- "no destination" destination would be observably wrong rather than merely
--- misfiled: a redirect is a zone change, so CR 400.7 mints a fresh object with no
--- memory of its previous existence, where a refusal leaves the card in its
--- previous zone as the SAME object. data/scenarios/entry-restriction's "CR 101.2 no
--- creature card in a graveyard can enter the battlefield" is what separates the two.
--- Building it as a replacement would also put a prohibition inside CR 616.1's
--- ordering loop, where CR 101.2 has no "choose which applies" step.
+-- Not a Parun.Types.ReplacementEffect (CR 614.17): a redirect is a zone change,
+-- so CR 400.7 would mint a new object, where a refusal leaves the SAME object in
+-- its zone. data/scenarios/entry-restriction's "CR 101.2 no creature card in a
+-- graveyard can enter the battlefield" separates the two.
 --
 -- NOT a Parun.Types.PlayerEffect either: every arm of that type is scoped to a
 -- PLAYER, and "creature cards in graveyards can't enter the battlefield" is
 -- scoped to an OBJECT that need not be the prohibition's controller's.
---
--- CR 101.2 is what gives the prohibition its force over every rule and effect
--- that would put the object onto the battlefield -- a resolving Exhume, a
--- resolving permanent spell, a land play, CR 701.40a's manifest -- since all of
--- them "allow or direct something to happen" and this states it can't.
 --
 -- Gathered LIVE from the battlefield on every entry and never captured, the
 -- posture every sibling carrier takes: a Grafdigger's Cage that left the

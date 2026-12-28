@@ -68,8 +68,6 @@ data StoredEffects = MkStoredEffects
     -- | CR 116.2c: what a resolution left a player to pay for later, each row
     -- offered until its expiry.
     laterPayments :: [ActiveLaterPayment.ActiveLaterPayment],
-    -- | CR 603.7: delayed triggered abilities awaiting their event, in creation
-    -- order; not cleared at turn handoff.
     -- | CR 601.3 / 707.12: the standing permissions to cast a copy of a named
     -- card (Parun.Types.GrantCopyCast), each spent by the one cast it allows.
     copyCasts :: [ActiveCopyCast.ActiveCopyCast],

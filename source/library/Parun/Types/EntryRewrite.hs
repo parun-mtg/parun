@@ -96,7 +96,7 @@ data EntryRewrite ability effect
     -- snapshot ChoiceOf writes, which would be a different rule: CR 707.2 makes
     -- an "as . . . enters" ability copiable only where it SETS POWER AND
     -- TOUGHNESS, and this clause sets neither, so a copy of the entered permanent
-    -- does not have the keyword. Parun.ReplacementSpec's "CR 707.2 a token copy
+    -- does not have the keyword. data/scenarios/replacement's "CR 707.2 a token copy
     -- of the kicked Squadron has neither the flying nor the counters" is what
     -- proves the two apart.
     --

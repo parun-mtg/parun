@@ -12,8 +12,6 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Mode as Mode
 
--- | The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema.
 codec :: (Typeable.Typeable card, Eq card, Typeable.Typeable ability, Eq ability) => Codec.Codec card -> Codec.Codec ability -> Codec.Codec (Mode.Mode card ability)
 codec cardCodec abilityCodec =
   Fields.object $

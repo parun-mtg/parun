@@ -61,24 +61,7 @@ data TargetSlot = MkTargetSlot
     -- a count of counters (Figure of Destiny Avatar).
     -- Parun.Engine.Target.slotContext is where it is evaluated and handed over.
     --
-    -- HERE rather than in the Filter arm, which is where it belongs on the face of
-    -- it: Parun.Types.Quantity imports Parun.Types.Count, which imports this
-    -- module's Filter, so an arm carrying a Quantity closes a module cycle. The
-    -- repo's way out of such a cycle is parametric polymorphism -- Filter is
-    -- already parametric in its keyword for exactly that reason -- but a second
-    -- parameter does not reach here: Parun.Types.Keyword itself holds a
-    -- `Filter.Filter Keyword` (Protection, Landwalk, Hexproof) and imports no
-    -- Quantity, so a quantity parameter on Filter would make Keyword hold one,
-    -- and Quantity imports Keyword. Breaking THAT cycle means a quantity
-    -- parameter on Keyword too, and on KeywordFamily behind it. A field on the
-    -- slot costs one record field and reaches every bound the pool prints.
-    --
-    -- ON THE SLOT rather than one nullary operand per printed bound (an
-    -- OfSource-shaped life-gained tally), because Betor,
-    -- Ancestor's Voice prints the bound against life LOST this turn beside the
-    -- gained one: the operand-per-bound shape owes a new operand, a new
-    -- Parun.Engine.Filter.Context field and a new position lint for each, where a
-    -- slot naming its own Quantity owes nothing.
+    -- On the slot, since a Quantity inside Filter would close a module cycle.
     --
     -- Nothing on every slot but the ones that print such a bound, which is all but
     -- a handful: the operand is vacuously False against a Nothing here, and
@@ -90,7 +73,7 @@ data TargetSlot = MkTargetSlot
     -- slotContext hands the environment to Parun.Engine.Quantity through
     -- Filter.Context's boundAmounts. Both announcements reach it -- CR 603.2's
     -- trigger event (Venerable Warsinger's "where X is the amount of damage this
-    -- creature dealt to that player", proved by Parun.TargetSpec's "CR 603.2 whole
+    -- creature dealt to that player", proved by data/scenarios/target's "CR 603.2 whole
     -- card: the bound is the damage the event carried") and CR 601.2b's announced
     -- X on a spell (Stir the Grave's "mana value X or less", proved by that
     -- module's "CR 601.2c whole card: the bound is the X the caster announced").

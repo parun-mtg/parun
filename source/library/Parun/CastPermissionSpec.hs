@@ -441,9 +441,7 @@ garruksHordeSpec s registry =
         topPrinting <- S.printingOf s registry top
         pure (hordeBoard forest horde elves rampant topPrinting present)
    in Spec.describe s "GarruksHorde" $ do
-        -- The pair. Two boards differing in the Horde and in nothing else, with
-        -- the same Forests and the same hand on both -- so the offer appearing
-        -- is the permission and can be nothing else.
+        -- The two boards differ in the Horde alone.
         Spec.it s "CR 601.3 without the Horde the same top card is not castable" $ do
           (herTop, _, _, _, herHand, without) <- board "Llanowar Elves" False
           Spec.assertBool s (not (Foldable.any (S.isCastOf herTop) (Action.legalActions S.alice without))) "the top card is not offered"
@@ -459,8 +457,6 @@ garruksHordeSpec s registry =
           Spec.assertBool s (Foldable.notElem (herTop, Nothing) (Action.playableLands S.alice gs)) "Dryad Arbor on top is not playable"
           Spec.assertBool s (PlayerEffect.mayCastFrom VariableChoice.Announced S.alice Zone.Library herTop gs) "though the permission's Filter matches it"
 
-        -- The Filter half: "creature spells". The refusal is not cost or timing,
-        -- which the identical card in her HAND on the same board shows.
         Spec.it s "CR 601.3 a noncreature card on top is not offered" $ do
           (herTop, _, _, _, herHand, gs) <- board "Rampant Growth" True
           Spec.assertBool s (not (Foldable.any (S.isCastOf herTop) (Action.legalActions S.alice gs))) "the sorcery on top is not offered"
@@ -468,9 +464,6 @@ garruksHordeSpec s registry =
           Spec.assertBool s (not (PlayerEffect.mayCastFrom VariableChoice.Announced S.alice Zone.Library herTop gs)) "the permission does not match it"
           Spec.assertBool s (Foldable.any (S.isCastOf herHand) (Action.legalActions S.alice gs)) "while the same card in her hand is offered"
 
-        -- The zone half: "the TOP of your library". The second Llanowar Elves is
-        -- a creature the permission matches, and it is one card down -- so this
-        -- is Cast.pileCandidates' narrowing and nothing else.
         Spec.it s "CR 601.3 only the top card is reached, not the creature beneath it" $ do
           (herTop, herDeep, _, _, _, gs) <- board "Llanowar Elves" True
           Spec.assertBool s (not (Foldable.any (S.isCastOf herDeep) (Action.legalActions S.alice gs))) "the creature one card down is not offered"
@@ -508,22 +501,13 @@ garruksHordeSpec s registry =
           Spec.assertBool s (not (Foldable.any (S.isCastOf hisTop) (Action.legalActions S.alice gs))) "and alice cannot cast bob's top card"
           Spec.assertBool s (not (S.castable S.alice hisTop gs)) "nor is it castable by her"
 
--- alice, bob and carol each have a library whose top card is a land; alice's
--- holds a SECOND land one card down and a third at the bottom, and her hand
--- holds a Forest. `present` says whether Future Sight is on her battlefield, so
--- every pair of boards below differs in that and in nothing else. It is alice's
--- precombat main phase and nobody has played a land yet.
+-- alice, bob and carol each with a land on top of their library; alice's holds a
+-- SECOND land beneath it, and her hand a Forest. `present` says whether Future
+-- Sight is on her battlefield.
 --
--- A DIFFERENT basic land in every slot an assertion names -- a Swamp on top, a
--- Mountain beneath it, an Island and a Plains for the opponents -- so no two
--- offers can be mistaken for each other; the Forest fills the slots nothing
--- discriminates. The Forest in her HAND is what keeps every negative from
--- passing vacuously: CR 305.1's own zone is offered on every board below, so a
--- list that lacks the library card is never a list that is empty for want of a
--- window.
---
--- Returns alice's top card, the land beneath it, bob's top card, carol's, the
--- Forest in alice's hand and the board.
+-- A DIFFERENT basic in every slot an assertion names, so no two offers can be
+-- mistaken. The Forest in her HAND is offered on every board (CR 305.1), so a
+-- negative is never an empty list for want of a window.
 futureSightBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Bool -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 futureSightBoard swamp mountain forest island plains sight present =
   let -- Three Forests under alice, which is the mana the cast half's case below
@@ -554,14 +538,9 @@ futureSightBoard swamp mountain forest island plains sight present =
           }
       )
 
--- Future Sight {2}{U}{U}{U} Enchantment: "Play with the top card of your library
--- revealed. / You may play lands and cast spells from the top of your library."
---
--- The PLAY half's producer, and the play-side twin of Garruk's Horde above: a
--- land is played by CR 305.1's special action and never cast, so the top-card
--- narrowing Parun.Engine.Cast.pileCandidates states has to be read by
--- Parun.Engine.Action.playableLands too. The land ONE CARD DOWN is what tells that
--- narrowing from the permission itself.
+-- Future Sight: the PLAY half's producer. A land is played, never cast (CR
+-- 305.1), so Cast.pileCandidates' top-card narrowing has to be read by
+-- Parun.Engine.Action.playableLands too.
 futureSightSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 futureSightSpec s registry =
   let board present = do
@@ -573,9 +552,6 @@ futureSightSpec s registry =
         sight <- S.printingOf s registry "Future Sight"
         pure (futureSightBoard swamp mountain forest island plains sight present)
    in Spec.describe s "FutureSight" $ do
-        -- The pair. Two boards differing in Future Sight and in nothing else,
-        -- and the hand's Forest is offered on both -- so the Swamp appearing is
-        -- the grant and can be nothing else.
         Spec.it s "CR 305.1 without Future Sight the same top card is not offered" $ do
           (herTop, _, _, _, herHand, without) <- board False
           (_, _, _, _, _, with) <- board True
@@ -587,9 +563,6 @@ futureSightSpec s registry =
             [Action.Type.Play herHand Nothing, Action.Type.Play herTop Nothing]
           Spec.assertBool s (Foldable.notElem (Zone.Library, S.alice) (PlayerEffect.playLandPiles (PlayerEffect.applying S.alice without) S.alice without)) "and the permission is absent on the board without it"
 
-        -- The zone half: "the TOP of your library". The Mountain one card down is
-        -- a land the grant's pile holds, and it is refused -- so this is
-        -- Cast.pileCandidates' narrowing and nothing else.
         Spec.it s "CR 305.1 only the top card is reached, not the land beneath it" $ do
           (herTop, herDeep, _, _, _, with) <- board True
           Spec.assertBool s (Foldable.notElem (Action.Type.Play herDeep Nothing) (Action.legalActions S.alice with)) "the land one card down is not offered"
@@ -658,14 +631,9 @@ johannBoard forest fog granting =
           }
       )
 
--- Johann, Apprentice Sorcerer {2}{U}{R} Legendary Creature -- Human Wizard
--- Sorcerer 2/5: "You may look at the top card of your library any time. / Once
--- each turn, you may cast an instant or sorcery spell from the top of your
--- library."
---
--- The producer of PermissionLimit.OnceEachTurn, and the budgeted twin of Future
--- Sight below it: one CR 601.3 permission naming the top of a library, told from
--- the unlimited one by how many casts a turn it is good for.
+-- Johann, Apprentice Sorcerer: the producer of PermissionLimit.OnceEachTurn, one
+-- CR 601.3 permission told from Future Sight's above by how many casts a turn it
+-- is good for.
 johannSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 johannSpec s registry =
   let board granting = do
@@ -691,9 +659,6 @@ johannSpec s registry =
           Spec.assertEqWith s "while Future Sight's unlimited permission casts both off the same library" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice afterU)) 2
           Spec.assertEqWith s "and leaves it two cards shorter" (Foldable.length (Game.zoneMembers Zone.Library S.alice afterU)) 2
 
-        -- The pair's other half: WITHOUT Johann the same top card is not
-        -- castable at all, so the first cast above was his permission and not
-        -- some rule of the game.
         Spec.it s "CR 601.3 without Johann the top card is not castable" $ do
           (top, _, bare) <- board Nothing
           Spec.assertBool s (not (Foldable.any (S.isCastOf top) (Action.legalActions S.alice bare))) "the top card is not offered"
@@ -710,24 +675,10 @@ johannSpec s registry =
 -- and CR 726.3 gate nobody, so on the ordinary route it is CR 101.2 that makes
 -- the "can't" win.
 --
--- Its third sentence -- "If damage would be dealt to Jared Carthalion while
--- you're the monarch, prevent that damage and put that many +1/+1 counters on
--- it" -- is transcribed too, and belongs to a different subsystem: CR 604.2's
--- gate on a printed replacement ability, proven in Parun.ReplacementSpec's
--- "Jared Carthalion, True Heir (CR 604.2)" group. Nothing here reaches it -- no
--- case below deals damage.
---
--- Two seats and no departure, which is all the primary observable needs. Every
--- case runs on one board -- alice's Jared, her Palace Jailer and her Goblin Piker
--- on the battlefield, nobody crowned -- and differs only in which enters-the-
--- battlefield event is fed to the trigger gatherer. That is what makes each
--- negative a statement about the restriction rather than about a board that could
--- not crown anyone anyway.
---
--- Palace Jailer ("When Palace Jailer enters, you become the monarch") is the
--- second route on purpose: MonarchTarget.TheController, where Jared's own first
--- clause is MonarchTarget.InSlot and CR 726.2's steal is ControllerOfSource. All
--- three read one gate, so no case here passes through an ungated route.
+-- Every case runs on one board (alice's Jared, her Palace Jailer and her Goblin
+-- Piker, nobody crowned) and differs only in which enters event is fed to the
+-- trigger gatherer. The Jailer is MonarchTarget.TheController, Jared's own clause
+-- InSlot and CR 726.2's steal ControllerOfSource: three routes, one gate.
 jaredBoard ::
   Printing.Printing ->
   Printing.Printing ->

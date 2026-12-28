@@ -781,7 +781,7 @@ outriderBoard s registry greenLand genericLand = do
   pure (S.runPure S.identityAnswer gs (S.cast S.alice spellId *> Engine.placePendingTriggers *> Stack.resolveTop *> Stack.resolveTop))
 
 -- Alice's Tomakul Honor Guard on the battlefield, or a placeholder id that reads
--- as nothing -- `bergStriderOn` above's posture, so a board where the spell never
+-- as nothing, so a board where the spell never
 -- resolved answers empty rather than throwing. The PERMANENT and not the spell,
 -- which is CR 400.7d's exception the way Berg Strider needs it.
 honorGuardOn :: GameState.GameState -> ObjectId.ObjectId

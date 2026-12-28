@@ -127,17 +127,9 @@ import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.ZoneTriggerSpec as ZoneTriggerSpec
 
--- CR 603.6c's first written form read by a BYSTANDER -- Super Shredder {1}{B}
--- Legendary Creature -- Mutant Ninja Human 1/1, "Whenever another permanent
--- leaves the battlefield, put a +1/+1 counter on Super Shredder."
---
--- leavesBattlefieldSpec above is the SELF-scoped half of the same rule, and
--- permanentDiesSpec is this same bystander scoping one rule narrower. What this
--- group has to prove that neither of those does is that the watcher sees a
--- departure it had no part in, to a destination CR 700.4 does not reach: the
--- printed word "another" is Not IsSource in the condition's own Filter, and
--- nothing else narrows it -- "permanent" is no predicate here, since
--- matchesTrigger has already required the battlefield as the origin.
+-- CR 603.6c's first written form read by a BYSTANDER, Super Shredder: the
+-- watcher sees a departure it had no part in, to a destination CR 700.4 does not
+-- reach. "Another" is Not IsSource, and nothing else narrows it.
 --
 -- The bearer is bob's, the departing permanent alice's, so a condition that had
 -- quietly read "you control" would answer these cases 0.
@@ -248,44 +240,18 @@ permanentReturnedToHandSpec s registry =
               Spec.assertEqWith s "so her Justice grew" (sizeOf justiceId (moveTo pikerId Zone.Hand stolen)) (Just 3, Just 3)
             other -> Spec.assertFailure s ("expected one Piker, got " <> show (Foldable.length other))
 
--- CR 603.2c's FIRST sentence on the event the group above proves the second
--- for: "whenever ONE OR MORE noncreature permanents are returned to hand" fires
--- once for the batch however many moved --
--- a Leaves of Batching.OneOrMore, beside the EachOccurrence one Justice bears.
+-- CR 603.2c's FIRST sentence on the same event: "whenever ONE OR MORE noncreature
+-- permanents are returned to hand" (Tameshi, Reality Architect) fires once for
+-- the batch, a Leaves of Batching.OneOrMore. Retract returns two at once.
 --
--- Tameshi, Reality Architect {2}{U} Legendary Creature -- Moonfolk Wizard 2/3 is
--- the card (data/cards/tameshi-reality-architect.json): "Whenever one or more
--- noncreature permanents are returned to hand, draw a card. This ability
--- triggers only once each turn. {X}{W}, Return a land you control to its
--- owner's hand: Return target artifact or enchantment card with mana value X or
--- less from your graveyard to the battlefield. Activate only as a sorcery."
--- Name, cost, type line and Oracle text checked against Scryfall 2026-09-03.
--- The activated ability is authored: its target's "mana value X or less" is a
--- slot bound reading the announced X, and Parun.ActivateSpec's "CR 601.2c/602.2b
--- whole card: Tameshi at X=1 returns the mana value 1 artifact card" is what
--- proves the value reaches it. Retract {U} Instant, "Return all artifacts you
--- control to their owner's hand" (data/cards/retract.json, same check), is the
--- one effect returning two: CR 608.2f's sweep, which Parun.Engine.Resolve
--- brackets as one Parun.Types.EventGroup.
+-- Synthetic Return Ledger, Tameshi's condition without "triggers only once each
+-- turn", stands beside the printing because that rider makes the batch and
+-- per-permanent readings indistinguishable. No printing lacks it (Scryfall
+-- o:"one or more" o:"returned to", 2026-09-02).
 --
--- WHY A SYNTHETIC BESIDE THE PRINTING. Tameshi's "triggers only once each turn"
--- makes the batch reading indistinguishable from the per-permanent one on any
--- board: two triggers with the second declined by the limit and one trigger
--- leave the same game. Scryfall o:"one or more" o:"returned to", 2026-09-02,
--- matches Tameshi alone, and o:/whenever one or more [^.]* hands?/ adds no
--- other returned-to-hand printing; a printing of Tameshi's condition without
--- the rider is the card that refutes Synthetic Return Ledger {1}{U}
--- Enchantment, "Whenever one or more noncreature permanents are returned to
--- hand, draw a card" (data/cards/synthetic-return-ledger.json) -- CR 603.2c's
--- first sentence, which nothing in the CR forbids printing bare.
---
--- The discrimination is alice's hand once Retract has returned two artifacts:
--- four cards (both artifacts, Tameshi's one draw and the Ledger's one) is the
--- batch reading, five is the per-permanent one -- the Ledger drawing twice
--- where Tameshi's limit hides the second -- and two is silence. Justice, Vance
--- Astrovik stands on the same board reading the same event the singular way and
--- grows by two -- the two readings side by side off one event group, which the
--- group count pins as the precondition the way permanentsDieSpec does.
+-- The discrimination is alice's hand: four cards (both artifacts and one draw
+-- from each) is the batch reading, five the per-permanent one, two silence.
+-- Justice, Vance Astrovik reads the same event the singular way and grows by two.
 permanentsReturnedToHandSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 permanentsReturnedToHandSpec s registry =
   let -- alice: Tameshi, the Ledger, Justice, Sol Ring, Bonesplitter and a Goblin
@@ -335,22 +301,12 @@ permanentsReturnedToHandSpec s registry =
           Spec.assertEqWith s "the second return adds the Bonesplitter and the Ledger's draw, not Tameshi's" (S.handSize S.alice (returnByHand bonesplitterId first)) 6
           Spec.assertEqWith s "the first drew for both" (S.handSize S.alice first) 4
 
--- CR 603.2c's batch reading of the family above: Spirit Mascot {R}{W} Creature
--- -- Spirit Ox, 2/2, "Whenever one or more cards leave your graveyard, put a
--- +1/+1 counter on this creature." (data/cards/spirit-mascot.json; name, cost,
--- type line and Oracle text checked against Scryfall 2026-09-14.) Nothing of the
--- card is omitted.
+-- CR 603.2c's batch reading of the family above, on Spirit Mascot. Not Fang,
+-- Fearless l'Cie, whose once-each-turn limit hides the difference.
 --
--- Spirit Mascot rather than Fang, Fearless l'Cie, which prints the same
--- condition: Fang's "this ability triggers only once each turn" collapses the two
--- readings on every board, the per-card reading's second triggering being
--- declined by the limit, so nothing a game can show tells them apart. The Mascot
--- has no limit, and how many counters it ends with is exactly the difference.
---
--- THE DISCRIMINATION is the counter count on one board: two cards leaving one
--- graveyard in one event group put ONE counter on a batch reading and TWO on
--- Kishla Skimmer's per-card reading (data/scenarios/leaves-trigger). Event.Trigger.batchScoped
--- is the fork, matchesTriggerGiven's arm delegating to the singular's.
+-- THE DISCRIMINATION is the counter count: two cards leaving one graveyard in one
+-- event group put ONE counter on a batch reading and TWO on Kishla Skimmer's
+-- per-card one (data/scenarios/leaves-trigger).
 spiritMascotSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 spiritMascotSpec s registry =
   let resolveWholeStack gs =
@@ -391,17 +347,12 @@ spiritMascotSpec s registry =
           Spec.assertEqWith s "exactly one trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn (S.runPure S.identityAnswer gone Engine.settleForPriority)))) 1
           Spec.assertEqWith s "and both cards really did leave: alice's graveyard is empty" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
 
--- CR 603.2c's batch read BACK: Rakshasa Vizier {2}{B}{G}{U} Creature -- Demon
--- 4/4, "Whenever one or more cards are put into exile from your graveyard, put
--- that many +1/+1 counters on this creature." (data/cards/rakshasa-vizier.json;
--- name, cost, type line and Oracle text checked against Scryfall 2026-09-22.)
--- Nothing of the card is omitted.
+-- CR 603.2c's batch read BACK, on Rakshasa Vizier's "that many".
 --
--- THE DISCRIMINATION is the Vizier's size after two cards leave one graveyard in
--- one group, which is two Moved events: 6/6 when "that many" counts the whole
--- batch (Event.Binding.batchBindings), 5/5 when it reads the first matching
--- event alone, and 5/5 again under a per-card reading that fires twice for one
--- each -- which the trigger count tells apart.
+-- THE DISCRIMINATION is its size after two cards leave one graveyard in one
+-- group: 6/6 when "that many" counts the whole batch (Event.Binding.batchBindings),
+-- 5/5 when it reads the first event alone, and 5/5 again under a per-card
+-- reading that fires twice, which the trigger count tells apart.
 rakshasaVizierSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 rakshasaVizierSpec s registry =
   let resolveWholeStack gs =
@@ -502,12 +453,8 @@ chosenTwinSpec s registry =
     Spec.assertBool s (not (alike recorded chosen twin)) "CR 607.2d the chosen Giant is its own option"
     Spec.assertBool s (alike recorded twin third) "the two Giants Zenos did not choose stay alike"
 
--- CR 603.10a's fourth family: Dutiful Knowledge Seeker {2}{U} Creature -- Fox
--- Spirit 2/2, "Whenever one or more cards are put into a library from anywhere,
--- put a +1/+1 counter on this creature. / {3}: Put target card from a graveyard
--- on the bottom of its owner's library." (data/cards/dutiful-knowledge-seeker.json;
--- name, cost, type line and Oracle text checked against Scryfall 2026-09-27.)
--- Nothing of the card is omitted.
+-- CR 603.10a's fourth family, on Dutiful Knowledge Seeker's "put into a library
+-- from anywhere".
 --
 -- THE DISCRIMINATION is where the moved object was before the move. A Seeker put
 -- into a library from the BATTLEFIELD, where all players could see it, looks back
@@ -718,17 +665,8 @@ dutifulKnowledgeSeekerSpec s registry =
             _ -> Spec.assertFailure s "setup: the Island card did not enter face down"
 
 -- Binding.handArrival, the card a hand received, which CR 400.7e withholds from
--- `became` (CR 400.2) and which digital effects reach anyway. Kithkin Brinefarer
--- {1}{G}{W} Creature -- Bard Kithkin Warrior 3/3, "Whenever a Kithkin card is
--- put into your hand from your library, conjure a duplicate of that card into
--- your hand. / Whenever you attack, Kithkin creature cards in your hand
--- perpetually get +1/+1."; Volatile Rift {R/G}{R/G} Enchantment, "Vivid --
--- Whenever a creature card is put into your hand from your library, it
--- perpetually gets +X/+0, where X is the number of colors among permanents you
--- control."; Veteran Ghoulcaller {1}{B} Creature -- Human Rogue 2/2, "Menace /
--- Whenever a card in your graveyard is put into your hand, conjure a duplicate
--- of that card into your hand." (data/cards/; Oracle text checked against
--- Scryfall 2026-09-27.) Nothing of any card is omitted.
+-- `became` (CR 400.2) and digital effects reach anyway: Kithkin Brinefarer,
+-- Volatile Rift and Veteran Ghoulcaller.
 handArrivalSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 handArrivalSpec s registry =
   let resolveWholeStack gs =
@@ -945,30 +883,14 @@ warpedDevotionSpec s registry =
                 (Map.fromList [(Binding.triggerPlayer, Binding.toPlayer S.bob), (Binding.departedPermanent, Binding.toObject pikerId)])
             other -> Spec.assertFailure s ("expected one move of the Piker, got " <> show (Foldable.length other))
 
--- CR 603.6c's penultimate sentence -- "An ability that attempts to do something
--- to the card that left the battlefield checks for it only in the first zone
--- that it went to" -- said positively by CR 400.7e: "Abilities that trigger when
--- an object moves from one zone to another ... can find the new object that it
--- became in the zone it moved to when the ability triggered, if that zone is a
--- public zone."
+-- CR 603.6c, 400.7e: the ability finds the new object the card became. Endless
+-- Cockroaches' "return it" hides two objects: the SOURCE, the permanent that died
+-- (CR 603.10a), and the CARD in the graveyard, a fresh id (CR 400.7) and a slot of
+-- its own. Narcomoeba in graveyardTriggerSpec is the contrast: there "self" IS
+-- the arriving card.
 --
--- Endless Cockroaches, {1}{B}{B} Creature -- Insect 1/1, "When this creature
--- dies, return it to its owner's hand." Two different objects hide inside that
--- one printed word "it": the ability's SOURCE (CR 113.7a -- the permanent that
--- died, which CR 603.10a's look-back reads from CR 608.2h last known
--- information) and the CARD it became in the graveyard, which is what the
--- effect has to move. CR 400.7 minted a fresh id for the second, so the two are
--- not interchangeable and they are not one slot.
---
--- Also the home of the pin on Event.eventBindingSlots (the last case): that
--- classification restates in one dimension what eventBindings says in two, so
--- the two are compared here rather than trusted to agree.
---
--- The structural twin is Narcomoeba's `MoveToZone "self" Battlefield` in
--- graveyardTriggerSpec: same opcode, same slot shape. There "self" IS the
--- arriving card, because a Self PutIntoZone matches on the
--- ARRIVING incarnation; here it is not, because CR 603.10a makes this condition
--- match on the DEPARTING one. That contrast is why there are two slots.
+-- The last case pins Event.eventBindingSlots, which restates in one dimension
+-- what eventBindings says in two.
 becameSlotSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 becameSlotSpec s registry =
   let -- alice: one Mountain (Lightning Bolt's {R}), the Cockroaches in play, and
@@ -1051,38 +973,18 @@ becameSlotSpec s registry =
             "and the host's objects alone where the bearer reached no graveyard"
             (Event.eventBindings (Setup.emptyGame S.bothPlayers) Nothing Map.empty (ObjectId.MkObjectId 0) S.alice (TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = LeavingPermanent.Attached, LeavesTrigger.destinations = Set.singleton (OwnedZone.MkOwnedZone Zone.Graveyard PlayerRelation.AnyPlayer)}) hostDied)
             (Map.fromList [(Binding.departedCard, Binding.toObject arrived), (Binding.departedPermanent, Binding.toObject departed)])
-        -- The pin on Event.eventBindingSlots, the per-CONDITION slot set the
-        -- card lint asks (CardSpec's "every slot a triggered ability reads is
-        -- bound for its condition"). That function is a second statement of
-        -- what eventBindings already says, and eventBindings cases on
-        -- (condition, event) PAIRS, so nothing in the types keeps the two
-        -- agreeing: a new binding arm added there and forgotten here would
-        -- silently un-lint the new slot. Comparing the keys eventBindings
-        -- actually produces against what the classification claims is what
-        -- makes the drift a failing test.
+        -- Event.eventBindingSlots, which the card lint asks per CONDITION, restates
+        -- what eventBindings says per (condition, event) pair, and nothing in the
+        -- types keeps the two agreeing: a binding arm added there and forgotten
+        -- here would silently un-lint the new slot.
         --
-        -- The INTERSECTION over the events a condition admits, because the
-        -- classification answers the guaranteed floor rather than the union: a
-        -- slot the lint says is available must be bound for every event that
-        -- could have placed the trigger. A few conditions have a list longer
-        -- than one -- a Leaves naming no destination, where the two destinations
-        -- disagree about `became`; IsDealtDamage, where CR 120.3's two
-        -- damage kinds agree on `thatMuch` and so make the floor a real one;
-        -- and Blocks' attacking-side AtLeast, where rule 509.3e's two producers
-        -- agree on `attackingCreature` off two different event constructors.
-        -- For every other the intersection is exactly that
-        -- single event's keyset.
+        -- The INTERSECTION over the events a condition admits, since a slot the lint
+        -- calls available must be bound for every one of them (a Leaves naming no
+        -- destination disagrees about `became`).
         --
-        -- The BEARER ARRIVAL argument is a present one, and a second dimension of
-        -- the intersection for an Attached Leaves with no destination alone:
-        -- it is CR 400.7f's datum rather than a shape the event can take, and
-        -- eventBindingSlots' arm claims the slot with a destination on CR 704.5m's
-        -- Aura, whose arrival is present for every event that form admits, while
-        -- CR 800.4a can take the bare form's Aura from the game with its host.
-        -- Holding it Nothing for every condition would pin the OTHER reading,
-        -- under which no card could read `became` there at all -- and CR 704.5n's
-        -- Equipment bearer, which has no arrival, is the over-claim that arm's own
-        -- comment records.
+        -- The BEARER ARRIVAL is present: it is CR 400.7f's datum, and
+        -- eventBindingSlots claims the slot on CR 704.5m's Aura. Holding it Nothing
+        -- would pin a reading under which no card could read `became` there.
         Spec.it s "CR 603.2 eventBindingSlots names exactly the keys eventBindings stamps for EVERY event a condition admits" $ do
           piker <- S.printingOf s registry "Goblin Piker"
           let bearerBecame = Just (ObjectId.MkObjectId 3)
@@ -1179,40 +1081,16 @@ withRepresentativeEntrant placed pikerId g = case Game.lookupObject pikerId plac
         }
   Nothing -> g
 
--- CR 400.7e's slot under a BYSTANDER's dies trigger, the last of the four
--- conditions that bind it (a self death in becameSlotSpec above, a bare self
--- departure in leavesBattlefieldSpec, Matching Enters in
--- aetherFlashSpec below, and this): "Abilities that trigger when an object moves
--- from one zone to another ... can find the new object that it became in the
--- zone it moved to when the ability triggered, if that zone is a public zone."
+-- CR 400.7e's slot under a BYSTANDER's dies trigger, on Promise of Tomorrow's
+-- first ability ("exile it"); promiseOfTomorrowReturnSpec has the second.
 --
--- Promise of Tomorrow, {2}{W} Enchantment, "Whenever a creature you control
--- dies, exile it." The bearer is a THIRD object -- neither the creature that
--- died nor its graveyard incarnation -- which is what makes "it" unambiguous
--- here where becameSlotSpec's Endless Cockroaches had to keep two incarnations
--- of one card apart. The card's OTHER ability, which reads CR 607.2a's link back
--- off what this one exiled, is promiseOfTomorrowReturnSpec below.
+-- The discriminating assertion is WHICH id the payload moves: the condition
+-- matches ZoneChange.departed (CR 603.10a), but CR 400.7 retired that id, so the
+-- effect must be handed ZoneChange.object. Reading `departed` would leave the
+-- creature in the graveyard, which (a) and (b) rule out.
 --
--- The discriminating assertion is WHICH id the payload moves. CR 603.10a makes
--- Event.matchesTrigger's Leaves arm match on ZoneChange.departed, so
--- "you control" is answerable from CR 608.2h last known information; but CR
--- 400.7 deleted that id when the creature died, so the effect has to be handed
--- ZoneChange.object -- the card now in the graveyard -- instead. Reading
--- `departed` here would leave the creature sitting in the graveyard, which is
--- exactly what assertions (a) and (b) below rule out.
---
--- CR 400.7e's public-zone proviso holds: a death is battlefield-to-graveyard,
--- and CR 400.2 lists the graveyard among the public zones. A Leaves naming no
--- destination is where the proviso does real work, and it is guarded there.
---
--- Goblin Piker is the victim rather than a token, deliberately: CR 111.7 makes
--- a token in a zone other than the battlefield cease to exist, so a token
--- exiled out of a graveyard would leave nothing to observe and (a) would pass
--- for the wrong reason.
---
--- Two seats, because "a creature YOU control" needs a creature somebody else
--- controls to be separated from. Bob's Ogre Sentry standing untouched is that
--- separation.
+-- Goblin Piker rather than a token, which CR 111.7 would make cease to exist, so
+-- (a) would pass for the wrong reason. Bob's Ogre Sentry separates "YOU control".
 promiseOfTomorrowSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 promiseOfTomorrowSpec s =
   Spec.describe s "CR 400.7e the card a BYSTANDER's dies trigger names" $ do
@@ -1257,14 +1135,6 @@ promiseOfTomorrowSpec s =
 -- stack per settle; two at once would make CR 603.3b's ordering a question the
 -- fixture answerer would have to answer, and the order is not what is under
 -- test.
---
--- WHAT IS NOT COVERED: an exiled card that leaves exile by some other means
--- before the return. Resolve.recordExiledWith drops such a key on its next
--- window (its own comment carries the argument, and CR 400.7 mints the departed
--- card a new id besides); Pull from Eternity could drive it. The source leaving
--- the battlefield first IS covered, and by construction: the sacrifice runs
--- BEFORE the return in the same resolution, so every assertion below is already
--- read off a board where the linking object is in the graveyard.
 promiseOfTomorrowReturnSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 promiseOfTomorrowReturnSpec s registry =
   let board giantUnder = do
@@ -1476,12 +1346,7 @@ undyingSpec s registry =
         twiceKilled "Young Wolf" CounterKind.PlusOnePlusOne 2 2
         twiceKilled "Putrid Goblin" CounterKind.MinusOneMinusOne 1 1
 
--- CR 702.135a afterlife N: "When this permanent is put into a graveyard from the
--- battlefield, create N 1/1 white and black Spirit creature tokens with flying."
--- Minted by Parun.Engine.Keyword.afterlife on the same self death
--- undying and persist take, and the FIRST minted keyword ability that creates a
--- token -- so what is under test is a whole card, minted in the engine rather
--- than read from card data.
+-- CR 702.135a afterlife N, minted by Parun.Engine.Keyword.afterlife.
 --
 -- Ministrant of Obligation, {2}{W} Creature -- Human Cleric 2/1, whose entire
 -- text box is "Afterlife 2". Nothing else printed on it can be making tokens,

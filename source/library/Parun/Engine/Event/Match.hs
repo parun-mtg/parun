@@ -1003,7 +1003,7 @@ leavesZone delayed before board atEvent gs bearer you admitsTurn t event =
 --   card that has left again by the CR 117.5 boundary. Not the departed object:
 --   a merged permanent is one departure and one arrival per component (CR
 --   731.3), and CR 731.2d makes it a token whenever its topmost component is
---   one. Parun.LeavesTriggerSpec's "CR 731.3 a merged token put into a library"
+--   one. data/scenarios/leaves-trigger's "CR 731.3 a merged token put into a library"
 --   case is the proof. The bearer frames the match: it is the Filter.Context's
 --   source, and its controller is CR 109.5's "you".
 --
@@ -1469,7 +1469,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
       -- condition comparing against "this card"
       -- (Filter.Measures' OfSource operand): live for a bearer in a graveyard,
       -- and its last known information for one the event itself removed, CR
-      -- 603.10a's look back. Parun.ZoneTriggerSpec's "CR 113.6m a Kami of
+      -- 603.10a's look back. data/scenarios/zone-trigger's "CR 113.6m a Kami of
       -- Mourning grant returns the card when a greater creature dies" proves it.
       --
       -- A delayed ability's choices are `frozen`, the source's as it was created
@@ -1866,7 +1866,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- trigger's crown, a targeted crown and CR 726.2's stolen crown.
         --
         -- CR 726.4's departure reassignment records the same event, so the crown
-        -- moving because the monarch left is matched alike. TriggerSpec's "CR 726.4 a
+        -- moving because the monarch left is matched alike. data/scenarios/card-trigger's "CR 726.4 a
         -- departure crowns alice, and that crowning fires her edict" proves it.
         --
         -- The event carries exactly one player, which is CR 726.3 ("Only one player can
@@ -2152,7 +2152,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- turn the scope admits. The changing player comes off the event, and CR 109.5
         -- / 603.3a fix "you" as the ability's controller; the bearer is not part of the
         -- match. The relation is read as of the event (CR 603.2), so an opponent the
-        -- loss knocked out of the game still counts (Parun.SpeedSpec's "CR 603.2 an
+        -- loss knocked out of the game still counts (data/scenarios/speed's "CR 603.2 an
         -- opponent the loss knocked out still raises your speed").
         --
         -- No zero check: CR 119.9's "no life gain event" is enforced where each event
@@ -2270,30 +2270,14 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- controller is the perspective CR 109.5 gives "you" in "whenever YOU CAST an
         -- instant or sorcery spell".
         --
-        -- The CASTER comes from the event and is handed to the view as the spell's
-        -- controller, which is what makes Filter.HeldBy Holder.Controller You answer the printed
-        -- "you". Not read off the object: Event.changeZone stamps Object.enteredUnder
-        -- only for a battlefield entry, so a stack object falls back to its OWNER
-        -- (Projection.defaultControllerOf) -- the same player for every cast in the
-        -- pool today, and the wrong one the moment a card lets somebody cast a card
-        -- they do not own. CR 601.2a settles it the other way: the player casting the
-        -- spell is its controller.
+        -- The CASTER comes from the event and is handed to the view as the
+        -- spell's controller (CR 601.2a), which is what makes Filter.HeldBy
+        -- Holder.Controller You answer the printed "you".
         --
-        -- The spell is read LIVE off the stack rather than from a snapshot, which is
-        -- what separates this arm from Leaves'. CR 601.2i's trigger event is
-        -- the spell BECOMING cast, and CR 601.2a leaves it on the stack "until it
-        -- resolves, it's countered, or a rule or effect moves it elsewhere" -- none of
-        -- which can have happened before the scan, since the cast is the last thing
-        -- Cast.castSpell does. So no CR 608.2h fallback is reachable, and the `Nothing`
-        -- below is the id naming nothing at all, about which no Filter can honestly
-        -- answer.
-        --
-        -- The TurnScope is the second half, and it comes from the GAME STATE rather
-        -- than from the event: GameEvent.SpellCast records the caster and the spell,
-        -- never the turn, and CR 601.2i's trigger is checked in the same settle the
-        -- cast happened in -- so the active player standing now is the one the cast
-        -- happened under. Read against `you`, CR 109.5's controller of the ability (CR
-        -- 603.3a), exactly as the StepBegins arm above reads its own.
+        -- The spell is read LIVE off the stack: the cast is the last thing
+        -- Cast.castSpell does, so nothing can have moved it before the scan.
+        -- The TurnScope is read off the game state likewise, against `you` (CR
+        -- 603.3a).
         --
         -- A Self subject is "when you cast this spell" (Desolation Twin): the spell
         -- that became cast IS the bearer, a bare comparison of ids and no Filter at
@@ -2424,20 +2408,10 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- brine-comber-makes-a-spirit-on-entering-and-when-an-aura-spell-targets-it
         -- proves it.
         --
-        -- The RELATION is read off the event's own controller field rather than off the
-        -- board, which is what CR 405.4 asks for: the answer wanted is who controlled
-        -- the targeting object as it was announced, and by the time a ward trigger is
-        -- gathered that object may already have changed hands or left.
-        --
-        -- Rule 702.21a's own relation is Opponent; You is admitted because the
-        -- condition is stated over a PlayerRelation, and a card printing the other half
-        -- would read the same field. The kind and the relation are read the same way
-        -- under every subject.
-        --
-        -- A Matching subject is the same rule from a BYSTANDER's side: Professor Hojo
-        -- asks nothing of the targeting object's controller and everything of the
-        -- permanents it named, and Diffusion Sliver asks both; the relation is read
-        -- off the event's controller field for the Self subject's CR 405.4 reason.
+        -- The RELATION is read off the event's controller field, not the board:
+        -- the targeting object may have changed hands or left by the time the
+        -- trigger is gathered (CR 405.4). A Matching subject is the same from a
+        -- BYSTANDER's side (Professor Hojo, Diffusion Sliver).
         --
         -- The KIND conjunct: CR 112.1 makes a spell a card on the stack, while CR
         -- 602.2b and CR 603.3d route an activated and a triggered ability through the
@@ -2501,14 +2475,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                     Just candidate -> Set.member Zone.Battlefield (BecomesTargetedTrigger.zones c) && Filter.matches bearerContext (Projection.sampledView board atEvent oid candidate gs) f
                     Nothing -> Foldable.any (\zone -> zone /= Zone.Battlefield && Set.member zone (BecomesTargetedTrigger.zones c)) (Game.zoneOf oid atEvent) && Filter.matches bearerContext (Projection.viewOfObject oid atEvent) f
           _ -> False
-        -- CR 709.5h: the bearer is the permanent that was given the designation, and
-        -- the door named is the one it was given for. A bare comparison of an id and a
-        -- name, in a Self Enters' shape and for its reason -- nothing about the entrant's
-        -- characteristics is read, so there is no CR 608.2h fallback to reach for.
-        --
-        -- The half is checked as well as the bearer, which is the arm's whole content:
-        -- CR 709.5h fires "when a player unlocks a PARTICULAR half", so a Room whose
-        -- other door was the one that opened must not fire this ability.
+        -- CR 709.5h: the bearer was given the designation for the PARTICULAR
+        -- half named.
         TriggerCondition.SelfHalfUnlocked half -> case event of
           GameEvent.HalfUnlocked (HalfUnlocked.MkHalfUnlocked oid _ name _) -> oid == bearer && name == half
           _ -> False
@@ -2516,16 +2484,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- A Self Enters' shape -- a bare comparison of ids, with nothing about the
         -- permanent's characteristics read, so no CR 608.2h fallback is reachable.
         --
-        -- The BEARER check is what keeps one player's face-up Skirk Marauder from
-        -- firing off a different permanent turning over; the Skirk Marauder scenario
-        -- cr-603-2 in data/scenarios/face-down seats a second face-down permanent
-        -- on the same board to prove it.
-        --
-        -- Nothing here asks whether the permanent had ALREADY entered the battlefield.
-        -- CR 708.7 leaves turning face up something only a permanent can be doing, and
-        -- Event.performTurnFaceUp is the sole writer of this event -- CR 708.3's
-        -- face-down ENTRY writes a Moved event and never this one, which is what makes
-        -- CR 708.8's last sentence fall out rather than needing a clause.
+        -- The bearer check is proved by the Skirk Marauder scenario cr-603-2 in
+        -- data/scenarios/face-down. Event.performTurnFaceUp is the event's sole
+        -- writer, so CR 708.3's face-down ENTRY never fires this.
         --
         -- A Matching subject is the other written form, read by a bystander:
         -- "whenever a permanent is turned face up". Matching Enters' shape against
@@ -2534,13 +2495,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- be an "another"), and its controller is the perspective CR 109.5 gives "you"
         -- in Deathmist Raptor's "a permanent YOU CONTROL is turned face up".
         --
-        -- NO comparison against the bearer at all, which is the whole difference from
-        -- the Self subject: Aven Farseer bears no morph ability and so can never be the
-        -- permanent that turned over, and a bearer check here would make its ability
-        -- dead text. the Aven Farseer scenario in data/scenarios/face-down
-        -- (cr-708-7) is what proves the scope, asserting the
-        -- counter's landing place by object id on a board where the watcher and the
-        -- subject are two permanents.
+        -- No comparison against the bearer; the Aven Farseer scenario in
+        -- data/scenarios/face-down (cr-708-7) proves the scope.
         --
         -- Read off `board`, CR 603.10's battlefield immediately after the event
         -- (Event.Binding.postEventView), as a Matching Enters is: before it, CR 708.2
@@ -3240,12 +3196,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- read for the attachment (a Matching TurnedFaceUp's), which is why the
         -- condition carries one Filter and matches on two objects.
         --
-        -- Recipient.objectOf and not equality on the whole Recipient: CR 701.3a's
-        -- destination is tagged by the attaching permanent's own rules text
-        -- (Parun.Engine.Attach.attachmentFor), so an Aura arrives as a ToCreature and
-        -- an Equipment as a ToCreature while nothing promises the bearer would be
-        -- named the same way twice. A ToPlayer host has no object and declines here,
-        -- which is right: the bearer of this condition is a permanent.
+        -- Recipient.objectOf and not equality on the whole Recipient: the tag
+        -- is the attaching permanent's own (Parun.Engine.Attach.attachmentFor).
+        -- A ToPlayer host declines, the bearer being a permanent.
         --
         -- Every Attaches read is off `board`, CR 603.10's battlefield immediately
         -- after the event (CR 603.2e), since what follows can move control or shed

@@ -376,8 +376,6 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
       ObjectRef.codec
       (ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Library (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) (Quantity.Literal 1)))
       " {\"type\":\"RandomCard\",\"value\":{\"zone\":\"Library\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"filter\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}}} "
-  -- The bare PlayerRef this arm used to take is not a whole payload any more,
-  -- ChosenCardFromAmong's slot-name case above and for its reason.
   Spec.it s "RandomCard rejects a bare player reference" $
     Spec.assertBool
       s
@@ -558,9 +556,6 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
       s
       (Either.isLeft (Common.parse (Text.pack " {\"type\":\"NotAnObjectRef\"} ") >>= Codec.decode ObjectRef.codec))
       "expected a decode failure"
-  -- A bare string was the slot arm's whole spelling before #1304. It is not a
-  -- ref at all now, which is what stops a card file written against the old
-  -- shape from decoding into something plausible.
   Spec.it s "a bare slot name is rejected" $
     Spec.assertBool
       s

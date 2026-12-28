@@ -206,24 +206,15 @@ orElseDefinedSlots = foldMap (foldMap (Set.insert Binding.facingPlayers . foldMa
 -- twice would have its second write land on the first's key and "different
 -- targets may be chosen" would be unobservable for them.
 --
--- A SWAP around the instance rather than a rename at each write, because only
--- some readers of a defined slot come through Modal.instanceView: Resolve
--- .Effect's slotOne and slotGroup, Filter.IsBound and the ObjectRef readers go
--- to the live bindings by the printed name, and ArmDelayedTrigger captures them
--- raw. Emptying the printed name first leaves every one of those reading this
--- instance's own definition, and filing what it wrote under Modal.instanceSlot
--- afterwards leaves the earlier occurrence's standing where it was.
---
--- Observable exactly where an instance's define is SKIPPED and its read still
--- runs -- CR 400.7 having deleted the object that instance names, most simply
--- because an earlier occurrence moved it -- since two instances that both
--- define write in sequence and each then reads its own. Parun.ModalSpec's "CR
--- 700.2d the second copy of a mode whose target is gone defines no object of
--- its own" is the proof.
+-- A SWAP around the instance rather than a rename at each write, because some
+-- readers of a defined slot go to the live bindings by the printed name instead
+-- of through Modal.instanceView. Observable where an instance's define is SKIPPED
+-- and its read still runs: data/scenarios/modal's "CR 700.2d the second copy of a mode
+-- whose target is gone defines no object of its own" proves it.
 --
 -- The instance's own writes win over what was stashed (Map.union's left bias),
--- which is what keeps occurrence 0 -- whose instanceSlot name IS the printed one
--- -- writing where it always did.
+-- which keeps occurrence 0, whose instanceSlot name IS the printed one, writing
+-- where it always did.
 withDefinedSlots :: ObjectId.ObjectId -> ModeInstance.ModeInstance -> Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game a -> Game.Type.Game a
 withDefinedSlots holder mi mode action =
   let defined = definedSlots (Foldable.toList (Mode.allEffects mode))
@@ -530,59 +521,22 @@ resolveSpellWith runSubgame oid = do
                 encoded <- if exiled then pure True else applyCipher (Resolve.Effect.settleWith runSubgame) oid effectController
                 Monad.unless encoded (finishSpell (Resolve.Effect.settleWith runSubgame) oid face effectController)
 
--- CR 702.174b's instant-and-sorcery half: "If this spell's gift cost was paid,
--- [effect]". A SPELL ability, where rule 702.174b's permanent half is a triggered
--- one, so it is performed here as the spell resolves rather than minted by
--- Parun.Engine.Keyword.abilitiesFor -- nothing mints a spell ability from a
--- keyword, and CR 702.131a's ascend is the sibling that answers the same shape
--- the same way.
+-- CR 702.174b's instant-and-sorcery half: a SPELL ability, performed here as the
+-- spell resolves since Parun.Engine.Keyword mints none. The keyword and the card
+-- types are read off the PROJECTION (CR 613.1f, 613.1d).
 --
--- The keyword AND the card types come off the PROJECTION, ascendOnSpellResolution's
--- reading of CR 613.1f and CR 613.1d: a spell granted gift by an ability-adding
--- effect gives one, and one stripped by an ability-removing effect does not. The type test is what
--- rule 702.174b's two halves are told apart by.
---
--- That type test is a REGRESSION FENCE rather than proved behaviour: Stack's
--- resolve dispatches on the PRINTED face, sending every permanent spell down the
--- entry branch instead, so nothing on any board reaches this line carrying a
--- permanent's types and dropping the test leaves the suite green. Rule 702.174b's
--- own wording is what it rests on -- and what the projection adds over the printed
--- face is CR 613.1d's type change.
---
--- "If this spell's gift cost was paid" is Object.paidCosts, the record CR 601.2b's
--- payment writes and the one Quantity.TimesPaid reads for the permanent half's
--- intervening "if" (Parun.Engine.Keyword.gift). Read off the spell's own object,
--- which for a COPY of the spell is the copy's own -- and CR 707.2 carries a stack
--- object's cast-time choices to its copy ("whether it was kicked"), so a copy of a
--- promised gift spell gives the gift again. That is the opposite of the permanent
--- half's answer one rule over, where CR 707.2 copies no such record onto a Clone.
+-- The type test is a REGRESSION FENCE: Stack's resolve dispatches on the printed
+-- face, so no permanent spell reaches this line. So is the position ahead of the
+-- modes (CR 702.174j): no gift printing's own text can observe the gift's
+-- product.
 --
 -- One gift per PROMISED INSTANCE the spell still HAS, each to the opponent its
--- own promise named: Projection.keywordInstances names the instances, and
--- Parun.Engine.Cost.nextPromise keyed each promise by its instance as the cost
--- was paid, so an instance whose grant stopped applying since the cast (CR
--- 611.3a) takes its own promise with it and the others keep theirs. A promise
--- is made exactly when its instance's cost is paid, which makes it the record
--- of "if this spell's gift cost was paid" here.
+-- own promise named (Projection.keywordInstances; CR 611.3a). Effect.GiveGift
+-- follows once per spell, however many gifts it promised (CR 702.174c). A copy of
+-- a promised spell gives the gift again (CR 707.2).
 --
--- Effect.GiveGift follows, once per spell however many gifts it promised: CR
--- 702.174c's "gives a gift" is the promised spell resolving.
---
--- Rule 702.174j's second sentence -- "if the spell is countered or otherwise
--- leaves the stack before resolving, the gift effect doesn't happen" -- needs no
--- code: a countered spell never reaches resolveSpellWith at all, and CR 608.2b's
--- fizzle takes the branch above this one.
---
--- CR 702.174j's position -- ahead of the modes -- is a REGRESSION FENCE too:
--- no gift printing's own text can observe the gift's product, since CR 601.2c
--- fixed its targets before the token or card existed. Moving this call past the
--- mode loop leaves the suite green.
---
--- Both slot maps are the SPELL's own bindings and carry no mode's target slots:
--- rule 702.174b's effect targets nothing, and the one slot it reads is CR 113.7a's
--- `self`, which Parun.Engine.Cast.castSpell stamps on the spell alongside the
--- chosen seats -- Resolve.Slots' ChosenPlayerOfBound arm reads
--- ObjectChoices.players off whatever that slot names.
+-- Both slot maps are the SPELL's own bindings: the effect targets nothing, and
+-- reads only CR 113.7a's `self`.
 giftOnSpellResolution :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 giftOnSpellResolution runSubgame oid controller = do
   gs <- State.get
@@ -760,29 +714,18 @@ applyCipher settle oid controller = do
 -- replaces that move: buyback's owner's hand, rebound's exile, the Adventure's
 -- exile, or the Omen's shuffle into its owner's library.
 --
--- Reached only from the RESOLVING path: a fizzled spell does not resolve (CR
--- 608.2b), so CR 716.3d's "as it resolves" never applies to it. What a rider
--- leaves BEHIND is written onto the id the move RETURNS, since CR 400.7 mints a
--- fresh incarnation wherever the card lands.
+-- Reached only from the RESOLVING path (CR 608.2b). What a rider leaves BEHIND is
+-- written onto the id the move RETURNS (CR 400.7).
 --
 -- The Adventure and Omen riders are keyed on the CHOSEN FACE's spell type (CR
--- 205.3k) rather than on the card's layout, because the question is which set of
--- characteristics is resolving rather than which card printed them -- read off
--- Projection.spellFaceOf, so a spell that became a copy asks of the copy (CR
--- 707.2, 716.3c, 721.3c) -- a
--- classification either way, never an effect's identity. Buyback's is keyed on the
--- record CR 601.2b's announcement wrote (Parun.Engine.Cast.stampBoughtBack), which
--- is rule 702.27a's own "if the buyback cost was paid", and rebound's on rule
--- 702.88a's own two conditions, `reboundApplies`.
+-- 205.3k), read off Projection.spellFaceOf so a copy asks of the copy (CR 707.2,
+-- 716.3c, 721.3c); buyback's on the record Parun.Engine.Cast.stampBoughtBack
+-- wrote; rebound's on `reboundApplies`.
 --
--- All four rewrites are replacement effects (CR 614.1a) and are INSTALLED as rows
--- rather than performed (Replacement.installSpellMoveRow), so CR 616.1's loop
--- orders them against every other row watching the same move AND against each
--- other. What no ZoneChangeR can carry -- rule 702.88a's delayed ability and rule
--- 716.3d's play permission -- is armed after the move and only where
--- Replacement.rowApplied says that row is what moved the card: a row the
--- controller took ahead of it sends the spell somewhere else and CR 614.6 leaves
--- the rider nothing to hang on.
+-- All four rewrites are INSTALLED as rows (Replacement.installSpellMoveRow) so CR
+-- 616.1's loop orders them against every other row on the move. Rebound's delayed
+-- ability and the Adventure's play permission are armed after the move, only
+-- where Replacement.rowApplied says that row moved the card (CR 614.6).
 finishSpell :: Settle.Settle -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> PlayerId.PlayerId -> Game.Type.Game ()
 finishSpell settle oid face controller =
   let -- Mint one of CR 608.2n's riders when its rule's own condition holds, keeping
@@ -1074,16 +1017,9 @@ chooseDefendingPlayer stackId srcId controller modes = do
 -- resolved this turn (Quantity.TimesHappened). Ashling the Pilgrim's
 -- "if this is the third time this ability has resolved this turn" is the read.
 --
--- BEFORE the clauses run and AFTER CR 608.2b's fizzle, which is what makes the
--- count include the resolution asking: rule 608.2n removes the ability at the
--- END of its resolution, and the clause asking is part of the same resolution.
--- An ability CR 608.2b removed never resolved and is not filed.
---
--- A CLASSIFICATION off the object's Source and never which ability it is: an
--- activated or an object-borne triggered ability is filed, and rule 707.10b's
--- copy of one carries the same Source (Resolve.Effect.copyOnStackOf), so the
--- copy and the original are one key. Rumor Gatherer's and Omnath, Locus of
--- Creation's landfall read the triggered arm (Parun.ConditionSpec).
+-- BEFORE the clauses run and AFTER CR 608.2b's fizzle, so the count includes the
+-- resolution asking. A copy carries the original's Source (CR 707.10b), so the
+-- two are one key.
 recordAbilityResolution :: Object.Object -> Game.Type.Game ()
 recordAbilityResolution obj = case Object.source obj of
   Source.OfAbility activated -> State.modify' (Event.recordEvent (GameEvent.ActivatedAbilityResolved activated))
@@ -1170,29 +1106,17 @@ recordTaken clause admitted before after cIdx ran =
 gateTargets :: Map.Map SlotName.SlotName slot -> (SlotName.SlotName -> Set.Set Recipient.Recipient -> Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
 gateTargets slots legalSlot = Map.mapWithKey (\slot recipients -> if Map.member slot slots then legalSlot slot recipients else recipients) . Binding.targetsOf
 
--- CR 701.46a: does this clause's printed "if" hold? CR 701.37a prints the same
--- gate on a proper prefix of a longer ability, which is why the rider is on CR
--- 608.2e's clause rather than on the mode. A clause stating no condition always
--- happens. Asked as the clause is REACHED (CR 608.2c) and BEFORE `exercises`, so
--- no CR 603.5 prompt is raised whose answer cannot matter.
+-- CR 701.46a / 701.37a: does this clause's printed "if" hold? Asked as the clause
+-- is REACHED (CR 608.2c) and BEFORE `exercises`, so no prompt is raised whose
+-- answer cannot matter. `source` is the source PERMANENT, not the ability on the
+-- stack (CR 113.7a).
 --
--- `controller` is CR 109.5's "you"; `source` is the source PERMANENT rather than
--- the ability on the stack (CR 701.46a's "this permanent", CR 113.7a).
---
--- CR 608.2h's view, not the live one: a gate asked BETWEEN clauses may read an
--- object an earlier clause already moved. Of the targets, only those CR 608.2b
--- left legal as the resolution BEGAN (gateTargets): a target this resolution
--- moved is not one that became illegal before it, while one illegal from the
--- start is one the gate can learn nothing about. The
--- scenario "CR 608.2b Dead Ringers destroys nothing when one of its targets is
--- illegal" proves it.
---
--- The resolving object's WHOLE binding map comes in beside them, from the same
--- live read the caller takes the chosen slots off, so a gate can ask after a
--- batch an earlier clause named (CR 115.10a) and after an amount an earlier
--- clause stamped. Under the printed slot names, which is how every other live
--- read is written (slotBindings) and unlike the chosen map, which the caller has
--- projected into CR 700.2d's mode instance.
+-- CR 608.2h's view, not the live one: an earlier clause may have moved the
+-- object. Of the targets, only those legal as the resolution BEGAN (gateTargets,
+-- CR 608.2b): the scenario "CR 608.2b Dead Ringers destroys nothing when one of
+-- its targets is illegal" proves it. `bindings` is the live map under the printed
+-- slot names, unlike `chosen`, which the caller projected into CR 700.2d's mode
+-- instance.
 gateHolds :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName Binding.Type.Binding -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game Bool
 gateHolds controller resolving source chosen bindings clause = case Clause.condition clause of
   Nothing -> pure True
@@ -1268,86 +1192,43 @@ wouldDestroyOf gs oid = case (Game.lookupObject oid gs, Projection.spellFaceOf o
          in ListUtils.nubOrd . snd $ Foldable.foldl' carriedOut (gs, []) (Foldable.concatMap (\m -> fmap ((,) m) (Foldable.toList (Mode.clauses (snd m)))) (Slots.modesOf oid gs))
   _ -> []
 
--- CR 608.2d: which branch of an either-or clause pair happens -- Twiddle's "you
--- may tap or untap target artifact, creature, or land", or Shifting Ceratops's
--- group of three. A clause naming no sibling always happens; one that names
--- earlier or later clauses of this mode instance happens only if the controller
--- announced IT.
+-- CR 608.2d: which branch of an either-or clause pair happens (Twiddle's "tap or
+-- untap"). Answers the players who announced THIS branch, Nothing for a clause
+-- naming no sibling, and beside them the seats the announcement COMMITTED. Not a
+-- bound slot: `exercises` and `payGateAdmits` read bindings captured before this
+-- question was asked.
 --
--- Asked ONCE per group, at whichever branch the fold reaches first, and the
--- answer carried in `picked` under the group's LOWEST ordinal -- the key every
--- branch computes, so a loser's arrival raises no second prompt. A separate
--- fold component and not `IfTaken.holds`' `ran`: that set records which clauses'
--- instructions RAN, which `condition` and `payGate` can pull apart from which
--- branch was CHOSEN (Clause.ifTaken says why it is keyed that way), and an
--- either-or must exclude its sibling even when the winner then does nothing.
+-- Asked ONCE per group, at whichever branch the fold reaches first, and memoised
+-- in `picked` under the group's LOWEST ordinal. Separate from `IfTaken.holds`'
+-- `ran`, which records what RAN rather than what was CHOSEN: a sibling is
+-- excluded even when the winner does nothing.
 --
--- PER PLAYER, the way CR 118.12's own offer is: OrElse.chooser is a reference
--- and a card may name the table, so the answers are a map and CR 101.4's order
--- runs over them. Worms of the Earth's "any player may sacrifice two lands of
--- their choice or have this enchantment deal 5 damage to that player" is the
--- card; Twiddle's chooser is the resolving controller, one seat and one answer.
+-- Per player in APNAP order (CR 101.4; Worms of the Earth). Where EVERY branch
+-- carries its own decline (`declinesAlone`), "neither" is offered too, and a seat
+-- that announced a branch is held to it: Parun.ResolveSpec's "CR 608.2d a seat
+-- that announced the damage is held to it" proves it. A pair answered with no
+-- prompt commits nobody.
 --
--- What comes back is the set of players who announced THIS branch, or Nothing
--- for a clause naming no sibling -- the caller hands it to `exercises` and
--- `payGateAdmits`, which offer their own questions to nobody else. NOT a bound
--- slot: both of those read bindings captured before this question was asked, so
--- a slot bound here would be invisible to them.
+-- Only possible branches are offered (`eligible`), and per seat only those that
+-- seat can pay for (CR 118.3) and carry out; one survivor is forced, none
+-- announces nothing. Parun.ResolveSpec's "CR 608.2d a seat who cannot pay the
+-- sacrifice is offered only the damage" and the scenario
+-- eumidian-wastewaker-offers-no-discard-to-an-empty-handed-defender prove it. An
+-- answer not on offer reads as "neither" where that is offered, else as the first
+-- branch.
 --
--- CR 608.2d / 101.4: where EVERY branch of the pair carries a decline of its
--- own, asked of the chooser (`declinesAlone`), the choice is among three
--- outcomes -- either branch or neither -- and is made once, in APNAP order,
--- before anything happens. So the prompt offers "neither", and the second set
--- coming back is the seats this announcement COMMITTED: their branch's own "may"
--- and cost are taken for them rather than asked again, which is what stops a
--- player on Worms of the Earth announcing the damage and then backing out after
--- seeing the next player sacrifice. Parun.ResolveSpec's "CR 608.2d a seat that
--- announced the damage is held to it" proves it. A pair answered with no prompt
--- (one or no branch surviving) commits nobody, and the decline is asked where it
--- was printed; the memo carries which.
---
--- The branches are offered in CR 608.2c's printed order and the answer is
--- FILTERED back through them rather than trusted, the posture every choose-don't-
--- target prompt takes: an answer not on offer reads as "neither" where that is
--- offered, and as the first branch otherwise.
---
--- CR 608.2d's impossibility is also asked PER SEAT: a seat that cannot pay the
--- cost its branch hangs on (`gatesOnPayment`; CR 118.3), or for whom alone the
--- branch would do nothing, is not offered it, and a seat left one option and no
--- "neither" is forced with no prompt. Parun.ResolveSpec's "CR 608.2d a seat who
--- cannot pay the sacrifice is offered only the damage" proves the first, and the
--- scenario eumidian-wastewaker-offers-no-discard-to-an-empty-handed-defender the
--- second.
---
--- CR 101.4: a seat makes ALL its choices before the next seat is asked, so what
--- its branch asks of it (a card to discard, a permanent to sacrifice) is chosen
--- with the announcement and undone (Common.announcing), and the branch is
--- performed from those answers (`chosenAhead`). The next seat is told the public
--- ones (CR 101.4b). The scenario
+-- CR 101.4: what a branch asks of a seat is chosen with its announcement and
+-- undone (Common.announcing), and the branch is performed from those answers
+-- (`chosenAhead`). The scenario
 -- cr-101-4-eumidian-wastewaker-s-controller-picks-a-sacrifice-before-the-defender-chooses
--- proves both.
+-- proves it.
 --
--- CR 608.2d's other half is `eligible`: "the player can't choose an option
--- that's illegal or impossible", so the pair is FILTERED before it is offered
--- and only the branches the rules leave to choose are put. One survivor is
--- forced -- taken with no prompt raised, since nothing is left to ask, which is
--- Twiddle on every board (a permanent is tapped or untapped, never both) and
--- Keys to the House over a Room with both doors already open. None surviving
--- announces nothing, recorded as an empty answer map so the loser's arrival
--- raises no prompt either.
+-- A RANDOM group (OrElse.selection) asks nobody: OrElse.count distinct survivors
+-- are drawn. The scenario "Akroma, Angel of Wrath Avatar gives its owner's
+-- entering creature two distinct abilities drawn at random" proves it.
 --
--- A RANDOM group (OrElse.selection) asks nobody: OrElse.count distinct branches
--- are drawn among the survivors of that filter, through Prompt.RandomClause,
--- and filed for every seat the chooser names, the way a forced branch is.
--- The scenario "Akroma, Angel of Wrath Avatar gives its owner's entering
--- creature two distinct abilities drawn at random" proves it.
---
--- A VILLAINOUS pair never reaches the unanswered half of this function: CR
--- 701.55d takes it out of rule 608.2e altogether, so both callers route it to
--- `villainousPass` instead and file an empty answer map here, which is how the
--- sibling's own arrival is turned into the no-op above. Rule 608.2d's filter is
--- therefore unconditional here, rule 701.55b's exemption from it living at that
--- pass.
+-- A VILLAINOUS pair never reaches the unanswered half: both callers route it to
+-- `villainousPass` and file an empty answer map here (CR 701.55d).
 chosenBranch :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> (ClauseIndex.ClauseIndex -> Game.Type.Game Bool) -> (ClauseIndex.ClauseIndex -> Maybe (Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))) -> Map.Map ClauseIndex.ClauseIndex AnnouncedBranches.AnnouncedBranches -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game (Maybe (Set.Set PlayerId.PlayerId), Set.Set PlayerId.PlayerId, Map.Map ClauseIndex.ClauseIndex AnnouncedBranches.AnnouncedBranches)
 chosenBranch runSubgame resolving source controller idx cIdx legal eligible limbOf picked clause = case Clause.orElse clause of
   Nothing -> pure (Nothing, Set.empty, picked)
@@ -1551,62 +1432,31 @@ facedVillainously picked cIdx clause = case Clause.orElse clause of
 limbSlots :: (Foldable.Foldable f) => [(ClauseIndex.ClauseIndex, Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> f ClauseIndex.ClauseIndex -> Set.Set SlotName.SlotName
 limbSlots indexedClauses = foldMap (\limb -> foldMap (definedSlots . Foldable.toList . Clause.effects) (lookup limb indexedClauses))
 
--- CR 701.55d, an exception to rule 608.2e: "if more than one player is
--- instructed to face a villainous choice, the entire process described in rule
--- 701.55a is performed for each of those players one at a time in APNAP order".
--- So this is NOT chosenBranch's shape -- ask the table, then run each limb once
--- for the seats that announced it -- but a loop that asks ONE seat and performs
--- that seat's whole option before the next seat is asked. The Dalek Emperor's
--- "each opponent faces a villainous choice -- that player sacrifices a creature
--- of their choice, or you create a 3/3 black Dalek artifact creature token with
--- menace" is the producer: two opponents taking the token limb make TWO tokens,
--- where one run of the limb for both of them would make one.
+-- CR 701.55d, an exception to rule 608.2e: NOT chosenBranch's shape but a loop
+-- that asks ONE seat and performs that seat's whole option before the next is
+-- asked (The Dalek Emperor's token limb, taken by two opponents, makes TWO
+-- tokens). The seats are named once, in APNAP order, as the process begins.
 --
--- CR 101.4's order over the seats OrElse.chooser names, read off the board as
--- the process begins: the instruction names its players once, and a seat that
--- leaves mid-pass is dropped by its own limb's reads rather than by re-asking
--- who was instructed.
+-- CR 701.55b: both limbs are always offered, however impossible:
+-- data/scenarios/resolve's "CR 701.55b Great Intelligence's Plan still offers the
+-- discard to an empty-handed opponent" proves it. An answer not on offer takes
+-- the first.
 --
--- CR 701.55b is why both limbs are always offered and rule 608.2d's filter never
--- runs: the chooser "may choose an option that is illegal or impossible" and
--- then performs as much of it as is possible. Great Intelligence's Plan is the
--- producer, and Parun.ResolveSpec's "CR 701.55b Great Intelligence's Plan still
--- offers the discard to an empty-handed opponent" is what proves it.
+-- The seat is bound under Binding.facingPlayers before its limb runs, and the
+-- limb's gate and "may" re-read the bindings after that.
 --
--- The answer is FILTERED back through the limbs rather than trusted, the posture
--- every choose-don't-target prompt takes.
+-- CR 701.55c: each seat's facing is proposed as WouldPerform, so a replacement
+-- can make it several: Parun.ResolveSpec's "CR 701.55c The Valeyard: an opponent
+-- faces the choice twice" proves it.
 --
--- Rule 701.55b exempts a villainous choice from rule 608.2d's impossibility and
--- from nothing else, so a limb printing CR 701.46a's "if" is still OFFERED here
--- although its condition has already ruled it out; the callback checks that
--- condition again before performing the limb, so choosing it does nothing. No
--- card states the shape -- the callers' own fence says no either-or in
--- data/cards prints a condition at all -- and telling the two conjuncts apart in
--- the offer is what it would take. CR 118.12's "If you do" is the same: a limb
--- hanging off an earlier clause is not a shape any either-or prints.
---
--- The seat is bound under Binding.facingPlayers before its limb runs, which is
--- how a limb says "that player", and the limb's gate and "may" re-read the
--- bindings after the bind, where chosenBranch's callers captured theirs before
--- the question was put.
---
--- CR 701.55c: each seat's facing is first proposed as WouldPerform,
--- so a row like The Valeyard's can make it several -- the whole of rule 701.55a
--- performed that many times for that seat, one at a time, each its own choice
--- read off the board the previous one left. Parun.ResolveSpec's "CR 701.55c The
--- Valeyard: an opponent faces the choice twice" proves it.
---
--- CR 608.2f: a choice made for each member of a slot (OrElse.forEach) runs that
--- whole process once per member, in Common.forEachOrder's order -- rule
--- 701.55d's APNAP order over the members' controllers, and the resolving
--- controller's among one player's. The member is bound on the resolving object,
--- where the limb reads it. The scenario
+-- CR 608.2f: under OrElse.forEach the whole process runs once per member, in
+-- Common.forEachOrder's order. The scenario
 -- hunted-by-the-family-is-faced-once-for-each-creature proves it.
 --
 -- CR 608.2c: what a limb binds (`bound`) is scoped to each performance
 -- (Common.scopedRun). The scenarios
--- ensnared-by-the-mara-deals-no-damage-to-an-opponent-with-no-cards-to-exile
--- and ensnared-by-the-mara-offers-no-second-cast-of-bob-s-card-when-carol-exiles-none
+-- ensnared-by-the-mara-deals-no-damage-to-an-opponent-with-no-cards-to-exile and
+-- ensnared-by-the-mara-offers-no-second-cast-of-bob-s-card-when-carol-exiles-none
 -- prove it.
 villainousPass :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ModeIndex.ModeIndex -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> OrElse.OrElse -> NonEmpty.NonEmpty ClauseIndex.ClauseIndex -> Set.Set SlotName.SlotName -> (ClauseIndex.ClauseIndex -> Set.Set PlayerId.PlayerId -> acc -> Game.Type.Game acc) -> acc -> Game.Type.Game acc
 villainousPass resolving source controller idx legal orElse limbs bound performLimb acc0 = do
@@ -1654,77 +1504,40 @@ villainousPass resolving source controller idx legal orElse limbs bound performL
             ordered
 
 -- CR 603.5 / 608.2d: does this clause's instruction list happen at all? A
--- mandatory clause always does; an optional one is its controller's call, made
--- HERE as the effect is applied. The unit is CR 608.2e's clause and not the whole
--- mode, so a "may" printed on one sentence leaves its neighbours alone.
---
--- WHO is asked is the Optionality's own PlayerRef, resolved like every other
--- (decidersOf for the membership, so no CR 801.10 cut) and ordered by CR 101.4
--- through apnapDecidersOf. Every printed "you may" names the resolving controller -- CR
--- 405.4 for a spell, CR 113.8 for an ability -- and Jungle Wayfinder's "each
--- player may" names the whole table. Barbarian Bully's "unless a player has"
--- asks every seat too, not until one accepts:
+-- mandatory clause does; an optional one is asked of the Optionality's PlayerRef
+-- as the effect is applied, in APNAP order (apnapDecidersOf). Barbarian Bully's
+-- "unless a player has" asks every seat:
 -- docs/decisions/whether-unless-a-player-has-it-deal-damage-asks-every-player.md.
--- Only MayPass.UntilAccepted ends the asking there (Sin Prodder).
--- Each of them is asked through
--- Decide.deciderFor, so a player controlled under CR 724.1 has their controller
--- answer.
+-- Only MayPass.UntilAccepted ends the asking early (Sin Prodder).
 --
--- ALL the asks BEFORE any effect runs, which is CR 608.2e: the choices for an
--- action are made in APNAP order and then the action is taken. That is what
--- forbids the ask-and-act-per-seat shape outside MayPass.SeatBySeat (mayPass),
--- and rule 101.4b is why each seat is asked against the live board rather than
--- a snapshot. `prior` is the answers seats asked earlier gave (CR 101.4b), and
--- the result carries them with this call's appended.
+-- ALL the asks BEFORE any effect runs (CR 608.2e), outside MayPass.SeatBySeat
+-- (mayPass); each against the live board (CR 101.4b). `prior` is the answers
+-- earlier seats gave, and the result appends this call's.
 --
--- The seats that ACCEPTED are bound under Binding.mayPlayers, which is how the
--- clause's own instructions say "they" (PlayerRef.EachInSlot), and the clause
--- happens when anybody accepted -- payGateAdmits' shape one question over. A
--- reference naming nobody therefore accepts nobody and the clause does nothing.
+-- The seats that ACCEPTED are bound under Binding.mayPlayers, and the clause
+-- happens when anybody accepted. `announced` narrows the asked seats to those
+-- that announced THIS branch (chosenBranch); `committed` seats accept unasked.
 --
--- `announced` narrows the asked seats to the ones that announced THIS branch of
--- a CR 608.2d pair (chosenBranch), Nothing for a clause naming no sibling: the
--- "may" over a branch is offered to the players who took it and to nobody else,
--- which is what stops a player from taking both halves of Worms of the Earth's
--- "sacrifice two lands of their choice or have this enchantment deal 5 damage to
--- that player".
+-- An inert clause is not asked about (clauseIsInert). Binding.mayPlayers is added
+-- to `bound` for that test alone: without it a clause whose only read is its own
+-- accepters would be judged inert.
 --
--- `committed` is the seats whose announcement of a three-outcome pair already
--- answered this "may" (chosenBranch); they accept without being asked again.
+-- Nor is an impossible one (CR 608.2d, clauseIsImpossible): Parun.ResolveSpec's
+-- "CR 608.2d Tweeze's discard is not offered with an empty hand" proves it. Asked
+-- again per seat, with `thoseWhoMay` that seat alone; data/scenarios/ante's
+-- Rebirth scenario with an empty-library seat proves it.
 --
--- `bound` is every slot the live bindings hold and `legal` is CR 608.2b's
--- surviving recipients, both under the names this mode instance prints (CR
--- 700.2d); an inert clause is not asked about at all -- see clauseIsInert.
--- Binding.mayPlayers is added to `bound` for that test alone: the slot this very
--- "may" is about to define is not dead, and without that a clause whose only
--- read is its own accepters would be judged inert and decline with no prompt
--- raised.
+-- `couldnt` marks the "[do something]" of an "If you can't" (namedByCouldnt), a
+-- cost (CR 118.12) that CR 118.3 forbids starting where it cannot be paid in
+-- full, so even a mandatory one is not exercised where impossible. The scenario
+-- "CR 118.3 Lich short of permanents under Platinum Angel sacrifices none and
+-- plays on" proves it.
 --
--- CR 608.2d's other half is the second gate, and a different question from the
--- first: an inert clause is about SLOTS, where clauseIsImpossible is about what
--- the instruction would do to what the slots name. Tweeze's "you may discard a
--- card" on an empty hand binds its `you` slot and is not inert, and offering it
--- handed the controller the free card its "If you do" hangs on -- Parun.ResolveSpec's
--- "CR 608.2d Tweeze's discard is not offered with an empty hand" proves it.
--- Declined silently, so recordTaken stays False and the draw is skipped. The
--- second gate is asked again per seat, with `thoseWhoMay` holding that seat
--- alone, so a seat that cannot carry the clause out is not asked;
--- data/scenarios/ante's Rebirth scenario with an empty-library seat proves it.
---
--- `couldnt` marks the "[do something]" of an "If you can't" (namedByCouldnt):
--- CR 118.12 makes it a cost and CR 118.3 forbids starting one that cannot be
--- paid in full, so even a mandatory one is not exercised where it is
--- impossible -- Egon, God of Death's ruling of 2021-02-05. The scenario "CR
--- 118.3 Lich short of permanents under Platinum Angel sacrifices none and plays
--- on" proves it.
---
--- A seat that has left the game (CR 800.4g) has another player answer for it
--- (Players.answering): the scenario
--- cr-800-4g-the-controller-picks-who-takes-over-pandemonium-s-may. It is still
--- the seat that accepts, a regression fence: what only it could do is not
--- offered (Common.clauseIsImpossibleFor), so no printing reads it. Not where
--- `cost`, the "[do something]" of an "If they do" (namedAsCost): that is a cost
--- (CR 118.12), and CR 800.4f leaves it unpaid with nobody asked, as
+-- A departed seat has another player answer for it (CR 800.4g,
+-- Players.answering):
+-- cr-800-4g-the-controller-picks-who-takes-over-pandemonium-s-may. Not where
+-- `cost`, the "[do something]" of an "If they do" (namedAsCost): CR 800.4f leaves
+-- it unpaid, as
 -- cr-800-4f-shakedown-heavy-s-may-is-a-cost-no-one-pays-for-a-dead-player proves.
 exercises :: Bool -> Bool -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Set.Set PlayerId.PlayerId) -> Set.Set PlayerId.PlayerId -> Seq.Seq (PlayerId.PlayerId, OptionalDecision.OptionalDecision) -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game (Bool, Seq.Seq (PlayerId.PlayerId, OptionalDecision.OptionalDecision))
 exercises couldnt cost resolving source controller idx cIdx bound legal announced committed prior clause = do
@@ -1826,33 +1639,18 @@ mayPass resolving source controller legal announced clause attempt acc0 = case C
     (acc, _, _) <- attempt announced Seq.empty acc0
     pure acc
 
--- CR 608.2b / 603.5: can this clause's answer not matter? Only when every one of
--- its effects reads a slot and every slot it reads is illegal or unfilled, since
--- each opcode's slot reads then name nothing and the clause does nothing either
--- way. Deliberately conservative: an effect reading NO slot, or reading one
--- surviving recipient among several, keeps the prompt. The other elision the
--- prompt admits is CR 608.2d's, which asks what the instruction would DO to what
--- the slots name -- see Parun.Engine.Resolve.Common.clauseIsImpossible.
+-- CR 608.2b / 603.5: can this clause's answer not matter? Only when every effect
+-- reads a slot and every slot it reads is illegal or unfilled. Deliberately
+-- conservative: an effect reading NO slot, or one surviving recipient among
+-- several, keeps the prompt.
 --
--- A CLASSIFICATION and never an identity check: what an effect reads comes from
--- slotsOf, and slotsAreExhaustive is what says slotsOf is the WHOLE of it -- an
--- opcode that reads more than its slots (ArmDelayedTrigger, CR 726.2's
--- ControllerOfSource) answers False there and so is never called inert. That
--- conjunct is a REGRESSION FENCE rather than a proven behaviour: an optional
--- clause holding such an opcode (Sneak Attack, Astral Slide, Dawn of the Dead)
--- opens with a move that keeps it from being inert, so dropping the conjunct
--- leaves those cards' scenarios green.
+-- A CLASSIFICATION, never an identity check: slotsAreExhaustive says whether
+-- slotsOf is the WHOLE of what an effect reads. That conjunct is a REGRESSION
+-- FENCE.
 --
--- "Dead" is per SLOT and takes both maps, because a slot's binding need not be a
--- target at all: a TARGET slot is dead once CR 608.2b has emptied it, and any
--- other slot -- a group an earlier clause revealed, X, a reserved binding -- is
--- dead only when nothing has bound it. Reading `legal` alone would call a
--- revealed-cards slot dead and silently decline Midnight Tilling's return.
---
--- An EMPTY clause is not inert: it has no effect to read a slot, so `all` would
--- hold vacuously. Nothing in data/cards/ prints one, and reaching this ahead of
--- CR 608.2b's fizzle needs a modal payload mixing a live mode with a dead one
--- (Deadly Complication).
+-- A TARGET slot is dead once CR 608.2b has emptied it, any other only when
+-- nothing has bound it, so both maps are needed: reading `legal` alone would
+-- silently decline Midnight Tilling's return. An EMPTY clause is not inert.
 clauseIsInert :: Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 clauseIsInert bound legal clause =
   let effects = Foldable.toList (Clause.effects clause)
@@ -1865,67 +1663,32 @@ clauseIsInert bound legal clause =
    in not (Foldable.null effects) && Foldable.all inert effects
 
 -- CR 118.12: does this clause's instruction list happen, given the cost paid on
--- resolution it may state? A clause stating none always does; one that states one
--- offers it to the players its `payer` reference names, and the instructions are
--- whichever branch PayGate.branch says.
+-- resolution it may state? Keyed on the ANSWER, never on the board afterwards.
 --
--- The branch is keyed on the ANSWER and never on the board afterwards, which is
--- CR 118.12 in as many words: it checks whether the player chose to pay
--- "regardless of what events actually occurred".
+-- PER PLAYER (CR 118.12a): the seats PayGate.branch SELECTS are bound under
+-- Binding.gatePlayers, and the clause happens when it selected anybody.
+-- PayBranch.IfNonePaid ("unless ANY player pays") alone is read over the whole
+-- table: Parun.ResolveSpec's "CR 118.12a bob alone pays, so alice does not
+-- search" proves it. A payer reference naming NOBODY selects nobody, and the
+-- clause is skipped.
 --
--- PER PLAYER, because CR 118.12a's rewriting is: "[Do something] unless [a
--- player does something else]" means "[A player may do something else]. If
--- [that player doesn't], [do something]", so Rishadan Cutpurse's "each opponent
--- sacrifices a permanent of their choice unless they pay {1}" is one offer per
--- opponent gating that opponent's own edict. The seats the branch SELECTS are
--- bound under Binding.gatePlayers, which is how the clause's own instructions
--- say "they", and the clause happens when the branch selected anybody.
--- "Unless ANY player pays" (PayBranch.IfNonePaid) is the one branch read over
--- the whole table: Rhystic Tutor's search happens only if every offered player
--- declined. Proved by Parun.ResolveSpec's "CR 118.12a bob alone pays, so alice
--- does not search".
+-- A named payer who has LEFT (CR 800.4f) or CANNOT pay (CR 118.3) is not asked
+-- and has not paid; nor has one whose payment came back Unpaid, though that is no
+-- no-op on the BOARD (Cost.reverseIllegal).
 --
--- A gate whose reference names NOBODY therefore selects nobody and its clause is
--- skipped, where a single-payer gate used to take the IfNotPaid branch and run
--- its instructions against an unfilled slot. Unobservable across the pool as it
--- stands: only an IfNotPaid clause diverges (an IfPaid one was skipped either
--- way), only the slot-reading references can name nobody, and every IfNotPaid
--- clause in the pool whose payer is one of those aims its own instructions at
--- that same slot -- Mana Leak's Counter, Amulet of Safekeeping's. The rest read
--- `you`, which is stamped for every carrier (Binding.you).
+-- The cost is paid AGAINST `source`, not the resolving stack object (CR 113.7a).
+-- `committed` seats pay if they can and are not asked again.
 --
--- FIVE ways one player's answer comes out, of which exactly one is "paid": the
--- reference names them but they have LEFT the game (CR 800.4f) or they CANNOT
--- pay (CR 118.3), asked on neither limb;
--- they decline, which only an OPTIONAL cost reaches; they chose to pay -- the
--- one place the answer is not the raw choice, since Parun.Engine.Cost.pay
--- restores the payments an incomplete attempt made and an Unpaid result buys
--- nothing, though it is not a no-op on the BOARD: Cost.reverseIllegal asks
--- before reversing a mana ability, so a payer who declines keeps CR 605.3a's
--- window -- the mana floating and the sources tapped; or the reference never
--- named them at all, which is not an answer and leaves them out of both
--- branches.
---
--- The cost is paid AGAINST `source` rather than the resolving stack object (CR
--- 113.7a); the two are the same object for a spell.
---
--- `committed` is `exercises`' set: a seat whose announcement already took this
--- branch pays if it can (CR 118.3) and is not asked again.
---
--- ONE offer per payment (CR 118.12): a second clause hanging off the same cost
--- names the first (PayGate.offeredAt) and reuses the recorded answers, `answers`
--- being keyed on the offering clause's ordinal. A clause naming an offer never
--- made falls through and makes it, the named clause having failed its own CR
--- 701.46a "if" or CR 603.5 "may". A chosen X is named once per offer, before
--- it (Common.chooseGateX).
+-- ONE offer per payment: a second clause hanging off the same cost names the
+-- first (PayGate.offeredAt) and reuses `answers`, keyed on the offering clause's
+-- ordinal; one naming an offer never made makes it. A chosen X is named once per
+-- offer, before it (Common.chooseGateX).
 --
 -- `legalAt` is asked as the offer is made, so the payer may be a player an
--- earlier clause chose (CR 608.2c): Indoraptor, the Perfect Hybrid's "that
--- player unless they sacrifice". A REGRESSION FENCE on a spell's clauses and a
--- villainous limb's: no card there names such a payer.
+-- earlier clause chose (CR 608.2c; Indoraptor, the Perfect Hybrid). A REGRESSION
+-- FENCE on a spell's clauses and a villainous limb's.
 --
--- `act` carries the clause out, run here and not by the caller where
--- clauseRunsWithOffer says.
+-- `act` carries the clause out, run here where clauseRunsWithOffer says.
 payGateAdmits :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> (GameState.GameState -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)) -> Maybe (Set.Set PlayerId.PlayerId) -> Set.Set PlayerId.PlayerId -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)) -> Game.Type.Game () -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)))
 payGateAdmits runSubgame resolving source controller idx cIdx legalAt announced committed answers act clause = case Clause.payGate clause of
   Nothing -> pure (True, answers)
@@ -1975,29 +1738,16 @@ resolveAbilityWith runSubgame abilId srcId ability = do
     Just obj -> do
       let chosen = Binding.modesOf (Object.bindings obj)
       resolveModesWith runSubgame abilId srcId (Modal.chosenModes chosen (ActivatedAbility.modal ability))
-      -- CR 702.122e: "becomes crewed" IS "a crew ability of this Vehicle
-      -- resolves", so the marker is written here rather than where the cost was
-      -- paid -- a crew activation that is countered never makes its Vehicle
-      -- become crewed.
+      -- CR 702.122e: "becomes crewed" is this ability's resolution, so the
+      -- marker is written here, not at the payment (GameEvent.Crewed, which
+      -- Activate writes). A case on a rule-702 KEYWORD, off the stamp
+      -- Keyword.mintedBy writes, not on an effect's identity.
       --
-      -- Read off ActivatedAbility.keyword, the stamp Keyword.mintedBy writes for
-      -- rule 702.122a, so this is a case on a rule-702 KEYWORD and not on an
-      -- effect's identity.
-      -- The source is the Vehicle -- CR 113.7's "the object whose ability was
-      -- activated" -- which is what rule 702.122e's "[this Vehicle]" names.
-      --
-      -- The creatures rule 702.122a's cost tapped ride along, read off THIS
-      -- ability (Binding.tappedForTotalPower, folded on by Activate) so two crew
-      -- activations in a turn name two sets. Off the `obj` this resolution
-      -- opened with: resolveModesWith ends with CR 608.2n's cease, so a fresh
-      -- lookup here answers Nothing. CR 702.122b's crewing itself is
-      -- GameEvent.Crewed, which Activate writes at the payment.
-      --
-      -- Rule 702.122e's rider is what needs them on the event rather than on the
-      -- board: Parun.Engine.Event.Binding stamps this set under
-      -- Parun.Engine.Binding.crewers, so an intervening "if" reads only the
-      -- activation that caused the trigger (Parun.CrewSpec's Mighty Servant of
-      -- Leuk-o group).
+      -- The crew rides on the event, so an intervening "if" reads only the
+      -- activation that caused the trigger (Parun.CrewSpec's Mighty Servant
+      -- of Leuk-o group). Read off the `obj` this resolution opened with:
+      -- resolveModesWith ends with CR 608.2n's cease, so a fresh lookup
+      -- answers Nothing.
       case ActivatedAbility.keyword ability of
         Just (Keyword.Crew _) ->
           State.modify'
@@ -2011,10 +1761,8 @@ resolveAbilityWith runSubgame abilId srcId ability = do
             )
         _ -> pure ()
 
--- CR 702.122b: the creatures that paid a crew ability's cost, read off the
--- ability object Parun.Engine.Activate stamped the payment onto. Empty when the
--- slot is absent, which is what a cost with no TapForTotalPower component would
--- leave; every printed crew ability has one (Parun.Engine.Keyword's `crew`).
+-- CR 702.122b: the creatures that paid a crew ability's cost, off the payment
+-- Parun.Engine.Activate stamped onto the ability object.
 crewersOf :: Object.Object -> Set.Set ObjectId.ObjectId
 crewersOf obj =
   Set.fromList
@@ -2050,12 +1798,8 @@ liveBindings obj oid gs =
         Just live -> Object.bindings live
         Nothing -> Map.union (Map.findWithDefault Map.empty oid (GameState.detachedBindings gs)) departed
 
--- bindPlayerSlot's plural: bind SEVERAL players a resolution named into `slot` on
--- `holder` -- CR 118.12a's per-player gate, CR 603.5's printed "may", and CR
--- 701.55d's per-seat villainous pass are the callers. The set is
--- written even when it is EMPTY -- Binding.toRecipients turns that into an
--- unbound slot, so a branch nobody took leaves the previous clause's answer
--- unreadable rather than standing.
+-- bindPlayerSlot's plural. Written even when EMPTY, so a branch nobody took
+-- leaves the previous clause's answer unreadable rather than standing.
 bindPlayersSlot :: ObjectId.ObjectId -> SlotName.SlotName -> Set.Set PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 bindPlayersSlot holder slot players gs =
   let put obj = obj {Object.bindings = Map.insert slot (Binding.toPlayers players) (Object.bindings obj)}

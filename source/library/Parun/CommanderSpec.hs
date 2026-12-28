@@ -518,11 +518,8 @@ subgameSpec s registry = Spec.describe s "Subgame" $ do
     -- CR 730.1a: the parent is untouched while the subgame runs, so the move in
     -- is a copy at this point; funnelBack is what settles where the card ends up.
     Spec.assertEqWith s "the main-game command zone is unchanged by the subgame" (inCommandZone parent) (inCommandZone (subgameParent mountain shimatsu))
-  -- CR 730.5c: "at the end of a subgame of a Commander game, each player moves
-  -- their commander from the subgame command zone (if it's there) to the
-  -- main-game command zone" -- and CR 730.5's first sentence excludes it from the
-  -- cards that go to the library. The library is the destination the old code
-  -- chose, so the two counts together are what discriminate.
+  -- CR 730.5c, 730.5: the commander goes back to the main-game command zone, not
+  -- the library; the two counts together discriminate.
   Spec.it s "CR 730.5/730.5c a commander in the subgame command zone comes back to the main-game command zone" $ do
     mountain <- S.printingOf s registry "Mountain"
     shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"

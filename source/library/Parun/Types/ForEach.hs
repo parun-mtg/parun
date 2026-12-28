@@ -30,7 +30,7 @@ data ForEach effect = MkForEach
     ref :: ObjectRef.ObjectRef,
     -- | Whether the body runs for every swept member or for the ones the
     -- resolving controller picks out of them, asked once before the first
-    -- iteration (CR 608.2d). Proved by Parun.AttackKeywordTriggerSpec's "CR
+    -- iteration (CR 608.2d). Proved by data/scenarios/attack-keyword-trigger's "CR
     -- 702.116a at four seats a token is minted against the chosen opponent
     -- alone".
     members :: LoopMembers.LoopMembers,

@@ -92,17 +92,15 @@ import qualified Parun.Types.Zone as Zone
 -- function out there, and Projection.viewOfCard reads it off the
 -- face. No object exists to project (CR 400.11), so there is nothing else to ask.
 --
--- A printing whose count has fallen to zero is not offered. `take` below deletes
--- such an entry rather than leaving it at zero, so the guard is a belt on top of
--- braces -- and cheap enough to keep, since a caller assembling this map by hand
--- would otherwise offer a card that is no longer out there.
+-- A printing whose count has fallen to zero is not offered, though `take`
+-- deletes such an entry.
 --
 -- The Context is Filter.contextFor with the source's power laid over it, and
 -- carries no slot bindings even where a resolution is in flight -- and the
 -- draw-replacement caller in `apply` has none to carry at all. Honest rather than silent: CR 400.11c keeps a spell or
 -- ability from affecting a card outside the game, so no slot of
 -- the resolution can name one, and the candidate view below is a printed FACE
--- with no `identity` for Filter.IsBound to compare in any case. Parun.CardSpec's
+-- with no `identity` for Filter.IsBound to compare in any case. Parun.FilterPositionLintSpec's
 -- "CR 400.11c no card asks IsBound in a wish's filter" is what keeps a card out
 -- of the position; Parun.OutsideTheGameSpec's "CR 400.11c a wish's filter cannot
 -- see what the resolution bound" proves the atom answers nothing here.
@@ -115,22 +113,9 @@ import qualified Parun.Types.Zone as Zone
 -- as its card, not as its (subgame-invisible) projected characteristics, which
 -- is why OutsideObject carries no characteristics of its own.
 --
--- A FACE-DOWN main-game object is the one exception, and CR 708.2 is why: "face-
--- down spells and face-down permanents have no characteristics other than those
--- listed by the ability or rules that allowed the spell or permanent to be face
--- down", and those listed values are the object's own COPIABLE values. CR
--- 701.40a's defining effect has no meaning here (CR 730.1b), but CR 708.2a itself
--- gives a face-down permanent these values, and face down is a status (CR 110.5)
--- -- the same reason the entry's owner survives the
--- crossing -- and the object is offered as CR 708.2a's 2/2 creature with no
--- name. So Living Wish reaches a manifested sorcery and Burning Wish does not.
---
--- The alternative rejected: reading every entry through the printed face, on the
--- ground that a face-down permanent's characteristics come from a main-game
--- ability. That collapses CR 730.1b's bar on EFFECTS into a bar on what the
--- object IS -- an object's copiable values would then have to be recomputed from
--- its printing at every frame boundary, which no rule asks for -- and it makes
--- the wish able to name a card by a face the rules say the object does not have.
+-- A FACE-DOWN main-game object is the exception: it is offered as CR 708.2a's
+-- 2/2 with no name, face down being a status (CR 110.5). So Living Wish reaches
+-- a manifested sorcery and Burning Wish does not:
 -- docs/decisions/how-a-subgames-wish-sees-a-face-down-main-game-object.md.
 --
 -- Reading it leaks nothing CR 708.5 protects, and less than the printed face

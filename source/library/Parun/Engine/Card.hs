@@ -578,7 +578,7 @@ merge2 l r =
           -- CR 709.4c again, and CR 702.5a: an enchant ability IS an ability in a
           -- half's text box, so both halves' survive here -- and CR 702.5c says what
           -- a combined view carrying two of them means, which is
-          -- Card.enchantTargetSlot's conjunction. Concatenated rather than
+          -- foldEnchant's conjunction. Concatenated rather than
           -- left-biased for that reason, unlike the printed boxes below.
           Face.enchant = Face.enchant l <> Face.enchant r,
           -- The half that prints the box. Where exactly ONE does, this is CR 709.4
@@ -1583,7 +1583,7 @@ refusesFaceDown card = case Card.layout card of
 -- rules text, and no printing has either.
 --
 -- parun stores that shared line on every face rather than once, so what holds the
--- copies to being copies is a corpus lint -- Parun.CardSpec's "CR 709.5a a Room's
+-- copies to being copies is a corpus lint -- Parun.EffectLintSpec's "CR 709.5a a Room's
 -- faces agree on their shared type line". Without it unionTypeLines above would
 -- merge two disagreeing halves into a line neither prints.
 --
@@ -1934,7 +1934,7 @@ enchantSlotMapGiven enchants = case foldEnchant enchants of
 -- pools as well as the Filters, and poolMeet below is how the fold writes it.
 -- A record update over the first instance's slot, so its CR 115.6 requirement
 -- rides along; CR 702.5a's "Enchant [object or player]" has no "up to" in it, so
--- an enchant slot is always required. Parun.AuraSpec's "CR 702.5c enchant
+-- an enchant slot is always required. data/scenarios/aura's "CR 702.5c enchant
 -- permanent then enchant creature offers no land" proves the pool is not the
 -- first instance's.
 --

@@ -45,10 +45,6 @@
 -- Werewolf with no daybound -- is the only permanent the clause can reach. His
 -- combat-damage trigger IS modeled, and is read by
 -- data/scenarios/counter-keyword-trigger rather than here.
---
--- Moonmist's second sentence is modeled by its card file and proved by
--- Parun.ReplacementSpec's Moonmist group, not here: it is a CR 615.1 prevention
--- effect and has nothing to do with day or night.
 module Parun.DaytimeSpec where
 
 import qualified Control.Monad as Monad

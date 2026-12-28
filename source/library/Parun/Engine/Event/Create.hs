@@ -59,54 +59,25 @@ import qualified Parun.Types.TokenCopy as TokenCopy
 import qualified Parun.Types.TokenLot as TokenLot
 import qualified Parun.Types.Zone as Zone
 
--- The same keyword action with the BATTLEFIELD as its destination, which is the
--- one arrival that is an entry: `Mint.conjure` puts the card into a zone and
--- stops, where this runs CR 616.1's replacement loop and records the event CR
--- 603.6a's trigger scan reads.
---
--- createTokens is the model, and the whole batch is minted before any member
--- enters for that function's reason: CR 614.12 checks "the characteristics of
--- the permanent as it would exist on the battlefield", and `siblingsOf` is what
--- hands each entry loop the others. Marwyn's Kindred's "conjure a card named
--- Marwyn, the Nurturer and X cards named Llanowar Elves onto the battlefield" is
--- the printed batch of two DIFFERENT cards, which the opcode still cannot say;
--- Foundry Groundbreaker's "conjure two cards named Mishra's Foundry onto the
--- battlefield tapped" is a batch of one card twice over, and the scenario
--- data/scenarios/conjure/cr-110-5b-* reads its two arrivals. What stays a regression fence is `siblingsOf` itself:
--- no printing in data/cards/ conjures a batch whose members a CR 614.12
--- replacement would read each other through.
+-- Conjure onto the battlefield, which is an entry: where `Mint.conjure` stops,
+-- this runs CR 616.1's loop and records the event CR 603.6a reads. createTokens
+-- is the model, the whole batch being minted before any member enters (CR
+-- 614.12). data/scenarios/conjure/cr-110-5b-* reads two arrivals; that the
+-- entry loops see each other (enterLots' `siblingsOf`) is a regression fence,
+-- no printing in data/cards/ observing it.
 --
 -- `copied` is `Mint.conjure`'s and carries its reason, written onto every
 -- member of the batch BEFORE the entry loop: CR 614.12 reads "the
 -- characteristics of the permanent as it would exist on the battlefield", so a
 -- snapshot stamped after the loop would be a value the loop could not see.
 --
--- CR 110.5b's tapped status is the CALLER's, read off the destination arm the
--- sentence wrote -- Lam, Storm Crane Elder states none and takes the rule's
--- untapped default, Foundry Groundbreaker states "tapped". It rides mintCard
--- rather than a tap after the mint, that function's own note saying why.
+-- `tapped` is CR 110.5b's status, off the destination arm. CR 508.4's combat
+-- state is the caller's to apply after this returns.
 --
--- CR 508.4's combat state is the caller's to apply after this returns, as
--- createTokens' callers do: Parun.Engine.Resolve's Conjure arm hands the ids to
--- Combat.putOntoBattlefieldAttacking.
---
--- CR 110.2a's `Just controller` is correct by construction and unobservable:
--- `controller` is the CONJURER, who the Alchemy rulings make the card's OWNER
--- too (mintCard's `pid`, the same seat), and Projection.defaultControllerOf
--- answers the owner when `enteredUnder` is Nothing, so no board can tell the two
--- writings apart even where the conjurer is not the resolving controller.
---
--- CR 800.4d's guard, `Mint.conjure`'s, for the same reason and read off the
--- same parameter -- and CR 800.4b's third sentence agrees for this destination
--- once the card exists, since an object that would be put onto the battlefield
--- under a departed player's control does not arrive. `controller` is also the
--- OWNER (mintCard's `pid` below is the same seat), so one read answers both
--- rules. A departed conjurer is reachable in gameplay (Thendar, the
--- Overminer's "its controller" after that player concedes), but the Conjure arm
--- reads its conjurers through Common.apnapPlayersOf, which drops a departed
--- seat first, so Parun.EventSpec's "CR 800.4d no card is conjured under a
--- player who has left the game" drives both funnels directly, as the
--- createTokens case beside it does.
+-- CR 800.4b / 800.4d: nothing is conjured for a departed `controller`, who is
+-- also the owner. The Conjure arm drops one first (Common.apnapPlayersOf), so
+-- Parun.EventSpec's "CR 800.4d no card is conjured under a player who has left
+-- the game" drives this directly.
 --
 -- `attached` is createTokens': what the effect named as the cards' host (CR
 -- 303.4i, seatSpecified), Nothing where it named none.
@@ -115,9 +86,7 @@ import qualified Parun.Types.Zone as Zone
 -- 608.2f). A regression fence: no card in data/cards/ conjures in a loop a card
 -- with an as-enters effect to order (2026-12-25).
 --
--- Inline rather than delegating to a `conjureOntoBattlefieldFor` body, which is
--- createTokens' reason: the project writes no export lists, so a second
--- top-level name would be a public door past the check.
+-- Inline, createTokens' reason.
 conjureOntoBattlefield :: Settle.Settle -> PlayerId.PlayerId -> Card.Type.Card -> Maybe PC.ProjectedCharacteristics -> Natural.Type.Natural -> TapState.TapState -> Maybe [Recipient.Recipient] -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
 conjureOntoBattlefield settle controller card copied count tapped attached = do
   gs <- State.get
@@ -192,23 +161,13 @@ resolveTokens pid lots = do
 -- observable. Parun.CopySpec's "none may copy a sibling" is the proof: deleting
 -- the loop below leaves five 0/0 Clones for CR 704.5f to bury.
 --
--- ANSWERS [] rather than the ids it was asked for on three roads, which every
--- caller must read: CR 800.4b's departed player and CR 111.5's prohibition below,
--- plus resolveTokens declining. Parun.Engine.Resolve's Create arm binds no slot
--- for an empty answer and Parun.Engine.Amass re-reads the board for CR 701.47b's
--- "impossible choice", so both already say the right thing.
+-- ANSWERS [] on three roads, which every caller must read: a departed player,
+-- CR 111.5's prohibition below, and resolveTokens declining.
 --
--- CR 800.4b / 800.4d: no token is created for a player who has left the game. The
--- two sentences coincide by CR 111.2, which makes a token's owner and controller
--- the same player, so one guard satisfies both. Checked BEFORE resolveTokens: the
--- rule says no token is created, so nothing may be minted and nothing spent
--- getting there -- resolveTokens consumes CR 614.3 use counts.
---
--- Reading the PARAMETER rather than the final controller is sufficient, not
--- merely convenient: a CR 616.1b control row can move a token as it is created
--- or, in the entry loop below, as it enters, but CR 800.4a's second clause ends
--- such a row when its controller leaves (Departure.givesControlOnEntryTo), so no
--- surviving row can rewrite the token onto a departed player.
+-- CR 800.4b / 800.4d: a departed `controller` is checked BEFORE resolveTokens,
+-- which spends CR 614.3 use counts. The PARAMETER is enough: CR 800.4a ends any
+-- row that could give a token to a departed player
+-- (Departure.givesControlOnEntryTo).
 --
 -- Inline rather than delegating to a `createTokensFor` body: the project writes no
 -- export lists, so a second top-level name would be a public door past the check.

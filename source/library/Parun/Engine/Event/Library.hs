@@ -34,12 +34,6 @@ import qualified Parun.Types.Zone as Zone
 
 -- Ask the interpreter to shuffle this player's library (CR 103.3 / 701.24).
 --
--- Here rather than in Parun.Engine.Mulligan, which is where it used to live, so
--- that a library is randomized in exactly one place now that a CR 614.6 redirect
--- shuffles one (see changeZoneAttaching). Parun.Engine.Mulligan sits ABOVE this
--- module, so the setup callers reach down to it and this one does not have to
--- reach up.
---
 -- CR 701.20d / 701.20e: every card shuffled is reordered, so each one revealed or
 -- looked at becomes a new object (forgetShown). Parun.VisibilitySpec's "CR
 -- 701.20d a revealed card shuffled into its library" case is the proof.

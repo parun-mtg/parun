@@ -75,9 +75,6 @@ spec s = Spec.describe s "Parun.Codec.Condition" $ do
       Condition.codec
       (Condition.IsNumber NumberClass.Prime (Quantity.Literal 7))
       " {\"type\":\"IsNumber\",\"value\":{\"class\":{\"type\":\"Prime\"},\"measured\":{\"type\":\"Literal\",\"value\":7}}} "
-  -- The old untagged shapes are not conditions any more. A comparison's keys
-  -- alone decoding would mean a card file written before #1304 kept working
-  -- while writing something the schema does not describe.
   Spec.it s "rejects the untagged comparison shape" $
     Spec.assertBool
       s

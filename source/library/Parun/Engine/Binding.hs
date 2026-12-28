@@ -294,48 +294,16 @@ facingPlayers = SlotName.MkSlotName (Text.pack "thoseFacing")
 -- ARRIVING incarnation is bound -- and, since turned-face-up triggers (CR 603.2)
 -- took it, the slot for the object an event trigger's event NAMES more generally.
 --
--- ONE slot for both directions of a zone change, because CR 400.7e is one rule
--- about whatever moved, not a rule about the ability's bearer:
+-- ONE slot for "it", the object the EVENT names, whichever condition placed the
+-- ability: a departure's new incarnation (Endless Cockroaches), an entrant
+-- (Aether Flash), a permanent turned face up (Pine Walker) or given counters
+-- (Auntie Ool, Cursewretch), and CR 400.7f's Aura card (Screams from Within).
+-- It may be gone by resolution (CR 608.2h), so an effect reading it must
+-- tolerate a dead id.
 --
---   * a DEPARTURE, where the mover is the bearer -- Endless Cockroaches.
---   * an ENTRY, where the mover is generally NOT the bearer -- Aether Flash.
---     Here `triggerSource` is the enchantment and this slot is the entrant, two
---     unrelated objects. The entrant may be gone by resolution (CR 608.2h),
---     which is why an effect reading this slot must tolerate a dead id.
---
--- For the departure direction it is a SECOND name for what one printed word
--- calls "it", and the two are not interchangeable, because CR 400.7 mints a
--- fresh id on every zone change:
---
---   * `triggerSource` is CR 113.7a's SOURCE, the permanent as it was on the
---     battlefield, read from CR 608.2h last known information by
---     Projection.viewWithLastKnown. Everything the ability says ABOUT itself.
---   * this slot is the CARD, wherever the move put it. Everything the ability
---     DOES to itself, because the other no longer exists to be moved.
---
--- A THIRD reader, and not a zone change at all: a CR 603.2 "whenever a permanent
--- is turned face up", whose subject Pine Walker untaps. CR 708.8 leaves one
--- permanent with one id there, so this slot and `triggerSource` name two
--- unrelated OBJECTS rather than two incarnations of one card -- the Aether Flash
--- shape above, not the Endless Cockroaches one. It is this slot and not a fresh
--- one because CR 400.7e's slot is the printed word "it", the thing the EVENT
--- names, and Parun.Engine.Resolve never learns which condition placed the ability
--- it is reading a slot for.
---
--- CR 122.1's counter placement is the same shape and the same slot -- Auntie
--- Ool, Cursewretch's "that creature" -- a marker going onto a permanent being no
--- zone change either. It differs from the face-up pair in one way: CR 704.5f can
--- have killed the subject before the CR 117.5 boundary, so the id here is dead
--- as often as a departure's is.
---
--- A FOURTH, and the one case where the id does not come off the triggering event
--- at all: CR 400.7f's "the new object that each Aura enchanting that permanent
--- became in its owner's graveyard", where the event is the HOST's death and this
--- slot is the bearer's own arrival, which CR 704.5m minted a pass later. Screams
--- from Within's "return this card" is the reader, and it is the Endless
--- Cockroaches shape once more -- two incarnations of one card -- so the same
--- slot rather than a fresh one. Parun.Engine.Event.Trigger.eventTriggers is what supplies
--- the id, off the batch.
+-- For a departure it is not `triggerSource`: that is CR 113.7a's SOURCE as it
+-- last existed, for what the ability says ABOUT itself; this is the CARD where
+-- the move put it, for what it DOES to itself.
 --
 -- Collapsing them either way is a silent wrong answer, not a type error:
 -- binding only the source makes every such effect a no-op on a dead id, and
@@ -393,48 +361,19 @@ handArrival = SlotName.MkSlotName (Text.pack "handArrival")
 -- reads an ordinary Quantity.InSlot rather than a "how much was prevented" or
 -- "how much was gained" opcode.
 --
--- ONE slot for every event that supplies a number, the way `became` is one slot
--- for both directions of a zone change, and for the same reason: the printed word
--- is the same word, and which rule produced the number is a fact about the
--- CONDITION rather than about the slot. The conditions that stamp it today:
+-- ONE slot for every event that supplies a number, `became`'s posture.
+-- Parun.Engine.Event.Binding.eventBindingSlots tells the card lint which
+-- conditions stamp it.
 --
---   * CR 615.13's prevention -- "put that many +1/+1 counters" on Selfless
---     Squire, "you gain that much life" on the same family's other cards.
---   * CR 119.9's life gain -- Sanguine Bond's "target opponent loses that much
---     life".
---   * Its mirror, a player losing life -- Exquisite Blood's "you gain that much
---     life".
---   * CR 510.2's combat damage to a player, in both its bearer-scoped and its
---     filtered form -- Questing Beast's "it deals that much damage to target
---     planeswalker that player controls", Shroofus Sproutsire's "create that many
---     1/1 green Saproling creature tokens".
---   * CR 120.3's damage to the bearer -- Coalhauler Swine's "it deals that much
---     damage to each player".
---   * CR 603.2c's batch of permanents dealing damage to a player, summed --
---     Quartzwood Crasher's "the amount of damage those creatures dealt".
+-- Read through Quantity.InSlot, off the stack object and then
+-- Parun.Types.Scratch.ambientAmounts, where Resolve.Effect.runPreventionRider
+-- and runDamageRewriteEffect write it for a rider with no object to be bound on
+-- (CR 615.5).
 --
--- No ability bears two conditions, so they can never collide on one object, and
--- Parun.Engine.Event.Binding.eventBindingSlots is what tells the card lint which of them
--- makes the slot available.
---
--- A NUMBER, where triggerPlayer and became are references, so this is the first
--- reserved slot read through Quantity rather than through a Ref. That is why
--- Parun.Engine.Quantity.evaluateFor's InSlot arm looks on the stack object, where
--- an amount an EFFECT bound mid-resolution lives too.
---
--- Read out of Parun.Types.Scratch.ambientAmounts too, and written there by
--- Parun.Engine.Resolve.Effect.runPreventionRider, which is CR 615.5's own channel: a
--- rider whose shielded recipient is a player has no object at all to be bound
--- on. Parun.Engine.Resolve.Effect.runDamageRewriteEffect writes it there likewise,
--- for one queued DamageRewrite.RunEffects entry's replaced damage. Nothing writes THIS name onto a
--- battlefield permanent, so the ambient read, coming last, shadows nothing.
---
--- Not a target (nothing was chosen), so the same CR 608.2b posture and the same
--- "no card's targetSlots may name it" sweep as `you`, `thatPlayer` and `became`.
--- Swept on the BINDING side too, which matters here more than for any of those
--- three: a card naming this one in an effect's bound SlotName -- Destroy's
--- count, MoveToZone's incarnation -- would write it to the resolving object,
--- over the event's amount. Parun.CardSpec's reservedBindings is that sweep.
+-- Not a target, so the same CR 608.2b posture and "no card's targetSlots may
+-- name it" sweep as `became`. Swept on the BINDING side too (Parun.CardSpec's
+-- reservedBindings): a card binding this name would overwrite the event's
+-- amount.
 eventAmount :: SlotName.SlotName
 eventAmount = SlotName.MkSlotName (Text.pack "thatMuch")
 
@@ -553,7 +492,7 @@ devouredThisWay = SlotName.MkSlotName (Text.pack "thatManyDevouredThisWay")
 -- position CR 602.2b gives it), which is why the ability object holds it and its
 -- source permanent does not. Parun.Engine.Cast stamps a SPELL's payment onto the
 -- spell the same way, which is how Fling's "the sacrificed creature's power"
--- reads it off its own additional cost -- proved by Parun.CostSpec's "CR 601.2h a
+-- reads it off its own additional cost -- proved by data/scenarios/cost's "CR 601.2h a
 -- creature sacrificed to pay a cast's additional cost is still readable when the
 -- spell resolves". A CR 118.12 cost paid AS a spell or ability resolves is
 -- folded onto the resolving object (Parun.Engine.Resolve.Common.foldPaid), which
@@ -1340,14 +1279,9 @@ producedMana = SlotName.MkSlotName (Text.pack "thatProducedMana")
 -- Parun.Engine.Event.Binding.eventBindings as the trigger is gathered, alongside
 -- `triggerPlayer` and `became`.
 --
--- ZoneChange.departed, NOT ZoneChange.object, and the two are the whole reason
--- this slot is not `became`: CR 400.7e's arriving incarnation is a different
--- object, which CR 122.2 left with no counters and whose controller CR 108.4a
--- would hand back as its owner -- and CR 400.7e withholds it entirely for a
--- hidden destination (CR 400.2), where this slot is bound just the same. What
--- the card says "it" about is the permanent as it last existed on the
--- battlefield, which is CR 603.10a's look-back and CR 608.2h's last known
--- information.
+-- ZoneChange.departed, NOT ZoneChange.object, which is `became`: this is the
+-- permanent as it last existed on the battlefield (CR 603.10a, 608.2h), bound
+-- even where CR 400.7e withholds the arrival.
 --
 -- Bound for the BYSTANDER conditions only -- a TriggerCondition.Leaves whose
 -- subject is not the source, any destination, where Cleopatra, Exiled
@@ -1485,22 +1419,8 @@ assimilatedCards = SlotName.MkSlotName (Text.pack "thoseAssimilatedCards")
 -- gathered, alongside `triggerPlayer` and `became`, so the payload reads an
 -- ordinary slot rather than a "the spell that was cast" opcode.
 --
--- NOT `became`, though both name an object an event produced, and the reason is
--- the word itself: CR 400.7e's `became` is the incarnation a card BECAME on
--- changing zones, and a spell being cast is not a zone change at all. CR 601.2a
--- moved the card to the stack earlier in the casting process and CR 601.2i's
--- event is the spell becoming CAST, at which point the object has become
--- nothing -- it is the same stack object it already was. Reusing the name would
--- also have to argue away a collision that is real rather than theoretical: an
--- ability whose condition is a zone change and whose payload names the cast
--- spell is not writable today, but the two writers are independent, and one slot
--- for two unrelated rules is what forces such an argument every time a reader is
--- added.
---
--- Distinct from `triggerSource` (CR 113.7a) for the same reason `became` is:
--- under this condition the bearer is a permanent watching the stack while the
--- spell is a separate object on it, controlled by another player as often as
--- not.
+-- NOT `became`: being cast is no zone change, so the object became nothing (CR
+-- 601.2i). Nor `triggerSource` (CR 113.7a), the permanent watching.
 --
 -- Not a target -- nothing was chosen -- so the same CR 608.2b posture as
 -- `triggerPlayer` and `became`: Resolve's legalSlot answers True for a slot with

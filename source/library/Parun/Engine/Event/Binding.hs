@@ -932,27 +932,14 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   -- damage to THEM", a seat CR 109.5's "you" is not -- the condition's Opponent
   -- relation is what makes the two come apart.
   --
-  -- Bound whichever relation matched, the PlayerBecomesMonarch arm's reason:
-  -- eventBindingSlots answers per CONDITION with no relation in hand, so the slot
-  -- has to hold for every relation this condition admits, and under You it is a
-  -- redundant second name rather than a wrong one.
+  -- Bound whichever relation matched: eventBindingSlots answers per CONDITION,
+  -- with no relation in hand.
   --
-  -- Unconditional given a match: GameEvent.PermanentSacrificed carries a PlayerId
-  -- outright, CR 701.21a's sacrifice having exactly one performer.
-  --
-  -- CR 400.7e's new object BESIDE it -- the card Prowling Geistcatcher's "exile
-  -- it" has to move -- and it is the reason this arm is
-  -- handed the batch's arrival table at all: CR 603.10a records the sacrifice
-  -- BEFORE the move (Event.sacrificeIn), so the id the event carries is the
-  -- battlefield permanent CR 400.7 went on to delete and nothing on the event
-  -- names what it became. `becameInPublicZone` is keyed by exactly that departed
-  -- id, and holds every card a melded or merged permanent became (CR 713.8c,
-  -- 731.3c).
-  --
-  -- In whichever public zone it reached: a CR 614.1 replacement sending it to
-  -- exile (Rest in Peace) leaves the sacrifice recorded, and CR 400.7e's "the
-  -- zone it moved to" is the exile, proved by Parun.TriggerSpec's "CR 400.7e a
-  -- sacrifice redirected to exile is found there".
+  -- CR 400.7e's new object BESIDE it, the card Prowling Geistcatcher's "exile
+  -- it" moves: the event is recorded BEFORE the move (Event.sacrificeIn) and
+  -- names only the departed id, by which `becameInPublicZone` is keyed. In
+  -- whichever public zone it reached; data/scenarios/trigger's "CR 400.7e a
+  -- sacrifice redirected to exile is found there" proves it.
   --
   -- CONDITIONAL, so the slot is claimed by eventBindingSlotsSometimes rather than
   -- by the floor: a replacement can send the permanent to a HIDDEN zone (a
@@ -1305,7 +1292,7 @@ postEventView board atEvent gs oid = case Map.lookup oid board of
 -- and never last known information: the damager is judged as it stood
 -- immediately after the damage, and the CR 704.5g destruction that kills a
 -- trampler its blocker traded with is a LATER event, which changeZone answers
--- with a fresh id. Proved by Parun.InitiativeSpec's "CR 727.2 a trampler that
+-- with a fresh id. Proved by data/scenarios/initiative's "CR 727.2 a trampler that
 -- trades with its blocker still hands the initiative over".
 --
 -- Both halves come from the ONE sample, so "was it a creature?" and "whose was
@@ -1541,21 +1528,10 @@ arrivalBindings t arrival = case PutIntoZoneTrigger.batching t of
 -- reader.
 --
 -- A Matching subject binds CR 400.7e's `became` in the ENTRY direction: the
--- object that moved is the entrant, and what it became is the permanent now on
--- the battlefield -- ZoneChange.object, the field leavesBindings reads for the
--- same reason. The SAME slot as a death's, CR 400.7e being one rule with two
--- readings. What differs is which object CR 113.7a's source happens to be, a
--- fact about the CONDITION rather than the slot: a self death matches the
--- departing incarnation, so `triggerSource` and `became` are two incarnations of
--- one card, while here the bearer is another permanent entirely. Two slots
--- would have to be kept apart by every reader for a distinction no rule draws
--- -- and Resolve, where the slot is read, never learns which condition placed
--- the ability. The public-zone proviso holds by construction, `to ==
--- Battlefield` having already been required. Bound whatever the Filter admits,
--- creature or not: whether the entrant can RECEIVE what the payload does is the
--- payload's question (CR 120.1a for damage), and a binding that existed only
--- for creatures would make the slot's presence depend on the entrant, which
--- eventBindingSlots cannot express. On the floor, so guaranteed given a match.
+-- entrant, now a permanent. Bound whatever the Filter admits, creature or not:
+-- whether it can RECEIVE what the payload does is the payload's question (CR
+-- 120.1a), and eventBindingSlots cannot express a slot that depends on the
+-- entrant.
 --
 -- A OneOrMore batch stamps the same entrant as a one-member GROUP, so
 -- batchBindings' append joins the whole entry event's entrants under one slot
@@ -1971,7 +1947,7 @@ watchedAbilityBindings record = case AbilityTriggered.source record of
 -- eventBindings says in two, so the two can drift out of agreement. Deriving
 -- this from that would mean fabricating a representative GameEvent per condition
 -- inside the rules core, which is fixture work the engine has no other use for;
--- the agreement is therefore pinned from the test side instead, by TriggerSpec's
+-- the agreement is therefore pinned from the test side instead, by Parun.LeavesTriggerSpec's
 -- "CR 603.2 eventBindingSlots names exactly the keys eventBindings stamps for
 -- EVERY event a condition admits", which runs every condition against the events
 -- that genuinely fire it and intersects the Map.keysSet of each result against

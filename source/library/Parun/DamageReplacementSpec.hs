@@ -221,28 +221,16 @@ absorbSpec s registry = Spec.describe s "Absorb (CR 702.64)" $ do
 -- being the one that narrows nothing else.
 --
 -- The rule's first and third clauses: the damage is dealt in full though an
--- applicable shield is there, and "existing damage prevention shields won't be
--- reduced by damage that can't be prevented" -- the shield read here is the
--- countdown amount that sentence names, and every case below asserts it
--- untouched, which is what keeps the middle clause's application from
--- over-reaching into it. The MIDDLE clause is shieldCounterSpec's, where CR
--- 122.1c's amount-independent counter removal makes it observable.
+-- applicable shield is there, and every case asserts the shield's countdown
+-- untouched.
 --
--- The MIDDLE clause's other half -- CR 615.5's authored rider, which an
--- amount-scaled one (testOfFaithSpec above) cannot show at a prevented amount of
--- 0 -- is phantomTigerSpec's, on this same Spider-Punk pairing.
---
--- EVERY case here has a CONTROL on a board that differs in Spider-Punk and in
--- nothing else, so no assertion can pass because the damage would have got
--- through anyway: the control board's shield genuinely prevents it. The first
+-- EVERY case has a CONTROL on a board that differs in Spider-Punk alone, so no
+-- assertion can pass because the damage would have got through anyway. The first
 -- case's control is the scenario
--- cr-615-12-the-unreduced-shield-still-covers-the-next-2-once-spider-punk-is-gone--control;
--- the second runs literally the same script over both boards.
+-- cr-615-12-the-unreduced-shield-still-covers-the-next-2-once-spider-punk-is-gone--control.
 --
--- The DAMAGE BATCHES are hand-built and the SPELL is not, for mendingHandsSpec's
--- reason: casting Mending Hands for real is what proves the card, while reaching
--- a real two-attacker combat batch would mean driving a whole combat phase to
--- produce a fixture these assertions read straight off.
+-- The DAMAGE BATCHES are hand-built, a real two-attacker batch meaning a whole
+-- combat phase; the SPELL is cast, which is what proves the card.
 spiderPunkSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spiderPunkSpec s registry = Spec.describe s "Spider-Punk (CR 615.12)" $ do
   let hit src recipient n =
@@ -452,8 +440,7 @@ questingBeastSpec s registry = Spec.describe s "Questing Beast (CR 615.12)" $ do
 -- goes: the damage amounts are hand-built rather than read off power, and both
 -- of his faces are Werewolves.
 --
--- The DAMAGE BATCH is hand-built and the SPELL is not, for mendingHandsSpec's
--- reason.
+-- The DAMAGE BATCH is hand-built and the SPELL is cast, as in spiderPunkSpec.
 --
 -- The card's `HasCardType Creature` conjunct ("by CREATURES other than ...") is a
 -- REGRESSION FENCE here rather than a proved behaviour: deleting it leaves the
@@ -489,9 +476,9 @@ moonmistSpec s registry = Spec.describe s "Moonmist (CR 615.1, CR 609.7b)" $ do
       Spec.assertEqWith s "supporting: the shield is a floating replacement" (Foldable.length (StoredEffects.replacements (GameState.stored shielded))) 1
       Spec.assertEqWith s "supporting: alice started on 20" (S.lifeOf S.alice shielded) (Just 20)
       Spec.assertEqWith s "and it lasts the turn rather than being used up (CR 615.3)" (Foldable.length (StoredEffects.replacements (GameState.stored after))) 1
-  -- The KIND half, which luminesceSpec's card cannot reach: the very same Piker
-  -- dealing the very same 2 as NONCOMBAT damage is not prevented. A card file that
-  -- dropped whichKind passes the case above and fails this one.
+  -- The KIND half: the same Piker dealing the same 2 as NONCOMBAT damage is not
+  -- prevented. A card file that dropped whichKind passes the case above and fails
+  -- this one.
   Spec.it s "CR 615.1 the same source's NONCOMBAT 2 is not prevented"
     . withBoard
     $ \_ _ piker shielded -> do

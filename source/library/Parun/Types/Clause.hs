@@ -29,83 +29,26 @@ import qualified Parun.Types.PayGate as PayGate
 -- payload, so a concrete `Effect Card` here would make the two modules mutually
 -- importing.
 data Clause card ability = MkClause
-  { -- | CR 118.12's "If you do": which EARLIER clause of this mode this one
-    -- hangs off, so that declining that one skips this one too. Tweeze's "you
-    -- may discard a card. If you do, draw a card" is the witness -- the draw is
-    -- a clause of its own naming the "may" clause's ordinal. Nothing is the
-    -- unmarked case every other card in the corpus takes. The clause named is
-    -- CR 118.12's cost, paid on resolution (Parun.Engine.Resolve.asCostWhenNamed).
+  { -- | CR 118.12's "If you do": the EARLIER clauses of this mode instance this
+    -- one hangs off, by CR 608.2e's ordinal, satisfied by ANY of them; or
+    -- IfTaken.NoneTaken for "if no one does". Nothing for a clause that hangs off
+    -- none.
     --
-    -- CR 118.12 names the sentence and CR 608.2c orders it: the controller "follows
-    -- its instructions in the order written", and later text may modify the
-    -- meaning of earlier text, so this is clause sequencing. That is
-    -- why the reference is CR 608.2e's ordinal (Parun.Types.ClauseIndex), the one
-    -- Parun.Types.PayGate.offeredAt already names, and why it is read against the
-    -- clauses of THIS mode instance (CR 700.2d).
+    -- Keyed on whether the named clause's instructions ran, never on the board
+    -- afterwards. A MANDATORY named clause has no answer, so the board decides:
+    -- it counts only if its payment was started
+    -- (Parun.Engine.Resolve.recordTaken). An option that could not be taken is
+    -- not offered (CR 608.2d), which Parun.ResolveSpec's "CR 608.2d Tweeze's
+    -- discard is not offered with an empty hand" proves.
     --
-    -- NAMES SEVERAL, satisfied by ANY of them: Worms of the Earth's "if a
-    -- player does either, destroy this enchantment" hangs one destruction off
-    -- both halves of an `orElse` pair, and the sentence prints one destruction
-    -- however many players took either branch. A NonEmpty INSIDE the Maybe and
-    -- not a collection alone, because the Maybe is already the unmarked case and
-    -- an empty one would be a second spelling of it.
-    --
-    -- Or the NEGATIVE, Parun.Types.IfTaken.NoneTaken: Browbeat's "if no one
-    -- does" runs only when no player asked took the named "may", which is the
-    -- same aggregation Parun.Types.PayBranch.IfNonePaid makes over a cost.
-    --
-    -- Keyed on the ANSWER the named clause's own riders produced -- did its
-    -- instructions run -- and never on the board afterwards, which is PayGate's
-    -- posture (CR 118.12's "regardless of what events actually occurred")
-    -- carried over to CR 603.5's "may". Baral, Chief of Compliance's "you may draw
-    -- a card. If you do, discard a card" is this field: CR 118.12 keys it on the
-    -- choice, regardless of whether a replacement took the draw.
-    --
-    -- A MANDATORY named clause has no answer to key on, so the board answers
-    -- after all: it counts only if CR 118.12's payment was started, which a
-    -- sacrifice with nothing to sacrifice is not (Parun.Engine.Resolve.recordTaken).
-    --
-    -- An option the named clause could not take at all is not offered (CR
-    -- 608.2d, Parun.Engine.Resolve.Common.clauseIsImpossible), so "you may
-    -- discard a card" on an empty hand never admits this clause -- Tweeze is
-    -- Parun.ResolveSpec's "CR 608.2d Tweeze's discard is not offered with an
-    -- empty hand".
-    --
-    -- NOT CR 603.12's reflexive triggered ability, the "when you do" spelling
-    -- (Parun.Types.TriggerCondition's Reflexive): that one creates a NEW ability
-    -- that uses the stack and chooses its targets at CR 603.3d, where this
-    -- clause is part of the same resolution and gets no priority pass. A card
-    -- printing "if you do" must not become one.
-    --
-    -- Not an arm of Parun.Types.Condition either: that is a predicate over game
-    -- STATE, with customers outliving the resolution -- a "for as long as"
-    -- duration, a static ability's "as long as" -- where a clause ordinal names
-    -- nothing.
+    -- NOT CR 603.12's reflexive "when you do" (TriggerCondition's Reflexive),
+    -- which uses the stack.
     ifTaken :: Maybe IfTaken.IfTaken,
-    -- | CR 701.46a's "if this permanent has no +1/+1 counters on it" -- a gate on
-    -- THIS clause's effects rather than on the whole ability, which is why the
-    -- rider rides the same carrier CR 603.5's "may" does. CR 701.37a's
-    -- monstrosity (Nessian Asp) is two instructions rather than adapt's one, but
-    -- its gate still covers the whole ability; Into the Wilds gates the SECOND
-    -- of two clauses in one mode and Burst Lightning gates each of two, which is
-    -- what makes the CLAUSE the carrier -- a mode-level gate is fixed at CR
-    -- 601.2b and could not let the look happen and the put not. CR 701.47a's
-    -- amass is not the witness: it landed as one Effect.Amass opcode whose gate
-    -- is the engine's, so it writes no condition here.
-    --
-    -- Read as this clause is APPLIED (CR 608.2c's "in the order written"), not
-    -- once at CR 601.2b -- so an earlier clause's effects can flip it. Nothing
-    -- is the unmarked case every other card in the corpus takes.
-    --
-    -- So a printed "instead" or "otherwise", decided once, is no pair of
-    -- opposite conditions where the first clause can make the second's hold:
-    -- a Parun.Types.Effect.BindAmount ahead of both takes the number each then
-    -- compares (Visions of Beyond's ruling of 2018-12-07).
-    --
-    -- NOT Parun.Types.Effect.Replace's own Maybe Condition: that one gates
-    -- whether a floating replacement effect gets INSTALLED and travels with the
-    -- installed row, while this one gates whether the clause's instructions run
-    -- at all.
+    -- | CR 701.46a's gate on THIS clause's effects, read as the clause is APPLIED
+    -- (CR 608.2c), so an earlier clause can flip it. A printed "instead" or
+    -- "otherwise" is therefore no pair of opposite conditions where the first can
+    -- make the second's hold: bind the number first (Effect.BindAmount). Not
+    -- Effect.Replace's own condition, which gates installing a row.
     condition :: Maybe Condition.Condition,
     -- | CR 608.2d's "or": the sibling clauses of this mode that this one is
     -- exclusive with, so exactly one of the group happens (or OrElse.count of

@@ -61,54 +61,6 @@ roundTrip s label enc dec x = Spec.assertEqWith s label (dec (enc x)) (Right x)
 
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> n ()
 spec s registry = Spec.describe s "Parun.Codec (integration)" $ do
-  -- Keyword's own per-constructor coverage, including the payload-bearing
-  -- Landwalk/Cycling/Flashback/Entwine/Poisonous/Toxic arms, lives in
-  -- Parun.Codec.KeywordSpec now. CounterKind's own per-constructor coverage,
-  -- including the keyword-carrying arm, lives in Parun.Codec.CounterKindSpec.
-  -- Quantity's own per-constructor coverage (including the tagged-object shape
-  -- and the InSlot-nested-under-Plus payload check) lives in
-  -- Parun.Codec.QuantitySpec now; ManaCost's lives in Parun.Codec.ManaCostSpec;
-  -- Power's (and Toughness's) delegating codec lives in Parun.Codec.PowerSpec
-  -- and Parun.Codec.ToughnessSpec. Modification's own per-constructor coverage
-  -- lives in Parun.Codec.ModificationSpec now.
-  -- Effect's own per-constructor coverage, including the length-discriminated
-  -- ArmDelayedTrigger/Create/MoveToZone shapes and their elision assertions,
-  -- lives in Parun.Codec.EffectSpec now.
-  -- Duration's own per-constructor coverage lives in Parun.Codec.DurationSpec
-  -- now; Condition's own per-constructor coverage lives in
-  -- Parun.Codec.ConditionSpec.
-  -- PlayerEffect's own per-constructor coverage, including the Edgewalker
-  -- typed-mana reduction, lives in Parun.Codec.CostChangeSpec now.
-  -- StaticAbility's own per-constructor coverage, including the CR 613.6
-  -- empty-modifications-array rejection, lives in Parun.Codec.StaticAbilitySpec
-  -- now. PlayerStaticAbility's own per-constructor coverage lives in
-  -- Parun.Codec.PlayerStaticAbilitySpec now. The playerAbilities/mulliganActions/
-  -- openingHandActions round-trip-plus-byte-stability pairs formerly here needed
-  -- no registry fixture -- a synthetic Card proves them just as well -- so they
-  -- moved to Parun.Codec.FaceSpec with the rest of a face's own coverage.
-  -- TargetSlot's own per-constructor coverage (a bare pool, a filtered pool,
-  -- and the Not IsSource conjunct that carries the printed "another", #163)
-  -- lives in Parun.Codec.TargetSlotSpec now; Filter's own per-constructor and
-  -- nested-And/Or/Not coverage lives in Parun.Codec.FilterSpec.
-  -- EntryRewrite's own per-constructor coverage lives in
-  -- Parun.Codec.EntryRewriteSpec now. GameEvent's own per-constructor
-  -- coverage -- including AbilityActivated's CR 606.3 record --
-  -- lives in Parun.Codec.GameEventSpec now.
-  -- Cost's own per-constructor coverage, including the CR 118.6 absent-mana
-  -- and CR 118.5a {0} behavior, lives in Parun.Codec.CostSpec now. The
-  -- additionalCosts/alternativeCosts round-trip-plus-byte-stability pairs
-  -- formerly here (as "cost (P8)") needed no registry fixture -- a synthetic
-  -- Card proves them just as well -- so they moved to Parun.Codec.FaceSpec
-  -- with the rest of a face's own coverage.
-  -- ReplacementEffect's own per-constructor coverage -- including the
-  -- ZoneChangeR Opponents/Anyones distinction, the CounterR/DamageR/TokenR
-  -- "pattern and scaling/rewrite are data" shapes, the CounterR explicit
-  -- JSON null, and the PhaseR whosePhase axis -- lives in
-  -- Parun.Codec.ReplacementEffectSpec now.
-  -- Mode's own per-constructor coverage, including the CR 603.5 optionality
-  -- elision in both directions, lives in Parun.Codec.ModeSpec now; Modal's own
-  -- coverage, including the empty-modes decode failure, lives in
-  -- Parun.Codec.ModalSpec.
   Spec.it s "Cancel loads as a single Counter effect targeting a spell" $ do
     cancel <- S.printingOf s registry "Cancel"
     let card = S.combinedFace cancel

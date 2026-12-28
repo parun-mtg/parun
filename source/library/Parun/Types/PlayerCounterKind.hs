@@ -30,17 +30,8 @@ data PlayerCounterKind
     -- this constructor is not vocabulary alone -- the closed half reads it,
     -- exactly as it reads Poison for CR 704.5c.
     Rad
-  | -- | CR 122.1's bare first sentence and nothing else. The word "experience"
-    -- does not appear in data/comprehensive-rules.txt, and that ABSENCE is the
-    -- citation: every other player counter is named by a rule that attaches
-    -- behaviour to it, so since nothing in the rules reads an experience
-    -- counter the closed half must not either. A pure vocabulary constructor,
-    -- only ever counted by a card's own text -- Meren of Clan Nel Toth hands
-    -- one out, Ezuri, Claw of Progress counts them and Mizzix of the Izmagnus
-    -- compares against them, all through the same Effect, Quantity and Operand
-    -- arms every other kind uses.
-    --
-    -- After the rule-numbered kinds, having no rule number to sort by.
+  | -- | CR 122.1: read by no rule, only by card text. Last, having no rule number
+    -- to sort by.
     Experience
   | -- | CR 122.1's bare first sentence, Experience's posture: vocabulary only,
     -- read by nothing but card text -- Raiders' Allegiance's point counters.

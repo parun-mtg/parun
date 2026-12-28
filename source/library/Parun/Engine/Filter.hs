@@ -610,18 +610,15 @@ data View = MkView
     -- `AttachedTo (And [])` forces nothing beyond the attachment, and a nest that
     -- names a characteristic forces exactly one further projection per link.
     --
-    -- Laziness is the COST argument and not the termination one. What makes a
-    -- forced nest terminate is that the builder is handed a reader bounded at
-    -- its caller's own depth (Projection.viewOfCharacteristics' `hosts`), so a
-    -- nest reached from inside the fold reads the host through that fold's
-    -- layers rather than re-entering `gather`. A nest inside a nest descends the
-    -- filter, which is finite, so an attachment CYCLE terminates too.
+    -- Laziness is the COST argument, not the termination one. A forced nest
+    -- terminates because the builder's reader is bounded at its caller's own
+    -- depth (Projection.viewOfCharacteristics' `peers`), so a nest reached from
+    -- inside the fold reads the host through that fold's layers rather than
+    -- re-entering `gather`; and a nest descends the filter, which is finite, so
+    -- an attachment CYCLE terminates too.
     --
-    -- View has no derived Eq, Ord or Show, and this field is why: attachments
-    -- can form a cycle (CR 303.4d bars only an Aura enchanting itself), and a
-    -- structural walk would not terminate on one. Nothing needed
-    -- them -- no type embeds a View, so no derived instance depended on them
-    -- either.
+    -- View has no derived Eq, Ord or Show because of this field: a structural
+    -- walk would not terminate on an attachment cycle.
     attachedToView :: Maybe View,
     -- CR 400.7 / 608.2h: the object this candidate was before the move that made
     -- it, as its last known information shows it (Count.departedAs). The same log
@@ -1573,18 +1570,10 @@ data Context = MkContext
     -- `amount`); this is that Quantity already evaluated, because this module
     -- holds no game state and cannot evaluate one.
     --
-    -- Parun.Engine.Target.slotContext fills it for a target slot,
-    -- Parun.Engine.Projection.View.referenceAdmits for a conjure's reference pick
-    -- (Parun.Types.FromReference's `amount`), and
-    -- Parun.Engine.CombatRestriction.amountFrame for a combat restriction's
-    -- affected set (Parun.Types.AffectedUnless's), and
-    -- Parun.Engine.PlayerEffect.amountFramed for a free-cast grant's spells
-    -- (Parun.Types.FreeCast's) and a cast permission's criterion
-    -- (Parun.Types.CastFromZone's), and Parun.Engine.Event.Copy.becomeCopyAs for an
-    -- enter-as-copy offer's eligible filter (Parun.Types.AsCopy's). It is
-    -- `const Nothing` at every other
-    -- position, and Parun.FilterPositionLintSpec's lint is what keeps a card out of
-    -- them.
+    -- Filled only where a card states such an amount (a target slot, a
+    -- conjure's reference pick, an affected set, a free-cast grant, an
+    -- enter-as-copy offer) and `const Nothing` elsewhere, where
+    -- Parun.FilterPositionLintSpec's lint keeps a card out.
     --
     -- Read for the CANDIDATE'S CONTROLLER (CR 109.4), which a target slot's
     -- amount names as PlayerRef.Candidate: Drown in the Loch's "the number of
@@ -1623,17 +1612,8 @@ data Context = MkContext
     -- CR 508.5: the DEFENDING PLAYER for the source, for the one atom that asks
     -- (ControlledByRole Defending, CR 702.39a). One player for an attacking
     -- source; for a source with no attack to resolve it, CR 802.2a's every
-    -- defending player the controller could choose (Yare). Supplied by the caller for
-    -- sourceMeasures' reason -- this module holds no game state and cannot read the
-    -- combat record -- by Parun.Engine.SourceContext.framedWith for any framed
-    -- source, then by Parun.Engine.Target.admittedGiven for a target slot, by
-    -- Parun.Engine.CombatRestriction.inForce for a CR 508.1c gate, by
-    -- Parun.Engine.Projection.framedBySlots for a resolving ability, off the
-    -- creature it bound or the player its controller chose (CR 802.2a), by
-    -- Parun.Engine.Projection.applyModification for a static ability, off the
-    -- attacking creature it applies to (CR 508.5a), and by
-    -- Parun.Engine.ActivationRestriction.onlyIfHolds for an activation
-    -- restriction, one defending player at a time (CR 506.2).
+    -- defending player the controller could choose (Yare). Supplied by the
+    -- caller for sourceMeasures' reason: this module holds no game state.
     --
     -- LAZY like sourceMeasures, and load-bearingly so: filling it costs a
     -- control-grant walk, and no filter that omits the atom ever forces it.
@@ -1652,26 +1632,17 @@ data Context = MkContext
     -- out-of-range neighbor controls in range only as a battle a player in
     -- range protects (CR 801.2d). Empty, every Neighbor names nobody.
     seated :: [PlayerId.PlayerId],
-    -- The player the surrounding effect is CURRENTLY BEING APPLIED TO, for the
-    -- atom that asks (HeldByRecipient) --
-    -- Biorhythm's "the number of creatures they control", Stronghold Discipline's "1 life for each creature
-    -- they control". Supplied by the caller for defendingPlayer's reason, and by
-    -- three callers: Parun.Engine.Resolve's evaluateForRecipient, which every
-    -- per-player opcode evaluates its amount through, once per recipient with this
-    -- field pointed at each in turn; Parun.Engine.PlayerEffect.printedRows,
-    -- which asks a player static ability's condition once per affected player
-    -- (Ethersworn Canonist's "each player who has cast a nonartifact spell");
-    -- and Parun.Engine.Replacement.matchesDamageSource, the player dealt the
-    -- damage or controlling the permanent dealt it (Bitter Feud).
-    -- Parun.Engine.Quantity's Count arm re-points it at the member of a fold
-    -- over players whose quantity it is reading (Jace's Archivist).
+    -- The player the surrounding effect is CURRENTLY BEING APPLIED TO, for
+    -- HeldByRecipient -- Biorhythm's "the number of creatures they control".
+    -- Supplied by whichever caller asks once per player: a per-recipient
+    -- opcode's amount, a player static ability's condition once per affected
+    -- player, the player dealt damage, a fold's current member.
     --
-    -- NOT `perspective` re-pointed, which would be the cheap version of the same
-    -- thing and a wrong one: CR 109.5's "you" is the resolving spell's controller
-    -- for the whole quantity, so a card reading both "they control" and "you
-    -- control" in one sentence needs the two to disagree.
+    -- NOT `perspective` re-pointed: CR 109.5's "you" is the resolving spell's
+    -- controller for the whole quantity, so a card reading both "they control"
+    -- and "you control" needs the two to disagree.
     --
-    -- Nothing wherever the atom cannot appear, which is everywhere else.
+    -- Nothing wherever the atom cannot appear.
     recipient :: Maybe PlayerId.PlayerId,
     -- CR 601.2d / 608.2d: what each divided slot's division gave the
     -- recipient the surrounding effect is CURRENTLY BEING APPLIED TO, for
@@ -1697,48 +1668,17 @@ data Context = MkContext
     --
     -- Parun.Engine.Binding.objectsBySlot decides what each slot names, and
     -- Parun.Engine.Projection.framedBySlots fills this field with every field
-    -- derived from it. What differs between producers is only WHICH slot map,
-    -- and each is the one its rule names: a target slot's filter
-    -- (Parun.Engine.Target) reads the announcement (CR 601.2c); a resolution's
-    -- positions (Parun.Engine.Resolve.Slots.effectContext) the targets CR 608.2b
-    -- left legal; CR 603.4's two intervening-"if" checks the trigger's own
-    -- bindings, before CR 608.2b; Parun.Engine.Replacement.candidateContext the
-    -- snapshot ActiveReplacement.slots holds, the resolution that installed the
-    -- row being over; Parun.Engine.Cost's candidate pools the announced stack
-    -- object's bindings (Cost.announcedSlots), CR 601.2c choosing the targets
-    -- before CR 601.2h pays; Parun.Engine.Event.Match.matchesTriggerGiven a
-    -- delayed ability's captured environment (CR 603.7c); and
-    -- Parun.Engine.Mana's priced count a payment's slots.
+    -- derived from it.
     --
-    -- Outside those, contextFor leaves it empty, and every atom that reads it
-    -- (IsBound, Shares Name Bound, IsControllerOfBound, Quantity.AgainstSlot) is then vacuously False or Nothing rather than
-    -- raising. That is honest wherever no announcement is in flight -- the layer
-    -- fold, matching a trigger that captured nothing, a cost paid with nothing announced, combat
-    -- declarations, duration expiry -- and it was not honest of every
-    -- in-resolution caller until each took its context from the caller instead:
-    -- Parun.Engine.Projection.freezeQuantities first, then Resolve's
-    -- Effect.Search arm, its Effect.Mill tally, and Parun.Engine.Attach.hostsFor
-    -- last, which takes a Context in place of a controller and a source, so its
-    -- two resolution callers hand over effectContext and its two standing
-    -- callers a bare contextFor.
+    -- contextFor leaves it empty, so every atom that reads it is vacuously
+    -- False or Nothing: honest where no announcement is in flight, but a caller
+    -- inside a resolution must pass the resolution's own context instead.
     --
-    -- Parun.Engine.Event.Outside.eligible is a further in-resolution caller and is
-    -- honest for a reason of its own rather than for the
-    -- reason above: its candidates are cards outside the game, which CR 400.11c
-    -- keeps every spell and ability from affecting, so no slot of the resolution
-    -- can name one. Parun.Engine.Projection.View.viewOfCard fills no `identity` --
-    -- nothing mints an object until Parun.Engine.Event.Outside.bringInto does --
-    -- so IsBound is False for every candidate there whatever this map holds. The
-    -- other readers cannot reach it either: Shares Name Bound reads slotNames
-    -- rather than this map and carries its own lint, ControllerRelatesToBound reads
-    -- slotControllers and carries one that matters MORE, its vacuous direction
-    -- being True, or under Hop.Host reads slotHostControllers and refuses on an
-    -- absent key, IsControllerOfBound is False wherever `matches`
-    -- reaches it, HeldByBound Controller is False for a card with no controller
-    -- (CR 108.4), and no Filter atom carries a Quantity.
-    -- Parun.CardSpec's "CR 400.11c no card asks IsBound
-    -- in a wish's filter" is what keeps a card out of that position, and
-    -- Parun.OutsideTheGameSpec proves the atom answers nothing there.
+    -- Parun.Engine.Event.Outside.eligible leaves it empty too: its candidates
+    -- are cards outside the game (CR 400.11c), which no slot can name.
+    -- Parun.FilterPositionLintSpec's "CR 400.11c no card asks IsBound in a wish's filter"
+    -- keeps a card out of that position, and Parun.OutsideTheGameSpec proves
+    -- the atom answers nothing there.
     slotObjects :: Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId),
     -- CR 115.1 / 707.10e: whether the spell or ability a slot holds could have
     -- this object as its every target, for CouldBeTargetedBy. Supplied
@@ -1759,22 +1699,10 @@ data Context = MkContext
     couldProduce :: ObjectId.ObjectId -> Set.Set ManaType.ManaType,
     -- CR 702.122d / 702.196b / 101.2: per keyword cost part, the objects an
     -- effect in force says can't pay it, for the one atom that asks
-    -- (CantPayKeywordCost). Supplied by the caller for sourceMeasures' reason --
-    -- this module holds no game state and cannot gather another permanent's
-    -- static abilities -- and by ONE caller, Parun.Engine.Cost.tapCandidates,
-    -- which is the single pool both CR 118.3's payability gate and the payment
-    -- prompts of rules 702.122a and 702.196a read.
-    --
-    -- LAZY VALUES, and load-bearingly so: filling one walks the battlefield
-    -- through Parun.Engine.KeywordCostRestriction.prohibited, and no filter that
-    -- omits the atom ever forces it -- which is what lets that one caller supply
-    -- it for every tapping and returning cost while only a keyword's criterion
-    -- pays for it.
-    --
-    -- EMPTY in contextFor below and so in every other builder, leaving the atom
-    -- vacuously False and `Not (CantPayKeywordCost _)` vacuously True: a position
-    -- with no prohibition gathered admits every candidate, which is the direction
-    -- a prohibition nobody printed must take.
+    -- (CantPayKeywordCost). Filled by Parun.Engine.Cost.criterionAmongGiven
+    -- alone. LAZY VALUES, and load-bearingly so: filling one walks the
+    -- battlefield, and no filter that omits the atom forces it. EMPTY
+    -- elsewhere, so `Not (CantPayKeywordCost _)` admits every candidate.
     cantPayKeywordCost :: Map.Map KeywordCostPart.KeywordCostPart (Set.Set ObjectId.ObjectId),
     -- CR 201.1 / 709.4a: the NAMES of the objects the surrounding announcement's
     -- slots hold, for the one atom that compares a candidate's against them
@@ -2077,22 +2005,13 @@ data Context = MkContext
     -- Parun.Types.ObjectChoices.names is where both this and CR 614.1c's as-enters
     -- twin put it.
     --
-    -- Read LIVE off the board rather than captured when the resolution began: CR
-    -- 608.2c has the controller follow the instructions in order, so Ancient
-    -- Vendetta's search sees the name its own earlier clause chose. That is the
-    -- stale-read shape this field exists on the far side of.
+    -- Read LIVE rather than captured when the resolution began: CR 608.2c lets
+    -- Ancient Vendetta's search see the name its own earlier clause chose.
     --
-    -- EMPTY in contextFor below, so the atom is vacuously False wherever no
-    -- source frames the read -- an empty intersection, which is this atom's arm
-    -- answering rather than a posture the record enforces; slotControllers'
-    -- atom answers True on ITS unfilled read. What keeps a card out of those
-    -- positions is Parun.FilterPositionLintSpec's "CR 201.4 no card asks
-    -- HasChosenName outside an admitted position". That lint is an ALLOWLIST,
-    -- narrower than where this field is filled: it refuses every standing
-    -- position but a static ability's affected set (Immediate Action), which is
-    -- what Parun.CardSpec's StandingHostFramed exists to keep apart from an
-    -- effect's own ObjectRef, and a replacement row's own Filter, which
-    -- Parun.Engine.Replacement.candidateContext fills (Gideon's Intervention).
+    -- EMPTY in contextFor below, so the atom is vacuously False where no source
+    -- frames the read. Parun.FilterPositionLintSpec's "CR 201.4 no card asks
+    -- HasChosenName outside an admitted position" keeps a card out; it is an
+    -- ALLOWLIST, narrower than where this field is filled.
     sourceChosenNames :: Map.Map PlayerId.PlayerId (Set.Set CardName.CardName),
     -- CR 123.6: what the stickers on the permanent whose PROTECTION ability
     -- wrote the filter say, for NameStartsLikeCarrierSticker (Knight in _____
@@ -2324,68 +2243,19 @@ data Context = MkContext
     stackViews :: Seq.Seq View
   }
 
--- A Context for every match whose Filter cannot name a context-relative atom --
--- that is, every match but a target slot's, CR 702.149a's trigger condition and
--- CR 509.1b's blocking gate. The OfSource operand reaches a card only through
--- Parun.Engine.Keyword's own minted abilities, Parun.Engine.Ring's emblem, a wish's
--- filter (Parun.Engine.Event.Outside.eligible fills the source there), a pairwise combat
--- restriction and a triggered ability's own condition, and CR 702.39a's
--- defending-player atom only through provoke; Parun.FilterPositionLintSpec's
--- lints keep both out of every other position in card data, so no other
--- position can read the Nothings this leaves.
+-- A Context for every match whose Filter cannot name a context-relative atom.
+-- Each field a card's atom could read is empty here, so the atom matches
+-- nothing, and Parun.FilterPositionLintSpec's lints keep a card to the
+-- positions that fill it; each field's own comment lists those.
 --
--- CR 303.4b's host atom is the second one a CARD may write (Ray of Frost,
--- Oppressive Rays), and it reads a Nothing here in every position but the ones
--- that supply it -- see sourceAttachedTo above for the list and for the lint that
--- keeps a card to it.
+-- `slotControllers` is the exception: ControllerRelatesToBound ADMITS every
+-- candidate when its slot has no key, so only the lint "CR 110.2 no card asks
+-- ControllerRelatesToBound outside a mode's target slot, an attach destination,
+-- a stored class, an effect's object, a clause's if or a resolution's amount"
+-- guards it.
 --
--- CR 119.5's recipient atom is the one a CARD may write (Biorhythm), so the
--- Nothing it leaves here is reachable: a card naming "they control" outside a
--- per-recipient effect matches nothing, which is PlayerRef.Candidate's posture one
--- type over rather than a hole -- an evaluation that has reached no recipient has
--- no honest player to substitute.
---
--- CR 201.4's chosen-name atom is a further one a CARD may write (Ancient
--- Vendetta, Predict, Petra Sphinx), and it reads the empty set here in every
--- position but the ones that supply it -- Parun.Engine.SourceContext's, every
--- position of a resolution among them, and
--- Parun.Engine.Replacement.candidateContext, which fills it for a minted row. See
--- that field above for the lint that keeps a card to a subset of the first.
---
--- CR 123.6's carrier-sticker atom (Knight in _____ Armor) is a further one a CARD
--- may write, and it reads the empty sequence here in every position but the four
--- rule 702.16 reads a protection quality in -- see carrierStickers above for the
--- list and for the lint that keeps a card to them.
---
--- CR 105.2's chosen-colour atom (Gauntlet of Power) and CR 205.3's chosen-subtype
--- atom (Obelisk of Urd) are two more a CARD may write, and they read the Nothing
--- here in every position but the ones CR 607.2d links the choice to -- see
--- sourceChosenColors above for the list and for the lint that keeps a card to them.
---
--- CR 607.2a's last-exiled atom (Ice Cauldron) is one more, read as Nothing here
--- in every position but a CR 106.6 restriction -- see sourceLastExiled above.
---
--- CR 110.2's same-controller atom (Bioshift) is the one whose unfilled read does
--- NOT match nothing, so the paragraphs above are a finding per atom rather than
--- one argument about this record: `slotControllers` is empty here, and the
--- arm in `matches` reads a slot with no key as a relation with only one party and
--- ADMITS every candidate. Nothing narrows an offer written against that empty
--- map; what keeps a card out of the positions it is empty in is Parun.FilterPositionLintSpec's
--- "CR 110.2 no card asks ControllerRelatesToBound outside a mode's target slot, an attach destination, a stored class, an effect's object, a clause's if or a resolution's amount"
--- alone, Parun.Engine.Target.slotContext and Parun.Engine.Resolve.Slots.effectContext
--- being the only fillers.
---
--- CR 102.1's active-player role (ControlledByRole Active, Nettling Imp;
--- IsPlayerInRole Active, Cmdr. Troi) reads the empty `activePlayers` here and
--- matches nothing, as a designation's holder (Azure Fleet Admiral) does off
--- the empty `designee`. What keeps a card out of that position is construction
--- rather than a lint: every engine Context built over a game comes from
--- contextIn below, which fills both, leaving only
--- Parun.Engine.Projection.View's slot-amount view, which judges no controller
--- and no player.
--- An atom added
--- here owes both halves of the same pair: which way its unfilled read answers,
--- and what holds a card to the positions that fill it.
+-- An atom added here owes both halves: which way its unfilled read answers, and
+-- what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
 contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceAttacked = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], designee = const Nothing, seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, ranger = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, recallsDeparted = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
 
@@ -2730,8 +2600,8 @@ someSubsetMeets comparison t fewest brought =
         then compares comparison (shareTotal brought) t && List.genericLength brought >= fewest
         else Foldable.any (\(gathered, count) -> count >= fewest && compares comparison (gatheredTotal gathered) t) (Set.toList (Foldable.foldl' step (Set.singleton (nothingGathered, 0)) brought))
 
--- What a group's Parun.Types.TallyShares come to together: the amounts added
--- up, and the card types held, each once (CR 205.2a).
+-- What a group's Parun.Types.TallyShare values come to together: the amounts
+-- added up, and the card types held, each once (CR 205.2a).
 shareTotal :: [TallyShare.TallyShare] -> Integer
 shareTotal = gatheredTotal . Foldable.foldl' gather nothingGathered
 
@@ -4596,13 +4466,9 @@ manaValueThresholds predicate = case predicate of
 -- the other: CR 118.8c spells "cards with a stated quality" exactly as CR
 -- 701.23b does, so one predicate answers both.
 --
--- Derived rather than stored on the opcode: the two are not independent -- the
--- rule reads the search's own description of what it looks for -- so a stored
--- answer to THIS question could only ever disagree with the filter it reads.
--- Search.upTo is a different question, not this one stored: the card printing
--- "up to seven cards" (Denying Wind) grants the shortfall itself, so the search
--- is optional whatever this predicate says. That flag is read beside this
--- answer, never instead of it.
+-- Derived rather than stored on the opcode, which could only disagree with the
+-- filter it reads. Search.upTo is a different question ("up to seven cards",
+-- Denying Wind) and is read beside this answer.
 --
 -- A quality is stated unless the predicate is TRIVIALLY TRUE, and by the type's
 -- own note `And []` is the only way to write that. Hence And joins with `any` and
@@ -4611,12 +4477,9 @@ manaValueThresholds predicate = case predicate of
 -- and `Or []` match nothing at all, so a search through either finds nothing
 -- whichever answer this gives, and True is the safe one.
 --
--- Exhaustive rather than a catch-all, manaValueThresholds' posture: a new atom is
--- a stated quality, but that is a claim about the atom and should be made by
--- someone reading it rather than by a wildcard.
---
--- Polymorphic in the keyword, since no arm reads one.
--- Exhaustive, not over Parun.Engine.Children: a classification, every atom judged by someone reading it.
+-- Exhaustive rather than a catch-all or Parun.Engine.Children: a new atom's
+-- answer should be decided by someone reading it. Polymorphic in the keyword,
+-- since no arm reads one.
 statesAQuality :: Filter.Filter keyword -> Bool
 statesAQuality predicate = case predicate of
   Filter.And fs -> Foldable.any statesAQuality fs

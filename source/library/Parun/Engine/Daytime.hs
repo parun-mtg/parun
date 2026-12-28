@@ -136,10 +136,10 @@ dueToTurn pcs gs = case GameState.daytime gs of
 -- by the back face's trigger the permanent entered with.
 --
 -- This is the ONE turn CR 702.145b's and CR 702.145e's transform restriction
--- permits, and it reaches Game.turnFaceOver DIRECTLY for exactly that reason:
--- `restrictsTransform` above gates Parun.Engine.Resolve's instruction-level
--- `turnOver`, which this does not go through. data/scenarios/daytime proves the
--- pair -- a spell's transform is refused, the sweep's is not.
+-- permits, so it reaches Game.turnFaceOver DIRECTLY, past the instruction-level
+-- Resolve.Common.turnsOver that `restrictsTransform` gates.
+-- data/scenarios/daytime proves the pair: a spell's transform is refused, the
+-- sweep's is not.
 --
 -- CR 701.27a's event is recorded through Event.transformed, so the CR
 -- 702.145c/f sweep is not a second, silent way to turn a permanent over.

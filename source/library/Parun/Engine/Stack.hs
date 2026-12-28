@@ -130,7 +130,7 @@ beginResolutionControl oid gs =
 -- the turn -- a Word of Command cast at a Mindslavered player hands that player
 -- back to the Mindslaver's controller, not to themselves; see #3351. Rule
 -- 724.1's own expiry stays Parun.Engine.Engine.beginTurnOf's, and
--- Parun.GameSpec's "CR 724.1a gameplay: Word of Command over a Mindslaver hands
+-- data/scenarios/game's "CR 724.1a gameplay: Word of Command over a Mindslaver hands
 -- bob back to alice, not to himself" is what proves the hand-back.
 --
 -- A WhileResolving row outlives the resolution only while its spell is still on

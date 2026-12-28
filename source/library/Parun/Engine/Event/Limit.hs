@@ -87,7 +87,7 @@ reactionTriggersGiven scope standing events gs = Maybe.mapMaybe (Trigger.asTrigg
 -- "delayed" or "when you do", the two "when you do"s are reflexive and the rest
 -- are durations or Invasion of Alara's "exile ... until".
 --
--- Only the event scan is proved, by Parun.BattleSpec's "CR 704.5v whole card: a
+-- Only the event scan is proved, by data/scenarios/battle's "CR 704.5v whole card: a
 -- Siege at defense 0 waits for its own enters ability". The rest are fences: no
 -- Siege in data/cards/ has a state trigger, a reflexive ability, an intervening
 -- "if" or a rider, and dropping the limit filter left the suite green

@@ -519,30 +519,18 @@ collect affecting keeps sources floating =
       -- CR 611.3a's there, since a permanent's is a static ability's, and CR
       -- 614.3's here, since a resolution installed this row.
       --
-      -- The BOARD is Projection.boardAsEntering's, as replacementsOf's is, and
-      -- for a reason neither of those two rules states: CR 614.12a puts the
-      -- choice an entry replacement requires "before the permanent enters the
-      -- battlefield", so a permanent the CR 616.1 loop is mid-way through has
-      -- not entered and is on nobody's battlefield for ANY count made in that
-      -- window. That is a claim about zone membership rather than about which
-      -- segment asks, which is why the two segments cannot differ on it -- the
-      -- same reason Event.apply's EntryRewrite.WithCounters arm reads that board
-      -- for a floating row and a printed one alike. The VIEW is
+      -- The BOARD is Projection.boardAsEntering's, as replacementsOf's is: a
+      -- permanent the CR 616.1 loop is mid-way through is on nobody's
+      -- battlefield for ANY count (CR 614.12a). The VIEW is
       -- Projection.viewAsEntering's, as printedRowLives' is, so no entering
       -- permanent's static ability reaches a permanent the clause reads.
       --
       -- Proven by Parun.ReplacementSpec's Synthetic Magnetic Lockdown pair, the
       -- floating twin of its Frontier Mastodon pairs.
       --
-      -- Only the CLAUSE narrows, and `applies` below keeps the live board
-      -- deliberately: a row's PATTERN is answered against ONE object's view
-      -- (matchesFiltered), against controllerOf, and against zone ownership, none
-      -- of which folds the battlefield index boardAsEntering subtracts from, and
-      -- the object each of them asks about is the entering permanent itself.
-      -- `admitsEntry`'s Bloodthirst arm is the one measurement on that path, and
-      -- it reads the event log rather than the board. So the two boards cannot
-      -- differ there, and passing the narrowed one would say the same thing more
-      -- obscurely.
+      -- Only the CLAUSE narrows. `applies` below keeps the live board: a row's
+      -- PATTERN reads one object, the entering permanent itself, and never
+      -- folds the battlefield.
       --
       -- CR 109.5's "you" is the row's BAKED controller, and the reading object is
       -- its source: the clause outlives the resolution that installed it, so
@@ -1740,23 +1728,10 @@ admitsEntry gs oid rewrite = case rewrite of
   -- opponent, and CR 119.4's bare life loss is not damage at all. "Was an
   -- opponent dealt damage" is that count compared against zero.
   --
-  -- RULE 702.54b'S X FORM STATES NO CONDITION -- "this permanent enters with X
-  -- +1/+1 counters on it, where X is the total damage your opponents have been
-  -- dealt this turn" -- so Nothing admits the entry whatever the log holds, and X
-  -- is read where the row applies (Parun.Engine.Event.Core). Petrified Wood-Kin with no
-  -- damage dealt enters with zero counters because X is zero, not because the row
-  -- was refused.
-  --
-  -- The COUNTERS cannot tell the two readings apart: X is a sum over the same
-  -- opponents the arm below counts, so X is greater than zero exactly when that
-  -- arm answers True, and admitting unconditionally places the same counters as
-  -- admitting under rule 702.54a's condition would. CR 616.1's bucket is where
-  -- they diverge, and a board does make that visible -- an opponent's Kismet
-  -- (EntryRewrite.EntersTapState) is a second CR 616.1e candidate for the entering
-  -- Petrified Wood-Kin, so with nothing dealt this turn admitting the row leaves
-  -- two rows to race and raises Prompt.ChooseReplacement, where refusing it under
-  -- rule 702.54a's condition would leave one row and ask nobody. That prompt is
-  -- what Parun.ReplacementSpec's Kismet case asserts.
+  -- CR 702.54b's X form states no condition, so Nothing admits the entry even
+  -- at X = 0. The counters can't tell the difference, but CR 616.1 can: beside
+  -- an opponent's Kismet the admitted row raises Prompt.ChooseReplacement,
+  -- which Parun.ReplacementSpec's Kismet case asserts.
   --
   -- CR 109.5's "you" is the ENTERING object's controller, read live off the board
   -- rather than off the candidate -- AsCopy's and ActOnPermanents's posture,
@@ -3201,7 +3176,7 @@ readsApplier re = case re of
   -- extra card to different seats. LifeLossRewrite.ExileFromTopOfYourLibrary's
   -- answer, and for its reason. Unlike that one this is a PROVED behaviour rather
   -- than a fence: Alms Collector is not legendary, so two of them under different
-  -- controllers stand at once, and Parun.ReplacementSpec's "CR 616.1 two collectors
+  -- controllers stand at once, and data/scenarios/life-replacement's "CR 616.1 two collectors
   -- under different controllers are told apart, and the drawer chooses" is what
   -- proves the drawer is asked which one applies.
   ReplacementEffect.DrawCountR (DrawCountR.MkDrawCountR _ _ DrawCountRewrite.EachDrawOne) -> True
@@ -3523,26 +3498,15 @@ instructionRewriteReadsSource rewrite = case rewrite of
 -- same way whoever is applying them. readsApplier is the classification that
 -- separates those two.
 --
--- `lifetime` is folded in UNCONDITIONALLY, and for a reason that has nothing to
--- do with how an effect applies: `consume` spends the row that applied and
--- leaves the rest standing, so two rows differing in when they die or how often
--- they may fire leave DIFFERENT boards behind whichever way round they are
--- taken. CR 614.10a says so outright for the case that reaches it -- "one effect
--- will be satisfied in skipping the first occurrence, while the other will remain
--- until another occurrence can be skipped" -- and Brine Elemental's Expiry.Never
--- skip beside Savor the Moment's Expiry.AtCleanup one is that case, two PhaseR
--- rows equal in every other field. Two rows alike in `lifetime` are still elided:
--- spending either leaves a store of the same shape.
+-- `lifetime` is folded in UNCONDITIONALLY: `consume` spends the row that
+-- applied, so rows differing in when they die or how often they fire leave
+-- DIFFERENT boards (CR 614.10a, Brine Elemental's skip beside Savor the
+-- Moment's).
 --
--- Folding `controller` in UNCONDITIONALLY would be sound as well, and wrong the
--- other way: two Rest in Peace under different controllers exile the same card
--- to the same zone whichever applies, so asking about them would raise a
+-- `controller` and `source` are folded in CONDITIONALLY, by `readsApplier` and
+-- by `readsSource`, `movesTo` and `linkedSource`: two Rest in Peace exile the
+-- same card to the same zone whichever applies, so asking would raise a
 -- question the rules leave nothing to decide.
---
--- `source` is folded in CONDITIONALLY, by `readsSource` above and `movesTo` and
--- `linkedSource` below, for the reason
--- `controller` is: unconditionally would ask about two Rest in Peace that exile
--- the same card to the same zone whichever applies.
 --
 -- `rider` is folded in UNCONDITIONALLY, `lifetime`'s reason: CR 615.5's
 -- additional effect runs only for the row that applied, so Test of Faith beside
@@ -4496,7 +4460,7 @@ applyEntryOption source oid option gs =
 -- Into the SNAPSHOT and not onto the object, which is CR 707.9b: the excepted
 -- value "becomes part of the copiable values of the copy", so a token copy of
 -- the copy inherits it (CR 707.2) where a CR 613 layer-7b write would be left
--- behind. Parun.CopySpec's "a token copy of an excepted copy keeps the exception"
+-- behind. data/scenarios/copy's "a token copy of an excepted copy keeps the exception"
 -- is what proves the two apart: it reads 7/7 here and the copied Tarmogoyf's CDA
 -- under the layer reading.
 --
@@ -4749,7 +4713,7 @@ countersOnEntry pid entering filter_ gs =
 -- CR 614.3: a floating replacement whose `uses` is Once is spent by being
 -- applied. A permanent's STATIC replacement ability has no use count at all --
 -- it is re-derived from the battlefield every iteration -- so only the floating
--- store is touched here. Parun.ReplacementSpec's "CR 701.19b a static
+-- store is touched here. data/scenarios/replacement's "CR 701.19b a static
 -- regeneration ability replaces every destruction, not just the next one" is
 -- what proves the difference: a Mossbridge Troll and a Drudge Skeletons take the
 -- same two destructions, and only the Skeletons' shield is spent.
@@ -4991,14 +4955,8 @@ splitDamage covered event = case event of
 -- its chosen source is already damaging moves 2 of a 3 back where they started,
 -- and the recipient is dealt 3 once.
 --
--- Nothing in the CR individuates simultaneous damage more finely than by
--- source. CR 615.7 puts its allocation question only to damage dealt "by two or
--- more applicable sources at the same time"; CR 120.4a computes excess against
--- "damage from other sources that would be dealt at the same time"; CR 120.9
--- scopes a trigger's "damage dealt" to the sources it names. CR 701.14c is the
--- rule's own worked instance of this collapse: a creature that fights itself
--- "deals damage to itself equal to twice its power" -- one blow, not its power
--- twice.
+-- Nothing in the CR individuates simultaneous damage more finely than by source
+-- (CR 615.7, 120.4a, 701.14c):
 -- docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md.
 --
 -- Keyed on the whole event but its amount, so two events merge only when their
@@ -5641,24 +5599,14 @@ groupPreventions ps =
 -- Asked as an allocation (`allocations`), the countdowns being counted in
 -- points and so divisible.
 --
--- CR 616.1's APNAP clause is honoured here too, and over the WHOLE batch rather
--- than only over the shield questions: `byApnap` groups the batch by chooser
--- before anything is asked, and the batch is walked turn by turn (CR 101.4):
--- `askSeat` asks one seat's divisions, then `settle` runs the threads
--- taking that turn (`turnOf`, Event.Damage.settlingSeat), whose CR 616.1
--- choices and "may" questions are asked there, before the next seat's division.
--- A lone ProposedEvent still has exactly one affected object and therefore one
--- chooser, which is why the batch is the only place the clause can be honoured
--- at all. Proved by the scenario
+-- CR 616.1's APNAP clause is honoured over the WHOLE batch, turn by turn (CR
+-- 101.4): `askSeat` asks one seat's divisions, then `settle` runs the threads
+-- taking that turn (`turnOf`, Event.Damage.settlingSeat), before the next
+-- seat's division. Proved by the scenario
 -- battletide-alchemist-asks-its-active-controller-before-a-later-seat-divides-a-shield.
 --
--- The two rules settle DIFFERENT LEVELS and so cannot contend for this list. CR
--- 615.7's freedom is entirely within one chooser: `allocations` splits
--- a row's contested hits by whoever CR 616.1 asks about each of them -- both
--- read the chooser off the recipient through `chooserOf` -- so a row covering
--- recipients with two different choosers contributes one group each rather than
--- one group asked of the wrong player, and `askAllocation` divides only within
--- that player's own positions.
+-- Each division stays within one chooser: `allocations` splits a row's
+-- contested hits by `chooserOf`.
 --
 -- `asked` narrows the questions to those touching a thread it admits, and only
 -- those threads are settled (Event.settleThreads); answers what `settle` built
@@ -6836,7 +6784,7 @@ installTurnSkips entry gs =
 -- 616.1's loop together and the spell's controller orders them (CR 616.1e). Rest
 -- in Peace over a bought-back Elvish Fury is the board that observes it: buyback
 -- first puts the card in its owner's hand, Rest in Peace first exiles it and CR
--- 614.6 leaves buyback nothing to replace. Parun.CastSpec's "CR 616.1e buyback
+-- 614.6 leaves buyback nothing to replace. data/scenarios/cast's "CR 616.1e buyback
 -- taken before Rest in Peace puts the spell into its owner's hand" and "CR 616.1e
 -- Rest in Peace taken first exiles the bought-back spell instead" drive both
 -- orders.

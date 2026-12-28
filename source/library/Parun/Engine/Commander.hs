@@ -211,7 +211,7 @@ hasPowerToughnessBox printing =
 -- command zone as the game begins. Grist, the Hunger Tide is the printing that
 -- makes the two readings differ -- "as long as Grist isn't on the battlefield,
 -- it's a 1\/1 Insect creature", which is why a planeswalker card is a legal
--- commander -- and Parun.CommanderSpec's "CR 903.3 a legendary planeswalker that
+-- commander -- and data/scenarios/commander's "CR 903.3 a legendary planeswalker that
 -- is a creature card off the battlefield is designated" is the proof.
 --
 -- The command zone stands in for "before the game begins" because
@@ -398,7 +398,7 @@ isCommander oid gs = not (Foldable.null (commanderCardsOf oid gs))
 -- for a component), looked up under its starting owner, the player whose deck
 -- designated it. Another copy of the printing -- a second Cid, Timeless
 -- Artificer, or a copy effect's object, which carries no identity (CR 707.10)
--- -- is not the commander. Parun.CommanderSpec's "CR 903.3 a second copy of the
+-- -- is not the commander. data/scenarios/commander's "CR 903.3 a second copy of the
 -- commander's card is not a commander" proves the first.
 --
 -- CARDS in the plural, which is CR 903.9c: "if a commander is a melded permanent
@@ -531,7 +531,7 @@ chosenColorOf oid gs = Maybe.listToMaybe (Maybe.mapMaybe (\(printingId, _) -> Ga
 -- SAME commander": two commanders that between them dealt 24 have killed
 -- nobody. Player.commanderDamage is keyed per commander (CR 702.124d), so that
 -- holds of a partner deck's pair as much as of two opponents'.
--- Parun.CommanderSpec's "CR 702.124d two partners dealing eleven each kill
+-- data/scenarios/commander's "CR 702.124d two partners dealing eleven each kill
 -- nobody" is the proof.
 --
 -- ">= 21" and not "== 21", because rule 903.10a says "21 or more" and one

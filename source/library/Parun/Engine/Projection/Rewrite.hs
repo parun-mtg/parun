@@ -166,29 +166,14 @@ rewriteAffected pairs =
 -- word, because the word naming which spells the ability discounts is text
 -- printed on the permanent like any other.
 --
--- HERE, beside the other printed-text rewrites, and NOT in
--- Parun.Engine.PlayerEffect: rewriteEffect's descent into a player effect has
--- to reach it for a restriction a RESOLUTION stores (Liliana, Untouched by
--- Death's -3), and Parun.Engine.PlayerEffect imports this module rather than
--- the other way round. Children.playerEffectChildren cases on STRUCTURE and
--- never on which player effect it is, so no rule in the closed half learns an
--- effect's identity from it.
+-- HERE and not in Parun.Engine.PlayerEffect, which imports this module:
+-- rewriteEffect has to reach it for a restriction a RESOLUTION stores (Liliana,
+-- Untouched by Death's -3).
 --
--- Children.playerEffectChildren's descent: every Filter takes WordSwap.rewrite
--- (Thalia's "noncreature spells", Edgewalker's "Cleric spells" on the printed
--- road, Liliana's "Zombie spells" on the stored one; a cost modifier's own
--- criterion, its target criteria, its per-target and per-each counts and each
--- component it adds), every Quantity rewriteQuantity, every cost and component
--- WordSwap.rewriteCost's reading (Wall of Fortune's "tap an untapped Wall"; a
--- component an effect adds), the mana a
--- clause keeps or spends rewriteManaFilter's colour word (Celestial Dawn's
--- "white mana"), a creature type a cast permission adds a creature-type word
--- (The Tomb of Aclazotz's "is a Vampire"), and an addition's scale is
--- Drought's "for each black mana symbol", a colour word used as one (CR
--- 612.2). A rule-702 designator, CR
--- 605.1a's and CR 606.2's classifications, a zone, a turn and a count name no
--- word CR 612.2 reaches; CR 201.4's chosen names are read off the source, and
--- CR 612.2's second sentence keeps a swap off a card name even if they were not.
+-- Children.playerEffectChildren's descent: Filters, Quantities, costs, mana
+-- filters, a cast permission's added creature type, and an addition's scale
+-- (Drought's "for each black mana symbol"). What it leaves whole names no word
+-- CR 612.2 reaches, CR 612.2's second sentence keeping a swap off a card name.
 --
 -- CR 612.2's family gate is not restated at the Filter descent, for the reason
 -- WordSwap.rewrite's own comment gives: a HasSubtype atom may name a word of any
@@ -704,9 +689,6 @@ rewritePrintedReplacement pairs = Identity.runIdentity . Children.printedReplace
 -- Kept: a CR 109.5 relation, a baked recipient and the cost a turn-up
 -- procedure must have paid (engine-baked, compared against the payment) name
 -- no printed word, and the history reads are the engine's.
---
--- Classification, not identity: Children.replacementEffectChildren cases on
--- STRUCTURE, by CR 614.1 event class, and asks nothing else.
 --
 -- NO BOARD OBSERVES the printed redirection destination (Pariah's
 -- Filter.IsHostOfSource), the nested damage programs (Kill-Suit Cultist), the

@@ -175,14 +175,10 @@ import qualified Parun.Types.Zone as Zone
 -- energy are what stop either pair being counted twice over (payableResolutionsGiven, #1126).
 -- Unscaled -- one activation's, whatever the count.
 --
--- A CALLBACK rather than a call, for Parun.Engine.Count.ViewOf's reason: those
--- are Parun.Engine.Cost's questions, and that module imports this one.
--- Parun.Engine.Cost.manaActivations is the only answer the engine passes.
---
--- The Measure is WHICH of the two questions below is being asked, and it is an
--- argument rather than two capacities because only Parun.Engine.Cost can tell
--- them apart: the difference is whether the route's own mana part is asked about
--- (`supplyCapacity`), and this module cannot reach the function that asks.
+-- A CALLBACK because those are Parun.Engine.Cost's questions, and that module
+-- imports this one; Parun.Engine.Cost.manaActivations is the only answer the
+-- engine passes. The Measure is WHICH of the two questions below is asked:
+-- whether the route's own mana part is asked about (`supplyCapacity`).
 type Capacity = Measure -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Keyword -> [ActivationRestriction.ActivationRestriction] -> Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> GameState.GameState -> Activations.Activations
 
 -- CR 605.3c's set: which ABILITY of which object is mid-activation, so that a
@@ -223,25 +219,15 @@ data Measure
 -- activation of this route puts on a board, with the mana CR 602.2b makes that
 -- activation PAY left for manaSuppliesGiven to carry alongside it.
 --
--- A route whose own cost holds mana is a supply that also CONSUMES a demand.
--- Transmogrant Altar's "{B}, {T}, Sacrifice a creature: Add {C}{C}{C}" puts
--- three colorless on the supply side and its own {B} on the demand side, and the
--- net is two mana. Counting the yield gross would be an OVERSTATEMENT -- a
--- supply too large offers a cast that then cannot be paid -- and counting such a
--- route as nothing at all was the understatement this replaced (#1120).
+-- A route whose own cost holds mana is a supply that also CONSUMES a demand:
+-- Transmogrant Altar's three colorless for {B} are net two mana. Counting the
+-- yield gross would offer a cast that then cannot be paid (#1120).
 --
--- WHAT THIS DOES is ask `capacity` the ForSupply question, which is the whole of
--- the difference: Parun.Engine.Cost.manaActivationsGiven then skips its CR 118.3
--- read of the route's OWN mana part and answers about everything else -- the
--- components, CR 302.6's settle, CR 701.35a's detain, CR 602.5's rider. The
--- demand itself is Activations.charges, the route's CR 601.2f totals.
---
--- Skipping that read is also what makes the recursion terminate, and statically.
--- The CR 118.3 read asks canPayCommitting whether its own route's mana part is
--- payable, and the walk under THAT question runs on this capacity again -- so a
--- single Altar would ask about itself forever. ForSupply cuts the question, so
--- the nesting bottoms out at once whatever is on the board and whatever the pool
--- prints.
+-- So `capacity` is asked the ForSupply question:
+-- Parun.Engine.Cost.manaActivationsGiven then skips its CR 118.3 read of the
+-- route's OWN mana part and answers everything else, and the demand is
+-- Activations.charges. Skipping it is also what TERMINATES the recursion, that
+-- read asking canPayCommitting, whose walk runs on this capacity again.
 --
 -- Nothing is CR 118.6's unpayable cost and gets 0, which is the answer the offer
 -- capacity would have given anyway.
@@ -250,12 +236,9 @@ data Measure
 -- Activations.charges; that limits no count here, payableResolutionsGiven
 -- charging it once per activation taken.
 --
--- APPLIED BY THE WALK, not by its callers: manaSuppliesGiven wraps whatever
--- capacity it is handed, and canPayCommitting and payableResolutionsGiven wrap theirs
--- before building a source list, so every entry point measures the same thing
--- whoever called it. `capacity` is Parun.Engine.Cost.manaActivations at every one.
--- The incoming Measure is DISCARDED for that reason: a caller cannot ask the
--- supply walk for the offer's answer.
+-- APPLIED BY THE WALK, not by its callers, so every entry point measures the
+-- same thing. The incoming Measure is DISCARDED for that reason: a caller
+-- cannot ask the supply walk for the offer's answer.
 supplyCapacity :: Capacity -> Capacity
 supplyCapacity capacity _measure pcs pid oid cost restrictions ability gs = case Cost.mana cost of
   Nothing -> noActivations
@@ -959,11 +942,8 @@ readsPool (clause, _) =
 -- ability activated OFF THE STACK -- CR 605.3b's road, where the ability has no
 -- object.
 --
--- THE one resolver, read by both roads: Parun.Engine.Cost.tapForManaWith adds
--- each share to the players it names, and manaSuppliesGiven below keeps the
--- share that names the payer. They cannot disagree about whose pool a route
--- fills because there is one answer -- `spendableAmong` and
--- payableResolutionsGiven are the same arrangement.
+-- THE one resolver: Parun.Engine.Cost.tapForManaWith and manaSuppliesGiven
+-- below both read it, so they cannot disagree about whose pool a route fills.
 --
 -- Count.playersFor and not a fold of this module's own, so a reference means the
 -- same thing here as it does under a Scope or a ManaCount. The perspective is
@@ -1020,13 +1000,9 @@ addMana pid units gs =
 -- and you add the mana lost this way", which rule 106.13 names as the only card
 -- that does it.
 --
--- WHOLE ManaUnits, which is the rule's second sentence: "which permanents,
--- spells, and\/or abilities produced that mana are unchanged, as are any
--- restrictions or additional effects associated with any of that mana." Nothing
--- is re-derived, so the CR 106.3 production tags, the CR 106.4 retention and both
--- of CR 106.6's clauses arrive as they left. Counting the types and adding that
--- much mana instead would launder all four; Parun.ManaSpec's snow assertion is
--- what proves it does not.
+-- WHOLE ManaUnits, the rule's second sentence: the CR 106.3 production tags,
+-- the CR 106.4 retention and both of CR 106.6's clauses arrive as they left.
+-- Parun.ManaSpec's snow assertion proves it.
 --
 -- EMPTY FIRST, then add, which is how CR 106.13's parenthetical -- "note that
 -- these may be the same player" -- comes out as a no-op rather than a doubling.
@@ -1034,7 +1010,6 @@ addMana pid units gs =
 -- Every gainer receives the whole batch. No card writes more than one of either
 -- side (rule 106.13 closes the category at one card), so nothing reaches the
 -- reading where that would mint mana.
---
 --
 -- CR 614.1a: a unit whose loss is replaced (`replacedLoss`) is not lost, so it
 -- stays where it is as what it became and is not among "the mana lost this
@@ -1117,29 +1092,14 @@ chooseLossReplacements atRisk = do
 -- CR 106.4 supplies the wording every card that stops it is templated on: the
 -- player is said to LOSE this mana.
 --
--- Being a turn-based action does not put it in Engine.runTurnBasedActions, which
--- handles a step's OPENING: CR 703.4q's own moment is the step's end, so
--- Engine.runStep calls this there instead.
+-- Engine.runStep calls this at the step's END, not Engine.runTurnBasedActions,
+-- which handles a step's opening.
 --
--- The RETENTION check lives here rather than at that call site, because it is
--- part of the turn-based action and not part of the moment: CR 500.5 names one
--- action, and which mana it takes belongs to the action.
---
--- TWO CARRIERS, and a unit either of them keeps is kept. The CR 613.11
--- player-axis one is asked per player and then per unit, through a typed
--- question (PlayerEffect.keepsUnspentMana) that never reveals which effect
--- answered it -- per unit because a card may name only some of the mana:
--- Upwelling keeps every type, Omnath, Locus of Mana only green. The per-player
--- question is asked ONCE and its predicate applied to that player's units,
--- which is the shape keepsUnspentMana's argument order is built for. The other
--- carrier is the UNIT itself (Parun.Types.ManaRetention), which is where a
--- clause naming the mana one ability just added has to live -- Shizuko, Caller
--- of Autumn's "they don't lose THIS mana" says different things about two manas
--- of one pool, so no widening of the player-axis filter can express it.
---
--- A DISJUNCTION over the two, for keepsUnspentMana's own reason: two retention
--- effects that name different mana are not in conflict, and CR 613.11's
--- timestamp order has nothing to order here.
+-- TWO CARRIERS, and a unit either of them keeps is kept. The CR 613.11 player
+-- axis is asked per unit, because a card may name only some of the mana
+-- (PlayerEffect.keepsUnspentMana; Omnath, Locus of Mana only green). The other
+-- is the UNIT itself (Parun.Types.ManaRetention), for a clause naming the mana
+-- one ability just added (Shizuko, Caller of Autumn).
 --
 -- A player left with nothing is DROPPED from the map rather than left holding an
 -- empty pool: absent already means an empty pool (Game.poolOf), so keeping the
@@ -1224,19 +1184,8 @@ chargeForLostMana settle gs losses =
 -- mana itself does NOT: this only clears the duration, and the CR 500.5 sweep at
 -- the next step or phase END is what then takes the mana.
 --
--- ONE caller, Engine.cleanupSecondAction, which pairs this with
--- Expiry.dropAtCleanup and with Damage.removeAllDamage as CR 514.2's other half.
--- The cleanup step's turn-based actions and CR 500.11's skip of the whole ending
--- phase both go through it, so the three never come apart.
---
--- Here rather than in Parun.Engine.Expiry, which sweeps the carriers keyed by a
--- Parun.Types.Expiry: a mana unit carries none, and the pool is this module's.
--- The two are one simultaneous turn-based action either way, and nothing runs
--- between them.
---
--- Rewrites every unit rather than filtering: CR 514.2 ends the retention, it
--- does not remove the mana, so a retained unit becomes an ordinary one and stays
--- in the pool for the rest of the step.
+-- Engine.cleanupSecondAction pairs this with Expiry.dropAtCleanup and
+-- Damage.removeAllDamage, CR 514.2's other halves.
 --
 -- BLANKET over the arms, not ManaRetention.UntilEndOfTurn-specific, and that is
 -- a decision rather than an oversight: CR 514.2 is the backstop for any
@@ -1256,11 +1205,7 @@ endManaRetention gs =
 -- retention and takes no mana, and the CR 500.5 sweep (emptyManaPools) that
 -- every caller runs after this is what then empties the pool.
 --
--- Takes the window that is ending rather than being a bare
--- endCombatManaRetention, so its three callers spell it exactly as they spell
--- Expiry.dropAtEndOf beside it: Engine.endStep for a combat phase whose
--- last step ended, and Parun.Engine.Resolve's CR 725.1d and CR 725.2d arms for
--- one ended part-way through with no last step to ask.
+-- Takes the window that is ending, as Expiry.dropAtEndOf beside it does.
 --
 -- EQUALITY on the selector, not Turn.inWindow's containment, for exactly
 -- dropAtEndOf's reason: containment would end the retention as the first combat
@@ -1985,38 +1930,19 @@ waysOf symbol = case symbol of
 -- come to disagree about what a widened cost asks for, exactly as `serves` is
 -- one relation for both. See `relax` for why the cost itself is left alone.
 --
--- This is what lets everything below it keep the ONE-SUPPLY-PER-DEMAND shape
--- spendDemands and canPay's Hall condition both rest on. CR 107.4e's {2/B} is the
--- only symbol two mana can pay, and rather than teach those two about a demand
--- that consumes two units -- which would break the counting each of them does --
--- the choice is made here, above them. CR 107.4f's {G/P} is absorbed the same
--- way: a symbol payable with no mana at all would be a demand nothing serves.
+-- This is what lets everything below keep the ONE-SUPPLY-PER-DEMAND shape
+-- spendDemands and canPay's Hall condition both rest on: CR 107.4e's {2/B} can
+-- be paid by two mana and CR 107.4f's {G/P} by none, so the choice is made
+-- here, above them.
 --
--- Finite and small, which is what keeps the search terminating: the product over
--- symbols of their ways, so 2^(number of monocolored hybrid and Phyrexian
--- symbols), and exactly one entry for every cost without one.
+-- Finite: the product over symbols of their ways, so 2^(number of monocolored
+-- hybrid and Phyrexian symbols).
 --
--- ORDERED, and the order is a choice parun makes for the player, because unlike a
--- colour/colour hybrid these ways are DISTINGUISHABLE -- they spend different
--- amounts of mana, or mana against life. Two rules, in this priority:
---
---   1. LEAST LIFE first, by the sort. CR 107.4f's life is the resource that does
---      not come back: an unspent pool empties every step (CR 500.5) and a land
---      untaps. Conservative, and still parun choosing -- which is why a cast, an
---      activation (`announce`, CR 118.13a), a cost paid on resolution
---      (Parun.Engine.Resolve.Effect.payGatePaidBy, CR 118.13b), a special action (CR
---      118.13c), a combat toll (Parun.Engine.Cost.announceToll) and a mana
---      ability's own activation cost all announce first and reach this sort with
---      no Phyrexian symbol left to order.
---   2. Among equal life, FEWEST UNITS, which waysOf's per-symbol order already
---      gives and a STABLE sort preserves. Parun choosing again, and reached on the
---      same terms: every announcing site above clears its monocolored hybrids
---      first, so no gameplay road arrives here with a {2/X} to order. Both rules
---      are regression fences today -- Parun.ManaSpec drives them by calling
---      `spend` and `payMana` directly.
---
--- The sort is what makes rule 1 hold across symbols rather than within one: for
--- {2/R}{G/P} the product alone would offer a 2-life way before a 0-life one.
+-- ORDERED by LEAST LIFE, across symbols and not within one, then by FEWEST
+-- UNITS, which is waysOf's per-symbol order under a STABLE sort. That is parun
+-- choosing, so every announcing site (CR 118.13) clears those symbols first and
+-- no gameplay road arrives with one to order: both are regression fences, which
+-- Parun.ManaSpec drives by calling `spend` and `payMana` directly.
 resolutions :: ManaSpending.ManaSpending -> ManaCost.ManaCost -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
 resolutions spending (ManaCost.MkManaCost symbols) =
   let relaxedWays relaxing symbol = fmap (\(demand, generic, life) -> (fmap relaxing demand, generic, life)) (waysOf symbol)
@@ -2314,52 +2240,31 @@ xShares payerClauses spending rest onX (Mana.MkMana units) =
 phyrexianLife :: Natural.Type.Natural
 phyrexianLife = 2
 
--- CR 601.2b: a cost paid as a spell is cast has its Phyrexian and its hybrid
--- symbols announced -- "the player announces whether they intend to pay 2 life or
--- a corresponding colored mana cost for each of those symbols" for CR 107.4f's,
--- and "the player announces the nonhybrid equivalent cost they intend to pay" for
--- CR 107.4e's. CR 118.13a places both announcements as the controller PROPOSES
--- the spell or ability, NOT when the cost is paid; CR 602.2b sends an activated
--- ability's cost through the same rule. CR 118.13b asks the same two questions of
--- a cost paid during a resolution, immediately before that payment, and reaches
--- this function through the same Parun.Engine.Cost.announce seam.
+-- CR 601.2b / 118.13: the announcement of each Phyrexian and hybrid symbol of a
+-- cost, as the spell or ability is proposed or, for a cost paid during a
+-- resolution, immediately before that payment.
 --
--- Returns CR 601.2b's own phrase -- the "nonhybrid equivalent cost", a mana cost
--- with no Phyrexian symbol and neither of CR 107.4e's hybrids left in it -- the
--- life the announcement committed, and HOW MANY of CR 107.4f's symbols committed
--- it. The last is not the first divided by two even though it always equals it:
--- rule 702.150a counts SYMBOLS, and deriving that from an amount of life would
--- make a rule about compleated planeswalkers depend on nothing recording the
--- number. Parun.Engine.Cost.announce turns that life
--- into CR 119.4's payment, so nothing below this function ever sees a mana symbol
--- that spends no mana.
+-- Returns the "nonhybrid equivalent cost", the life the announcement committed,
+-- and HOW MANY of CR 107.4f's symbols committed it, since rule 702.150a counts
+-- SYMBOLS. Parun.Engine.Cost.announce turns that life into CR 119.4's payment.
 --
--- ONE SYMBOL AT A TIME, in printed order, each question asked knowing the answers
--- before it. What makes that sound is the OFFER: a route is offered only if the
--- whole cost is still payable after taking it, so an earlier answer may narrow a
--- later one's options but can never strand the payment -- CR 601.2b's last
--- sentence, arriving as a board rather than as a rule.
+-- ONE SYMBOL AT A TIME, in printed order. A route is offered only if the whole
+-- cost is still payable after taking it, so an earlier answer can never strand
+-- the payment.
 --
--- Measured through `total`, the caller's CR 601.2f totalling, because the cost
--- that decides whether a route is payable is the one that will actually be paid,
--- not the printed one. CR 601.2b comes first and 601.2f second, so the
--- ANNOUNCEMENT stays here; only the payability probe reaches forward. Get that
--- wrong and a cost reduction hides a route the player was entitled to and this
--- function elides the prompt, which is the engine choosing. That matters most for
--- CR 107.4e's monocolored hybrid, whose generic half IS the component CR 118.7a's
--- reductions come off: Flame Javelin's own ruling is that a generic cost
--- reduction applies to it only where the announced payment includes generic mana.
--- Every remaining announcement is COMPLETED before totalling (`completions`),
--- because CR 601.2f is defined over a nonhybrid equivalent cost: leaving the
--- tail's symbols unannounced would silently withhold reductions a later answer is
--- entitled to.
+-- Measured through `total`, the caller's CR 601.2f totalling: measured printed,
+-- a cost reduction hides a route the player was entitled to and this elides the
+-- prompt, most of all for a monocolored hybrid, whose generic half is what a
+-- reduction comes off (CR 118.7a; Flame Javelin's ruling). Every remaining
+-- announcement is COMPLETED first (`completions`), since CR 601.2f is defined
+-- over a nonhybrid equivalent cost.
 --
 -- `total` answers a LIST, and a route counts as payable when ANY of its totals
 -- pays: CR 118.7e's choice of which half a hybrid REDUCTION takes is made at CR
 -- 601.2f, one step after this, so withholding the resolution that pays would
 -- hide a route here for a choice the player has not made yet. That keeps this
 -- offer exactly as permissive as Parun.Engine.Cost.canPaySomeCompletion, which
--- quantifies over the same two enumerations. PROVEN by Parun.PlayerEffectSpec's
+-- quantifies over the same two enumerations. PROVEN by data/scenarios/player-effect's
 -- "CR 601.2b a hybrid reduction's {2} half keeps a {2/X}'s generic route on
 -- offer", which reddens when only the first total is asked.
 --
@@ -2369,25 +2274,13 @@ phyrexianLife = 2
 -- then taps it for something else fails the payment, which is CR 601.2h's
 -- business and not this function's -- announcing is not producing.
 --
--- `outside` is the life the REST of the cost owes -- CR 119.4 payments that are
--- no part of this mana cost, which Parun.Engine.Cost.lifeOwedBy sums off the
--- components. CR 118.3 makes them one demand on one life total, so a route this
--- function offers has to be payable alongside them: a {G/P} beside an additional
--- cost of 2 life is a 4-life route and must not be offered at 3. Zero for a cost
--- whose components spend no life, which is every cost that reached here before
--- one did.
---
--- `outsideEnergy` is the same thing for CR 107.14's energy (Cost.energyOwedBy).
--- A fence rather than a proof here: no cost in data/cards/ pairs an energy
--- payment with a symbol this function offers two routes for.
---
--- `outsideCounters` is the same thing for the counters they remove
--- (Cost.counterClaimsOf).
---
--- `claimed` is the same thing for objects: the components' own claims on a zone's
--- contents or on the untapped permanents (Parun.Types.ClaimAxis), which every route
--- offered here has to be payable alongside (#1134). Empty for a cost whose
--- components spend no object.
+-- `outside`, `outsideEnergy`, `outsideCounters` and `claimed` are what the REST
+-- of the cost owes in life (Cost.lifeOwedBy), energy (Cost.energyOwedBy),
+-- counters (Cost.counterClaimsOf) and objects (Parun.Types.ClaimAxis, #1134). A
+-- route offered here has to be payable alongside them (CR 118.3): a {G/P}
+-- beside an additional cost of 2 life must not be offered at 3. `outsideEnergy`
+-- is a fence: no cost in data/cards/ pairs an energy payment with a symbol this
+-- function offers two routes for.
 --
 -- `spending` is CR 118.14's permission, riding through to the payability
 -- question below for the reason `outside` and `claimed` do: a route this
@@ -3126,15 +3019,11 @@ removes claim = case Claim.Type.axis claim of
 -- several of one source's abilities (CR 605.3a).
 --
 -- How many times is enumerated, 0 up to the ceiling, for an option that SPENDS
--- something a board is measured against -- a CONTENDED claim on objects, or CR
--- 119.4's life -- and fixed at the ceiling for one that spends neither. That
--- asymmetry is the whole of #1126: the clauses payableResolutionsGiven asks of a board
--- only ever grow as supplies are added, so a free source is never worth taking
--- fewer times -- but a claiming or a life-paying one is, since the objects and the
--- life it leaves alone are what another source's cost, or the cost being paid, can
--- then have. Ashnod's Altar and Phyrexian Tower beside one creature buy one
--- sacrifice between them, and whose is the player's to choose; a Treasonous Ogre
--- activated fewer times than it could be is the life half of the same thing.
+-- something a board is measured against (a CONTENDED claim on objects, or CR
+-- 119.4's life) and fixed at the ceiling for one that spends neither: supplies
+-- never hurt, but the objects and life an activation leaves alone may pay for
+-- something else (#1126). Ashnod's Altar and Phyrexian Tower beside one
+-- creature buy one sacrifice between them, and whose is the player's to choose.
 --
 -- `contends` is the CALLER's answer to "do this group's claims meet any other
 -- group's?", which is a fact about the whole board and not about this source
@@ -3152,28 +3041,17 @@ removes claim = case Claim.Type.axis claim of
 -- payableResolutionsGiven's relaxation refuses before that search, and whose
 -- payable ones the most-activations-first order below reaches early.
 --
--- The COLLAPSE is where several yields become one option, and it is exact rather
--- than a shortcut. Where a yield adds at most one mana, its option is at most one
--- supply, and one supply is already "one mana that could be any of these types":
--- the union over such yields is precisely what an Urborg'd Mountain or a Birds of
--- Paradise puts on the table. A yield adding NO mana is dropped by the same
--- union, which changes no answer, since both of payableResolutions' board clauses
--- only ever grow as supplies are added.
+-- The COLLAPSE of several yields into one option is exact where each adds at
+-- most one mana, one supply already being "one mana that could be any of these
+-- types". It keeps the search small: five Birds of Paradise are one board
+-- rather than 5^5. A yield adding SEVERAL mana (Sol Ring's {C}{C}) stays its
+-- own option, and one adding NO mana is dropped, which changes no answer.
 --
--- It is also what keeps the search below small: Birds of Paradise's five yields
--- collapse to one option, so five Birds are one board rather than 5^5. A yield
--- adding SEVERAL mana cannot join a union -- "one mana of any of these types"
--- cannot speak for Sol Ring's {C}{C} -- so it stays its own option.
---
--- Collapsed PER whole answer (Parun.Types.Activations: the count, the claims, the
--- life and the energy), which is what lets a repeatable source MIX its yields across
--- activations: each activation of Phyrexian Altar ("Sacrifice a creature: Add one
--- mana of any color") chooses a colour on its own, so two creatures buy one red
--- and one green, and the union repeated twice says exactly that where one option
--- per yield said "two of one colour" (#1131). Exact because the KEY is what an
--- activation costs: every yield in a group is reachable by the same number of
--- activations spending the same objects, life and energy, so k of them are k
--- supplies of the union, claim Claim.scale k, and pay k times the life and energy.
+-- Collapsed PER whole answer (Parun.Types.Activations), which lets a repeatable
+-- source MIX its yields: two creatures buy one red and one green from Phyrexian
+-- Altar (#1131). Exact because the KEY is what an activation costs, so k
+-- activations are k supplies of the union, claim Claim.scale k and pay k times
+-- the life and energy.
 --
 -- A multi-mana yield mixes the same way, one activation at a time: a GROUP's
 -- alternatives are its one-mana union (per CR 106.6 key, below) and each
@@ -4657,12 +4535,9 @@ supplySourcesGiven capacity grants pcs off pid gs =
 --      0 and CR 119.4b lets anyone pay that, so the clause changes no answer such a
 --      board used to give -- see Event.canPayLife.
 --
--- All three clauses are asked of ONE board at a time, and that is the whole of
--- #450's fix. Asking them of a per-source union instead lets one source's first
--- mana come from one yield and its second from another, which is not a board any
--- sequence of activations reaches: Ashaya, Soul of the Wild makes a Palladium Myr
--- ({T}: Add {C}{C}) a Forest as well, so the union read it as able to make two
--- mana one of which is green.
+-- All three clauses are asked of ONE board at a time (#450): a per-source union
+-- would read a Palladium Myr that Ashaya, Soul of the Wild makes a Forest as
+-- able to make two mana one of which is green, which no activation does.
 --
 -- The SEARCH over boards is the product of the groups' options, exponential in
 -- the number of groups offering more than one -- the reason sourceOptions'
@@ -4693,49 +4568,24 @@ supplySourcesGiven capacity grants pcs off pid gs =
 -- 106.1b) narrowed by a production tag, so two demands can name the same types
 -- and still be served by different supplies.
 --
--- Clauses 1 and 2 count one supply per typed demand, which is exactly why CR
--- 107.4e's {2/B} is resolved AWAY before either is asked: neither can be fooled
--- into charging {2/B} a single mana. CR 107.4f's {G/P} rides on the same
--- enumeration: its life way is a resolution with one fewer demand, so neither
--- has to learn about a symbol that consumes no supply at all.
+-- CR 107.4e's {2/B} and CR 107.4f's {G/P} are resolved AWAY before clauses 1
+-- and 2 are asked, which count one supply per typed demand.
 --
--- The same list given a board the CALLER has already walked, which is the half
--- Action.legalActions' enumeration wants: the wrapper above takes one
--- control-grant walk and one whole-board projection per CALL, and the caller
--- there is a loop over the battlefield, so an activation cost measured through
--- the wrapper costs a whole-board sweep per permanent (#716).
+-- `swept` is supplySourcesGiven's answer for this player and `pcs` the board's
+-- projection, both of this `gs`: handed in because an enumeration asks this
+-- once per permanent (#200, #716, #1073, #6432). `swept` carries the capacity
+-- its list was swept under, so the supplies and the list cannot be measured
+-- under two.
 --
--- `swept` is supplySourcesGiven's answer for this player, handed in rather than
--- taken, because that sweep is itself a walk of everything the player controls
--- asking manaRoutesOfGiven of each -- identical for every ability of every
--- permanent in one enumeration, and so one more per-permanent O(N) walk when it
--- is taken here (#1073) -- and so is measuring each source's supplies (#6432).
--- It carries the capacity its list was swept under, so the supplies and the
--- list cannot be measured under two.
+-- A board is JOINTLY PAYABLE or it is no board (CR 118.3, CR 118.10): one
+-- creature cannot be sacrificed to both Ashnod's Altar and Phyrexian Tower
+-- (#1126).
 --
--- The SAME board manaSources is judged against serves the per-source yields
--- too, rather than a fresh projection per source on top of the sweep (#200);
--- see manaSources above for the hoist and its snapshot argument. That argument
--- is what makes handing the board in from outside change no answer: it is a
--- snapshot of one GameState, and this is a pure function of the same one.
---
--- A board is JOINTLY PAYABLE or it is no board: the activations it is made of
--- are several claims on one pool, so CR 118.10 reaches across the sources as CR
--- 118.3's "fully" reaches across one cost's components -- one creature
--- cannot be sacrificed to both Ashnod's Altar and Phyrexian Tower, and counting
--- each source alone against the untouched board said it could (#1126). One
--- untapped creature cannot pay for two Springleaf Drums either, which is the same
--- reading on Parun.Types.ClaimAxis' tapping axis.
---
--- `claimed` joins them, which is the same rule one level up: the cost being paid
--- has components of its own that spend objects, and CR 601.2g's mana window comes
--- BEFORE CR 601.2h's payment, so both happen and both need their own object --
--- unless they spend on different axes, which is what lets a creature tapped for
--- the Drum's mana still be sacrificed. Village Rites beside Phyrexian Tower and
--- one creature is the printed case -- the creature buys the {B} or pays the
--- additional cost, not both
--- (#1134). It is the whole cost's claims and not the remainder's, which is
--- exact: `Cost.canPay` asks this before any part of the cost is paid.
+-- `claimed` joins them, since CR 601.2g's mana window and CR 601.2h's payment
+-- each need their own object, unless they spend on different axes: beside
+-- Phyrexian Tower and one creature, Village Rites' creature buys the {B} or
+-- pays the additional cost, not both (#1134). It is the whole cost's claims,
+-- `Cost.canPay` asking this before any part is paid.
 payableResolutionsGiven :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
 payableResolutionsGiven subject spending costClauses swept pcs pid committed committedEnergy committedCounters claimed cost gs =
   let ways = resolutions spending cost
@@ -5962,7 +5812,7 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
                   -- Star's {1} it would have to buy first, and Omen Hawker's mana
                   -- pays that {1} -- CR 602.2b's activation -- whether the outer
                   -- payment is an activation or a cast whose CR 601.2g window
-                  -- this is (CR 605.3a). Parun.ManaSpec's "CR 106.6 the restricted
+                  -- this is (CR 605.3a). data/scenarios/mana-source's "CR 106.6 the restricted
                   -- seven cannot pay a mana ability's own {1}" and its two Omen
                   -- Hawker siblings are the pair that proves both directions.
                   admits (from, forms) (wantedAt, demand) =

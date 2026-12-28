@@ -356,7 +356,7 @@ minusCountersOn oid gs = fmap (Map.findWithDefault 0 CounterKind.MinusOneMinusOn
 -- line, P/T and oracle text checked against Scryfall.) Its second printed ability,
 -- "Tap three untapped Elves you control: Proliferate. Activate only as a
 -- sorcery", is transcribed as of #1650's fix: CostComponent's TapPermanents is
--- the count-plus-criterion cost that ability wants, and Parun.CostSpec's "High
+-- the count-plus-criterion cost that ability wants, and Parun.VariableEffectSpec's "High
 -- Perfect Morcant" group is what proves it pays.
 --
 -- THREE SEATS, because "each opponent" and "every player but you" and "the one

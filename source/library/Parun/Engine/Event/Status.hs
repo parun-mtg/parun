@@ -380,7 +380,7 @@ lockHalf oid half =
 -- board can change that -- CR 709.3 makes a player cast one half, so rule 709.5d
 -- gives at most one designation and a two-door Room can never arrive fully
 -- unlocked. Only unlockHalves reaches CR 709.5i's second branch, which
--- Parun.RoomSpec's "CR 709.5i a Room that gains both designations at once fires
+-- data/scenarios/room's "CR 709.5i a Room that gains both designations at once fires
 -- once" proves. Computed AT THE WRITE and carried on GameEvent.HalfUnlocked for
 -- the reason that event's own comment gives: by the time a trigger is matched the
 -- board has moved on.

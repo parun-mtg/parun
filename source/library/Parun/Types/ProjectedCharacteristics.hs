@@ -122,7 +122,7 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- -- so a card that is a copy of something else is priced off what it
     -- copies. Read for a granted keyword's "[cost] equal to its mana cost"
     -- (Parun.Engine.Projection.applyModification's
-    -- Modification.GainKeywordAtManaCost), which Parun.CastSpec's "CR 707.2 a
+    -- Modification.GainKeywordAtManaCost), which data/scenarios/cast's "CR 707.2 a
     -- graveyard card that is a copy is priced at the copy's mana cost" proves,
     -- and by Parun.Engine.Stack.carryGrants, which stores such a grant priced at
     -- the resolving spell's.
@@ -349,7 +349,7 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- written by the fold rather than by the seed, so
     -- Parun.Engine.Projection.View.copiableCharacteristics never carries it.
     --
-    -- Parun.ManaSpec's "CR 613.1f Humility strips Dryad Arbor's CR 305.6 mana
+    -- data/scenarios/mana's "CR 613.1f Humility strips Dryad Arbor's CR 305.6 mana
     -- ability" proves it reaches the mana routes, and the scenario
     -- gideon-blackblade/cr-613-1f-cast-under-humility-on-his-turn-enters-with-no-loyalty
     -- the entry rows.

@@ -278,7 +278,7 @@ data Keyword
     -- CR 702.51c's record of which creatures convoked the spell is
     -- GameEvent.Convoked, written by Parun.Engine.Cast as the cost is paid and
     -- read by Filter.ConvokedSourceThisTurn, beside the slot a spell reads its
-    -- own by (Parun.Engine.Binding.convokers); Parun.CostSpec's "CR 702.51c the
+    -- own by (Parun.Engine.Binding.convokers); data/scenarios/cost's "CR 702.51c the
     -- entry trigger grows the creatures that convoked the Loxodon, and nothing
     -- else" is the proof.
     Convoke
@@ -973,7 +973,7 @@ data Keyword
 -- timestamped colour effect -- stamped with the granting permanent when a static
 -- ability grants it (CR 613.7a), and at creation when a resolution does (CR
 -- 613.7b). Slivdrazi Monstrosity and Synthetic Colorless Blessing are the two
--- grants, and Parun.ColorSpec's "CR 613.7a a granted devoid clears an OLDER 'in
+-- grants, and data/scenarios/color's "CR 613.7a a granted devoid clears an OLDER 'in
 -- addition' colour" and "CR 702.114a devoid granted by a RESOLUTION makes the
 -- creature colourless" are the proofs.
 --

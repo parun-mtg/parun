@@ -554,25 +554,19 @@ expansionOf keyword = case keyword of
   Keyword.Kicker _ ->
     mempty
       { -- CR 702.33a's "as you cast this spell" is not a zone or a timing permission --
-        -- it is when the additional cost is announced (CR 601.2b), and CR 702.33c's
-        -- multikicker says it again with a count. CR 702.42a's entwine is the same
-        -- shape one clause below.
+        -- it is when the additional cost is announced (CR 601.2b).
         KeywordExpansion.permissions = const []
       }
   Keyword.Multikicker _ ->
     mempty
       { -- CR 702.33a's "as you cast this spell" is not a zone or a timing permission --
-        -- it is when the additional cost is announced (CR 601.2b), and CR 702.33c's
-        -- multikicker says it again with a count. CR 702.42a's entwine is the same
-        -- shape one clause below.
+        -- it is when the additional cost is announced (CR 601.2b).
         KeywordExpansion.permissions = const []
       }
   Keyword.StickerKicker _ ->
     mempty
       { -- CR 702.33a's "as you cast this spell" is not a zone or a timing permission --
-        -- it is when the additional cost is announced (CR 601.2b), and CR 702.33c's
-        -- multikicker says it again with a count. CR 702.42a's entwine is the same
-        -- shape one clause below.
+        -- it is when the additional cost is announced (CR 601.2b).
         KeywordExpansion.permissions = const []
       }
   Keyword.Flashback _ ->
@@ -643,9 +637,7 @@ expansionOf keyword = case keyword of
   Keyword.Entwine _ ->
     mempty
       { -- CR 702.33a's "as you cast this spell" is not a zone or a timing permission --
-        -- it is when the additional cost is announced (CR 601.2b), and CR 702.33c's
-        -- multikicker says it again with a count. CR 702.42a's entwine is the same
-        -- shape one clause below.
+        -- it is when the additional cost is announced (CR 601.2b).
         KeywordExpansion.permissions = const []
       }
   Keyword.Modular amount ->
@@ -663,8 +655,7 @@ expansionOf keyword = case keyword of
   Keyword.Sunburst ->
     mempty
       { -- CR 702.44a mints no ability: sunburst is a static ability that functions as
-        -- the object enters, so its whole content is the CR 614.1c replacement
-        -- `mintedReplacementsFor` writes.
+        -- the object enters, so its whole content is the replacement below.
         KeywordExpansion.triggered = const [],
         -- CR 702.44a's one static ability, Modular--Sunburst's row with both halves left
         -- to the board: rule 702.44a's count is the colors of mana spent on the
@@ -705,18 +696,15 @@ expansionOf keyword = case keyword of
   Keyword.Convoke ->
     mempty
       { -- CR 702.51b, CR 702.66b and CR 702.126b grant no permission and mint no
-        -- ability: each is a substitute for part of a total cost already determined,
-        -- which is CR 601.2h and not CR 601.3. Parun.Engine.Cost.manaSubstitutions is
-        -- where the offer lives, Bestow's arm and for its reason.
+        -- ability: Parun.Engine.Cost.manaSubstitutions has the offer (CR
+        -- 601.2h).
         KeywordExpansion.permissions = const []
       }
   Keyword.Dredge _ ->
     mempty
       { -- CR 702.52a states one STATIC ability and no trigger; graveyardReplacementsOf mints it.
         KeywordExpansion.triggered = const [],
-        -- CR 702.52a states a STATIC ability, not an activated one: dredge replaces a
-        -- draw rather than offering anything to activate. `graveyardReplacementsOf`
-        -- is where the rule's one ability is minted.
+        -- A static ability, not an activated one.
         KeywordExpansion.fromGraveyard = [],
         -- CR 702.52a's row functions in a GRAVEYARD, where this roster cannot reach:
         -- Parun.Engine.Projection.replacementsAffecting gathers it off the printed face
@@ -778,7 +766,6 @@ expansionOf keyword = case keyword of
       { -- Rule 702.62a's two triggered abilities function in the EXILE zone, so
         -- exileTriggeredAbilitiesOf mints them and this roster stays empty.
         KeywordExpansion.triggered = const [],
-        -- CR 702.62a states no activated ability, in the hand or anywhere else.
         KeywordExpansion.fromHand = [],
         -- CR 702.62a states no activated ability on the battlefield either.
         KeywordExpansion.onBattlefield = const [],
@@ -790,9 +777,7 @@ expansionOf keyword = case keyword of
         -- rule 702.62a exiles the card itself, and nothing is entering the
         -- battlefield for CR 614 to rewrite.
         KeywordExpansion.replacements = const [],
-        -- CR 702.62a says nothing about combat.
         KeywordExpansion.combatRestrictions = [],
-        -- CR 702.62a says nothing about attaching.
         KeywordExpansion.attachRestrictions = []
       }
   Keyword.Vanishing n ->
@@ -813,14 +798,14 @@ expansionOf keyword = case keyword of
         -- A row of Quantity.Literal 0 is not observable on a BOARD: Parun.Engine.Event's
         -- WithCounters arm places nothing for a zero, so Tidewalker enters the same
         -- either way. What holds the empty list is rule 702.63b itself, fenced by
-        -- Parun.KeywordTriggerSpec's "and no entry rewrite, however many instances";
+        -- Parun.CounterKeywordTriggerSpec's "and no entry rewrite, however many instances";
         -- a row minting any POSITIVE number is what that spec's 3/3 catches.
         KeywordExpansion.replacements = \count -> foldMap (List.genericReplicate count . ReplacementEffect.EntryR . EntryR.MkEntryR Filter.IsSource . EntryRewrite.WithCounters . WithCounters.one CounterKind.Time . Quantity.Literal . toInteger) n
       }
   Keyword.Absorb n ->
     mempty
       { -- CR 702.64a mints no ability: absorb is a static ability and its whole content
-        -- is the damage replacement `mintedReplacementsFor` writes, sunburst's shape.
+        -- is the damage replacement below, sunburst's shape.
         KeywordExpansion.triggered = const [],
         -- CR 702.64a: "if a source would deal damage to this creature, prevent N of
         -- that damage". Protection's row with the source half left open and a
@@ -863,9 +848,8 @@ expansionOf keyword = case keyword of
   Keyword.Delve ->
     mempty
       { -- CR 702.51b, CR 702.66b and CR 702.126b grant no permission and mint no
-        -- ability: each is a substitute for part of a total cost already determined,
-        -- which is CR 601.2h and not CR 601.3. Parun.Engine.Cost.manaSubstitutions is
-        -- where the offer lives, Bestow's arm and for its reason.
+        -- ability: Parun.Engine.Cost.manaSubstitutions has the offer (CR
+        -- 601.2h).
         KeywordExpansion.permissions = const []
       }
   Keyword.Fortify cost ->
@@ -900,9 +884,7 @@ expansionOf keyword = case keyword of
       { -- CR 702.74a's triggered half; its static half is a candidate cost
         -- (Parun.Engine.Cost.candidateCostsFor).
         KeywordExpansion.triggered = perPayment (evoke cost),
-        -- CR 702.74a, 702.76a, 702.96a, 702.109a, 702.117a, 702.137a, 702.148a,
-        -- 702.152a and 702.173a state an alternative cost and no permission: the card
-        -- is cast from wherever something else lets it be.
+        -- An alternative cost and no permission.
         KeywordExpansion.permissions = const []
       }
   Keyword.Hideaway n ->
@@ -914,9 +896,8 @@ expansionOf keyword = case keyword of
   Keyword.Prowl _ ->
     mempty
       { -- CR 702.76a's, CR 702.117a's, CR 702.137a's and CR 702.173a's static
-        -- abilities state an alternative cost and nothing else, so they mint no
-        -- ability of their own:
-        -- Parun.Engine.Cost.candidateCostsGiven is the whole of what they do.
+        -- abilities state only an alternative cost:
+        -- Parun.Engine.Cost.candidateCostsGiven.
         KeywordExpansion.triggered = const []
       }
   Keyword.Reinforce (Reinforce.MkReinforce n cost) -> mempty {KeywordExpansion.fromHand = [reinforce n cost]}
@@ -959,8 +940,7 @@ expansionOf keyword = case keyword of
   Keyword.Unearth cost ->
     mempty
       { -- CR 702.84a, 702.97a, 702.128a, 702.129a and 702.141a function in a
-        -- GRAVEYARD, so graveyardAbilitiesFor is the roster that mints them and
-        -- this hand one grants nothing.
+        -- GRAVEYARD, so minted below.
         KeywordExpansion.fromHand = [],
         KeywordExpansion.fromGraveyard = [unearth cost],
         -- CR 702.84a is an ACTIVATED ability and not a casting permission: unearth
@@ -1076,9 +1056,7 @@ expansionOf keyword = case keyword of
         -- is created by the spell as it resolves (Parun.Engine.Stack), and blitz's
         -- draw is granted by mintedStaticAbilitiesOf.
         KeywordExpansion.triggered = const [],
-        -- CR 702.74a, 702.76a, 702.96a, 702.109a, 702.117a, 702.137a, 702.148a,
-        -- 702.152a and 702.173a state an alternative cost and no permission: the card
-        -- is cast from wherever something else lets it be.
+        -- An alternative cost and no permission.
         KeywordExpansion.permissions = const []
       }
   Keyword.Exploit ->
@@ -1108,9 +1086,8 @@ expansionOf keyword = case keyword of
   Keyword.Surge _ ->
     mempty
       { -- CR 702.76a's, CR 702.117a's, CR 702.137a's and CR 702.173a's static
-        -- abilities state an alternative cost and nothing else, so they mint no
-        -- ability of their own:
-        -- Parun.Engine.Cost.candidateCostsGiven is the whole of what they do.
+        -- abilities state only an alternative cost:
+        -- Parun.Engine.Cost.candidateCostsGiven.
         KeywordExpansion.triggered = const []
       }
   Keyword.Skulk -> mempty
@@ -1146,9 +1123,8 @@ expansionOf keyword = case keyword of
   Keyword.Improvise ->
     mempty
       { -- CR 702.51b, CR 702.66b and CR 702.126b grant no permission and mint no
-        -- ability: each is a substitute for part of a total cost already determined,
-        -- which is CR 601.2h and not CR 601.3. Parun.Engine.Cost.manaSubstitutions is
-        -- where the offer lives, Bestow's arm and for its reason.
+        -- ability: Parun.Engine.Cost.manaSubstitutions has the offer (CR
+        -- 601.2h).
         KeywordExpansion.permissions = const []
       }
   Keyword.Aftermath ->
@@ -1162,8 +1138,7 @@ expansionOf keyword = case keyword of
   Keyword.Embalm cost ->
     mempty
       { -- CR 702.84a, 702.97a, 702.128a, 702.129a and 702.141a function in a
-        -- GRAVEYARD, so graveyardAbilitiesFor is the roster that mints them and
-        -- this hand one grants nothing.
+        -- GRAVEYARD, so minted below.
         KeywordExpansion.fromHand = [],
         KeywordExpansion.fromGraveyard = [embalm cost],
         -- CR 702.128a and 702.129a are ACTIVATED abilities and not casting
@@ -1173,8 +1148,7 @@ expansionOf keyword = case keyword of
   Keyword.Eternalize cost ->
     mempty
       { -- CR 702.84a, 702.97a, 702.128a, 702.129a and 702.141a function in a
-        -- GRAVEYARD, so graveyardAbilitiesFor is the roster that mints them and
-        -- this hand one grants nothing.
+        -- GRAVEYARD, so minted below.
         KeywordExpansion.fromHand = [],
         KeywordExpansion.fromGraveyard = [eternalize cost],
         -- CR 702.128a and 702.129a are ACTIVATED abilities and not casting
@@ -1197,9 +1171,8 @@ expansionOf keyword = case keyword of
   Keyword.Spectacle _ ->
     mempty
       { -- CR 702.76a's, CR 702.117a's, CR 702.137a's and CR 702.173a's static
-        -- abilities state an alternative cost and nothing else, so they mint no
-        -- ability of their own:
-        -- Parun.Engine.Cost.candidateCostsGiven is the whole of what they do.
+        -- abilities state only an alternative cost:
+        -- Parun.Engine.Cost.candidateCostsGiven.
         KeywordExpansion.triggered = const []
       }
   Keyword.Escape _ ->
@@ -1286,23 +1259,18 @@ expansionOf keyword = case keyword of
         -- is created by the spell as it resolves (Parun.Engine.Stack), and blitz's
         -- draw is granted by mintedStaticAbilitiesOf.
         KeywordExpansion.triggered = const [],
-        -- CR 702.74a, 702.76a, 702.96a, 702.109a, 702.117a, 702.137a, 702.148a,
-        -- 702.152a and 702.173a state an alternative cost and no permission: the card
-        -- is cast from wherever something else lets it be.
+        -- An alternative cost and no permission.
         KeywordExpansion.permissions = const []
       }
   Keyword.Casualty _ -> mempty
   Keyword.ReadAhead ->
     mempty
       { -- CR 702.155b's two intrinsic abilities are NOT minted here, and CR 715.3b is
-        -- why: rule 715.3b REPLACES rule 715.3a's "enters with a lore counter"
-        -- ability rather than adding to it, and that one is minted from the finished
-        -- projection by Parun.Engine.Saga.entryReplacementsOf. A row minted here would
-        -- sit beside it and the Saga would enter with one lore counter too many.
-        --
-        -- That is also where CR 702.155c is discharged: `entryReplacementsOf` keys on
-        -- MEMBERSHIP of the keyword set, so the `count` this function takes cannot
-        -- make a second instance mint a second row.
+        -- why: it REPLACES rule 715.3a's "enters with a lore counter" ability
+        -- rather than adding to it, and Parun.Engine.Saga.entryReplacementsOf
+        -- mints that one: a row here would enter the Saga with one counter too
+        -- many. It keys on MEMBERSHIP of the keyword set, which discharges CR
+        -- 702.155c.
         KeywordExpansion.replacements = const []
       }
   -- Mints nothing: Parun.Engine.Saga reads the keyword where CR 715.3a's
@@ -1324,11 +1292,7 @@ expansionOf keyword = case keyword of
   Keyword.Squad cost ->
     mempty
       { -- CR 702.157a's and CR 702.175a's enters triggers, one per instance paid
-        -- (perPayment). Parun.KeywordTriggerSpec's Offspring group proves offspring's;
-        -- squad's per-instance count is replicate's reading (its Replicate group) and a
-        -- regression fence: MTGJSON 2026-08-23 `ha(ve|s) squad` finds Robby, Another
-        -- Dwarf alone, and no Dwarf, legendary or Equipment card it reaches prints
-        -- squad, so no board gives a spell two.
+        -- (perPayment). Regression fence: no board gives a spell two squads.
         KeywordExpansion.triggered = perPayment (squad cost)
       }
   Keyword.SpaceSculptor -> mempty
@@ -1336,9 +1300,7 @@ expansionOf keyword = case keyword of
   Keyword.ForMirrodin ->
     mempty
       { -- CR 113.2c: none of the three rules states an "each instance" clause, so the
-        -- general reason gives one ability per instance -- a second copy of the
-        -- keyword mints a second token, and CR 301.5c leaves the Equipment on the
-        -- one its controller ends up attached to.
+        -- general reason gives one ability per instance.
         KeywordExpansion.triggered = perInstance [attachToOwnToken rebelToken]
       }
   Keyword.Toxic _ -> mempty
@@ -1397,11 +1359,7 @@ expansionOf keyword = case keyword of
   Keyword.Offspring cost ->
     mempty
       { -- CR 702.157a's and CR 702.175a's enters triggers, one per instance paid
-        -- (perPayment). Parun.KeywordTriggerSpec's Offspring group proves offspring's;
-        -- squad's per-instance count is replicate's reading (its Replicate group) and a
-        -- regression fence: MTGJSON 2026-08-23 `ha(ve|s) squad` finds Robby, Another
-        -- Dwarf alone, and no Dwarf, legendary or Equipment card it reaches prints
-        -- squad, so no board gives a spell two.
+        -- (perPayment), as Parun.KeywordTriggerSpec's Offspring group proves.
         KeywordExpansion.triggered = perPayment (offspring cost)
       }
   Keyword.Gift something ->
@@ -1418,9 +1376,8 @@ expansionOf keyword = case keyword of
   Keyword.Freerunning _ ->
     mempty
       { -- CR 702.76a's, CR 702.117a's, CR 702.137a's and CR 702.173a's static
-        -- abilities state an alternative cost and nothing else, so they mint no
-        -- ability of their own:
-        -- Parun.Engine.Cost.candidateCostsGiven is the whole of what they do.
+        -- abilities state only an alternative cost:
+        -- Parun.Engine.Cost.candidateCostsGiven.
         KeywordExpansion.triggered = const []
       }
   Keyword.Impending _ ->
@@ -1442,9 +1399,7 @@ expansionOf keyword = case keyword of
   Keyword.JobSelect ->
     mempty
       { -- CR 113.2c: none of the three rules states an "each instance" clause, so the
-        -- general reason gives one ability per instance -- a second copy of the
-        -- keyword mints a second token, and CR 301.5c leaves the Equipment on the
-        -- one its controller ends up attached to.
+        -- general reason gives one ability per instance.
         KeywordExpansion.triggered = perInstance [attachToOwnToken heroToken]
       }
   Keyword.Tiered ->
@@ -1599,16 +1554,14 @@ expansionOf keyword = case keyword of
   Keyword.Scavenge cost ->
     mempty
       { -- CR 702.84a, 702.97a, 702.128a, 702.129a and 702.141a function in a
-        -- GRAVEYARD, so graveyardAbilitiesFor is the roster that mints them and
-        -- this hand one grants nothing.
+        -- GRAVEYARD, so minted below.
         KeywordExpansion.fromHand = [],
         KeywordExpansion.fromGraveyard = [scavenge cost]
       }
   Keyword.Encore cost ->
     mempty
       { -- CR 702.84a, 702.97a, 702.128a, 702.129a and 702.141a function in a
-        -- GRAVEYARD, so graveyardAbilitiesFor is the roster that mints them and
-        -- this hand one grants nothing.
+        -- GRAVEYARD, so minted below.
         KeywordExpansion.fromHand = [],
         KeywordExpansion.fromGraveyard = [encore cost]
       }
@@ -1688,18 +1641,13 @@ expansionOf keyword = case keyword of
         -- instead, CR 712.8d's own scope, and Parun.Engine.Cost.candidateCostsGiven
         -- prices it there.
         KeywordExpansion.permissions = const [],
-        -- CR 702.146a states no replacement. CR 702.180a's third static ability IS one
-        -- -- "exile this card instead of putting it anywhere else any time it would
-        -- leave the stack" -- but it is conditioned on the harmonize cost having been
-        -- paid, so castFromGraveyardReplacementsOf mints it on flashback's road rather
-        -- than this one.
+        -- CR 702.146a states no replacement.
         KeywordExpansion.replacements = const []
       }
   Keyword.Harmonize _ ->
     mempty
       { -- CR 702.146a and CR 702.180a print none either: disturb states one static
-        -- ability and harmonize three, and all four are casting permissions, costs or
-        -- a leaves-the-stack replacement rather than triggers.
+        -- ability and harmonize three, none of them a trigger.
         KeywordExpansion.triggered = const [],
         -- CR 702.180a's FIRST static ability, escape's arm word for word --
         -- "you may cast this card from your graveyard by paying [cost] ... rather than
@@ -1708,11 +1656,8 @@ expansionOf keyword = case keyword of
         -- is Parun.Engine.Cost.candidateCostsGiven's; the third ability's exile is
         -- castFromGraveyardReplacementsOf's.
         KeywordExpansion.permissions = const [CastingPermission.CastFrom (ZonePermission.plain Zone.Graveyard)],
-        -- CR 702.146a states no replacement. CR 702.180a's third static ability IS one
-        -- -- "exile this card instead of putting it anywhere else any time it would
-        -- leave the stack" -- but it is conditioned on the harmonize cost having been
-        -- paid, so castFromGraveyardReplacementsOf mints it on flashback's road rather
-        -- than this one.
+        -- CR 702.180a's third ability is conditioned on the harmonize cost
+        -- having been paid, so castFromGraveyardReplacementsOf mints it.
         KeywordExpansion.replacements = const []
       }
   Keyword.BeamMeUp _ ->
@@ -1900,11 +1845,7 @@ reinforce n cost =
           ActivatedAbility.restrictions = [],
           ActivatedAbility.activator = Activator.Related PlayerRelation.You,
           ActivatedAbility.condition = Nothing,
-          -- Nothing on every keyword-minted ability: no clause of a card refers to
-          -- one, CR 702's own text being what mints it.
           ActivatedAbility.name = Nothing,
-          -- Nothing here and written by `mintedBy` at the roster, the one place that
-          -- knows the keyword by identity rather than by reconstructing it.
           ActivatedAbility.keyword = Nothing,
           ActivatedAbility.copyability = Copyability.Copyable,
           ActivatedAbility.chosenPlayer = Nothing
@@ -2056,11 +1997,7 @@ searchForSameManaValue cost filter_ destination =
           ActivatedAbility.activator = Activator.Related PlayerRelation.You,
           -- Both rules give the ability outright, with no "as long as".
           ActivatedAbility.condition = Nothing,
-          -- Nothing on every keyword-minted ability: no clause of a card refers to
-          -- one, CR 702's own text being what mints it.
           ActivatedAbility.name = Nothing,
-          -- Nothing here and written by `mintedBy` at the roster, the one place that
-          -- knows the keyword by identity rather than by reconstructing it.
           ActivatedAbility.keyword = Nothing,
           ActivatedAbility.copyability = Copyability.Copyable,
           ActivatedAbility.chosenPlayer = Nothing
@@ -2084,17 +2021,11 @@ searchForSameManaValue cost filter_ destination =
 -- 400.3 is what makes the destination its OWNER's hand rather than the
 -- activator's.
 --
--- "AN UNBLOCKED ATTACKING CREATURE YOU CONTROL" is four conjuncts and not three.
--- CR 509.1h is why unblocked has to be asked beside attacking: a creature blocked
--- at the declaration "remains blocked even if all the creatures blocking it are
--- removed from combat", so it is attacking and not returnable at the same time.
--- And UNBLOCKED rather than not blocked: rule 509.1h confers either status only
--- as blockers are declared, so in the declare attackers step there is nothing
--- to return. data/scenarios/activate/cr-702-49a-ninjutsu-is-offered-from-the-hand.json
--- and cr-509-1h-ninjutsu-is-not-offered-for-a-blocked-attacker.json prove it.
--- The creature conjunct is rule 702.49a's own word: CR 506.4 removes an attacking
--- permanent from combat when it stops being a creature, so it is not redundant
--- with IsAttacking so much as the same fact asked from the other side.
+-- FOUR conjuncts: CR 509.1h makes unblocked its own question, since a creature
+-- stays blocked when its blockers are gone, and is neither until blockers are
+-- declared.
+-- data/scenarios/activate/cr-702-49a-ninjutsu-is-offered-from-the-hand.json and
+-- cr-509-1h-ninjutsu-is-not-offered-for-a-blocked-attacker.json prove it.
 --
 -- THE EFFECT is Reassembling Skeleton's shape one zone over -- a MoveToZone of
 -- the ability's own source, whose `origin` is each rule's own text: rule
@@ -2151,11 +2082,7 @@ ninjutsu (Ninjutsu.MkNinjutsu cost variant) =
           ActivatedAbility.activator = Activator.Related PlayerRelation.You,
           -- CR 702.49a gives the card this ability outright, with no "as long as".
           ActivatedAbility.condition = Nothing,
-          -- Nothing on every keyword-minted ability: no clause of a card refers to
-          -- one, CR 702's own text being what mints it.
           ActivatedAbility.name = Nothing,
-          -- Nothing here and written by `mintedBy` at the roster, the one place that
-          -- knows the keyword by identity rather than by reconstructing it.
           ActivatedAbility.keyword = Nothing,
           ActivatedAbility.copyability = Copyability.Copyable,
           ActivatedAbility.chosenPlayer = Nothing
@@ -2285,11 +2212,7 @@ unearth cost =
           ActivatedAbility.restrictions = [ActivationRestriction.SorcerySpeed],
           ActivatedAbility.activator = Activator.Related PlayerRelation.You,
           ActivatedAbility.condition = Nothing,
-          -- Nothing on every keyword-minted ability: no clause of a card refers to
-          -- one, CR 702's own text being what mints it.
           ActivatedAbility.name = Nothing,
-          -- Nothing here and written by `mintedBy` at the roster, the one place that
-          -- knows the keyword by identity rather than by reconstructing it.
           ActivatedAbility.keyword = Nothing,
           ActivatedAbility.copyability = Copyability.Copyable,
           ActivatedAbility.chosenPlayer = Nothing
@@ -2464,10 +2387,7 @@ scavenge cost =
 scavengeTarget :: SlotName.SlotName
 scavengeTarget = SlotName.MkSlotName (Text.pack "scavenged onto")
 
--- CR 702.141a's whole ability: "[Cost], Exile this card from your graveyard: For
--- each opponent, create a token that's a copy of this card that attacks that
--- opponent this turn if able. The tokens gain haste. Sacrifice them at the
--- beginning of the next end step. Activate only as a sorcery."
+-- CR 702.141a's whole ability.
 --
 -- THE EXILE and the sorcery-speed restriction are scavenge's, one rule over.
 --
@@ -2910,10 +2830,6 @@ battlefieldAbilitiesFor keyword count = fmap (mintedBy keyword) (KeywordExpansio
 -- load-bearing: a Vehicle that has already become a creature could otherwise crew
 -- itself. CR 302.6 does NOT reach this cost, in either direction.
 --
--- The Vehicle needs no haste, the tap symbol not being in the cost; and a creature
--- that arrived this turn may still be tapped to crew, rule 302.6 gating only a
--- creature's OWN activated ability with the tap symbol in it.
---
 -- THE EFFECT. "Becomes an artifact creature" ADDS two card types and sets nothing,
 -- which is CR 205.1b naming this exact phrase -- so the Vehicle stays a Vehicle,
 -- and CardType's InAddition mode is right where its CR 205.1a Replace would take
@@ -2971,11 +2887,7 @@ crew payload =
           -- CR 702.122a gives the permanent this ability outright, with no "as long
           -- as", cycling's answer.
           ActivatedAbility.condition = Nothing,
-          -- Nothing on every keyword-minted ability: no clause of a card refers to
-          -- one, CR 702's own text being what mints it.
           ActivatedAbility.name = Nothing,
-          -- Nothing here and written by `mintedBy` at the roster, the one place that
-          -- knows the keyword by identity rather than by reconstructing it.
           ActivatedAbility.keyword = Nothing,
           ActivatedAbility.copyability = Copyability.Copyable,
           ActivatedAbility.chosenPlayer = Nothing
@@ -3066,22 +2978,13 @@ tapsCounted counts power toughness =
 tapCountsOn :: (Filter.Filter Keyword.Keyword -> Bool) -> TapKeyword.TapKeyword -> Map.Map TapKeyword.TapKeyword [(Filter.Filter Keyword.Keyword, TapCount.TapCount)] -> [TapCount.TapCount]
 tapCountsOn paying keyword counts = fmap snd (filter (\(permanent, _) -> paying permanent) (Map.findWithDefault [] keyword counts))
 
--- CR 702.184a's whole ability, crew's neighbour above and levelUp's below.
+-- CR 702.184a's whole ability.
 --
--- THE COST taps exactly ONE creature, so CostComponent.TapPermanents rather than
--- crew's TapForTotalPower: rule 702.184a fixes the count and reads the tapped
--- creature's power afterwards, where crew's number is a threshold on an aggregate
--- and fixes no count. That is also what makes the power readable at all --
--- TapPermanents binds Binding.tappedPermanent, where TapForTotalPower's set
--- reaches CR 702.122b's relation under a slot of its own
--- (Binding.tappedForTotalPower) and never that one. `Not IsSource` is rule
--- 702.184a's own "another", and load-bearing for
--- crew's reason one rule over: a Spacecraft past CR 722.2b's threshold is a
--- creature and could otherwise station itself.
---
--- The tap symbol is not in the cost, so CR 302.6 does not reach this ability: a
--- Spacecraft that arrived this turn may be stationed, and a creature that arrived
--- this turn may be tapped to do it.
+-- THE COST is CostComponent.TapPermanents, which binds Binding.tappedPermanent,
+-- where crew's TapForTotalPower does not: the effect reads that creature's
+-- power. `Not IsSource` is load-bearing: a Spacecraft past CR 722.2b's
+-- threshold is a creature and could otherwise station itself. No tap symbol, so
+-- CR 302.6 does not apply.
 --
 -- THE EFFECT reads through Quantity.AgainstSlot on that reserved slot,
 -- Unerring Sling's read, over Quantity.StationMeasure -- CR 702.184a's power,
@@ -3138,11 +3041,7 @@ station =
           ActivatedAbility.restrictions = [ActivationRestriction.SorcerySpeed],
           ActivatedAbility.activator = Activator.Related PlayerRelation.You,
           ActivatedAbility.condition = Nothing,
-          -- Nothing on every keyword-minted ability: no clause of a card refers to
-          -- one, CR 702's own text being what mints it.
           ActivatedAbility.name = Nothing,
-          -- Nothing here and written by `mintedBy` at the roster, the one place that
-          -- knows the keyword by identity rather than by reconstructing it.
           ActivatedAbility.keyword = Nothing,
           ActivatedAbility.copyability = Copyability.Copyable,
           ActivatedAbility.chosenPlayer = Nothing
@@ -3185,11 +3084,7 @@ levelUp cost =
           ActivatedAbility.restrictions = [ActivationRestriction.SorcerySpeed],
           ActivatedAbility.activator = Activator.Related PlayerRelation.You,
           ActivatedAbility.condition = Nothing,
-          -- Nothing on every keyword-minted ability: no clause of a card refers to
-          -- one, CR 702's own text being what mints it.
           ActivatedAbility.name = Nothing,
-          -- Nothing here and written by `mintedBy` at the roster, the one place that
-          -- knows the keyword by identity rather than by reconstructing it.
           ActivatedAbility.keyword = Nothing,
           ActivatedAbility.copyability = Copyability.Copyable,
           ActivatedAbility.chosenPlayer = Nothing
@@ -3217,44 +3112,21 @@ outlast cost =
           ActivatedAbility.restrictions = [ActivationRestriction.SorcerySpeed],
           ActivatedAbility.activator = Activator.Related PlayerRelation.You,
           ActivatedAbility.condition = Nothing,
-          -- Nothing on every keyword-minted ability: no clause of a card refers to
-          -- one, CR 702's own text being what mints it.
           ActivatedAbility.name = Nothing,
-          -- Nothing here and written by `mintedBy` at the roster, the one place that
-          -- knows the keyword by identity rather than by reconstructing it.
           ActivatedAbility.keyword = Nothing,
           ActivatedAbility.copyability = Copyability.Copyable,
           ActivatedAbility.chosenPlayer = Nothing
         }
 
--- CR 702.6a's whole ability: "[Cost]: Attach this permanent to target creature
--- you control. Activate only as a sorcery." levelUp's and outlast's neighbour on
--- the battlefield, and the only one of the three that TARGETS -- so the slot map
--- is reinforce's above rather than their empty one.
+-- CR 702.6a's whole ability, CR 702.6a adding nothing to the printed cost. The
+-- target restriction is a Filter beside the pool, so it is re-asked at
+-- resolution (CR 608.2b). CR 301.5's separate restriction is
+-- Parun.Engine.Attach's.
 --
--- THE COST is the printed one UNCHANGED: rule 702.6a appends neither a tap symbol
--- nor anything else, so CR 302.6 never reaches this ability and an Equipment that
--- arrived this turn can equip.
---
--- "TARGET CREATURE YOU CONTROL" comes from the RULE and not from the card, which
--- CR 115.1e says outright: "some keyword abilities, such as equip and modular,
--- represent targeted activated or triggered abilities ... the phrase 'target
--- [something]' appears in the rule for that keyword ability rather than in the
--- ability itself." A Filter beside the pool, so the control question is part of
--- target legality and is re-asked at resolution (CR 608.2b): an Equipment whose
--- host changed hands in between fizzles. CR 301.5's separate restriction -- that
--- an Equipment may only be attached to a creature at all -- is
--- Parun.Engine.Attach's and is not restated here.
---
--- CR 702.6c's "equip [quality] creature" is Equip.quality, and it is a CONJUNCT
--- ON THE TARGET FILTER and nothing else: that rule says outright that
--- "additional restrictions for an equip ability don't restrict what the
--- Equipment may be attached to", so Parun.Engine.Attach.attachmentFor never sees
--- it and a quality-equipped creature that stops having the quality keeps the
--- Equipment. The rule's own "controlled by the player activating the ability"
--- is the HeldBy Controller conjunct rule 702.6a already carries; the quality is
--- appended to it rather than replacing it. Parun.AuraSpec's "CR 702.6c" case is
--- what proves the narrowing bites.
+-- CR 702.6c's quality is a CONJUNCT ON THE TARGET FILTER and nothing else, so
+-- Parun.Engine.Attach.attachmentFor never sees it and a creature that loses the
+-- quality keeps the Equipment. Parun.AuraSpec's "CR 702.6c" case proves the
+-- narrowing.
 --
 -- CR 702.6e's planeswalker variant is the same ability with a planeswalker where
 -- rule 702.6a has a creature: Pool.Permanents narrowed by Filter.HasCardType
@@ -3283,11 +3155,7 @@ equip payload =
           ActivatedAbility.restrictions = ActivationRestriction.SorcerySpeed : fmap ActivationRestriction.TimesEachTurn (Maybe.maybeToList (Equip.timesEachTurn payload)),
           ActivatedAbility.activator = Activator.Related PlayerRelation.You,
           ActivatedAbility.condition = Nothing,
-          -- Nothing on every keyword-minted ability: no clause of a card refers to
-          -- one, CR 702's own text being what mints it.
           ActivatedAbility.name = Nothing,
-          -- Nothing here and written by `mintedBy` at the roster, the one place that
-          -- knows the keyword by identity rather than by reconstructing it.
           ActivatedAbility.keyword = Nothing,
           ActivatedAbility.copyability = Copyability.Copyable,
           ActivatedAbility.chosenPlayer = Nothing
@@ -3334,8 +3202,6 @@ fortify cost =
           ActivatedAbility.activator = Activator.Related PlayerRelation.You,
           ActivatedAbility.condition = Nothing,
           ActivatedAbility.name = Nothing,
-          -- Nothing here and written by `mintedBy` at the roster, the one place that
-          -- knows the keyword by identity rather than by reconstructing it.
           ActivatedAbility.keyword = Nothing,
           ActivatedAbility.copyability = Copyability.Copyable,
           ActivatedAbility.chosenPlayer = Nothing
@@ -3382,8 +3248,6 @@ reconfigure costs =
           ActivatedAbility.activator = Activator.Related PlayerRelation.You,
           ActivatedAbility.condition = Nothing,
           ActivatedAbility.name = Nothing,
-          -- Nothing here and written by `mintedBy` at the roster, the one place that
-          -- knows the keyword by identity rather than by reconstructing it.
           ActivatedAbility.keyword = Nothing,
           ActivatedAbility.copyability = Copyability.Copyable,
           ActivatedAbility.chosenPlayer = Nothing
@@ -3465,8 +3329,6 @@ auraSwap cost =
           ActivatedAbility.activator = Activator.Related PlayerRelation.You,
           ActivatedAbility.condition = Nothing,
           ActivatedAbility.name = Nothing,
-          -- Nothing here and written by `mintedBy` at the roster, the one place that
-          -- knows the keyword by identity rather than by reconstructing it.
           ActivatedAbility.keyword = Nothing,
           ActivatedAbility.copyability = Copyability.Copyable,
           ActivatedAbility.chosenPlayer = Nothing
@@ -3757,7 +3619,7 @@ beamMeUpCosts =
 -- CR 702.188a's web-slinging is dropped for escape's reason: every card reading
 -- it asks whether it "was cast using web-slinging" (Scarlet Spider, Ben Reilly;
 -- Spiders-Man, Heroic Horde), never whether the cost was paid. Sneak's readers
--- ask the latter, so sneak stays. Parun.ScenarioSpec's "CR 707.10 a Double
+-- ask the latter, so sneak stays. data/scenarios/cast's "CR 707.10 a Double
 -- Major copy of a web-slung Scarlet Spider was not cast using web-slinging"
 -- proves it.
 --
@@ -3993,7 +3855,7 @@ bestowCosts =
 -- CR 702.41b and CR 702.125c make every instance apply, so each keyword's
 -- reductions repeat once per instance the projection counts (PC.keywords): a
 -- Frogmite cast beside Mycosynth Golem has two affinities for artifacts, which
--- Parun.CostSpec's "CR 702.41b a printed and a granted affinity both apply"
+-- data/scenarios/cost's "CR 702.41b a printed and a granted affinity both apply"
 -- proves.
 --
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason.
@@ -4050,14 +3912,9 @@ oneLessPerEach count =
 -- Parun.Engine.Projection.View.baseCharacteristics once CR 601.2b has settled on
 -- one.
 --
--- A LIST because a keyword set could hold two of these, not because a card does:
--- CR 719.1 gives a prototype card "a second set of power, toughness, and mana
--- cost characteristics", singular, and
--- Parun.Engine.Projection.View.withPrototype reads the first for that reason.
--- Offered from EVERY zone the card can be cast from, which is CR 113.6e's
--- classification of an ability that modifies how its own object can be cast --
--- bestowCosts' posture, reached by a rule rather than by rule 702.160a's own
--- words.
+-- A LIST only because a keyword set could hold two; CR 719.1 gives a card one,
+-- and withPrototype reads the first. Offered from EVERY zone the card can be
+-- cast from (CR 113.6e).
 --
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason.
 prototypes :: Set.Set Keyword.Keyword -> [Prototype.Prototype]
@@ -4138,10 +3995,6 @@ mutateCosts =
 -- spell cast off a card its caster does not own (Hostage Taker's permission). See the mutate scenario "CR
 -- 702.140a a stolen mutate spell may target the owner's creature and not the
 -- caster's".
---
--- Cubwarden's REMINDER text says "target non-Human creature you own", which CR
--- 207.2a makes a summary with no game function; rule 702.140a is what is
--- implemented.
 mutateTarget :: TargetSlot.TargetSlot
 mutateTarget =
   TargetSlot.required
@@ -4157,11 +4010,9 @@ mutateTarget =
 -- its allower listed (CR 708.2), so a projected read would find no morph ability
 -- to charge for.
 --
--- CR 702.37b: MEGAMORPH REACHES HERE TOO, which is why Parun.Types.Keyword's Morph
--- carries a variant rather than having a sibling constructor -- the case below is
--- a WILDCARD, so a `Megamorph` constructor beside `Morph` would fall through to the
--- empty list and silently make every megamorph card uncastable face down and
--- unturnable face up, with nothing for -Werror to report.
+-- CR 702.37b: MEGAMORPH REACHES HERE TOO, as a variant of Morph: the case below
+-- is a WILDCARD, so a sibling constructor would silently fall through to no
+-- cost.
 --
 -- A LIST for flashbackCosts' reason: rule 702.37 states no limit on how many
 -- morph abilities a card has, and CR 702.37b's "a megamorph cost is a morph
@@ -4181,10 +4032,8 @@ morphCosts keywords =
 -- leaves the face-down permanent with no keyword but the ward it lists, so a
 -- projected read would find no disguise ability to charge for.
 --
--- A SEPARATE function from morphCosts and not a widening of it, which is what
--- keeps CR 702.168d's price apart from CR 702.37e's: a permanent with both
--- abilities is turnable by either procedure at either cost, and one function
--- answering for both would charge whichever the Set happened to hold first.
+-- Separate from morphCosts: a permanent with both abilities may be turned up by
+-- either procedure, each at its own cost (CR 702.168d, 702.37e).
 --
 -- A LIST for morphCosts' reason: rule 702.168 states no limit on how many
 -- disguise abilities a card has (Synthetic Twice-Masked Envoy). Distinct costs
@@ -4561,7 +4410,7 @@ data Substitute
 -- of a generic symbol each keyword pays, and an artifact creature on a spell
 -- with both convoke and improvise convokes it only where the payer tapped it
 -- through convoke (CR 702.51c). CR 702.51d, CR 702.66c and CR 702.126c make a
--- second instance of ONE of them redundant, which a Set already is. Parun.CostSpec's
+-- second instance of ONE of them redundant, which a Set already is. data/scenarios/cost's
 -- "CR 702.51c an artifact creature tapped for improvise did not convoke the
 -- Loxodon" proves the convoke-and-improvise pair, and data/scenarios/hogaak/
 -- the convoke-and-delve one.
@@ -4603,7 +4452,7 @@ manaSubstitutesFor symbol keywords =
 -- in the same words. Filter.IsSource, because the rule says "this card".
 -- `whenDestination = Nothing` is the rule's "instead of putting it anywhere else" -- every
 -- destination, not the graveyard alone, so Reprieve returning a flashed-back
--- spell to its owner's hand exiles it instead (Parun.CastSpec's "CR 702.34a a
+-- spell to its owner's hand exiles it instead (data/scenarios/cast's "CR 702.34a a
 -- flashback spell bounced off the stack is exiled, not returned to hand").
 --
 -- GATED on the clause each of the five rules puts in front of it, and the five
@@ -5099,9 +4948,9 @@ grantedBy granter chosen colorless subtype cardType number chosenPlayer you alre
 -- stands. Parun.FilterPositionLintSpec's "CR 607.2d no card asks" lint keeps it
 -- out of card data.
 --
--- grantedBy's first half, and Parun.Engine.Projection.freezeQuantities' whole
+-- grantedBy's first half, and part of Parun.Engine.Projection.freezeQuantities'
 -- answer for a resolution's grant (Stave Off), whose source has left the stack
--- by the time the grant is projected.
+-- by projection.
 withChoices :: Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty ChosenSubtype.ChosenSubtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Keyword.Keyword -> Keyword.Keyword
 withChoices chosen colorless subtype cardType number chosenPlayer keyword =
   let subtypeWritten criterion = case criterion of
@@ -6532,7 +6381,7 @@ soulbondSelfEnters =
 -- ability resolves, and an entrant an opponent has taken in the meantime makes
 -- it false. Asking the bound slot only whether it is unpaired left the ability
 -- on the stack and put rule 702.95a's "you may" to a player the rule had stopped
--- asking; Parun.KeywordTriggerSpec's "CR 603.4 an entrant alice no longer
+-- asking; data/scenarios/keyword-trigger's "CR 603.4 an entrant alice no longer
 -- controls is not asked about" is what proves it does not. Creature-ness and
 -- control are the two of the three CR 702.95c would also have caught, and they
 -- are asked here rather than left to that rule because the two answers are then
@@ -7324,7 +7173,7 @@ returns kind =
 --
 -- The intervening "if" is CR 603.4's, so a permanent that re-enters -- flickered,
 -- or a copy -- is a new object whose cost nobody paid (CR 400.7), and its own
--- instance does not trigger; Parun.CastSpec's "CR 603.4 a flickered evoked
+-- instance does not trigger; data/scenarios/cast's "CR 603.4 a flickered evoked
 -- Mulldrifter is not sacrificed" proves it. Quantity.CastUsing reads
 -- Object.castUsing, which is not a copiable value. Sacrificer.PermanentController
 -- for the rule's "its controller".
@@ -7467,7 +7316,7 @@ paymentKey keyword = case keyword of
 -- and do not trigger. CR 608.2h's last known information answers both reads for
 -- a permanent that left before the ability resolved (Parun.Types.LastKnown's
 -- `paidCosts`), and CreateCopy copies what it last was, as graveyardTokenCopy's --
--- Parun.CastSpec's "CR 608.2h a Mage killed in response still leaves its token"
+-- data/scenarios/cast's "CR 608.2h a Mage killed in response still leaves its token"
 -- proves that half.
 --
 -- `ordinal` is perPayment's: the instance whose payment this one reads.
@@ -8510,32 +8359,17 @@ gravestorm =
     Nothing
     (copiesOf Quantity.PermanentsDiedThisTurn [])
 
--- CR 702.144a: "When you cast this spell, you may copy it and you may choose new
--- targets for the copy. If you copy the spell, choose an opponent. That player
--- copies the spell and may choose new targets for that copy."
+-- CR 702.144a.
 --
--- `storm` above's trigger split into TWO CLAUSES: the first sentence is CR
--- 603.5's "may" over one copy, and the rest hangs off it through CR 118.12's
--- "if you do" (Clause.ifTaken naming clause 0), so a declined copy chooses no
--- opponent and makes no second copy either.
+-- TWO CLAUSES: CR 603.5's "may" over one copy, and the rest behind it through
+-- CR 118.12's "if you do" (Clause.ifTaken naming clause 0), so a declined copy
+-- chooses no opponent. The last two sentences share a clause, the second
+-- reading a slot the first fills.
 --
--- The last two sentences share one clause rather than taking one each, which is
--- the shape Skullwinder already prints in data\/cards: no rider falls between
--- them, and the second reads a slot the first fills in the same resolution, so
--- splitting them would only add a second `ifTaken` naming the first.
---
--- NOT `copiesOf`, whose whole payload is one CopyStackObject with the resolving
--- controller as CR 707.10's copier. Rule 702.144a states TWO copies under two
--- seats, and the second one's copier is a player chosen during this very
--- resolution -- PlayerRef.InSlot over the slot Effect.ChoosePlayer fills, the
--- read Skullwinder's "choose an opponent. That player returns a card ..." already
--- makes one type over.
---
--- The opponent's copy carries CopyTargets.ChosenByController like the
--- controller's, and that is rule 702.144a's "may choose new targets for THAT
--- copy" rather than a repeat: CR 707.10c hands the offer to the copy's
--- controller, which for this copy is the chosen opponent (CR 707.10) -- the half
--- Parun.CopySpec's Meletis Charlatan case proves of CopyStackObject.copier.
+-- NOT `copiesOf`, whose one copy has the resolving controller as copier: the
+-- second copier is the opponent chosen during this resolution. Its
+-- CopyTargets.ChosenByController hands the offer to that opponent (CR 707.10,
+-- 707.10c), the half Parun.CopySpec's Meletis Charlatan case proves.
 --
 -- Rule 702.144a states no zone, where rules 702.40a and 702.69a state the stack
 -- themselves; CR 113.6k supplies it, a cast trigger being unable to trigger from
@@ -8580,12 +8414,7 @@ demonstrate =
 demonstrateOpponent :: SlotName.SlotName
 demonstrateOpponent = SlotName.MkSlotName (Text.pack "demonstrated")
 
--- CR 702.85a: "When you cast this spell, exile cards from the top of your library
--- until you exile a nonland card whose mana value is less than this spell's mana
--- value. You may cast that card without paying its mana cost if the resulting
--- spell's mana value is less than this spell's mana value. Then put all cards
--- exiled this way that weren't cast on the bottom of your library in a random
--- order."
+-- CR 702.85a.
 --
 -- THE WALK, THE OFFER AND THE REST, hideaway's shape one zone and one opcode
 -- over: the walk that ends AT its match is ObjectRef.TopOfLibraryUntil
@@ -8594,17 +8423,11 @@ demonstrateOpponent = SlotName.MkSlotName (Text.pack "demonstrated")
 -- gone, casting having deleted the exiled incarnation the way CR 400.7 deletes
 -- a moved one.
 --
--- ONE FILTER, written twice for two questions the rule asks separately: it ENDS
--- the walk (so the match is the last card exiled, CR 702.85a's first sentence)
--- and then picks that one card back out of the batch for the offer. No prompt
--- comes of the second read -- the walk stops at the first match, so exactly one
--- exiled card can satisfy it, and EachCardFromAmong asks nobody anything.
+-- ONE FILTER, written twice: it ENDS the walk, then picks that one card back
+-- out for the offer, with no prompt.
 --
--- An OfSource operand and not a literal, because CR 613.2a moves the
--- spell's mana cost under layer 1: a cascade spell that is a copy of something
--- else measures the copied cost, which no minter could have baked. So does an
--- {X} spell granted cascade, whose mana value counts its announced X (CR
--- 202.3e).
+-- An OfSource operand and not a literal: a copied cascade spell measures the
+-- copied cost (CR 613.2a), an {X} spell its announced X (CR 202.3e).
 --
 -- CR 702.85b's "as you cascade" window is a fourth clause BETWEEN the walk and
 -- the offer, so an action another permanent grants (Averna, the Chaos Bloom)
@@ -8615,7 +8438,7 @@ demonstrateOpponent = SlotName.MkSlotName (Text.pack "demonstrated")
 -- the whole of its work: the card's mana value is already less by the walk, so
 -- what is left to ask is the RESULTING spell's -- an adventurer card's other
 -- half, whose mana value may exceed the card's. Flaxen Intruder // Welcome Home
--- is the printing that shows it; Parun.KeywordTriggerSpec's "CR 702.85a cascading
+-- is the printing that shows it; data/scenarios/keyword-trigger's "CR 702.85a cascading
 -- into an adventurer card withholds the half the bound refuses" is the proof.
 cascade :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 cascade =
@@ -8688,45 +8511,19 @@ cascade =
 cascadeExiled :: SlotName.SlotName
 cascadeExiled = SlotName.MkSlotName (Text.pack "cascaded")
 
--- CR 702.60a: "When you cast this spell, you may reveal the top N cards of your
--- library, or, if there are fewer than N cards in your library, you may reveal
--- all the cards in your library. If you reveal cards from your library this way,
--- you may cast any of those cards with the same name as this spell without
--- paying their mana costs, then put all revealed cards not cast this way on the
--- bottom of your library in any order."
+-- CR 702.60a.
 --
--- THREE CLAUSES, `cascade` above's walk, offer and rest, each one step
--- milder: the walk is a COUNT rather than a match (ObjectRef.TopOfLibrary, which
--- CR 609.3 clamps to a shorter library -- the rule's own second sentence, so it
--- needs no arm), the offer casts ANY NUMBER rather than one
--- (CastRepetition.AnyNumber, CR 608.2g's "which may include casting other spells
--- this way"), and the remainder goes to the bottom in a STATED order rather than
--- a random one.
+-- THREE CLAUSES, `cascade`'s walk, offer and rest: the walk is a COUNT (CR
+-- 609.3 clamps it to a shorter library), the offer casts ANY NUMBER, and the
+-- remainder goes to the bottom in the owner's order (CR 401.4) rather than a
+-- random one.
 --
--- CR 401.4 is what makes that last difference: rule 702.60a says "in any order"
--- and states no randomness, so the arrangement is the owner's and
--- Parun.Engine.Resolve.Effect asks them for it. Rule 702.85a's printed "in a
--- random order" is what takes that back, which is why cascade writes
--- LibraryPlacement.RandomOrder where this writes Stated.
+-- THE "MAY" IS THE REVEAL's alone (CR 603.5); the later clauses hang off the
+-- slot it binds, so a declined reveal casts and moves nothing.
 --
--- THE "MAY" IS THE REVEAL's alone (CR 603.5), and the two clauses after it hang
--- off the slot it binds rather than off a Clause.ifTaken ordinal: a declined
--- reveal binds nothing, so the offer names no card and the remainder moves none.
--- That is rule 702.60a's "if you reveal cards from your library this way" read
--- through CR 608.2c, and it is the posture cascade's last clause already takes
--- towards its offer.
---
--- NO CastOffer.restriction, where cascade carries one: rule 702.85a states a
--- second condition about the RESULTING spell and rule 702.60a states none -- the
--- whole of what it asks is a property of the card, which the offer's own
--- EachCardFromAmong filter already asks.
---
--- Filter.Shares Name Source and not a slot comparison, because
--- a Self TriggerCondition.SpellCast binds nothing: "this spell" is CR 113.7's
--- source.
--- Written ONCE where cascade writes its filter twice, since the reveal above is a
--- COUNT: nothing here asks the filter to end a walk, so its only job is picking
--- the offer's cards back out of the revealed batch.
+-- No CastOffer.restriction: rule 702.60a, unlike 702.85a, asks nothing of the
+-- RESULTING spell. Filter.Shares Name Source, since a Self
+-- TriggerCondition.SpellCast binds no slot.
 ripple :: Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 ripple n =
   let plain =
@@ -9106,9 +8903,7 @@ paradigmCopy =
             }
    in Mint.trigger (TriggerCondition.StepBegins (StepBegins.MkStepBegins Phase.PrecombatMain Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)))) (Seq.singleton effect)
 
--- CR 702.35a's SECOND ability: "when this card is exiled this way, its owner may
--- cast it by paying [cost] rather than paying its mana cost. If that player
--- doesn't, they put this card into their graveyard."
+-- CR 702.35a's SECOND ability.
 --
 -- ONE MANDATORY clause holding TWO effects, suspendLastCounter's reading of the
 -- "may": the option governs the CAST alone, which is Prompt.OfferedCast's own
@@ -9119,12 +8914,9 @@ paradigmCopy =
 -- 601.2f-h, which is what that field means. CastOffer.offeredBy tags the
 -- candidate so the spell records Object.castUsing, suspendLastCounter's reason.
 --
--- THE FALLTHROUGH is unconditional and needs no "if that player doesn't" to
--- read: a cast moves the card to the stack through CR 400.7's funnel, which
--- deletes the id this trigger bound, so the MoveToZone below resolves its
--- reference to no object and moves nothing. The same mechanism `stillExiled`
--- documents one ability over. It is therefore the DECLINE, and only the decline,
--- that reaches the graveyard.
+-- THE FALLTHROUGH needs no "if that player doesn't": a cast deletes the id this
+-- trigger bound (CR 400.7), so the MoveToZone then moves nothing,
+-- `stillExiled`'s mechanism.
 --
 -- The CONDITION is rule 702.35a's "when this card is exiled THIS WAY", matched
 -- against the id the CR 400.7 funnel minted -- which is the exile incarnation,
@@ -9134,7 +8926,7 @@ paradigmCopy =
 -- NOT DiscardWay.AnyDiscard, which is Bartered Cow's cause-blind read
 -- and fires on a discard however it was redirected: an opponent's Rest in Peace
 -- row chosen over madness's under CR 616.1 exiles the card WITHOUT madness
--- applying, and rule 702.35a's trigger must not fire then. Parun.CastSpec's "CR
+-- applying, and rule 702.35a's trigger must not fire then. data/scenarios/cast's "CR
 -- 702.35a Rest in Peace's row chosen over madness's offers no cast" is what
 -- proves it.
 madnessCast :: KeywordCost.KeywordCost Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
@@ -9332,32 +9124,17 @@ fading =
         Nothing
         (Mint.oneModeOf Map.empty (Seq.fromList [sacrificeClause, removeClause]))
 
--- CR 702.24a's whole ability: "At the beginning of your upkeep, if this
--- permanent is on the battlefield, put an age counter on this permanent. Then
--- you may pay [cost] for each age counter on it. If you don't, sacrifice it."
+-- CR 702.24a's whole ability.
 --
--- @Relative You@ is rule 702.24a's "YOUR upkeep" (CR 603.3a),
--- timeCounterUpkeep's scope.
+-- THE INTERVENING "IF" (CR 603.4) is a count of the battlefield keeping
+-- Filter.IsSource, no Parun.Types.Condition atom asking a zone of the source
+-- directly.
 --
--- THE INTERVENING "IF" is rule 702.24a's own, and timeCounterUpkeep's shape one
--- question over: the rule prints "if", so CR 603.4 keeps the ability off the
--- stack when the permanent has already gone and re-checks at resolution, which
--- is what stops a permanent removed in response from being offered the cost.
--- Written as a count of the battlefield keeping Filter.IsSource, there being no
--- Parun.Types.Condition atom that asks a zone of the source directly.
+-- TWO CLAUSES, the order load-bearing: a clause's riders are read as it is
+-- REACHED (CR 608.2c), so the payment counts the counter just added.
 --
--- TWO CLAUSES in printed order, and the order is load-bearing the way fading's
--- inversion is: a clause's riders are read as the clause is REACHED (CR 608.2c),
--- so the payment below already counts the counter this resolution just added.
---
--- CR 118.12a's rewriting puts the sacrifice on the IfNotPaid branch of an
--- Optional offer -- ward's shape -- with rule 702.24a's "for each age counter on
--- it" riding PayGate.perEach, which multiplies the offered cost by the pile.
--- Rule 702.24a's "either the entire set of costs is paid, or none of them is
--- paid" is that one multiplied cost rather than a run of offers.
---
--- Effect.Sacrifice, never Destroy: CR 701.21a says a sacrifice is not a
--- destruction, so an indestructible permanent still goes.
+-- CR 118.12a puts the sacrifice on an Optional offer's IfNotPaid branch;
+-- PayGate.perEach makes one multiplied cost, so it is paid whole or not at all.
 --
 -- PayGate.marks is what "whenever ... cumulative upkeep is paid" watches,
 -- carrying the mana spent, proved by
@@ -9398,18 +9175,9 @@ cumulativeUpkeep cost =
         (Just onBattlefield)
         (Mint.oneModeOf Map.empty (Seq.fromList [ageClause, upkeepClause]))
 
--- CR 702.30a's whole ability: "At the beginning of your upkeep, if this
--- permanent came under your control since the beginning of your last upkeep,
--- sacrifice it unless you pay [cost]."
---
--- `cumulativeUpkeep` above's shape, one clause and one clock over: the same
--- upkeep trigger under @Relative You@ for rule 702.30a's "your" (CR
--- 603.3a), the same CR 118.12a rewriting of "unless" into the IfNotPaid branch
--- of an Optional offer, and Effect.Sacrifice rather than Destroy because CR
--- 701.21a says a sacrifice is not a destruction. No PayGate.perEach: rule
--- 702.30a's cost is paid once, where rule 702.24a's is paid per age counter.
--- An X the text defines rides PayGate.x, so it is read as this resolves (CR
--- 608.2h), Volcano Hellion's ruling.
+-- CR 702.30a's whole ability, `cumulativeUpkeep`'s shape with no
+-- PayGate.perEach. An X the text defines rides PayGate.x, so it is read as this
+-- resolves (CR 608.2h), Volcano Hellion's ruling.
 --
 -- THE INTERVENING "IF" is rule 702.30a's own, so CR 603.4 keeps the ability off
 -- the stack when the clock has run out and CR 608.2a re-reads it at resolution.

@@ -977,7 +977,7 @@ gathered gs =
       --     then says outright that it "doesn't remove any abilities that were
       --     granted to the land by other effects" -- this one is granted by rule
       --     701.60c, so the strip spares it, and the menace half, which no layer-4
-      --     strip touches, is spared alike. Proved by CombatSpec's "CR 305.7
+      --     strip touches, is spared alike. Proved by data/scenarios/combat's "CR 305.7
       --     setting a suspected land's subtype spares the ability rule 701.60c
       --     granted", on a Convincing Mirage'd Dryad Arbor.
       designationRows source = case Game.lookupObject source gs of

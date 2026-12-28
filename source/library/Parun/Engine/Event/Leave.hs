@@ -88,17 +88,8 @@ import qualified Parun.Types.Zone as Zone
 -- `lastController` is CR 109.5's "you" for the arming, read from the same
 -- pre-departure board.
 --
--- THREE roads reach this, because a permanent leaves the battlefield three ways:
--- Core.changeZoneAttaching for a zone change, and two that take it out of the
--- GAME without one -- Parun.Engine.Departure.objectsLeaveWith for CR 800.4a's
--- first clause, and Parun.Engine.Setup.applyCrossings for CR 730.4a's card a
--- subgame brought in. No gate is written here: this function is asked about a
--- permanent that has already been decided to be leaving, and each caller decides
--- that its own way -- the funnel off Object.zone, and both roads out of the game
--- off GameState.battlefield membership, which is CR 702.26b on those: a
--- phased-out permanent is treated as though it does not exist, so it was
--- generating no effect to continue -- CR 702.26k still takes it out of the game
--- with its owner.
+-- No gate is written here: each caller has already decided the permanent is
+-- leaving. A phased-out permanent generated no effect to continue (CR 702.26b).
 --
 -- Short-circuited on the cheap COPIABLE read (Projection.staticAbilitiesOf,
 -- which is projection-free), so an ordinary zone change -- every one in the pool

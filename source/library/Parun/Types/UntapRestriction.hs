@@ -23,12 +23,8 @@ import qualified Parun.Types.UntapHold as UntapHold
 -- Blossombind's "can't become untapped" is the one hold reaching past CR 502.3
 -- to every untap (UntapHold.Never).
 --
--- Parun.Types.ObjectRestriction's shape and its filing, one turn-based action
--- over: CR 613.11 puts a continuous effect that "affects game rules rather than
--- objects" outside the layer system, CR 101.2a holds rule 101.2 clear of adding
--- abilities to objects and removing them, and no layer of Parun.Engine.Projection rewrites them.
--- Every step of that type's argument for why it cannot be a
--- Parun.Types.Modification holds here unchanged.
+-- Outside the layer system for Parun.Types.ObjectRestriction's reason (CR 613.11,
+-- 101.2a).
 --
 -- CR 101.2 is what gives the prohibition its force over CR 502.3's untap: the
 -- turn-based action directs the untap and this states it can't happen, so the

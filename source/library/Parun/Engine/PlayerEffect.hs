@@ -297,7 +297,7 @@ playersInScope source reach perspective gs scope = case scope of
 -- are forked out for every reader at once. Read off
 -- Projection.carriedOrFaceOf, for CR 612.5, as staticAbilitiesOf is. CR 612.6's
 -- full text is the other way the list changes hands, read off Projection.fullTextOf as
--- Projection.ruleAbilitiesOf reads it; Parun.ProjectionSpec's "CR 612.6 the
+-- Projection.ruleAbilitiesOf reads it; data/scenarios/projection's "CR 612.6 the
 -- Shapeshifter as Gnat Miser cuts bob's maximum hand size" proves it.
 playerAbilitiesOf :: ObjectId.ObjectId -> GameState.GameState -> [PlayerStaticAbility.PlayerStaticAbility]
 playerAbilitiesOf carrier gs =
@@ -354,7 +354,7 @@ rowsOf gs changes oid controller stamped =
             (Condition.forCandidate pid (if Foldable.null changes then c else Projection.rewriteCondition changes c))
       -- CR 801.10: within the controller's range of influence, unless
       -- the source is a planar card (CR 801.18, Plane.exemptFromRange).
-      -- Parun.RangeOfInfluenceSpec's "CR 801.10 a player ability does
+      -- data/scenarios/range-of-influence's "CR 801.10 a player ability does
       -- not reach a player outside its controller's range" proves the
       -- cut, and data/scenarios/planechase/cr-801-18-a-face-up-plane-s-player-ability-reaches-a-player-outside-the-planar-range.json
       -- the exemption.
@@ -560,39 +560,16 @@ affectedBy pid oid name gs =
 -- by CR 601.2c rather than by that rule -- the target was chosen as the spell was
 -- cast.
 --
--- No consumer sees more of a printed row than the (source, effect) pair returned
--- here. printedRows above is read raw only by affectedBy and anyCastFromRow, and
--- Parun.Engine.Snapshot takes it once for a whole enumeration (applyingGiven).
+-- Returned in TIMESTAMP ORDER (CR 613.10, CR 613.11), sorted at this one gather
+-- so that no ordered reader can forget to; maximumHandSize below is the one
+-- ordered fold, a cost adjustment following CR 601.2f instead (CR 613.11).
+-- STABLE, so two abilities printed on ONE permanent, which share its timestamp,
+-- keep the order the card wrote them in.
 --
--- Returned in TIMESTAMP ORDER, which is what CR 613.10 and CR 613.11 both
--- require. Sorted at this one gather rather than at each consumer, so an ordered
--- reader cannot be written that forgets to sort: the printed carrier's stamp is
--- its permanent's (CR 613.7a) and the stored carrier's is the one CR 613.7b gave
--- it as it began, and the two interleave here rather than the whole battlefield
--- preceding the whole store.
---
--- STABLE, which is what settles the one tie parun's stamps can produce: two player
--- abilities printed on ONE permanent share that permanent's timestamp, and CR
--- 613.7's "in timestamp order" says nothing about their relative order because no
--- rule can distinguish them -- so they keep the order the card wrote them in. No
--- other tie exists, since Game.freshTimestamp hands out each stamp once.
---
--- The order changes no answer for a cost adjustment, and CR 613.11 is why: it
--- excepts cost effects from timestamp order and defers to CR 601.2f, which
--- Parun.Engine.CostAdjustments.applyAdjustments implements itself by applying every increase
--- before any reduction. Every other consumer here folds order-independently -- a
--- disjunction of prohibitions (CR 101.2) or a sum of grants (CR 305.2) -- which
--- leaves maximumHandSize below as the axis's one ordered fold.
---
--- The SOURCE rides out alongside the effect, and only because CR 601.3a's
--- quality-bearing prohibitions read it: Null Chamber's "the chosen names" are
--- ObjectChoices.names on the permanent that printed the ability, the same
--- direction Modification.ChosenColor reads a colour. A stored CR 611.2c effect
--- carries one too -- ActivePlayerEffect.source is the object that resolved -- and
--- it is what makes Filter.IsSource answerable for Lava Burst's self-naming
--- clause, which was vacuously False while this walk hardcoded Nothing. A stored
--- row's source also carries the choices baked as it began (storedSource), which
--- contextFor below reads in place of the object's.
+-- The SOURCE rides out alongside the effect because a row's Filter reads it:
+-- Null Chamber's chosen names, Lava Burst's self-naming clause
+-- (Filter.IsSource). A stored row's source also carries the choices baked as it
+-- began (storedSource), which contextFor below reads in place of the object's.
 applying :: PlayerId.PlayerId -> GameState.GameState -> [(RowSource.RowSource, PlayerEffect.PlayerEffect)]
 applying pid gs = applyingGiven (printedRows gs) pid gs
 
@@ -619,10 +596,8 @@ applyingGiven printed pid gs =
       -- the spell that made it, whose own text a swap reaches while it is still on
       -- the stack (Parun.Engine.Projection.Rewrite.rewriteEffect).
       --
-      -- The SOURCE is the object that resolved (ActivePlayerEffect.source), so a
-      -- stored effect answers Filter.IsSource about itself -- which is what Lava
-      -- Burst's "if Lava Burst would deal damage" needs and what a hardcoded
-      -- Nothing here made vacuously False.
+      -- The SOURCE is the object that resolved (ActivePlayerEffect.source), so
+      -- a stored effect answers Filter.IsSource about itself (Lava Burst).
       storedOne active =
         ( ActivePlayerEffect.timestamp active,
           storedSource active,
@@ -646,13 +621,11 @@ applyingGiven printed pid gs =
       -- no ability grants no ignore either (Parun.AbilitySlotLintSpec joins the
       -- two), so there is nothing that could have been paid for.
       --
-      -- Only the PRINTED carrier can be ignored, which is exact rather than a
-      -- shortcut: CR 116.2d's subject is "effects from static abilities", and a
-      -- stored effect came from a resolution instead (Silence). Applied to
-      -- `printed` alone rather than to the concatenation, and that placement is
-      -- load-bearing now that a stored row names its source: an activated
-      -- ability of a permanent stores rows under that permanent's own id, which
-      -- a shared filter would suppress on a rule the ability is not subject to.
+      -- Only the PRINTED carrier can be ignored, CR 116.2d's subject being
+      -- "effects from static abilities". Applied to `printed` alone rather than
+      -- to the concatenation, and that is load-bearing: an activated ability of
+      -- a permanent stores rows under that permanent's own id, which a shared
+      -- filter would suppress.
       notIgnored (_, source, name, _, _) = not (Foldable.any (\s -> IgnoredAbility.ignoredBy pid s name gs) (RowSource.object source))
       applyingScope (_, _, _, reaches, _) = reaches pid
       effectOf (_, source, _, _, effect) = (source, effect)
@@ -752,20 +725,12 @@ castMatching pid source criterion gs cast =
 -- each of CR 601.2b's candidates on its own (Cast.candidateAllowed) -- hands in
 -- the candidate's answer, or CR 107.3c's defined values, which no cost moves.
 --
--- CR 702.103b's bestow is the other one, and it does not come through this
--- function at all: Parun.Engine.Cast.castable asks this predicate once per
--- CANDIDATE, each time against the board that candidate's own announcement
--- produces (Cast.proposedFor), which is what CR 702.103d asks for and is why
--- Aether Storm stops Nyxborn Rollicker's printed cast and not its bestowed one.
---
--- The two choices CR 601.2b names as preceding the announcement -- "choosing to
--- cast a spell with flashback from a graveyard or choosing to cast a creature
--- with morph face down" -- need no search, because each is its own Action here:
--- the offer is per (half, facing) pair and this predicate is asked once per pair
--- on that pair's own proposal. CR 708.2a's empty name is what a morph cast
--- brings, which is why a Null Chamber naming the card stops its face-up cast and
--- not its face-down one -- the scenario
--- data/scenarios/face-down/cr-708-4-a-prohibition-naming-the-card-stops-the-face-up-cast-and-not-the-morph-one.json.
+-- Bestow, flashback and a face-down morph need no search:
+-- Parun.Engine.Cast.castable asks this once per candidate and per (half,
+-- facing) pair, each on the board that announcement produces (Cast.proposedFor,
+-- CR 702.103d). The scenario
+-- data/scenarios/face-down/cr-708-4-a-prohibition-naming-the-card-stops-the-face-up-cast-and-not-the-morph-one.json
+-- proves the morph one.
 prohibitsCasting :: PlayerId.PlayerId -> ObjectId.ObjectId -> VariableChoice.VariableChoice -> GameState.GameState -> Bool
 prohibitsCasting pid oid variable gs =
   let prohibits (source, effect) = case effect of
@@ -888,9 +853,7 @@ prohibitsCasting pid oid variable gs =
         -- Parun.Engine.Action.playableLands is the gate that reads it.
         PlayerEffect.CantPlayLands _ -> False
         PlayerEffect.PlayAsCopy _ -> False
-        -- CR 601.3's other half: this arm ALLOWS a cast the rules would refuse,
-        -- and no permission prohibits anything. mayCastFromGraveyard below is
-        -- where it is read.
+        -- CR 601.3's other half: this arm ALLOWS a cast. mayCastFrom reads it.
         PlayerEffect.CastFrom _ -> False
         PlayerEffect.PlayLandsFrom _ -> False
         PlayerEffect.PlotFrom _ -> False
@@ -977,10 +940,7 @@ prohibitsPlayingLand effects pid oid gs =
         -- from stops no land play, which is why Yawgmoth's Will's "you may play
         -- lands ... from your graveyard" is the arm below rather than this one.
         PlayerEffect.CastFrom _ -> False
-        -- And the play-side permission allows rather than prohibits, so it is
-        -- False here for the reason every permission is: this question is only
-        -- ever "does something stop THIS land". mayPlayLandsFrom below is where
-        -- the grant is read.
+        -- A permission prohibits nothing. playLandPiles reads it.
         PlayerEffect.PlayLandsFrom _ -> False
         PlayerEffect.PlotFrom _ -> False
         -- CR 305.1 again, in the other direction: a prohibition on CASTING says
@@ -2014,47 +1974,18 @@ combatCostsOver pid gs =
         PlayerEffect.Shows _ -> Nothing
    in Maybe.mapMaybe costOf (applying pid gs)
 
--- Does this OBJECT match a player effect's Filter? Shared by the four questions
--- that carry one -- CR 601.2f's cost adjustments in both of their moments, CR
--- 601.3b's timing permission and CR 701.6a's countering prohibition -- so that
--- "which objects does this effect name?" has one reading.
+-- Does this OBJECT match a player effect's Filter? Not "does this spell match":
+-- Thalia's `Not (HasCardType Creature)` is true of a noncreature PERMANENT, so
+-- WHICH objects an effect is asked about is the caller's to say (#90).
 --
--- Named for the OBJECT rather than for a spell, because that is the whole of what
--- it can answer and reading it as "does this spell match" is what made #90 a
--- rules trap: Thalia's `Not (HasCardType Creature)` is true of a noncreature
--- PERMANENT, so an activation cost routed through the spell gathering below would
--- be taxed. WHICH objects an effect is asked about is the constructor's to say
--- (see spellCostAdjustments and activationCostAdjustments), never this function's.
+-- Evaluated against the PROJECTED view (CR 613.1d, CR 613.1e), from the row's
+-- controller's perspective (CR 109.5). An ability on the stack has no card, so
+-- every atom naming a quality is false of it while `And []` stays true.
 --
--- Evaluated against the PROJECTED view (Projection.viewOfObject) -- a card type
--- is CR 613.1d layer 4 and a colour is CR 613.1e layer 5 -- never a printed
--- characteristic. The perspective is the row's controller (CR 109.5). Runs
--- through the identity-blind Filter.matches: this module never learns which
--- card produced the Filter.
---
--- A SPELL is what two of the four callers can ever hand it, a battlefield
--- PERMANENT what activationCostAdjustments does, and cantBeCountered reaches CR
--- 113.9's abilities on the stack besides. Nothing here needs a case for any of
--- them: an ability has no card, so the view carries no card type and no colour,
--- and every atom naming a quality is simply false of it while `And []` stays
--- true.
---
--- The SOURCE is the row's own, threaded from `applying` by every caller and
--- never Nothing by default -- which is what makes CR 303.4b's IsHostOfSource
--- answerable here at all. It was a literal Nothing until this function grew the
--- argument, so Oppressive Rays' "activated abilities of ENCHANTED CREATURE"
--- matched nothing whatever the board held; see #1242. A stored CR 611.2c row
--- names one too (ActivePlayerEffect.source), so Filter.IsSource and
--- Filter.IsHostOfSource are answerable under a stored row rather than vacuously
--- False -- which is what Lava Burst's self-naming redirection clause needs.
--- CR 303.4b's atom still answers False for the usual stored row, but by the
--- BOARD rather than by fiat: an instant's source is in a graveyard enchanting
--- nothing by the time the row is read, and its host is a live lookup
--- (Parun.Engine.SourceContext) that finds none.
---
--- The source's HOST comes off the board here rather than riding in the row:
--- reading it live is what CR 611.3a asks for, so an Aura moved to another
--- creature taxes the new one from that moment.
+-- The SOURCE is the row's own, which is what makes CR 303.4b's IsHostOfSource
+-- (Oppressive Rays) and IsSource (Lava Burst) answerable; see #1242. Its HOST
+-- is read live (CR 611.3a), so an Aura moved to another creature taxes the new
+-- one from that moment.
 matchesObjectFrom :: RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Bool
 matchesObjectFrom src filter_ oid gs =
   Filter.matches (contextFrom src oid gs) (Projection.viewOfObject oid gs) filter_
@@ -2111,34 +2042,19 @@ contextFor you row gs =
 -- negates it. The spell as it stands is one of the views asked, except under
 -- CR 107.3c's defined X, where it is no view the cast can reach.
 --
--- ONE choice is SEARCHED for here, and X is that choice. CR 202.3e gives a
--- variable a contribution of zero off the stack, so a card's mana value in hand
--- is fixed while the spell's is not, and Void Winnower's "spells with even mana
--- values" lands on opposite sides of the two for an {X}{R}{R} card (Molten
--- Disaster).
+-- X is the ONE choice SEARCHED for: CR 202.3e counts it as zero off the stack,
+-- so Void Winnower's "even mana values" may land on opposite sides for the card
+-- and the spell (Molten Disaster). Flashback, face-down and bestowed casts are
+-- each judged on a board of their own (Cast.proposedFor), and no other choice
+-- changes a characteristic this criterion can read.
 --
--- The other choices that move a characteristic a Filter can read are each ASKED
--- with their own answers rather than searched for, and every one of them is an
--- announcement parun has already made by the time this runs: flashback from a
--- graveyard and a face-down morph are their own Action (CR 601.2b's two named
--- pre-announcement choices), and CR 702.103b's bestow -- which really does rewrite
--- a card type and a subtype at CR 601.2b -- is judged one candidate at a time by
--- Parun.Engine.Cast.castable, against the board CR 702.103d says to judge it on
--- (Cast.proposedFor). A colour and a supertype are fixed by the half and the
--- facing and move at no step of the announcement.
---
--- The other proposal choices reach nothing: CR 601.2b's modes, CR 601.2c's
--- targets and CR 601.2h's cost payments change no characteristic of the spell
--- this criterion can read.
---
--- Over the PRINTED MANA COST's variables, which is exactly where CR 202.3 reads
--- a mana value from -- an X in an additional cost buys the caster nothing here,
--- because it is not in the mana cost at all.
+-- Over the PRINTED MANA COST's variables alone, where CR 202.3 reads a mana
+-- value from.
 --
 -- And only where X is the caster's to announce: CR 107.3b leaves 0 as the only
 -- legal X for a spell cast while paying neither its mana cost nor an alternative
 -- cost including X, so under that candidate there is no choice to search and
--- the printed mana value is the one the prohibition judges. Parun.PlayerEffectSpec's
+-- the printed mana value is the one the prohibition judges. data/scenarios/cast-permission's
 -- "CR 107.3b a free cast fixes X at 0, so the {X} spell is refused as even" is
 -- the proof, off Omniscience.
 --
@@ -2252,7 +2168,7 @@ permissionContext pid source grant oid gs =
 -- with only the X narrowed, by Cast.wayAdmits: to a candidate's own (CR
 -- 107.3b's 0 through Fist of Suns), or to one value as `Defined` (the X
 -- announced, CR 601.2e, or one the gate asks). Nothing, a cast needing no
--- permission, always does. Parun.CastPermissionSpec's "CR 601.2e Serra Paragon
+-- permission, always does. data/scenarios/cast-permission's "CR 601.2e Serra Paragon
 -- admits Protean Hydra at X = 2 and not at X = 3" is the proof.
 --
 -- The permission names only its source and grant, so the rows under that pair
@@ -2914,24 +2830,10 @@ activationCostAdjustmentsGiven effects pid targets facts srcId gs =
 -- the creature spell is castable on the opponent's turn, and the Equipment's CR
 -- 307.5 equip ability is still not offered.
 --
--- A DISJUNCTION, and for the opposite of CR 101.2's reason: this is a permission,
--- and two permissions naming different spells are not in conflict, so one
--- applicable effect is enough and no list of them can outvote another. CR
--- 613.11's timestamp order has nothing to order here.
---
--- matchesObject is called only from inside the arm that already matched, so a
--- board with no such effect on it runs no projections at all -- the posture
--- costAdjustments takes above.
---
--- CR 601.3b's SECOND SENTENCE rides the same arm, in choiceCouldApply below: the
--- criterion is asked of the spell as it stands AND of what a choice still to be
--- made during the proposal could make of it.
---
--- Takes the OBJECT and not the half being proposed, and reaches the half through
--- the STATE instead: Parun.Engine.Cast.castable asks this of an
--- asProposed-stamped state, so Projection.viewOfObject shows the chosen half
--- rather than CR 709.4's combined view. The posture spellCostAdjustments takes,
--- through the same matchesObject. `effects` is `pid`'s `applying` list on `gs`.
+-- The criterion is asked of the spell as it stands AND of what a choice still
+-- to be made during the proposal could make of it (choiceCouldApply below).
+-- `gs` is asProposed-stamped, so the view is the chosen half's. `effects` is
+-- `pid`'s `applying` list on it.
 mayCastAsThoughItHadFlash :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayCastAsThoughItHadFlash effects pid oid gs = Foldable.any (grantReaches castFlashGrant pid oid gs) effects
 
@@ -3163,49 +3065,23 @@ castFlashGrant effect = case effect of
 -- takes it as a disjunct. CR 601.3a's twin, choiceCouldEscape above, is the same
 -- question asked of a prohibition and answered in the other direction.
 --
--- THREE choices can do it in parun. Bestow is one: CR 702.103b makes a
--- spell cast bestowed an Aura enchantment with enchant creature, which is a card
--- type and a subtype a criterion can read, and rule 601.3b's own example is that
--- card in that hand. announcedReadings stamps it onto a state that is only
--- read, since the player has not chosen anything yet.
+-- Bestow (CR 702.103b), prototype (CR 719.3a/b, CR 601.3e) and an announced X
+-- (CR 202.3e) can do it. announcedReadings stamps the first two onto a state
+-- that is only read, prototype only where the card has it, since
+-- Filter.IsPrototyped reads the stamp itself. X is sampled as choiceCouldEscape
+-- samples it, and Cast.flashRefusedAt judges the X announced. Proved by
+-- Parun.CastPermissionSpec's "CR 601.3b Untimely Aluren lets Protean Hydra
+-- begin on the opponent's turn" and the scenario
+-- cast-permission/cr-601-3b-718-3b-yeva-lets-rust-goliath-begin-prototyped-on-the-opponent-s-turn.
 --
--- X is the other, CR 202.3e's: the card in hand counts X as zero, so a
--- permission naming a mana value it lacks may still name the spell, sampled as
--- choiceCouldEscape samples it. Parun.CastPermissionSpec's "CR 601.3b Untimely
--- Aluren lets Protean Hydra begin on the opponent's turn" is the proof;
--- Cast.flashRefusedAt judges the X announced.
+-- Morph needs none of it: a face-down cast is a proposal of its own (CR 708.4).
 --
--- Prototype is the third: CR 719.3a/b and 601.3e judge a prototyped spell by its
--- inset cost, and so its colour and mana value. The hypothetical stamps
--- Object.prototyped onto a state that is only read, which is how
--- Projection.View.withPrototype is asked, and only for a card whose projected
--- keywords offer rule 702.160a's choice: Filter.IsPrototyped
--- reads the stamp itself, so ungated it would name any card. Parun.CastPermissionSpec's "CR 601.3b / 719.3b Yeva lets Rust
--- Goliath begin prototyped on the opponent's turn" is the proof.
+-- Asks only whether the choice EXISTS, not whether its cost is payable: the
+-- rule lets the player BEGIN. Cast.windowedCandidates withholds a cost whose
+-- own choice leaves the permission not naming the spell (flashNamesCandidate).
 --
--- A HYPOTHETICAL here where CR 601.3a's prohibition side takes the stamp instead,
--- and the difference is which question the caller is asking. Parun.Engine.Cast
--- offers one action per (half, facing) pair and asks THIS gate once for it, since
--- rule 601.3b's permission is about when the proposal may begin rather than about
--- any one candidate; the prohibition is asked per candidate, so it can afford to
--- name the board each announcement would produce.
---
--- Morph reaches this and needs none of it: CR 708.4 makes a face-down cast a
--- proposal of its own, so Cast.castableSpells offers it as a separate action and
--- Cast.asProposed has already stamped the facing by the time this is asked. The
--- face-down spell's own characteristics are what the criterion above matches,
--- which is why the choice space this searches holds only the choices made DURING
--- one proposal.
---
--- Asks only whether the choice EXISTS, not whether its cost is payable, which is
--- choiceCouldEscape's posture toward X: the rule lets the player BEGIN.
--- Cast.castable's own affordability conjunct is what refuses a card no cost of
--- which can be paid, and Cast.windowedCandidates withholds a cost whose own
--- choice leaves the permission not naming the spell (flashNamesCandidate).
---
--- Read off the PROJECTION's keywords, which is where Cost.costsFor reads the same
--- ability from and for its CR 613.1 reason: a bestow granted where the card lies
--- offers rule 702.103a's choice as much as a printed one does.
+-- Read off the PROJECTION's keywords, as Cost.costsFor is (CR 613.1): a granted
+-- bestow offers the choice too.
 choiceCouldApply :: PlayerId.PlayerId -> RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Bool
 choiceCouldApply pid src criterion oid gs =
   xCouldApply pid src criterion oid VariableChoice.Announced gs
@@ -3241,7 +3117,6 @@ xCouldApply pid src criterion oid variable gs = Foldable.any (\view -> Filter.ma
 -- (Cast.proposedFor): does a cast-scoped flash grant name the spell that
 -- candidate makes, searching only its X (proposedViews)? The choice the
 -- candidate stands for has been made, so bestow is not searched again.
--- Parun.Engine.Cast.windowedCandidates is the caller.
 flashNamesCandidate :: PlayerId.PlayerId -> ObjectId.ObjectId -> VariableChoice.VariableChoice -> GameState.GameState -> Bool
 flashNamesCandidate pid oid variable gs =
   let names (source, effect) = maybe False (\(criterion, first) -> xCouldApply pid source criterion oid variable gs && flashFirst pid source criterion oid gs first) (castFlashGrant effect)
@@ -3250,7 +3125,6 @@ flashNamesCandidate pid oid variable gs =
 -- CR 601.2e / 601.3b: does a grant on castFlashGrant's axis applying to `pid`
 -- name `oid` at `manaValue`? mayCastAsThoughItHadFlash with the mana value
 -- replaced and no lookahead, since the choices it searched have been made.
--- Parun.Engine.Cast.flashRefusedAt is the one caller.
 mayCastAsThoughItHadFlashAt :: PlayerId.PlayerId -> ObjectId.ObjectId -> Integer -> GameState.GameState -> Bool
 mayCastAsThoughItHadFlashAt pid oid manaValue gs =
   let view = (Projection.viewOfObject oid gs) {Filter.manaValue = Just manaValue}
@@ -3352,11 +3226,10 @@ inGraveyardAsYours pid oid gs =
 -- holding Yawgmoth's Will's grant are two rules (CR 702.34a, CR 601.3) reaching
 -- the same gate.
 --
--- Asks WHOSE copy, which the candidate list used to answer: zoneCandidates offers
--- every player's hand and graveyard so that a permission can name somebody else's
--- (Sen Triplets), and the owner conjunct moved here with it; see #2169. Yawgmoth's
--- Will writes PlayerRef.Relative You and reaches no other graveyard for it, but
--- for one opensZoneOf's CR 609.4a widening counts as `pid`'s.
+-- Asks WHOSE copy, since zoneCandidates offers every player's hand and
+-- graveyard (Sen Triplets); see #2169. Yawgmoth's Will writes
+-- PlayerRef.Relative You and reaches no other graveyard, but for one
+-- opensZoneOf's CR 609.4a widening counts as `pid`'s.
 --
 -- Says nothing about the TOP of a library, which stays Parun.Engine.Cast.pileCandidates'
 -- half of the question: that hands this the top card alone, so a permission worded
@@ -3366,18 +3239,8 @@ inGraveyardAsYours pid oid gs =
 -- search in progress (Parun.Engine.Cast.castableWhileSearching), and reading it
 -- here would let it be cast off the top at any time.
 --
--- A DISJUNCTION, for the reason Parun.Types.PlayerEffect.CastFrom gives: one
--- applicable permission is enough, so CR 613.11's timestamp order has nothing to
--- order.
---
--- matchesObject is called only from inside the arm that already matched, so a
--- board with no such effect on it runs no projections at all -- the posture
--- mayCastAsThoughItHadFlash takes above.
---
--- Takes the OBJECT and not the half being proposed, and reaches the half through
--- the STATE, exactly as mayCastAsThoughItHadFlash does above: the callers stamp
--- the proposal through Parun.Engine.Cast.asProposed first, so the same
--- matchesObject reads the chosen half rather than CR 709.4's combined view.
+-- One applicable permission is enough. The half being proposed is read off the
+-- STATE, which callers stamp through Parun.Engine.Cast.asProposed first.
 mayCastFrom :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> Zone.Zone -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayCastFrom variable pid zone oid gs = not (Foldable.null (castPermissionsFrom variable pid (CastOrigin.FromZone zone) oid gs))
 
@@ -3605,7 +3468,7 @@ unspentPermission pid source grant gs =
 -- permission is not weighed here: it offers its own CR 601.2b candidate
 -- (escape, flashback), so the candidate the cast chose says whether it was made
 -- under it -- Parun.Engine.Cast.castProposed asks nothing then, and
--- Parun.CastPermissionSpec's "CR 702.138a an escaped Chimera takes neither Serra
+-- data/scenarios/cast-permission's "CR 702.138a an escaped Chimera takes neither Serra
 -- Paragon's use nor its rider" proves it.
 --
 -- `own` is a permission the card carries for itself that adds a cost or entry
@@ -3886,17 +3749,10 @@ appliesFlashCost effects = Foldable.or $ do
 -- forbids the cast anyway changes nothing, because Parun.Engine.Cast.castable
 -- demands a permission alongside an affordable candidate.
 --
--- A DISJUNCTION, for mayCastFromGraveyard's reason: an alternative cost is
--- OFFERED rather than imposed (CR 118.9b), so two effects offering the same
--- {0} give the player the same one choice -- hence the nub, which keeps two
--- budgets apart as permissionOptions does -- and CR 613.11's
--- timestamp order has nothing to order. CR 118.9a's "only one alternative cost" is not this
--- function's to enforce -- it is CR 601.2b's announcement picking one candidate
--- from the list.
---
--- Takes the OBJECT and reaches the half through the STATE, exactly as the one
--- above does: the caller has stamped the proposal through
--- Parun.Engine.Cast.asProposed, so matchesObject reads the half being cast.
+-- Two effects offering the same {0} give the player one choice (CR 118.9b),
+-- hence the nub, which keeps two budgets apart as permissionOptions does. The
+-- half is read off the STATE, which the caller stamped through
+-- Parun.Engine.Cast.asProposed.
 --
 -- A grant's `from` is the GRANTEE's zone: Omniscience's "from YOUR hand" says
 -- nothing of alice's cast from bob's hand under Sen Triplets (see #2169), so
@@ -4121,12 +3977,9 @@ playLandPiles effects pid gs =
 -- MEMBERSHIP, never a tally: CR 702.18b and CR 702.11h make multiple instances
 -- redundant for the player half as well as the permanent half.
 --
--- Takes the gathered rows rather than gathering them, where every other question
--- here takes a PlayerId: Parun.Engine.Target.targetable asks this and
--- protectedFromGiven below about the SAME player in one breath, and `applying`
--- forces Projection.abilityRemoval, a whole-board gather, the moment any
--- permanent carries a player ability. One walk for two questions is why there is
--- no PlayerId-taking wrapper beside this -- nothing would call it.
+-- Takes the gathered rows because Parun.Engine.Target.targetable asks this and
+-- protectedFromGiven below about the SAME player, and `applying` can force a
+-- whole-board gather (Projection.abilityRemoval).
 --
 -- `pastHexproof` is CR 702.11e's exemption for the caster (Detection Tower,
 -- hexproofExemptions): it lifts CR 702.11c's scope, Related Opponent, and leaves
@@ -4241,10 +4094,8 @@ protectedFromTargeting rows pastHexproof kind caster source sourceView pid gs =
 -- stays where the other keyword reads are (Parun.Engine.Filter.protectionQuality,
 -- Parun.Engine.Keyword.mintedAttachRestrictionsFor).
 --
--- ONE predicate for both consequences rather than one per rule, because rule
--- 702.16 states one relation -- has protection from this object -- and rules
--- 702.16b and 702.16c each read it and then say what it forbids. Which
--- consequence follows is the caller's, exactly as it is for the keyword.
+-- ONE predicate for rules 702.16b and 702.16c alike: which consequence follows
+-- is the caller's.
 --
 -- MEMBERSHIP, never a tally: CR 702.16m makes multiple instances of protection
 -- from the same quality redundant for the player case as much as the permanent
@@ -4253,8 +4104,8 @@ protectedFrom :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -
 protectedFrom oid pid gs = protectedFromGiven (applying pid gs) Nothing (Projection.viewOfObject oid gs) gs
 
 -- protectedFrom against an already-gathered row list and the source's view, for
--- protectedFromTargetingGiven's reason above; Parun.Engine.Target.targetable's
--- view answers a gone source from its last known information (CR 608.2b).
+-- protectedFromTargeting's reason above; Parun.Engine.Target.targetable's view
+-- answers a gone source from its last known information (CR 608.2b).
 -- `aimer` is Filter.aimingController: Just the controller of the spell or ability
 -- aiming at the player, for rule 702.16k's targeting clause, and Nothing at the
 -- Aura bar. The cast-prohibition
@@ -5005,31 +4856,13 @@ defaultMaximumHandSize = 7
 -- hand size" (Reliquary Tower) -- never a sentinel, and never a very large
 -- number.
 --
--- The axis's ONE ordered fold, and the only reader here that could be: CR 613.11
--- applies these effects in timestamp order, and a removal and a set DISAGREE, so
--- the last one applied wins and nothing outvotes it (Reliquary Tower's own ruling
--- names the pair -- a Tower that entered after The Ten Rings leaves the controller
--- with no maximum, and the reverse order leaves them with ten). Every other
--- question in this module folds order-independently, which is why `applying`
--- sorts once for all of them rather than each sorting for itself.
+-- The axis's ONE ordered fold (CR 613.11): a removal and a set DISAGREE, so the
+-- last one applied wins (Reliquary Tower's ruling, beside The Ten Rings). The
+-- two ADJUSTING arms (Minamo Scrollkeeper, Gnat Miser) compose with what they
+-- find, and leave no maximum as no maximum.
 --
--- The fold's SEED and not one more effect applied to a seven: CR 902.5b makes CR
--- 313.6's hand modifier part of what the maximum hand size IS, where CR 613.11's
--- effects are applied to that number afterwards. A vanguard whose modifier is -1
--- beside a Minamo Scrollkeeper leaves a maximum of seven, and beside a Reliquary
--- Tower leaves none at all -- the removal has a number to remove either way.
---
--- A left fold from CR 402.2's seven rather than a search for the newest effect:
--- "applied in timestamp order" is a sequence of edits to one value, and reading
--- only the last one would be a different rule for the two ADJUSTING arms, which
--- compose with what they find instead of replacing it (Minamo Scrollkeeper's
--- "increased by one", Gnat Miser's "reduced by one").
---
--- Those two adjust the Maybe rather than reaching past it, which is the whole of
--- how they meet a removal: fmap over Nothing is Nothing, so an adjustment applied
--- after Reliquary Tower has nothing to adjust and the player still has no maximum
--- (Reliquary Tower's own ruling). Applied after a set, it adjusts the number that
--- was set.
+-- CR 313.6's hand modifier is part of the fold's SEED and not one more effect:
+-- CR 902.5b makes it part of what the maximum hand size IS.
 --
 -- CR 107.1b is the reduction's floor: the calculation determining a maximum hand
 -- size cannot yield a negative number, and no exception in that rule is a hand
@@ -5871,33 +5704,16 @@ spendManaAsThoughActivating rows pid oid lender gs =
 -- player who activated it" -- and CR 601.2a for the spell half. Never the
 -- countering spell's controller: the protection is the victim's.
 --
--- Takes the VICTIM's id as well, for the Filter: Prowling Serpopard protects
--- only "creature spells", which is a question about the victim's own
--- characteristics and not about who controls it. Read through the same
--- matchesObject as CR 601.2f's cost adjustments and CR 601.3b's timing
--- permission, so "which objects does this effect name?" has one reading on this
--- axis.
---
--- CR 113.9's other subject needs no case of its own. An ability on the stack has
--- no card behind it -- Game.faceOf answers Nothing for one -- so
--- Projection.viewOfObject hands the matcher an object with no card types and no
--- colours: `And []` is true of it (Spider-Punk still stops a Stifle) and any
--- atom naming a quality is false of it (Prowling Serpopard does not). The rule
--- lives in the card's own filter rather than in a branch here.
---
--- A DISJUNCTION for CR 101.2's reason, the shape every prohibition here takes:
--- one applicable "can't" is enough and nothing outvotes it. CR 613.11's
--- timestamp order has nothing to order, since no answer depends on which ran
--- first.
+-- `oid` is the VICTIM, for the Filter: Prowling Serpopard protects only
+-- "creature spells". An ability on the stack (CR 113.9) has no card, so `And
+-- []` is true of it (Spider-Punk still stops a Stifle) and any atom naming a
+-- quality is false of it.
 --
 -- Takes the COUNTERER too, the spell or ability object on the stack doing the
 -- countering and never its source: Autumn's Veil's "by blue or black spells"
 -- leaves an ability from a blue permanent free to counter (its ruling), and
 -- that ability's own view has no colour. Its "you" is the victim's controller,
 -- the player the row protects.
---
--- Read LIVE through `applying`, like every other question in this module, so a
--- Spider-Punk destroyed earlier in the turn is simply not found (CR 604.2).
 cantBeCountered :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 cantBeCountered pid counterer oid gs =
   let stops (source, effect) = case effect of
@@ -6186,42 +6002,17 @@ ignoresPlayerHexproof = Foldable.any (\(_, e) -> HexproofExemption.players e && 
 -- neither that module nor Parun.Engine.Event.Core ever sees a PlayerEffect
 -- constructor.
 --
--- Hands back the PATTERNS rather than a yes/no, because CR 615.12's sentence is
--- about a damage EVENT and the printed narrowings name a quality of one:
--- Excruciator's names its own source. Reading a pattern against an event is CR
--- 615.1's own arithmetic, which Parun.Engine.Replacement.matchesDamagePattern
--- owns for the shields, and one reading of what a DamagePattern means is worth
--- more than a boolean asked here.
+-- Hands back the PATTERNS rather than a yes/no, since a printed narrowing names
+-- a quality of the damage EVENT (Excruciator's own source), which
+-- Parun.Engine.Replacement.matchesDamagePattern reads for the shields too. The
+-- SOURCE rides out because the pattern's Filter is resolved against it
+-- (Filter.IsSource).
 --
--- The SOURCE rides out because the pattern's Filter is resolved against it --
--- Filter.IsSource is Excruciator's clause naming the permanent that prints it,
--- and CR 109.5's "you" inside such a filter is that permanent's controller -- and
--- it is the Maybe `applying` already carries. A stored CR 611.2c effect names one
--- too: it is the object that resolved (Lava Burst's own "if Lava Burst would deal
--- damage"), so Filter.IsSource is answerable on both carriers -- the Maybe is the
--- shape Filter.contextFor takes rather than a row that lacks an id.
---
--- Gathered from EVERY still-playing player rather than from one, because
--- `applying` is indexed by player and this effect is not. That reading is EXACT
--- for PlayerScope.Related AnyPlayer, the scope Spider-Punk's possessive-free sentence
--- writes: AnyPlayer is in scope for everybody, so "some player has it applying"
--- and "it applies" are the same fact. Duplicated rows are why the caller folds
--- with `any` and not with a count.
---
--- A narrower scope would make them come apart, and no card may write one:
--- Parun.CardSpec's "no card narrows CR 615.12" lint sweeps both carriers
--- `applying` folds together -- the printed static ability and the stored
--- Effect.AffectPlayers -- and rejects any that pairs this effect with another
--- scope. There is nothing for a scope to select here anyway: CR 615.12's
--- sentence names a damage event, and its narrowings narrow the event rather
--- than the table.
---
--- CR 102.1's departed seats are already excluded, since Game.stillPlaying is
--- what `applying`'s own scope resolution folds over.
---
--- Read LIVE through `applying`, like every other question in this module, so an
--- Excruciator destroyed earlier in the turn simply stops being found and the
--- shields on the board go back to working (CR 604.2).
+-- Gathered from EVERY still-playing player, because `applying` is indexed by
+-- player and this effect is not: exact for PlayerScope.Related AnyPlayer, the
+-- only scope a card may write (Parun.EffectLintSpec's "no card narrows CR
+-- 615.12's "damage can't be prevented" by player"). Rows are duplicated, so the
+-- caller folds with `any` and not with a count.
 unpreventable :: GameState.GameState -> [(Maybe ObjectId.ObjectId, DamagePattern.DamagePattern)]
 unpreventable gs =
   let says (src, effect) = case effect of

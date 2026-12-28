@@ -558,16 +558,11 @@ representatives picked pcs gs candidates =
 -- (namedByStored) although their rows name a class rather than an object (CR
 -- 611.2c): the class is a Filter, and filterNames answers for it.
 --
--- Scratch.enteringCounters, Scratch.copyExceptionCounters,
--- Scratch.enteringPutters, Scratch.enteringTogether, Scratch.arrivals,
--- Scratch.enteredFrom, Scratch.contested, GameState.detachedBindings and
--- GameState.broughtIn are listed below because each holds ObjectIds, and NOT
--- because any board reaches this with one of them non-empty: the first three
--- are empty outside an entry loop, the next three outside a CR 608.2f action or
--- an arrival, the seventh outside a state-based action check, and the last two are CR 730's subgame
--- bookkeeping. They are in the list rather than in the account above because
--- requiring a field empty is the direction that cannot make a player's choice,
--- so an unreachable row is the cheap side to be wrong on.
+-- The Scratch fields and GameState.detachedBindings and GameState.broughtIn
+-- below hold ObjectIds but no board reaches this with one non-empty: each is
+-- empty outside an entry loop, a CR 608.2f action, an arrival, a state-based
+-- action check or CR 730's subgame bookkeeping. Listed because requiring a
+-- field empty is the direction that cannot make a player's choice.
 --
 -- Scratch.arrivals is required to hold no arrival rather than to be closed: an
 -- open scope with none names no object, and every simultaneous move opens one
@@ -648,8 +643,8 @@ rowNames oid gs kind row = case kind of
   StoredKind.PendingPreventionRider -> Mentions.preventionNames (searched oid) row
   StoredKind.PendingReplacementEffect -> Mentions.pendingDamageEffectNames (searched oid) row
   StoredKind.PendingSkipEffect -> Mentions.pendingDamageEffectNames (searched oid) (PendingSkipEffect.pending row)
-  -- One that runs nothing names only its own entering object, so it is
-  -- compared in `objects` (pendingAttacks) rather than searched: twin tokens
+  -- One that runs nothing names only its own entering object, so it is compared
+  -- in `objects` (lonePendingAttacks) rather than searched: twin tokens
   -- entering attacking under Kira Nerys, Firebrand each hold one.
   StoredKind.PendingEntryEffect
     | Seq.null (PendingEntryEffect.effects row) -> Monoid.Any False
@@ -926,29 +921,13 @@ affectedNames oid source gs affected = case affected of
 -- object" is the honest reading of the rule and requiring emptiness makes an
 -- unrelated phased-out permanent decide a pair it says nothing about.
 --
--- The haunting arm's VALUE side is the proved one: the scenario "an Elf a
--- haunting card in exile haunts is a candidate of its own" (data/scenarios/mana-source/) is a
--- haunt row naming one of three otherwise identical Elves, beside "a haunt row
--- that names no Elf leaves the elision standing", which is the same board with
--- the row's value moved.
---
--- The KEY side is a regression fence rather than a proof, and so is exiledWith's
--- value side, encoded's whole arm, exilePiles' whole arm and counteredWith's
--- whole arm. Every one of these relations but enteredWith and counteredWith
--- keys on an object that is not on the battlefield -- an exiled incarnation, or a permanent
--- GameState.battlefield excludes (CR 702.26b) -- so no such key can ever be a
--- mana-source candidate, and neutering `key == oid` below leaves the whole suite
--- green. The line stays because a row does name its key; do not read the green as
--- coverage. The per-object budgets, the other notes and logs are fences too: no
--- board in the suite gives one of two otherwise identical mana sources such a
--- row, but the last turn's attacks, which halls-of-mist's
--- ...-a-distinct-mana-source scenario proves. GameState.notes' is proved by the
--- scenario
--- cr-607-2e-a-sigardas-splendor-is-a-mana-source-of-its-own-by-the-life-total-it-noted
--- (data/scenarios/mana-source/). A note a mana source's own activation makes
--- (Ice Cauldron, Jeweled Amulet) never decides this line: the charge counter
--- put beside the note carries a fresh timestamp (Object.counterTimestamps, CR
--- 613.7c).
+-- The haunting arm's VALUE side is proved by the scenario "an Elf a haunting
+-- card in exile haunts is a candidate of its own"
+-- (data/scenarios/mana-source/), the last turn's attacks by halls-of-mist's
+-- ...-a-distinct-mana-source, and GameState.notes' by
+-- cr-607-2e-a-sigardas-splendor-is-a-mana-source-of-its-own-by-the-life-total-it-noted.
+-- Every other arm, and the KEY side, is a regression fence: do not read a green
+-- suite as coverage.
 namedByRelation :: ObjectId.ObjectId -> GameState.GameState -> Bool
 namedByRelation oid gs =
   let relates :: (v -> Set.Set ObjectId.ObjectId) -> Map.Map ObjectId.ObjectId v -> Bool
@@ -1173,26 +1152,17 @@ attackedLastTurnNames oid entry = case entry of
 -- but for a copied or merged token's creator, which textNames reads off the
 -- stamp.
 --
--- The promise arm is a REGRESSION FENCE: the one elision asking this is a mana
--- source's (Cost.chooseSource), and no board in the suite taps one of two
--- granters of a promised gift for mana, so dropping it leaves the suite green.
--- So is the creator arm: no board in the suite chooses between two mana
--- sources one of which created an emblem. So is the damage arm: no board
--- chooses between two sources one of which damaged an Ogre Enforcer. So is the
--- blitz arm: no board chooses between two sources one of which granted it.
+-- The promise, creator, damage and blitz arms are regression fences: no board
+-- in the suite asks them of a mana source (Cost.chooseSource).
 --
 -- A spell's targets reach Object.bindings at CR 601.2c (Cast.castProposed), so
 -- the window CR 601.2g opens for that same cast sees them, as it does every
 -- earlier spell's. Parun.ManaSourceSpec's "an Elf a spell on the stack targets
 -- is a candidate of its own" case drives an earlier spell's.
 --
--- The ATTACHMENT arm is proved rather than a fence, and Betrayal ({U} Aura,
--- "Whenever enchanted creature becomes tapped, you draw a card") is what proves
--- it: it changes nothing about its host, so the enchanted permanent projects
--- exactly like the one beside it, and only this line tells the two apart.
--- The scenario "an Elf enchanted by an Aura that changes nothing about it is
--- still a candidate of its own" (data/scenarios/mana-source/) is the case: the
--- three Elves project identically, so the offer of two sources is the attachment's.
+-- The ATTACHMENT arm is proved by the scenario "an Elf enchanted by an Aura
+-- that changes nothing about it is still a candidate of its own"
+-- (data/scenarios/mana-source/): the three Elves project identically.
 --
 -- The attachment of an object that has LEFT too: CR 608.2h hands an ability
 -- whose Aura is gone the host the Aura had (Parun.Types.LastKnown.host), so

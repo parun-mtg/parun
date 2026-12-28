@@ -7,7 +7,7 @@ module Parun.Types.Vanguard where
 --
 -- ONE type carrying both and not two optional fields on the face, because CR
 -- 313.6 and CR 313.7 each say "each vanguard card has" -- a vanguard with one
--- modifier and not the other is a card the rules do not describe. Parun.CardSpec's
+-- modifier and not the other is a card the rules do not describe. Parun.EffectLintSpec's
 -- "a card is a vanguard iff it has printed modifiers" lint is the corpus half of
 -- the same biconditional.
 --

@@ -420,7 +420,7 @@ data Filter keyword
     -- the battle it is attacking stands in this relation to the perspective (CR
     -- 109.5). The Protector is the third subject of CR 509.1a's and CR 802.4a's
     -- list; the Controller is Become the Pilot's "a permanent its owner controls".
-    -- Parun.BattleSpec's "CR 310.9d whole card: Synthetic Bulwark Snare reaches a
+    -- data/scenarios/battle's "CR 310.9d whole card: Synthetic Bulwark Snare reaches a
     -- creature attacking a battle you PROTECT" is what proves it reads CR 310.9d's
     -- protector and not the battle's controller.
     IsAttackingBattle Holder.Holder PlayerRelation.PlayerRelation

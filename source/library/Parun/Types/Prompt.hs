@@ -148,12 +148,8 @@ data Prompt r where
   -- | CR 103.2d: which of these sheet positions randomness draws next.
   -- RandomObject's reasons for carrying neither Decider nor PlayerId.
   RandomStickerSheet :: NonEmpty.NonEmpty Natural.Natural -> Prompt Natural.Natural
-  -- | Which card randomness named out of a printed spellbook
-  -- (Parun.Types.Conjure's card list) or the reference cards a conjure's or a
-  -- copy's filter admits (Prompt.ReferenceCards). RandomObject's shape and its reasons for
-  -- carrying neither Decider nor PlayerId, over NAMES rather than object ids
-  -- because a conjure's candidates are card data and no object exists yet; the
-  -- caller filters the answer back to a candidate.
+  -- | Which card name randomness drew from a spellbook (Parun.Types.Conjure) or
+  -- from Prompt.ReferenceCards' answer. Names, since no object exists yet.
   RandomCard :: NonEmpty.NonEmpty CardName.CardName -> Prompt CardName.CardName
   -- | Which card its controller CHOSE out of a printed spellbook (Follow the
   -- Tracks's "conjure a card of your choice from Follow the Tracks's
@@ -163,27 +159,12 @@ data Prompt r where
   -- and the caller filters the answer back to one.
   ChooseConjuredCard :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty CardName.CardName -> Prompt CardName.CardName
   -- | Which number randomness named from the first Natural to the second, each
-  -- equally likely: which of the top N places of a library a conjured card goes
-  -- to, 1 being the top (Parun.Types.LibraryDepth.AtRandomInTop), the number
-  -- an Effect.ChooseNumber at random binds, a ChosenQuality.Number at random
-  -- (Haktos the Unscarred), or the position of the pile an Effect.ChooseGroup
-  -- at random takes (Whims of the Fates), or of the selection of modes a
-  -- ModeSelection.ChooseExactlyAtRandom takes (Typhoid Mary, Fractured).
-  -- RandomObject's reasons for carrying neither Decider nor PlayerId; asked
-  -- only for two or more numbers, and the caller clamps the answer into range.
+  -- equally likely; not asked for one number, and the caller clamps the answer.
   RandomNumber :: Natural.Natural -> Natural.Natural -> Prompt Natural.Natural
   -- | Which player randomness named out of the offered set
   -- (Parun.Types.Effect.ChoosePlayerAtRandom, Parun.Engine.Setup.randomSeating's
   -- next seat, CR 806.3 / 807.3); RandomObject's shape, asked only for two or
   -- more.
-  --
-  -- ONE prompt where the deciding twin is two (ChooseOpponent beside
-  -- ChoosePlayer), because those two differ over an interpreter contract about
-  -- the CHOOSER -- whether the seat being asked is in the offer -- and this one
-  -- has no Decider to make that promise about. The offer is the whole question:
-  -- the payload's PlayerScope may put the resolving controller in it (Strax,
-  -- Sontaran Nurse) or leave them out (Ruhan of the Fomori), and Parun.CardSpec's
-  -- Strax case proves the first.
   RandomPlayer :: NonEmpty.NonEmpty PlayerId.PlayerId -> Prompt PlayerId.PlayerId
   -- | Which target randomness named for a slot filled at random
   -- (Parun.Types.TargetSlot's and Parun.Types.ChangeTargets' selection), one
@@ -1244,7 +1225,7 @@ data Prompt r where
   --
   -- Both halves spend one mana, so this never changes CR 601.2f's total. What
   -- it changes is WHICH unit of an oversupplied pool is consumed, and so what
-  -- floats -- proven by Parun.ManaSpec's "CR 601.2b whichever half of {G\/U} is
+  -- floats -- proven by data/scenarios/mana-symbol's "CR 601.2b whichever half of {G\/U} is
   -- announced, the OTHER floats" Gyre Engineer case.
   AnnounceHybridHalf :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ManaSymbol.ManaSymbol -> NonEmpty.NonEmpty ManaType.ManaType -> Prompt ManaType.ManaType
   -- | CR 118.7e / 106.8: which half of a hybrid symbol a cost reduction is

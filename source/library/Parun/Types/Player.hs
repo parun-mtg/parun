@@ -183,16 +183,6 @@ data Player = MkPlayer
     -- chooses among them by a rule of its own rather than by a card's filter, and
     -- CR 309.2d forbids anything else from bringing one in. One map would have
     -- Parun.Engine.Event.Outside.eligible offering dungeon cards to Burning Wish.
-    --
-    -- CR 707.13's copy created outside the game did NOT land here:
-    -- CR 109.1 makes it no card, so no wish may reach it, and it is an object for
-    -- the one resolution that offers its cast (GameState.outsideCopies). CR
-    -- 730.4's other half -- the main game's cards, which a subgame sees as
-    -- outside it -- deliberately did NOT land here: those are objects in a game
-    -- that is on hold rather than a count of printings a player set aside, so
-    -- they ride Parun.Types.GameState's outsideObjects and only for as long as
-    -- the subgame runs. Sticker sheets are outside the game too but are not
-    -- cards (CR 123.2); they ride `stickerSheets` below.
     outsideTheGame :: Map.Map PrintingId.PrintingId Natural.Natural,
     -- | CR 123.2 / 123.2c: the sticker sheets this player brought, revealed.
     -- Kept on the player for `dungeons`' reason: CR 728.1 and CR 730.2 rerun

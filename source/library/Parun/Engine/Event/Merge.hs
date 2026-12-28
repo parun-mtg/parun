@@ -42,30 +42,20 @@ import qualified Parun.Types.StickerPlacement as StickerPlacement
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Zone as Zone
 
--- CR 701.42b: "only two cards belonging to the same meld pair can be melded.
--- Tokens, cards that aren't meld cards, or meld cards that don't form a meld pair
--- can't be melded." What can be read off the board is: every named object is a
--- CARD (CR 108.2, so Source.OfCard and not a token, a copy or an ability), each
--- such card's layout is Meld (CR 713.1), each is somewhere a card can be PUT ONTO
--- the battlefield from, they share an owner, and each card's counterpart is
--- another of them (CR 713.2's pairs). Answers that owner, the zone the
--- cards are in, and each card's id paired with its printing, in the order the
--- objects were named -- the ids so that the caller's CR 608.2h records and its
--- CR 400.7 event name real departing incarnations rather than re-deriving them,
--- and the pairing so the two cannot fall out of step.
+-- CR 701.42b: the owner, the zone and each card's id with its printing, in the
+-- order named, where the objects can meld: cards of one owner whose layout is
+-- Meld, each one's counterpart among them, none already on the battlefield. The
+-- ids are the departing incarnations, for the caller's CR 608.2h records and CR
+-- 400.7 event.
 --
--- The BATTLEFIELD conjunct is rule 701.42a's own verb: "put them ONTO the
--- battlefield", which an object already there cannot be. It is not a candidate
--- filter dressed up -- a permanent admitted here would be deleted by the caller
--- with no CR 400.7 zone change and so none of CR 603.6c's leave-the-battlefield
--- triggers, which is a worse answer than rule 701.42c's "they stay in their
--- current zone". CR 713.1a's ability exiles both halves first, so no card in the
--- pool reaches this arm.
+-- A permanent admitted here would be deleted with no zone change and so no
+-- leaves-the-battlefield trigger; CR 713.1a exiles both halves first, so no
+-- card in the pool reaches that refusal.
 --
 -- The PAIR is read off each card's printing rather than off the ability: its
 -- melding ability finds its counterpart by name, which a copy effect fools until
 -- the exile ends it (CR 400.7), so a card of another pair can reach here.
--- Parun.MeldSpec's "CR 701.42b/701.42c a meld card of another pair melds nothing"
+-- data/scenarios/meld's "CR 701.42b/701.42c a meld card of another pair melds nothing"
 -- is the proof.
 --
 -- Two or more: one object is not a meld, and a melding ability whose counterpart
@@ -96,65 +86,31 @@ meldable victims gs = do
   Monad.guard (Foldable.all ((\x -> Foldable.elem x names) . snd . snd) cards)
   Just (owner, origin, fmap fst cards)
 
--- CR 731.2 / 702.140c: merge this spell with this permanent -- "place that
--- object on top of or under that permanent. That permanent becomes a merged
--- permanent represented by the card or copy that represented that object in
--- addition to any other components that were representing it." Answers whether
--- the merge happened; a spell with no card behind it, or a target that is gone,
--- leaves the board untouched.
+-- CR 731.2 / 702.140c: merge this spell with this permanent, answering whether
+-- it happened; a spell with no card behind it, or a target that is gone, leaves
+-- the board untouched.
 --
--- Here rather than beside Parun.Engine.Stack's CR 702.140c fork for `meld`'s
--- reason one rule over: the spell must stop being an object, which files its CR
--- 608.2h record, and that write is this module's.
+-- CR 731.2b: nothing enters, so no object is minted and runEntry is not called.
+-- The permanent keeps its Object row, and with it everything on it (CR 731.2c).
 --
--- WHAT IS NOT DONE HERE is the whole of CR 731.2b: no object is minted, no zone
--- index is written for the battlefield, and runEntry is not called -- "the
--- resulting permanent isn't considered to have just entered the battlefield". So
--- the CR 616.1 entry loop does not run, CR 603.6a's enters-the-battlefield scan
--- sees nothing, and CR 731.2c falls out with no work at all: the permanent's
--- Object row is the SAME row, so its timestamp, its summoning sickness, its
--- damage, its counters, its attachments and every continuous effect keyed on its
--- id are untouched. `meld`, which mints a permanent, is the shape this one is
--- deliberately not.
+-- The SPELL ceases to be an object rather than changing zones. forgetObject
+-- files its CR 608.2h record, so a later clause of the same resolution can
+-- still read its source.
 --
--- The SPELL leaves the stack by ceasing to be an object rather than by a zone
--- change: CR 731.2b says "that object leaves its previous zone and becomes part
--- of an object on the battlefield", which is no move to a zone that CR 400.7
--- could mint an incarnation in. forgetObject files the CR 608.2h record, so a
--- clause of the very resolution that merged them can still say what its source
--- was.
---
--- The ORDER is CR 702.140c's choice, already made by the caller: Over puts the
--- spell's printing at the head, which CR 731.2a then reads every characteristic
--- off, and Under puts it at the tail.
---
--- The CHARACTERISTICS the merge leaves are stamped here, into the same
--- Binding.copyOf a copy effect writes: CR 613.2a puts copy effects and merges in
--- one sublayer, CR 613.7 orders them by timestamp and CR 731.2a fixes this one's
--- at the merge, so the two sides are folded against what layer 1a had left each
--- of them at this moment (Projection.copiableCharacteristics of the spell and of
--- the permanent, both read BEFORE anything is rewritten) and the result replaces
--- whatever an earlier copy effect on the target had put there. See
--- Projection.withMergedAbilities for why the fold is over records rather than
--- over printed faces; see #3371.
+-- The CHARACTERISTICS are stamped into the Binding.copyOf a copy effect writes,
+-- CR 613.2a putting both in one sublayer: each side as layer 1a had left it,
+-- read BEFORE anything is rewritten, folded by Projection.withMergedAbilities
+-- (see #3371).
 --
 -- The EVENT is recorded last, after the merge has landed, so CR 702.140d's
 -- "whenever this creature mutates" trigger is gathered against a permanent that
 -- already projects rule 702.140e's added abilities -- which is what lets a
 -- Cubwarden merged UNDER trigger at all.
 --
--- The STATUS the merge leaves is CR 731.2e's: "if a merged permanent contains
--- face-up and face-down components, the permanent's status is determined by its
--- topmost component", so the topmost side's own facing is written onto the
--- permanent. A bare field write and nothing else, which is the rest of that
--- rule: no CR 613.7f timestamp, because rule 731.2e's second sentence says
--- "other effects don't count it as being turned face up" and CR 613.7f's new
--- timestamp is for a permanent that turns over; and no GameEvent.TurnedFaceUp,
--- so the turned-face-up abilities (CR 603.2) performTurnFaceUp records that
--- event for do not trigger. Each component keeps its own status
--- (Parun.Types.ShownComponent), so a face-down card under a face-up topmost one
--- stays face down (CR 731.2e) until CR 731.2f's Game.withFacing turns
--- them all.
+-- CR 731.2e: the topmost side's facing is written onto the permanent as a bare
+-- field write: no CR 613.7f timestamp and no GameEvent.TurnedFaceUp, since
+-- nothing turned over. Each component keeps its own status
+-- (Parun.Types.ShownComponent) until CR 731.2f's Game.withFacing.
 --
 -- Each side's record is read at LAYER 1a, before layer 1b's face-down
 -- substitution (Projection.copiableCharacteristicsFaceUp), which is CR 613.2a's
@@ -407,15 +363,8 @@ mergingComponent spell = case Object.source spell of
   Source.OfEmblem _ -> Nothing
   Source.OfInherentTrigger _ -> Nothing
 
--- `merge` above's refusal, asked BEFORE its side is chosen: CR 702.140c's
--- over-or-under is a real decision, and a question whose answer the next line
--- discards is not one the engine should put to a player. Parun.Engine.Stack asks
--- this first and takes the ordinary entry when it answers False, so the prompt
--- is raised only where the merge will actually happen.
---
--- The same two reads `merge` makes, and no other: a spell rule 731.2's "card or
--- copy" can name (`mergingComponent`), and a target whose components can be
--- named.
+-- `merge` above's refusal, asked by Parun.Engine.Stack BEFORE the side is
+-- chosen, so CR 702.140c's prompt is raised only where the merge will happen.
 mergeable :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mergeable sid target gs = case (Game.lookupObject sid gs, Game.lookupObject target gs) of
   (Just spell, Just permanent) -> case (mergingComponent spell, mergeComponents permanent) of

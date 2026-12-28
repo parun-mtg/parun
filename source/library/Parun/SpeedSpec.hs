@@ -26,10 +26,6 @@
 -- module writes a speed directly, and only cases about what READS speed use it --
 -- rule 702.179d admits one increase a turn, so a board at 4 is four turns of
 -- setup that would prove nothing the increase cases have not already proved.
---
--- cardDecreaseSpec is the group whose subject is not Muraganda Raceway. It
--- proves that a CARD's printed instruction reaches the speed opcode, through
--- Spikeshell Harrier, and its own header carries what is particular to it.
 module Parun.SpeedSpec where
 
 import qualified Data.Foldable as Foldable

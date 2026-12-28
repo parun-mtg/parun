@@ -205,7 +205,7 @@ data TriggerCondition
   | -- | CR 709.5i: the permanent gained the unlocked designation it lacked, or
     -- gained both. Not self-scoped (Balemurk Leech).
     --
-    -- The PlayerRelation reads the player who unlocked, proved by Parun.RoomSpec's
+    -- The PlayerRelation reads the player who unlocked, proved by data/scenarios/room's
     -- "CR 709.5i 'you' is the player who unlocked, not the Room's controller".
     RoomFullyUnlocked PlayerRelation.PlayerRelation
   | -- | CR 603.1b: several conditions, any of which fires the one ability that
@@ -247,7 +247,7 @@ data TriggerCondition
     -- which Parun.Engine.Event.Binding stamps for every Vehicle match: an
     -- intervening "if" counts that slot rather than the board, so it means only
     -- the creatures that paid the cost of the activation that caused the
-    -- trigger. Parun.CrewSpec's "CR 702.122e a second crewing this turn does not
+    -- trigger. data/scenarios/crew's "CR 702.122e a second crewing this turn does not
     -- trigger it again" and "crewed by exactly two" are what prove it.
     Crews CrewRole.CrewRole
   | -- | CR 603.10a: "whenever an opponent sacrifices an artifact" (Vengeful

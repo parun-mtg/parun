@@ -143,7 +143,7 @@ nestedCounts quantity =
 -- question as the arms above -- except CR 400.7j's fold, which names a slot
 -- rather than a reference.
 --
--- The OverBound arm's read is PROVEN rather than fenced: Parun.CardSpec's "the
+-- The OverBound arm's read is PROVEN rather than fenced: Parun.AbilitySlotLintSpec's "the
 -- lint itself catches a computed bound naming a slot through a player" plants a
 -- bound scoped this way and asserts the slot is reported.
 scopeRefs :: Scope.Scope keyword -> Set.Set (Either PlayerRef.PlayerRef SlotName.SlotName)

@@ -26,10 +26,6 @@ import qualified Parun.Types.CombatRestriction as CombatRestriction
 -- of what distinguishes them. The attacking bound is the one with a second key,
 -- CR 802.3a's "defenders".
 --
--- The wire format is unchanged by the conversion to a bundle: those three
--- payloads were already named objects, and giving each a record only supplied
--- the name their schema definitions needed.
---
 -- The attacking PAIRWISE arm has a fourth payload, which adds "defenders": the
 -- players the restricted creatures may not attack (CR 508.1b).
 codec :: Codec.Codec CombatRestriction.CombatRestriction

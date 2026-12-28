@@ -10,22 +10,6 @@
 -- over modes, references and tokens.
 module Parun.AbilitySlotLintSpec where
 
--- Aliased Condition.Type, matching Parun.Types.Count below and the project-wide
--- Aliased Filter.Type, not Filter, per the project-wide convention (FilterSpec):
--- Dotted, because Parun.Types.Keyword already holds the short alias here (the
--- The json layer's own modules, for the CR 701.3a completeness cross-check
--- The logic module, alongside Parun.Types.Modal below: unambiguous under one
--- alias because the two modules export disjoint names (TriggerSpec's
--- alone: it counts the atom in a card's ENCODED form, which is a traversal of the
--- convention (FilterSpec/CardSpec's Filter.Type note): Parun.Engine.Condition may
--- hand-maintained one below.
--- later be imported and must not collide.
--- precedent), and Modal.allEffects is how this lint reaches an activated or
--- reverse of TriggerSpec's split).
--- the evaluator module Parun.Engine.Filter may later be imported and must not collide.
--- triggered ability's effects (Card.allEffects only reaches the spell).
--- whole card written by somebody else and so an independent witness to the
-
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
@@ -455,14 +439,8 @@ triggeredAbilityOffendsGiven armed inherited ability =
 --   * Binding.attachedHost: what the source was attached to as the ability was
 --     activated, where it refers to that (Referent.hostReferredTo), so Plasma Caster's target is still judged against that creature
 --     once the Caster has moved.
---   * Binding.variableX, and ONLY when the ability's own cost prints an {X}:
---     CR 601.2b's "the player announces the value of that variable", measured
---     against what CR 602.2b calls "an activated ability's analog to a spell's
---     mana cost ... its activation cost" (Cinder Elemental). A printed X is an
---     ordinary slot read since #14 retired Quantity.X, so it arrives here like
---     any other, and the activation really does bind it -- leaving it out would
---     reject a read that works. The cast side's bullet in cardOffends below
---     states the same thing about a spell's cost.
+--   * Binding.variableX, and ONLY when the ability's own cost prints an {X} (CR
+--     601.2b, 602.2b; Cinder Elemental): the activation binds it then.
 --   * Binding.rollTotal, and only when the cost rolls a die, per `rollsAsCost`:
 --     Clay Golem's "where X is the result".
 --   * Resolve.definedSlots, the slot an effect of this ability MINTS rather than

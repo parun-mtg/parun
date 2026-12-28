@@ -293,62 +293,38 @@ continuesAfterDeparture gs = Foldable.length (GameState.seating gs) > 2
 -- shares -- which files its CR 608.2h record, hands over CR 604.2's lingering
 -- effects and deletes it with everything keyed on it.
 --
--- Leaving the game is not a zone change, so this does not funnel through
--- Event.changeZoneAttaching: no Moved event and no CR 616 replacement --
--- Parun.Engine.Sba's CR 704.5d token cease is the same shape for the same reason.
--- Each object's departure is recorded as a GameEvent.LeftTheGame so CR 603.6c's
--- second trigger event can be matched, below.
+-- Not a zone change: no Moved event and no CR 616 replacement. Each departure is
+-- recorded as a GameEvent.LeftTheGame, for CR 603.6c.
 --
--- Combat.blockers is DELIBERATELY left untouched. Above all the KEY must stay:
--- it is the record of blocked-ness (Combat.isBlocked), and CR 509.1h keeps a
--- creature blocked even once every blocker is removed from combat. Dropping the
--- key would make a blocked attacker read as UNBLOCKED and send its full damage
--- at the defending player, which CR 510.1c forbids. The departing blocker's id
--- is pruned from the set by Event.leaveTheGame's Game.ceaseCombat, as a zone
--- change prunes it, since CR 509.3e counts the creatures currently blocking. A
--- departing attacker's key is left alone, filtered by Damage.blockerAssignment's
--- CR 510.1d check.
+-- Combat.blockers is DELIBERATELY left untouched: its KEY is the record of
+-- blocked-ness (Combat.isBlocked), which CR 509.1h keeps when every blocker is
+-- gone; dropping it would send the attacker's damage at the player.
+-- Event.leaveTheGame's Game.ceaseCombat prunes the departing blocker's id from
+-- the set. A departing attacker's key is left alone too, filtered by
+-- Damage.blockerAssignment; Combat.attackers loses only the departing player's
+-- OWN entry.
 --
--- Combat.attackers loses only the departing player's OWN entry, and that much is
--- cleanliness rather than correctness: Damage.attackerAssignment's
--- Projection.powerOf already falls through for a missing id. An entry naming a
--- deleted PLANESWALKER as its target (CR 306.6) is left alone and read the same
--- way -- Combat.stillAttacked asks the battlefield (CR 506.4).
+-- Nor does it touch, CR 800.4a not reaching them:
 --
--- More things it deliberately does NOT touch, each because CR 800.4a
--- does not reach them:
+
+-- * the stored continuous effects, player effects and replacements, none of which
+
+-- is an object (CR 109.1); the control-granting ones are controlEffectsEnd's.
 --
---   * the rows already in StoredEffects.continuousEffects and
---     StoredEffects.playerEffects, and every row of
---     StoredEffects.replacements that grants nobody control. CR
---     109.1's list of what an object is does not include a stored continuous
---     effect, so the first clause does not end one just because its source left
---     -- a departing player's Giant Growth on someone else's creature keeps its
---     +3/+3 until cleanup. The effects this rule DOES end are the
---     control-granting ones, CR 800.4a's SECOND clause and so controlEffectsEnd's
---     job -- which is where the control-on-entry rows of StoredEffects.replacements
---     are dropped (givesControlOnEntryTo), and only those.
+
+-- * StoredEffects.delayedTriggers, no objects either; CR 800.4d stops one
+
+-- reaching the stack (Engine.apnapPlayers).
 --
---     StoredEffects.continuousEffects is the one of the three this function WRITES,
---     and only ever by adding: Event.leaveTheGame turns a departing permanent's
---     lingering static ability into a stored effect, which is CR 604.2's override
---     rather than anything CR 800.4a ends.
+
+-- * a CR 726 crowning watch in GameState.movedUntil whose controller is
+
+-- departing: Parun.Engine.Monarch.crown settles it.
 --
---   * StoredEffects.delayedTriggers. A delayed triggered ability that has not
---     triggered is not on the stack, so by CR 109.1 it is not an object either.
---     It stays, it triggers, and CR 800.4d is what stops it reaching the stack;
---     the filter is in Engine.apnapPlayers.
---
---   * a CR 726 crowning watch in GameState.movedUntil whose controller is the
---     departing player. CR 800.4a ends only effects which give that player
---     control, and an exile grants none. Whether that player's opponents
---     include the next monarch is decided at the crowning, by
---     Parun.Engine.Monarch.crown, under CR 102.3's reading recorded there. NOT
---     CR 102.2 -- this function only runs behind continuesAfterDeparture, so the
---     game began with more than two players (CR 800.1).
---
---   * any other row whose VALUE names a departing object; Event.leaveTheGame
---     says why each of those stays.
+
+-- * any other row whose VALUE names a departing object; Event.leaveTheGame says
+
+-- why.
 objectsLeaveWith :: GameState.GameState -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 objectsLeaveWith asOf pid gs =
   let -- CR 800.4n: objects the player owns in the ante do not leave the game,
@@ -428,23 +404,7 @@ objectsLeaveWith asOf pid gs =
 --     (Replacement.bucketOfEffect, CR 616.1's own classification) rather than as
 --     a rewrite constructor, so the rules core classifies and never identifies.
 --
--- That fourth carrier is a reading of CR 800.4a rather than a quotation of it,
--- and the reading is worth writing down. The row gives its controller control
--- of objects that do not exist yet, so the alternative is that CR 800.4a's
--- second clause does not name it and CR 800.4b catches the entry instead. That
--- loses twice. CR 800.4b's sentences are the entry sentences -- a token is not
--- created, an object "remains in its current zone" -- and the second of those
--- cannot be expressed here at all: Event.runEntry materializes the entering
--- permanent BEFORE the CR 616.1 loop runs, so leaving a resolving creature
--- spell on the stack would mean undoing a completed move. And a surviving row
--- stays a CR 616.1b candidate, so a second row would put a CR 616.1b choice to
--- the entering permanent's controller between a live rewrite and one that does
--- nothing -- Replacement.readsApplier answers True for this rewrite, so the
--- pair is not elided as indistinguishable. Ending the row forecloses both; CR
--- 800.4b is left untouched as the backstop for an entry that names a departed
--- player for some other reason (CR 800.4i's last known information, an
--- instruction directed at that player), which is where Event.createTokens'
--- guard still stands.
+-- That fourth carrier is a reading of CR 800.4a:
 -- docs/decisions/whether-a-player-leaving-ends-a-control-on-entry-replacement.md.
 --
 -- Control has a FIFTH source that is deliberately absent from that list: a
@@ -471,19 +431,11 @@ objectsLeaveWith asOf pid gs =
 -- exile, which is the bug this engine had; Parun.DepartureSpec's Meandering
 -- Towershell case is what catches it coming back.
 --
--- Card JSON could author a stored SetControllerToSource through
--- Effect.ModifyTarget, and this function does not end one -- but such an effect
--- is inert: Projection.layerTwo reads only Modification.SetController off
--- stored effects, Projection.controlGrants reads control-granting
--- static abilities off Projection.staticAbilitiesOf and never off stored effects, and
--- Projection.applyModification's SetControllerToSource arm is the identity. A
--- card authoring one would grant control to no one, so there is nothing here for
--- CR 800.4a to end (#199).
+-- A stored SetControllerToSource is inert, so there is nothing here for CR 800.4a
+-- to end (#199).
 --
--- CR 800.4a is immediate. Master Thief's ForAsLongAs condition would eventually
--- drop its effect through Expiry.sweepConditional, but a sweep runs only at the
--- next settle or the end of an instruction, and the gap between the two is
--- exactly the difference between the rule and an approximation of it.
+-- CR 800.4a is immediate, so Master Thief's effect is ended here rather than left
+-- to Expiry.sweepConditional's next sweep.
 controlEffectsEnd :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 controlEffectsEnd pid gs =
   let heldBy decider = case decider of
@@ -532,53 +484,9 @@ givesControlOnEntryTo pid active =
 -- ability, or a token somehow there. A SPELL is a card and left with the first
 -- clause.
 --
--- Empty by construction once the first two clauses have run, and the proof is
--- worth writing down rather than trusting. It is a proof about the objects THIS
--- clause reaches -- the non-cards -- and not about the stack as a whole:
--- remainingControlledExiled searches the stack too, because source 1 below can
--- answer `pid` for a stack object that IS a card.
---
--- Projection.controllerOf has THREE sources, and the claim is that after clauses
--- 1 and 2 none of them can answer `pid` for a surviving NON-CARD object on the
--- stack:
---
---   1. CR 110.2's DEFAULT controller (Projection.defaultControllerOf):
---      Object.enteredUnder where a rule recorded one, otherwise
---      Object.owner. Only CR 407.3's ante cards change Object.owner, and none
---      names an object on the stack, so the first clause deleted every object
---      `pid` owned. Object.enteredUnder is written by four writers and no
---      others (see Parun.Types.Object): Event.changeZoneAttaching for the effect
---      that put a permanent onto the battlefield (CR 110.2a),
---      Parun.Engine.Replacement's entry loop for a CR 616.1b rewrite of that,
---      Event.changeZoneCasting for the caster of a spell (CR 405.4), and
---      Game.setOwner, which pins a permanent's default controller before an
---      ante card changes its owner (CR 110.2). Only the third writes a stack
---      object, and what it writes is a CARD being cast -- which `notACard`
---      excludes -- so no object this clause reaches can carry one. A
---      battlefield permanent can (Meandering Towershell returned under a thief
---      who then leaves; Gather Specimens' victim; an artifact Timmerian Fiends
---      gave away), and so can a spell cast off another player's card, which is
---      what clause 4 is for.
---   2. a stored layer-2 SetController, whose PlayerId is BAKED at resolution
---      (CR 608.2h). The second clause deleted every stored effect whose payload
---      is `pid`, whichever object it affects.
---   3. a layer-2 control-granting STATIC ability
---      (Modification.SetControllerToSource, CR 613.1b), which
---      Projection.controlGrants re-derives from the battlefield. This one names
---      no player: by CR 109.5 its answer is controllerOf(source), the same
---      question one object further along, or a designation's holder still in
---      the game (CR 726.5), who is never `pid`.
---
--- Source 3 is therefore not a base case, and the proof is an induction over
--- Projection.layerTwo's fold: its running table starts empty, and each step
--- writes either source 2's player, a designation's holder still in the game, or
--- the controller the table already gives a source -- itself source 1, source 2,
--- an earlier write, or Nothing for a source that has been deleted. None of these
--- can be `pid`. That covers the case clause 1 alone does not: a departing player who CONTROLS a control-granting Aura they do not
--- OWN.
---
--- Written anyway, so a FOURTH source of control could not silently skip a
--- clause of this rule -- nothing would warn.
+-- Expected to be empty once the first two clauses have run, `pid`'s own objects
+-- and control effects being gone by then. Written anyway, so a new source of
+-- control could not silently skip a clause of this rule.
 nonCardStackObjectsCease :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 nonCardStackObjectsCease pid gs =
   let notACard oid = case Game.lookupObject oid gs of

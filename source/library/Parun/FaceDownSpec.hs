@@ -12,12 +12,7 @@
 --
 -- Most of rule 708's gameplay cases are scenarios in data/scenarios/face-down;
 -- what stays here is what a scenario cannot express (a unit call on a type, or
--- a state no card reaches). Defenestrated Phantom carries the half where a RULE
--- lists characteristics, and Soul Summons reaches rule 708 without a cast at all.
--- Manifest is no longer Soul Summons' alone: Cloudform manifests too, and
--- Parun.AuraSpec's GrantedEnchant group is where that one is proved. Manifest
--- Dread is the third, and the one that reaches CR 701.62 -- manifest of a card
--- CHOSEN from a looked-at group rather than off the top of the library.
+-- a state no card reaches).
 --
 -- Ainok Tracker is the SUBSTITUTION's card. {5}{R} Creature -- Dog Scout 3/3,
 -- "First strike / Morph {4}{R}". Every axis CR 708.2a substitutes is observable
@@ -26,18 +21,9 @@
 -- none, and a mana value of 6 against CR 202.3a's 0. A 2/2 morph creature would
 -- leave the headline assertion passing whether the substitution happened or not.
 --
--- Break Open is the FILTER's card, and reaches rule 708 from the outside: it
--- turns nothing over itself that Showstopping Surprise above does not, but its
--- "target face-down creature an opponent controls" is the only reason CR 110.5's
--- face-up/face-down status has to be askable of one candidate at a time
--- (Filter.IsFaceDown). Its target cases are data/scenarios/face-down's.
---
--- Primal Whisperer is the COUNT's card, and the same atom's other half: {4}{G}
--- Creature -- Elf Soldier 2/2, "This creature gets +2/+2 for each face-down
--- creature on the battlefield. / Morph {3}{G}". Break Open asks the status of one
--- candidate at a time; the Whisperer asks it of every permanent on the
--- battlefield and turns the tally into a number, which is the read
--- Parun.Engine.Count answers and no target slot reaches.
+-- Break Open asks CR 110.5's face-down status of one candidate at a time
+-- (Filter.IsFaceDown, data/scenarios/face-down); Primal Whisperer counts it over
+-- the battlefield.
 --
 -- Defenestrated Phantom is DISGUISE's card, and the reason the disguise group
 -- below says the rest: {4}{W}{W} Creature -- Spirit 4/3, "Flying / Disguise

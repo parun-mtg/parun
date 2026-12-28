@@ -54,7 +54,7 @@ data Pool
     --
     -- Not CR 115.4's AnyTarget narrowed by a Filter. That rule's four-way is a
     -- different printed template, and a card's Filter is its own restriction
-    -- rather than the pool's; Parun.PlaneswalkerSpec's "CR 115.2 a 'player or
+    -- rather than the pool's; data/scenarios/planeswalker's "CR 115.2 a 'player or
     -- planeswalker' spell offers neither Goblin" is what holds the two apart.
     PlayersAndPlaneswalkers
   | -- | CR 115.2 clause (a) over Permanents: battlefield permanents (ToObject)

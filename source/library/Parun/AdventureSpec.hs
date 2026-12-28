@@ -64,7 +64,7 @@ spec s registry = Spec.describe s "Adventure" $ do
   -- legal target either way and an absent offer is never about targeting.
   --
   -- Parun.Engine.Resolve.Effect.offerCast directly, so the bound is a parameter and
-  -- one board reads both sides of it. Parun.KeywordTriggerSpec's "CR 702.85a
+  -- one board reads both sides of it. data/scenarios/keyword-trigger's "CR 702.85a
   -- cascading into an adventurer card withholds the half the bound refuses" is the
   -- same rule through a real cascade, where the bound is the cascading spell's own
   -- mana value and only one side of it can be shown.

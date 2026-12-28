@@ -194,7 +194,7 @@ protectorCandidates teams pc controller playing
 -- can't be one, carries no rider at all. Rule 704 governs where it disagrees with
 -- 310.11's shorter statement, since 310.11's own last sentence defers to it
 -- ("This is a state-based action (see rule 704)"). The disagreement is reachable
--- in a real game, and Parun.BattleSpec's "CR 704.5y whole cards: a protector who
+-- in a real game, and data/scenarios/battle's "CR 704.5y whole cards: a protector who
 -- steals the battle stops being its protector" is the board: the designated
 -- protector takes the battle with Zealous Conscripts, whose GainControl draws
 -- from Pool.Permanents.
@@ -365,7 +365,7 @@ defenseOn oid gs = case Game.lookupObject oid gs of
 --
 -- Both halves are rule 704.5v's own width -- ANY ability, where rule 704.5s says
 -- "a chapter ability". So the pending half is every object an ability has
--- triggered from, not only CR 310.12b's: Parun.BattleSpec's "CR 704.5v whole card:
+-- triggered from, not only CR 310.12b's: data/scenarios/battle's "CR 704.5v whole card:
 -- a Siege at defense 0 waits for its own enters ability" is the case where the
 -- defeat ability is not among them.
 --

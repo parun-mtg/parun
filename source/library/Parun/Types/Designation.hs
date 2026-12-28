@@ -33,52 +33,15 @@ module Parun.Types.Designation where
 -- A payload and not a constructor apiece, by Parun.Types.Scaling's argument:
 -- what separates renown from monstrosity is WHICH mark, which is a value.
 --
--- What the type does NOT cover is every other thing the CR calls a designation,
--- because none of them has this shape:
+-- NOT here, their shapes differing: the Ring-bearer (per player,
+-- Object.ringBearerFor), the monarch (GameState.crowns), the city's blessing and
+-- enduring story (Player.designations), day and night (Parun.Types.Daytime),
+-- goaded (per player and expiring, Object.goadedBy), and a Class level, a number
+-- (Object.classLevel).
 --
--- * CR 701.54b's Ring-bearer is per-player -- Object.ringBearerFor is a
---   `Maybe PlayerId`, and CR 701.54a ends it on a change of control, which none
---   of the marks here has.
---
--- * CR 726.1's monarch designates a PLAYER, so it lives on GameState.
---
--- * CR 702.131c's city's blessing and CR 702.195b's enduring story designate a
---   PLAYER too, and are each other's twin rather than the monarch's: both rules
---   let any number of players hold the mark at once, where CR 726.3 makes the
---   monarch unique, so they ride Player.designations as a set per seat
---   (Parun.Types.PlayerDesignation).
---
--- * CR 732.1's day and night designate the GAME (Parun.Types.Daytime).
---
--- * CR 701.15b's goaded is per-player AND expiring, the Ring-bearer's two
---   objections at once: Object.goadedBy is a set of seats, since CR 701.15c lets
---   several players goad one creature, and CR 701.15a ends each entry at that
---   player's next turn rather than when the permanent leaves the battlefield.
---   Effect.Undesignate still ends it, by Parun.Types.LosableDesignation.
---
--- * CR 717.2b's level is a NUMBER -- "a level is a designation that any permanent
---   can have" -- so it is Object.classLevel, a Maybe Parun.Types.ClassLevel, read
---   by Quantity.ClassLevel. A constructor here plus a designationValues entry
---   could not answer CR 717.2a's "level N or greater" either: CR 717.2d gives a
---   permanent that was never levelled a level of 1, where a mark nobody set has
---   no value at all.
---
--- Membership here says the mark is STORED and READ alike; it does not say the
--- marks are interchangeable, and two places deliberately keep them apart. What
--- SETS one differs: CR 702.112a mints renown's trigger, CR 701.37a's monstrosity
--- is an activated ability's clause, CR 701.60a's suspect is an instruction
--- another card gives, and CR 720.3a's "to solve" is an end-step trigger the Case
--- itself carries. What READS one differs more: CR 701.60c hangs menace and
--- "this creature can't block" off `Suspected` alone (Parun.Engine.Projection and
--- Parun.Engine.CombatRestriction case on this constructor for it), and CR 701.60a
--- lets a SPELL OR ABILITY end `Suspected`, as CR 723.3b does `Prepared`, which
--- Effect.Undesignate writes -- no rule takes renowned, monstrous, solved,
--- harnessed or saddled away, the last of those ending on the clock instead.
--- `Prepared` also ends by rule: CR 723.3c's last sentence, which
--- Parun.Engine.Cast writes at CR 601.2i. What it adds that no other mark has is a
--- RULE's precondition on GAINING it and an object minted as it is gained, both
--- Parun.Engine.Prepare's; an EFFECT's "can't become" on any mark is
--- Parun.Types.RestrictedAction's BecomeDesignated.
+-- Suspected alone carries rules of its own beyond the mark (CR 701.60c), read off
+-- this constructor by Parun.Engine.Projection and Parun.Engine.CombatRestriction;
+-- Prepared alone has a rule gating the gain (CR 723.3a, Parun.Engine.Prepare).
 data Designation
   = -- | CR 702.112b: renowned, the marker rule 702.112a's renown ability sets.
     Renowned

@@ -109,20 +109,8 @@ data ActivatedAbility card ability = MkActivatedAbility
     -- loses this ability" is a layer-6 removal of the very ability that created
     -- it, and Modification.LoseNamedAbility carries the name back.
     --
-    -- A MAYBE field rather than a second Modification arm reading a positional
-    -- index, and rather than a name every ability must invent. This module's own
-    -- header rules out the index -- Action.Activate carries the ability by VALUE
-    -- and validates by membership, so no index into a face's list is a reference
-    -- the rules could follow -- and a required name would put a made-up string on
-    -- every ability in data/cards/ to serve the handful that are referred to.
-    -- Parun.Types.Search.quantity takes the same fork one type over: absent means "no
-    -- such clause was printed", which is a different fact from any name.
-    --
-    -- NOT an identity: two abilities may share a name, and a removal naming it
-    -- removes both. Nothing in the rules gives an ability an identity distinct
-    -- from its text, and CR 613.1f removes abilities rather than one instance of
-    -- one, so a name is a REFERENCE the card's own author writes and parun's card
-    -- lint checks, never a key the engine assumes unique.
+    -- A reference and not an identity: two abilities may share a name, and a
+    -- removal naming it removes both.
     name :: Maybe AbilityName.AbilityName,
     -- | CR 702: the keyword whose rules this ability is under, or Nothing for an
     -- ability no keyword bears on -- which is nearly all of them.

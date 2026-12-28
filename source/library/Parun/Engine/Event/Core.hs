@@ -2,29 +2,13 @@
 
 -- The core of the event pipeline (CR 603/614/616): the single zone-change
 -- funnel, CR 616.1's loop, the `apply` that carries out a chosen replacement,
--- and what is mutually recursive with them. Nothing else belongs here. The
--- sibling Parun.Engine.Event.* modules below this one hold what it calls and
--- does not recurse through (Record, Counters, Mint, ...); the ones above it
--- (Move, Destruction, Create, ...) are entry points over it. The trigger side
--- lives beside it: the sole casing on TriggerCondition is
--- Parun.Engine.Event.Match, what a match binds is Parun.Engine.Event.Binding,
--- and the scan that gathers triggers is Parun.Engine.Event.Trigger. Callers
--- import each module they use under the one Event alias.
+-- and what is mutually recursive with them. Nothing else belongs here.
 --
--- The loop and the funnel share a module because the rules make them mutually
--- recursive, not because either is convenient here: a zone change raises its
--- event through the loop, because CR 614.1's replacement effects "watch for a
--- particular event that would happen" and a zone change is one of those events,
--- and applying a chosen rewrite can itself
--- change zones -- CR 614.1c's "as this permanent enters, sacrifice any number of
--- permanents" is a replacement whose application is a CR 701.21a sacrifice. The
--- SELECTION half -- which effects exist, which apply, how they bucket, who
--- chooses, how a row is spent -- stays in Parun.Engine.Replacement, which this
--- module calls down into and which must never import this one.
---
--- changeZone lives here rather than in Parun.Engine.Game so it can read the
--- projection -- Projection imports Game, so a Game.changeZone reading it would be
--- an import cycle.
+-- One module because a zone change raises its event through the loop, and
+-- applying a rewrite can change zones (CR 614.1c's as-enters sacrifice).
+-- Choosing among replacements is Parun.Engine.Replacement's, which must never
+-- import this module. changeZone can't live in Parun.Engine.Game: it reads the
+-- projection, which imports Game.
 module Parun.Engine.Event.Core where
 
 import Control.Monad ((>=>))
@@ -302,160 +286,63 @@ transformSource oid = do
       transformed turned
       pure (not (Foldable.null turned))
 
--- CR 119.4: the payment is subtracted from the player's life total. The CR 704.5a
--- state-based action that may follow is the existing one in Parun.Engine.Sba --
--- paying to exactly 0 is a legal payment, not a barred one.
+-- CR 119.4: pay `n` life through resolveLifeLoss, as LifeLossCause.ByPayment,
+-- so a replacement watching life loss reaches a payment (Ashiok, Wicked
+-- Manipulator). Only the settled loss is subtracted, recorded and returned (CR
+-- 614.6, docs/decisions/how-much-life-a-replaced-payment-pays.md); whether the
+-- amount charged can be paid is `canPayLife`'s question. CR 119.4b's 0 loses
+-- nothing: resolveLifeLoss declines it.
 --
--- CR 119.4's own last clause, "in other words, the player loses that much life",
--- is why this goes through resolveLifeLoss, CR 614.1's funnel for the class, and
--- carries LifeLossCause.ByPayment: a replacement that watches life loss reaches a
--- payment, and one scoped to damage does not. What is SUBTRACTED is the settled
--- loss, which a row may have grown, shrunk, or removed outright -- Ashiok, Wicked
--- Manipulator exiles cards instead and no life moves at all (CR 614.6). What the
--- cost CHARGED is unchanged either way, and is `canPayLife`'s business rather than
--- this function's, which is Ashiok's own ruling: its ability "doesn't allow you to
--- attempt to pay an amount of life greater than your current life total".
---
--- Monadic, unlike the pure writes beside it, because applying a replacement can
--- ask a player a CR 616.1 question. All four callers -- the mana-and-life
--- settlement and the CostComponent.PayLife arm in Parun.Engine.Cost, and the CR
--- 614.1c pay-or-enter-tapped and pay-any-amount rewrites below -- already run in
--- Game.
---
--- CR 119.4b's always-payable 0 loses nothing: resolveLifeLoss declines a zero
--- itself, so it records nothing and writes nothing.
---
--- `settle` is drawSeries', for the draws Lich makes in place of the gain Strong,
--- the Brutish Thespian makes in the payment's place.
---
--- The loss it records and returns is the settled one, carrying ByPayment, which
--- is what Font of Agonies counts and Plague of Vermin's "life they paid this
--- way" reads: docs/decisions/how-much-life-a-replaced-payment-pays.md.
+-- `settle` is drawSeries', for the draws a replacement can make in the
+-- payment's place.
 payLife :: Settle.Settle -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game Natural.Type.Natural
 payLife settle pid n = do
   settled <- resolveLifeLoss settle LifeLossCause.ByPayment pid n
   Life.loseLifeTotal LifeLossCause.ByPayment pid settled
   pure settled
 
--- The turning-over itself, once whatever allowed it has allowed it: the status
--- write, CR 708.11's replacement loop, and CR 708.7's event, in that order and
--- for the reasons the notes below give.
+-- CR 708.7 / 708.11: turn a permanent face up once something has allowed it:
+-- the status write, the CR 616.1 loop, then the event, in that order. The one
+-- funnel for FaceDown.turnFaceUp's special action and turnFaceUpByEffect, since
+-- CR 701.40g restricts the turning over whatever proposed it. `road` is the
+-- procedure and the cost paid, Nothing for an effect
+-- (Parun.Types.ProposedEvent).
 --
--- ONE funnel for every road up. The special action above reaches it after CR
--- 116.2b's payment; an Effect.TurnFaceUp reaches it through turnFaceUpByEffect,
--- having paid nothing. CR 701.40g is the whole reason the two share a body
--- rather than each writing the status: the rule replaces the TURNING OVER and
--- says nothing about what proposed it, so a guard on one road would leave the
--- other one wrong.
---
--- The procedure and the cost it paid are Maybe for that same asymmetry -- see
--- Parun.Types.ProposedEvent.
---
--- CR 708.8 falls out of the shape and is not implemented anywhere: "any effects
--- that have been applied to the face-down permanent still apply to the face-up
--- permanent", and this writes one status field on one object -- no CR 400.7
--- incarnation is minted, so damage, counters, attachments, Auras and every
--- continuous effect naming the object ride through untouched. Its last sentence
--- is the same non-event: nothing here is a battlefield entry, so no
--- enters-the-battlefield ability is offered one.
---
--- The TIMESTAMP is the exception on that list, and CR 613.7f is why: "a permanent
--- receives a new timestamp each time it turns face up or face down". Game.turnFacing
--- writes it, so this road and Parun.Engine.Resolve's Effect.TurnFaceDown arm cannot
--- disagree about the rule.
---
--- CR 708.11 is the one thing here that is NOT a bare write: "if a face-down
--- permanent would have an 'As [this permanent] is turned face up . . .' ability
--- after it's turned face up, that ability is applied WHILE that permanent is
--- being turned face up, NOT AFTERWARD". That is why the CR 616.1 loop runs
--- between the two writes below rather than after both -- see the note at the
--- call.
+-- CR 708.8 needs nothing: no CR 400.7 incarnation is minted, so whatever is on
+-- the object rides through. Game.turnFacing gives it CR 613.7f's new timestamp.
 performTurnFaceUp :: PlayerId.PlayerId -> Maybe (TurnUpProcedure.TurnUpProcedure, Cost.Cost Keyword.Type.Keyword) -> Maybe Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game ()
 performTurnFaceUp pid road announcedX oid = do
   gs <- State.get
   if Status.revealsInsteadOfTurningUp oid gs
     then
-      -- CR 701.40g / 731.2g: its controller reveals it, it stays face down,
-      -- and NOTHING below runs. The rule's second sentence -- "abilities that
-      -- trigger whenever a permanent is turned face up won't trigger" -- is
-      -- exactly the GameEvent.TurnedFaceUp that is never recorded, and CR
-      -- 614.1e's loop is skipped with it, since a permanent that did not turn
-      -- over was never being turned over. data/scenarios/visibility's CR
-      -- 701.40g case proves the reveal.
+      -- CR 701.40g / 731.2g: its controller reveals it, it stays face down, and
+      -- nothing below runs, so no TurnedFaceUp is recorded.
+      -- data/scenarios/visibility's CR 701.40g case proves the reveal.
       Foldable.for_ (Projection.controllerOf oid gs) $ \controller ->
         Reveal.reveal RevealCause.Ordinary controller oid
     else do
-      -- CR 708.8: the copiable values revert, which for parun is the status
-      -- flipping -- Game.faceOf reads it, so the substitution simply stops
-      -- applying and the card's own face answers again. Through Game.turnFacing,
-      -- which carries CR 613.7f's new timestamp with the write.
+      -- CR 708.8: Game.faceOf reads the status, so the card's own face answers
+      -- again.
       State.modify' (Game.turnFacing Facing.FaceUp oid)
-      -- CR 708.11 / 614.1e: the "as this permanent is turned face up"
-      -- abilities, applied HERE -- after the status write and before the
-      -- event record -- which is the rule's "while that permanent is being
-      -- turned face up, not afterward" written as a position in this
-      -- function.
+      -- CR 708.11 / 614.1e: the "as this is turned face up" abilities. AFTER
+      -- the status write, so the permanent has its abilities back (CR 708.2a),
+      -- and BEFORE the event record, so they precede a turned-face-up trigger.
       --
-      -- AFTER the status write, and that placement is what makes the rule's
-      -- "would have ... AFTER it's turned face up" answerable without a
-      -- counterfactual: the permanent has its abilities back by now (CR
-      -- 708.2a took them away only while it was face down), so
-      -- Projection.replacementsAffecting simply sees the row. Running the
-      -- loop first would collect from a permanent holding none of the card's
-      -- abilities and apply nothing.
-      --
-      -- BEFORE the event record, and that half is observable: a CR 614.1e
-      -- ability and a turned-face-up trigger on one card would otherwise be
-      -- ordered the wrong way round, and CR 708.11's "not afterward" is
-      -- exactly the sentence that decides it. Parun.FaceDownSpec's "Asking again"
-      -- group is what proves this body is reached only from
-      -- turnFaceUp's PAID branch rather than on every ask: a permanent that
-      -- is already face up has its megamorph row too, so a loop run on the
-      -- refused call would put a second counter on.
-      --
-      -- Monad.void discards the Nothing that would mean the turning does
-      -- not happen. No arm reachable from this event returns one -- CR
-      -- 614.1e's abilities add to the turning over rather than replacing it
-      -- -- and there is nothing left to cancel by this point anyway: the
-      -- status is already written.
+      -- Monad.void: no arm reachable from this event cancels it.
       Monad.void (applyReplacements (ProposedEvent.WouldTurnFaceUp oid road))
-      -- CR 708.7 through CR 603.2: Skirk Marauder's "when this creature is
-      -- turned face up" watches for this, and this is the only place in the
-      -- engine that writes it.
+      -- CR 708.7 / 603.2: the only writer of this event. Every caller has
+      -- refused an already-face-up permanent, whose ability would otherwise
+      -- fire again; Parun.FaceDownSpec's "Asking again" group proves it.
       --
-      -- AFTER the status write, matching CR 702.37e's own order. Not
-      -- observable either way: CR 117.5's scan runs at
-      -- Engine.settleForPriority and reads the log later, never between
-      -- these two lines, so no reader can see the permanent mid-turnover.
-      --
-      -- Reached only from a caller that has already refused an
-      -- already-face-up permanent -- turnFaceUp's canTurnFaceUp, and
-      -- turnFaceUpByEffect's own face-down guard -- and THAT is observable:
-      -- such a permanent has its text back, so an event recorded on a
-      -- refused call would fire the ability again. Parun.FaceDownSpec's "Asking again"
-      -- group asks twice to prove it.
-      --
-      -- The X chosen for the cost rides the event for CR 702.37f and CR
-      -- 702.168e, and the player who turned it for Growing Dread's "whenever
-      -- you turn" (Parun.Types.TurnedFaceUp).
+      -- The X chosen for the cost rides the event (CR 702.37f, 702.168e), as
+      -- does the player who turned it (Growing Dread,
+      -- Parun.Types.TurnedFaceUp).
       State.modify' (Record.recordEvent (GameEvent.TurnedFaceUp TurnedFaceUp.MkTurnedFaceUp {TurnedFaceUp.object = oid, TurnedFaceUp.player = pid, TurnedFaceUp.announcedX = announcedX}))
 
--- CR 708 by way of an Effect.TurnFaceUp: Showstopping Surprise's "turn it face
--- up if it's face down", with no cost, no procedure and no CR 116.2b special
--- action anywhere in it.
---
--- THREE guards and no more. It is a permanent, so a card the effect reached in
--- some other zone has no face to turn (CR 110.1); it is FACE DOWN, which is
--- the card's own "if it's face down" -- CR 708.2b's mirror, and the same
--- conjunct FaceDown.canTurnFaceUp opens with; and no effect says it can't be
--- turned face up (CR 101.2), FaceDown.canTurnFaceUp's last conjunct. Nothing about a card type, a mana cost or a
--- morph ability: those are CR 701.40b's and CR 702.37e's price lists and belong
--- to the procedures, not to the turning-over. CR 701.40g is the one restriction
--- that survives, and it lives in performTurnFaceUp because it is about the
--- turning-over rather than about the road.
---
--- `pid` is the player who turns it (Parun.Types.TurnedFaceUp); CR 701.40g's
--- reveal is the permanent's own controller's, which performTurnFaceUp reads.
+-- CR 708: an effect turns a permanent face up (Showstopping Surprise), with no
+-- cost, procedure or CR 116.2b special action. CR 701.40g is
+-- performTurnFaceUp's. `pid` is the player who turns it
+-- (Parun.Types.TurnedFaceUp).
 turnFaceUpByEffect :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 turnFaceUpByEffect pid oid = do
   gs <- State.get
@@ -475,42 +362,18 @@ turnFaceUpByStatus oid = do
   gs <- State.get
   Foldable.for_ (Projection.controllerOf oid gs) (\x -> turnFaceUpByEffect x oid)
 
--- CR 701.26a: turn one permanent sideways from an upright position, and record
--- that it did. The single funnel every route that taps goes through --
--- Parun.Engine.Cost.tapObject for a cost component, Parun.Engine.Resolve's
--- Effect.Tap opcode, CR 508.1f's attacker declaration in
--- Parun.Engine.Combat.declareAttackers, and CR 701.19a's regeneration in `apply`
--- below -- so that a card watching for a tap sees every one of them. Each
--- caller names who tapped: the payer, the attacking player, the resolving
--- object's controller (CR 608.2c) or the regenerating permanent's controller.
+-- CR 701.26a: tap one untapped permanent for `tapper` and record it. The single
+-- funnel for every tap, so a card watching for one sees them all. An
+-- already-tapped permanent is left alone, or CR 603.2e's trigger would fire
+-- again. A permanent entering tapped does not come through here (CR 603.2e).
 --
--- Rule 701.26a's SECOND sentence is the guard: "only untapped permanents can be
--- tapped", so an already-tapped permanent is left alone and nothing is recorded.
--- The write on its own is idempotent and the guard would be redundant for it; the
--- EVENT is not, and CR 603.2e's "they don't ... retrigger if it persists" is
--- exactly what a second record would break.
+-- CR 614.1a's Illusionary Mask is applied here, before the write, with no
+-- ProposedEvent: no other replacement effect reaches a tap (Scryfall `o:"become
+-- tapped" o:instead`, 2026-10-22), so CR 616.1 has one candidate.
 --
--- What does NOT come through here is a permanent entering the battlefield tapped
--- (`Status.enterTapState`, and Parun.Engine.Resolve.Common.putOntoBattlefield) -- CR 603.2e's other
--- sentence, and the reason neither comes through here.
---
--- CR 110.5 makes tapped a PERMANENT's status, which every caller above already
--- has: a cost's tap candidates, an attacker, a regenerating permanent and the
--- Effect.Tap opcode's victims are all on the battlefield.
---
--- CR 614.1a's Illusionary Mask is applied here, before the write: "would ...
--- become tapped, instead it's turned face up and ... becomes tapped". No
--- ProposedEvent carries rule 701.26a's tap, because no other replacement effect
--- reaches it (Scryfall `o:"become tapped" o:instead`, 2026-10-22, the Mask
--- alone), so CR 616.1 has one candidate and applying it here is that loop. A
--- printing that replaced tapping in some other way would want the event.
---
--- CR 101.2 is the other guard: a permanent an effect says can't become tapped
--- (Prohibition.TapExceptAttacking) is left alone unless `cause` is its
--- declaration as an attacker -- Ood Sphere's exception, and its ruling's "can't
--- be tapped by effects or tapped to pay any costs". A cost never reaches here
--- with one: Parun.Engine.Cost's candidates and TapThis gate drop it first (CR
--- 118.3).
+-- CR 101.2: a permanent that can't become tapped
+-- (Prohibition.TapExceptAttacking) is left alone unless `cause` is its attack
+-- declaration. A cost drops such a permanent before reaching here (CR 118.3).
 tap :: TapCause.TapCause -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 tap cause tapper oid = do
   before <- State.get
@@ -576,136 +439,47 @@ resolveZoneChange asOf discarded requestedPosition resolving zc = do
 applyReplacements :: ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent)
 applyReplacements = applyReplacementsIn Settle.none Nothing Set.empty Set.empty
 
--- CR 608.2f / 704.3: `asOf` is the board a BATCH's candidates are read from --
--- `Just` the state the batch began in, or `Nothing` for the live board. Only the
--- destroy funnel passes `Just` (`destroy`, `Destruction.destroyInBatch`), along with
--- the graveyard moves it and Parun.Engine.Sba's put-into-graveyard batch make
--- through `changeZoneInBatch`, and Parun.Engine.Damage's CR 120.4c life-loss
--- pass, whose floor alone reads the running total (Replacement.changesLoss).
--- Everything else is a lone event and wants the live board. CR 608.2f and CR
--- 704.3 make a batch ONE event, so CR 614.4 asks which effects existed before
--- the BATCH, not before the member being processed
--- -- otherwise Rest in Peace animated by Opalescence and swept by Day of
--- Judgment answers according to an order CR 608.2f gives nobody the right to
--- decide.
+-- CR 608.2f / 704.3: `asOf` is the board a BATCH's candidates are read from:
+-- `Just` the state the batch began in, `Nothing` for a lone event's live board.
+-- A batch is one event, so CR 614.4 asks which effects existed before the
+-- batch, not before the member being processed.
 --
--- `asOf` and `batch` both name a batch, and they are OPPOSITES: `asOf` widens
--- the candidate set to include effects of permanents the batch is itself
--- removing, while `batch` NARROWS the copy-target set to exclude permanents
--- entering beside the loop's subject. Deliberately not one parameter: different
--- batches and different readers. Effect.MoveToZone's CR 608.2f batch
--- (Parun.Engine.Resolve) supplies both, and even there they hold different values
--- -- the pre-batch board against the ids that have already arrived out of it.
+-- `asOf` widens the candidates to effects of permanents the batch removes;
+-- `batch` narrows them, excluding what enters beside the subject.
 --
--- What `asOf` does NOT freeze: the FLOATING store stays live (see
--- Replacement.collect), because CR 614.3 has Replacement.consume spend a one-shot
--- as it applies and a frozen
--- store would hand a spent regeneration shield to the next member of the batch
--- (a one-use ENTRY row stays for every member, the batch's entries being one
--- event: Replacement.consume);
--- the loop still RE-COLLECTS every iteration, so CR 616.1f and CR 616.2 are
--- untouched; and `apply`'s writes and Replacement.choose's chooser lookup read the LIVE
--- state. A permanent that ENTERED after the batch began therefore contributes
--- nothing, which is CR 614.4 read the other way. No producer today, so that half
--- is unexercised.
+-- `asOf` does NOT freeze the floating store (Replacement.collect), since CR
+-- 614.3 spends a one-shot as it applies. The loop still re-collects every
+-- iteration (CR 616.1f, 616.2), and `apply`'s writes and Replacement.choose
+-- read the live state.
 --
--- `batch` is the set of ids entering the battlefield AT THE SAME TIME as this
--- loop's subject, NOT counting the subject itself -- every door subtracts it
--- before passing the set. THREE readers narrow by it, on three different rules.
--- The loop's own candidate filter is the first (CR 614.12; see `loop`), and two
--- of `apply`'s entry arms are the other two:
+-- `batch` is the ids entering the battlefield at the same time as this loop's
+-- subject, never the subject. It narrows the loop's candidates (CR 614.12),
+-- copy targets (CR 614.12a: a sibling is not there yet when the choice is made,
+-- though a card in a graveyard is) and the as-enters sacrifice (CR 614.13a).
+-- Both `apply` arms exclude the subject themselves.
 --
---   * COPY TARGETS. CR 614.12a puts the choice BEFORE the permanent enters, and
---     an as-enters copy may only copy a permanent already ON the battlefield
---     (Clone's "any creature", Copy Enchantment's "any enchantment"), so a sibling
---     entering in the same batch is not there yet at the moment the choice is
---     made. No rule states that exclusion outright: it follows from 614.12a's
---     timing plus the copy effect's own wording. CR 614.13a is the wrong cite for
---     it -- that rule is about an entry effect moving OTHER objects to a
---     different zone, and a copy target never changes zones.
---     A card in a graveyard is on that timing still there, so a copy of one
---     ("any land card in a graveyard", Echoing Deeps) is not narrowed.
---   * THE AS-ENTERS SACRIFICE (EntryRewrite.ActOnPermanents). Here CR 614.13a
---     is exactly the rule, because a sacrificed permanent does change zones:
---     "You can't choose the object that will become that permanent or any other
---     object entering or leaving any zone at the same time that object is
---     entering."
+-- Create.enterLots knows the set whole; a zone-change batch accumulates it as
+-- each member arrives (changeZoneEnteringIn). runEntry adds every arrival the
+-- enclosing CR 608.2f action has already settled. Cards the CR has enter one at
+-- a time (CR 701.40e) get an empty set.
 --
--- Both arms exclude the loop's own subject themselves -- legalCopyTargets'
--- `self`, and the sacrifice arm's `entering` -- rather than leaning on this set
--- being subject-free.
---
--- Every `changeZone` door but changeZoneEnteringIn handles one entering object at
--- a time and passes `Set.empty`. There are two non-empty cases, and they reach
--- the same invariant from opposite directions. `Create.createTokens` materializes
--- every token of a Create BEFORE running any of their entry loops (CR 614.16's
--- doubled count is settled once, up front), so it knows the whole set and passes
--- each token the rest of it. Effect.MoveToZone's CR 608.2f batch
--- (Parun.Engine.Resolve) moves its
--- members through the funnel one after another, so it ACCUMULATES the set as
--- each arrives: a member still in its old zone is not on the battlefield for a
--- sweep to find, and one that has arrived is. Either way a later member's entry
--- loop would otherwise find its siblings already sitting on the battlefield.
--- Across CALLS, inside one CR 608.2f action (`together`), runEntry adds every
--- arrival the action has already settled, so a loop's later iterations see its
--- earlier ones as siblings too.
---
--- Where the CR says the cards are NOT simultaneous the set is empty again and a
--- sibling is a plain battlefield permanent, which is the whole of what CR
--- 701.40e's one-at-a-time manifest buys: Parun.Engine.Resolve hands each such card
--- its own event rather than one accumulating fold.
---
--- A simultaneously-entering sibling can reach a later member's entry loop through
--- four channels; only the first needs this explicit exclusion:
---   1. Copy targets -- excluded by `batch`. Two boards observe it, one per
---      producer: kicked Rite of Replication on a Clone, where five token Clones
---      enter at once (Parun.CopySpec's "none may copy a sibling"), and Rise of the
---      Dark Realms over a graveyard holding a Clone, where the batch is a zone
---      change (Parun.CopySpec's "a reanimated Clone may not copy a creature
---      reanimated beside it"). Both fail without this exclusion.
---   2. Candidate collection -- excluded by `batch` in `loop`, which drops every
---      candidate a sibling SOURCES. Most entry replacements a PERMANENT carries
---      in this pool are CR 614.1c's self-only `IsSource` (Clone, Primal Plasma,
---      CR 306.5b's loyalty), which no sibling can satisfy, so the exclusion bites
---      on the other-objects forms: Kismet's CR 614.1d "enter tapped" and
---      Corpsejack Menace's CR 614.1 counter doubling. Parun.ReplacementSpec's
---      "a Corpsejack Menace reanimated beside a modular creature doubles nothing"
---      is the proof, over a Rise of the Dark Realms batch; without it an Arcbound
---      Worker returned beside the Menace enters 2/2 instead of 1/1, and which
---      answer it got depended on the order CR 608.2f gives nobody the right to
---      decide.
---   3. Projection -- a sibling's STATIC ABILITIES would otherwise be visible to
---      every projection read a later member's entry loop makes: Kismet's filter
---      through `applies`, the copy arm's Projection.copiableCharacteristics and
---      isCreatureOf, Projection.controllerOf, and the SACRIFICE arm's offer, which
---      narrows the whole battlefield by a Filter and is the read this pool
---      observes. CR 614.12 does not sanction any of them: a simultaneously-
---      entering sibling's continuous effects do not already exist relative to it.
---      Excluded by Scratch.enteringBeside, which runEntry writes for the span of
---      one member's loop and Parun.Engine.Projection.View.abilitySources subtracts, so
---      the exclusion covers every read at once rather than one call site at a
---      time. Parun.ReplacementSpec's "a Wood Elemental reanimated beside Ashaya
---      sacrifices nothing" is the proof: without it Ashaya, Soul of the Wild makes
---      a bystanding Goblin Piker a Forest land, and the Wood Elemental arriving
---      beside it eats the Piker. The loop's own subject is not in it, its
---      abilities applying to itself; an offer of bystanders is read off channel
---      4's board (Replacement.sacrificeCandidatesOnEntry).
---   4. Board membership -- a CARD-AUTHORED count, either in the clause that gates
---      a row (Parun.Types.PrintedReplacement's, on a permanent's static ability,
---      and Parun.Types.ActiveReplacement's, on the floating row a resolution
---      installed), in a static ability's "as long as" clause
---      (Projection.conditionHolds), or in the amount a rewrite places (the
---      EntryRewrite.WithCounters arm below). All of them fold over the
---      battlefield, which holds the sibling whether or not its abilities function,
---      so channel 3 does not reach them; and this is the one channel the loop's
---      own SUBJECT is on the wrong side of as well. Excluded by
---      Parun.Engine.Projection.boardAsEntering, which subtracts
---      Scratch.enteringSubjects too -- the same board for every segment, since
---      CR 614.12a's "before the permanent enters the battlefield" is about zone
---      membership rather than about which segment asks. The CLAUSE half is proven
---      in both segments, one pair per direction each: Parun.ReplacementSpec's
---      Frontier Mastodon for the printed one and its Synthetic Magnetic Lockdown
---      for the floating one, and the AMOUNT half by its Squad Captain.
+-- A simultaneously entering sibling could reach a later member's loop four
+-- ways:
+--   1. Copy targets: excluded by `batch`. Parun.CopySpec's "none may copy a
+--     sibling" and "a reanimated Clone may not copy a creature reanimated
+--     beside it" prove it.
+--   2. Candidates it sources: excluded by `batch` in `loop`.
+--     Parun.ReplacementSpec's "a Corpsejack Menace reanimated beside a modular
+--     creature doubles nothing" proves it.
+--   3. Its static abilities, in any projection read: excluded by
+--     Scratch.enteringBeside, which runEntry writes and
+--     Projection.View.abilitySources subtracts (CR 614.12).
+--     Parun.ReplacementSpec's "a Wood Elemental reanimated beside Ashaya
+--     sacrifices nothing" proves it.
+--   4. A count over the battlefield, in a row's clause, an "as long as" or a
+--     rewrite's amount: excluded by Projection.boardAsEntering, which subtracts
+--     the loop's own subject too (CR 614.12a). Parun.ReplacementSpec's Frontier
+--     Mastodon, Synthetic Magnetic Lockdown and Squad Captain cases prove it.
 --
 -- `spent` is for an event made in place of another (CR 614.5): its rows are
 -- never offered it. Empty everywhere else.
@@ -736,11 +510,10 @@ applyReplacementsIn settle asOf batch spent event = do
 -- The last component is CR 614.5's applied set where the event ended, `spent`
 -- included, which drawInstruction hands to the instruction's draws.
 --
--- `allowances` is CR 615.7's division of each contested countdown, settled in
--- its chooser's turn before that seat's events are asked (Replacement.orderBatch)
--- and carried in per event: it caps what a countdown covers here, and a share of 0
--- keeps its row out of CR 616.1's offer entirely. Empty for every caller but
--- the batch, which is every caller but resolveDamage.
+-- `allowances` is CR 615.7's division of each contested countdown, settled
+-- before the events it covers are asked (Replacement.orderBatch): it caps what
+-- a countdown covers here, and a share of 0 keeps its row out of CR 616.1's
+-- offer entirely, which is what proposeFlips uses it for.
 applyReplacementsFully :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Maybe (Maybe Cause.Cause), Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
 applyReplacementsFully settle asOf batch allowances spent = loop settle asOf batch Nothing allowances spent mempty Nothing Nothing [] Map.empty
 
@@ -1229,7 +1002,7 @@ apply settle batch applied batchPrevented candidate event =
       -- `flipOneCoin` below, never Game.ask directly, and NO Prompt.CallCoin: "no
       -- player wins or loses a coin flip for this kind of effect", so there is no
       -- call to make and nothing for a CR 724 controller to usurp. Proved by
-      -- Parun.ReplacementSpec's "CR 705.2 nobody wins Molten Sentry's flip, so its
+      -- data/scenarios/replacement's "CR 705.2 nobody wins Molten Sentry's flip, so its
       -- heads face mints no Treasure", on a board holding a Tavern Scoundrel that
       -- would mint two Treasures off a won one.
       --
@@ -1375,24 +1148,18 @@ apply settle batch applied batchPrevented candidate event =
       -- [keywords]" -- Voidpouncer's whole sentence, counters and keyword
       -- together.
       --
-      -- ONE row and one candidate, because CR 616.1 counts replacement EFFECTS
-      -- and the sentence is one: written as two rows the entry asked its
-      -- controller for an order the rules never ask for, and put a second
-      -- question in front of a genuine one where a scaling row shared the pool
-      -- (see #3288). The counters take the WithCounters arm's funnel, called from
-      -- here, so CR 614.5 gives a scaler one opportunity across both halves.
+      -- ONE row, because CR 616.1 counts replacement EFFECTS and the sentence
+      -- is one: two rows would ask an order the rules never do. The counters
+      -- take the WithCounters arm's funnel, so CR 614.5 gives a scaler one
+      -- opportunity across both halves.
       --
-      -- The keywords are granted as a STORED continuous effect (CR 611.2), riot's
-      -- landing and every word of its argument: the clause says the permanent has
-      -- the keyword and names no end, which is CR 611.2a's rest-of-the-game
-      -- duration, and a stored effect is what puts the grant in CR 613.1f's layer
-      -- 6 with a timestamp for Humility to be ordered against. Its source is the
-      -- entering permanent itself (CR 113.7).
+      -- The keywords are a STORED continuous effect (CR 611.2a), so layer 6
+      -- orders them against Humility by timestamp (CR 613.1f).
       --
       -- NOT a write into the copiable snapshot, which is what tells this arm from
       -- ChoiceOf's: CR 707.2 copies an "as . . . enters" ability's values only
       -- where it SETS POWER AND TOUGHNESS, and this clause sets neither, so a
-      -- token copy of the entered Squadron has no flying. Parun.ReplacementSpec's
+      -- token copy of the entered Squadron has no flying. data/scenarios/replacement's
       -- "CR 707.2 a token copy of the kicked Squadron has neither the flying nor
       -- the counters" is the half that proves it.
       --
@@ -1469,7 +1236,7 @@ apply settle batch applied batchPrevented candidate event =
       -- No roster check on `you`, and none is owed: CR 800.4a's second clause
       -- ends a floating control-on-entry row the moment its controller leaves
       -- (Departure.givesControlOnEntryTo), so no row that reaches here can name a
-      -- departed player. Parun.ReplacementSpec's "CR 800.4a a control-on-entry row
+      -- departed player. data/scenarios/replacement's "CR 800.4a a control-on-entry row
       -- ends when its controller leaves the game" is what proves it.
       --
       -- Captive Audience's "an opponent of your choice" is the same write with
@@ -1495,71 +1262,31 @@ apply settle batch applied batchPrevented candidate event =
                 let claim obj = obj {Object.enteredUnder = Just player}
                  in g {GameState.objects = Map.adjust claim oid (GameState.objects g)}
             pure (Just event)
-      -- CR 614.1c: Shimatsu the Bloodcloaked. "As this creature enters, sacrifice
-      -- any number of permanents. This creature enters with that many +1/+1
-      -- counters on it." -- one rewrite, because the count the second sentence
-      -- uses is the answer to the first.
+      -- CR 614.1c: "sacrifice any number of permanents ... enters with that
+      -- many +1/+1 counters" (Shimatsu the Bloodcloaked) is one rewrite, the
+      -- count being the answer. With `kind` Nothing the count is left for a
+      -- characteristic-defining ability to read out of
+      -- Binding.sacrificedAsEntered (Wood Elemental).
       --
-      -- Wood Elemental is the same rewrite reading its count somewhere else: "As
-      -- this creature enters, sacrifice any number of untapped Forests. Wood
-      -- Elemental's power and toughness are each equal to the number of Forests
-      -- sacrificed as it entered." No counters, so `kind` is Nothing and the
-      -- sacrificed permanents are left for the card's characteristic-defining
-      -- ability (CR 208.2a) to count out of Binding.sacrificedAsEntered.
+      -- CR 614.13a: neither the entering object nor one entering beside it is a
+      -- candidate. The entering object is materialized before this loop runs
+      -- (runEntry), so the exclusion has to be written.
       --
-      -- An entry arm that PERFORMS a game action rather than stamping a value --
-      -- the amplify and exile arms below are the others -- which is why this
-      -- module and not Parun.Engine.Replacement holds
-      -- `apply`: the sacrifice is `Action.sacrifice`, CR 701.21a's one funnel, and
-      -- the counters go through addEnteringCounters into the pending map, so CR
-      -- 614.16 applies to them in this same loop. Both are the ordinary doors, so
-      -- Rest in Peace redirects a sacrificed permanent and Doubling Season sees
-      -- these counters as it sees riot's, with nothing written here to make
-      -- either happen.
+      -- CR 614.12b's combined budget needs no check: each member pays here
+      -- before the next one chooses, and the offer is re-derived from the live
+      -- board. An "each" member (EntryExtent.EveryMatching) takes its share
+      -- unasked, so there the order is the choice, and Event.orderEntries asks
+      -- it (Replacement.entryAccess). Parun.ReplacementSpec's "One budget for
+      -- simultaneous entry costs" proves it: paying any later leaves five 3/3s
+      -- instead of one.
       --
-      -- THE ENTERING OBJECT IS NOT A CANDIDATE, nor is a permanent entering
-      -- beside it. CR 614.13a states it outright -- "you can't choose the object
-      -- that will become that permanent or any other object entering the
-      -- battlefield at the same time as that object" -- and that rule reaches
-      -- this arm and not the copy arm beside it, because a sacrificed permanent
-      -- CHANGES ZONES and a copy target does not (see applyReplacementsIn). This
-      -- engine materializes the entering object before running the entry loop
-      -- (see runEntry), so `sacrifice` would otherwise happily take it: the
-      -- exclusion has to be written, not inherited.
-      --
-      -- CR 614.12b's COMBINED BUDGET across permanents entering simultaneously
-      -- needs no check of its own, and this is where that falls out. The choice
-      -- is paid for here, inside the entry loop, before the next member of the
-      -- batch runs its own (createTokens' traverse_ over runEntry); the offer above
-      -- is re-derived from the live board; so what an earlier choice spent is
-      -- not there for a later one to choose again, which is CR 614.13a's object
-      -- "leaving any zone at the same time". No joint
-      -- answer the rule allows is lost either -- the player answers each prompt
-      -- as it comes, so any partition of the supply among the batch is reachable
-      -- in this fixed order, and the rule only ever FORBIDS choices. An earlier
-      -- "each" member (EntryExtent.EveryMatching) takes its share unasked,
-      -- so there the order is the choice, and Event.orderEntries asks it
-      -- (Replacement.entryAccess).
-      --
-      -- Kicked Rite of Replication on a Wood Elemental proves it
-      -- (Parun.ReplacementSpec, "One budget for simultaneous entry costs"): five
-      -- token copies, one supply of three Forests. `many` counts what was
-      -- CHOSEN, so paying any later than this leaves five 3/3s instead of one.
-      --
-      -- That argument covers the costs no earlier choice can leave unpayable:
-      -- this one is "any number" or "each", OrTapped's life may be declined, and the exile
-      -- (EntryRewrite.ExileFromGraveyard) does as much as it can (CR 101.3) except
-      -- where it carries `orGraveyard`, whose count is an X that CR 107.3m makes 0
-      -- for every member of a batch (that arm says why).
       -- EntryRewrite.PayToEnter's fixed sacrifice can be starved, so THIS
       -- answer is judged against the fixed costs of the members still to come
-      -- (Entry.pendingPayable, the PayToEnter arm's check). Judged,
-      -- not narrowed: the legal answers are a family of subsets no one candidate
-      -- list describes, so an illegal answer is asked again, and a repeated one
-      -- degrades to the empty set -- always legal, since taking less never
-      -- starves a later member. Combat.attemptBlockDeclaration's rejected-set
-      -- loop is the same shape. Parun.ReplacementSpec's Storm the Festival case
-      -- proves it.
+      -- (Entry.pendingPayable). Judged, not narrowed: the legal answers are a
+      -- family of subsets no candidate list describes. An illegal answer is
+      -- asked again, and a repeated one degrades to the empty set, which is
+      -- always legal. Parun.ReplacementSpec's Storm the Festival case proves
+      -- it.
       EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents criterion kind each act extent size) -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
@@ -1954,13 +1681,10 @@ apply settle batch applied batchPrevented candidate event =
       -- you control it could be attached to. If you do, it enters attached to
       -- that creature" (Grifter's Blade).
       --
-      -- NOT changeZoneAttaching's CR 303.4f branch widened. That branch is a RULE
-      -- about every Aura arriving with no host named, runs before CR 616.1's loop
-      -- and leaves the card where it is when it finds none (CR 303.4g). This is the
-      -- card's own static ability (CR 603.6d, CR 614.1c): it is ordered against the
-      -- entry's other replacements, a copy of the Blade gets it (CR 707.5), it goes when
-      -- the ability goes, and CR 301.5e has the Equipment enter unattached where
-      -- no candidate exists.
+      -- Not CR 303.4f's branch in changeZoneAttaching: this is the card's own
+      -- static ability, ordered against the entry's other replacements and
+      -- copied with the card (CR 707.5), and with no candidate the Equipment
+      -- enters unattached (CR 301.5e).
       --
       -- WRITTEN ONTO THE MATERIALIZED OBJECT rather than handed back as a seed:
       -- this loop runs after `mkObj` has minted the incarnation, so there is no
@@ -1971,14 +1695,10 @@ apply settle batch applied batchPrevented candidate event =
       -- move's `under`, so an EntryRewrite.UnderControlOf applied earlier in
       -- this same CR 616.1 loop decides whose "you control" this is.
       --
-      -- MINUS `batch` and minus Scratch.enteringSubjects, which is CR 614.12a:
-      -- the choice is made before the permanent enters, so a creature entering
-      -- beside it is no candidate. hostsFor sweeps GameState.battlefield, which
-      -- already holds the materialized siblings, so the exclusion has to be
-      -- written -- the ActOnPermanents arm's point above. Unproven on a
-      -- board: reaching it needs one effect putting an Equipment and a creature
-      -- onto the battlefield together, and no test here drives that. Written
-      -- because rule 614.12a requires it, not because a board shows it.
+      -- MINUS `batch` and Scratch.enteringSubjects (CR 614.12a): hostsFor
+      -- sweeps GameState.battlefield, which already holds the materialized
+      -- siblings. Unproven: no test puts an Equipment and a creature onto the
+      -- battlefield together.
       --
       -- A bare Filter.contextFor: an entry replacement has no resolution behind
       -- it, so the filter can name no slot (Resolve.Slots.entryRewriteReads
@@ -3019,43 +2739,26 @@ apply settle batch applied batchPrevented candidate event =
         -- and debt-of-loyalty-waits-while-another-shield-is-used-then-takes-the-creature.
         Monad.unless (Seq.null rider) (Entry.queueInstead PendingOrigin.Ordinary applied candidate oid rider)
         pure Nothing
-      -- CR 122.1c: "instead remove a shield counter from it". The destruction does
-      -- not happen, and NONE of regeneration's own work above does either --
-      -- "removing a shield counter in this way isn't the same as regenerating a
-      -- creature", so the permanent keeps its marked damage, its tap state and its
-      -- place in combat.
-      --
-      -- The counter comes off `oid`, which Replacement.applies has already made
-      -- this candidate's own source. `consume` is skipped for the damage arm's
-      -- reason.
+      -- CR 122.1c: only a shield counter comes off `oid`, the candidate's own
+      -- source; none of regeneration's work above happens. No `consume`, for
+      -- the damage arm's reason.
       DestructionRewrite.RemoveShieldCounter -> do
         Counters.removeCounters (ReplacementCandidate.controller candidate) oid CounterKind.Shield 1
         pure Nothing
-      -- CR 702.89a: "instead remove all damage marked on it and destroy this
-      -- Aura", in that order and with nothing else -- rule 702.89a gives umbra
-      -- armor none of regeneration's tap or combat removal, so the enchanted
-      -- permanent keeps both.
-      --
-      -- `oid` is the enchanted permanent and the candidate's SOURCE is the Aura,
-      -- which is the whole difference from the two arms above; Replacement.scopes
-      -- is what paired them.
+      -- CR 702.89a: remove the damage from `oid`, the enchanted permanent, and
+      -- destroy the candidate's source, the Aura; no tap and no removal from
+      -- combat.
       --
       -- The Aura's destruction is QUEUED as RunEffects' below is, so it runs in
       -- the destruction's own event (destroyIn, Sba.checkOnce) and Lich's
-      -- Mirror's reset in the same check contests it as it does Crackling
-      -- Emergence's sacrifice, on that event's board and by its cause
-      -- (asPartOf). Through the `destroy` funnel, so rule
-      -- 702.89a's own destruction is itself replaceable (a regeneration shield
-      -- on the Aura) and CR 400.7's graveyard incarnation is minted as on any
-      -- other road. Parun.ScenarioSpec's cr-616-1-lich-s-mirror-*-hyena-umbra-*
-      -- pair proves the contest. PendingOrigin.UmbraArmor has the drain perform
-      -- it as the replaced destruction's cause, not as the row's (Hyena Umbra's
-      -- ruling of 2024-06-07); data/scenarios/cobra-trap's hyena-umbra
-      -- scenarios prove it.
+      -- Mirror's reset contests it; Parun.ScenarioSpec's
+      -- cr-616-1-lich-s-mirror-*-hyena-umbra-* pair proves that. It goes
+      -- through the `destroy` funnel, so it is itself replaceable.
+      -- PendingOrigin.UmbraArmor gives it the replaced destruction's cause, not
+      -- the row's (Hyena Umbra's ruling of 2024-06-07);
+      -- data/scenarios/cobra-trap's hyena-umbra scenarios prove it.
       --
-      -- `consume` is skipped for the shield arm's reason: the row is the Aura's
-      -- own static ability, which CandidateId.OfPermanent makes a no-op, and the
-      -- Aura leaving the battlefield is what takes the row away.
+      -- No `consume`: the row is the Aura's own static ability.
       DestructionRewrite.UmbraArmor -> do
         State.modify' (\gs -> gs {GameState.objects = Map.adjust Object.removeDamage oid (GameState.objects gs)})
         Entry.queueInstead PendingOrigin.UmbraArmor applied candidate oid Seq.empty
@@ -3088,14 +2791,9 @@ apply settle batch applied batchPrevented candidate event =
         pure Nothing
     -- Unreachable: `applies` admits DestructionR only against WouldBeDestroyed.
     (ReplacementEffect.DestructionR _, _) -> pure (Just event)
-    -- CR 122.1d: "instead remove a stun counter from it". The untap does not
-    -- happen and nothing else does either -- the permanent keeps its tap state,
-    -- and rule 122.1d gives it none of regeneration's own work.
-    --
-    -- The counter comes off `oid`, which Replacement.applies has already made
-    -- this candidate's own source. `consume` is skipped for the shield arm's
-    -- reason: the counter IS the resource, so spending the row twice off one
-    -- counter is what removing the counter already prevents.
+    -- CR 122.1d: the untap does not happen, and only a stun counter comes off
+    -- `oid`, the candidate's own source. No `consume`, for the shield arm's
+    -- reason.
     (ReplacementEffect.UntapR (UntapR.MkUntapR _ _ rewrite), ProposedEvent.WouldUntap oid) -> case rewrite of
       UntapRewrite.RemoveStunCounter -> do
         Counters.removeCounters (ReplacementCandidate.controller candidate) oid CounterKind.Stun 1
@@ -4356,13 +4054,10 @@ apply settle batch applied batchPrevented candidate event =
 -- it left; Nothing for a token, a conjured card, a meld or a move off the
 -- stack.
 --
--- The object is in GameState.objects and its zone index BEFORE this runs,
--- because CR 614.12 asks for the permanent's characteristics AS IT WOULD EXIST
--- ON THE BATTLEFIELD -- a projection of the object in the state where it has
--- entered, so the cheapest correct implementation is to put it there and project
--- it normally. Nothing observes the interim object: this finishes before the
--- Moved event is recorded, so no trigger scan and no state-based action can see
--- it.
+-- The object is in GameState.objects and its zone index BEFORE this runs, so CR
+-- 614.12's "as it would exist on the battlefield" is an ordinary projection.
+-- Nothing observes the interim object: this finishes before the Moved event is
+-- recorded.
 --
 -- Answers Nothing when the object entered, and otherwise why it did not: CR
 -- 614.1a's "instead" from an EntryRewrite.PayToEnter arm that could not be
@@ -5032,54 +4727,25 @@ revealedLeaving lkiPrinted gs lki logged oid =
 changeZoneReturning :: Settle.Settle -> ObjectId.ObjectId -> Zone.Zone -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
 changeZoneReturning settle oid requestedDest = changeZoneAttaching settle Nothing Set.empty oid requestedDest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
 
--- changeZoneReturning with an attachment seed. Per CR 303.4 attachment is a
--- property of entering, not a step after it: the CR 614.1c entry replacement loop
--- and the Moved event both run before this returns, so an Aura attached afterward
--- would be unattached during both.
+-- changeZoneReturning with an attachment seed: CR 303.4 makes attachment part
+-- of entering, and the CR 614.1c entry loop and the Moved event both run before
+-- this returns. The CR 701.3a attachment event is read off the seed
+-- (Parun.TriggerSpec's "CR 608.3c whole card" case proves it). An Aura with no
+-- seed is CR 303.4f's, asked in the body.
 --
--- The seed is also what the CR 701.3a attachment event further down is read off,
--- so Bramble Elemental's "whenever an Aura becomes attached to this creature"
--- turns on it -- Parun.TriggerSpec's "CR 608.3c whole card" case is the proof.
--- The ORDERING against the entry loop and the Moved event is the rule's rather
--- than anything a card in data/cards reads.
+-- `asOf` and `batch` are applyReplacementsIn's. `tapped`, `facing` and
+-- `flipped` are CR 110.5b's statuses; `entering` CR 122.6a's counters; `under`
+-- the default controller (CR 110.2a, 405.4), Nothing for the owner; `shown` CR
+-- 709.3's chosen half or CR 712.10's carried face; `position` CR 401.2's end of
+-- a library; `concealed` CR 406.3's "exiled face down".
 --
--- Stack's Aura branch, Resolve's attachFound and its CR 701.12e exchange are the
--- callers supplying a seed. An Aura entering by any other route is CR 303.4f's,
--- and the body below asks its controller what it will enchant rather than
--- letting it enter unattached -- see there.
+-- `carrying` is CR 400.7a's exception (Carry.carryOver), gated on a battlefield
+-- destination rather than on `dest == requestedDest`: only there does the spell
+-- become a permanent.
 --
--- `asOf` and `batch` are applyReplacementsIn's, supplied by changeZoneInBatch and
--- by changeZoneEnteringIn; every other door names a lone move and passes Nothing
--- and the empty set. `batch` is read twice below: CR 303.4f's host sweep
--- subtracts it, and the CR 614.1c entry loop is handed it. `tapped` is CR
--- 110.5b's status, Untapped for every door but changeZoneEntering. `entering` is
--- CR 122.6a's counters the object enters the battlefield with, empty for every
--- door but that one and inert for every destination but the battlefield.
--- `under` is the arriving incarnation's default controller -- CR 110.2a's entry
--- controller on the battlefield, CR 405.4's caster on the stack -- Nothing for
--- every door but changeZoneEntering and changeZoneCasting, and Nothing on the
--- first of those too for a move whose effect names no player, where
--- Projection.defaultControllerOf answers the owner. `shown` is CR 709.3's chosen
--- half or CR 712.10's carried face, Nothing for every door but
--- changeZoneShowing. `facing` is CR 110.5's face-up/face-down status, FaceUp for
--- every door but changeZoneCasting (CR 708.4) and a changeZoneEntering whose
--- riders say otherwise (CR 708.3), which is CR 110.5b's default standing
--- everywhere else. `flipped` is CR 110.5b's flipped status, False for every
--- door but a changeZoneEntering whose riders say otherwise, and written only on
--- a battlefield arrival (CR 110.5d). `position` is CR 401.2's end of
--- a library, the default for every door but changeZoneEntering. `concealed` is
--- CR 406.3's "exiled face down", False for every door but changeZoneEntering and
--- inert for every destination but exile.
--- `carrying` is CR 400.7a's exception, Carried for Parun.Engine.Stack's two
--- permanent-spell branches and NotCarried for every other door -- see carryOver
--- below, which the body calls before the entry loop, under a `dest ==
--- Battlefield` gate rather than a `dest == requestedDest` one: the rule is about
--- the permanent the spell becomes, and only a battlefield destination makes one.
--- `resolving` is CR 608.2n's own move, True for changeZoneResolvingReturning
--- alone, rides the proposed event so a redirect watching "as it resolves"
--- (ZoneChangePattern.duringResolution) sees it, and is stamped straight onto
--- the Moved event; it is NOT gated on the destination, a CR 616.1 redirect away from the graveyard leaving the condition
--- that reads it unmatched on its own `to` test.
+-- `resolving` is CR 608.2n's own move: it rides the proposed event for a
+-- redirect watching "as it resolves" (ZoneChangePattern.duringResolution) and
+-- is stamped on the Moved event, whatever the destination.
 --
 -- `position` needs no `dest == requestedDest` gate, unlike `face` and `facing`
 -- below: it is inert everywhere but a library, so a CR 616.1 redirect AWAY from
@@ -5235,43 +4901,23 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
         -- "Progenitus milled" scenario proves the library, and its "redirected
         -- back into its graveyard" pair a graveyard.
         Just settled | Entry.alreadyIn oid obj (ZoneChange.to settled) gs -> Entry.stayPut oid obj requestedDest position shuffling
-        -- CR 101.2 with CR 400.4a: an effect in force states this object can't
-        -- enter the battlefield, and CR 101.2 makes that "can't" beat whatever
-        -- allowed or directed the entry. CR 400.4a is the rulebook's own answer
-        -- to what happens next -- "it remains in its previous zone" -- stated
-        -- there for a card type, and again in CR 701.40f for a prohibited
-        -- manifest. Grafdigger's Cage is the pool's printing, and CR 613.11 is
-        -- why the prohibition is asked here rather than in Parun.Engine.Projection.
+        -- CR 101.2 / 400.4a / 701.40f: an effect says this object can't enter
+        -- the battlefield (Grafdigger's Cage), so it stays where it is, the
+        -- same object. data/scenarios/entry-restriction's "CR 101.2 no creature
+        -- card in a graveyard can enter the battlefield" is the proof.
         --
-        -- THE CARD IN ITS PREVIOUS ZONE, the Cage's ruling (2019-07-12): "look at
-        -- the card as it exists in your graveyard". A prohibition naming
-        -- permanents (Worms of the Earth) reads the permanent as it would exist
-        -- instead (CR 614.17d), which runEntry asks; each Affected arm's own zone
-        -- gate is what keeps either from answering the other's question.
+        -- Read off the card in its previous zone, the Cage's ruling
+        -- (2019-07-12). A prohibition naming permanents (Worms of the Earth) is
+        -- runEntry's (CR 614.17d).
         --
-        -- Nothing for every origin but the stack, this funnel's CR 614.6 cancel
-        -- arm one case up and CR 303.4g's answer one case down: for those the
-        -- object is never deleted and never re-minted
-        -- (CR 400.7), so the card in the graveyard or the library is the SAME
-        -- object it always was. That is what separates a refusal from a redirect,
-        -- and data/scenarios/entry-restriction's "CR 101.2 no creature card in a
-        -- graveyard can enter the battlefield" is the proof.
-        --
-        -- BEFORE placeObject and before the CR 614.1c entry loop, changeZoneEntering's
-        -- `refused` reason: running the loop first would fire as-enters abilities
-        -- for a card that never enters. Before mkObj too, which is CR 701.40f's
-        -- "if it was face up, it remains face up" -- the face-down status
-        -- changeZoneEntering computed for a manifest is written in mkObj and
-        -- nowhere earlier, so a refused manifest leaves the library card face up
-        -- with nothing to undo (Parun.EntryRestrictionSpec's Soul Summons case).
-        --
-        -- AFTER the CR 616.1 replacement loop and asked of the SETTLED
-        -- destination, `unlocking`'s reading and CR 614.6's: a redirect that sends
-        -- the object anywhere but the battlefield is the event that happens, and
-        -- an entry prohibition has nothing to say about it. A redirect naming the
-        -- battlefield is asked only by the entry loop, so the prohibition beats it
-        -- (CR 614.17c); the scenario
-        -- hallowed-moonlight-leaves-a-caged-creature-card-in-the-graveyard proves it.
+        -- BEFORE mkObj and the CR 614.1c entry loop, so no as-enters ability
+        -- fires for a card that never enters, and a refused manifest stays face
+        -- up (CR 701.40f, Parun.EntryRestrictionSpec's Soul Summons case).
+        -- AFTER the CR 616.1 loop, asked of the SETTLED destination (CR 614.6).
+        -- A redirect naming the battlefield is asked only by the entry loop, so
+        -- the prohibition beats it (CR 614.17c); the scenario
+        -- hallowed-moonlight-leaves-a-caged-creature-card-in-the-graveyard
+        -- proves it.
         --
         -- On the board the batch began on (CR 608.2f, 614.17a): a card entering
         -- beside this one forbids nothing yet, and one changed or gone since the
@@ -5280,41 +4926,17 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
         -- and cr-614-17a-a-cage-song-of-the-dryads-is-returning-onto-still-stops-a-creature
         -- prove it.
         --
-        -- `fromZone` is the "previous zone" both rules name, read off the object
-        -- rather than off `settled`: no ZoneChangeR rewrites an event's origin.
-        --
-        -- CR 608.3e is the one origin CR 400.4a does not answer for: "if a
-        -- permanent spell resolves but its controller can't put it onto the
-        -- battlefield, that player puts it into its owner's graveyard." So a
-        -- refusal FROM THE STACK moves the object on rather than leaving it where
-        -- it was, and the two rules are told apart by `fromZone` alone -- a zone
-        -- read, never the resolving card's identity. Two roads reach this arm
-        -- from the stack: a resolving permanent spell (Parun.Engine.Stack), and
-        -- the one below. No printing reaches either here, since the Cage names no
-        -- stack origin; runEntry's EntryRefusal.Prohibited reaches both.
-        --
-        -- The other road here from the stack is a countered card some effect
-        -- puts onto the battlefield instead of into its owner's graveyard
-        -- (Desertion, Parun.Types.CounterDestination). CR 608.3e speaks only of a
-        -- RESOLVING spell, so for that road the graveyard is CR 701.6a's: the
-        -- spell is countered and removed from the stack whatever, CR 614.6
-        -- ignores the replaced move's impossible instruction, and what remains
-        -- is the countering's own "put into its owner's graveyard".
-        -- The counterspell scenario "Desertion under Worms still counters a Clone
-        -- copying Dryad Arbor into bob's graveyard" proves it, through
+        -- CR 608.3e: from the stack, a refused permanent spell goes to its
+        -- owner's graveyard instead, and so does a countered card an effect
+        -- sends to the battlefield (Desertion, CR 701.6a). The counterspell
+        -- scenario "Desertion under Worms still counters a Clone copying Dryad
+        -- Arbor into bob's graveyard" proves it, through
         -- EntryRefusal.Prohibited's arm, which answers alike.
         --
-        -- Through the funnel again rather than by hand, because CR 608.3e's "puts
-        -- it into its owner's graveyard" is an ordinary zone change: a
-        -- ReplacementEffect that exiles what would go to a graveyard applies to
-        -- it. The recursion is one deep -- the second move's destination is the
-        -- graveyard, and this guard asks only about the battlefield.
-        --
-        -- The answer is the graveyard incarnation, the contract a CR 616.1
-        -- redirect already has: the ids name where the move LANDED, not where it
-        -- was asked to go. Parun.Engine.Stack voids it; counterOne reads it as
-        -- "countered", which the spell was, and the Counter opcode binds only
-        -- what landed in its destination.
+        -- Through the funnel again, so a replacement of that graveyard move
+        -- applies; one deep, since this guard asks only about the battlefield.
+        -- The answer is the graveyard incarnation: the ids name where the move
+        -- LANDED.
         Just settled
           | ZoneChange.to settled == Zone.Battlefield && EntryRestriction.prohibited oid fromZone (batchBoard oid asOf gs) ->
               if fromZone == Zone.Stack
@@ -5322,19 +4944,12 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                 else pure Seq.empty
         Just settled -> do
           let dest = ZoneChange.to settled
-              -- CR 110.2a: "If an effect instructs a player to put an object onto
-              -- the battlefield, that object enters the battlefield under that
-              -- player's control unless the effect states otherwise." That
-              -- control is BASE STATE -- CR 110.2 makes the entry controller a
-              -- permanent's default controller thereafter, which is what
-              -- Projection.defaultControllerOf reads -- and not a CR 613.1b
-              -- layer-2 effect, which is the distinction CR 800.4c draws and
-              -- which decides whether CR 800.4a's second clause can end it
-              -- (Parun.DepartureSpec's Meandering Towershell case is the proof).
-              --
-              -- BATTLEFIELD ONLY, the rule's own scope (CR 110.2, CR 109.4):
-              -- Projection.controllerOf answers for an object in any zone, so an
-              -- ungated write would give a graveyard card a controller.
+              -- CR 110.2a: the entry controller. It is base state, which
+              -- Projection.defaultControllerOf reads (CR 110.2), and not a CR
+              -- 613.1b effect, which decides whether CR 800.4a can end it
+              -- (Parun.DepartureSpec's Meandering Towershell case is the
+              -- proof). Battlefield only: Projection.controllerOf answers for
+              -- an object in any zone.
               --
               -- Gated on the SETTLED destination rather than the requested one,
               -- so a CR 616.1 rewrite that redirects the move decides this too
@@ -5345,86 +4960,29 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
               -- (Loxodon Smiter's) replaces a discard, which names no controller,
               -- so its owner is the default either way.
               --
-              -- CR 400.7: Object.newIncarnation is the whole forgetting -- the
-              -- entry controller (CR 110.2), the as-enters choices (CR 614.1c),
-              -- damage, counters, bindings and the rest all go back to their
-              -- no-memory values there (Carry.keepingCounters writes back the
-              -- counters an ability says remain), and Setup's two hand-written moves into
-              -- a library call the same function. What is set back here is only
-              -- what this MOVE decides: the destination, CR 613.7d's moment of
-              -- entry, CR 110.5b's "enters tapped" (meaningful only for a
-              -- battlefield destination, CR 110.5d), CR 110.2a's entry
-              -- controller, CR 303.4 / 301.5e's attach-on-entry seed, and CR 709.3a's
-              -- chosen half.
+              -- CR 400.7: Object.newIncarnation does the forgetting; what is
+              -- set below is only what this move decides.
               --
-              -- `face` is among what newIncarnation clears, which is right by
-              -- default: whichever half CR 709.3b singled out belonged only to
-              -- the incarnation that left, and CR 709.4 gives a split card its
-              -- two halves combined everywhere but the stack. `shown` is the
-              -- exception the rules name -- CR 709.3, where the choice of half
-              -- is made BEFORE the card is put onto the stack, and CR 709.3a,
-              -- where "only that half is considered to be put onto the stack".
-              -- Set HERE rather than written onto the returned incarnation, so
-              -- that no reader inside the move can see the CR 400.7 object
-              -- without its half.
+              -- CR 709.3a: `shown`, the chosen half, is set inside the move so
+              -- no reader sees the new object without it, and only where the
+              -- move arrives where it was headed: a redirected cast was never
+              -- put onto the stack, so CR 709.4 combines its halves.
+              -- Parun.CastSpec's "a cast redirected off the stack keeps both
+              -- halves" is the proof.
               --
-              -- Gated on the move ARRIVING where it was headed, which is the
-              -- reading only a writer inside the move can have: CR 709.3a's half
-              -- is "considered to be put onto the stack", so a CR 616.1 redirect
-              -- that settles on another destination (CR 614.6: the modified event
-              -- is what happens) means the card was never put onto the stack at
-              -- all, and CR 709.4 gives it its two halves combined wherever it
-              -- did land. Parun.CastSpec's "a cast redirected off the stack keeps
-              -- both halves" is the proof, and fails under the pre-#781 ordering
-              -- -- a stamp applied to whatever the move handed back cannot ask
-              -- this question, because the caller named a destination the move
-              -- was free to overrule.
+              -- CR 712.10's face, carried OUT of the stack, is the same shape
+              -- (Card.enteringFace), so the settled destination is compared
+              -- with the requested one and not with Zone.Stack.
+              -- data/scenarios/modal-double-faced's "casting the back face puts
+              -- the artifact onto the battlefield" proves it for a modal card,
+              -- and Parun.BattleSpec's "she may then cast it TRANSFORMED and
+              -- FREE" for a transforming one.
               --
-              -- The SETTLED destination against the REQUESTED one rather than
-              -- against Zone.Stack: the rule is that the face describes the move
-              -- the caller asked for, not that a face is only ever a stack half.
-              -- CR 712.10's face carried OUT of the stack is that same shape with
-              -- Battlefield in both slots -- "a resolving double-faced spell that
-              -- becomes a permanent is put onto the battlefield with the same face
-              -- up that was face up on the stack" -- and Parun.Engine.Stack's
-              -- permanent branch is what passes it, through
-              -- Parun.Engine.Card.enteringFace. data/scenarios/modal-double-faced's
-              -- "casting the back face puts the artifact onto the battlefield"
-              -- proves it for a modal card, and Parun.BattleSpec's "she may then
-              -- cast it TRANSFORMED and FREE" for a transforming one.
-              -- CR 709.5d: "A permanent with a shared type line is given the
-              -- 'left half unlocked' designation as it enters the battlefield if
-              -- its left half was cast as a spell. It is given the 'right half
-              -- unlocked' designation as it enters the battlefield if its right
-              -- half was a cast as a spell." `shown` is that half --
-              -- Parun.Engine.Card.enteringFace carried it off the stack, exactly
-              -- as CR 712.10's face is carried -- so a Room spends it on a
-              -- DESIGNATION where a double-faced card spends it on `face`, and
-              -- the two are mutually exclusive below.
-              --
-              -- Written INSIDE the move rather than stamped onto what it hands
-              -- back, which is CR 709.5d's own "as it enters the battlefield":
-              -- the CR 400.7 incarnation must never exist without the
-              -- designation, so nothing in the CR 616.1 entry loop and nothing
-              -- in the CR 709.5h trigger scan can see a Room whose doors are all
-              -- shut when one of them was cast. CR 614.12 is what makes the
-              -- first of those observable rather than merely tidy -- an entry
-              -- replacement reads the object's characteristics "as it would
-              -- exist on the battlefield", and a Room with every door shut has
-              -- no text for such a replacement to be printed in. `face` above
-              -- takes the same position for CR 709.3a's chosen half.
-              --
-              -- Gated on the BATTLEFIELD rather than on the move arriving where
-              -- it was headed, which the two clauses of the rule name in as many
-              -- words. A Room spell countered onto its owner's graveyard, or a
-              -- CR 616.1 redirect that lands it anywhere but the battlefield, is
-              -- not a permanent and has no designations (CR 709.5c).
-              --
-              -- Nothing to unlock when neither half was cast, which is CR
-              -- 709.5d's own last sentence: "If it's entering the battlefield and
-              -- neither half was cast as a spell, it enters with neither unlocked
-              -- designation." A Room put onto the battlefield by an effect
-              -- reaches this with `shown` Nothing and enters with both doors shut.
+              -- CR 709.5d: a Room spends `shown` on an unlocked designation
+              -- instead of `face`. Written INSIDE the move, so neither the CR
+              -- 616.1 entry loop (CR 614.12) nor the CR 709.5h trigger scan
+              -- sees a cast half's door shut, and gated on the battlefield, the
+              -- only place it has designations (CR 709.5c).
               unlocking = dest == Zone.Battlefield && Maybe.isJust halves
               -- CR 709.5b: the halves the object HAS, its copiable values', read
               -- once for both mkObj's designation and the CR 709.5i flag below.
@@ -5561,48 +5119,13 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                     -- part of the move, and dropped by a CR 616.1 redirect --
                     -- plus CR 110.5d's, since only a permanent has status.
                     Object.flipped = flipped && dest == requestedDest && dest == Zone.Battlefield,
-                    -- CR 107.3m: carried across CR 400.7's forgetting under CR
-                    -- 400.7d, as an exception to CR 107.3i. The value
-                    -- of X for a permanent's enters-the-battlefield replacement
-                    -- effect is the value chosen for the spell that became it,
-                    -- so the announcement is read off the DEPARTING object's
-                    -- CR 601.2b binding -- which `newIncarnation` has just
-                    -- cleared -- and written onto the arriving one.
-                    --
-                    -- Read here rather than passed in by Parun.Engine.Stack,
-                    -- because the funnel already holds the object that has the
-                    -- binding; `resolvedOnto` is what says the move was that
-                    -- spell's resolution.
-                    --
-                    -- BATTLEFIELD ONLY, the rule's own scope: a countered spell
-                    -- on its way to a graveyard becomes a card, and CR 107.3g
-                    -- puts the X of a card outside the stack at 0. Nothing for
-                    -- every move whose object bound no X, which is every move
-                    -- but a resolving {X} permanent spell's.
-                    --
-                    -- That gate is a regression fence rather than proven
-                    -- behaviour: both readers are entry replacements, which ask
-                    -- it of a permanent, so dropping the gate leaves the suite
-                    -- green.
+                    -- CR 107.3m: the X announced for the spell that became this
+                    -- permanent, read off the departing object. The gate is a
+                    -- regression fence: dropping it leaves the suite green.
                     Object.announcedX = if resolvedOnto then Binding.amountOf Binding.variableX (Object.bindings obj) else Nothing,
-                    -- CR 400.7d: "an ability of a permanent can reference
-                    -- information about the spell that became that permanent as
-                    -- it resolved, including WHAT COSTS WERE PAID to cast that
-                    -- spell." Rule 702.33d's designation is exactly such a cost
-                    -- record, and Monstrous War-Leech's CR 614.1c rewrite is the
-                    -- ability that references it -- asked of the PERMANENT, since
-                    -- the permanent is what enters.
-                    --
-                    -- So this is `announcedX` above's second instance rather than
-                    -- a new idea: `newIncarnation` has just cleared the record with
-                    -- everything else CR 400.7 forgets, and the exception the rule
-                    -- names is written back here, off the departing object.
-                    --
-                    -- BATTLEFIELD ONLY, and here the gate carries weight where
-                    -- announcedX's does not: a kicked spell countered on its way
-                    -- to a graveyard becomes a card, and rule 400.7d speaks only
-                    -- about a permanent. Nothing else reads the record off an
-                    -- object outside the stack.
+                    -- CR 400.7d / 702.33d: the costs paid for the spell, which
+                    -- Monstrous War-Leech's CR 614.1c rewrite asks of the
+                    -- permanent.
                     Object.paidCosts = if resolvedOnto then Object.paidCosts obj else Map.empty,
                     -- CR 400.7d again, for a cost record a payment BOUND rather
                     -- than a keyword declared: CR 701.59c's "if evidence was
@@ -5612,29 +5135,11 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                       if resolvedOnto
                         then Map.union (Binding.paidCostRecord (Object.bindings obj)) (Object.bindings arriving)
                         else Object.bindings arriving,
-                    -- CR 702.103b: "these effects last until the SPELL OR THE
-                    -- PERMANENT IT BECOMES ceases to be bestowed", so the
-                    -- designation crosses this one move with the object the rule
-                    -- is still about. `paidCosts`' route above, but for a stronger
-                    -- reason than rule 400.7d's look-back: this is not a memory
-                    -- of the cast, it is the effect still running.
-                    --
-                    -- BATTLEFIELD ONLY, `paidCosts`' gate and for a reason the rule
-                    -- states rather than implies: what a bestowed spell becomes
-                    -- anywhere else is a card, and a card is no bestowed Aura.
+                    -- CR 702.103b: the effect lasts until the permanent the
+                    -- spell becomes ceases to be bestowed.
                     Object.bestowed = Object.bestowed obj && resolvedOnto,
-                    -- CR 719.4: "in every zone except the stack or the
-                    -- battlefield ... a prototype card has only its normal
-                    -- characteristics". This move is the stack-to-battlefield
-                    -- half of that sentence, so the record crosses it and
-                    -- nothing else; every other departure ends the incarnation
-                    -- (CR 400.7) and CR 719.4 wants the normal characteristics
-                    -- back.
-                    --
-                    -- BATTLEFIELD ONLY, `bestowed`'s gate above and for the same
-                    -- kind of reason the rule states outright: a prototyped spell
-                    -- countered on its way to a graveyard becomes a card, and a
-                    -- card is in neither zone rule 719.4 excepts.
+                    -- CR 719.4: a prototyped spell stays one as the permanent
+                    -- it becomes.
                     Object.prototyped = Object.prototyped obj && resolvedOnto,
                     -- CR 702.27a's record crosses NO move: the ability is spent
                     -- on the one destination it replaces, and only an instant or a
@@ -5642,24 +5147,11 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                     Object.boughtBack = False,
                     Object.unannounced = False,
                     Object.spliced = Seq.empty,
-                    -- CR 400.7d a third time, and rule 702.150a is the ability
-                    -- that references it: how many of the spell's Phyrexian mana
-                    -- symbols were announced to be paid with life (CR 601.2b).
-                    --
-                    -- BATTLEFIELD ONLY, `paidCosts`' gate and for its reason: rule
-                    -- 702.150a is about a permanent entering, and a countered
-                    -- spell on its way to a graveyard becomes a card no compleated
-                    -- ability can be on.
+                    -- CR 400.7d / 702.150a: how many of the spell's Phyrexian
+                    -- mana symbols were paid with life (CR 601.2b).
                     Object.phyrexianLifePaid = if resolvedOnto then Object.phyrexianLifePaid obj else 0,
-                    -- CR 400.7d a fourth time, and this is the clause the rule
-                    -- names last: "what mana was spent to pay those costs". CR
-                    -- 107.4h's third sentence is what references it, so Berg
-                    -- Strider's "if {S} was spent to cast this spell" is asked of
-                    -- the permanent that spell became.
-                    --
-                    -- BATTLEFIELD ONLY, `paidCosts`' gate and for its reason: rule
-                    -- 400.7d speaks about a permanent, and a countered spell
-                    -- becomes a card no such ability can be on.
+                    -- CR 400.7d / 107.4h: the mana spent to cast it, Berg
+                    -- Strider's "if {S} was spent".
                     Object.manaSpent = if resolvedOnto then Object.manaSpent obj else Mana.MkMana [],
                     -- CR 400.7d a fifth time: which keyword's cost was paid, what
                     -- CR 702.74a's "if its evoke cost was paid" and CR 702.138b's
@@ -5685,14 +5177,9 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                           -- instance of rule 702.174a's gift cost, which "the chosen
                           -- player" then names on the permanent the spell became.
                           --
-                          -- The field's OTHER writer stamps the permanent itself as it
-                          -- enters (CR 614.1c, Stuffy Doll), and this carry cannot reach
-                          -- that one: a spell that chose nobody carries Nothing, which
-                          -- leaves whatever the entry rewrite wrote.
-                          --
-                          -- BATTLEFIELD ONLY, `paidCosts`' gate and for its reason: rule
-                          -- 400.7d speaks about a permanent, and a countered gift spell
-                          -- becomes a card whose enters trigger never fires.
+                          -- An entry rewrite's own choice (CR 614.1c, Stuffy
+                          -- Doll) is written after this, so the carry can't
+                          -- erase it.
                           ObjectChoices.players = if resolvedOnto then ObjectChoices.players (Object.chosen obj) else Map.empty,
                           -- CR 400.7d a seventh time: the type a cost chose
                           -- (CostComponent.ChooseQuality), which Caller of the Hunt's
@@ -5715,23 +5202,10 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
               -- road gates on the zone the object is LEAVING, which is what
               -- makes an ordinary zone change pay nothing for the read.
               handover = if fromZone == Zone.Battlefield then Leave.lingeringHandover oid lastController gs else []
-          -- CR 303.4f: an Aura entering the battlefield "by any means other than
-          -- by resolving as an Aura spell", where "the effect putting it onto the
-          -- battlefield doesn't specify the object or player the Aura will
-          -- enchant". That second clause IS `seed` being Nothing: a door supplies
-          -- one exactly when the effect it carries named a destination -- CR
-          -- 303.4a's target for Parun.Engine.Stack's Aura branch, which is also the
-          -- only door a resolving Aura spell takes, the fixed host for
-          -- Parun.Engine.Resolve.Effect.putFound's search destination (Auratouched
-          -- Mage), and the host the MoveToZone arm chose among those its effect
-          -- describes (EntryHost.Chosen, Nomad Mythmaker).
-          -- So the rule's own exclusion is carried without this funnel asking what
-          -- kind of move it is.
-          --
-          -- Gated on the SETTLED destination, `unlocking`'s reading one binding up:
-          -- a CR 616.1 redirect that sends the Aura anywhere but the battlefield
-          -- (CR 614.6: the modified event is what happens) must not raise the
-          -- prompt.
+          -- CR 303.4f: an Aura entering other than by resolving as an Aura
+          -- spell, its effect naming no host, which is exactly `seed` being
+          -- Nothing. Gated on the SETTLED destination, so a CR 616.1 redirect
+          -- raises no prompt.
           --
           -- Asked of the PRE-MOVE board, which is where the Aura still is and
           -- where the hosts already are, and of a batch's before any member moved
@@ -5752,21 +5226,14 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
           -- arriving face alone is an Aura (disturb's, Vengeful Strangler's)
           -- enters seeded.
           --
-          -- MINUS `batch`, which is CR 608.2f: the members of a batch enter
-          -- simultaneously, so a would-be host arriving beside this Aura is not on
-          -- the battlefield at the moment CR 303.4f's choice is made, however the
-          -- funnel happens to order the two moves. Replenish over a graveyard
-          -- holding an Aura and an enchantment creature is the board
-          -- (Parun.AuraSpec). Nor a card the batch moves, which the board it
-          -- began on still holds (Attach.hostStands).
+          -- MINUS `batch` (CR 608.2f): a would-be host arriving beside this
+          -- Aura is not on the battlefield when the choice is made
+          -- (Parun.AuraSpec's Replenish case). Nor a card the batch moves,
+          -- which the board it began on still holds (Attach.hostStands).
           --
-          -- Filter.CanHostSubject ALONE, because CR 303.4f's "a legal object or
-          -- player according to the Aura's enchant ability and any other applicable
-          -- effects" is the whole restriction -- the effect here describes no host,
-          -- since one that does (EntryHost.Chosen) arrives seeded, which is the
-          -- difference from CR 303.4k's Attach.turnUpHosts.
-          -- A player is offered too (CR 702.5d); Parun.AuraSpec's returned Curse
-          -- proves it.
+          -- Filter.CanHostSubject ALONE: the effect describes no host. A player
+          -- is offered too (CR 702.5d); Parun.AuraSpec's returned Curse proves
+          -- it.
           --
           -- The Aura test is the PROJECTION's subtypes (CR 205.3 -- CR 303.4 speaks
           -- about characteristics) rather than the printed type line
@@ -5777,20 +5244,13 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
           -- and an Aura made by CR 611.2e's entry rider (Bronzehide Lion) is not
           -- one on this pre-move board, so seatEnteringAura seats it instead.
           --
-          -- `entryFacing` and not the projection is what answers CR 708.2a, and the
-          -- distinction matters: the projection sees the object in the zone it is
-          -- LEAVING, where an Aura card manifested off a library (CR 701.40a) is
-          -- still face up and would trip this gate. A permanent entering face down
-          -- has no subtypes and no enchant ability, so it is not an Aura CR 303.4f
-          -- speaks about -- it enters unattached, and Sba.fallsOff leaves it alone,
-          -- reading a projection the substituted face seeds. Parun.AuraSpec's "a manifested
-          -- Aura card is not an Aura" is the proof: Soul Summons manifests an Unholy
-          -- Strength over two legal hosts, and dropping the conjunct raises a prompt.
+          -- `entryFacing` and not the projection answers CR 708.2a: the
+          -- projection sees the object in the zone it is LEAVING, where a
+          -- manifested Aura card is still face up. Parun.AuraSpec's "a
+          -- manifested Aura card is not an Aura" is the proof.
           --
-          -- Answering Nothing is CR 303.4g's "the Aura remains in its current
-          -- zone": this funnel's CR 614.6 cancel arm above, one case over, so the
-          -- object is never deleted and never re-minted (CR 400.7) and the graveyard
-          -- card is the same object it always was.
+          -- Answering Nothing is CR 303.4g: the Aura stays where it is, the
+          -- same object.
           --
           -- CR 303.4g's last sentence and CR 303.4i are createTokens', where the
           -- effect names the host itself (EntryRiders.attachedTo) and a token with
@@ -5949,31 +5409,12 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
               -- this moment, before anything the same resolution does next --
               -- returning the sculptor included. See SpaceSculptor.lapse.
               Monad.when (fromZone == Zone.Battlefield) (State.modify' SpaceSculptor.lapse)
-              -- CR 713.8: "If a melded permanent leaves the battlefield, one
-              -- permanent leaves the battlefield and two cards are put into the
-              -- appropriate zone." So the leave is one event and the arrival is
-              -- one CR 400.7 incarnation PER COMPONENT, each an ordinary card
-              -- object naming its own printing.
-              --
-              -- Read through Game.componentsOf, a classifier over Source and
-              -- never a case on Source.OfMeld: CR 731.3 restates this rule for a
-              -- merged permanent, so mutate extends that one function
-              -- rather than this branch.
-              --
-              -- The rule's own scope, both halves of it: FROM the battlefield
-              -- ("if a melded permanent leaves the battlefield") and NOT back
-              -- onto it ("two cards are put into the appropriate zone"). The
-              -- origin conjunct is the rule's condition and the destination
-              -- conjunct is what keeps the CR 616.1 entry loop, the CR 122.6a
-              -- entering counters and CR 709.5d's designations below reading one
-              -- arrival, since none of them can be reached on the split path.
-              --
-              -- The origin conjunct is not redundant with the destination one
-              -- today only because nothing can hold Source.OfMeld outside the
-              -- battlefield -- Event.meld places the melded permanent there and
-              -- this split is the one road off it. That is an invariant no type
-              -- enforces, so the rule's own condition is written out rather than
-              -- rested on.
+              -- CR 713.8 / 731.3: a melded or merged permanent leaving the
+              -- battlefield is one departure and one CR 400.7 arrival PER
+              -- COMPONENT, read through Game.componentsOf. The destination
+              -- conjunct keeps everything below that reads an entry to one
+              -- arrival. The origin conjunct is the rule's own, written out
+              -- because no type confines Source.OfMeld to the battlefield.
               --
               -- Each component goes through the same `mkObj`, so CR 400.7's
               -- forgetting (Object.newIncarnation) is what the two cards arrive
@@ -5986,14 +5427,9 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
               -- state-based action, rather than as a card that would sit in the
               -- graveyard for ever.
               --
-              -- CR 713.8d needs nothing here: the CR 616.1 replacement loop
-              -- ran ONCE above, against the melded permanent, so a replacement
-              -- one player chose settles the destination for both cards --
-              -- "applying one of those replacement effects to one of the two
-              -- cards affects both cards". Leyline of the Void, the rule's own
-              -- Example, is the pool's producer, and its ZoneChangeR names a
-              -- destination and an owner rather than card-ness, so it applies to
-              -- the melded permanent and both cards follow it to exile.
+              -- CR 713.8d needs nothing here: the CR 616.1 loop ran ONCE,
+              -- against the melded permanent, so its destination is both
+              -- cards'.
               let components = if fromZone /= Zone.Battlefield || dest == Zone.Battlefield then Seq.empty else Game.componentsOf (Object.source obj)
                   -- CR 903.9c, the split CommandZone.offerCommandZone settled: "that
                   -- permanent and each component representing it that isn't a
@@ -6650,30 +6086,14 @@ sacrificeAllReturning settle = sacrificeIn settle SacrificeCause.Ordinary Nothin
 --      permanent an earlier part of the event already moved is not on the
 --      battlefield, so nothing is sacrificed for it.
 --
--- TWO refusals live here, and the arms below cite each: CR 701.21a's "a permanent
--- they don't control", and CR 101.2's "can't" beating a rule or effect's "can" --
--- a permanent under a Parun.Types.ObjectRestriction. Both are asked at the
--- funnel, so a caller that named a victim without consulting
--- Parun.Engine.Replacement.sacrificeCandidates cannot get past either.
+-- CR 701.21a and CR 101.2 refuse a permanent the player doesn't control and one
+-- that can't be sacrificed. Asked at the funnel, since an edict's victim is a
+-- permanent a PLAYER named.
 --
--- CR 701.21a also forbids sacrificing a permanent you do not control, which is why
--- each member carries the sacrificing player. Enforced here at the one funnel
--- rather than trusted from each caller: a cost payment, a triggered ability's own
--- source and `apply`'s CR 614.1c as-enters sacrifice are controlled by the paying
--- player by construction, but an edict's victim is a permanent a PLAYER named.
---
--- Records GameEvent.PermanentSacrificed, which is what makes CR 603.10a's
--- "abilities that trigger when a player sacrifices a permanent" expressible: CR
--- 700.4 makes a sacrifice a death, so the Moved event changeZone writes below is
--- the one a destruction writes too and cannot say what the move WAS. Written HERE
--- rather than at each caller for the reason the controller check is: this is the
--- one funnel.
---
--- BEFORE the zone change, and naming the PRE-MOVE id, which is CR 603.10a's
--- look-back. CR 701.21a's sacrifice is the game action, so a replacement that
--- redirects the move -- Rest in Peace exiling it instead -- does not un-sacrifice
--- the permanent, and an event recorded afterwards would either name an
--- incarnation the redirection never produced or not be recorded at all.
+-- Records GameEvent.PermanentSacrificed, since the Moved event cannot tell a
+-- sacrifice from a destruction (CR 603.10a, 700.4). BEFORE the zone change and
+-- by the pre-move id: a redirect (Rest in Peace) does not un-sacrifice the
+-- permanent.
 --
 -- The whole body is ONE event, destroyIn's bracket for destroyIn's reason: CR
 -- 608.2f makes an action taken on multiple objects simultaneous, and every caller

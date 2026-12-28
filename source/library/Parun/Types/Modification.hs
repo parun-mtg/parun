@@ -311,7 +311,7 @@ data Modification ability
     -- LoseAllAbilities' shape: CR 205.1a's last sentence -- "removing an
     -- object's subtype doesn't affect its card types at all" -- is a statement
     -- about removal, and it is what keeps a stripped artifact creature an
-    -- artifact. Parun.ProjectionSpec's "CR 205.1a Nameless Inversion strips the
+    -- artifact. data/scenarios/projection's "CR 205.1a Nameless Inversion strips the
     -- Wall type, and the Wall blocks what no Wall may block" proves that.
     LoseEverySubtype CardType.CardType
   | -- | layer 4, CR 613.1d / 205.1a set: this object's creature types become
@@ -327,18 +327,11 @@ data Modification ability
     -- CR 205.3d still refuses a type that corresponds to no card type the
     -- object has, so a card granting one authors the card type first.
     --
-    -- UNTAGGED where LandSubtype and CreatureSubtype carry their family
-    -- implicitly, and that is the whole reason those two are not generalised into
-    -- this: their constructor IS CR 612.2's gate in
-    -- Parun.Engine.Projection.rewriteModificationWith, which asks whether the word
-    -- being swapped is a land type or a creature type. This arm has no such gate
-    -- to state, so it is deliberately left unrewritten there. Every printed text
-    -- changer swaps a colour word, a basic land type or a creature type, and none
-    -- reaches an artifact, enchantment or planeswalker type -- Scryfall
-    -- o:"replacing all instances of one", 2026-08-22, twelve cards, all read.
-    -- Parun.EffectLintSpec holds the fence: no Subtype or RemoveSubtype in the
-    -- pool may carry a land type or a creature type, since those have their own
-    -- arms and their own gate.
+    -- Left unrewritten by Parun.Engine.Projection.Rewrite.rewriteModification: no
+    -- printed text changer reaches these families (Scryfall o:"replacing all
+    -- instances of one", 2026-08-22). Parun.EffectLintSpec holds that no Subtype
+    -- or RemoveSubtype carries a land or creature type, which have their own
+    -- arms.
     Subtype ChangeMode.ChangeMode Subtype.Subtype
   | -- | layer 4, CR 613.1d / 205.1a: this object loses this subtype, Subtype's
     -- families only (Haunted Plate Mail's "no longer an Equipment").

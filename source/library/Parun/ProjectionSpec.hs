@@ -900,21 +900,9 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
       (rewrite (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource BlockCount.Once PairwiseFrame.Source Batching.EachOccurrence Nothing)))
       (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource BlockCount.Once PairwiseFrame.Source Batching.EachOccurrence Nothing))
 
-  -- A CREATURE type word in a type line, swapped -- the half CR 612.2 names
-  -- second, and the half no pair could reach before Artificial Evolution. Bog
-  -- Wraith's printed Wraith moves to Elf.
-  --
-  -- The board is the Ashaya one, because it also pins what a text change may NOT
-  -- reach: Ashaya, Soul of the Wild makes alice's nontoken creatures Forest lands
-  -- in addition to their other types, so the Wraith projects Land Creature --
-  -- Forest Wraith, and a land pair naming that Forest changes nothing at all. CR
-  -- 612.1 is why -- a text-changing effect applies to "words or symbols PRINTED
-  -- on that object", and the Forest is printed nowhere near Bog Wraith -- and CR
-  -- 613.1c/613.1d are how: the swap is layer 3 and Ashaya's subtype grant is
-  -- layer 4, so the word the swap looks for does not exist yet when it looks.
-  -- Wizards' own Artificial Evolution ruling agrees: it "only changes what is
-  -- printed on the card ... It will not change any effects that are on the
-  -- permanent."
+  -- CR 612.2: a printed CREATURE type word swapped, on Bog Wraith. Ashaya makes it
+  -- a Forest too, which a land pair must NOT reach: CR 612.1 changes only printed
+  -- words, and the swap is layer 3 where Ashaya's grant is layer 4.
   Spec.it s "CR 612.1/612.2 a printed creature type word is swapped, and a granted land type is not" $ do
     island <- S.printingOf s registry "Island"
     ashaya <- S.printingOf s registry "Ashaya, Soul of the Wild"
@@ -944,19 +932,11 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
       (Set.fromList [Subtype.Type.Forest, Subtype.Type.Wraith])
 
   -- CR 612.2 at the OTHER site a pair meets a word: a Modification's own subtype
-  -- word, where the family is fixed by the CONSTRUCTOR rather than by the word.
-  -- Magical Hack rewrites a LandSubtype Replace (Tidal Warrior's Island, proved end
-  -- to end by Parun.ActivateSpec); Artificial Evolution rewrites a
-  -- CreatureSubtype Replace (Turn to Frog's Frog, proved end to end by
-  -- Parun.ResolveSpec's ArtificialEvolution group); and a pair of the WRONG
-  -- family reaches neither.
+  -- word, whose family is fixed by the CONSTRUCTOR. A pair of the wrong family
+  -- reaches neither.
   --
-  -- The cross-family pairs here are hand-built, and deliberately so: parun's land
-  -- types and creature types share no word, so no card in the pool can produce
-  -- such a pair and no board can make the gate's answer visible. That is why the
-  -- gate is written out rather than left to the exact-match test -- what stops a
-  -- creature-type pair rewriting a land-type word is CR 612.2, not a coincidence
-  -- of which words the two lists happen to hold.
+  -- The cross-family pairs are hand-built: land and creature types share no word,
+  -- so no board can make the gate's answer visible.
   Spec.it s "CR 612.2 a modification's subtype word is rewritten only by a pair of its own family" $ do
     let rewrite from to = Projection.rewriteModification [(TextWord.SubtypeWord from, TextWord.SubtypeWord to)]
     Spec.assertEqWith
@@ -992,13 +972,9 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
       (Projection.rewriteModification [(TextWord.SubtypeWord Subtype.Type.Island, TextWord.SubtypeWord Subtype.Type.Swamp), (TextWord.SubtypeWord Subtype.Type.Swamp, TextWord.SubtypeWord Subtype.Type.Island)] (Modification.LandSubtype ChangeMode.Replace Subtype.Type.Island))
       (Modification.LandSubtype ChangeMode.Replace Subtype.Type.Swamp)
 
-  -- CR 305.7's set, with the type read off the effect's SOURCE rather than
-  -- carried by the modification. THE FALSIFIER for a subtype baked into card
-  -- data: this modification has no payload at all, so the Island can only have
-  -- come from ObjectChoices.subtype on the source -- which is where CR 614.1c's
-  -- as-enters choice is written. Two sources with different choices, on one
-  -- board, so a constructor that ignored the source and conjured one type could
-  -- not pass both halves.
+  -- CR 305.7's set, its type read off the effect's SOURCE: the modification has no
+  -- payload, so the Island can only come from ObjectChoices.subtype (CR 614.1c).
+  -- Two sources with different choices, so one conjured type cannot pass both.
   Spec.it s "CR 305.7 ChosenSubtype reads the SOURCE's entry choice" $ do
     forest <- S.printingOf s registry "Forest"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -1047,22 +1023,12 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         gs = withDynamicEffect (Affected.Matching (Filter.Type.HasCardType CardType.Creature)) (Timestamp.MkTimestamp 200) (Modification.GainKeyword Keyword.Flying) gs1
     Spec.assertBool s (Projection.hasKeyword Keyword.Flying landId gs) "land gained flying because it became a creature"
 
-  -- CR 613.8b's last sentence: "if several
-  -- dependent effects form a dependency loop, then this rule is ignored and the
-  -- effects in the dependency loop are applied in timestamp order."
+  -- CR 613.8b's dependency loop: two nonbasic lands that each set every nonbasic
+  -- land's subtype strip each other's rules text (CR 613.8a), so timestamps
+  -- decide: the EARLIER applies and the later never does.
   --
-  -- Two nonbasic lands that each set every nonbasic land's subtype form the loop:
-  -- each is inside the other's affected set, so each would strip the other's rules
-  -- text, and by CR 613.8a each therefore depends on the other. Dependency order
-  -- cannot break the tie, so rule 613.8b hands it to the timestamps -- the EARLIER
-  -- effect applies and the later one, its ability now gone, never does.
-  --
-  -- Both cards are synthetic, and they have to be: every printed effect that SETS
-  -- a land subtype lives on a non-land (Blood Moon is an enchantment, Magus of the
-  -- Moon and Harbinger of the Seas are creatures), and every printed one whose
-  -- source IS a land only ADDS a type (Urborg, Yavimaya), which strips nothing. So
-  -- no printed pair can sit inside each other's affected sets, in either direction.
-  -- Nothing in the CR forbids the card -- it is Blood Moon's text on a land.
+  -- Synthetic, since every printed effect that SETS a land subtype lives on a
+  -- non-land, and every land's only ADDS one (Urborg, Yavimaya).
   Spec.it s "CR 613.8b a dependency loop applies in timestamp order: the older land wins" $ do
     lunar <- S.printingOf s registry "Synthetic Lunar Waste"
     tidal <- S.printingOf s registry "Synthetic Tidal Waste"
@@ -1072,9 +1038,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     -- printed with -- none. The falsifier for both effects applying.
     Spec.assertEqWith s "and Lunar is untouched" (Projection.subtypesOf lunarId gs) Set.empty
 
-  -- The same board with the timestamps swapped, which is the whole point: under
-  -- the old visited-set escape BOTH effects were treated as live and the answer
-  -- did not move. Rule 613.8b says it must.
+  -- The same board with the timestamps swapped, so the answer must move.
   Spec.it s "CR 613.8b the same loop with the timestamps swapped gives the other answer" $ do
     lunar <- S.printingOf s registry "Synthetic Lunar Waste"
     tidal <- S.printingOf s registry "Synthetic Tidal Waste"

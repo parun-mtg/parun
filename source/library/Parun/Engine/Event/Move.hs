@@ -74,37 +74,17 @@ cardStaysPut riders card =
 -- 110.5b's tap and flip states, CR 712.11a's transformed face, CR 708.3's
 -- face-down entry and CR 110.2a's controller -- rather than taking the rules' defaults.
 --
--- A separate door rather than a fifth parameter on changeZone, as changeZoneInBatch
--- is: the ~30 callers moving under the default have no tap state to name. Handed
--- to the funnel rather than applied after it, so a permanent an effect says is
--- tapped is never untapped for an instant, and so a permanent an effect says
--- enters under someone's control never belongs to its owner for an instant --
--- CR 614.1c's entry replacements run inside this call and read both.
+-- Handed to the funnel rather than applied after it: CR 614.1c's entry
+-- replacements run inside this call and read both.
 --
--- CR 712.11a is the other rule this door is the only one for: "If a spell or
--- ability puts a double-faced card onto the battlefield 'transformed' or
--- 'converted', it enters the battlefield with its back face up." Which face that
--- is comes from the card's layout (Card.backFace), so the rider stays a Bool and
--- the engine never learns which card is entering. The rule's SECOND sentence is
--- the same refusal CR 712.11b gets below -- "if a player is instructed to put a
--- card that isn't a double-faced card onto the battlefield transformed or
--- converted, that card stays in its current zone" -- read here as a card that
--- isn't double-faced (Card.isDoubleFaced), a meld card among them (CR 713.1).
+-- CR 712.11a: which face "transformed" means comes from the card's layout
+-- (Card.backFace), and a card that isn't double-faced stays in its current zone
+-- (Card.isDoubleFaced, a meld card among them, CR 713.1). CR 702.145b's ability
+-- is a replacement effect instead (EntryRewrite.EntersTransformed).
 --
--- CR 712.11a and NOT CR 702.145b's entering-transformed ability, which is a
--- different mechanism: an ability causing a permanent to enter transformed is a
--- replacement effect, CR 616.1d's own bucket, and no rider on a move can express
--- it -- EntryRewrite.EntersTransformed is that one, applied by `Core.apply`.
--- (CR 701.27j is neither: it is the resolving double-faced spell's own rule.)
---
--- The one door CR 712.11b applies to, and that is what the rule's own wording
--- picks out: "If a player is INSTRUCTED to put a double-faced card onto the
--- battlefield with an instant or sorcery face up, that card stays in its current
--- zone." An instruction to put an object onto the battlefield is
--- exactly the move that names how it enters, so the other doors are out of the
--- rule's scope rather than exempted from it -- a permanent spell RESOLVING (CR
--- 712.10, Parun.Engine.Stack) and a land PLAYED (CR 712.9, Parun.Engine.Engine)
--- both reach the battlefield without any instruction to put them there.
+-- CR 712.11b applies to this door alone: only an INSTRUCTION to put a card onto
+-- the battlefield refuses an instant or sorcery face, not a spell resolving (CR
+-- 712.10) or a land played (CR 712.9).
 --
 -- The empty answer, the same one a CR 616.1 replacement that cancelled the move
 -- gives, so every caller already handles it: "the card stays in its current
@@ -212,10 +192,6 @@ changeZoneEnteringIn settle asOf batch seed seat source oid requestedDest positi
 -- spell it resolves, most of which show nothing (Parun.Engine.Card.enteringFace).
 -- Nothing here is exactly changeZoneReturning.
 --
--- A separate door rather than a seventh parameter on changeZone, as
--- changeZoneEntering is: the ~30 callers moving an object that shows whatever its
--- layout gives it (CR 709.4's combined view, a single-face card's one face) have
--- no face to name.
 --
 -- Handed to the funnel rather than written onto the object the move returned,
 -- for the reason CR 709.3a states: "only that half is considered to be put onto
@@ -226,11 +202,8 @@ changeZoneEnteringIn settle asOf batch seed seat source oid requestedDest positi
 -- Parun.CastRestrictionSpec's "a cast redirected off the stack keeps both halves"
 -- for the case that proves it.
 --
--- CR 110.2's entry controller rides along, because the one caller is a LAND
--- PLAY and rule 305.1's player is not always the card's owner: Sen Triplets lets
--- alice play a land out of bob's hand, and the CR 108.4a fallback this used to
--- pass would have handed bob the permanent; see #2169. Identical wherever the two
--- seats coincide, which is every other land play.
+-- CR 110.2's entry controller rides along: a land's player is not always its
+-- owner (Sen Triplets, CR 305.1).
 --
 -- CarryOver.Played follows the entry row a permission's rider installed for
 -- this play onto the arriving land (Parun.Engine.Cast.installLandEntry).

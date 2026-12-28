@@ -56,7 +56,7 @@ data OrElse = MkOrElse
     -- Parun.Engine.Resolve.villainousPass offers both branches here rather than
     -- filtering them through clauseIsImpossible first, and a chooser facing one
     -- impossible limb is still asked. Great Intelligence's Plan is one producer,
-    -- and Parun.ResolveSpec's "CR 701.55b Great Intelligence's Plan still offers
+    -- and data/scenarios/resolve's "CR 701.55b Great Intelligence's Plan still offers
     -- the discard to an empty-handed opponent" is what proves it.
     --
     -- A marker on the CR 608.2d pair rather than an opcode of its own: rule

@@ -439,13 +439,9 @@ proposedFace oid name gs = case fmap Object.facing (Game.lookupObject oid gs) of
 instantSpeed :: PC.ProjectedCharacteristics -> Face.Face Card.Type.Card -> Bool
 instantSpeed here face = Card.isInstant face || flashOn here (Just face)
 
--- CR 702.8a: does this card carry flash where it now sits? The ONE reader of the
--- keyword for both things rule 702.8a's "you may play this card" reaches -- a
--- cast (instantSpeed above) and CR 116.2a's land play
--- (Parun.Engine.Action.legalActions) -- so the two windows can never disagree
--- about where flash is read from. CR 601.1a is why that is one question and not
--- two: "playing a card" means playing it as a land or casting it, whichever is
--- appropriate.
+-- CR 702.8a: does this card carry flash where it now sits? The ONE reader for
+-- both a cast (instantSpeed above) and a land play
+-- (Parun.Engine.Action.legalActions), each "playing a card" (CR 601.1a).
 --
 -- The keyword arrives two ways, so this is a disjunction. One limb is the
 -- PROPOSED HALF's printed keywords (CR 709.3a: only the chosen half is
@@ -465,7 +461,7 @@ instantSpeed here face = Card.isInstant face || flashOn here (Just face)
 --
 -- The PRINTED limb is dropped once a layer-6 wipe is in force on the object
 -- (CR 613.1f); the projection is asked only of a face printing flash.
--- Parun.CastSpec's "CR 702.8a a Pouncing Cheetah that perpetually lost all
+-- data/scenarios/patriars-humiliation's "CR 702.8a a Pouncing Cheetah that perpetually lost all
 -- abilities has no flash" proves it. No face drops it too: a card played as a
 -- copy (playedAsCopy) is played as no printed face of its own (CR 707.2).
 --
@@ -489,12 +485,8 @@ flashOn projected face =
 -- the stack empty, which with Action.legalActions' `canPlayLand` (CR 305.3) is
 -- CR 307.5's window, stated once by Turn.sorcerySpeedWindow.
 --
--- Asked per CARD, because CR 702.8a's "you may play this card any time you
--- could cast an instant" lifts the window for the card the keyword is on and
--- for no other, CR 601.1a's "playing a card" being playing it as a land or
--- casting it. Read through flashOn, the function instantSpeed reads for the
--- cast half of that sentence, so the two halves cannot disagree about where
--- flash is read from.
+-- Asked per CARD: flash lifts the window for the card it is on and no other (CR
+-- 702.8a). Read through flashOn, as instantSpeed is.
 --
 -- The CR 613.11 player axis's "as though it had flash" (CR 601.3b) is
 -- PlayerEffect.mayPlayAsThoughItHadFlash, that axis's PLAY-scoped reader,
@@ -526,18 +518,11 @@ landTimingOk effects pid oid face board =
 -- a state with that same half stamped onto the OBJECT (asProposed), so a filter
 -- that reads the spell's own characteristics reads the half being cast too.
 --
--- CR 303.4a's enchant slot comes off the OBJECT's projection rather than off the
--- printed face -- CR 601.2c's own reading (Card.modesTargetSlotsGiven), brought
--- forward to the gate that decides whether to offer the cast at all:
--- CR 702.103b grants "enchant creature" to a spell cast bestowed, so the slot CR
--- 601.2c will judge exists only on the board that announcement produces
--- (`proposedFor`). Read printed, a bestow candidate is fillable on a board with
--- no creature at all and CR 601.2e then takes the whole cast back; see #2911.
---
--- CR 702.140a's mutate slot rides beside it and for the same reason: rule
--- 702.140a's spell "targets a non-Human creature", so a mutate candidate is
--- announceable only where such a creature is, and the slot exists only on the
--- board that announcement produces (`proposedFor` again).
+-- CR 303.4a's enchant slot and CR 702.140a's mutate slot come off the OBJECT's
+-- projection, each existing only on the board its announcement produces
+-- (`proposedFor`; CR 702.103b). Read printed, a bestow candidate is fillable on
+-- a board with no creature at all and CR 601.2e takes the whole cast back; see
+-- #2911.
 --
 -- `seed` is empty, or CR 601.2b's X alone where the gate asks at an X
 -- (fillableXs): a bound reading it then narrows as at CR 601.2c. `here` is the
@@ -640,18 +625,13 @@ chosenBy chooser face = case Face.modeChooser face of
 -- disagree about what a cost is are two ways of getting the same question wrong.
 -- castSpell asks this same predicate again once the announced X exists (#417).
 --
--- The HALF being cast reaches CR 601.2f's adjustments through the state, not
--- through an argument: `cost` comes from the chosen face and Cost.total reads
--- the object's characteristics through Game.faceOf, so every caller hands in a
--- state with that face stamped on (asProposed) and the two cannot name different
--- halves. AdventureSpec's "Thalia taxes the Adventure half and not the creature
--- half" is what holds it.
+-- The HALF being cast reaches CR 601.2f's adjustments through the state, which
+-- every caller stamps (asProposed); the scenarios
+-- adventure/cr-716-3a-601-2f-thalia-* prove it.
 --
--- The SPENDING permission is CR 118.14's and comes in as an argument for the
--- same reason the cost does: after CR 601.2a's move the object being priced is a
--- stack incarnation that holds no permission, so a gate that read one off the
--- board would answer this cast's question about the wrong object. `spendingWith`
--- is what the gates derive it with, and castProposed's `spendingUnder` after it.
+-- The SPENDING permission (CR 118.14) is an argument because the stack
+-- incarnation holds none after CR 601.2a's move. `spendingWith` is what the
+-- gates derive it with, and castProposed's `spendingUnder` after it.
 --
 -- A spell whose own reduction reads the X (readsAnnouncedX), or whose cost's
 -- criterion compares against it, is asked at every X `gateXs` names rather than
@@ -792,39 +772,21 @@ readsAnnouncedX spell pid oid cost gs =
 -- 601.2b's floor, and `affordableX` is this climbed; one predicate, so what the
 -- gate measures and what the bound reports cannot drift apart.
 --
--- CR 601.2b's COMPLETION comes before CR 601.2f's totalling, which is why this is
--- Cost.canPaySomeCompletion and not Cost.canPay over Cost.total: a {2/R} totalled
--- while still spelled {2/R} hides the generic reduction the announcement would
--- expose. Cost.totalManas is the totalling, and it is the same function castSpell
--- hands Cost.announce, so the gate and the offer read the adjustments through one
--- function.
+-- CR 601.2b's COMPLETION comes before CR 601.2f's totalling, hence
+-- Cost.canPaySomeCompletion and not Cost.canPay over Cost.total: a {2/R}
+-- totalled while still spelled {2/R} hides the generic reduction the
+-- announcement would expose. castSpell hands Cost.announce the same
+-- Cost.totalManas.
 --
--- The REDUCTIONS argument is the candidate's own (Parun.Types.CandidateCost's
--- @reductions@, CR 702.119a's), folded in by CostAdjustments.Engine.plusReductions before anything
--- is measured: the gate and CR 601.2f's total must price one emerge candidate the
--- same way, or a cast the player could afford is never offered. Empty from every
--- caller holding a bare Cost rather than a candidate.
+-- `extra` is the candidate's own reductions (Parun.Types.CandidateCost's, CR
+-- 702.119a's). CR 118.7e's choice inside a hybrid reduction is the payer's, so
+-- this asks whether SOME resolution pays.
 --
--- CR 118.7e leaves the same choice inside a REDUCTION written with a hybrid
--- symbol, which is why that totalling answers one cost per resolution and this
--- gate asks whether some resolution pays: the choice is the payer's, made at CR
--- 601.2f, and a gate that priced the symbol at nothing refused casts the payer
--- was entitled to.
+-- CR 106.6's restriction is asked of `oid`, which Mana.admitsUnder reads off
+-- Game.asSpell's board, where the card in a hand is already a spell.
 --
--- CR 106.6's spending restriction is asked here too, and `oid` is what it is
--- asked ABOUT: this is the only payability gate in the engine whose payment is a
--- CAST, so it is the only one that hands Cost.canPaySomeCompletion a
--- PaymentSubject.Casting. At
--- the gate `oid` is the card in a hand and at CR 601.2f it is the stack
--- incarnation, so Mana.admitsUnder reads it off Game.asSpell's board, where the
--- card is already the spell the payment asks about.
---
--- BOTH halves of CR 601.2f's totalling, exactly as Activatable.payableCostAt asks
--- them: the mana arithmetic rides in as a function, and the additional non-mana
--- components an effect applies to this spell (CR 118.8) are appended to the cost
--- before it is measured (Cost.plusComponents). Drought's "Sacrifice a Swamp" is
--- therefore a reason this gate can answer False, and the cost it measures is the
--- cost castSpell will pay.
+-- Components an effect adds (CR 118.8, Drought's "Sacrifice a Swamp") join the
+-- cost before it is measured (Cost.plusComponents).
 --
 -- CR 601.2c's targets do not exist at any moment this gate is asked -- every
 -- caller sits at CR 601.3 or inside CR 601.2b -- and a cost whose criterion NAMES one cannot be measured without them
@@ -844,11 +806,9 @@ readsAnnouncedX spell pid oid cost gs =
 -- the gate down the search too, as on the activation road. Parun.CostSpec's
 -- "Synthetic Spiteful Edict" group proves it.
 --
--- CR 702.51b's, CR 702.66b's and CR 702.126b's substitutes are part of this
--- question and not a later one: a Siege Wurm is castable off six creatures and no
--- land, so a gate that measured the mana alone would refuse the cast convoke is
--- printed to allow. Cost.manaSubstitutions is the offer, and castProposed asks
--- the payer to pick among the same entries.
+-- CR 702.51b's, CR 702.66b's and CR 702.126b's substitutes count here
+-- (Cost.manaSubstitutions): a Siege Wurm is castable off six creatures and no
+-- land. castProposed asks the payer to pick among the same entries.
 --
 -- CR 702.132a's assisting player is counted the same way, after the totalling
 -- and ahead of the substitutes, which is where castProposed pays them
@@ -997,27 +957,10 @@ payableCountedAtGiven modes window board sources x extra spending narrowing (MkP
 -- slots are `targetable`'s, including CR 702.103b's enchant slot, so the gate that offers the
 -- cast and the gate that prices it cannot disagree about what could be aimed at.
 --
--- CR 601.2b's seed is empty, matching `targetable`: the X is not announced at
--- any of the moments this is read. `unannounced` is True for exactly that
--- reason, as Activatable.candidateSlotsGiven's pre-X map is -- a slot's CR 202.3
--- computed bound reading the X states NO bound here rather than an unmeetable
--- one, so the gate is measured against every recipient the announcement could
--- still reach. False would price the cost against a slot that offers nothing
--- and refuse a cast CR 601.2 allows.
---
--- Inert on today's pool: this map is built only for a cost whose criterion
--- names a slot (Cost.readsBoundSlot), and no card in `data/cards/` has both
--- that and a target slot bounded by X. An EnclosingAmount operand (Filter.Measures',
--- Filter.HasCounters') is what reads boundUnannounced, so its cards are the whole list
--- (Spawnbroker and Nihiloor, its power comparisons, bound triggered abilities'
--- slots); grepped
--- over data/cards/ on 2026-09-14 the SPELLS among them are Stir the Grave,
--- Synthetic Borrowed Exhumation and Synthetic Measured Refrain, each a bare
--- mana cost with no component to carry a criterion; the rest of that list --
--- Chthonian Nightmare among them -- bounds an ACTIVATED or TRIGGERED ability's
--- slot, neither of which takes this
--- road. A card printing an X-bounded target slot beside a slot-reading
--- additional cost is what would make the two values differ.
+-- CR 601.2b's seed is empty, the X not being announced at any moment this is
+-- read. `unannounced` is True for that reason: a slot's CR 202.3 computed bound
+-- reading the X states NO bound, where False would price the cost against a
+-- slot offering nothing and refuse a cast CR 601.2 allows.
 --
 -- The Bool says a walk was cut short at Target.subsetBudget (`aimingsOf`), which
 -- payableCountedAtGiven answers as payable: a false offer CR 601.2h's payment
@@ -1053,7 +996,7 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
         -- payableDeclaring's at a gate), so they are read off it as
         -- castProposed's own CR 601.2c step reads them. Read printed instead,
         -- the gate binds every reading's slot at once, and a tax on one prices
-        -- out a cast whose real targets owe none: Parun.CastSpec's "CR 601.2f
+        -- out a cast whose real targets owe none: data/scenarios/cast's "CR 601.2f
         -- cleaved Lunar Rejection is priced on its own target" and its promised
         -- Into the Flood Maw under Kopala prove the two halves.
         trimmed = trimModal pid oid gs (Face.spell face)
@@ -1144,50 +1087,18 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
 -- predicate.
 --
 -- FOUND BY ASCENDING SEARCH from the greatest payable X among `pricedXs`, 0
--- where there is none, which is sound and terminating only because payability is
--- MONOTONE in X from there, and that holds structurally rather than by
--- inspection of the pool. X reaches a cost two ways, and each is monotone on its
--- own:
+-- where there is none, sound because payability is MONOTONE in X from there, by
+-- each way X reaches a cost:
 --
---   * as GENERIC MANA (Mana.substituteX). CR 601.2f's adjustments forgive and
---     demand the same amounts, and CR 106.6 admits the same mana, at every X
---     past the mana values they name, which `pricedXs` runs past; and only
---     Mana.canPay's leftover comparison reads the generic count -- on the
---     demanding side of a >= whose supply side X cannot move, and which the
---     supplies must eventually fail, but where one has no end
---     (Cost.endlessX). The one adjustment that DOES read the cost is a
---     CostScale, and it reads only CR 107.4a's coloured mana symbols: substituting X writes
---     generic mana, which carries no colour, so the count is the same at every
---     X too.
+-- as GENERIC MANA (Mana.substituteX), CR 601.2f's adjustments and CR 106.6
+-- treating every X alike past the mana values `pricedXs` runs past, and a
+-- CostScale counting only coloured symbols (CR 107.4a);
 --
---   * as LIFE (Cost.substituteX, a CostComponent.PayLife's
---     CostAmount.Announced X becoming a fixed amount). CR 119.4's floor is
---     Event.canPayLife's >= against a life total X cannot move either, so the
---     same argument runs a second time. Hatred is the card whose X reaches a
---     cost only this way.
+-- as LIFE (CR 119.4) or ENERGY (CR 118.3), each a >= against a total X cannot
+-- move;
 --
---   * as ENERGY (Cost.substituteX again, over a CostComponent.PayEnergy). CR
---     118.3's >= against a counter total X cannot move, so the life argument
---     runs verbatim. Sphinx of the Revelation is the card whose X reaches a
---     cost only this way, and it does so from an ACTIVATION cost, which is
---     Activatable.affordableX's climb rather than this one; the monotonicity
---     argument is shared because Cost.substituteX is.
---
---   * as a BLIGHT (Cost.substituteX again, over a CostComponent.Blight).
---     Monotone VACUOUSLY, CR 701.68b refusing a blight only where no creature
---     the player controls can take the counters and naming no number of counters
---     that is too many -- so this route answers the same at every X and the
---     climb needs `mCeiling` below to stop. Soul Immolation is the card whose X
---     reaches a cost only this way.
---
--- `mCeiling` is CR 101.1's, evaluated off the face being cast (Cost.maximumX)
--- and passed straight through: it bounds the search as well as the
--- announcement, which is what makes the blight route terminate.
---
--- The two degenerate costs -- one with no X in it, which would climb forever,
--- and one unpayable even at X=0 -- both answer 0, and Cost.greatestPayableX says
--- why. Neither is reachable from castSpell, which asks only about a candidate
--- that already passed payableCost and only when Cost.hasVariable holds.
+-- as a BLIGHT, vacuously: CR 701.68b names no number of counters that is too
+-- many, so only `mCeiling`, CR 101.1's (Cost.maximumX), stops the climb.
 --
 -- The predicates that are NOT monotone are a spell whose own reduction reads
 -- the X (readsAnnouncedX), Torgaar's least X being its dearest, a cost whose X
@@ -1305,29 +1216,18 @@ announcementNarrows pid oid candidates proposed =
 -- CR 702.42a: the ADDITIONAL cost this player may pay right now to choose all of
 -- this modal spell's modes, or Nothing when entwining is not on offer at all.
 --
--- Three conditions, and each is a different rule:
+-- Offered where all three hold:
 --
---   1. The spell HAS entwine, at costTotal's combined price above. CR 702.42a
---      is a static ability of the spell itself, so it is read through the CR 613
---      projection of the stack object CR 601.2a has already made
---      (Cost.spellKeywords), printed and granted alike. The half being cast is
---      stamped on that object before this is asked, so CR 709.3b's "only the
---      characteristics of the half being cast" already narrows it.
---   2. Every printed mode is LEGAL (CR 700.2a), so choosing ALL modes is not open
---      when one of them cannot be chosen. Unobservable for both of the entwine
---      cards in data/cards/ -- Dream's Grip and Synthetic Twofold Braid, which
---      print the same two modes -- and written anyway: without it an entwined
---      cast would announce fewer modes than CR 702.42a says it chose, and
---      castSpell's own size check would turn the whole cast into a silent no-op.
---   3. Some candidate cost plus this one is payable -- CR 601.2f's "plus all
---      additional costs", at the X values gateXs names and with the same payableCost
---      predicate castability was gated on. An option the player cannot take is
---      not offered.
+-- 1. The spell HAS entwine, printed or granted, read off the CR 613 projection
+-- of the stack object, at costTotal's combined price.
 --
--- None of the three is a choice being made for the player: an option the card
--- does not have, that CR 700.2a closes, or that CR 118.3 says cannot be paid, is
--- not an option. WHICH candidate will carry the cost is not decided here --
--- castSpell narrows the candidates once the answer is in.
+-- 2. Every printed mode is LEGAL (CR 700.2a): otherwise an entwined cast would
+-- announce fewer modes than CR 702.42a says it chose, and castSpell's own size
+-- check would turn the whole cast into a silent no-op.
+--
+-- 3. Some candidate cost plus this one is payable (CR 601.2f), at the X values
+-- gateXs names and with castability's own payableCost predicate. castSpell
+-- narrows the candidates once the answer is in.
 --
 -- `candidates` is handed in rather than read from `Cost.costsFor`: by the
 -- time castSpell asks, CR 601.2a has already moved the card to the stack, and
@@ -1383,15 +1283,9 @@ withOptionalPayments face paid candidate =
 --      predicate castability was gated on. An option the player cannot take is not
 --      offered.
 --
--- What it does NOT test is rule 700.2a's mode legality, which is the third of
--- entwine's: kicker widens no mode choice, so a spell with a kicker cost is
--- offered it whatever its modes are.
---
--- Neither condition is a choice being made for the player: an option the card does
--- not have, or that CR 118.3 says cannot be paid, is not an option. WHICH candidate
--- will carry the cost is not decided here -- castProposed narrows the candidates
--- once the answers are in -- and `candidates` is handed in for entwineOffer's
--- reason.
+-- Rule 700.2a's mode legality is NOT tested: kicker widens no mode choice.
+-- castProposed narrows the candidates once the answers are in, and `candidates`
+-- is handed in for entwineOffer's reason.
 --
 -- Payability is asked against the answers already given, which is what makes CR
 -- 702.33b's two kicker costs one CR 601.2f total rather than two independent
@@ -1717,7 +1611,7 @@ castGrantsOf held castFor sid rows gs = Maybe.maybeToList (grantedCastKeyword ca
 -- instances of one ability; only an effect's grant is missing on the far side of
 -- CR 400.7's move. Read through the projection and never off the face, so a card
 -- that is a copy of something else is measured against what it copies.
--- Parun.CastSpec's "CR 613.1f a PRINTED flashback is ONE instance on the spell it
+-- data/scenarios/cast's "CR 613.1f a PRINTED flashback is ONE instance on the spell it
 -- was cast for" proves that half.
 grantedCastKeyword :: Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Maybe Keyword.Type.Keyword
 grantedCastKeyword castFor oid gs = do
@@ -2201,7 +2095,7 @@ permittedFrom choice pid oid face gs zone = case zone of
 --     allows it. "This way" is what scopes it, and the rule spells the scope
 --     out: "although other effects that allow a player to cast it may allow a
 --     player to cast it as an Adventure". Parun.CastSpec's "CR 716.3d another
---     effect's permission allows the Adventure half" and Parun.AdventureSpec's
+--     effect's permission allows the Adventure half" and data/scenarios/adventure's
 --     "CR 716.3d from exile the creature is castable and the Adventure is not"
 --     are the pair that proves both directions.
 permitsCastFromExile :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
@@ -2563,13 +2457,9 @@ legendaryRestrictionOk spell pid oid name gs = case proposedFace oid name gs of
      in not (Set.member Supertype.Legendary (PC.supertypes spell) && (Set.member CardType.Instant types || Set.member CardType.Sorcery types))
           || controlsLegendaryCreatureOrPlaneswalker pid gs
 
--- CR 205.4e's condition. Read through the PROJECTION rather than off the printed
--- card, because "controls a legendary creature" is a question about the object as
--- it exists on the battlefield: a Clone copying Thalia is a legendary creature
--- (CR 707.2 lists supertype and card type among the copiable values) though its
--- own card carries no supertype at all. BOTH disjuncts are read that way, so a
--- permanent animated into a planeswalker satisfies it and a planeswalker turned
--- into something else does not.
+-- CR 205.4e's condition, read through the PROJECTION: a Clone copying Thalia is
+-- a legendary creature (CR 707.2), and a permanent animated into a planeswalker
+-- counts too.
 controlsLegendaryCreatureOrPlaneswalker :: PlayerId.PlayerId -> GameState.GameState -> Bool
 controlsLegendaryCreatureOrPlaneswalker pid gs =
   let qualifies oid =
@@ -2709,36 +2599,21 @@ restrictionMet pid oid gs restriction =
 -- `name` the gate was asked about -- so what a gate measures and what the
 -- incarnation shows cannot name different halves.
 --
--- NOT a simulation of CR 601.2a's move, and it does not need to be: both rules
--- say outright that castability is evaluated against the chosen half -- CR 709.3a
--- "only the chosen half is evaluated to see if it can be cast", CR 716.3a "only
--- the alternative characteristics are evaluated to see if it can be cast" -- and
--- both put that choice before the move rather than inside the announcement: CR
--- 709.3 "a player chooses which half of a split card they are casting BEFORE
--- putting it onto the stack", CR 716.3 "as a player plays an adventurer card,
--- the player chooses whether they play the card normally or as an Adventure". So no
--- object is minted (CR 400.7), no CR 616.1 replacement loop runs, and nothing
--- prompts.
+-- NOT a simulation of CR 601.2a's move: CR 709.3a and CR 716.3a judge the
+-- chosen half before it. So no object is minted (CR 400.7), no CR 616.1
+-- replacement loop runs, and nothing prompts.
 --
--- CR 601.2a's move is what the offer's state and the real stack incarnation still
--- differ in, so the zone the cast comes FROM is written here as well: this is the
--- last moment it can be read off the card, and a cost adjustment does read it
--- (Filter.WasCastFrom, Aven Interrupter). `stampCastFrom` writes the same value
--- onto the incarnation the move mints, and the two agreeing is what keeps the
--- gate's price and the payment's from diverging -- which they did while the only
--- reader was Filter.IsInZone, whose answer the move changes; see #2363. Read
--- through Game.zoneOf, so a CR 707.13 copy outside the game (CR 400.11) is cast
--- from no zone at all.
+-- The zone the cast comes FROM is written here because the move changes it and
+-- a cost adjustment reads it (Filter.WasCastFrom, Aven Interrupter).
+-- `stampCastFrom` writes the same value onto the incarnation the move mints,
+-- which keeps the gate's price and the payment's from diverging; see #2363.
+-- Read through Game.zoneOf, so a CR 707.13 copy outside the game (CR 400.11) is
+-- cast from no zone at all.
 --
--- The object's own ZONE still differs -- Filter.zone says Graveyard at the gate
--- and Stack at the payment. The CR 601.3 prohibitions (Grafdigger's Cage,
--- Drannith Magistrate, Synthetic Entry Interdiction) are asked before the move
--- and want the old zone; the abilities that reduce the spell's own cost are
--- projected off Game.asSpell's board, where the move has happened, so an effect
--- confined to the old zone (Yixlid Jailer) does not reach them.
--- Projection.viewOfObject applies no zone gate either way -- projectGiven falls
--- through to the full layer fold off the battlefield (see Parun.Types.Affected's
--- MatchingAnywhere).
+-- The object's own ZONE still differs: the CR 601.3 prohibitions (Grafdigger's
+-- Cage) want the old one, while the abilities reducing the spell's own cost are
+-- projected off Game.asSpell's board, so an effect confined to the old zone
+-- (Yixlid Jailer) does not reach them.
 --
 -- CR 708.4 rides the same stamp: a cast proposed face down is measured against
 -- the face-down characteristics, and the rule puts that turning-over BEFORE the
@@ -2808,26 +2683,14 @@ turnedUpForPlay oid facing gs = case facing of
 -- affordability are one `any` over the candidates rather than two conjuncts over
 -- the card. `proposedFor` is the board each is judged against.
 --
--- Asked of ONE HALF, named: CR 709.3a and CR 716.3a evaluate only the chosen half
--- to see if it can be cast, so a multi-face card is asked this question once per
--- half. That name reaches the conjuncts TWICE over, belt and braces rather than
--- necessity -- once stamped, the two resolve the same face -- and each carries a
--- job the other cannot: as an ARGUMENT, which is how the ones that read the CARD
--- -- the timing window, the printed restrictions, the candidate costs, the target
--- slots -- resolve their face, and where the name is used AS A NAME
--- (Cost.candidateCostsFor); and as `asProposed`'s STAMP, which is how the ones
--- that go on to read the OBJECT resolve theirs: CR 601.2f's adjustments through
--- Cost.total, and any filter measuring the spell's own characteristics, CR
--- 601.3a's prohibitions among them (Null Chamber's chosen names). Thalia's "noncreature spells
--- cost {1} more to cast" is the observable: it taxes the Sorcery half of an
--- adventurer card and not the Creature half, off one card in one hand.
+-- Asked of ONE HALF, named (CR 709.3a, CR 716.3a). The name reaches the
+-- conjuncts twice, each needed: as an ARGUMENT for those that read the CARD,
+-- and as `asProposed`'s STAMP for those that read the OBJECT. Thalia taxing the
+-- Sorcery half of an adventurer card and not the Creature half is the
+-- observable.
 --
--- And of one FACING, for the reason CR 708.4 gives: a morph cast and an ordinary
--- cast of the same card are two different proposals, gated separately, because
--- "any effects or prohibitions that would apply to casting an object with these
--- characteristics (and not the face-up object's characteristics) are applied to
--- casting this object". Every conjunct below reads the face-down face once the
--- stamp is on, so none of them names morph.
+-- And of one FACING: CR 708.4 judges a morph cast by its face-down
+-- characteristics, which every conjunct below reads once the stamp is on.
 castable :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> GameState.GameState -> Bool
 castable = castableGiven Nothing Nothing
 
@@ -3003,22 +2866,16 @@ cardGatesOk (MkProposalReads here spell effects) pid oid name proposed =
     && printedRestrictionsOk spell pid oid name proposed
     && legendaryRestrictionOk spell pid oid name proposed
 
--- CR 116.2f: "could they begin to cast that card by putting it onto the stack",
--- the test CR 702.62a's special action is gated on, and CR 702.62c is what puts
--- the prohibitions inside it -- "while determining if you could begin to cast a
--- card with suspend, take into consideration any effects that would PROHIBIT
--- that card from being cast".
+-- CR 116.2f: could they begin to cast that card? The test CR 702.62a's special
+-- action is gated on, prohibitions included (CR 702.62c).
 --
--- `castable` less its payability and fillability: beginning to cast is CR 601.2a,
--- which puts the card on the stack, and CR 601.2c's targets and CR 601.2h's
--- payment are both later steps of that same rule -- so a card whose targets
--- cannot be filled or whose mana cannot be found could still be BEGUN. The
--- prohibition half is still asked per candidate, `castable`'s reason: CR 702.103d
--- judges a prohibition against the spell the announcement would produce, over the
--- list windowedCandidates has already narrowed to rule 702.190a's window.
+-- `castable` less its payability and fillability, which are later steps than CR
+-- 601.2a's: a card whose targets or mana cannot be found could still be BEGUN.
+-- The prohibition half is asked per candidate, `castable`'s reason (CR
+-- 702.103d).
 --
--- FACE UP and from the card's own zone, since rule 116.2f's subject is a card in
--- a hand.
+-- FACE UP and from the card's own zone, since rule 116.2f's subject is a card
+-- in a hand.
 couldBeginToCast :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
 couldBeginToCast pid oid name gs =
   let proposed = asProposed oid name Facing.FaceUp gs
@@ -3086,7 +2943,7 @@ lookedWays looks ways = if looks then ways else filter Maybe.isNothing ways
 -- Both abilities are the keywords the face HAS where the card lies, projected
 -- with the object stamped as that face up (CR 613.1f names no zone, and rules
 -- 702.37a and 702.168a function in any zone the card could be played from). So a
--- layer-6 wipe takes a printed one away -- Parun.CastSpec's "CR 702.37a an Ainok
+-- layer-6 wipe takes a printed one away -- data/scenarios/patriars-humiliation's "CR 702.37a an Ainok
 -- Tracker that perpetually lost all abilities cannot be cast face down" -- and a
 -- grant adds one: data/scenarios/commander's Disguise Agent
 -- scenario.
@@ -3097,56 +2954,24 @@ castFacings :: PC.ProjectedCharacteristics -> [Facing.Facing]
 castFacings up =
   let keywords = Map.keysSet (PC.keywords up)
    in Facing.FaceUp
-        -- CR 702.37c names the allower for the face-down cast -- "turn it face
-        -- down and ANNOUNCE THAT YOU'RE USING A MORPH ABILITY" -- so the
-        -- facing this proposes carries FaceDownReason.Morphed, and CR 701.40b's
-        -- procedure is closed to the permanent it becomes.
+        -- CR 702.37c names the allower, so this facing carries
+        -- FaceDownReason.Morphed, and CR 701.40b's procedure is closed to the
+        -- permanent it becomes.
         : (if not (Foldable.null (Keyword.morphCosts keywords)) then [Facing.faceDown FaceDownReason.Morphed] else [])
-          -- CR 702.168b names its own allower the same way -- "turn the card face
-          -- down and ANNOUNCE THAT YOU ARE USING A DISGUISE ABILITY" -- and lists
-          -- ward {2} where rule 702.37c lists nothing, so this facing carries both
-          -- the reason and the list (CR 708.2).
-          --
-          -- A SECOND ENTRY and not a widened first: a card with both abilities
-          -- would offer two face-down casts, since the two objects differ (one has
-          -- ward {2}) and CR 702.168d's price for turning up is not CR 702.37e's.
-          -- Scryfall `keyword:morph keyword:disguise`, 2026-08-21, no hit -- a
-          -- printing with both would be the card that refutes it, and the rules
-          -- allow one (CR 701.58c and CR 701.58d put both procedures on one
-          -- permanent).
+          -- CR 702.168b names its own allower and lists ward {2} (CR 708.2). A
+          -- SECOND ENTRY and not a widened first, the two objects differing: no
+          -- printing has both abilities (Scryfall `keyword:morph
+          -- keyword:disguise`, 2026-08-21), but the rules allow one.
           <> ( if not (Foldable.null (Keyword.disguiseCosts keywords))
                  then [Facing.FaceDown FaceDownState.MkFaceDownState {FaceDownState.reason = FaceDownReason.Disguised, FaceDownState.listed = FaceDownCharacteristics.disguisedValue, FaceDownState.turnsUpBefore = Set.empty}]
                  else []
              )
 
 -- Every cast this player may propose right now, in castZones' order, as the
--- (object, half, facing) triples Action.Cast is built from. `castable` re-checks
--- the permission per card, so a graveyard with no flashback card in it
--- contributes nothing.
---
--- ONE ENTRY PER CASTABLE FACE, which is CR 709.3's choice being offered rather
--- than made: a split card in hand with both halves affordable appears twice,
--- and the player picks by picking an action. A card whose halves are separately
--- gated appears only as often as CR 709.3a lets it.
---
--- AND ONE MORE PER FACE WITH MORPH OR DISGUISE, which is CR 702.37d's and CR
--- 702.168c's permission being offered the same way: "you can't normally cast a
--- card face down; a morph ability allows you to do so", and rule 702.168c is
--- that sentence again for disguise. Casting face up and casting face down are two
--- different casts of one card at two different costs for two different objects,
--- so they are two actions and the player picks -- the engine never decides which
--- (docs/design.md's second invariant). Both are then gated independently, since
--- CR 708.4 measures each against its own characteristics: a card whose face-up
--- cast is prohibited or unaffordable may still be castable face down, and the
--- other way round.
---
--- Read off the keywords the face being proposed HAS (castFacings), which is rule
--- 702.37a's own scope ("a static ability that functions in any zone from which
--- you could play the card"), so a multi-face card offers the morph cast only for
--- the half that has one.
---
--- AND ONE MORE FOR A HAND'S FUSE CARD, rule 702.102a's own permission, offered
--- the same way for the same reason -- see `fusedProposals` below.
+-- (object, half, facing) triples Action.Cast is built from: one per castable
+-- face (CR 709.3), one more per face with morph or disguise (castFacings) and
+-- one for a hand's fuse card (`fusedProposals`). The player picks by picking an
+-- action, and `castable` gates each on its own (CR 709.3a, CR 708.4).
 castableSpells :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
 castableSpells pid gs = castableSpellsGiven (PlayerEffect.printedRows gs) (sharedBoard (Projection.controlGrants gs) (Projection.projectAll gs) Nothing gs) pid gs
 
@@ -3287,7 +3112,7 @@ castFromQuiet printed ungated gs = not (PlayerEffect.anyCastFromRow printed gs) 
 -- card to `castable`. Parun.CastRestrictionSpec's "#9687 bob's card is ruled
 -- out for alice unprojected until the grant" proves it for a hand, and its
 -- Sen Triplets cases that the grant still opens the card;
--- Parun.CastPermissionSpec's "CR 601.3 the same sentence's cast half reaches
+-- data/scenarios/cast-permission's "CR 601.3 the same sentence's cast half reaches
 -- the top card" proves both for a library under Future Sight.
 unpermittedRowGated :: [PlayerEffect.PrintedRow] -> [Projection.Gathered] -> PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Bool
 unpermittedRowGated printed ungated pid gs =
@@ -3445,36 +3270,26 @@ projectedKeywords oid gs = Map.keysSet (Projection.keywordsOf oid gs)
 -- Deliberately omits timingOk -- the permission excepts timing, by the card's
 -- ruling ("follows all normal rules ... except for timing").
 --
--- The prohibition is NOT omitted, and that is the point: CR 601.3 is one sentence
--- with two halves, and the Panglacial permission answers only the "allows" one,
--- so a Rule of Law still stops a cast from the library, and so does a Null
--- Chamber that named the Wurm. CR 205.4e's restriction rides along for the same
--- reason; a regression fence, since no test casts a legendary sorcery while
+-- The prohibition is NOT omitted: the permission answers only the "allows" half
+-- of CR 601.3, so Rule of Law and Null Chamber still stop the cast. So does CR
+-- 205.4e, a regression fence, since no test casts a legendary sorcery while
+-- searching. The conjuncts are `castableWhenOffered` below, shared with CR
+-- 608.2g's other producer.
+--
+-- printedRestrictionsOk rides along too: parun reads the ruling as excepting
+-- the RULES' own timing window (CR 302.1 / 307.1), not a prohibition the card
+-- prints on itself. A regression fence: no test casts such a card while
 -- searching.
 --
--- Those three conjuncts, and the affordability and target-fillability beside
--- them, are `castableWhenOffered` below -- shared with CR 608.2g's other
--- producer, so the two offers cannot come to disagree about what is still asked.
---
--- printedRestrictionsOk rides along too, and it is the closest call of the three:
--- a "Cast this spell only during the declare attackers step" IS about timing, so
--- the ruling's "except for timing" could be read to lift it. parun takes the
--- narrower reading -- the ruling excepts the RULES' own timing window (CR 302.1 /
--- 307.1), not a prohibition the card prints on itself. A regression fence: no
--- test casts such a card while searching.
---
--- ONE ENTRY PER CASTABLE HALF, exactly as castableSpells offers a hand's split
--- card twice: CR 709.3's "A player chooses which half of a split card they are
--- casting" is a choice CR 601.3 does not take away, so a split card printing
--- the permission on both halves reaches the prompt as two options and the
--- player picks. Each half is gated on its own, which is CR 709.3a.
+-- ONE ENTRY PER CASTABLE HALF, as castableSpells offers a hand's split card,
+-- each gated on its own (CR 709.3a).
 --
 -- AND ONE PER FACING, castableSpells' posture for CR 702.37d's reason: a morph
 -- card may be cast face down from any zone it could be cast from (CR 702.37c),
 -- and CR 708.4 gates that cast on the face-down characteristics. So a printed
 -- permission, text the face-down object lacks (CR 708.2a), offers only the face-up
 -- cast, while a GRANTED one whose affected set still matches offers both.
--- Parun.CastSpec's "CR 702.37c a granted permission offers Skirk Marauder face
+-- data/scenarios/cast's "CR 702.37c a granted permission offers Skirk Marauder face
 -- down while searching" proves it.
 --
 -- `portion` is CR 701.23f's: the cards of the library a replaced search looks
@@ -3517,18 +3332,12 @@ castableWhileSearching portion pid gs =
 --     half of rule 601.3 that is about the card -- Panglacial's printed
 --     permission above, and CR 310.12b's "it" being where the exile left it.
 --
--- Everything else stays, and CR 601.3's own second half is why: that rule is one
--- sentence with two limbs, and neither producer excepts the PROHIBIT one. A Rule
--- of Law still stops the cast, a Null Chamber that named the card still stops it,
--- CR 205.4e still applies, an unpayable cost is still no offer, and CR 601.2c
--- still needs a fillable target set.
+-- Everything else stays, neither producer excepting CR 601.3's PROHIBIT half.
 --
--- The candidates arrive as an ARGUMENT rather than being read from the object,
--- because that is exactly what CR 118.9's "applied to it from another effect"
--- changes: an offer carrying that alternative hands in the one cost the rule
--- allows (CR 118.9a), where an offer carrying none hands in
--- Cost.candidateCostsFor's own list -- tagged, so CR 702.103d can tell the
--- bestow candidate from the printed one.
+-- The candidates arrive as an ARGUMENT because an offer carrying CR 118.9's
+-- alternative cost hands in that one alone (CR 118.9a), and one carrying none
+-- hands in Cost.candidateCostsFor's own list, tagged so CR 702.103d can tell
+-- the bestow candidate.
 --
 -- `gs` must already be `asProposed`-stamped for the half being offered, as
 -- `castable`'s conjuncts require.
@@ -3601,15 +3410,9 @@ castWhileSearching portion perform pid = do
             castSpellWith perform False False False CastObligation.Optional (\_ _ -> True) [] ManaSpending.AsProduced pid oid name facing
             castWhileSearching portion perform pid
 
--- CR 601.2's own order, walked in it: 601.2a moves the card to the stack FIRST,
--- then 601.2b chooses the modes and the cost and announces X and the Phyrexian
--- symbols, then 601.2c chooses the targets, then 601.2f-h totals the cost and
--- pays it, and 601.2i records that the spell has been cast. The spell is a stack
--- object for the whole of its own announcement, which is what makes every read
--- below see the CR 400.7 incarnation rather than the card still sitting in a
--- hand. CR 115.5 is what keeps that from being a new bug rather than a fix: the
--- spell now appears in its OWN Pool.Spells, and a spell on the stack being an
--- illegal target for itself takes it back out (Target.legalRecipients).
+-- CR 601.2's own order: 601.2a moves the card to the stack FIRST, so every read
+-- below sees the CR 400.7 incarnation. The spell therefore appears in its OWN
+-- Pool.Spells, and CR 115.5 takes it back out (Target.legalRecipients).
 --
 -- TWO things are read from `before`, one step ahead of the move, because CR
 -- 400.7 mints an incarnation with no memory of where it came from: the zone the
@@ -3637,15 +3440,9 @@ castWhileSearching portion perform pid = do
 --
 -- A spell with no slots (in its chosen modes) asks nothing.
 --
--- `name` is CR 709.3's half-choice, ALREADY MADE: the rule puts it before the
--- card is put onto the stack, so it arrives with the proposal rather than being
--- prompted for here. CR 601.2b's last sentence is what that buys -- a
--- previously made choice may restrict the ones announced below.
---
--- `facing` is CR 702.37c's other already-made choice, and it rides the action
--- for CR 709.3's reason one rule over: CR 708.4 puts the turning-over BEFORE the
--- object is put onto the stack, so it cannot be a prompt inside the
--- announcement.
+-- `name` is CR 709.3's half-choice and `facing` CR 702.37c's: both are made
+-- before the card is put onto the stack (CR 708.4), so they arrive with the
+-- proposal rather than being prompted for here.
 castSpell :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
 castSpell perform = castSpellWith perform True False False CastObligation.Optional (\_ _ -> True) [] ManaSpending.AsProduced
 
@@ -3654,16 +3451,10 @@ castSpell perform = castSpellWith perform True False False CastObligation.Option
 -- list REPLACES the candidate list with it; the empty list is CR 601.2b's own
 -- candidates, which is every cast the rules themselves offer.
 --
--- A LIST because one applied cost can still be several candidates: CR 118.9d
--- keeps the face's additional costs on it, and one of those may print a CHOICE
--- of payments (Cost.choiceVariants), which CR 601.2b announces here like any
--- other candidate.
---
--- REPLACES rather than joins, and CR 118.9b is why: "an effect that allows you to
--- cast a spell may require a certain alternative cost to be paid". CR 310.12b's
--- offer is one of those -- a player casting a defeated Siege does not get to pay
--- {2}{W} instead -- and CR 118.9a's "only one alternative cost can be applied to
--- any one spell" is what keeps the printed alternatives from joining it.
+-- A LIST because CR 118.9d keeps the face's additional costs, and one of those
+-- may print a CHOICE of payments (Cost.choiceVariants). It REPLACES the printed
+-- candidates (CR 118.9a, CR 118.9b): a player casting a defeated Siege does not
+-- get to pay {2}{W} instead.
 --
 -- Whether the cast may be offered at all is `castableWhenOffered`'s question,
 -- asked by the caller that made the offer; `offerAdmits` is the one thing about
@@ -5932,7 +5723,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                   -- 601.2c could still make, payableCostAt's search, and a
                   -- route is offered when SOME aiming pays it: measured with no
                   -- targets, Hinata, Dawn-Crowned's reduction would hide a mana
-                  -- route the payer is entitled to. Parun.ManaSymbolSpec's "CR
+                  -- route the payer is entitled to. data/scenarios/mana-symbol's "CR
                   -- 601.2f Dismember under Hinata offers both mana routes" proves
                   -- it.
                   let aimedSets = Target.legalSets StackObjectKind.Spell Nothing aimRequirements (Just pid) False announcedX sid slots announcedBoard
@@ -5942,7 +5733,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                       -- empty aiming is among them only where every slot may take
                       -- none: under Kopala, Warden of Waves it is the CHEAPEST
                       -- total, so offering its routes would offer a half no legal
-                      -- aiming pays. Parun.ManaSymbolSpec's "CR 601.2c Dismember at
+                      -- aiming pays. data/scenarios/mana-symbol's "CR 601.2c Dismember at
                       -- a Merfolk under Kopala is priced with its target" proves it.
                       aimed = Set.toList . Set.fromList $ fmap gatheredFor (Target.aimingsBy Cost.aimedReferent (Cost.aimingKey (Cost.spellSentences pid sid announcedBoard) pid sid announcedBoard announcedAtX) (Target.aimingRanges Nothing (Just pid) sid (Just (Maybe.fromMaybe 0 mAmount)) slots aimedSets announcedBoard) aimedSets)
                       aimedGathers
@@ -5968,19 +5759,12 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                   -- spell" slot draws from the pool CR 601.2a built -- with this
                   -- spell in it, and CR 115.5 taking it back out.
                   --
-                  -- SEEDED WITH CR 601.2b's X, which is what makes it a binding
-                  -- rather than a separate argument: a slot's own CR 202.3 computed
-                  -- bound may read it (Stir the Grave's "mana value X or less"),
-                  -- and the value exists by now because rule 601.2b announces the
-                  -- variable before this step. That is why this binding sits HERE
-                  -- rather than beside `slots` above, where it used to. With it
-                  -- go the printed optional costs' counts (paidOptional), also
-                  -- announced at CR 601.2b, which a computed count reads:
-                  -- Primitive Justice's "for each additional {1}{R} you paid,
-                  -- destroy another target artifact", proved by its scenarios
-                  -- under data/scenarios/. Nothing else is seeded: no target has
-                  -- been chosen yet, and the modes are not a target slot's to
-                  -- read.
+                  -- SEEDED WITH CR 601.2b's X, which a slot's own CR 202.3
+                  -- computed bound may read (Stir the Grave's "mana value X or
+                  -- less"), and with the printed optional costs' counts
+                  -- (paidOptional), which a computed count reads: Primitive
+                  -- Justice's "for each additional {1}{R} you paid", proved by
+                  -- its scenarios under data/scenarios/.
                   --
                   -- Binding.fromChoices is the same writer CR 601.2c's record
                   -- stamps the object with below, so the offer and the
@@ -6033,31 +5817,16 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                           -- rewinds this write with everything else, back to
                           -- `before`, which never held them.
                           --
-                          -- CR 109.5: "The words 'you' and 'your' on an object
-                          -- refer to the object's controller, its would-be
-                          -- controller (if a player is attempting to play, cast,
-                          -- or activate it)". `pid` is both here -- the caster is
-                          -- the spell's controller -- so the slot is stamped
-                          -- alongside the chosen targets, as
-                          -- Activate.activateAbility does for CR 109.5's
-                          -- activated-ability sentence and Engine.placeBorne for
-                          -- its triggered-ability one. Char's "and 2 damage to
-                          -- you" is what reads it (Parun.CastSpec's Char case).
+                          -- CR 109.5: `you` is stamped alongside the chosen targets,
+                          -- as Activate.activateAbility and Engine.placeBorne do for
+                          -- abilities (Parun.CastSpec's Char case).
                           --
-                          -- CR 201.5 alongside it: "text that refers to the object
-                          -- it's on by name means just that particular object", and
-                          -- CR 608.2 resolves a spell's instructions against the
-                          -- object on the stack -- so Chronomantic Escape's "exile
-                          -- Chronomantic Escape with three time counters on it" is a
-                          -- read of the same reserved slot CR 113.7a gives an
-                          -- ability. `sid` is CR 601.2a's incarnation, which is what
-                          -- resolves, so the slot names the spell itself rather than
-                          -- the card it was cast from (CR 400.7 having deleted that
-                          -- id). Stamped for EVERY spell, as `you` is: rule 201.5
-                          -- attaches no condition, and CardSpec's dataflow lint
-                          -- subtracts the reserved name rather than having a card
-                          -- declare it. The copy stamp carryCopyIntoSpell laid on
-                          -- is kept.
+                          -- CR 201.5: so is the spell itself, in the reserved slot CR
+                          -- 113.7a gives an ability (Chronomantic Escape exiling
+                          -- itself): `sid`, the incarnation that resolves, and not
+                          -- the card it was cast from. Stamped for EVERY spell;
+                          -- CardSpec's dataflow lint subtracts the reserved name. The
+                          -- copy stamp carryCopyIntoSpell laid on is kept.
                           State.modify'
                             ( \g ->
                                 g
@@ -6458,11 +6227,8 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
 -- 601.2a's move (castSpellWith's `keywordsBefore`) -- a granted flashback stops
 -- applying as the card leaves, so the stack incarnation cannot be asked.
 --
--- That carry IS CR 400.7g -- "if an effect grants a nonland card an ability that
--- allows it to be cast, that ability will continue to apply to the new object
--- that card became after it moved to the stack as a result of being cast this
--- way" -- for rule 702.34a's second static ability, which this arms. The KEYWORD
--- half of the same carry is stampCastGrant's, stamped one step earlier so CR
+-- That carry IS CR 400.7g, for rule 702.34a's second static ability. The
+-- KEYWORD half of it is stampCastGrants', stamped one step earlier so CR
 -- 601.2h's payment can read it.
 --
 -- ARMED HERE rather than re-derived from the card while the spell sits on the

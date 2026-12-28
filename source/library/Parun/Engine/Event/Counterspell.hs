@@ -37,8 +37,7 @@ import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Zone as Zone
 
--- The single countering funnel (CR 701.6a -- not to be confused with putCounters
--- above, CR 122.6's counter markers).
+-- The single countering funnel (CR 701.6a).
 --
 -- Two endings, because that rule's last sentence is about a SPELL and its first
 -- two about "a spell or ability". Which applies is decided by Game.isAbility, a
@@ -51,45 +50,21 @@ import qualified Parun.Types.Zone as Zone
 --     graveyard, nothing arrives anywhere, and there is no destination for CR 614
 --     to replace.
 --
--- Each branch records its OWN event -- GameEvent.SpellCountered and
--- GameEvent.AbilityCountered, over the same Countering payload. Two arms rather
--- than one widened arm because Baral, Chief of Compliance's reader asks about
--- countering A SPELL and must stay silent on the ability branch; Parun.BoardEffectSpec's
--- GlenElendrasAnswer groups are the fence. What a countered ability leaves
--- BESIDES the event is counterReturning's answer, which is the RESOLUTION's own
--- tally (Glen Elendra's Answer's "countered this way") and not a look-back.
+-- Each branch records its OWN event: Baral, Chief of Compliance asks about
+-- countering A SPELL and must stay silent on the ability branch.
+-- Parun.BoardEffectSpec's GlenElendrasAnswer groups are the fence.
 --
--- TWO "can't be countered" gates, one per carrier. CR 101.2 makes either the whole
--- story: the countering effect resolves and does nothing. Neither is targeting
--- immunity -- neither rule grants shroud -- which is why the gates are here and
--- not in Target. They precede the zone change for destroy's CR 614.7 reason.
+-- THREE "can't be countered" gates (CR 101.2), all before the zone change. None
+-- is targeting immunity, so they are here and not in Target. CR 613.11's
+-- (Spider-Punk) and CR 106.6's reach both of CR 701.6a's subjects and are asked
+-- ahead of the branch split; CR 113.6g's, off the spell's own projection
+-- (Rending Volley), only on the spell branch.
 --
---   * CR 113.6g's, read off the SPELL's own projection (Rending Volley), a
---     copiable value (CR 707.2). Self-referential by that rule's own wording --
---     "an object's ability that states IT can't be countered" -- so it is asked
---     only on the spell branch: an ability on the stack has no card for it to be
---     printed on.
---   * CR 611.1 / 613.11's, asked of Parun.Engine.PlayerEffect (Spider-Punk). That
---     one is an ability of a BATTLEFIELD PERMANENT about other objects, so it is
---     gathered from the battlefield like any other player effect and reaches BOTH
---     of CR 701.6a's subjects -- which is why it, unlike the gate above, is asked
---     ahead of the branch split rather than inside one branch. It is asked of the
---     VICTIM's controller: CR 113.8 for an ability, CR 601.2a for a spell.
---
--- On the spell branch, records a SpellCountered ALONGSIDE the zone change's Moved
--- event, never instead of it: the Moved event is the CR 400.7 change and this one
--- is what the change WAS. That is what distinguishes a countered spell from one
--- that RESOLVED into the same graveyard (CR 608.2n), and what survives Rest in
--- Peace redirecting the destination.
---
--- Nothing is recorded on any of the paths that do NOT counter, which CR 603.2g
--- makes mandatory rather than tidy: an id with no object; any of the three
--- can't-be-countered gates, since through CR 101.2 such a spell was never
--- countered; a countering a CR 614.1a replacement took (Guile's), which its
--- ruling says never happened; and a move the CR 616.1 loop cancelled, which
--- leaves the spell on the stack. The ability branch is not one of them -- that countering really
--- happened, and CR 701.6a leaving no object behind is exactly why the event is
--- the only record of it.
+-- On the spell branch, SpellCountered is recorded ALONGSIDE the zone change's
+-- Moved event, which tells a countered spell from one that RESOLVED into the
+-- same graveyard (CR 608.2n). Nothing is recorded where nothing was countered
+-- (CR 603.2g): a gate, a replaced countering (Guile), or a move the CR 616.1
+-- loop cancelled.
 --
 -- `source` and `controller` are the countering spell or ability and its controller
 -- (CR 405.4), taken from the caller rather than re-derived: by the time the CR

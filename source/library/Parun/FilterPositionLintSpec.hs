@@ -1499,39 +1499,20 @@ otherCandidateCounts card
           held = edicts encoded
        in (held, jsonAtoms otherCandidateTag encoded - held)
 
--- CR 701.3a is answerable only where an attach FRAMES the match, and
--- Filter.CanHostSubject is vacuously False in every other Filter position. A card
--- author who wrote it into a target slot, a static ability's affected set, a Count
--- filter or a Search filter would otherwise get a False predicate and no failure
--- at all -- neither the codec, the type nor any other lint says a word -- so this
--- is where that is made loud.
+-- CR 701.3a is answerable only where an attach FRAMES the match; in any other
+-- Filter position Filter.CanHostSubject is a silent False. TWO offences:
 --
--- TWO offences under one name, because they are two ways for the same claim to be
--- untrue:
---
---   * the traversal found the atom somewhere no attach frames it -- the misuse
---     itself; and
---   * the traversal and the codec disagree about how many the card holds -- which
---     means cardFilters has a blind spot, and an atom sitting in it would be
---     reported as zero rather than as an offence.
---
--- The second is not hypothetical maintenance theatre: cardFilters' Face-record
--- fold is hand-maintained, and a new field holding a Filter is exactly the kind of
--- change that would otherwise make this lint quietly stop doing its job.
+--   * the traversal found the atom somewhere no attach frames it; and
+--   * the traversal and the codec disagree about how many the card holds, a blind
+--     spot in cardFilters, whose Face-record fold is hand-maintained.
 canHostSubjectOffends :: CardSpec.Surveyed -> Bool
 canHostSubjectOffends card =
   let (framed, unframedCount) = canHostSubjectCounts card
    in unframedCount /= 0 || framed + unframedCount /= CardSpec.surveyedAtoms (Text.pack "CanHostSubject") card
 
--- jsonAtoms narrowed from a whole face to ONE Filter position of it. The atom
--- this is asked about carries a payload (a SlotName), so counting the tag by hand
--- would mean a second copy of canHostSubjects' whole recursion; Parun.Codec.Filter
--- already walks every arm of it, including the ones a hand-written recursion has
--- dropped before (landwalk's Subtype, now a Filter).
---
--- Sound as a per-position count because a TargetSlot's codec embeds its Filter's
--- encoding verbatim, so the sum over cardFilters' positions and jsonAtoms over
--- the whole encoded face are counting the same occurrences.
+-- jsonAtoms narrowed from a whole face to ONE Filter position of it. Sound as a
+-- per-position count because a TargetSlot's codec embeds its Filter's encoding
+-- verbatim.
 filterAtoms :: Text.Text -> Filter.Type.Filter Keyword.Keyword -> Int
 filterAtoms tag = jsonAtoms tag . atomJson
 
@@ -1556,11 +1537,7 @@ canAttachToSubjectCounts card
 -- destination it is a silent False rather than a rejected card, exactly as
 -- Filter.CanHostSubject is outside an attach. This is where that is made loud.
 --
--- Two offences under one name, for canHostSubjectOffends' two reasons: the
--- traversal found the atom outside a search, or the traversal and the codec
--- disagree about how many the card holds -- the second being a blind spot in
--- cardFilters, in which an atom would be reported as zero rather than as an
--- offence.
+-- Two offences under one name, for canHostSubjectOffends' two reasons.
 canAttachToSubjectOffends :: CardSpec.Surveyed -> Bool
 canAttachToSubjectOffends card =
   let (framed, unframedCount) = canAttachToSubjectCounts card
@@ -1702,10 +1679,7 @@ hasChosenNameTag = Text.pack "HasChosenName"
 -- Parun.Engine.Event.Match reads through Projection.sourceContext, or a CR 614.1 /
 -- 615.1 replacement row's own Filter, which Parun.Engine.Replacement.candidateContext
 -- frames by the row's source (Gideon's Intervention) -- and how many
--- anywhere else. The second number is the offence; the first is what Ancient
--- Vendetta, Predict, Cabal Therapy, Petra Sphinx, Conundrum Sphinx, Vexing Arcanix, Null
--- Chamber, Conjurer's Ban, Runed Halo, Declaration of Naught, Immediate Action,
--- Booby Trap and Summoner's Bond legitimately have.
+-- anywhere else. The second number is the offence.
 --
 -- SourceHostFramed and not `hostFramed`: since #3320 that tag means an effect's
 -- ObjectRef and nothing else, which is what makes it admissible here. The
@@ -4238,7 +4212,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- from the spell that became its source, as does Kinetic Ooze's in an
     -- up-to-one slot, and Thieving Skydiver, whose X is its kicker's; Synthetic Borrowed Exhumation, the first whose slot is also JOINTLY
     -- JUDGED (Parun.Engine.Target.jointlyJudged); Synthetic Measured Refrain, whose
-    -- bound folds over what a sibling slot names (Parun.TargetSpec's "CR 700.2d a
+    -- bound folds over what a sibling slot names (data/scenarios/target's "CR 700.2d a
     -- repeated mode's computed bound measures its own occurrence's sibling
     -- slot"); Blighted Nightmare, Fabrication Foundry and
     -- Tameshi, Reality Architect and Minamo Sightbender, on ACTIVATED abilities, whose X CR 602.2b

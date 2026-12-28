@@ -183,7 +183,7 @@ restrictionMet pid srcId ability gs restriction =
         -- the board: has THIS ability of THIS object been activated fewer than `limit`
         -- times, EVER? CR 400.7 ends the memory with the incarnation
         -- (Object.newIncarnation), so a permanent that leaves and returns answers True
-        -- again -- Parun.ActivateSpec's "CR 400.7 / 602.5b the permanent that returns
+        -- again -- data/scenarios/activate's "CR 400.7 / 602.5b the permanent that returns
         -- may activate it again" is what proves it.
         --
         -- An object that is GONE answers True: CR 602.5b's restriction is a fact about

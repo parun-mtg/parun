@@ -847,7 +847,7 @@ meldedBoard base battlements garrison mountain =
 -- CR 605.3a's mana window offers Hanweir Battlements itself, and its "{T}: Add
 -- {C}" taps the very permanent whose {T} the melding ability being paid still
 -- needs; a payer who takes it can no longer pay that {T} (CR 107.5) and loses the
--- activation, which Parun.CostSpec's "CR 107.5 tapping the source for mana loses
+-- activation, which data/scenarios/cost's "CR 107.5 tapping the source for mana loses
 -- its own {T}" pins. So this board answers with the first offer that is NOT that
 -- permanent, named by identity rather than by index, and with nothing at all when
 -- it is the only offer -- which fails the payment loudly rather than repairing it.

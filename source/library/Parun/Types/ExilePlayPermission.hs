@@ -21,22 +21,10 @@ import qualified Parun.Types.TapState as TapState
 -- object it is about (Object.playPermissions) rather than in a list on the
 -- game.
 --
--- OBJECT-BORNE, and the rules put it there. CR 716.3d says "for as long as THAT
--- CARD remains exiled, THAT PLAYER may play it" -- one card, one player -- and
--- CR 400.7 then ends it for free, since the incarnation that carries it stops
--- existing the moment the card leaves exile. Object's own haddock argues the
--- rest of that case; this type is what the field holds, whether rule 716.3d
--- wrote it or an Effect did -- and `origin` below is which, because one clause
--- of the rules turns on the difference.
+-- Object-borne: CR 716.3d scopes a permission to one card and one player, and CR
+-- 400.7 ends it as the card leaves exile.
 --
--- `player` is the one player this permission is for, baked in at the moment it
--- was granted. Usually CR 109.5's "you", the controller of the spell or ability
--- whose resolution granted it -- Victor Mancha, Runaway prints "YOU may play it"
--- -- and rule 701.65a's airbend is the other reading in the tree, granting to the
--- exiled card's OWNER. Parun.Types.GrantPlayFromExile's `player` is what a card
--- names when it means neither, Elkin Lair's upkeep player; rule 701.65a states
--- its own beneficiary and needs no field, so Parun.Engine.Airbend.permission
--- writes the owner outright.
+-- `player` is whom it is for, baked in as it is granted.
 --
 -- `source` is the object the granting effect came from, and it is load-bearing
 -- rather than bookkeeping: Parun.Engine.Expiry.sweepConditional evaluates an
@@ -52,17 +40,8 @@ import qualified Parun.Types.TapState as TapState
 -- 716.3d's Adventure permission takes it, and CR 400.7 rather than a sweep is
 -- what ends that one.
 --
--- `spending` is CR 118.14's "mana of any type can be spent to cast that spell",
--- which Dire Fleet Daredevil prints in the same sentence as the permission --
--- and that rule puts it here rather than on the player: "if that effect also
--- gives a player permission to cast spells, this applies only to mana that
--- player spends to cast spells that way". One permission, one card, one player,
--- so the rider expires exactly when the permission does and needs no sweep of
--- its own. CR 609.4b is the limit on what it may do -- it changes neither the
--- cost nor what mana was actually spent. Parun.Engine.Cast reads
--- this field, in spendingFor for the gate and in castProposed, each joining it
--- with an offer's own rider (Parun.Types.CastOffer.spending), and
--- Parun.Engine.Mana.relax is what acts on the value.
+-- `spending` is CR 118.14's rider, scoped by that rule to this permission, so it
+-- expires with it. It changes neither the cost nor what was spent (CR 609.4b).
 --
 -- `alternativeCost` is CR 118.9's alternative cost said of the cards this
 -- permission covers, printed in the same sentence as the permission itself

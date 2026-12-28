@@ -270,7 +270,7 @@ forgetAllShown reordered gs = Foldable.foldl' (\g oid -> snd (forgetShown oid g)
 -- face-down conspiracy, plain reveals. Nothing for anything else, including a
 -- phased-out permanent (CR 702.26b, GameState.battlefield membership).
 -- Parun.FaceDownSpec's "CR 708.9 a face-down spell is revealed when its owner
--- leaves the game", Parun.ExileSpec's "CR 702.143f a face-down foretold card is
+-- leaves the game", data/scenarios/exile's "CR 702.143f a face-down foretold card is
 -- revealed when its owner leaves the game" and the cr-702-106e scenarios in
 -- data/scenarios/conspiracy/ prove the halves past permanents.
 --

@@ -363,7 +363,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
   -- the game is never one -- rule 400.11c keeps every spell and ability from
   -- affecting it, and nothing mints an object for it until `bringInto` does. So
   -- the bare Filter.contextFor `eligible` builds is honest: handing it the
-  -- resolution's slots could not change an answer here. Parun.CardSpec's
+  -- resolution's slots could not change an answer here. Parun.FilterPositionLintSpec's
   -- "CR 400.11c no card asks
   -- IsBound in a wish's filter" is what keeps a card out of the position.
   --

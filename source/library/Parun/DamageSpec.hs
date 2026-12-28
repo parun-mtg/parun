@@ -227,9 +227,7 @@ creatureSbaSpec s registry =
         (Game.objectCount (S.settleSba marked))
         (Game.objectCount marked)
 
-    -- The deterministic successor to the retired green-black "some seed sends a
-    -- creature to the graveyard" property: two 2/1 Pikers trade in combat and
-    -- both die to the CR 704.5g state-based action.
+    -- Two 2/1 Pikers trade in combat, both dying to CR 704.5g.
     Spec.it s "a creature dies in a played-out combat" $ do
       piker <- S.printingOf s registry "Goblin Piker"
       let (gs, _, _) = S.combatBoard piker 1 1

@@ -76,21 +76,8 @@ restampLifeChanges logged =
 -- CR 119.4: a player may pay an amount of life greater than 0 only if their life
 -- total is at least that amount.
 --
--- Lives HERE, beside recordEvent, and not in Parun.Engine.Mana or
--- Parun.Engine.Cost, because paying life is a recorded game event and this module
--- owns those. All three readers of CR 119.4 then share one reading of it: CR
--- 107.4f's Phyrexian symbol and CR 119.4's own PayLife cost component through
--- Parun.Engine.Mana and Parun.Engine.Cost, which import this module, and CR
--- 614.1c's as-enters "you may pay N life" in `Core.apply`, which could not
--- import Parun.Engine.Mana at all -- that module imports this one.
---
--- CR 119.4b is answered BEFORE the lookup, not by the `>=` that would usually
--- absorb it: players can ALWAYS pay 0 life, whatever their total and even where
--- an effect says they can't pay life. So a player the map does not hold must not
--- turn a zero payment into an unpayable one -- and a cost with no Phyrexian
--- symbol and no PayLife component asks Parun.Engine.Mana.payableResolutions' life
--- clause about 0 and nothing else, so that clause cannot change any answer such a
--- cost used to give.
+-- CR 119.4b is answered BEFORE the lookup: anyone can pay 0 life, so a player
+-- the map does not hold must not make a zero payment unpayable.
 --
 -- CR 119.8's last sentence rides here rather than at the three call sites: a cost
 -- that involves having a player who can't lose life pay life can't be paid, and

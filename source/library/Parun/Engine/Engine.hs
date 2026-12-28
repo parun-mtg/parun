@@ -297,16 +297,11 @@ passPriorityFrom gs pid =
           p : _ -> p
           [] -> nextStillPlaying gs pid
 
--- CR 502.3's untap, and its own "effects can keep one or more of a player's
--- permanents from untapping": such an effect takes the permanent out of the set
--- below and leaves it as it was (Parun.Engine.UntapRestriction), CR 101.2 being
--- what makes the "can't" beat the turn-based action.
---
--- CR 122.1d's stun counters are NOT one of those and are not subtracted here: a
--- replacement effect does not stop the permanent being determined to untap, it
--- takes the untap event once it happens (CR 614.6). That is Event.proposeUntap's
--- job, one paragraph down. One that can't be removed is a "can't"
--- (UntapRestriction.gathered).
+-- CR 502.3's untap. An effect that keeps a permanent from untapping takes it out
+-- of the set below (Parun.Engine.UntapRestriction, CR 101.2). CR 122.1d's stun
+-- counters are NOT one of those: a replacement takes the untap event once it
+-- happens (CR 614.6), which is Event.proposeUntap's job. One that can't be
+-- removed is a "can't" (UntapRestriction.gathered).
 --
 -- FOUR carriers, subtracted together. The printed static one is re-derived live,
 -- and a resolution's stored rows (StoredEffects.objectProhibitions) are read beside it,
@@ -381,23 +376,12 @@ untapAll settle begun actives = do
         pure oid
       unexert obj = obj {Object.exertedBy = Foldable.foldr Set.delete (Object.exertedBy obj) actives}
       unmark obj = obj {Object.returnsDuringUntap = Foldable.foldr Set.delete (Object.returnsDuringUntap obj) actives}
-  -- CR 502.3's two sentences, in its own order: DETERMINE which permanents will
-  -- untap, then untap them all SIMULTANEOUSLY. Event.proposeUntap is the
-  -- determining half -- rule 701.26b's guard plus the CR 614 loop, which is where
-  -- CR 122.1d's stun counters take the event and are spent -- and the write below
-  -- is the untapping, one State.modify' over the survivors so no permanent is
-  -- upright while another is still being decided.
-  --
-  -- Event.untap is not called per permanent for exactly that reason: it writes as
-  -- it goes, which is right for CR 701.26b's one-at-a-time roads (an Effect.Untap,
-  -- an untap symbol) and wrong for this one.
-  --
-  -- The GameEvent.BecameUntapped records ride inside CR 502.3's own
-  -- simultaneity: one Event.simultaneously bracket, so a card watching an untap
-  -- sees the whole step as ONE event (CR 502.3) rather than as one event per
-  -- permanent. Only the SURVIVORS are recorded, so rule 701.26b's guard gates the
-  -- event as well as the write -- which is what CR 603.2e's "don't ... retrigger
-  -- if it persists" asks of a permanent that was already upright.
+  -- CR 502.3: DETERMINE which permanents untap (Event.proposeUntap: rule
+  -- 701.26b's guard plus the CR 614 loop, where stun counters are spent), then
+  -- untap the survivors in one write, so none is upright while another is still
+  -- being decided. Not Event.untap per permanent, which writes as it goes. The
+  -- BecameUntapped records share one Event.simultaneously bracket, for the
+  -- survivors alone (CR 603.2e).
   survivors <- Monad.filterM Event.proposeUntap untapping
   Event.simultaneously $ do
     State.modify' $ \live ->
@@ -780,7 +764,7 @@ advanceSagas phase pid = do
 -- proved by data/scenarios/trigger/cr-800-4d-a-departed-player-s-tidal-wave-delayed-ability-is-not-put-on-the-stack.json,
 -- and an OBJECT-BORNE one
 -- reading CR 603.3a's controller from Snapshots.battlefieldWhenTriggered, proved
--- by Parun.DepartureSpec's "CR 603.3a/800.4d a borrowed permanent's trigger is
+-- by data/scenarios/departure's "CR 603.3a/800.4d a borrowed permanent's trigger is
 -- the departing player's, so it is never put on the stack". CR 800.4d's FIRST
 -- sentence and CR 800.4b's SECOND are enforced at the head of
 -- `Event.createTokens`.
@@ -899,7 +883,7 @@ reacts = Maybe.isJust . (Event.abilityTriggeredOf . LoggedEvent.event . NonEmpty
 --
 -- The delayed store is re-run over the round's records ALONE, so an entry is
 -- spent (CR 603.7b) only by a record it matched, and one that matched none
--- survives for a later round -- proved by Parun.TriggerSpec's "CR 603.7b a
+-- survives for a later round -- proved by data/scenarios/trigger's "CR 603.7b a
 -- non-final chapter triggering leaves the one-shot entry armed". Its CR 603.12
 -- reflexive entries fired at the batch's first gather, which spent them.
 --
@@ -1172,7 +1156,7 @@ placeBorne srcId pending = do
       -- Nothing for a permanent no cast X stands behind -- a token copy, or a
       -- permanent put onto the battlefield by an effect.
       --
-      -- Parun.TargetSpec's "CR 107.3m a trigger's target count reads the X
+      -- Parun.VariableEffectSpec's "CR 107.3m a trigger's target count reads the X
       -- announced for the spell that became the permanent" is the proof, and
       -- Parun.CardSpec's CR 603.3d lint admits an announced-X count on exactly
       -- this shape of ability.
@@ -1343,30 +1327,17 @@ placeBorne srcId pending = do
       -- proves.
       let slots = Target.announcedSlots controller srcId gs (Modal.modesTargetSlots chosenModes modal)
           sets = Target.legalSets StackObjectKind.TriggeredAbility (TriggeredAbility.name ability) (Target.requirementsOf Map.empty (TriggeredAbility.modal ability)) (Just controller) False seed srcId slots gs
-          -- CR 603.3d's "identical to the process ... listed in rules 601.2c-d",
-          -- and 601.2c's single announcement: an answer whose slots read each
-          -- other is judged WHOLE, exactly as a cast's is
-          -- (Target.selectionLegal's third conjunct) and a copy's re-target is
-          -- (Resolve.chooseNewTargetsFor). Itzquinth's victim slot excludes
-          -- whatever its dealer slot names, and the offer is the union over the
-          -- dealer's candidates, so membership in `sets` alone would admit one
-          -- Dinosaur in both slots.
+          -- CR 603.3d: an answer whose slots read each other is judged
+          -- WHOLE, as a cast's is (Target.selectionLegal); membership
+          -- in `sets` alone would admit one Dinosaur in both of
+          -- Itzquinth's slots.
           --
-          -- RE-ASKED rather than reversed. CR 603.3d imports rules 601.2c-d and
-          -- stops there, so 601.2e's return-to-before-the-proposal is not the
-          -- trigger's remedy, and CR 734.2's redo has no priority holder to hand
-          -- the action back to. The rule's own removal is the `selectionPossible`
-          -- branch above -- "no legal choices CAN be made", which is a question
-          -- about the board and not about the answer.
-          --
-          -- `rejected` bounds the recursion, Combat.attemptAttackDeclaration's
-          -- shape: a pure `Prompt r -> r` decider repeats its answer, so a repeat
-          -- is not re-asked a second time. What it degrades to is removal from
-          -- the stack, which is NOT CR 603.3d's own: that rule removes an ability
-          -- for which "no legal choices can be made", a question about the board
-          -- and the `selectionPossible` branch above. This is a decider that will
-          -- not make one, and announcing on their behalf is the one thing this may
-          -- not do. Such an interpreter costs exactly one extra prompt.
+          -- RE-ASKED rather than reversed: CR 603.3d imports rules
+          -- 601.2c-d and not 601.2e. `rejected` bounds the recursion,
+          -- since a pure decider repeats its answer; what it degrades
+          -- to is removal from the stack, which is NOT CR 603.3d's own,
+          -- announcing for the player being the one thing this may not
+          -- do.
           --
           -- Keyed on the answer NARROWED TO THE OFFER, which is what makes the
           -- recursion terminate: Recipient is unbounded and chooseTargets does not

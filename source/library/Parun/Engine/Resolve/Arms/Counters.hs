@@ -816,63 +816,18 @@ removeCountersAmong resolving source controller legal (RemoveCountersAmong.MkRem
 
 moveCounters :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> MoveCounters.MoveCounters -> Game.Type.Game ()
 moveCounters resolving source controller legal (MoveCounters.MkMoveCounters fromRef kinds mSlot toRef) = do
-  -- CR 122.5: move counters off one permanent and onto a second. WHICH kinds
-  -- cross is the card's call when it names one (Explorer's Cache's "move a
-  -- +1/+1 counter" and Spike Cannibal's "move all +1/+1 counters"), the
-  -- player's when it names none (Agent's Toolkit's "move a counter",
-  -- Resourceful Defense's "move any number of counters" and Takesies' "up to
-  -- one counter", which alone lets the player decline, and Goldberry,
-  -- River-Daughter's "one or more counters", which alone puts a floor under
-  -- the answer), shared when the card
-  -- names the kind and the player supplies the count (Scrounging Bandar's
-  -- "move any number of +1/+1 counters"), and neither's when the card takes
-  -- them all (Fate Transfer's "move all counters") or reads the
-  -- DESTINATION for them (Goldberry, River-Daughter's "a counter of each kind
-  -- not on Goldberry"), which is what `kinds` holds. HOW MANY first objects
-  -- there are is `from`, an ObjectRef: one for every producer that names a
-  -- permanent, a whole battlefield sweep for Spike Cannibal's "all creatures".
-  -- HOW MANY SECOND objects there are is `to`, an ObjectRef the same way:
-  -- Forgotten Ancient's "onto other creatures" is a whole group, and the
-  -- player then says how many counters land on each (distributePair below).
-  -- ATOMIC -- "if either of these actions isn't possible, it's not possible to
-  -- move a counter, and no counter is removed from or put onto anything" -- so
-  -- every impossibility the rule names is checked BEFORE either half runs, and
-  -- this arm is not a RemoveCounters followed by a PutCounters however much its
-  -- tail looks like one.
+  -- CR 122.5: move counters off each permanent `from` names onto those `to`
+  -- names. `kinds` holds who settles which kinds and how many. ATOMIC, so every
+  -- impossibility the rule names is checked BEFORE either half runs; this is
+  -- not a RemoveCounters followed by a PutCounters.
   --
-  -- All four of the rule's impossibilities are checked here, in its own order.
-  -- Its third, "the second object can't have counters put onto it", is a
-  -- PROHIBITION (Solemnity, Melira Sylvok Outcast) and not a replacement, so it
-  -- is Parun.Engine.CounterRestriction rather than a CR 614.16 row -- a row that
-  -- scales the placement to nothing is NOT that case: the placement was
-  -- possible and was replaced, which rule 122.5 does not undo.
+  -- The third impossibility is a PROHIBITION (Parun.Engine.CounterRestriction),
+  -- not a CR 614.16 row, and is asked PER KIND: a refused kind stays where it
+  -- is and every other kind still crosses.
   --
-  -- That third impossibility is asked PER KIND, which is what makes it part of
-  -- the candidate sweep below rather than a gate beside the two zone reads:
-  -- Melira names one kind, so a destination that can't take a -1/-1 counter may
-  -- still take a +1/+1 one. A kind the destination refuses is not a kind this
-  -- move could choose, and rule 122.5's atomicity is why it is dropped from the
-  -- candidates rather than chosen and then half-performed -- "no counter is
-  -- removed from or put onto anything". Under "all counters" that is per kind
-  -- too, and under "a counter of each kind not on Goldberry" likewise: the
-  -- refused kind stays where it is and every other kind still crosses, since
-  -- each kind is its own pair of actions and the rule's all-or-nothing is
-  -- stated about one counter, not about the sentence that moved it.
-  --
-  -- The two halves go through Event.removeCounters and Event.putCounters, so the
-  -- move records both crossings -- a CR 122.7 "when the Nth counter is put on"
-  -- trigger sees the arrival, and rule 122.5's own reading is that a move IS
-  -- those two actions. Never one pair per counter, CR 614.16's own unit being
-  -- "one or more counters" and the call Parun.Types.PutCounters already made.
-  -- The two halves batch DIFFERENTLY, which the sweep below is what forces: one
-  -- removal per kind PER FIRST OBJECT, since a removal is off one object and
-  -- rule 122.5 pairs it with one; one placement PER DESTINATION, since
-  -- CR 608.2f processes an action taken on several objects simultaneously and
-  -- every pair's counters land on the destination its own answer named. Where
-  -- `to` names ONE object -- every printing but Forgotten Ancient -- that is one
-  -- placement for the whole instruction however many first objects the
-  -- sweep gathered from; where it names a group the placements are one per
-  -- recipient and batch no further, an arrival being on one object.
+  -- The halves go through Event.removeCounters and Event.putCounters, so both
+  -- crossings are recorded (CR 122.7), and batch DIFFERENTLY: one removal per
+  -- kind PER FIRST OBJECT, one placement PER DESTINATION (CR 608.2f).
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
@@ -897,58 +852,27 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
         _
           -- "This may occur if the first and second objects are the same object".
           | Common.movablePair gs from to ->
-              -- "... or if either object is no longer in the correct zone". CR 122.1
-              -- puts a counter on "an object or player", and CR 122.1a/122.1b
-              -- contemplate counters on a card in a zone other than the battlefield,
-              -- so the battlefield is not the correct zone by the rule alone -- it is
-              -- the correct zone for THIS opcode because every producer in
-              -- data/cards/ names permanents on both sides, in every combination the
-              -- pool writes (Agent's Toolkit binds the artifact itself and the
-              -- creature that entered; Explorer's Cache binds the artifact and a
-              -- targeted creature; Black Panther, Wakandan King binds a targeted land
-              -- and a targeted creature; Fate Transfer binds two targeted creatures;
-              -- Goldberry, River-Daughter binds a targeted permanent and herself,
-              -- and her second ability the two the other way about; Scrounging
-              -- Bandar binds itself and a targeted creature, where Bioshift binds
-              -- two targeted ones; Spike Cannibal sweeps every creature on the
-              -- battlefield onto itself; Takesies sweeps every permanent onto a
-              -- targeted one; Forgotten Ancient sweeps itself onto every other
-              -- creature). A slot bound as the ability triggered may
-              -- name an object CR 400.7 has since moved, and a targeted one may have
-              -- become illegal, which is CR 608.2b's re-read in the legalMany inside
-              -- objectRefObjects.
+              -- "... or if either object is no longer in the
+              -- correct zone": the battlefield, every producer in
+              -- data/cards/ naming permanents on both sides. The
+              -- read also catches a phased-out `from`, which is off
+              -- GameState.battlefield still bearing its counters
+              -- (CR 702.26d): Parun.MoveCounterSpec's Reality
+              -- Ripple case proves it, and its sacrifice case CR
+              -- 122.2's.
               --
-              -- The `from` half answers CR 702.26b as much as CR 400.7, and both are
-              -- proven boards. Parun.Engine.Phasing spells "treated as though it does
-              -- not exist" by moving the object OUT of GameState.battlefield, while
-              -- CR 702.26d leaves its counters and its Object.zone alone -- so a
-              -- phased-out source is off the battlefield still bearing every kind,
-              -- and without this read the candidate sweep below would strip one off
-              -- it. Parun.MoveCounterSpec's Reality Ripple case is that board; its
-              -- sacrifice case is CR 122.2's.
-              --
-              -- "... if the first object doesn't have the appropriate kind of
-              -- counter on it". Which kinds are appropriate is the one place the
-              -- printed spellings part, and rule 122.5's clause reads differently
-              -- under each.
-              --
-              -- `onFrom` leaves out a kind that can't be removed from the first
-              -- object (CR 101.2; Fear of Sleep Paralysis's ruling of
-              -- 2024-09-20), and drops the kinds rule 122.5's THIRD impossibility rules out
-              -- as well as the ones the first object does not have, so every
-              -- spelling answers it in one place: a kind the destination refuses is
-              -- not appropriate for this move, whether the card named it, the
-              -- player would have, the card took every kind, or the destination's
-              -- own tally settled it. Rule 122.5's atomicity is why it is dropped
-              -- here rather than half-performed -- "no counter is removed from or
-              -- put onto anything".
+              -- "... if the first object doesn't have the
+              -- appropriate kind of counter on it". `onFrom` also
+              -- leaves out a kind that can't be removed (CR 101.2;
+              -- Fear of Sleep Paralysis's ruling of 2024-09-20) and
+              -- one the destination refuses.
               let onFrom = Common.movableCounters gs from to
                   -- CR 609.3 for a count larger than the object has: "it does only
                   -- as much as possible". The clamp is load-bearing --
                   -- Event.removeCounters saturates where Event.putCounters does not,
                   -- so an unclamped pair would place more counters than it took off
                   -- -- and PROVEN by the AnyNumber arm below, where a PLAYER's
-                  -- answer may ask for more than there is: Parun.MoveCounterSpec's
+                  -- answer may ask for more than there is: data/scenarios/move-counter's
                   -- "an answer asking for more counters than the permanent has"
                   -- case. It also subsumes rule 122.5's
                   -- second impossibility, a kind the first object does not have at
@@ -1228,13 +1152,10 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
                       -- Every offered kind that one recipient alone can take:
                       -- a settled batch then has one legal distribution.
                       --
-                      -- The `takes` reads here and in `topUp` are a
-                      -- regression fence: every group in the pool leaves
-                      -- `others` two or more recipients, and the pool's
-                      -- prohibitions (Solemnity; Melira, Sylvok Outcast)
-                      -- refuse a kind on every creature one player controls
-                      -- alike, so no board refuses it on one recipient of
-                      -- "other creatures you control" alone.
+                      -- The `takes` reads here and in
+                      -- `topUp` are a regression fence: no
+                      -- prohibition in the pool refuses a
+                      -- kind on one recipient alone.
                       forced offered = Foldable.all (\kind -> Foldable.length (filter (takes kind) others) == 1) (Map.keys offered)
                       -- The first `n` counters of an allocation, recipients in
                       -- offered order and kinds ascending, so a transcript is
@@ -1308,34 +1229,11 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
                                 Monad.when (n > 0) (Event.removeCounters (Just controller) fromOne kind n)
                               pure allocated
   -- The FIRST side is swept as this instruction is reached (CR 608.2c), and the
-  -- removals run in the order the sweep hands back -- battlefieldMatching's
-  -- APNAP sort for the EachMatching arm, one object for every other arm the
-  -- corpus writes. That sort is not this arm's reason for ordering them:
-  -- rule 608.2f orders an action that CANNOT be processed simultaneously, and
-  -- the placement paragraph below is why this one can. What it buys here is a
-  -- deterministic transcript.
-  --
-  -- objectRefObjects takes EVERY recipient a slot holds, through slotGroup and
-  -- then legalMany, where a bare SlotName read goes through legalOne and takes a
-  -- slot naming several objects as naming none. So a slot bound to more than one
-  -- object is one pair per binding here rather than an instruction that silently
-  -- moves nothing -- which is the reading the printed sentences want, "from all
-  -- creatures" being a group before it is a slot. That now holds on BOTH sides,
-  -- neither of which is a singular read, so neither is Parun.CardSpec's
-  -- singular-reader lint's business. No card in data/cards/ binds either slot
-  -- plurally; the groups both sides do carry are ObjectRef.EachMatching sweeps.
-  --
-  -- Every read inside movePair takes the same pre-sweep snapshot, which is
-  -- Effect.PutCounters' posture: one evaluation for the whole instruction. That
-  -- is not a stale read, because no sibling pair can move what any of these
-  -- reads asks about. The counters on the FIRST object and a prohibition on the
-  -- destination are per-pair values to begin with, and so is the destination's
-  -- own tally, which only MovedKinds.EachAbsentKind reads: a pair takes counters
-  -- off nothing but its own first object, `from /= to` keeps the destination out
-  -- of that set, and nothing is placed until the sweep has ended. Each read
-  -- therefore answers what a live read would, which is the answer CR 608.2h
-  -- wants either way -- it "is determined only once, when the effect is
-  -- applied".
+  -- removals run in the sweep's order, which only keeps a transcript
+  -- deterministic. objectRefObjects takes EVERY recipient a slot holds, so
+  -- neither side is a singular read. Every read inside movePair takes this one
+  -- pre-sweep snapshot (CR 608.2h); no sibling pair can move what it asks
+  -- about, nothing being placed until the sweep ends.
   let froms = Slots.objectRefObjects legal resolving controller source gs fromRef
   -- CR 608.2f's FIRST branch, and the whole reason the placement is not inside
   -- movePair: "in most cases, each such action is processed simultaneously", so
@@ -1604,7 +1502,7 @@ earthbendArm applyEffectWith runSubgame resolving source controller legal chosen
     -- CR 701.66b: the earthbend as a game event, written where the rule puts
     -- it -- AFTER the arming opcode above, so the moment recorded is the
     -- creation of rule 701.66a's delayed triggered ability and not that
-    -- ability's own later resolution. Parun.EventTriggerSpec's "CR 701.66b the
+    -- ability's own later resolution. data/scenarios/event-trigger's "CR 701.66b the
     -- Adept fires as rule 701.66a's delayed ability is created, not when it
     -- returns the land" proves the two apart.
     --
@@ -2687,7 +2585,7 @@ takeExtraTurnArm resolving source controller legal takeExtraTurn = do
       -- CR 805.8: under the shared team turns option one effect giving several
       -- players on a team the same turn gives that team one, so the team's
       -- first player in APNAP order takes the entry, as Effect.SkipPhase's
-      -- arm keeps one skip. Proved by Parun.TeamSpec's "CR 805.8 one effect
+      -- arm keeps one skip. Proved by data/scenarios/team's "CR 805.8 one effect
       -- gives a team one extra turn".
       takers = Foldable.foldl' (\kept pid -> if Foldable.any (Turn.sharesTurn gs pid) kept then kept else kept <> [pid]) [] (Common.apnapPlayersOf (TakeExtraTurn.player takeExtraTurn) legal resolving source controller gs)
   -- CR 500.7: the most recently created turn is taken first, so each taker is

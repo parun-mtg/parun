@@ -1,25 +1,13 @@
 {-# LANGUAGE Safe #-}
 
--- Rule 702.170 in the one voice the rest of the engine cannot supply for itself:
--- CR 116.2k's special action that pays a card's plot cost to exile it from a
--- hand or, under CR 702.170f, the zone an effect names, and the stamp that makes
--- the exiled card a PLOTTED one. CR 702.170c's other route into that stamp -- a
--- spell or ability that makes an exiled card plotted -- is an Effect opcode and
--- belongs to the open half, so its arm sits in Parun.Engine.Resolve and calls
--- becomePlotted here.
+-- CR 702.170 / 116.2k: the special action that pays a card's plot cost to exile
+-- it, and the stamp that makes the exiled card a PLOTTED one. CR 702.170c's
+-- Effect.MakePlotted (Parun.Engine.Resolve.Arms.Zones) calls becomePlotted here;
+-- CR 702.170d's permission is read off the stamp by Parun.Engine.Cast and
+-- Parun.Engine.Cost.
 --
--- The rule's other half lives where every other casting question does. CR
--- 702.170d's permission -- "a plotted card's owner may cast it from exile without
--- paying its mana cost ... during any turn after the turn in which it became
--- plotted" -- is read by Parun.Engine.Cast.permitsCastFromExile and priced by
--- Parun.Engine.Cost.costsFor, off the Object.plotted stamp this module writes.
--- What is left is an action a player takes, and an action needs a place to be
--- offered from and performed in. Parun.Engine.Room is the same module for rule
--- 709.5, and this one is written to its shape.
---
--- THE INVARIANT: rule 702 is part of the rulebook, so reading Keyword.Plot here
--- is the same closed-half act as reading a Phase. This module never asks which
--- CARD is being plotted.
+-- Reading Keyword.Plot here is a closed-half act, CR 702 being rulebook; this
+-- module never asks which CARD is being plotted.
 module Parun.Engine.Plot where
 
 import qualified Control.Monad as Monad
@@ -151,40 +139,20 @@ plottable snapshot pid gs =
         Monad.guard (canPlot snapshot pid oid cost gs)
         pure (oid, cost)
 
--- CR 702.170a, in the rule's own order: exile the card from where it is (the hand,
--- or CR 702.170f's other zone) and pay the cost, leaving it a plotted card.
+-- CR 702.170a, in the rule's own order: exile the card, then pay. That order is
+-- observable: a mana ability can shuffle a library mid-payment (CR 605.1a;
+-- Ashnod's Altar sacrificing Progenitus), which makes a revealed card in it a new
+-- object (CR 701.20d).
+-- data/scenarios/special-action/cr-702-170f-a-card-plotted-from-the-top-*.json is
+-- the proof.
 --
--- The exile comes FIRST, as the rule's sentence has it ("exile this card from
--- your hand and pay [cost]"). That order is observable: a mana ability can
--- shuffle a library mid-payment through a replacement effect, which CR 605.1a's
--- last sentence leaves out of the classification (Ashnod's Altar sacrificing
--- Progenitus), and a shuffle makes a revealed card in it a new object (CR
--- 701.20d), so a card plotted from the top after the payment could be gone.
--- data/scenarios/special-action/cr-702-170f-a-card-plotted-from-the-top-*.json is the proof.
+-- REJECT-NOT-REPAIR: inside Cost.payAction a payment that fails puts back the
+-- state from before the action, exile included, but for the mana abilities the
+-- payer keeps (CR 734.1). CR 107.3d's X is named there too.
 --
--- REJECT-NOT-REPAIR, the posture Room.unlock, FaceDown.turnFaceUp and
--- Cast.castSpell all take: inside Cost.payAction, a payment that fails puts back
--- the state from before the action, exile included, but for the mana abilities
--- the payer keeps (CR 734.1), and the card stays where it was.
---
--- CR 107.3d's X, which a mana cost granted as a plot cost can hold, is named
--- in Cost.payAction, with CR 118.13c's announcement and CR 734.1's reversal.
---
--- The stamp is written onto the id the move RETURNS and never onto `oid`, the
--- reading Resolve.finishSpell gives CR 716.3d's permission: CR 400.7 mints a
--- fresh incarnation in exile and deletes the one it left, so the plotted
--- designation belongs to the new object. Nothing comes back when the move was
--- cancelled, and then there is no exiled card to be plotted.
---
--- FACE UP, which is the whole difference from CR 702.143a's foretell: rule
--- 702.170a says only "exile this card", so the default facing stands and every
--- player can see what was plotted.
---
--- The GameEvent.Plotted entry rides the same `newId` and the same branch as the
--- stamp, for that reason and one more: a move that was cancelled plotted
--- nothing, so there is no event to record. It is what a "when this card becomes
--- plotted" trigger (CR 702.170a, CR 702.170c) reads, the exile's own zone change
--- saying only that a card left a hand or a library.
+-- The stamp and the GameEvent.Plotted entry go onto the id the move RETURNS,
+-- never `oid` (CR 400.7); a cancelled move plots nothing. FACE UP, unlike CR
+-- 702.143a's foretell.
 plot :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game ()
 plot perform pid oid printed = do
   before <- State.get
@@ -200,29 +168,15 @@ plot perform pid oid printed = do
     -- action exiles a card from a hand or a library.
     Foldable.for_ paid $ \_ -> Foldable.for_ exiled (State.modify' . becomePlotted)
 
--- "It becomes a plotted card" -- the stamp and the event together, which is the
--- WHOLE of what becoming plotted is.
---
--- Two routes reach it and the rulebook gives them one meaning: CR 702.170a's
--- special action above, and CR 702.170c's "some spells and abilities cause a card
--- in exile to become plotted" (Parun.Engine.Resolve's Effect.MakePlotted arm).
--- Both land here so neither can drift from the other -- a route that stamped
--- without recording would leave a "when this card becomes plotted" trigger (Aloe
--- Alchemist) silent on a card that had, by the rules, become plotted.
---
--- Takes an ObjectId and nothing else, which is this module's invariant: it never
--- asks which CARD is being plotted, so the opcode's arm hands it CR 400.7's
--- exiled incarnation exactly as the special action does.
+-- "It becomes a plotted card": the stamp and the event together, for CR
+-- 702.170a's special action above and CR 702.170c's Effect.MakePlotted. A route
+-- that stamped without recording would leave a "when this card becomes plotted"
+-- trigger (Aloe Alchemist) silent.
 becomePlotted :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 becomePlotted newId = Event.recordEvent (GameEvent.Plotted newId) . stamp newId
 
--- CR 702.170a's "it becomes a plotted card", stamped with the turn the action was
--- taken on -- which is what CR 702.170d's "any turn after the turn in which it
--- became plotted" is compared against.
---
--- Read AFTER the move rather than from `before`: nothing in a zone change ends a
--- turn, so the two numbers agree, and reading the board the stamp is written to
--- is what keeps them from drifting apart if one ever could.
+-- CR 702.170a's stamp: the turn the action was taken on, which CR 702.170d
+-- compares against.
 stamp :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 stamp newId gs =
   gs

@@ -8,9 +8,6 @@
 -- sibling modules named in Main.hs, which all describe under the same name.
 module Parun.ResolveSpec where
 
--- Aliased Filter.Type, not Filter, per the project-wide convention (FilterSpec):
--- the evaluator module Parun.Engine.Filter may later be imported and must not collide.
-
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable

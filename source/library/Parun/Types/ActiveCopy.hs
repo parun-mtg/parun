@@ -30,16 +30,9 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- falls back to the stamp -- delete-and-recompute, so nothing is explicitly
 -- undone (design.md 2.5).
 --
--- ITS OWN CARRIER rather than a StoredEffects.continuousEffects row, and the module
--- graph is what decides it: the payload is a whole ProjectedCharacteristics, and
--- Parun.Types.Modification cannot name that type -- the cycle runs Modification ->
--- ProjectedCharacteristics -> Card -> Face -> StaticAbility -> Modification. So
--- this joins the Active* carriers (ActiveObjectProhibition and its siblings), which
--- is how parun already stores every continuous effect whose payload the
--- Modification vocabulary does not hold. CR 613 is unbothered: layer 1a is read
--- as the layer fold's SEED (Parun.Engine.Projection.copiableCharacteristics)
--- rather than gathered with layers 2-7, so a copy effect has no Modification to
--- be in either carrier.
+-- Its own carrier rather than a StoredEffects.continuousEffects row: the payload
+-- is a ProjectedCharacteristics, which Parun.Types.Modification cannot name
+-- without a module cycle.
 --
 -- A resolved effect covers a bare id SET where the printed carrier holds an
 -- ObjectRef, for ActiveObjectProhibition's reason and CR 611.2c's: the ref is

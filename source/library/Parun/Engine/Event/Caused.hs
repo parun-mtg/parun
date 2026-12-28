@@ -101,26 +101,12 @@ doomedAmong live gs = filter (\oid -> Maybe.isJust (Game.lookupObject oid live) 
 destructible :: ObjectId.ObjectId -> GameState.GameState -> Bool
 destructible oid gs = not (Projection.hasKeyword Keyword.Type.Indestructible oid gs)
 
--- CR 601.2c: record that everything just announced as a target BECAME one --
--- "the chosen objects and/or players each become a target of that spell. (Any
--- abilities that trigger when those objects ... become the target of a spell
--- trigger at this point ...)". CR 602.2b and CR 603.3d route an activated and a
--- triggered ability through the same rule, so all three announcement sites call
--- this and none of them knows what watches. Parun.Engine.Resolve's CopyStackObject arm
--- is the fourth caller and the one that announces nothing: CR 115.1 declares a
--- spell's targets as part of putting it on the stack, and CR 707.10c puts the
--- copy there with the targets its controller settled on. Its ChooseNewTargets
--- arm is the fifth, CR 115.7d's re-target of an object already on the stack.
+-- CR 601.2c: record that everything just announced as a target BECAME one; also
+-- CR 602.2b's and CR 603.3d's announcements, a copy's settled targets (CR
+-- 707.10c) and a re-target (CR 115.7d).
 --
--- Players are kept, CR 115.1 making a player a target in its own right: Dormant
--- Gomazoa watches its controller become one, and rule 601.2c names objects and
--- players in the same breath, so one event over a Recipient beats two events.
---
--- The KIND is passed in rather than derived. Rule 601.2c's parenthetical is about
--- spells (CR 112.1) while CR 602.2b and CR 603.3d bring CR 113.3b's and CR
--- 113.3c's abilities to the same step, and only the caller knows which it is
--- putting on the stack; the matcher that later reads this has no GameState to
--- ask.
+-- Players are kept (CR 115.1). The KIND is passed in: only the caller knows it,
+-- and the matcher that reads it has no GameState to ask.
 --
 -- CALLED AFTER THE ANNOUNCEMENT SUCCEEDS rather than at rule 601.2c's own
 -- position in the sequence. The rule puts the trigger before the costs are paid

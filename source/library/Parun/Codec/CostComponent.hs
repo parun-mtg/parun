@@ -79,7 +79,7 @@ codec keywordCodec =
       -- ability is minted from the keyword by Parun.Engine.Keyword rather than
       -- authored. So this stays nullary over the Ordinary cause, which leaves
       -- ToPayCyclingCost unspellable by card data. Faerie Macabre is the card
-      -- that writes this arm, and Parun.ActivateSpec's "CR 702.29c an authored
+      -- that writes this arm, and data/scenarios/activate's "CR 702.29c an authored
       -- discard-this cost is not a cycle" is what proves the cause it decodes to
       -- -- a round trip cannot, the wire having one spelling for both causes.
       Arm.nullary "DiscardThis" (CostComponent.DiscardThis DiscardCause.Ordinary),

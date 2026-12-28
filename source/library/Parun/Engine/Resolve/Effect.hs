@@ -376,7 +376,7 @@ instructionGatePaid runSubgame resolving source controller legal gate = do
 -- play during a resolution (CR 601.1a's "play"), under the special action's
 -- per-player limits (Cast.landDropOpen: CR 305.2b, 305.3) and CR 101.2's
 -- prohibitions, and not CR 305.1's phase or empty stack, which an instruction lifts.
--- Parun.GameSpec's "CR 305.2a gameplay: Word of Command makes bob play a land
+-- data/scenarios/game's "CR 305.2a gameplay: Word of Command makes bob play a land
 -- on his turn" proves it.
 --
 -- `retake` is CR 724.2's second span: the player who controls the caster while
@@ -1186,7 +1186,7 @@ recopyAbility runSubgame row = Foldable.for_ (ActiveCopyCast.recopy row) $ \cond
 -- cr-614-12-rise-of-the-dark-realms-judges-both-arbors-around-an-as-enters-bodyguard
 -- proves it. applyEffectWith runs it as each instruction
 -- finishes, so a later instruction of the same resolution reads the board the
--- effects left (CR 608.2h) -- Parun.FaceDownSpec's "CR 614.1c / 608.2h the
+-- effects left (CR 608.2h) -- data/scenarios/face-down's "CR 614.1c / 608.2h the
 -- reanimated Ixidron's power is read after its own sweep" proves it.
 -- Parun.Engine.Engine.performSettle runs it for every other road onto the
 -- battlefield (a permanent spell, a land play's EntryRun.ThenByPutter), before the
@@ -2262,7 +2262,7 @@ throwSettled runSubgame roll perDie = do
                   do
                     -- CR 107.1b once, on the final figure, after every
                     -- modifier: The Deck of Many Things' natural 3, four cards
-                    -- in hand and a shift up is a 0, not a 1 (Parun.DiceSpec's
+                    -- in hand and a shift up is a 0, not a 1 (data/scenarios/dice's
                     -- "CR 706.2 a shift applies to the unclamped sum").
                     results <- fmap (fmap Integer.toNaturalSaturating) (adjusting totals)
                     pure (shownAs results, (results, fmap (\((_, thrower, faces, _), _) -> (thrower, faces)) kept))
@@ -2281,7 +2281,7 @@ throwSettled runSubgame roll perDie = do
 -- `runSubgame` is CR 730.1a's runner for a subgame either one starts. Only the
 -- triggered half can: CR 605.1a's library clause (ManaAbility.movesLibraryCard)
 -- keeps an activated ability that plays one off the mana-ability road, and CR
--- 605.1b has no such clause. Parun.GameSpec's "CR 605.4a / 730.1b gameplay: a
+-- 605.1b has no such clause. data/scenarios/game's "CR 605.4a / 730.1b gameplay: a
 -- triggered mana ability's subgame winner draws a card" proves the triggered road.
 performManaAbility :: Game.Type.Game Result.Result -> ManaAbilityPerformer.ManaAbilityPerformer
 performManaAbility runSubgame =
@@ -3146,7 +3146,7 @@ payRehearsed runSubgame source subjectOf inTurn looped rehearse joined payers = 
 -- 702.21a targets nothing, so CR 608.2b never empties Binding.targetingObject
 -- and the trigger resolves after the targeter has gone, with
 -- Binding.triggerPlayer naming them still.
--- Parun.DepartureSpec's "CR 800.4f a departed player is not offered a ward cost,
+-- data/scenarios/departure's "CR 800.4f a departed player is not offered a ward cost,
 -- and does not pay it" proves this arm.
 --
 -- CR 800.4g is the same situation for a choice that is NOT a payment, and the

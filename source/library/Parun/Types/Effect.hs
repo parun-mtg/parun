@@ -292,15 +292,8 @@ data Effect card ability
     -- you choose") -- at the positions they already occupy, in an order the
     -- payload's chooser states.
     --
-    -- The cards never leave the pile, so this is a rewrite of its order and
-    -- no zone change at all -- Scry's road (Parun.Engine.Resolve.Effect's
-    -- reorderLibrary) rather than MoveToZone's. That is also why no
-    -- LibraryPlacement rides here: the cards resume their own positions, so
-    -- there is no end for one to state.
-    --
-    -- Scry, Surveil and Fateseal split the looked-at cards two ways; this asks
-    -- for ONE ordered list back, which is a third question and not a special
-    -- case of theirs.
+    -- The cards never leave the pile, so this is an order rewrite and no zone
+    -- change.
     Arrange Arrange.Arrange
   | -- | CR 701.22a: the players the PlayerRef names each scry this many, the
     -- ordered partition being theirs (Prompt.ChooseScry). One library rewrite
@@ -489,7 +482,7 @@ data Effect card ability
     -- naming the amount (Harnessed Lightning, Plague of Vermin, Intrepid
     -- Adversary). Not a cost.
     --
-    -- Parun.VariableEffectSpec's "CR 118.12 paying nothing declines the offer" is
+    -- data/scenarios/variable-effect's "CR 118.12 paying nothing declines the offer" is
     -- what proves paying zero does not take a gate hung off this opcode.
     PayAny PayAny.PayAny
   | -- | CR 107.1c / 608.2d: the resolving controller, or randomness, names a

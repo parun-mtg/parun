@@ -27,28 +27,6 @@
 -- turns are what drive it to 0 for CR 704.5i. Lightning Bolt's 3 and Firebolt's 2
 -- are the burn half: the first takes exactly the printed loyalty (CR 704.5i
 -- follows), the second takes less (it does not).
---
--- Carth the Lion -- {2}{B}{G} Legendary Creature -- Human Warrior, 3/5 -- is
--- CR 606.5's card, read in data/scenarios/planeswalker: it is the one card in the pool that adds a
--- loyalty cost to somebody else's loyalty ability, which is what makes CR 606.5
--- observable. Only the second sentence is read here; the first -- the
--- enters-or-planeswalker-dies trigger -- is Parun.MassEffectSpec's CarthTheLion
--- group. Its "loyalty abilities" is ActivationCriteria.whichLoyalty, which asks CR
--- 606.2 of the ability being activated where whichAbilities can only ask about
--- the source permanent; data/scenarios/planeswalker is what proves the two are
--- not the same question.
---
--- A Realm Reborn -- {4}{G}{G} Enchantment, "Other permanents you control have
--- '{T}: Add one mana of any color.'" (name, cost, type line and Oracle text
--- checked against api.scryfall.com, 2026-09-06) -- is the second card there,
--- and it is there to put a NON-loyalty activated ability on the very
--- planeswalker Carth taxes. Scryfall
--- `t:planeswalker (o:/^\{T\}:/ or o:/^\{[0-9WUBRGCXSP\/]+\}(, \{T\})?:/) include:extras`,
--- 2026-09-06, three hits and all of them flip cards whose front face is the
--- creature: no printing gives a planeswalker such an ability of its own, so a
--- GRANTED one is the only board on which both halves of CR 606.2 sit on a single
--- permanent. Gideon Blackblade would refute that. Presence of Gond grants the
--- non-mana one, on a Jace Liquimetal Coating and March of the Machines animate.
 module Parun.PlaneswalkerSpec where
 
 import qualified Control.Monad as Monad

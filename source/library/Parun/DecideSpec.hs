@@ -35,10 +35,7 @@ spec s = Spec.describe s "Parun.Engine.Decide" $ do
     Spec.it s "alice still decides for herself" $ do
       Spec.assertEq s (Decide.deciderFor S.alice gs) $ Decider.MkDecider S.alice
 
-  -- CR 724.2's shape, which the active-player guard deciderFor used to carry
-  -- made unreachable, see #881: alice controls bob on ALICE's turn, for the
-  -- length of one resolution. CR 724.3 is what says this is not a contradiction -- the
-  -- rule fixes who the active player is, not who may be controlled.
+  -- CR 724.2, 724.3: alice controls bob on ALICE's turn, for one resolution.
   Spec.describe s "CR 724.2: a controlled player who is not the active player" $ do
     let gs =
           (Setup.emptyGame S.bothPlayers)

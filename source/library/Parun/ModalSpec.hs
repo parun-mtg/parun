@@ -146,13 +146,9 @@ modalReaderSpec s = Spec.describe s "Modal reader" $ do
     Spec.assertEqWith s "only mode 1's effect" (Modal.modesEffects chosen m) [Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 2) Nothing Nothing Nothing Nothing)]
     Spec.assertEqWith s "an exact instruction's two bounds are its count" (Modal.leastOf (ModalT.selection m), Modal.mostOf (ModalT.selection m)) (1, Just 1)
 
--- CR 602.2b -- the activation path prompts ChooseModes exactly like
--- Cast.castSpell does, gated by data/cards/synthetic-modal-activated.json, a
--- {2} 2/2 whose lone {1} ability is ChooseExactly 1 over two CreatureTarget
--- modes -- deal 1 damage, or put a +1/+1 counter. Both modes' target sets are
--- nonempty with just the activator and one victim on the battlefield
--- (CreatureTarget does not self-exclude), so `legal = {0,1}` and `count = 1`: a
--- real prompt, not the forced/single-mode path.
+-- CR 602.2b: activation prompts ChooseModes as Cast.castSpell does. Synthetic
+-- Modal Activator's lone {1} ability chooses one of two creature-target modes,
+-- both with legal targets on this board, so it is a real prompt.
 activationModalSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 activationModalSpec s registry = Spec.describe s "activation modal (CR 602.2b)" $ do
   Spec.it s "activating a modal ability prompts the mode; only the chosen mode resolves" $ do
