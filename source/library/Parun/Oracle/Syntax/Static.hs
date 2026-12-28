@@ -1033,6 +1033,7 @@ part quotation number =
             Grammar.exactly (attacks <> " or " <> blocks <> " each combat if able") [Right MustAttack, Right MustBlock],
             Grammar.only (rule (Grammar.embed CantActivate (\r -> case r of CantActivate k -> Just k; _ -> Nothing) (Grammar.before (whose <> " activated abilities can't be activated") exempting))),
             Grammar.only (change (sturdy number)),
+            Grammar.only (change (Grammar.exactly (case number of Oracle.Filter.Singular -> "isn't a creature"; Oracle.Filter.Plural -> "aren't creatures") (Modification.LoseCardType CardType.Creature))),
             Grammar.embed (\f -> [Right (CantBlockThese f), Right (CantBeBlocked PairwiseFrame.Counterpart f)]) (\rs -> case rs of Right (CantBlockThese f) : _ -> Just f; _ -> Nothing) (Grammar.before "can't block or be blocked by " combatants),
             stated "can't be sacrificed" CantBeSacrificed,
             Grammar.only (rule (Grammar.before (case number of Oracle.Filter.Singular -> "can't be the target of "; Oracle.Filter.Plural -> "can't be the targets of ") aiming)),

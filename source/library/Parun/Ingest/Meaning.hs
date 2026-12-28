@@ -46,19 +46,28 @@ import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.CostChoice as CostChoice
+import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Counterability as Counterability
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
+import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StaticAbility as StaticAbility
+import qualified Parun.Types.Zone as Zone
 
 -- | Static abilities and rules, each change of each apart.
 partsOf :: Static.Statics -> [String]
 partsOf statics =
   let granted = Codec.GrantedAbility.codec Codec.Card.codec
    in fmap
-        (written . canonical . resident . slotted . amounted . wrought . seized . targeted)
+        (written . canonical . resident . slotted . amounted . operated . wrought . seized . targeted)
         ( do
             a <- Static.changes statics
             m <- Foldable.toList (StaticAbility.modifications a)
@@ -84,7 +93,7 @@ said a =
   let granted = Codec.GrantedAbility.codec Codec.Card.codec
       -- The name another ability calls it by is no part of what it says.
       replacement r = Codec.encode (Codec.PrintedReplacement.codec Codec.Card.codec granted (Codec.Effect.codec Codec.Card.codec granted)) r {PrintedReplacement.name = Nothing}
-   in canonical . slotted . amounted . wrought . seized . targeted $ case a of
+   in canonical . slotted . amounted . operated . wrought . seized . targeted $ case a of
         Ability.Keywords ks -> Value.array (List.sortOn written (fmap (Codec.encode Codec.Keyword.codec) ks))
         Ability.Enchant slot -> Codec.encode Codec.TargetSlot.codec slot
         Ability.Spell m -> Codec.encode (Codec.Modal.codec Codec.Card.codec granted) m
@@ -535,7 +544,7 @@ settled ps =
           | Just fs <- fields v,
             lookup "whichPermanent" fs == Just source,
             Just kind <- lookup "kind" fs >>= fields >>= lookup "value" ->
-              tagged "RemoveCountersFromThis" (object (("kind", kind) : filter ((== "count") . fst) fs))
+              tagged "RemoveCountersFromThis" (object (("kind", kind) : filter (\(k, x) -> k == "count" || k == "spread" && x == Value.string "FromAmongAtLeast") fs))
         -- A permanent that is a creature is a creature.
         _
           | Foldable.elem (lookup "pool" ps) (fmap (Just . tag) ["Permanents", "Creatures"]),
@@ -633,11 +642,11 @@ sourced v = case v of
 worked :: Value.Value -> Value.Value
 worked effects = case effects of
   Value.Array (Array.MkArray (bound : used))
-    | Foldable.length used == 1 || (not (Foldable.null used) && Foldable.all ((== Just "ModifyTarget") . tagOf) used),
-      tagOf bound == Just "BindAmount",
+    | tagOf bound == Just "BindAmount",
       Just fs <- fields bound >>= lookup "value" >>= fields,
       Just slot <- lookup "slot" fs,
-      Just q <- lookup "quantity" fs ->
+      Just q <- lookup "quantity" fs,
+      not (Foldable.null used) && (Foldable.all ((== Just "ModifyTarget") . tagOf) used || not (Foldable.any (mentions (tagged "InSlot" slot)) (drop 1 used))) ->
         let filled v = case v of
               _ | v == tagged "InSlot" slot -> q
               Value.Array (Array.MkArray vs) -> Value.array (fmap filled vs)
@@ -655,6 +664,88 @@ worked effects = case effects of
          in Value.array (tagged "BindAmount" (object (("slot", Value.string "counted") : filter ((/= "slot") . fst) fs)) : fmap named used)
     | otherwise -> Value.array (bound : elements (worked (Value.array used)))
   _ -> effects
+
+-- | Whether the value is anywhere in the other.
+mentions :: Value.Value -> Value.Value -> Bool
+mentions wanted v =
+  v == wanted || case v of
+    Value.Array (Array.MkArray vs) -> Foldable.any (mentions wanted) vs
+    Value.Object (Object.MkObject ps) -> Foldable.any (\(Pair.MkPair _ x) -> mentions wanted x) ps
+    _ -> False
+
+-- | The number a filter compares with, by whichever name its place gives it, as
+-- the amount it is; and an amount worked out last in one clause, or before a
+-- look, as the next instruction's to work out, nothing changing between them.
+operated :: Value.Value -> Value.Value
+operated =
+  let within enclosing v = case v of
+        Value.Array (Array.MkArray vs) -> Value.array (fmap (within enclosing) vs)
+        Value.Object (Object.MkObject ps) ->
+          let named = fmap (\(Pair.MkPair k x) -> (Text.unpack (String.unwrap k), x)) ps
+              here = Applicative.asum [lookup "amount" named, enclosing]
+              reads_ = Foldable.any (mentions (tag "EnclosingAmount") . snd) named
+              one (k, x)
+                | k == "operand" = (k, operand here x)
+                | k == "clauses" = (k, Value.array (onward (offered (elements (within here x)))))
+                | k == "effects" = (k, Value.array (past (elements (within here x))))
+                | otherwise = (k, within here x)
+           in object (fmap one (filter (\(k, _) -> k /= "amount" || not reads_) named))
+        _ -> v
+      operand enclosing x =
+        let value = fields x >>= lookup "value"
+            asIs = tagged "AmountInSlot"
+            against slot m = tagged "AgainstSlot" (object [("quantity", tagged "Measure" m), ("slot", slot)])
+         in case (tagOf x, value) of
+              (Just "EnclosingAmount", _) -> maybe x asIs enclosing
+              (Just "AmountInSlot", Just slot) -> asIs (tagged "InSlot" slot)
+              (Just "OfSource", Just m) -> asIs (tagged "Measure" m)
+              (Just "OfSourceCounters", Just k) -> asIs (tagged "ObjectCounters" (tagged "Named" k))
+              (Just "OfBound", Just v) | Just fs <- fields v, Just slot <- lookup "slot" fs, Just m <- lookup "measure" fs -> asIs (against slot m)
+              (Just "Yours", Just m)
+                | tagOf m == Just "LifeTotal" -> asIs (quantity (Quantity.LifeTotal yourself))
+                | tagOf m == Just "CardsInHand" -> asIs (quantity (Quantity.Count Count.MkCount {Count.scope = Scope.InZone (InZone.MkInZone Zone.Hand yourself), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members}))
+              _ -> x
+      yourself = PlayerRef.Relative PlayerRelation.You
+      quantity = Codec.encode Codec.Quantity.codec
+      amount v = tagOf v == Just "BindAmount"
+      past vs = case vs of
+        b : l : rest | amount b, tagOf l == Just "LookAt", not (Foldable.any (\slot -> mentions (tagged "InSlot" slot) l) (fields b >>= lookup "value" >>= fields >>= lookup "slot")) -> l : past (b : rest)
+        v : rest -> v : past rest
+        [] -> []
+      -- Counters someone may remove from among permanents, for what follows where
+      -- they do, are a cost they may pay (CR 118.12).
+      offered cs = case cs of
+        [c, d]
+          | Just fs <- fields c,
+            Just gs <- fields d,
+            lookup "optionality" fs == Just (tag "Optional"),
+            lookup "ifTaken" gs == Just (tagged "AnyTaken" (Value.array [Value.integer 0])),
+            Just [e] <- fmap elements (lookup "effects" fs),
+            tagOf e == Just "RemoveCountersAmong",
+            Just r <- fields e >>= lookup "value" >>= fields,
+            Just n <- lookup "count" r >>= fields >>= lookup "value" >>= fields >>= lookup "value",
+            lookup "count" r == Just (tagged "Exactly" (tagged "Literal" n)),
+            Just f <- lookup "from" r >>= fields >>= lookup "value",
+            lookup "from" r == Just (tagged "EachMatching" f),
+            Just kind <- lookup "kind" r ->
+              let removal = tagged "RemoveCounters" (object [("count", tagged "Fixed" n), ("kind", kind), ("spread", Value.string "FromAmong"), ("whichPermanent", f)])
+                  cost = object [("components", Value.array [removal]), ("mana", Value.array [])]
+               in [object (("payGate", object [("branch", Value.string "IfPaid"), ("cost", cost), ("payer", tagged "Relative" (Value.string "You"))]) : filter ((/= "ifTaken") . fst) gs)]
+        _ -> cs
+      onward cs = case cs of
+        c : d : rest
+          | Just fs <- fields c,
+            Just gs <- fields d,
+            Maybe.isNothing (lookup "condition" gs),
+            Just es <- lookup "effects" fs,
+            Just later <- lookup "effects" gs,
+            b : kept <- List.reverse (elements es),
+            amount b ->
+              let next = object (filter ((/= "effects") . fst) gs <> [("effects", Value.array (b : elements later))])
+               in if Foldable.null kept && fmap fst fs == ["effects"] then onward (next : rest) else object (filter ((/= "effects") . fst) fs <> [("effects", Value.array (List.reverse kept))]) : onward (next : rest)
+        c : rest -> c : onward rest
+        [] -> []
+   in within Nothing
 
 -- | What a static ability's condition asks of its source's own numbers, written
 -- bare: the source is on the battlefield while the ability works (CR 113.6).

@@ -8,6 +8,7 @@ import qualified Parun.Web.Bar as Bar
 import qualified Parun.Web.Builder as Builder
 import qualified Parun.Web.Cards as Cards
 import qualified Parun.Web.Decks as Decks
+import qualified Parun.Web.Drafting as Drafting
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Home as Home
 import qualified Parun.Web.Join as Join
@@ -29,6 +30,7 @@ data Event
   | MkSideboarding Web.Sideboarding.Event
   | MkBuilder Builder.Event
   | MkPacks Packs.Event
+  | MkDrafting Drafting.Event
   | MkDecks Decks.Event
   | MkCards Cards.Event
   | MkJoin Join.Event

@@ -26,6 +26,7 @@ import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Play.Draft as Draft
 import qualified Parun.Play.Generator as Generator
 import qualified Parun.Play.Key as Key
 import qualified Parun.Play.Series as Series
@@ -48,6 +49,9 @@ data Tournament = MkTournament
     -- each; none until the player has entered with a deck ('entered'). The
     -- next is paired as one ends, up to 'length''.
     rounds :: [[Pairing]],
+    -- | The draft under way, its seats the entrants', which becomes their
+    -- packs once it is over ('drafted').
+    draft :: Maybe Draft.Draft,
     -- | How many games have been dealt in it ('dealing').
     deals :: Natural.Type.Natural
   }
@@ -59,6 +63,9 @@ data Kind
     MkConstructed
   | -- | Each opens packs of the set with this code and builds one of them.
     MkSealed Text.Text
+  | -- | Each drafts packs of the set with this code and builds one of their
+    -- picks.
+    MkDraft Text.Text
   deriving (Eq, Show)
 
 data Entrant = MkEntrant
@@ -69,8 +76,9 @@ data Entrant = MkEntrant
     -- | Its list then, which every match starts from; the player's as far as
     -- it is built until they enter, and empty for a deck not begun.
     list :: Text.Text,
-    -- | The packs they opened, which make their pool; none for a deck brought,
-    -- or for a bot whose packs are still to open ('unbuilt').
+    -- | The packs they opened, or their picks as one, which make their pool;
+    -- none for a deck brought, in a draft under way, or for a bot whose packs
+    -- are still to open ('unbuilt').
     packs :: [[PrintingIdentity.PrintingIdentity]]
   }
   deriving (Eq, Show)
@@ -147,17 +155,39 @@ drawn :: Key.Type.Key -> State.State Generator.Type.Generator a -> a
 drawn key draws = State.evalState draws (Generator.fromKey key)
 
 -- | An event of these entrants: its first round paired where they brought
--- their decks, else the player's still to build.
+-- their decks, else the player's still to build, or the packs they hold
+-- still to draft.
 new :: Key.Type.Key -> Kind -> (Difficulty.Difficulty, Persona.Persona) -> [Entrant] -> Tournament
 new key kind' bots' everyone =
-  let event = MkTournament key kind' everyone bots' [] 0
+  let event = MkTournament key kind' everyone bots' [] Nothing 0
    in case kind' of
         MkConstructed -> paired event
         MkSealed _ -> event
+        MkDraft _ -> event {draft = Just (Draft.new (fmap packs everyone)), entrants = fmap (\entrant' -> entrant' {packs = []}) everyone}
 
--- | Whether the player's deck is still to build.
+-- | The set an event's packs are of, by its code; none where decks are
+-- brought.
+setOf :: Kind -> Maybe Text.Text
+setOf kind' = case kind' of
+  MkConstructed -> Nothing
+  MkSealed set -> Just set
+  MkDraft set -> Just set
+
+-- | Whether the player's deck is still to build, any draft over.
 building :: Tournament -> Bool
-building = Foldable.null . rounds
+building event = Foldable.null (rounds event) && Maybe.isNothing (draft event)
+
+-- | The event with its draft gone on so far as this, each entrant's picks
+-- their pool once it is over; as it was with no draft under way.
+drafted :: Draft.Draft -> Tournament -> Tournament
+drafted now event
+  | Maybe.isNothing (draft event) = event
+  | Draft.over now = event {draft = Nothing, entrants = zipWith (\entrant' seat -> entrant' {packs = [Draft.picks seat]}) (entrants event) (Draft.seats now)}
+  | otherwise = event {draft = Just now}
+
+-- | Every card the event keeps.
+cards :: Tournament -> [PrintingIdentity.PrintingIdentity]
+cards event = Foldable.concatMap (Foldable.concat . packs) (entrants event) <> foldMap Draft.everyCard (draft event)
 
 -- | The event with the player's deck built so far this list; as it was once
 -- they have entered with it.
@@ -353,6 +383,7 @@ codec =
               <*> Fields.required "persona" Arm.enum (snd . bots)
           )
       <*> Fields.required "rounds" (Common.list (Common.list pairingCodec)) rounds
+      <*> Fields.defaulted "draft" Nothing (Common.maybe Draft.codec) draft
       <*> Fields.required "deals" Common.natural deals
 
 -- | Another codec's values read as these, or refused for this reason.
@@ -370,10 +401,12 @@ kindCodec =
   let tagOf x = case x of
         MkConstructed -> "MkConstructed"
         MkSealed _ -> "MkSealed"
+        MkDraft _ -> "MkDraft"
    in Arm.keyed
         tagOf
         [ Arm.nullary "MkConstructed" MkConstructed,
-          Arm.payload "MkSealed" Common.text MkSealed (\x -> case x of MkSealed set -> Just set; MkConstructed -> Nothing)
+          Arm.payload "MkSealed" Common.text MkSealed (\x -> case x of MkSealed set -> Just set; MkConstructed -> Nothing; MkDraft _ -> Nothing),
+          Arm.payload "MkDraft" Common.text MkDraft (\x -> case x of MkDraft set -> Just set; MkConstructed -> Nothing; MkSealed _ -> Nothing)
         ]
 
 entrantCodec :: Codec.Codec Entrant

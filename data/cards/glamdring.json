@@ -128,20 +128,6 @@
                   {
                     "effects": [
                       {
-                        "type": "BindAmount",
-                        "value": {
-                          "quantity": {
-                            "type": "InSlot",
-                            "value": "thatMuch"
-                          },
-                          "slot": "amount"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "effects": [
-                      {
                         "type": "OfferCast",
                         "value": {
                           "offer": {
@@ -168,7 +154,7 @@
                                     "measure": "ManaValue",
                                     "operand": {
                                       "type": "AmountInSlot",
-                                      "value": "amount"
+                                      "value": "thatMuch"
                                     }
                                   }
                                 }
@@ -190,10 +176,7 @@
                           }
                         }
                       }
-                    ],
-                    "optionality": {
-                      "type": "Optional"
-                    }
+                    ]
                   }
                 ]
               }

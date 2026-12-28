@@ -16,38 +16,30 @@ import qualified Data.Traversable as Traversable
 import qualified GHC.Stack as Stack
 import qualified Parun.Boosters as Boosters
 import qualified Parun.Extra.Natural as Natural
-import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Legality as Legality
 import qualified Parun.Play.CardColors as CardColors
 import qualified Parun.Play.Draft as Draft
+import qualified Parun.Play.DraftSpec as DraftSpec
 import qualified Parun.Play.Limited as Limited
 import qualified Parun.Play.Sealed as Sealed
+import qualified Parun.Play.Tournament as Tournament
 import qualified Parun.Registry as Registry
+import qualified Parun.SealedSpec as SealedSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.Difficulty as Difficulty
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.Key as Key
+import qualified Parun.Types.Persona as Persona
 import qualified Parun.Types.Printing as Printing
-import qualified Parun.Types.PrintingIdentity as PrintingIdentity
-
--- | A card of a set nobody prints, by its number.
-marked :: String -> PrintingIdentity.PrintingIdentity
-marked = PrintingIdentity.MkPrintingIdentity (Text.pack "TST") . Text.pack
-
--- | A draft of four-card packs marked with their round and seat: "2-7-1" is
--- a card of the pack seat 7 opens in round 2.
-small :: Draft.Draft
-small = Draft.new (fmap (\seat -> fmap (\r -> fmap (\card -> marked (List.intercalate "-" (fmap show [r, seat, card]))) [0 .. 3 :: Int]) [1 .. 3]) [0 .. 7])
-
--- | The draft before each pick, the player picking as a bot would, and once it
--- is over.
-played :: Draft.Cards -> Draft.Draft -> [Draft.Draft]
-played cards draft = case Maybe.listToMaybe (Draft.seats draft) >>= \you -> Draft.choice cards (Draft.pack you) (Draft.picks you) of
-  Just card -> draft : played cards (Draft.picking cards card draft)
-  Nothing -> [draft]
+import qualified Parun.Web.Builder as Builder
+import qualified Parun.Web.Drafting as Drafting
+import qualified Parun.Web.Html as Html
+import qualified Parun.Web.Packs as Packs
+import qualified Parun.Web.Tournament as Web.Tournament
 
 -- | How many of a deck's spells its best two colours do not cast.
 splash :: Deck.Deck -> Int
@@ -66,26 +58,12 @@ spec s dataRoot registry = Spec.describe s "Draft" $ do
         coloured <- sound (Sealed.colouring registry booster)
         let packs = fmap (Sealed.opened Draft.count coloured booster (Key.UnsafeKey (Seq.replicate 8 15456))) [0 .. 7]
         cards <- sound (Draft.known registry booster (Foldable.concat (Foldable.concat packs)))
-        pure (cards, packs, played cards (Draft.new packs))
+        pure (cards, packs, DraftSpec.played cards (Draft.new packs))
       -- These commons, as rated so, by number.
       table cards = fmap Map.fromList . Traversable.for (zip [1 :: Int ..] cards) $ \(n, (rating, name)) -> do
         card <- S.cardOf s registry name
-        let identity = marked (show n)
+        let identity = DraftSpec.marked (show n)
         pure (identity, (rating, (Printing.ofCard card) {Printing.identity = Just identity}))
-
-  Spec.it s "CR 905.1b passes to the left in rounds 1 and 3, and to the right in round 2" $ do
-    let every = played Map.empty small
-        yours = fmap Draft.picks (Maybe.listToMaybe (Draft.seats (Foldable.foldl' (\_ x -> x) small every)))
-        opened = fmap (fmap (Text.unpack . Text.dropEnd 2 . PrintingIdentity.number)) yours
-    Spec.assertEqWith s "whose packs you pick from" opened (Just ["1-0", "1-7", "1-6", "1-5", "2-0", "2-1", "2-2", "2-3", "3-0", "3-7", "3-6", "3-5"])
-    Spec.assertEqWith s "rounds" (fmap Draft.roundNumber (take 12 every)) (Foldable.concatMap (replicate 4) [1, 2, 3])
-    Spec.assertEqWith s "directions" (fmap Draft.direction (take 12 every)) (Foldable.concatMap (replicate 4) [Draft.MkLeft, Draft.MkRight, Draft.MkLeft])
-    Spec.assertEqWith s "over" (fmap Draft.over every) (replicate 12 False <> [True])
-
-  Spec.it s "picks only a card of the pack in front of you, and one copy of it" $ do
-    let twice = Draft.new (replicate 8 [[marked "1", marked "1"]])
-    Spec.assertEqWith s "another's" (Draft.picking Map.empty (marked "1-3-0") small) small
-    Spec.assertEqWith s "one copy" (fmap (Foldable.length . Draft.pack) (Draft.seats (Draft.picking Map.empty (marked "1") twice))) (replicate 8 1)
 
   Spec.it s "CR 905.1c a bot picks by its pack and its own picks alone" $ do
     path <- Boosters.listRoot (Boosters.rootIn dataRoot) >>= maybe (Spec.assertFailure s "no such set") pure . Map.lookup (Text.pack "FDN")
@@ -106,25 +84,69 @@ spec s dataRoot registry = Spec.describe s "Draft" $ do
 
   Spec.it s "deep in two colours takes their card over a slightly better one, but not at pick 2" $ do
     cards <- table [(3, "Grizzly Bears"), (3, "Savannah Lions"), (2, "Llanowar Elves"), (4, "Shock"), (3, "Ornithopter"), (7, "Unsummon")]
-    let front = fmap (marked . show) [3, 4 :: Int]
-        held n = take n (cycle (fmap (marked . show) [1, 2 :: Int]))
+    let front = fmap (DraftSpec.marked . show) [3, 4 :: Int]
+        held n = take n (cycle (fmap (DraftSpec.marked . show) [1, 2 :: Int]))
         after n = Draft.choice cards front (held n)
     Spec.assertEqWith s "its colours" (Draft.colors cards (held 9)) (Set.fromList [Color.White, Color.Green])
-    Spec.assertEqWith s "pick 2" (after 1) (Just (marked "4"))
-    Spec.assertEqWith s "pick 4" (after 3) (Just (marked "4"))
-    Spec.assertEqWith s "pick 10" (after 9) (Just (marked "3"))
-    Spec.assertEqWith s "far better" (Draft.choice cards (marked "6" : front) (held 9)) (Just (marked "6"))
-    let share card = fmap (\c -> Draft.worth 15 (Draft.colors cards (held 14)) c - toRational (fst c)) (Map.lookup (marked card) cards)
+    Spec.assertEqWith s "pick 2" (after 1) (Just (DraftSpec.marked "4"))
+    Spec.assertEqWith s "pick 4" (after 3) (Just (DraftSpec.marked "4"))
+    Spec.assertEqWith s "pick 10" (after 9) (Just (DraftSpec.marked "3"))
+    Spec.assertEqWith s "far better" (Draft.choice cards (DraftSpec.marked "6" : front) (held 9)) (Just (DraftSpec.marked "6"))
+    let share card = fmap (\c -> Draft.worth 15 (Draft.colors cards (held 14)) c - toRational (fst c)) (Map.lookup (DraftSpec.marked card) cards)
     Spec.assertEqWith s "on colour, off colour and colourless" (fmap share ["3", "4", "5"]) [Just 4, Just 0, Just 2]
     Spec.assertEqWith s "the bonus" (fmap Draft.bonus [1, 4, 5, 10, 15, 45]) [0, 0, 1, 2.5, 4, 4]
 
   Spec.it s "breaks ties by rating, then name, then number, and picks an unknown card last" $ do
     cards <- table [(0, "Shock"), (0, "Unsummon"), (0, "Giant Growth"), (0, "Giant Growth")]
-    let order front = Draft.choice cards (fmap marked front) []
-    Spec.assertEq s (fmap order [["1", "2", "3"], ["2", "1"], ["4", "3"], ["9", "2"], ["9"], []]) [Just (marked "3"), Just (marked "1"), Just (marked "3"), Just (marked "2"), Just (marked "9"), Nothing]
+    let order front = Draft.choice cards (fmap DraftSpec.marked front) []
+    Spec.assertEq s (fmap order [["1", "2", "3"], ["2", "1"], ["4", "3"], ["9", "2"], ["9"], []]) [Just (DraftSpec.marked "3"), Just (DraftSpec.marked "1"), Just (DraftSpec.marked "3"), Just (DraftSpec.marked "2"), Just (DraftSpec.marked "9"), Nothing]
 
-  Spec.it s "round-trips in the middle of a round" $
-    CommonSpec.assertValuesCodec s Draft.codec (played Map.empty small)
+  Spec.it s "plays a whole draft event at a fixed seed, from first pick to final standings" $ do
+    path <- Boosters.listRoot (Boosters.rootIn dataRoot) >>= maybe (Spec.assertFailure s "no such set") pure . Map.lookup (Text.pack "FDN")
+    booster <- loaded path
+    (cards, packs, _) <- drafted booster
+    let entrant (i, opened) = Tournament.MkEntrant (Text.pack ("Bot " <> show i) <$ Monad.guard (i > (0 :: Int))) (Text.pack "Foundations draft") Text.empty opened
+        start = Tournament.new (SealedSpec.keyed 3) (Tournament.MkDraft (Text.pack "FDN")) (Difficulty.MkEasy, Persona.MkAggro) (fmap entrant (zip [0 ..] packs))
+        builds = sound . Sealed.built registry booster
+        -- A pick by two taps on the screen, the page left and opened again
+        -- after it.
+        step event _ = do
+          now <- maybe (Spec.assertFailure s "no draft") (pure . Drafting.new (Text.pack "Foundations draft") cards) (Tournament.draft event)
+          let (front, held) = Drafting.yours (Drafting.draft now)
+          card <- maybe (Spec.assertFailure s "no pick") pure (Draft.choice cards front held)
+          let tap = Drafting.update (Drafting.MkTap (Maybe.fromMaybe 0 (List.elemIndex card front)))
+              after = Tournament.drafted (Drafting.draft (tap (tap now))) event
+          kept <- either (Spec.assertFailure s . Text.unpack) pure (Web.Tournament.decode (Web.Tournament.encode after))
+          Spec.assertEqWith s "kept" kept after
+          pure (kept, card)
+        -- The event after so many picks, and what they were.
+        picking (event, taken) n = fmap (fmap (\card -> taken <> [card])) (step event n)
+    (over, mine) <- Foldable.foldlM picking (start, []) [1 .. Foldable.length (Foldable.concat (Foldable.concat (take 1 packs)))]
+    Spec.assertEqWith s "on to building" (Maybe.isJust (Tournament.draft over), Tournament.building over) (False, True)
+    Spec.assertEqWith s "your pool is your picks" (Tournament.packs <$> Tournament.entrantAt over 0) (Just [mine])
+    (held, _) <- sound (Limited.pool registry mine)
+    let pools = fmap Tournament.packs (Tournament.entrants over)
+        builder = Builder.forEvent (Text.pack "Foundations draft") (Sealed.unbegun registry held) (Builder.new [])
+        named = Map.mapKeysWith (+) (Packs.nameOf . Printing.card) held
+    Spec.assertEqWith s "the builder's pool" (Builder.held builder) named
+    Spec.assertEqWith s "every card in one pool" (List.sort (Foldable.concat (Foldable.concat pools))) (List.sort (Foldable.concat (Foldable.concat packs)))
+    list <- builds [mine]
+    final <- SealedSpec.playing s registry (foldMap Tournament.packs . Tournament.entrantAt over) builds (Tournament.entered (Tournament.rebuilt list over))
+    Spec.assertEqWith s "over" (Tournament.finished final, Foldable.length (Tournament.rounds final)) (True, 3)
+    Spec.assertEqWith s "each pool as picked" (fmap Tournament.packs (Tournament.entrants final)) pools
+    Spec.assertEqWith s "standings" (fmap (\x -> (Tournament.place x, Tournament.won x + Tournament.lost x)) (Tournament.standings final)) (fmap (\n -> (n, 3)) [1 .. 8])
+
+  Spec.it s "shows the pack as cards, and the picks by colour over their curve" $ do
+    cards <- table [(3, "Grizzly Bears"), (3, "Savannah Lions"), (2, "Llanowar Elves"), (4, "Shock"), (3, "Ornithopter"), (0, "Forest")]
+    let seat = Draft.MkSeat (fmap DraftSpec.marked ["4"]) [] (fmap DraftSpec.marked ["1", "2", "3", "1", "5", "6"])
+        page = Html.toText (Drafting.view (Drafting.new (Text.pack "Test draft") cards (Draft.MkDraft [seat])))
+        shows' t = Text.isInfixOf (Text.pack t) page
+        at t = Text.length (fst (Text.breakOn (Text.pack t) page))
+        headings = ["White \xb7 1", "Green \xb7 3", "Colorless \xb7 1", "Lands \xb7 1"]
+    Spec.assertBool s (Foldable.all shows' ["Shock", "Instant", "Shock deals 2 damage to any target.", "Your picks \xb7 6", "2 at mana value 2"]) "the card, and the curve"
+    Spec.assertEqWith s "the groups in order" (List.sort (fmap at headings), Foldable.all shows' headings) (fmap at headings, True)
+    Spec.assertBool s (not (shows' "Red \xb7")) "none for the pack's own card"
+    Spec.assertBool s (at "Llanowar Elves" < at "Grizzly Bears") "by mana value"
 
   Spec.it s "a draft of every set leaves each card in one pool, each pool a legal deck, few of them splashing" $ do
     paths <- Boosters.listRoot (Boosters.rootIn dataRoot)

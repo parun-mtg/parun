@@ -447,14 +447,7 @@ saveTarget decks builder
 -- kind from the index.
 linesOf :: Builder -> [DeckBrowser.Line]
 linesOf builder =
-  let line (card, n) = case Map.lookup (canonical builder card) (byName builder) of
-        Just e -> DeckBrowser.MkLine n card (CardIndex.cost e) (CardIndex.value e) (kindOf (CardIndex.types e))
-        Nothing -> DeckBrowser.MkLine n card Nothing 0 DeckBrowser.MkSpell
-      kindOf types'
-        | Set.member CardType.Land types' = DeckBrowser.MkLand
-        | Set.member CardType.Creature types' = DeckBrowser.MkCreature
-        | otherwise = DeckBrowser.MkSpell
-   in fmap line (Map.toList (deck builder))
+  fmap (\(card, n) -> DeckBrowser.lineOf n card (Map.lookup (canonical builder card) (byName builder))) (Map.toList (deck builder))
 
 -- | The colours of the deck's cards and its commander's, its sideboard's
 -- aside.

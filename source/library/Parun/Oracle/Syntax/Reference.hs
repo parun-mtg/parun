@@ -280,7 +280,7 @@ announced :: Grammar TargetSlot.TargetSlot -> Grammar SlotName.SlotName
 announced g =
   let -- "That player" after "target creature an opponent controls".
       opponents = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)
-      held name slot = (\s -> s {Scope.titles = maybe (Scope.titles s) (\t -> Map.insert name t (Scope.titles s)) (titled slot)}) . bearing ((Monad.guard (TargetSlot.pool slot == Pool.Creatures) *> [Filter.HasCardType CardType.Creature]) <> foldMap Noun.conjuncts (TargetSlot.filter slot))
+      held name slot = (\s -> s {Scope.spells = (Monad.guard (TargetSlot.pool slot == Pool.Spells) *> [name]) <> Scope.spells s, Scope.titles = maybe (Scope.titles s) (\t -> Map.insert name t (Scope.titles s)) (titled slot)}) . bearing ((Monad.guard (TargetSlot.pool slot == Pool.Creatures) *> [Filter.HasCardType CardType.Creature]) <> foldMap Noun.conjuncts (TargetSlot.filter slot))
       struck name slot s = if TargetSlot.pool slot == Pool.PlayersAndPlaneswalkers || TargetSlot.filter slot == Just opponentOrPlaneswalker then Just name else Scope.struck s
       holding name slot = Monad.guard (Foldable.elem opponents (foldMap Noun.conjuncts (TargetSlot.filter slot))) *> Just (PlayerRef.HolderOfBound Holder.Controller Hop.Itself name)
    in Grammar.MkGrammar
@@ -289,7 +289,7 @@ announced g =
             let number = Maybe.fromMaybe (Quantity.InSlot Target.xSlot) (Monad.mplus (Scope.defined s) (Scope.variable s))
             (described, inner, rest) <- Grammar.parse g s {Scope.limit = Just (Just number)} t
             let after = inner {Scope.limit = Scope.limit s}
-                slot = (if limited described then described {TargetSlot.amount = Just number} else described) {TargetSlot.perPlayer = Scope.apiece s}
+                slot = (if limited described then described {TargetSlot.amount = Monad.join (Scope.limit inner)} else described) {TargetSlot.perPlayer = Scope.apiece s}
             -- Targets "of the color of your choice" are chosen before anything
             -- resolves (CR 601.2c).
             Monad.guard (Scope.demanded after == Scope.demanded s)

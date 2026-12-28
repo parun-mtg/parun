@@ -116,6 +116,22 @@ spec s = Spec.describe s "Parun.Web.Tournament" $ do
       Foldable.for_ [0 .. 9] $ \n -> Spec.assertEqWith s "names" (Set.size (Set.insert (Text.pack "Maya") (Set.fromList (fmap Name.text (named n))))) 8
       Spec.assertBool s (named 2 /= named 3) "others from another key"
 
+  Spec.describe s "drafting" $ do
+    let start = TournamentSpec.drafting (TournamentSpec.keyed 3)
+
+    Spec.it s "is offered beside the others, with the sets a sealed one has" $ do
+      let events = Lobby.update (Lobby.MkSide Lobby.MkEvents) Text.empty Lobby.new
+      Spec.assertEqWith s "offered" (tapping events "Draft") (Just (Lobby.MkTournament (Web.Tournament.MkSource Web.Tournament.MkDraft)))
+      Spec.assertBool s (shows' (does events (Web.Tournament.MkSource Web.Tournament.MkDraft)) "Choose a set") "the sets"
+      Spec.assertEqWith s "named" (Web.Tournament.called Web.Tournament.MkDraft (Text.pack "Foundations")) (Text.pack "Foundations draft")
+
+    Spec.it s "leads back to the pick it is at, and asks before dropping out" $ do
+      let lobby = lobbyWith (Just start)
+      Spec.assertBool s (shows' lobby "Pack 1, pick 1" && not (shows' lobby "Standings")) "where it is"
+      Spec.assertEqWith s "goes on" (tapping lobby "Continue drafting") (Just (Lobby.MkTournament Web.Tournament.MkBuild))
+      Spec.assertEqWith s "asks" (tapping lobby "Drop out") (Just (Lobby.MkTournament Web.Tournament.MkLeave))
+      Spec.assertEqWith s "round-trips" (Web.Tournament.decode (Web.Tournament.encode start)) (Right start)
+
   Spec.describe s "building" $ do
     let bare = TournamentSpec.sealed (TournamentSpec.keyed 3)
         half = Tournament.rebuilt (Text.pack "half") bare

@@ -355,6 +355,10 @@ ruled a = case a of
 own :: (Ability -> Maybe a) -> (a -> Ability) -> Grammar a -> Grammar Ability
 own match make g = Grammar.partial (Just . make) match (Trigger.speaking (Grammar.after g "."))
 
+-- | A scope whose descriptions can say numbers.
+numerate :: Scope.Scope -> Scope.Scope
+numerate s = s {Scope.amounts = Scope.MkAmounts Count.amount}
+
 -- | Every reading of one ability's text, the preferred first: the text in lower
 -- case with the card naming itself "~", as 'Parun.Oracle.Normalise.selfReferences'
 -- leaves it and reminder text gone.
@@ -363,7 +367,7 @@ parse scope = fst . stopping scope
 
 -- | 'parse', and what is left of the text where it stops if it has no reading.
 stopping :: Scope.Scope -> Text.Text -> ([Ability], Text.Text)
-stopping scope = Bifunctor.first (ListUtils.nubOrd . fmap fst . filter (Maybe.isNothing . Scope.demanded . snd)) . Grammar.stopping ability scope
+stopping scope = Bifunctor.first (ListUtils.nubOrd . fmap fst . filter (Maybe.isNothing . Scope.demanded . snd)) . Grammar.stopping ability (numerate scope)
 
 -- | What a passage says as a line of keywords alone.
 keywords :: Text.Text -> [[Keyword.Keyword]]
@@ -377,7 +381,7 @@ render name = wordings (Text.replace (Text.pack Reference.granter) name . Text.r
 -- | 'render', given what becomes of the symbols for the card's name. A wording
 -- with an X it never says the value of is none.
 wordings :: (Text.Text -> Text.Text) -> Scope.Scope -> Ability -> [Text.Text]
-wordings named scope a = ListUtils.nubOrd (fmap (sentences . Quotation.punctuated . named . fst) (filter (Maybe.isNothing . Scope.defined . snd) (Grammar.render ability scope a)))
+wordings named scope a = ListUtils.nubOrd (fmap (sentences . Quotation.punctuated . named . fst) (filter (Maybe.isNothing . Scope.defined . snd) (Grammar.render ability (numerate scope) a)))
 
 -- | The text with each paragraph, sentence, a cost's effect, a quotation and
 -- what a symbol qualifies opening in upper case.

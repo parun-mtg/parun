@@ -5,6 +5,7 @@ module Parun.Oracle.Syntax.Offer where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
@@ -76,7 +77,13 @@ castFree =
       linked = Grammar.partial (\((), whose) -> Just (piled whose)) (\r -> Foldable.find ((== r) . piled) [[], [Exiled.owned]] >>= \whose -> Just ((), whose)) (Grammar.both (Grammar.word " from among cards") (Grammar.after Exiled.whose (" exiled with " <> Reference.self)))
       piled whose = ObjectRef.EachCardInExiledPile EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Monad.guard (not (Foldable.null whose)) *> Just (Noun.conjunction whose), EachCardInExiledPile.top = False, EachCardInExiledPile.departed = False}
       spell = Grammar.before "you may cast " (Grammar.both (Noun.workedOut (Syntax.Cost.articled Noun.Spell)) origins)
-   in Grammar.embed make match (Grammar.both spell (Grammar.choice [Grammar.exactly " without paying its mana cost" True, Grammar.exactly "" False]))
+      -- "From your hand with mana value less than or equal to that damage".
+      after_ =
+        Grammar.partial
+          (\((f, from), g) -> Just (Noun.conjunction (Noun.conjuncts f <> [g]), from))
+          (\(f, from) -> List.unsnoc (Noun.conjuncts f) >>= \(fs, g) -> Just ((Noun.conjunction fs, from), g))
+          (Grammar.both spell (Grammar.before " with " Noun.outnumbered))
+   in Grammar.embed make match (Grammar.both (Grammar.choice [spell, after_]) (Grammar.choice [Grammar.exactly " without paying its mana cost" True, Grammar.exactly "" False]))
 
 -- | "You may look at that card for as long as it remains exiled", "you may look at
 -- and play those cards for as long as they remain exiled" (CR 406.3).

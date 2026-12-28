@@ -1170,7 +1170,7 @@ function openSheet() {
 }
 
 function mainButton() {
-  return root.querySelector(".prompt button.primary:not(:disabled), .handoff button.primary, .lobby-start button.start:not(.ready, :disabled)");
+  return root.querySelector(".prompt button.primary:not(:disabled), .handoff button.primary, .drafting button.pick:not(:disabled), .lobby-start button.start:not(.ready, :disabled)");
 }
 
 // Takes back the keys rekey gave, leaving the page as the engine built it,
@@ -1206,7 +1206,7 @@ function rekey() {
 
 // The cards on the screen, the stack's included, in the order shown.
 function cards() {
-  return Array.from(root.querySelectorAll(".card, .stack-item")).filter((card) => card.getClientRects().length > 0 && !card.closest(".sheet-backdrop"));
+  return Array.from(root.querySelectorAll(".card, .stack-item, [data-choose]")).filter((card) => card.getClientRects().length > 0 && !card.closest(".sheet-backdrop"));
 }
 
 // The card nearest `from` in a direction, nearer across counting double;
@@ -1289,6 +1289,10 @@ document.addEventListener("keydown", (event) => {
     if (next) {
       event.preventDefault();
       next.focus();
+      // A draft's card (Parun.Web.Drafting) is selected as it is moved to.
+      // Selecting one twice changes nothing, so it skips the version check: no
+      // press of several is lost.
+      if (next.hasAttribute("data-choose")) engine.postMessage({ type: "choose", path: pathOf(next), value: "" });
     }
     return;
   }

@@ -27,16 +27,19 @@ import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AbilityTrait as AbilityTrait
+import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.BoundMeasure as BoundMeasure
+import qualified Parun.Types.CandidateScope as CandidateScope
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChoiceReading as ChoiceReading
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntryWindow as EntryWindow
@@ -50,6 +53,10 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameChooser as NameChooser
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.OtherCandidates as OtherCandidates
+import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
+import qualified Parun.Types.PlayerMeasure as PlayerMeasure
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.Quantity as Quantity
@@ -135,7 +142,7 @@ phrase kind number =
             Grammar.parse = Grammar.parse (Grammar.partial whole (const Nothing) phrasings),
             Grammar.render = \s fs -> Foldable.concatMap (Grammar.render phrasings s) (split s fs)
           }
-   in Grammar.choice [plain, union kind number]
+   in Grammar.choice [plain, union kind number, foremost kind plain]
 
 -- | "Tapped artifact, creature, and land you control", "instant and sorcery card",
 -- as only a count of each puts it.
@@ -490,7 +497,7 @@ qualifiers kind number =
           Grammar.before " without " (Grammar.embed (Filter.Not . Filter.HasKeyword) (\f -> case f of Filter.Not (Filter.HasKeyword k) -> Just k; _ -> Nothing) keyword),
           Grammar.before " with " measured,
           Grammar.before " with " (compared variable),
-          Grammar.before " with " outmeasured,
+          Grammar.before " with " outnumbered,
           Grammar.before " with lesser " lesser,
           Grammar.before " with " (outgrown " " (case number of Oracle.Filter.Singular -> "its"; Oracle.Filter.Plural -> "their")),
           Grammar.exactly " with no abilities" (Filter.Not (Filter.HasAbility Nothing)),
@@ -869,14 +876,111 @@ lesser =
             Grammar.render (measuring s) s f
         }
 
--- | "Mana value less than or equal to ~'s power", said of a target. What an
--- instruction to more than targets asks is worked out before it, the source
--- having perhaps been sacrificed, which 'workedOut' keeps from being read.
-outmeasured :: Grammar.Grammar Scope.Scope Conjunct
-outmeasured =
+-- | "Mana value less than or equal to ~'s power", "power greater than the number
+-- of cards in your hand".
+outnumbered :: Grammar.Grammar Scope.Scope Conjunct
+outnumbered =
   let against (comparison, joint) =
         Grammar.embed
-          (\(m, n) -> Filter.Measures (Measures.MkMeasures m comparison (Operand.OfSource n)))
-          (\f -> case f of Filter.Measures (Measures.MkMeasures m _ (Operand.OfSource n)) -> Just (m, n); _ -> Nothing)
-          (Grammar.both (Grammar.after characteristic joint) (Grammar.before "~'s " characteristic))
-   in Grammar.choice (fmap against [(Comparison.AtMost, " less than or equal to "), (Comparison.LessThan, " less than "), (Comparison.GreaterThan, " greater than ")])
+          (\(m, n) -> Filter.Measures (Measures.MkMeasures m comparison n))
+          (\f -> case f of Filter.Measures (Measures.MkMeasures m c n) | c == comparison -> Just (m, n); _ -> Nothing)
+          (Grammar.both (Grammar.after characteristic joint) standard)
+   in Grammar.choice
+        ( fmap against [(Comparison.AtMost, " less than or equal to "), (Comparison.LessThan, " less than "), (Comparison.GreaterThan, " greater than "), (Comparison.Exactly, " equal to "), (Comparison.AtLeast, " greater than or equal to ")]
+            <> fmap (Scope.rarely . against) [(Comparison.AtMost, " equal to or less than "), (Comparison.AtLeast, " equal to or greater than ")]
+        )
+
+-- | The number a description is measured against. A target's slot holds it (CR
+-- 601.2c); an instruction works it out first, its source perhaps sacrificed; and
+-- anywhere else it is what the source or you have.
+standard :: Grammar.Grammar Scope.Scope Operand.Operand
+standard =
+  let amount s = case Scope.amounts s of Scope.MkAmounts g -> g
+      bound q = case q of
+        Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure m)) -> Just (Operand.OfBound (BoundMeasure.MkBoundMeasure slot m))
+        _ -> Nothing
+      -- What a slot holds already.
+      held q = case q of
+        Quantity.InSlot slot -> Just (Operand.AmountInSlot slot)
+        _ -> bound q
+      own q = case q of
+        Quantity.Measure m -> Just (Operand.OfSource m)
+        _ -> bound q
+      still q = case q of
+        Quantity.ObjectCounters (CounterKind.Named k) -> Just (Operand.OfSourceCounters k)
+        Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally (PlayerRef.Relative PlayerRelation.You) (Just k)) -> Just (Operand.Yours (PlayerMeasure.CountersOf k))
+        Quantity.LifeTotal (PlayerRef.Relative PlayerRelation.You) -> Just (Operand.Yours PlayerMeasure.LifeTotal)
+        Quantity.ChosenNumber Nothing -> Just Operand.ChosenNumber
+        _ -> own q
+      stands o = case o of
+        Operand.OfSource m -> Just (Quantity.Measure m)
+        Operand.OfBound (BoundMeasure.MkBoundMeasure slot m) -> Just (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure m)))
+        Operand.OfSourceCounters k -> Just (Quantity.ObjectCounters (CounterKind.Named k))
+        Operand.Yours (PlayerMeasure.CountersOf k) -> Just (Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally (PlayerRef.Relative PlayerRelation.You) (Just k)))
+        Operand.Yours PlayerMeasure.LifeTotal -> Just (Quantity.LifeTotal (PlayerRef.Relative PlayerRelation.You))
+        Operand.ChosenNumber -> Just (Quantity.ChosenNumber Nothing)
+        _ -> Nothing
+      kept s after = after {Scope.antecedent = Scope.antecedent s, Scope.plural = Scope.plural s, Scope.limit = Scope.limit s, Scope.reckoning = Scope.reckoning s}
+      inner s = s {Scope.limit = Nothing, Scope.reckoning = False}
+      -- The slot the next number worked out goes in.
+      next s = SlotName.MkSlotName (Text.pack ("amount" <> (if Foldable.null (Scope.reckoned s) then "" else show (Foldable.length (Scope.reckoned s) + 1))))
+      -- "That damage", which its slot holds already.
+      befell = Grammar.partial (\q -> case q of Quantity.InSlot slot -> Just (Operand.AmountInSlot slot); _ -> Nothing) (\o -> case o of Operand.AmountInSlot slot -> Just (Quantity.InSlot slot); _ -> Nothing) (Number.thatMuch "that damage")
+      counted =
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.anything,
+            Grammar.parse = \s t -> do
+              -- Its own is 'outgrown'.
+              Monad.guard (not (Foldable.any (\w -> Text.isPrefixOf (Text.pack w) t) ["its ", "their "]))
+              (q, after, rest) <- Grammar.parse (amount s) (inner s) t
+              let sound = kept s after
+              case Scope.limit s of
+                Just _ -> case own q of
+                  Just o -> pure (o, sound, rest)
+                  -- Targets are chosen before a cost is paid (CR 601.2c, CR 601.2h).
+                  Nothing | q == Quantity.InSlot Target.removedCountersSlot -> Monad.mzero
+                  Nothing -> pure (Operand.EnclosingAmount, sound {Scope.limit = Just (Just q)}, rest)
+                Nothing
+                  | Scope.reckoning s -> case held q of
+                      Just o -> pure (o, sound, rest)
+                      Nothing -> pure (Operand.AmountInSlot (next s), sound {Scope.reckoned = (next s, q) : Scope.reckoned s}, rest)
+                  | otherwise -> foldMap (\o -> pure (o, sound, rest)) (still q),
+            Grammar.render = \s o ->
+              let q = case o of
+                    Operand.EnclosingAmount -> Monad.join (Scope.limit s)
+                    Operand.AmountInSlot slot -> Just (Maybe.fromMaybe (Quantity.InSlot slot) (lookup slot (Scope.reckoned s)))
+                    _ -> stands o
+               in foldMap (fmap (fmap (kept s)) . Grammar.render (amount s) (inner s)) q
+          }
+   in Grammar.choice [befell, counted]
+
+-- | "Creature with the greatest power among creatures on the battlefield": no
+-- other a player may take has more.
+foremost :: Kind -> Grammar.Grammar Scope.Scope [Conjunct] -> Grammar.Grammar Scope.Scope [Conjunct]
+foremost kind plain =
+  let most scope m = Filter.Measures (Measures.MkMeasures m Comparison.AtLeast (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates m scope)))
+      mostOf f = case f of
+        Filter.Measures (Measures.MkMeasures m Comparison.AtLeast (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates _ scope))) | f == most scope m -> Just (scope, m)
+        _ -> Nothing
+      theirs = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)
+      nouns_ = filter (\f -> not (isHeld f) && Maybe.isNothing (rank f))
+      -- Whether it says who else is measured, and of whom.
+      among scope beside literal =
+        Grammar.partial
+          (\((fs, m), gs) -> Monad.guard (List.sort (nouns_ fs) == List.sort gs) *> Just (fs <> beside <> [most scope m]))
+          (\fs -> case List.partition (Maybe.isJust . mostOf) fs of ([f], others) | Just (held, m) <- mostOf f, held == scope, Foldable.all (\b -> Foldable.elem b others) beside -> let rest = filter (\g -> Foldable.notElem g beside) others in Just ((rest, m), nouns_ rest); _ -> Nothing)
+          (Grammar.both chosen_ (Grammar.before " among " (Grammar.after (nouns kind Oracle.Filter.Plural) literal)))
+      chosen_ = Grammar.both plain (Grammar.before " with the greatest " characteristic)
+      alone =
+        Grammar.partial
+          (\(fs, m) -> Monad.guard (Foldable.any isHeld fs) *> Just (fs <> [most CandidateScope.SameController m]))
+          (\fs -> case List.partition (Maybe.isJust . mostOf) fs of ([f], others) | Just (CandidateScope.SameController, m) <- mostOf f, Foldable.any isHeld others -> Just (others, m); _ -> Nothing)
+          chosen_
+   in Grammar.whereSaid [" with the greatest "] $
+        Grammar.choice
+          [ among CandidateScope.EveryCandidate [] " on the battlefield",
+            among CandidateScope.SameController [] " they control",
+            among CandidateScope.SameController [] " that player controls",
+            among CandidateScope.EveryCandidate [theirs] " your opponents control",
+            alone
+          ]
