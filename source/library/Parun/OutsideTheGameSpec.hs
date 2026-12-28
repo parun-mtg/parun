@@ -82,6 +82,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DrawR as DrawR
 import qualified Parun.Types.DrawRewrite as DrawRewrite
 import qualified Parun.Types.Face as Face
@@ -103,18 +104,22 @@ import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.OutsideObject as OutsideObject
+import qualified Parun.Types.OutsidePick as OutsidePick
 import qualified Parun.Types.OwnershipChange as OwnershipChange
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhasedOut as PhasedOut
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerView as PlayerView.Type
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
+import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementEntry as ReplacementEntry
 import qualified Parun.Types.Response as Response
+import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.SlotName as SlotName
@@ -568,6 +573,28 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "CR 713.8e: one permanent crossed, under the township's id" (Foldable.toList (GameState.broughtIn after)) [township]
     Spec.assertBool s (Maybe.isJust townshipId) "the meld happened"
     Spec.assertEqWith s "CR 730.4: it was the one creature outside the subgame" (fmap (\oid -> [OutsideCard.InAnotherGame oid]) townshipId) (Just (Event.eligible creature township S.alice sub))
+  -- CR 701.20a over CR 713.8: the township revealed in a subgame beside a Piker,
+  -- and left out there by bob, who takes the Piker. Both its cards were shown.
+  Spec.it s "CR 701.20a a melded main-game permanent an opponent leaves outside the subgame is shown as both its cards" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    battlements <- S.printingOf s registry "Hanweir Battlements"
+    garrison <- S.printingOf s registry "Hanweir Garrison"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (townshipId, melded) = meldedBoard (Setup.emptyGame S.bothPlayers) battlements garrison mountain
+        (pikerId, parent) = S.addPermanent piker S.alice melded
+        township = Maybe.fromMaybe (ObjectId.MkObjectId 0) townshipId
+        takingPiker :: Prompt.Prompt r -> r
+        takingPiker p = case p of
+          Prompt.ChooseFromOutsideTheGame _ _ candidates _ _ -> filter (== OutsideCard.InAnotherGame pikerId) (fmap fst (NonEmpty.toList candidates))
+          _ -> exercising p
+        payload = FromOutsideTheGame.MkFromOutsideTheGame 2 False OutsideDestination.Hand (Filter.HasCardType CardType.Creature) True (Set.singleton DifferentIn.Names) (Just (OutsidePick.MkOutsidePick PlayerRelation.Opponent 1))
+        after = snd (Engine.runGamePure takingPiker (Setup.subgameStateFrom S.alice parent) (Event.bringInto payload township S.alice))
+        shown = do
+          GameEvent.Revealed r <- S.eventsOf after
+          Set.toList (ProjectedCharacteristics.names (Revealed.characteristics r))
+    Spec.assertEqWith s "CR 713.8: both of Hanweir's cards were shown, and the Piker" (List.sort shown) (List.sort (fmap (S.nameOf . Printing.card) [battlements, garrison, piker]))
+    Spec.assertEqWith s "CR 608.2d: only the Piker came in" (printingsIn Zone.Hand S.alice after) [piker]
+    Spec.assertBool s (Maybe.isJust townshipId) "the meld happened"
   -- CR 713.8a: "if a melded permanent is put into its owner's graveyard or
   -- library, that player may arrange the two cards in any order" -- and a wish
   -- naming the top of her library (The Raven's Warning's chapter III) is that.
