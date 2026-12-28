@@ -41,9 +41,13 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.PlayBudget as PlayBudget
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.ReplacementEntry as ReplacementEntry
 import qualified Parun.Types.Response as Response
+import qualified Parun.Types.ShortcutPick as ShortcutPick
 import qualified Parun.Types.SourceChoices as SourceChoices
 import qualified Parun.Types.SpendTrigger as SpendTrigger
+import qualified Parun.Types.TriggerEntry as TriggerEntry
+import qualified Parun.Types.TriggerSource as TriggerSource
 
 -- | Each object an action names, in order, through `f`.
 action :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> Action.Action -> f Action.Action
@@ -274,6 +278,24 @@ response f answer = case answer of
   Response.ChoseLearn _ -> pure answer
   Response.ChoseClash _ -> pure answer
   Response.ChoseTimeTravel x -> fmap Response.ChoseTimeTravel (entries f pure x)
+
+-- | What an answer by index picked.
+pick :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> ShortcutPick.ShortcutPick -> f ShortcutPick.ShortcutPick
+pick f chosen =
+  let triggerSource source = case source of
+        TriggerSource.OfObject oid -> fmap TriggerSource.OfObject (f oid)
+        TriggerSource.Sourceless -> pure source
+   in case chosen of
+        ShortcutPick.Triggers triggers -> fmap ShortcutPick.Triggers (traverse (\entry -> fmap (\x -> entry {TriggerEntry.source = x}) (triggerSource (TriggerEntry.source entry))) triggers)
+        ShortcutPick.Replacement entry -> fmap (\x -> ShortcutPick.Replacement entry {ReplacementEntry.source = x}) (f (ReplacementEntry.source entry))
+        ShortcutPick.Modes _ _ -> pure chosen
+        ShortcutPick.Branch {} -> pure chosen
+        ShortcutPick.Recipients xs -> fmap ShortcutPick.Recipients (traverse (recipient f) xs)
+        ShortcutPick.Objects xs -> fmap ShortcutPick.Objects (traverse f xs)
+        ShortcutPick.CostParts _ -> pure chosen
+        ShortcutPick.Shape _ -> pure chosen
+        ShortcutPick.TokenKind _ -> pure chosen
+        ShortcutPick.Printings _ -> pure chosen
 
 -- | A map's keys and values, each through a visitor; entries whose keys are
 -- mapped together keep the last.

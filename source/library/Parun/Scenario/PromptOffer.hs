@@ -18,6 +18,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.AbilityName as Codec.AbilityName
 import qualified Parun.Codec.CardName as Codec.CardName
@@ -93,6 +94,7 @@ import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CounterSpread as CounterSpread
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.Dividing as Dividing
+import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.EntwineDecision as EntwineDecision
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Face as Face
@@ -142,11 +144,13 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementEntry as ReplacementEntry
 import qualified Parun.Types.Reply as R
+import qualified Parun.Types.Response as Response
 import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SearchPlace as SearchPlace
 import qualified Parun.Types.ShortcutAnswer as ShortcutAnswer
 import qualified Parun.Types.ShortcutPass as ShortcutPass
+import qualified Parun.Types.ShortcutPick as ShortcutPick
 import qualified Parun.Types.ShortcutPoint as ShortcutPoint
 import qualified Parun.Types.ShortcutProposal as ShortcutProposal
 import qualified Parun.Types.ShortcutStep as ShortcutStep
@@ -966,10 +970,31 @@ steps namer gs =
         | otherwise = case gone oid of
             [] -> Nothing
             named -> Just (R.Object ((Text.pack "object", object namer oid) : named))
+      picked pick = case pick of
+        ShortcutPick.Triggers entries ->
+          fmap R.Array . Traversable.for entries $ \entry -> case (TriggerEntry.source entry, triggerEntry namer gs entry) of
+            (TriggerSource.OfObject oid, R.Object pairs) -> fmap (\x -> R.Object ((Text.pack "source", x) : filter ((/= Text.pack "source") . fst) pairs)) (chose oid)
+            (_, other) -> Just other
+        ShortcutPick.Replacement entry -> case replacementEntry namer gs entry of
+          R.Object pairs -> fmap (\x -> R.Object ((Text.pack "source", x) : filter ((/= Text.pack "source") . fst) pairs)) (chose (ReplacementEntry.source entry))
+          other -> Just other
+        ShortcutPick.Modes names modes ->
+          R.Array <$> traverse (fmap R.Text . Foldable.find (not . Text.null) . Oracle.Effect.mode (Oracle.contextOf (namesText names) [])) modes
+        ShortcutPick.Branch names mode branch -> fmap R.Text (branchText (namesText names) mode branch)
+        ShortcutPick.Recipients xs -> Chosen.recipients namer chose xs
+        ShortcutPick.Objects xs -> fmap R.Array (traverse chose xs)
+        ShortcutPick.CostParts parts -> Just (R.Array (fmap (\part -> fields [("components", R.Array (fmap (Reply.encode (Reply.viaCodec (Codec.CostComponent.codec Codec.Keyword.codec)) namer) (NonEmpty.toList part)))]) parts))
+        ShortcutPick.Shape option -> Just (R.Text (Text.pack (show (EntryOption.power option) <> "/" <> show (EntryOption.toughness option))))
+        ShortcutPick.TokenKind name -> Just (R.Text (CardName.unwrap name))
+        ShortcutPick.Printings printings -> Just (R.Array (fmap (R.Text . printingName gs) printings))
+      -- By name, not id.
+      printed response = case response of
+        Response.ChoseDungeon printing -> Just (R.Text (printingName gs printing))
+        _ -> Chosen.chosen namer chose response
       choice given =
         R.Object
           ( [(Text.pack "player", Reply.encode Reply.player namer (ShortcutAnswer.player given)), (Text.pack "kind", R.Text (Scenario.Prompt.nameOf (ShortcutAnswer.kind given)))]
-              <> foldMap (\x -> [(Text.pack "answer", x)]) (Chosen.chosen namer chose (ShortcutAnswer.response given))
+              <> foldMap (\x -> [(Text.pack "answer", x)]) (maybe (printed (ShortcutAnswer.response given)) picked (ShortcutAnswer.pick given))
           )
       shown (ShortcutStep.MkShortcutStep pid action at top choices) = case Offer.offer namer gs action of
         R.Object pairs ->
@@ -994,16 +1019,13 @@ replacementEntry namer gs entry =
       printed = PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEntry.effect entry) Set.empty Nothing
    in fields (("source", object namer source) : fmap (\text -> ("text", R.Text text)) (take 1 (fmap (Text.pack . show) (Foldable.toList (ReplacementEntry.spellExile entry)) <> Oracle.Replacement.replacement (Oracle.contextOf self []) printed)))
 
--- | CR 700.2a: a mode as its Oracle text, as it reads now
--- (Resolve.resolvingMode) or, for a spell whose modes are not yet chosen, as
--- its face prints it; where that does not render, its bullet in the Oracle
--- text of the card printing its modal ('printedBullet'); else null.
+-- | CR 700.2a: a mode as its Oracle text (Resolve.offeredMode); where that does
+-- not render, its bullet in the Oracle text of the card printing its modal
+-- ('printedBullet'); else null.
 modeName :: GameState.GameState -> ObjectId.ObjectId -> ModeIndex.ModeIndex -> R.Reply
 modeName gs source idx =
   let self = snapshotName (Projection.project source gs)
-      face = Projection.View.spellFaceOf source gs
-      printed = face >>= Modal.modeAtIndex idx . Face.spell
-      texts = foldMap (Oracle.Effect.mode (Oracle.contextOf self [])) (Foldable.asum [Resolve.resolvingMode source idx gs, printed]) <> Foldable.toList (printedBullet gs idx =<< Projection.View.stackModal gs source)
+      texts = foldMap (Oracle.Effect.mode (Oracle.contextOf self [])) (Resolve.offeredMode source idx gs) <> Foldable.toList (printedBullet gs idx =<< Projection.View.stackModal gs source)
    in maybe R.Null R.Text (Foldable.find (not . Text.null) texts)
 
 -- | CR 603.5 / 608.2d: the offered target slots whose every reading clause is
@@ -1055,12 +1077,14 @@ bulletOf modals written idx modal =
 branchEntry :: GameState.GameState -> ObjectId.ObjectId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> R.Reply
 branchEntry gs source idx branch =
   let self = snapshotName (Projection.project source gs)
-      texts = do
-        mode <- Foldable.toList (Resolve.resolvingMode source idx gs)
-        limb <- Foldable.toList (Seq.lookup (Natural.toIntSaturating (ClauseIndex.unwrap branch)) (Mode.clauses mode))
-        let context = (Oracle.contextOf self []) {Oracle.Target.slots = Mode.targetSlots mode, Oracle.Target.bound = Map.singleton Binding.facingPlayers (Text.pack "that player")}
-        fmap fst (Oracle.Effect.clause context limb {Clause.orElse = Nothing})
-   in maybe (natural (ClauseIndex.unwrap branch)) R.Text (Maybe.listToMaybe texts)
+   in maybe (natural (ClauseIndex.unwrap branch)) R.Text (Resolve.resolvingMode source idx gs >>= \mode -> branchText self mode branch)
+
+-- | One instruction of a mode in words, of an object so named.
+branchText :: Text.Text -> Mode.Mode Card.Card (GrantedAbility.GrantedAbility Card.Card) -> ClauseIndex.ClauseIndex -> Maybe Text.Text
+branchText self mode branch = Maybe.listToMaybe $ do
+  limb <- Foldable.toList (Seq.lookup (Natural.toIntSaturating (ClauseIndex.unwrap branch)) (Mode.clauses mode))
+  let context = (Oracle.contextOf self []) {Oracle.Target.slots = Mode.targetSlots mode, Oracle.Target.bound = Map.singleton Binding.facingPlayers (Text.pack "that player")}
+  fmap fst (Oracle.Effect.clause context limb {Clause.orElse = Nothing})
 
 -- | CR 603.7b: an event the seat witnessed (Visibility.witnessed), or null.
 delayedEvent :: Reply.Namer -> Maybe PlayerId.PlayerId -> GameEvent.GameEvent -> R.Reply

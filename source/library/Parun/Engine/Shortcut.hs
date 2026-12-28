@@ -34,6 +34,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.KindOf as KindOf
 import qualified Parun.Engine.ObjectIds as ObjectIds
 import qualified Parun.Engine.Offered as Offered
+import qualified Parun.Engine.Picked as Picked
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Extra.Natural as Natural
@@ -103,14 +104,14 @@ hearing decided =
   let go :: Heard -> Program.Program (Asked.Asked GameState.GameState) (a, GameState.GameState) -> Program.Program (Asked.Asked GameState.GameState) ((a, Heard), GameState.GameState)
       go heard program = case program of
         Program.Return (a, gs) -> Program.Return ((a, heard {answers = reverse (answers heard)}), gs)
-        Program.Then question k -> Program.Then question (\answer -> let next = hear (Asked.prompt question) answer heard in seq next (go next (k answer)))
+        Program.Then question k -> Program.Then question (\answer -> let next = hear (Asked.game question) (Asked.prompt question) answer heard in seq next (go next (k answer)))
    in State.StateT (go MkHeard {action = Nothing, answers = [], repeatable = True} . State.runStateT decided)
 
-hear :: Prompt.Prompt r -> r -> Heard -> Heard
-hear prompt answer heard =
+hear :: GameState.GameState -> Prompt.Prompt r -> r -> Heard -> Heard
+hear gs prompt answer heard =
   let unrepeatable = heard {answers = [], repeatable = False}
       keep = case AskedOf.subjectOf prompt of
-        Just pid -> let given = ShortcutAnswer.MkShortcutAnswer pid (KindOf.promptKindOf prompt) (Replay.encode prompt answer) in seq given heard {answers = given : answers heard}
+        Just pid -> let given = ShortcutAnswer.MkShortcutAnswer pid (KindOf.promptKindOf prompt) (Replay.encode prompt answer) (Picked.picked gs prompt answer) in seq given heard {answers = given : answers heard}
         Nothing -> unrepeatable
       own = maybe False ((== AskedOf.subjectOf prompt) . Just) (AskedOf.deciderOf prompt)
    in case prompt of
@@ -580,7 +581,7 @@ passing deciding pid now =
         holder <- TurnRegisters.priority (GameState.turn (game at))
         (next, other) <- answering deciding id [Response.ChoseAction Action.Pass] at
         Monad.guard (predictable (game at) (game next) && goesOn next && Maybe.isJust (TurnRegisters.priority (GameState.turn (game next))))
-        let decision = decidedAt (game at) holder Action.Pass [ShortcutAnswer.MkShortcutAnswer holder PromptKind.ChooseAction (Response.ChoseAction Action.Pass)]
+        let decision = decidedAt (game at) holder Action.Pass [ShortcutAnswer.MkShortcutAnswer holder PromptKind.ChooseAction (Response.ChoseAction Action.Pass) Nothing]
             here = kept at
             there = kept next
             turning = MkTurning {began = here, instead = if holder == pid then Nothing else other, chose = Set.empty}
@@ -686,7 +687,15 @@ stepsOf gs pass =
             ShortcutStep.action = Identity.runIdentity (ObjectIds.action (Identity.Identity . current) (PlayedDecision.action decision)),
             ShortcutStep.during = PlayedDecision.during decision,
             ShortcutStep.top = fmap topped (PlayedDecision.top decision),
-            ShortcutStep.choices = fmap (\given -> given {ShortcutAnswer.response = Identity.runIdentity (ObjectIds.response (Identity.Identity . current) (ShortcutAnswer.response given))}) (choicesOf decision)
+            ShortcutStep.choices =
+              fmap
+                ( \given ->
+                    given
+                      { ShortcutAnswer.response = Identity.runIdentity (ObjectIds.response (Identity.Identity . current) (ShortcutAnswer.response given)),
+                        ShortcutAnswer.pick = fmap (Identity.runIdentity . ObjectIds.pick (Identity.Identity . current)) (ShortcutAnswer.pick given)
+                      }
+                )
+                (choicesOf decision)
           }
    in fmap shown (decisions pass)
 

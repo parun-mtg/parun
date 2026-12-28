@@ -156,15 +156,31 @@ chosenName naming view reply = case reply of
   R.Null -> Text.pack "nothing"
   R.Array [] -> Text.pack "nothing"
   R.Array [R.Text tag, pid] | tag == Text.pack "Player" -> maybe (Text.pack "a player") (\known -> playerName known pid) naming
-  R.Array xs -> Text.intercalate (Text.pack ", ") (fmap (chosenName naming view) xs)
+  R.Array _ | Just mana <- decoded Codec.ManaCost.codec reply -> Wording.manaCost mana
+  R.Array xs ->
+    -- An ability's source alone, unless another's is the same.
+    let sources = Maybe.mapMaybe (Protocol.field "source") xs
+        brief x = case Protocol.field "source" x of
+          Just source | source /= R.Null, Foldable.length (filter (== source) sources) == 1 -> source
+          _ -> x
+     in Text.intercalate (Text.pack ", ") (fmap (chosenName naming view . brief) xs)
   R.Object _
+    -- An ability or replacement effect, by its source and Oracle text.
+    | Just source <- Protocol.field "source" reply ->
+        let quoted = foldMap (\t -> Text.pack "\x201c" <> t <> Text.pack "\x201d") (Protocol.field "text" reply >>= textOf)
+         in Text.unwords (filter (not . Text.null) [if source == R.Null then Text.empty else chosenName naming view source, quoted])
+    | Just to <- Protocol.field "to" reply,
+      Just how <- Protocol.field "as" reply ->
+        chosenName naming view to <> Text.pack " (" <> foldMap (\n -> Text.pack (show n <> " ")) (Protocol.field "amount" reply >>= Protocol.naturalOf) <> chosenName naming view how <> Text.pack ")"
     | Just name <- Protocol.field "name" reply >>= textOf -> name
     | Just to <- Protocol.field "to" reply,
       Just n <- Protocol.field "amount" reply >>= Protocol.naturalOf ->
         chosenName naming view to <> Text.pack (" (" <> show n <> ")")
   _
     | Maybe.isJust (objectOf reply) -> objectName view reply
-    | otherwise -> maybe (plainName reply) (\known -> optionName known view reply) naming
+    -- Oracle text closes its own sentence, which goes on here.
+    | Just t <- textOf reply, Text.any (== ' ') t -> Maybe.fromMaybe t (Text.stripSuffix (Text.pack ".") t)
+    | otherwise -> optionName (Maybe.fromMaybe Wording.unnamed naming) view reply
 
 -- | A word an offer spells an option with: a yes or no as one
 -- (Parun.Types.OptionalDecision), a subtype as printed, a tag joining words

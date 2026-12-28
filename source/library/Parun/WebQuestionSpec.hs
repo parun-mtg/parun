@@ -1899,7 +1899,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
           ShortcutSpec.MkStanding _ asked <- proposing loop 1
           case Asked.prompt asked of
             Prompt.ProposeShortcut decider pid (pass NonEmpty.:| _) ->
-              let step = (NonEmpty.head (ShortcutPass.steps pass)) {ShortcutStep.choices = [ShortcutAnswer.MkShortcutAnswer S.alice PromptKind.ChoosePermanent (Response.ChosePermanent oid)]}
+              let step = (NonEmpty.head (ShortcutPass.steps pass)) {ShortcutStep.choices = [ShortcutAnswer.MkShortcutAnswer S.alice PromptKind.ChoosePermanent (Response.ChosePermanent oid) Nothing]}
                in pure (requestFor gs (Prompt.ProposeShortcut decider pid (NonEmpty.singleton pass {ShortcutPass.steps = NonEmpty.singleton step})))
             _ -> Nothing
         chose offer = Protocol.field "passes" offer >>= Protocol.arrayOf >>= Maybe.listToMaybe >>= Protocol.field "steps" >>= Protocol.arrayOf >>= Maybe.listToMaybe >>= Protocol.field "choices"
@@ -1950,6 +1950,36 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "stopped at either trigger" (fmap (\label -> review >>= \request -> tapOn request stop label) ["With Essence Warden's ability on the stack", "With Soul Warden's ability on the stack"]) (fmap (Just . Question.Web.MkReplied . R.Number) [1, 2])
     Spec.assertEqWith s "in no repeat" (review >>= \request -> tapOn request stop "One more repeat") Nothing
     Spec.assertEqWith s "the log, accepted and stopped" (fmap (changed False) [Nothing, Just (ShortcutPoint.MkShortcutPoint 1 3)]) (fmap (Just . Text.pack) ["Player 1 had everyone pass.", "Player 1 set out to have everyone pass. Player 2 stopped it."])
+
+  Spec.it s "CR 733.2a a shortcut's steps say what a choice by number picked, and how a cost was paid" $ do
+    ordered <- ShortcutSpec.gond s registry S.bothPlayers >>= ShortcutSpec.ordering s registry "Soul Warden"
+    modal <- ShortcutSpec.kiki s registry "Deceiver Exarch"
+    paying <- ShortcutSpec.soultrader s registry True
+    bears <- S.printingOf s registry "Grizzly Bears"
+    -- With a permanent of Bob's, so that both modes have a target.
+    let opposed = modal {ShortcutSpec.board = snd (S.addPermanent bears S.bob (ShortcutSpec.board modal))}
+        steps combo = do
+          request <- ShortcutSpec.playing combo Map.empty (ShortcutSpec.planned 2 [0]) >>= standingRequest
+          shown <- Request.view request
+          pass <- Protocol.field "passes" (Question.offer (Request.question request)) >>= Protocol.arrayOf >>= Maybe.listToMaybe
+          pure (filter (Text.isInfixOf (Text.pack ", then ")) (Question.Web.shortcutSteps Wording.unnamed shown pass))
+        said :: [String] -> Maybe [Text.Text]
+        said = Just . fmap Text.pack
+        logged = do
+          ShortcutSpec.MkStanding _ asked <- ShortcutSpec.playing opposed Map.empty (ShortcutSpec.planned 2 [0])
+          change <- case Asked.prompt asked of
+            Prompt.ProposeShortcut {} -> Change.repeating asked (Just (ShortcutRepeat.MkShortcutRepeat 0 1)) Nothing
+            _ -> Nothing
+          pure (Change.sentence Wording.unnamed change)
+        -- Two abilities of one source, then one of another's.
+        entry source text = R.Object [(Text.pack "source", R.Object [(Text.pack "object", R.Null), (Text.pack "name", R.Text (Text.pack source))]), (Text.pack "text", R.Text (Text.pack text))]
+        alike = R.Array [entry "Hero" "One.", entry "Hero" "Two.", entry "Alarm" "Three."]
+        view = PlayerView.viewFor Viewpoint.Public (ShortcutSpec.board opposed)
+    Spec.assertEqWith s "CR 603.3b the triggers, the first put on the stack first" (steps ordered) (said ["Player 2 passes, then you order triggers: Soul Warden, Intruder Alarm"])
+    Spec.assertEqWith s "CR 700.2 the mode" (steps opposed) (said ["You activate Kiki-Jiki, Mirror Breaker, then choose targets: Deceiver Exarch", "Player 2 passes, then you choose modes: Untap target permanent you control, then you choose targets: Kiki-Jiki, Mirror Breaker"])
+    Spec.assertEqWith s "the mana made, and what is ordered" (steps paying) (said ["You activate a mana ability of Treasure Token, then choose mana yield: {W}", "You activate Warren Soultrader, then choose sacrifices: Squirrel Token", "Player 2 passes, then you order timestamps: Treasure Token, Squirrel Token"])
+    Spec.assertEqWith s "in the log" logged (Just (Text.pack "Player 1 repeated this once: activate Kiki-Jiki, Mirror Breaker, choose targets: Deceiver Exarch, choose modes: Untap target permanent you control, choose targets: Kiki-Jiki, Mirror Breaker."))
+    Spec.assertEqWith s "one source's abilities by their text" (Offer.chosenName Nothing view alike) (Text.pack "Hero \x201cOne.\x201d, Hero \x201cTwo.\x201d, Alarm")
 
   Spec.it s "CR 733.2a / 733.2b everyone passing to a later step names where it ends, and is stopped by step" $ do
     found <- ShortcutSpec.ahead Engine.playGame <$> ShortcutSpec.turns s registry []

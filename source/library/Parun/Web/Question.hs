@@ -2286,6 +2286,7 @@ stepChoices naming shown taken =
         ("ChooseOptional", Just "Declines") -> Text.pack "decline " <> effect
         ("ChooseToPay", Just "Pays") -> Text.pack "pay"
         ("ChooseToPay", Just "Declines") -> Text.pack "decline to pay"
+        ("ChooseRoom", _) | Just n <- answer >>= Protocol.naturalOf -> Text.pack ("choose room " <> show (n + 1))
         _ -> verbOf kind <> foldMap (\x -> Text.pack ": " <> Offer.chosenName naming shown x) answer
    in do
         choice <- Foldable.fold (Protocol.field "choices" taken >>= Protocol.arrayOf)
