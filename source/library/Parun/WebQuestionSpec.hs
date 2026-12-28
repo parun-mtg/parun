@@ -618,7 +618,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
 
   Spec.it s "a match's game and score show on the turn bar, to the seat as You unless the screen is shared, and nothing in a single game" $ do
     let request = requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
-        match = Question.Web.blank {Question.Web.series = Just (Series.after Nothing (Series.MkWonBy S.alice) Series.new)}
+        match = Question.Web.blank {Question.Web.series = Just (Series.after Nothing (Series.MkWonBy S.alice) (Series.new []))}
         asked = Html.toText . Question.Web.view Wording.unnamed request
         watched = fmap Html.toText . Question.Web.watching Wording.unnamed (Just S.alice) [S.bob] False request
         chip said = Text.isInfixOf (Text.pack (">" <> said <> "</span>"))

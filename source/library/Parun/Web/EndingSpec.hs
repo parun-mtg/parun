@@ -30,7 +30,7 @@ import qualified Parun.Web.Log as Log
 spec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Ending" $ do
   let after :: [Series.Outcome] -> Series.Series
-      after = Foldable.foldl' (flip (Series.after (Just one))) Series.new
+      after = Foldable.foldl' (flip (Series.after (Just one))) (Series.new [])
       wonBy = Series.MkWonBy
       pressing page label = Html.labelled (Text.pack "button") (Text.pack label) page >>= \path -> Html.handler (Text.pack "click") path page
       holds :: (Stack.HasCallStack) => Text.Text -> String -> m ()

@@ -70,6 +70,8 @@ to agents as written. What it doesn't say:
 - Check a web client change in a browser on a `script/build-web.sh` build,
   playing on from a scenario's board: `?scenario=NAME&at=N&branch=`. Pick
   "Yourself" for the other seat to see both sides.
+  That build is also the only one that compiles `source/libraries/browser`:
+  a native `cabal build` passes over its errors.
 
 - Derive against `origin/main`, not the working checkout: `git fetch`, then
   `git show origin/main:<path>` or a worktree cut from it. Grep for

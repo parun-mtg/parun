@@ -34,9 +34,7 @@ data Events msg = MkEvents
     onFilters :: msg,
     -- | Shows more of the results.
     onMore :: msg,
-    onRead :: CardName.CardName -> msg,
-    -- | Closes the card being read.
-    onClose :: msg
+    onRead :: CardName.CardName -> msg
   }
 
 -- | The query for this text.
@@ -137,8 +135,8 @@ nameButton events card = Element.button ["card-name"] (onRead events card) [Elem
 
 -- | The card being read, by its name, and every face as printed from its
 -- entry, if it has one.
-reader :: Events msg -> CardName.CardName -> Maybe CardIndex.Entry -> Html.Html msg
-reader events card found =
+reader :: msg -> CardName.CardName -> Maybe CardIndex.Entry -> Html.Html msg
+reader close card found =
   let printed = foldMap CardIndex.faces found
       heading tag title cost = Element.el "div" ["face-head"] [] (Element.el tag [] [] [Element.text title] : foldMap (pure . Mana.cost) cost)
       -- Its type line, rules text and stats.
@@ -151,7 +149,7 @@ reader events card found =
             [face] -> heading "h2" (CardName.unwrap card) (CardIndex.faceCost face) : body face
             _ -> heading "h2" (CardName.unwrap card) Nothing : foldMap (\face -> heading "h3" (CardIndex.faceName face) (CardIndex.faceCost face) : body face) printed
         )
-          <> [closing (onClose events)]
+          <> [closing close]
 
 -- | The foot of a card being read, which closes it.
 closing :: msg -> Html.Html msg

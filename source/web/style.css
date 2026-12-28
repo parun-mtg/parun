@@ -1176,6 +1176,7 @@ main.home .recent-games,
 
 main.home .confirm,
 main.ending .confirm,
+main.sideboarding .confirm,
 main.lobby .confirm {
   padding: 24px;
   display: flex;
@@ -1186,6 +1187,7 @@ main.lobby .confirm {
 
 main.home .confirm .choices,
 main.ending .confirm .choices,
+main.sideboarding .confirm .choices,
 main.lobby .confirm .choices {
   display: flex;
   flex-wrap: wrap;
@@ -5884,7 +5886,8 @@ main.scenarios h2 {
 /* Laid out as the Decks screen is: a heading row, the deck's settings,
    then the cards beside the deck from 900px, and narrower one or the other
    under a summary of the deck. */
-main.builder {
+main.builder,
+main.sideboarding {
   max-width: 1400px;
   margin: 0 auto;
   display: flex;
@@ -5894,7 +5897,8 @@ main.builder {
 }
 
 @media (min-width: 900px) {
-  main.builder {
+  main.builder,
+  main.sideboarding {
     padding: 24px 28px;
   }
 }
@@ -6233,6 +6237,92 @@ main.builder {
 
 .builder-deck .deck-line .card-name {
   flex: 1;
+}
+
+/* Between a match's games (Parun.Web.Sideboarding): the main deck beside
+   the sideboard, or above it from 899px down, each card's type under its
+   name, and the sizes and Play kept in view at the foot. */
+main.sideboarding {
+  max-width: 1100px;
+}
+
+.sideboarding-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.sideboarding .builder-deck {
+  position: static;
+  max-height: none;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.sideboarding .deck-line {
+  row-gap: 0;
+}
+
+.sideboarding .deck-line .type-line {
+  flex-basis: 100%;
+  padding: 0 0 0 calc(1.6em + 8px);
+  border: 0;
+  font-size: 13px;
+}
+
+.sideboarding .empty:empty {
+  display: none;
+}
+
+.sideboarding-foot {
+  position: sticky;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 24px;
+  box-shadow: var(--sheet-shadow);
+}
+
+.sideboarding-foot .sizes {
+  flex: 1 1 14em;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sideboarding-foot .problems {
+  order: -1;
+  flex-basis: 100%;
+  margin: 0;
+  padding-left: 1.2em;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.sideboarding-foot .problems:empty {
+  display: none;
+}
+
+.sideboarding-foot .choices {
+  display: flex;
+  gap: 8px;
+}
+
+main.sideboarding .confirm {
+  position: sticky;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  box-shadow: var(--sheet-shadow);
+}
+
+@media (min-width: 900px) {
+  .sideboarding-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
 }
 
 .builder-deck .deck-line.flagged,

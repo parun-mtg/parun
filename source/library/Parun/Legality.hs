@@ -119,7 +119,7 @@ rules table settings format cardPool =
               <> [circledColors, supplementary family settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted family)]
    in case Format.rules format of
         -- CR 100.2a / 100.4a.
-        RuleFamily.Constructed -> [atLeast Nothing (RuleFamily.Engine.minimumDeckSize RuleFamily.Constructed) Deck.cards, copiesAtMost Nothing restricted (Just 4) bothSections, sideboardAtMost 15] <> foldMap (pure . inPool) standing <> [anteCards settings, conspiracies, stickerSheets, circledColors, supplementary RuleFamily.Constructed settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted RuleFamily.Constructed)]
+        RuleFamily.Constructed -> [atLeast Nothing (RuleFamily.Engine.minimumDeckSize RuleFamily.Constructed) Deck.cards, copiesAtMost Nothing restricted (Just 4) bothSections] <> foldMap (pure . sideboardAtMost) (RuleFamily.Engine.maximumSideboard RuleFamily.Constructed) <> foldMap (pure . inPool) standing <> [anteCards settings, conspiracies, stickerSheets, circledColors, supplementary RuleFamily.Constructed settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted RuleFamily.Constructed)]
         -- CR 100.2b: no copy limit beyond the product's own, but a card's own
         -- "up to N" still caps the deck: Nazgûl's ruling of 2023-06-16 keeps a
         -- tenth in the sideboard.
@@ -568,11 +568,12 @@ namedCard violation = case violation of
   Violation.PregameExileMismatch exiled _ -> Just exiled
 
 -- | The fewest cards a deck of the format a name means that the data
--- directory ships may hold (RuleFamily.Engine.minimumDeckSize), and whether
--- its commander counts toward them (RuleFamily.Engine.designatesCommander);
--- none for a name meaning none.
-minimumFor :: DataRoot.DataRoot -> Text.Text -> IO (Maybe (Natural.Natural, Bool))
-minimumFor dataRoot name = either (const Nothing) (\format -> Just (RuleFamily.Engine.minimumDeckSize (Format.rules format), RuleFamily.Engine.designatesCommander (Format.rules format))) <$> shipped dataRoot name
+-- directory ships may hold (RuleFamily.Engine.minimumDeckSize), whether
+-- its commander counts toward them (RuleFamily.Engine.designatesCommander),
+-- and the most its sideboard may, if so limited
+-- (RuleFamily.Engine.maximumSideboard); none for a name meaning none.
+sizesFor :: DataRoot.DataRoot -> Text.Text -> IO (Maybe (Natural.Natural, Bool, Maybe Natural.Natural))
+sizesFor dataRoot name = either (const Nothing) (\format -> Just (RuleFamily.Engine.minimumDeckSize (Format.rules format), RuleFamily.Engine.designatesCommander (Format.rules format), RuleFamily.Engine.maximumSideboard (Format.rules format))) <$> shipped dataRoot name
 
 -- | A violation as a line a person can read.
 explain :: Violation.Violation -> Text.Text

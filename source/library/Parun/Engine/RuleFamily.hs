@@ -17,6 +17,17 @@ minimumDeckSize family = case family of
   RuleFamily.Brawl -> 60
   RuleFamily.CommanderDraft -> 60
 
+-- | The most cards a deck's sideboard may hold where a rule family sets it by
+-- size alone (CR 100.4a): none in Limited (CR 100.4b), nor for a commander's
+-- deck, whose sideboard is at most a companion (CR 903.5f).
+maximumSideboard :: RuleFamily.RuleFamily -> Maybe Natural.Natural
+maximumSideboard family = case family of
+  RuleFamily.Constructed -> Just 15
+  RuleFamily.Limited -> Nothing
+  RuleFamily.Commander -> Nothing
+  RuleFamily.Brawl -> Nothing
+  RuleFamily.CommanderDraft -> Nothing
+
 -- | Whether a deck of this family designates a commander, which counts
 -- toward its size: CR 903.5a, 903.12d and 903.13f(1).
 designatesCommander :: RuleFamily.RuleFamily -> Bool

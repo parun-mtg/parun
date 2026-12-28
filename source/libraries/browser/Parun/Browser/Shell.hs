@@ -42,6 +42,7 @@ import qualified Parun.Legality as Legality
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Key as Key
 import qualified Parun.Play.Series as Series
+import qualified Parun.Play.Sideboarding as Sideboarding
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
@@ -61,6 +62,7 @@ import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Puzzle as Puzzle.Type
 import qualified Parun.Types.Scenario as Scenario.Type
 import qualified Parun.Types.Viewpoint as Viewpoint
+import qualified Parun.Types.Violation as Violation
 import qualified Parun.Web.Bar as Bar
 import qualified Parun.Web.BotSettings as BotSettings
 import qualified Parun.Web.Builder as Builder
@@ -89,6 +91,7 @@ import qualified Parun.Web.Route as Route
 import qualified Parun.Web.Scenario as Web.Scenario
 import qualified Parun.Web.Screen as Screen
 import qualified Parun.Web.Seating as Seating
+import qualified Parun.Web.Sideboarding as Web.Sideboarding
 import qualified Parun.Web.Stops as Stops
 import qualified Parun.Web.Table as Table
 import qualified System.Environment as Environment
@@ -242,7 +245,15 @@ follow shell next =
     Navigate.MkToJoin stage code -> joinGame shell stage code >>= follow shell
     -- Every link of a game picked up is down, so any number serves.
     Navigate.MkToRestore kept -> case Link.origin kept of
-      Link.MkLobby dealt -> play shell dealt (Map.fromList (fmap (\i -> (i, i)) (Link.invited dealt))) (Table.new 0 Map.empty) (Just kept) >>= follow shell
+      -- Kept between a match's games, so before anyone sideboarded.
+      Link.MkLobby dealt
+        | maybe False Series.sideboards (Link.series dealt) -> do
+            IORef.writeIORef (opponent shell) (Link.bots kept)
+            sideboarded <- sideboarding shell (const (pure ())) dealt
+            case sideboarded of
+              Left leaving -> follow shell leaving
+              Right next' -> play shell next' Map.empty (Table.new 0 Map.empty) Nothing >>= follow shell
+        | otherwise -> play shell dealt (Map.fromList (fmap (\i -> (i, i)) (Link.invited dealt))) (Table.new 0 Map.empty) (Just kept) >>= follow shell
       Link.MkReplayed game -> playOnFrom shell game Map.empty (Table.new 0 Map.empty) (Just kept) >>= follow shell
 
 -- | A new lobby with this deck yours, else the deck you chose last, if any.
@@ -400,7 +411,7 @@ lobby shell initial said pending =
                 -- history of each of their games names (Join.places).
                 watching <- watchingIn current {Lobby.theirs = others} told
                 Foldable.for_ (Map.toList invited) $ \(i, invite) -> started current host (Lobby.linkNumber invite) (Viewpoint.Seat (Lobby.seatOf host i))
-                let match = if Lobby.playsSeries current then Just Series.new else Nothing
+                let match = if Lobby.playsSeries current then Just (Series.new (fmap snd (NonEmpty.toList seats))) else Nothing
                 play shell (Link.MkDealt seats host (Lobby.seatNames current) (Map.keys invited) (Lobby.locals current) chosen (Lobby.clock (Lobby.options current)) match) (fmap Lobby.linkNumber invited) watching Nothing
               -- A bot with no deck to play, or a table the variant refuses
               -- (Lobby.settings), keeps the lobby up.
@@ -654,7 +665,7 @@ builder shell deck back =
       go shown lastChecked leaving = do
         now <- IORef.readIORef (loaded shell)
         named <- if Foldable.null (Builder.formats shown) then Legality.builtFormats Browser.dataRoot else pure (Builder.formats shown)
-        least <- maybe (Legality.minimumFor Browser.dataRoot (Builder.format shown)) (pure . Just) (Builder.least shown)
+        least <- maybe (fmap (fmap (\(n, counted, _) -> (n, counted))) (Legality.sizesFor Browser.dataRoot (Builder.format shown))) (pure . Just) (Builder.least shown)
         let indexed = if Maybe.isNothing (Builder.index shown) then maybe id Builder.withIndex (cardIndex now) shown else shown
             filled = indexed {Builder.formats = named, Builder.least = least, Builder.sets = Builder.setsNamed (releases now) (Map.keys (setLists now)), Builder.loadProblem = Loading.problem (loading now)}
             -- Checked again whenever the list it saves would change.
@@ -768,13 +779,20 @@ saveBuilt shell built = do
 -- a pooled list writes its pool's other cards as its sideboard (CR 100.4b),
 -- so the pool is the list's own, and the builder caps each card at it.
 deckProblems :: Shell -> Registry.Registry Identity.Identity -> Text.Text -> IO ([Text.Text], Set.Set CardName.CardName)
-deckProblems shell reg contents = case Command.loadText reg "deck" contents of
-  Left problems -> pure (fmap (Command.unlabelled "deck") problems, Set.empty)
+deckProblems shell reg contents = do
+  (lines', violations) <- deckViolations shell reg Nothing contents
+  pure (lines' <> fmap Legality.explain violations, Set.fromList (Maybe.mapMaybe Legality.namedCard violations))
+
+-- | 'deckProblems' with the violations unexplained: the list's own problems,
+-- then those. `asked` is the format checked, if not the one the list names.
+deckViolations :: Shell -> Registry.Registry Identity.Identity -> Maybe Text.Text -> Text.Text -> IO ([Text.Text], [Violation.Violation])
+deckViolations shell reg asked contents = case Command.loadText reg "deck" contents of
+  Left problems -> pure (fmap (Command.unlabelled "deck") problems, [])
   Right listed -> do
     table <- tableOf shell
     let lookUp = either (const . pure . Left) (Legality.namedIn Browser.dataRoot) table
-    (_, lines', violations) <- Legality.assess lookUp GameSettings.plain Nothing Nothing listed
-    pure (lines' <> fmap Legality.explain violations, Set.fromList (Maybe.mapMaybe Legality.namedCard violations))
+    (_, lines', violations) <- Legality.assess lookUp GameSettings.plain asked Nothing listed
+    pure (lines', violations)
 
 -- | The built formats a deck list is legal in (Legality.builtFormats): those
 -- whose check finds nothing wrong. A list with a bad line is legal in none.
@@ -1028,7 +1046,17 @@ play shell dealt invited watching resuming = do
           down <- downSeats guests
           -- The spectators still connected or invited, whom a Rematch keeps.
           still <- tableNow guests
-          let lost = filter (\i -> Set.member (Lobby.seatOf watched i) down) (Map.keys far)
+          let again = Link.afresh dealt
+              -- The match's next game, its players' decks as they left them.
+              starting' readied = do
+                onlooking <- tableNow guests
+                let spectators = Table.spectators onlooking
+                places <- Seating.places Nothing begun <$> shown
+                Foldable.for_ (Map.toList (Map.filter Lobby.connected spectators)) $ \(n, invite) -> do
+                  Link.send (Browser.channel (page shell) (build shell) n) (Link.MkMatchup places [])
+                  tellStart shell names host n (Lobby.sees invite)
+                play shell readied Map.empty (Table.new (Table.nextLink onlooking) spectators) Nothing
+              lost = filter (\i -> Set.member (Lobby.seatOf watched i) down) (Map.keys far)
               -- What the spectators said since, and where leaving a match
               -- under way leads, once asked about.
               go said leaving = do
@@ -1044,21 +1072,15 @@ play shell dealt invited watching resuming = do
                   MkTapped (Screen.MkEnding Ending.MkNext) _ -> do
                     IORef.writeIORef (opponent shell) bots
                     Foldable.traverse_ Browser.linkClose far
-                    onlooking <- tableNow guests
-                    let spectators = Table.spectators onlooking
-                    places <- Seating.places Nothing begun <$> shown
-                    Foldable.for_ (Map.toList (Map.filter Lobby.connected spectators)) $ \(n, invite) -> do
-                      Link.send (Browser.channel (page shell) (build shell) n) (Link.MkMatchup places [])
-                      tellStart shell names host n (Lobby.sees invite)
-                    play shell next Map.empty (Table.new (Table.nextLink onlooking) spectators) Nothing
+                    sideboarding shell (hearSpectator shell guests) next >>= either (\to -> closeAll guests >> pure to) starting'
                   MkTapped (Screen.MkEnding Ending.MkRematch) _ -> do
                     -- One a bot took over is the default bot's.
                     IORef.modifyIORef' (opponent shell) (\styles -> Map.withoutKeys (Map.mapKeys slotNow styles) handed)
                     if Map.null asked && Map.null far && Map.null (Table.spectators still)
-                      then play shell dealt {Link.watching = watched, Link.locals = sitting', Link.series = Series.new <$ match} Map.empty still Nothing
+                      then play shell again {Link.watching = watched, Link.locals = sitting'} Map.empty still Nothing
                       else do
                         -- A slot whose channel closed in the game is invited afresh.
-                        back <- Foldable.foldlM (\l i -> reinvite (Lobby.MkPlayer i) connectionClosed l) (Lobby.rematch watched seats (far <> asked) handed came sitting' (Table.nextLink still, Table.spectators still)) lost
+                        back <- Foldable.foldlM (\l i -> reinvite (Lobby.MkPlayer i) connectionClosed l) (Lobby.rematch watched (Link.seats again) (far <> asked) handed came sitting' (Table.nextLink still, Table.spectators still)) lost
                         lobby shell back (reverse said) Nothing
                   MkTapped (Screen.MkEnding Ending.MkNewGame) _ -> away Navigate.MkToHome
                   MkTapped (Screen.MkEnding Ending.MkWatchReplay) _ -> away (maybe (Navigate.MkToReplays Nothing) Navigate.replayOf kept)
@@ -1067,6 +1089,92 @@ play shell dealt invited watching resuming = do
                     | otherwise -> go (heard' : said) leaving
                   _ -> go said leaving
           go [] Nothing
+
+-- | The game of a match kept next, each person at this screen having swapped
+-- cards between their main deck and sideboard (CR 100.4), in seat order, the
+-- screen handed over first where two people share it
+-- (Web.Question.handsOver); one with nothing to swap is passed over, as a bot
+-- is. Or where leaving the match leads, once it is given up. `hear` heeds what
+-- the spectators say meanwhile. The game stays kept as it was until every
+-- player is done, so a reload starts this over.
+sideboarding :: (Stack.HasCallStack) => Shell -> (Browser.Linked -> IO ()) -> Link.Dealt -> IO (Either Navigate.Next Link.Dealt)
+sideboarding shell hear dealt = do
+  built <- untilBuilt shell (loadingScreen shell) [Loading.MkCards, Loading.MkRules] (registry <$> IORef.readIORef (loaded shell))
+  let host = Link.watching dealt
+      locals = Map.mapKeys (Lobby.seatOf host) (Link.locals dealt)
+      yours = Set.fromList (PlayerId.MkPlayerId 0 <$ Monad.guard (Maybe.isNothing host)) <> Map.keysSet (Map.filter (== Link.MkYours) locals)
+      sharing = Foldable.elem Link.MkHandedOver locals
+      called = Name.naming (Link.names dealt)
+      number = maybe 1 Series.number (Link.series dealt)
+      began = foldMap Series.began (Link.series dealt)
+      seated =
+        filter
+          (\(seat, _, (_, current)) -> (Set.member seat yours || Map.member seat locals) && Sideboarding.swappable current)
+          (List.zip3 (fmap PlayerId.MkPlayerId [0 ..]) (fmap Just began <> repeat Nothing) (NonEmpty.toList (Link.seats dealt)))
+      -- Each in turn, `facing` the one last at the screen.
+      each reg facing swapped waiting = case waiting of
+        [] -> pure (Right (Link.sideboarded swapped dealt))
+        (seat, first, (_, current)) : more -> do
+          Monad.when (sharing && Web.Question.handsOver yours facing seat) $ do
+            Browser.display (page shell) (fmap Screen.MkSideboarding (Web.Question.passScreen called seat (Text.pack "sideboard") Web.Sideboarding.MkReady))
+            untilReady
+          left <- one reg seat (Maybe.fromMaybe current first) current
+          case left of
+            Left to -> pure (Left to)
+            Right contents -> each reg (Just seat) (Map.insert seat contents swapped) more
+      untilReady = do
+        woke <- await shell
+        case woke of
+          MkTapped (Screen.MkSideboarding Web.Sideboarding.MkReady) _ -> pure ()
+          MkHeard linked -> hear linked >> untilReady
+          _ -> untilReady
+      one reg seat first current = do
+        let texts = foldMap (fmap Sideboarding.nameOf . Map.keys . Sideboarding.countsOf) [first, current]
+            known = Map.fromList $ do
+              name <- texts <> Sideboarding.offered
+              Right (Right card) <- [Identity.runIdentity (DeckList.resolve reg 1 name)]
+              entry <- Maybe.maybeToList (CardIndex.entryOf card)
+              pure (name, entry)
+        let format = Sideboarding.formatOf first
+        limits <- Legality.sizesFor Browser.dataRoot format
+        (_, already) <- deckViolations shell reg (Just format) first
+        let -- Checked again whenever the list changes. A move changes no line's
+            -- card, so the lines' own problems are the starting list's.
+            checked screen = do
+              (_, found) <- deckViolations shell reg (Just format) (Sideboarding.listText (Web.Sideboarding.deck screen))
+              pure screen {Web.Sideboarding.problems = fmap Legality.explain (Sideboarding.broken already found)}
+            go screen leaving = do
+              Browser.display (page shell) (framed Bar.MkPlay (fmap Screen.MkSideboarding (Web.Sideboarding.view screen)))
+              woke <- await shell
+              case woke of
+                MkTapped (Screen.MkNav section) _ -> go screen {Web.Sideboarding.leaving = True} (Navigate.sectionNext section)
+                MkTapped (Screen.MkSideboarding event) _ -> case event of
+                  Web.Sideboarding.MkGiveUp -> Browser.forgetGame >> pure (Left leaving)
+                  Web.Sideboarding.MkPlay
+                    | Foldable.null (Web.Sideboarding.problems screen) -> pure (Right (Sideboarding.listText (Web.Sideboarding.deck screen)))
+                    | otherwise -> go screen leaving
+                  _ -> do
+                    let moved = Web.Sideboarding.update event screen
+                    checkedNow <- if Web.Sideboarding.deck moved == Web.Sideboarding.deck screen then pure moved else checked moved
+                    go checkedNow leaving
+                MkHeard linked -> hear linked >> go screen leaving
+                _ -> go screen leaving
+        first' <-
+          checked
+            Web.Sideboarding.MkScreen
+              { Web.Sideboarding.deck = Sideboarding.open (Map.keysSet (Map.filter CardIndex.basic known)) first current,
+                Web.Sideboarding.game = number,
+                Web.Sideboarding.whose = Wording.player called seat <$ Monad.guard (Foldable.length seated > 1 || sharing),
+                Web.Sideboarding.entries = known,
+                Web.Sideboarding.limits = limits,
+                Web.Sideboarding.problems = [],
+                Web.Sideboarding.reading = Nothing,
+                Web.Sideboarding.leaving = False
+              }
+        go first' Navigate.MkToHome
+  case built of
+    Left problem -> Left <$> notice shell [problem]
+    Right reg -> each reg Nothing Map.empty seated
 
 -- | How a game ended, its seats called as `called` names them, under the
 -- top bar with Play, where games start, current, with the match it is one of,

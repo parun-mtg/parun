@@ -135,8 +135,7 @@ searchEvents =
       CardSearch.onValue = MkValue,
       CardSearch.onFilters = MkToggleFilters,
       CardSearch.onMore = MkMore,
-      CardSearch.onRead = MkRead,
-      CardSearch.onClose = MkClose
+      CardSearch.onRead = MkRead
     }
 
 view :: Cards -> Html.Html Event
@@ -148,7 +147,7 @@ view screen =
       detail = case reading screen of
         Nothing -> [(Text.pack "none", Element.el "p" ["card-none", "muted"] [] [Element.string "Pick a card to read it here."])]
         Just asked -> case named asked screen of
-          Just e -> [(Text.pack "card:" <> CardName.unwrap (CardIndex.name e), CardSearch.reader searchEvents (CardIndex.name e) (Just e))]
+          Just e -> [(Text.pack "card:" <> CardName.unwrap (CardIndex.name e), CardSearch.reader MkClose (CardIndex.name e) (Just e))]
           Nothing -> do
             Monad.guard (Maybe.isJust (index screen))
             [(Text.pack "unknown", Element.el "section" ["card-reading"] [Element.attr "aria-label" asked] [Element.el "h2" [] [] [Element.text asked], CardSearch.noMatch, CardSearch.closing MkClose])]

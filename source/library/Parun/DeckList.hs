@@ -270,10 +270,13 @@ parse :: (Monad m) => Registry.Registry m -> Text.Text -> m (Either InvalidCorpu
 parse registry text = do
   let first = Registry.firstPrinted registry
       rows = Text.lines text
-      -- The section each line is read in: the one the headers before it name.
-      within = List.scanl (\section line -> Maybe.fromMaybe section (sectionNamed (Text.strip line))) Main rows
-  looked <- traverse (lineOf registry first) (List.zip3 [1 ..] within rows)
+  looked <- traverse (lineOf registry first) (List.zip3 [1 ..] (sectionsOf rows) rows)
   pure (fmap assemble (sequenceA looked))
+
+-- | The section each of a list's lines is read in, the one the headers before
+-- it name, and last the one after them all.
+sectionsOf :: [Text.Text] -> [Section]
+sectionsOf = List.scanl (\section line -> Maybe.fromMaybe section (sectionNamed (Text.strip line))) Main
 
 -- What one line of a deck list means.
 data Line

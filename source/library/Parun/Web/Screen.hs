@@ -15,6 +15,7 @@ import qualified Parun.Web.Lobby as Lobby
 import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Rejoin as Rejoin
 import qualified Parun.Web.Replay as Web.Replay
+import qualified Parun.Web.Sideboarding as Web.Sideboarding
 import qualified Parun.Web.Spectator as Spectator
 import qualified Parun.Web.Table as Table
 
@@ -24,6 +25,7 @@ data Event
   | MkQuestion Web.Question.Event
   | MkReplay Web.Replay.Event
   | MkEnding Ending.Event
+  | MkSideboarding Web.Sideboarding.Event
   | MkBuilder Builder.Event
   | MkDecks Decks.Event
   | MkCards Cards.Event

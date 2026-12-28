@@ -27,7 +27,13 @@ data Series = MkSeries
     winners :: Seq.Seq (Maybe PlayerId.PlayerId),
     -- | Who chooses who plays first in the game under way, or the next
     -- (CR 103.1); drawn at random where absent, as in the first.
-    chooser :: Maybe PlayerId.PlayerId
+    chooser :: Maybe PlayerId.PlayerId,
+    -- | Each seat's deck list as the match started, by seat order, which a
+    -- rematch deals again.
+    began :: [Text.Text],
+    -- | Whether the players have yet to sideboard for the next game
+    -- (Parun.Play.Sideboarding).
+    sideboards :: Bool
   }
   deriving (Eq, Show)
 
@@ -39,9 +45,9 @@ data Outcome
     MkStopped
   deriving (Eq, Show)
 
--- | A match with no game played.
-new :: Series
-new = MkSeries Seq.empty Nothing
+-- | A match with no game played, between these deck lists.
+new :: [Text.Text] -> Series
+new lists = MkSeries Seq.empty Nothing lists False
 
 codec :: Codec.Codec Series
 codec =
@@ -49,6 +55,8 @@ codec =
     MkSeries
       <$> Fields.required "winners" (Common.seq (Common.maybe Codec.PlayerId.codec)) winners
       <*> Fields.required "chooser" (Common.maybe Codec.PlayerId.codec) chooser
+      <*> Fields.required "began" (Common.list Common.text) began
+      <*> Fields.required "sideboards" Common.boolean sideboards
 
 -- | The games a match is won with (CR 100.6a).
 needed :: Natural.Natural
@@ -77,14 +85,14 @@ opponent pid = PlayerId.MkPlayerId (if pid == PlayerId.MkPlayerId 0 then 1 else 
 -- | The match after a game that came out so, `picked` the seat drawn to
 -- choose who played first in it, if one was. CR 103.1: the loser chooses
 -- next, or after a draw whoever chose in the drawn game. A stopped game
--- leaves its chooser.
+-- leaves its chooser. The players may sideboard before the next.
 after :: Maybe PlayerId.PlayerId -> Outcome -> Series -> Series
 after picked outcome series =
   let chose = Foldable.asum [chooser series, picked]
    in case outcome of
-        MkWonBy pid -> MkSeries (winners series |> Just pid) (Just (opponent pid))
-        MkDrawn -> MkSeries (winners series |> Nothing) chose
-        MkStopped -> series {chooser = chose}
+        MkWonBy pid -> series {winners = winners series |> Just pid, chooser = Just (opponent pid), sideboards = True}
+        MkDrawn -> series {winners = winners series |> Nothing, chooser = chose, sideboards = True}
+        MkStopped -> series {chooser = chose, sideboards = True}
 
 -- | The two scores, this player's first: "2-1".
 tally :: PlayerId.PlayerId -> Series -> Text.Text

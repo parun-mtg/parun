@@ -160,8 +160,9 @@ spec s =
           Spec.it s "reads back a match's kept game, one with no replies yet too: the games before it and who chooses next" $ do
             let build = Text.pack "b"
                 seat = PlayerId.MkPlayerId
-                match = Series.MkSeries (Seq.fromList [Just (seat 0), Nothing]) (Just (seat 1))
-            Foldable.for_ [Series.new, match] $ \series ->
+                lists = [Text.pack "60 Forest\n", Text.pack "60 Island\n"]
+                match = Series.MkSeries (Seq.fromList [Just (seat 0), Nothing]) (Just (seat 1)) lists True
+            Foldable.for_ [Series.new lists, match] $ \series ->
               Foldable.for_ [[], [(Link.MkReplied (R.Text (Text.pack "Keep")), Map.empty)]] $ \steps -> do
                 let game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n"), (Text.pack "two", Text.pack "20 Island\n")]) Nothing [] [] Map.empty GameSettings.plain Nothing (Just series))) Map.empty steps Nothing
                 Spec.assertEq s (Link.unsaved build (Link.saved build game)) (Right game)

@@ -21,7 +21,7 @@ spec s = Spec.describe s "Parun.Play.Series" $ do
       won = Series.MkWonBy
       -- The match after these games, the first's chooser drawn: seat 1.
       after :: [Series.Outcome] -> Series.Series
-      after = Foldable.foldl' (flip (Series.after (Just one))) Series.new
+      after = Foldable.foldl' (flip (Series.after (Just one))) (Series.new [])
 
   Spec.it s "CR 100.6a a match goes on until one player has won two games, a drawn or a stopped one counting for no one" $ do
     let scored games = let series = after games in ((Series.wins one series, Series.wins two series), Series.number series, Series.winner series)
@@ -43,7 +43,7 @@ spec s = Spec.describe s "Parun.Play.Series" $ do
     Spec.assertEqWith s "after a win and two draws" (chooses [won one, Series.MkDrawn, Series.MkDrawn]) (Just two)
     Spec.assertEqWith s "a stopped game played again" (chooses [won one, Series.MkStopped]) (Just two)
     Spec.assertEqWith s "the first stopped" (chooses [Series.MkStopped]) (Just one)
-    Spec.assertEqWith s "stopped before one was drawn" (Series.chooser (Series.after Nothing Series.MkStopped Series.new)) Nothing
+    Spec.assertEqWith s "stopped before one was drawn" (Series.chooser (Series.after Nothing Series.MkStopped (Series.new []))) Nothing
 
   Spec.it s "says the score to one of the two, or to no one in particular" $ do
     let named = Naming.MkNaming (Map.singleton two (Text.pack "Maya"))
@@ -59,4 +59,4 @@ spec s = Spec.describe s "Parun.Play.Series" $ do
     Spec.assertEqWith s "unnamed" (Text.unpack (Series.standing Wording.unnamed Nothing (after [won two, won two]))) "Player 2 wins the match 2-0"
 
   Spec.it s "reads back as it was written" $
-    CommonSpec.assertCodec s Series.codec (Series.MkSeries (Seq.fromList [Just one, Nothing]) (Just two)) "{\"winners\":[0,null],\"chooser\":1}"
+    CommonSpec.assertCodec s Series.codec (Series.MkSeries (Seq.fromList [Just one, Nothing]) (Just two) [Text.pack "20 Forest"] True) "{\"winners\":[0,null],\"chooser\":1,\"began\":[\"20 Forest\"],\"sideboards\":true}"
