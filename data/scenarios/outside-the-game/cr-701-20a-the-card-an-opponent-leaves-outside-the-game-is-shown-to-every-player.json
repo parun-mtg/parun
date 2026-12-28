@@ -48,8 +48,7 @@
         "Cast": {
           "mana": [
             "$s1",
-            "$s2",
-            null
+            "$s2"
           ],
           "object": "$extrapolate"
         }

@@ -594,6 +594,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
           Set.toList (ProjectedCharacteristics.names (Revealed.characteristics r))
     Spec.assertEqWith s "CR 713.8: both of Hanweir's cards were shown, and the Piker" (List.sort shown) (List.sort (fmap (S.nameOf . Printing.card) [battlements, garrison, piker]))
     Spec.assertEqWith s "CR 608.2d: only the Piker came in" (printingsIn Zone.Hand S.alice after) [piker]
+    Spec.assertEqWith s "CR 400.11: no object still stands for the township's cards" (Map.keys (GameState.outsideFinds after)) []
     Spec.assertBool s (Maybe.isJust townshipId) "the meld happened"
   -- CR 713.8a: "if a melded permanent is put into its owner's graveyard or
   -- library, that player may arrange the two cards in any order" -- and a wish
