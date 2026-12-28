@@ -192,8 +192,8 @@ printed page = do
 printedChunk :: Text.Text
 printedChunk = Text.pack "printed"
 
--- | Asks the worker to fetch this chunk next (engine.js), the scenarios and
--- the printed texts only once asked for.
+-- | Asks the worker to fetch this chunk next (engine.js), the scenarios, the
+-- printed texts and the boosters only once asked for.
 want :: Text.Text -> IO ()
 want = wantChunk . Prim.toJSString . Text.unpack
 

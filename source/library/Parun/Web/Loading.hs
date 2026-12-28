@@ -23,6 +23,8 @@ data Need
     MkRules
   | -- | The scenarios a replay plays.
     MkScenarios
+  | -- | What each set's boosters hold.
+    MkBoosters
   deriving (Eq, Ord, Show, Enum, Bounded)
 
 data Loading = MkLoading
@@ -46,6 +48,7 @@ chunksOf need = fmap Text.pack $ case need of
   MkCards -> fmap (\k -> "cards-" <> show k) [0 :: Int .. 3]
   MkRules -> ["rules"]
   MkScenarios -> ["scenarios"]
+  MkBoosters -> ["boosters"]
 
 -- | A chunk merged (Right) or failed (Left).
 arrive :: Either Text.Text Text.Text -> Loading -> Loading
@@ -82,6 +85,7 @@ problemFor need loading =
         MkCards -> "cards"
         MkRules -> "rules"
         MkScenarios -> "scenarios"
+        MkBoosters -> "boosters"
    in Text.pack ("Couldn't load the " <> said <> ". Reload to try again.") <$ blocked need loading
 
 -- | Where a step of loading stands.

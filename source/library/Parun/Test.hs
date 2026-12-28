@@ -24,6 +24,7 @@ import qualified Parun.Benchmark.FlagSpec
 import qualified Parun.Benchmark.HarnessSpec
 import qualified Parun.BindingSpec
 import qualified Parun.BoardEffectSpec
+import qualified Parun.BoostersSpec
 import qualified Parun.BotSpec
 import qualified Parun.CardSpec
 import qualified Parun.CardTriggerSpec
@@ -166,6 +167,7 @@ import qualified Parun.Play.Ab.RecordSpec
 import qualified Parun.Play.Ab.ReportSpec
 import qualified Parun.Play.Ab.ScoreSpec
 import qualified Parun.Play.AbSpec
+import qualified Parun.Play.BoosterSpec
 import qualified Parun.Play.Command.ConfigSpec
 import qualified Parun.Play.Command.FlagSpec
 import qualified Parun.Play.FitSpec
@@ -326,6 +328,7 @@ spec s dataRoot reference corpus = do
   Parun.Benchmark.HarnessSpec.spec s
   Parun.BindingSpec.spec s
   Parun.BoardEffectSpec.spec s registry
+  Parun.BoostersSpec.spec s dataRoot registry
   Parun.CardSpec.spec s dataRoot registry corpus pool
   Parun.CardsSpec.spec s dataRoot
   Parun.CardTriggerSpec.spec s registry
@@ -412,6 +415,7 @@ spec s dataRoot reference corpus = do
   Parun.Play.Ab.ReportSpec.spec s
   Parun.Play.Ab.ScoreSpec.spec s
   Parun.Play.AbSpec.spec s
+  Parun.Play.BoosterSpec.spec s
   Parun.Play.Command.ConfigSpec.spec s
   Parun.Play.Command.FlagSpec.spec s
   Parun.Play.Match.ConfigSpec.spec s

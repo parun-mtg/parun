@@ -20,6 +20,7 @@ spec s = Spec.describe s "Parun.Web.Loading" $ do
   Spec.describe s "demand" $ do
     Spec.it s "asks for the chunks not yet arrived" $ do
       Spec.assertEqWith s "scenarios" (snd (Loading.demand Loading.MkScenarios Loading.new)) [Text.pack "scenarios"]
+      Spec.assertEqWith s "boosters" (snd (Loading.demand Loading.MkBoosters Loading.new)) [Text.pack "boosters"]
       Spec.assertEqWith s "decks, arrived" (snd (Loading.demand Loading.MkDecks (arrived ["decks"] Loading.new))) []
 
     Spec.it s "records the need as wanted" $ do
