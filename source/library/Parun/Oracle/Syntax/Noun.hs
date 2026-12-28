@@ -272,7 +272,7 @@ adjectiveWords =
         <> [(Text.pack "colorless", colorCount Comparison.Exactly 0), (Text.pack "multicolored", colorCount Comparison.AtLeast 2)]
         <> fmap (\t -> (non (Oracle.Filter.cardType Oracle.Filter.Singular t), Filter.Not (Filter.HasCardType t))) [minBound .. maxBound]
         -- CR 301.5a, CR 700.9.
-        <> [(Text.pack "equipped", Filter.HasAttached (Filter.HasSubtype Subtype.Equipment)), (Text.pack "modified", Oracle.Filter.modifiedFilter)]
+        <> [(Text.pack "equipped", Filter.HasAttached (Filter.HasSubtype Subtype.Equipment)), (Text.pack "modified", Oracle.Filter.modifiedFilter), (Text.pack "transformed", Filter.Transformed)]
         <> fmap (\s -> (Text.pack "non-" <> Subtype.subtypeWord s, Filter.Not (Filter.HasSubtype s))) [minBound .. maxBound]
         <> fmap (\c -> (non (Oracle.Filter.color c), Filter.Not (Filter.HasColor c))) [minBound .. maxBound]
 
@@ -451,6 +451,7 @@ isQualifier f = case f of
   _ | isHeld f || hues f || Maybe.isJust (eitherHeld f) -> True
   Filter.HasKeyword _ -> True
   Filter.Not (Filter.HasKeyword _) -> True
+  Filter.HasKeywordFamily _ -> True
   Filter.Not (Filter.Or fs) -> Oracle.Filter.historic fs
   Filter.Measures _ -> True
   Filter.HeldByBound Holder.Controller _ -> True
@@ -488,6 +489,7 @@ qualifiers kind number =
             : thatPlayers
             : defenders
             : thatEither
+            : Scope.rarely (Grammar.exactly " you don't own" (Filter.Not (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You))))
             : Grammar.exactly " you own" (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You))
             : Grammar.exactly " your team controls" (holder PlayerRelation.YourTeam)
             : having (Set.member Scope.Player) (Grammar.exactly " the chosen player controls" (Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Chosen)))
@@ -505,6 +507,7 @@ qualifiers kind number =
           Grammar.exactly (" with no counters on " <> (case number of Oracle.Filter.Singular -> "it"; Oracle.Filter.Plural -> "them")) (Filter.Not Filter.HasCountersOfAnyKind),
           Grammar.before " with " (Grammar.embed Filter.HasKeyword (\f -> case f of Filter.HasKeyword k -> Just k; _ -> Nothing) keyword),
           Grammar.before " without " (Grammar.embed (Filter.Not . Filter.HasKeyword) (\f -> case f of Filter.Not (Filter.HasKeyword k) -> Just k; _ -> Nothing) keyword),
+          Grammar.before " with " keywordFamily,
           Grammar.before " with " measured,
           Grammar.before " with " (compared variable),
           Grammar.before " with " outnumbered,
@@ -808,6 +811,12 @@ having held = Grammar.admitting (\s _ -> held (Scope.choices s))
 
 -- | A keyword with nothing after its name, as it reads in a sentence: "first
 -- strike" (CR 702).
+-- | Any keyword of a family whose own word says no whole one: "toxic", "mutate".
+keywordFamily :: Grammar.Grammar s Conjunct
+keywordFamily =
+  let whole = Set.fromList (fmap Text.toLower (Foldable.concatMap (take 1 . Oracle.Keyword.printed Text.empty) (Oracle.Keyword.standalone <> Oracle.Keyword.landwalks)))
+   in Grammar.spelled (Foldable.concatMap (\k -> fmap (\w -> (w, Filter.HasKeywordFamily k)) (filter (\w -> Set.notMember w whole && Text.all Char.isAlpha w) (Oracle.Keyword.family k))) [minBound .. maxBound])
+
 keyword :: Grammar.Grammar s Keyword.Keyword
 keyword =
   Grammar.spelled
@@ -837,7 +846,7 @@ outgrown joint whose =
           sides words_ "toughness" "power" (Filter.Measures (Measures.MkMeasures Measure.Toughness comparison (Operand.Own Measure.Power)))
         ]
       sides words_ a c = Grammar.exactly (a <> joint <> words_ <> whose <> " " <> c)
-   in Grammar.choice (Foldable.concatMap own [(Comparison.GreaterThan, "greater than "), (Comparison.Exactly, "equal to ")])
+   in Grammar.choice (Foldable.concatMap own [(Comparison.GreaterThan, "greater than "), (Comparison.Exactly, "equal to ")] <> [Grammar.exactly ("power" <> joint <> "greater than " <> whose <> " base power") (Filter.Measures (Measures.MkMeasures Measure.Power Comparison.GreaterThan (Operand.Own Measure.BasePower)))])
 
 -- | A measure against the number given: "power X or less".
 compared :: Grammar.Grammar s Operand.Operand -> Grammar.Grammar s Conjunct

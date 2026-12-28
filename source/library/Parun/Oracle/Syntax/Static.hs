@@ -23,6 +23,7 @@ import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Becoming as Becoming
+import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Copying as Copying
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
@@ -480,7 +481,7 @@ statics quotation =
             Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) stated),
             Grammar.render = \scope s -> Foldable.concatMap (Grammar.render stated scope) (filter ((== Just s) . make) (matches s))
           }
-   in Grammar.choice [sentence, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, everywhere quotation, inert, capped, taxed, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.mentioning " instead" (replacing quotation), piercing]
+   in Grammar.choice [sentence, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, ambushing, everywhere quotation, inert, capped, taxed, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.mentioning " instead" (replacing quotation), piercing]
 
 -- | "You may have ~ assign its combat damage as though it weren't blocked" (CR
 -- 510.1c).
@@ -657,7 +658,7 @@ lonely gate s =
         { Scope.lone = case gate of
             While (Condition.Type.Compares (Compares.MkCompares (Quantity.Count n) Comparison.Exactly (Quantity.Literal 1)))
               | Foldable.elem creature (Noun.conjuncts (Count.Type.filter n)),
-                Condition.Type.Compares (Compares.MkCompares (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Count.Type.filter n))) Comparison.Exactly (Quantity.Literal 1)) == Condition.compares (Quantity.Count n) Comparison.Exactly 1 ->
+                Condition.Type.Compares (Compares.MkCompares (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Count.Type.filter n))) Comparison.Exactly (Quantity.Literal 1)) == Comparing.compares (Quantity.Count n) Comparison.Exactly 1 ->
                   Just (Count.Type.filter n)
             _ -> Nothing
         }
@@ -926,6 +927,23 @@ while who gate ms =
       StaticAbility.characteristicDefining = False,
       StaticAbility.modifications = ms
     }
+
+-- | "This spell has flash as long as you control a Spirit", which counts wherever
+-- the card may be cast from (CR 601.3d), and on the battlefield where it can be
+-- there, but that of an Aura says it of the spell alone.
+ambushing :: Grammar Statics
+ambushing =
+  let zones s = Set.fromList (filter (\z -> z /= Zone.Ante && (z /= Zone.Battlefield || Scope.permanent s && Foldable.null (Scope.host s))) [minBound .. maxBound])
+      make s gate = mempty {changes = [(while (Affected.MatchingAnywhere Filter.IsSource) (Just gate) (NonEmpty.singleton (Modification.GainKeyword Keyword.Flash))) {StaticAbility.functionsFrom = zones s}]}
+      match s x = case changes x of
+        [a] | Just gate <- StaticAbility.condition a, x == make s gate -> Just gate
+        _ -> Nothing
+      worded s = Grammar.embed (make s) (match s) (Grammar.before (Reference.self <> " has flash as long as ") Condition.condition)
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.starting [Reference.self <> " has flash as long as "],
+          Grammar.parse = \s -> Grammar.parse (worded s) s,
+          Grammar.render = \s -> Grammar.render (worded s) s
+        }
 
 -- | Whom "can't be blocked" leaves out: no words for every creature, " by
 -- creatures with flying", " except by Walls" (CR 509.1b).
@@ -1551,7 +1569,7 @@ choosable =
 anchored :: (Condition.Type.Condition -> a -> Maybe b) -> (b -> Maybe (Condition.Type.Condition, a)) -> Grammar a -> Grammar b
 anchored make match g =
   let among s = foldMap (\c -> case c of Scope.Word ws -> zip ws [1 ..]; _ -> []) (Scope.choices s)
-      chosenAt = Condition.compares (Quantity.ChosenNumber Nothing) Comparison.Exactly
+      chosenAt = Comparing.compares (Quantity.ChosenNumber Nothing) Comparison.Exactly
       opened w = Text.pack "\8226 " <> w <> Text.pack " \8212 "
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.starting ["\8226 "],

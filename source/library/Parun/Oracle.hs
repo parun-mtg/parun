@@ -239,6 +239,7 @@ scopeOf face =
           Scope.cited = naming,
           Scope.victim = Syntax.Cost.victims paid,
           Scope.announced = announced,
+          Scope.tokened = tells ["created with"],
           Scope.veil = veil,
           -- An X in a cycling cost is that of what cycling triggers too.
           Scope.known = if announced || Text.isInfixOf (Text.pack "cycling {x}") (Text.toLower (Foldable.fold (Face.oracleText face))) then Scope.Announced else Scope.Unknown,

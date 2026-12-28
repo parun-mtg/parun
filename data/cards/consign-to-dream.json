@@ -21,34 +21,91 @@
           {
             "clauses": [
               {
+                "effects": [
+                  {
+                    "type": "BindAmount",
+                    "value": {
+                      "quantity": {
+                        "type": "Count",
+                        "value": {
+                          "aggregation": {
+                            "type": "Members"
+                          },
+                          "filter": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "IsBound",
+                                "value": "target"
+                              },
+                              {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasColor",
+                                    "value": "Red"
+                                  },
+                                  {
+                                    "type": "HasColor",
+                                    "value": "Green"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "scope": {
+                            "type": "InZone",
+                            "value": {
+                              "player": {
+                                "type": "Relative",
+                                "value": "AnyPlayer"
+                              },
+                              "zone": "Battlefield"
+                            }
+                          }
+                        }
+                      },
+                      "slot": "asked"
+                    }
+                  }
+                ]
+              },
+              {
+                "condition": {
+                  "type": "Compares",
+                  "value": {
+                    "comparison": "Exactly",
+                    "measured": {
+                      "type": "InSlot",
+                      "value": "asked"
+                    },
+                    "threshold": {
+                      "type": "Literal",
+                      "value": 0
+                    }
+                  }
+                },
+                "effects": [
+                  {
+                    "type": "MoveToZone",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      },
+                      "zone": "Hand"
+                    }
+                  }
+                ]
+              },
+              {
                 "condition": {
                   "type": "Compares",
                   "value": {
                     "comparison": "AtLeast",
                     "measured": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "Or",
-                          "value": [
-                            {
-                              "type": "HasColor",
-                              "value": "Red"
-                            },
-                            {
-                              "type": "HasColor",
-                              "value": "Green"
-                            }
-                          ]
-                        },
-                        "scope": {
-                          "type": "OverBound",
-                          "value": "target"
-                        }
-                      }
+                      "type": "InSlot",
+                      "value": "asked"
                     },
                     "threshold": {
                       "type": "Literal",
@@ -68,36 +125,7 @@
                         "type": "InSlot",
                         "value": "target"
                       },
-                      "slot": "onto",
                       "zone": "Library"
-                    }
-                  }
-                ]
-              },
-              {
-                "condition": {
-                  "type": "Compares",
-                  "value": {
-                    "comparison": "Exactly",
-                    "measured": {
-                      "type": "WasBound",
-                      "value": "onto"
-                    },
-                    "threshold": {
-                      "type": "Literal",
-                      "value": 0
-                    }
-                  }
-                },
-                "effects": [
-                  {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "target"
-                      },
-                      "zone": "Hand"
                     }
                   }
                 ]

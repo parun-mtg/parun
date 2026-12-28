@@ -353,6 +353,12 @@ victims cs =
         [s] | Sacrifice.count s == ObjectCount.Exactly (CostAmount.Fixed 1) -> nouns (typed (Sacrifice.whichPermanents s))
         _ -> []
 
+-- | Whether these discard one card, known afterward.
+discards :: [Component] -> Bool
+discards cs = case Maybe.mapMaybe (\c -> case c of CostComponent.DiscardCards d -> Just (DiscardCards.count d); _ -> Nothing) cs of
+  [ObjectCount.Exactly (CostAmount.Fixed 1)] -> True
+  _ -> False
+
 -- | Whether these exile a card from a hand, a graveyard or a library.
 banishes :: [Component] -> Bool
 banishes = Foldable.any $ \c -> case c of
