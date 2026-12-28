@@ -54,21 +54,22 @@ spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> 
 spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
   -- The cards the suite already loaded, so no test reads the root again.
   let registry = Registry.registryOver (Registry.rootIn dataRoot) corpus :: Registry.Registry IO
+      -- Each card beside its slug, worked out once for every part.
+      cards = fmap (\card -> (Text.unpack (Slug.unwrap (Registry.filedAs card)), card)) (Maybe.mapMaybe Registry.referenceCard corpus)
 
   Foldable.for_ Spec.parts $ \(part, within) -> Spec.describe s part $ do
     let -- Two cases read these, so each card is rendered once: its slug and, if it
         -- renders, how its faces disagree with their text. Evaluated together, so
         -- that a case asking only whether it renders does not keep its wordings.
-        judged = fmap judge (filter (within . slug) (Maybe.mapMaybe Registry.referenceCard corpus))
-        judge card = case Reading.rendering card of
-          Nothing -> (slug card, Nothing)
-          Just worded -> let found = disagreements card worded in seq (Foldable.length found) (slug card, Just found)
-        disagreements card worded = do
+        judged = fmap judge (filter (within . fst) cards)
+        judge (slug, card) = case Reading.rendering card of
+          Nothing -> (slug, Nothing)
+          Just worded -> let found = disagreements slug card worded in seq (Foldable.length found) (slug, Just found)
+        disagreements slug card worded = do
           (face, (name, each)) <- zip (NonEmpty.toList (Card.faces card)) (NonEmpty.toList worded)
           let text = Face.oracleText face
           Monad.guard (maybe True (\t -> not (Oracle.wordedAs name t each)) text)
-          pure (slug card, fmap (Normalise.normalise name) text, fmap (Normalise.normalise name) (Oracle.renderFace (Reading.asRead (Oracle.readings face) face)))
-        slug = Text.unpack . Slug.unwrap . Registry.filedAs
+          pure (slug, fmap (Normalise.normalise name) text, fmap (Normalise.normalise name) (Oracle.renderFace (Reading.asRead (Oracle.readings face) face)))
 
     -- The invariant the renderer exists for: each face of a card it renders
     -- says what the face's Oracle text says, in one of the wordings Oracle uses
