@@ -19,6 +19,7 @@ import qualified Parun.Browser.Hotseat as Hotseat
 import qualified Parun.Exceptions.Abandoned as Abandoned
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Extra.Clock as Clock
+import qualified Parun.Play.Series as Series
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Naming as Naming
@@ -42,14 +43,16 @@ import qualified Parun.Web.Stops as Stops
 -- `lookUp`, the home screen through `leave`, a concession sent to the host
 -- at once, whether the seat is asked or not, the log starting from what the
 -- host says the seat has `seen`, the clocks running as the host last said,
--- each change of who plays a seat logged and kept in `placesRef`, the match-up;
+-- each change of who plays a seat logged and kept in `placesRef`, the match-up,
+-- the match the game is one of kept in `matchRef`, as the host counts it;
 -- how it came out. Once the channel closes, `rejoin` connects it anew, and
 -- the game goes on as the host asks again; it stops where `rejoin` does not
 -- connect.
-play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Stops.Stops -> Text.Text -> Link.Channel IO -> Int -> IO Bool -> ([Link.Place] -> Naming.Naming) -> PlayerId.PlayerId -> Ending.Seen -> IORef.IORef [Link.Place] -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
-play page lookUp levelRef build channel link rejoin called seat seen placesRef leave = do
+play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Stops.Stops -> Text.Text -> Link.Channel IO -> Int -> IO Bool -> ([Link.Place] -> Naming.Naming) -> PlayerId.PlayerId -> Ending.Seen -> IORef.IORef [Link.Place] -> IORef.IORef (Maybe Series.Series) -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
+play page lookUp levelRef build channel link rejoin called seat seen placesRef matchRef leave = do
   naming <- called <$> IORef.readIORef placesRef
-  seatRef <- IORef.newIORef . Seat.newSeat naming (Just seat) seen =<< IORef.readIORef levelRef
+  match <- IORef.readIORef matchRef
+  seatRef <- IORef.newIORef . (\s -> s {Seat.series = match}) . Seat.newSeat naming (Just seat) seen =<< IORef.readIORef levelRef
   Hotseat.keepingLevel levelRef seatRef . Exception.handle (\Abandoned.MkAbandonedGame -> pure Ending.MkAbandoned) $ do
     -- The seat the host last said decides, until the guest's own is asked.
     decidingRef <- IORef.newIORef Nothing
@@ -92,7 +95,8 @@ play page lookUp levelRef build channel link rejoin called seat seen placesRef l
           case heard of
             Nothing -> do
               back <- rejoin
-              if back then loop else Ending.endingOf Ending.MkStopped [Text.pack "The game stopped: the connection to the host closed."] Text.empty (Just seat) False . Seat.sighted <$> IORef.readIORef seatRef
+              -- With no way back to the host, no next game either.
+              if back then loop else IORef.writeIORef matchRef Nothing >> Ending.endingOf Ending.MkStopped [Text.pack "The game stopped: the connection to the host closed."] Text.empty (Just seat) False . Seat.sighted <$> IORef.readIORef seatRef
             Just message -> do
               answered <- Link.guest local message
               case answered of
@@ -100,7 +104,7 @@ play page lookUp levelRef build channel link rejoin called seat seen placesRef l
                 Link.MkWaitingOn other shown depth banks -> IORef.writeIORef decidingRef (Just other) >> clocked other banks >> IORef.modifyIORef' seatRef (Seat.stand seat shown depth) >> loop
                 -- The host's, which holds what this page did not see: the
                 -- killing blow, and the game before a reload.
-                Link.MkEnded ending -> pure ending
+                Link.MkEnded ending after -> ending <$ IORef.writeIORef matchRef after
                 Link.MkNoted change -> noted [change] >> loop
                 Link.MkSeating places -> IORef.readIORef placesRef >>= noted . Link.changesTo places >> loop
                 -- A spectator's.

@@ -252,16 +252,30 @@ outcomeOf ending = case (verdict ending, viewer ending) of
   (MkLost, Nothing) -> Series.MkStopped
   (MkStopped, _) -> Series.MkStopped
 
+-- | The match this game was one of, if any, counting it.
+counted :: Maybe Series.Series -> Ending -> Maybe Series.Series
+counted match ending = Series.after Nothing (outcomeOf ending) <$> match
+
 -- | Whether a match goes on after this many games of it.
 goesOn :: Maybe Series.Series -> Bool
 goesOn = maybe False Series.undecided
 
+-- | What the one at the ending of a match's game may do while no one has won
+-- the match.
+data Between
+  = -- | Go on to its next game.
+    MkGoingOn
+  | -- | Say whether to give it up.
+    MkLeaving
+  | -- | Wait for its players, watching from another browser.
+    MkOnlooking
+  deriving (Eq, Show)
+
 -- | The ending, `series` the match this game was one of, if any, counting it:
--- its score, and while no one has won it its next game, `leaving` asking
--- whether to give it up; offering the game's replay where it was kept among
+-- its score, and while no one has won it what `between` says; offering the game's replay where it was kept among
 -- the replays (`kept`).
-view :: Naming.Naming -> Maybe Series.Series -> Bool -> Bool -> Ending -> Html.Html Event
-view naming series leaving kept ending =
+view :: Naming.Naming -> Maybe Series.Series -> Between -> Bool -> Ending -> Html.Html Event
+view naming series between kept ending =
   let -- Who leads the match, or who won it.
       score = Series.standing naming (reader ending)
       deciding = Monad.mfilter (Maybe.isJust . Series.winner) series
@@ -297,7 +311,7 @@ view naming series leaving kept ending =
                             match <- Maybe.maybeToList series
                             pure (Element.el "p" ["series-score"] [] [Element.text (Text.pack "Best of three: " <> score match <> Text.pack "." <> again)])
                         ),
-               if leaving
+               if between == MkLeaving
                  then
                    givingUp MkStay MkGiveUp
                  else
@@ -305,7 +319,12 @@ view naming series leaving kept ending =
                      "div"
                      ["ending-actions"]
                      []
-                     ( [ if goesOn series then Element.button ["primary"] MkNext [Element.string "Next game"] else Element.button ["primary"] MkRematch [Element.string "Rematch"],
+                     ( [ if not (goesOn series)
+                           then Element.button ["primary"] MkRematch [Element.string "Rematch"]
+                           else
+                             if between == MkOnlooking
+                               then Element.el "p" ["muted"] [] [Element.string "The next game starts once the players are ready."]
+                               else Element.button ["primary"] MkNext [Element.string "Next game"],
                          Element.button [] MkNewGame [Element.string "New game"]
                        ]
                          <> (Monad.guard kept *> [Element.button [] MkWatchReplay [Element.string "Watch replay"]])

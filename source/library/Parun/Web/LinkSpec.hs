@@ -47,12 +47,12 @@ spec s =
                     Link.MkMatchup [] [],
                     Link.MkReady True [(Text.pack "Clock", Text.pack "Off")],
                     Link.MkReady False [],
-                    Link.MkStart Viewpoint.Public Ending.unseen,
-                    Link.MkStart Viewpoint.EverySeat Ending.unseen,
-                    Link.MkStart Viewpoint.Everything Ending.unseen,
-                    Link.MkEnd (Ending.MkEnding (Ending.MkWonBy (PlayerId.MkPlayerId 1)) [] Text.empty Seq.empty Nothing False []),
-                    Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 2)) Ending.unseen,
-                    Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) (Ending.MkSeen (Map.fromList [((Just (PlayerId.MkPlayerId 1), 0), (3, 2)), ((Nothing, 0), (1, 1))]) (Map.singleton (Just (PlayerId.MkPlayerId 1)) (Seq.fromList [Log.MkPregame, Log.MkTurn 3 (PlayerId.MkPlayerId 0), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")])) (Seq.fromList [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (3, [(PlayerId.MkPlayerId 0, 18), (PlayerId.MkPlayerId 1, 20)])]) Set.empty),
+                    Link.MkStart Viewpoint.Public Ending.unseen Nothing,
+                    Link.MkStart Viewpoint.EverySeat Ending.unseen Nothing,
+                    Link.MkStart Viewpoint.Everything Ending.unseen Nothing,
+                    Link.MkEnd (Ending.MkEnding (Ending.MkWonBy (PlayerId.MkPlayerId 1)) [] Text.empty Seq.empty Nothing False []) Nothing,
+                    Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 2)) Ending.unseen Nothing,
+                    Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) (Ending.MkSeen (Map.fromList [((Just (PlayerId.MkPlayerId 1), 0), (3, 2)), ((Nothing, 0), (1, 1))]) (Map.singleton (Just (PlayerId.MkPlayerId 1)) (Seq.fromList [Log.MkPregame, Log.MkTurn 3 (PlayerId.MkPlayerId 0), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")])) (Seq.fromList [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (3, [(PlayerId.MkPlayerId 0, 18), (PlayerId.MkPlayerId 1, 20)])]) Set.empty) Nothing,
                     Link.MkAsk request Map.empty,
                     Link.MkAsk request (Map.fromList [(PlayerId.MkPlayerId 0, 59.25), (PlayerId.MkPlayerId 1, 300)]),
                     Link.MkDeciding (PlayerId.MkPlayerId 2) PlayerViewSpec.testView 1 (Map.singleton (PlayerId.MkPlayerId 2) 0.5),
@@ -70,15 +70,34 @@ spec s =
                     Link.MkChanged (Change.MkRepeated (PlayerId.MkPlayerId 0) [(PlayerId.MkPlayerId 0, Text.pack "activate Grizzly Bears"), (PlayerId.MkPlayerId 1, Text.pack "activate Llanowar Elves")] 3 Nothing),
                     Link.MkChanged (Change.MkRepeated (PlayerId.MkPlayerId 0) [] 1 Nothing),
                     Link.MkChanged (Change.MkRepeated (PlayerId.MkPlayerId 0) [(PlayerId.MkPlayerId 0, Text.pack "activate Grizzly Bears"), (PlayerId.MkPlayerId 1, Text.pack "activate Llanowar Elves")] 50 (Just (PlayerId.MkPlayerId 1, 2))),
-                    Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) (Ending.note Wording.unnamed (Change.MkBotSeated (PlayerId.MkPlayerId 2)) (Just (PlayerId.MkPlayerId 1)) Ending.unseen),
-                    Link.MkEnd (Ending.MkEnding Ending.MkLost [Text.pack "Player 1 wins."] (Text.pack "{}\n") (Seq.fromList [Log.MkTurn 1 (PlayerId.MkPlayerId 0), Log.MkMana (PlayerId.MkPlayerId 0) [Text.pack "Forest", Text.pack "Forest"], Log.MkEvent Log.MkMajor (Text.pack "Player 1 casts Grizzly Bears."), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")]) (Just (PlayerId.MkPlayerId 1)) False [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (4, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, -2)])]),
-                    Link.MkEnd (Ending.MkEnding Ending.MkWon [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 2)) False []),
-                    Link.MkEnd (Ending.MkEnding (Ending.MkWonBy (PlayerId.MkPlayerId 1)) [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 0)) True []),
-                    Link.MkEnd (Ending.MkEnding Ending.MkDrawn [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 1)) False []),
-                    Link.MkEnd (Ending.MkEnding Ending.MkStopped [Text.pack "The game stopped: a player's connection closed."] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 1)) False [])
+                    Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) (Ending.note Wording.unnamed (Change.MkBotSeated (PlayerId.MkPlayerId 2)) (Just (PlayerId.MkPlayerId 1)) Ending.unseen) Nothing,
+                    Link.MkEnd (Ending.MkEnding Ending.MkLost [Text.pack "Player 1 wins."] (Text.pack "{}\n") (Seq.fromList [Log.MkTurn 1 (PlayerId.MkPlayerId 0), Log.MkMana (PlayerId.MkPlayerId 0) [Text.pack "Forest", Text.pack "Forest"], Log.MkEvent Log.MkMajor (Text.pack "Player 1 casts Grizzly Bears."), Log.MkEvent Log.MkMinor (Text.pack "Grizzly Bears enters.")]) (Just (PlayerId.MkPlayerId 1)) False [(1, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)]), (4, [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, -2)])]) Nothing,
+                    Link.MkEnd (Ending.MkEnding Ending.MkWon [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 2)) False []) Nothing,
+                    Link.MkEnd (Ending.MkEnding (Ending.MkWonBy (PlayerId.MkPlayerId 1)) [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 0)) True []) Nothing,
+                    Link.MkEnd (Ending.MkEnding Ending.MkDrawn [] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 1)) False []) Nothing,
+                    Link.MkEnd (Ending.MkEnding Ending.MkStopped [Text.pack "The game stopped: a player's connection closed."] Text.empty Seq.empty (Just (PlayerId.MkPlayerId 1)) False []) Nothing
                   ]
                 build = Text.pack "parun-0123456789abcdef.wasm"
-            Spec.assertEq s (fmap (Link.decode build . Link.encode build) messages) (fmap Right messages)
+                match = Series.told (Series.after Nothing (Series.MkWonBy (PlayerId.MkPlayerId 1)) (Series.new []))
+                between =
+                  [ Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) Ending.unseen (Just match),
+                    Link.MkEnd (Ending.endingOf Ending.MkDrawn [] Text.empty Nothing False Ending.unseen) (Just match),
+                    Link.MkSideboards match (Just (Text.pack "20 Forest\n", Text.pack "19 Forest\n")),
+                    Link.MkSideboards match Nothing,
+                    Link.MkSideboarded (Text.pack "20 Forest\n"),
+                    Link.MkRefused [Text.pack "3 Shock, and the match started with 4"],
+                    Link.MkLeaves
+                  ]
+            Spec.assertEq s (fmap (Link.decode build . Link.encode build) (messages <> between)) (fmap Right (messages <> between))
+
+          Spec.it s "tells a guest the match's score and their own list, and neither the host's list nor a deck's name" $ do
+            let build = Text.pack "b"
+                named contents = Text.pack ("Name: Secret Brew\n" <> contents)
+                match = Series.after Nothing (Series.MkWonBy (PlayerId.MkPlayerId 1)) (Series.new [named "20 Island\n", named "20 Forest\n"])
+                sent = fmap (Link.encode build) [Link.MkStart Viewpoint.Public Ending.unseen (Just match), Link.MkSideboards match (Just (named "20 Forest\n", named "19 Forest\n")), Link.MkSideboarded (named "20 Forest\n")]
+                doctored = Text.pack "{\"type\":\"sideboarded\",\"build\":\"b\",\"list\":\"Name: Secret Brew\\n20 Forest\\n\"}"
+            Spec.assertEqWith s "no name and no list of the host's" (filter (\line -> Foldable.any (\word -> Text.isInfixOf (Text.pack word) line) ["Secret", "Island"]) sent) []
+            Spec.assertEqWith s "none read" (Link.decode build doctored) (Right (Link.MkSideboarded (Text.pack "20 Forest\n")))
 
           Spec.it s "sends and reads a guest's list without its name" $ do
             let sent = Link.encode (Text.pack "b") (Link.MkHello Nothing (Just (Text.pack "Name: Secret Brew\n20 Forest\n")))
@@ -215,7 +234,7 @@ spec s =
           Spec.it s "reads a change off its line as news, and no other line, a guest's question given up for each of those" $ do
             let build = Text.pack "b"
                 change = Change.MkHostSees Viewpoint.EverySeat
-                others = [Link.MkMatchup [] [], Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) Ending.unseen, Link.MkConcede]
+                others = [Link.MkMatchup [] [], Link.MkStart (Viewpoint.Seat (PlayerId.MkPlayerId 1)) Ending.unseen Nothing, Link.MkConcede]
             Spec.assertEqWith s "the change" (Link.newsIn build (Link.encode build (Link.MkChanged change))) (Just change)
             Spec.assertEqWith s "no other" (fmap (Link.newsIn build . Link.encode build) others) [Nothing, Nothing, Nothing]
             Spec.assertEqWith s "nor another build's" (Link.newsIn (Text.pack "new") (Link.encode build (Link.MkChanged change))) Nothing

@@ -14,6 +14,7 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Legality as Legality
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Violation as Violation
 
@@ -193,6 +194,39 @@ listText state =
         Monad.guard (not (Foldable.null (added section pick)))
         Text.empty : DeckList.heading section : added section pick
    in if after == before then basis state else Text.unlines (foldMap (\row -> kept row <> following (fst row)) rows <> unplaced)
+
+-- | The deck as a list from another browser says its player left it, or why
+-- it holds other cards than the match started with (CR 100.4): only how many
+-- of each card it has in each part a swap touches is read.
+proposed :: Sideboarding -> Text.Text -> Either [Text.Text] Sideboarding
+proposed state sent =
+  let first = countsOf (started state)
+      now = countsOf sent
+      total (MkCounts a b c) = a + b + c
+      wrong written =
+        let had = Map.findWithDefault none written first
+            has = Map.findWithDefault none written now
+            said n = Text.pack (show n) <> Text.singleton ' ' <> written
+         in if free state written
+              then []
+              else
+                (Monad.guard (total has /= total had) *> [said (total has) <> Text.pack (", and the match started with " <> show (total had))])
+                  <> (Monad.guard (companion has > companion had) *> [written <> Text.pack " did not start the match as your companion"])
+   in case foldMap wrong (Set.toList (Map.keysSet first <> Map.keysSet now)) of
+        [] -> Right state {counts = now}
+        problems -> Left problems
+
+-- | The list a player goes on with, or why they may not: the cards it holds
+-- ('proposed'), then what `check` finds wrong with it that it did not with
+-- the list the match started with, `already` that ('broken').
+judged :: (Monad m) => (Text.Text -> m ([Text.Text], [Violation.Violation])) -> ([Text.Text], [Violation.Violation]) -> Sideboarding -> Text.Text -> m (Either [Text.Text] Text.Text)
+judged check (lines', first) state sent = case proposed state sent of
+  Left problems -> pure (Left problems)
+  Right now -> do
+    let text = listText now
+    (found, violations) <- check text
+    let problems = filter (\line -> Foldable.notElem line lines') found <> fmap Legality.explain (broken first violations)
+    pure (if Foldable.null problems then Right text else Left problems)
 
 -- | Of the ways a list breaks its format, those its match's starting list
 -- did not already, a size no further outside its limit than it was then

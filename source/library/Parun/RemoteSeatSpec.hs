@@ -23,9 +23,11 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Traversable as Traversable
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.BotSpec as BotSpec
+import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game.Engine
@@ -38,6 +40,8 @@ import qualified Parun.Play.Game as Game
 import qualified Parun.Play.Offer as Offer
 import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Play.Search as Search
+import qualified Parun.Play.Series as Series
+import qualified Parun.Play.Sideboarding as Sideboarding
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.PlayerViewSpec as PlayerViewSpec
 import qualified Parun.Registry as Registry
@@ -86,6 +90,7 @@ import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Clock as Clock
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Html as Html
+import qualified Parun.Web.Intermission as Intermission
 import qualified Parun.Web.Level as Level
 import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Lobby as Lobby
@@ -229,7 +234,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
         late = unchanging (logOf state)
     Spec.assertBool s (Foldable.length from > 3 && latestOf from > 3) "setup: the game goes on past the turn it joins in"
     case sentTo' 7 sent of
-      Link.MkMatchup places options : Link.MkStart shown _ : rest -> do
+      Link.MkMatchup places options : Link.MkStart shown _ _ : rest -> do
         Spec.assertEqWith s "the match-up, and its level" (places, options, shown) (played, [], level)
         Spec.assertEqWith s "the game as it stands at once, then each decision" (decisionsIn rest) (fmap NonEmpty.head (NonEmpty.group views))
         Spec.assertEqWith s "nothing else" (Foldable.length rest) (Foldable.length (NonEmpty.group views))
@@ -247,7 +252,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
         (before, from) = splitAt changesAt standings
         joining' level = tabled (invitedAt level 7) >> tabled (Table.heard 7 (Link.MkHello Nothing Nothing))
         lowered = foldStands before >> State.modify' (fmap (const []))
-        ends = State.get >>= Onlookers.end wire' (\level saw -> Ending.endingOf Ending.MkDrawn [] Text.empty (PlayerView.Engine.viewerOf level) False saw) . fst
+        ends = State.get >>= Onlookers.end wire' Nothing (\level saw -> Ending.endingOf Ending.MkDrawn [] Text.empty (PlayerView.Engine.viewerOf level) False saw) . fst
         chooses level = tabled (Table.update (Table.MkInvites (Lobby.MkSees 7)) (Text.pack level))
         (state, sent) = played' (joining' Viewpoint.Everything >> lowered >> chooses "public" >> foldStands from >> ends)
         (_, kept') = played' (joining' Viewpoint.Everything >> lowered >> foldStands from >> ends)
@@ -263,8 +268,8 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
         beyond said = filter (\(_, view, _) -> Foldable.notElem view publicly) (decisionsIn said)
         linesOf = fmap (Link.encode build) . sentTo' 7
     Spec.assertBool s (not (Foldable.null (beyond (sentTo' 7 kept')))) "setup: and in the games it is told of"
-    Spec.assertEqWith s "told its level first" (fmap (\message -> case message of Link.MkStart level _ -> Just level; _ -> Nothing) (take 1 (sentTo' 7 sent))) [Just Viewpoint.Public]
-    Spec.assertBool s (Foldable.any (\message -> case message of Link.MkEnd _ -> True; _ -> False) (sentTo' 7 sent)) "told the ending"
+    Spec.assertEqWith s "told its level first" (fmap (\message -> case message of Link.MkStart level _ _ -> Just level; _ -> Nothing) (take 1 (sentTo' 7 sent))) [Just Viewpoint.Public]
+    Spec.assertBool s (Foldable.any (\message -> case message of Link.MkEnd _ _ -> True; _ -> False) (sentTo' 7 sent)) "told the ending"
     Spec.assertEqWith s "each game told as the public sees it" (beyond (sentTo' 7 sent)) []
     Spec.assertBool s (Foldable.length (decisionsIn (sentTo' 7 sent)) > 4) "told on"
     Spec.assertBool s (not (Foldable.null secret) && not (Foldable.null (filter (\text -> Foldable.any (Text.isInfixOf text) (linesOf kept')) secret))) "setup: hidden cards to log, which its ending tells one still shown everything"
@@ -308,7 +313,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
         joining' n = tabled (invitedAt Viewpoint.Public n) >> tabled (Table.heard n (Link.MkHello (Just (Text.pack "Zoe")) Nothing))
         (state, sent) = played' (joining' 7 >> joining' 8 >> foldStands before >> State.modify' (fmap (const [])) >> tabled (Table.update (Table.MkInvites (Lobby.MkDropSpectator 7)) Text.empty) >> foldStands from)
     case sentTo' 7 sent of
-      [Link.MkEnd ending] -> Spec.assertEqWith s "why" (Ending.verdict ending, Ending.said ending, Ending.scenario ending) (Ending.MkStopped, [Text.pack "The host ended your watching."], Text.empty)
+      [Link.MkEnd ending _] -> Spec.assertEqWith s "why" (Ending.verdict ending, Ending.said ending, Ending.scenario ending) (Ending.MkStopped, [Text.pack "The host ended your watching."], Text.empty)
       other -> Spec.assertFailure s ("sent: " <> show (take 3 other))
     Spec.assertEqWith s "the other told, then on with the game" (take 1 (sentTo' 8 sent)) [Link.MkChanged (Change.MkSpectator 1 (Just (Text.pack "Zoe")) Change.MkLeft)]
     Spec.assertBool s (Foldable.length (sentTo' 8 sent) > 2) "each decision after"
@@ -355,15 +360,15 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
           Link.MkAsk {} -> True
           _ -> False
         wire = Link.MkChannel (\message -> State.modify' (fmap (<> [message]))) replies
-        (answered, (_, sent)) = State.runState (Link.remote (pure Rejoin.MkBack) played (pure Ending.unseen) clocks (pure Nothing) (pure ()) wire request) (0, [])
+        (answered, (_, sent)) = State.runState (Link.remote (pure Rejoin.MkBack) played Nothing (pure Ending.unseen) clocks (pure Nothing) (pure ()) wire request) (0, [])
     Spec.assertEqWith s "answered" answered (Just (Right (R.Text (Text.pack "Play"))))
-    Spec.assertEqWith s "the clocks with each request" sent [Link.MkAsk request (Map.fromList [(S.alice, 300), (S.bob, 60)]), Link.MkMatchup played [], Link.MkStart (Viewpoint.Seat S.bob) Ending.unseen, Link.MkAsk request (Map.fromList [(S.alice, 290), (S.bob, 60)])]
+    Spec.assertEqWith s "the clocks with each request" sent [Link.MkAsk request (Map.fromList [(S.alice, 300), (S.bob, 60)]), Link.MkMatchup played [], Link.MkStart (Viewpoint.Seat S.bob) Ending.unseen Nothing, Link.MkAsk request (Map.fromList [(S.alice, 290), (S.bob, 60)])]
 
   Spec.it s "CR 104.3a a guest conceding instead of replying ends the request as the host says" $ do
     let request = Request.MkRequest Nothing (Question.MkQuestion S.bob (Text.pack "PlayOrDraw") (R.Array [R.Text (Text.pack "Play"), R.Text (Text.pack "Draw")]) Nothing Nothing) Nothing 0
         wire :: Link.Channel (State.State [Link.Message])
         wire = Link.MkChannel (const (pure ())) (State.state (\heard -> (Maybe.listToMaybe heard, drop 1 heard)))
-        answered = State.evalState (Link.remote (pure Rejoin.MkGivenUp) [] (pure Ending.unseen) (pure Map.empty) (pure (Just (Left (Text.pack "conceded")))) (pure ()) wire request)
+        answered = State.evalState (Link.remote (pure Rejoin.MkGivenUp) [] Nothing (pure Ending.unseen) (pure Map.empty) (pure (Just (Left (Text.pack "conceded")))) (pure ()) wire request)
     Spec.assertEqWith s "conceded" (answered [Link.MkReady True [], Link.MkConcede, Link.MkAnswer (R.Text (Text.pack "Play"))]) (Just (Left (Text.pack "conceded")))
     Spec.assertEqWith s "replied" (answered [Link.MkAnswer (R.Text (Text.pack "Play")), Link.MkConcede]) (Just (Right (R.Text (Text.pack "Play"))))
 
@@ -535,17 +540,27 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
     Spec.assertEqWith s "the rejoined guest's log opens before the first turn" (Seq.lookup 0 (Ending.loggedFor (Just S.bob) own)) (Just Log.MkPregame)
     Spec.assertEqWith s "the rejoined guest's log is everything its seat was sent" (Ending.loggedFor (Just S.bob) own) (Ending.loggedFor (Just S.bob) (Map.findWithDefault Ending.unseen S.bob (hostSeen wire)))
     case sentAgain wire of
-      [Link.MkMatchup again _, Link.MkStart viewpoint before] -> do
+      [Link.MkMatchup again _, Link.MkStart viewpoint before _] -> do
         Spec.assertEqWith s "the guest is sent the match-up, then its seat, again" (again, viewpoint) (played, Viewpoint.Seat S.bob)
         Spec.assertBool s (fmap fst (Seq.lookup (Seq.length (Ending.sampledLives before) - 1) (Ending.sampledLives before)) > Just 1) "setup: the guest rejoins past turn 1"
       other -> Spec.assertBool s False ("the guest is sent again: " <> show other)
     -- The host's ending holds the game from its start (#9663).
-    told <- State.execStateT (Link.send (channel S.bob) (Link.MkEnd (Link.ending Wording.unnamed Ending.MkLost [] Text.empty (Viewpoint.Seat S.bob) False outcome (Map.findWithDefault Ending.unseen S.bob (hostSeen wire))))) wire
+    told <- State.execStateT (Link.send (channel S.bob) (Link.MkEnd (Link.ending Wording.unnamed Ending.MkLost [] Text.empty (Viewpoint.Seat S.bob) False outcome (Map.findWithDefault Ending.unseen S.bob (hostSeen wire))) Nothing)) wire
     case Map.lookup S.bob (ended told) of
-      Just (Link.MkEnded ending) -> do
+      Just (Link.MkEnded ending _) -> do
         Spec.assertEqWith s "the guest's life chart starts on turn 1" (firstTurn (Ending.trail ending)) (Just 1)
         Spec.assertEqWith s "the guest's log opens before the first turn" (Seq.lookup 0 (Ending.witnessed ending)) (Just Log.MkPregame)
       other -> Spec.assertBool s False ("the guest is told no ending: " <> show other)
+
+  Spec.it s "CR 100.4 / 103.1 a whole best-of-three match with a guest who sideboards between its games, dropping and rejoining as they do: they are told its score from their side, and play on with the deck they left" $ do
+    let mine = Text.pack "4 Grizzly Bears\n3 Forest\n\nSideboard\n1 Forest\n"
+        swapped = Text.pack "3 Grizzly Bears\n4 Forest\n\nSideboard\n1 Grizzly Bears\n"
+    games <- wholeMatch s registry (const swapped) (Link.MkDealt ((Text.pack "Host", mine) :| [(Text.pack "Guest", mine)]) Nothing [] [0] Map.empty GameSettings.plain Nothing (Just (Series.new [mine, mine])))
+    Spec.assertEqWith s "the decks of each game" (fmap (\(lists, _, _) -> lists) games) [[mine, mine], [mine, swapped]]
+    Foldable.for_ (zip games ["Best of three: Player 1 leads 1-0.", "Player 1 wins the match 2-0"]) $ \((_, shown, _), said) ->
+      Spec.assertBool s (Text.isInfixOf (Text.pack said) shown) (Text.unpack shown)
+    let request = Link.MkSideboards (Series.told (Series.after Nothing (Series.MkWonBy S.alice) (Series.new []))) (Just (mine, mine))
+    Spec.assertEqWith s "what the guest was sent, dropping at the first request" (fmap (\(_, _, sent) -> sent) games) [[request, Link.MkMatchup played [], request], []]
 
   Spec.it s "the match-up a game's guests are told again names every seat and none of its decks, each deck chosen, the bot's drawn, and coloured" $ do
     let seat name = (Text.pack name, Text.pack "20 Forest\n")
@@ -662,7 +677,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
       Spec.assertEqWith s (at "other hands and libraries in the lines sent") (Set.filter ((== 3) . fst) (unseenSent table)) Set.empty
       Spec.assertBool s (Foldable.any ((== 3) . fst) (ownSent table)) (at "setup: their own hand")
       case (theirs, Map.lookup 3 (joinedAt table)) of
-        (Link.MkMatchup places options : Link.MkStart level saw : rest, Just (decider, gs, depth, clocks)) -> do
+        (Link.MkMatchup places options : Link.MkStart level saw _ : rest, Just (decider, gs, depth, clocks)) -> do
           Spec.assertEqWith s (at "the match-up, their seat theirs, under their name") (zip3 (fmap Link.who places) (fmap Link.yours places) (fmap Link.bot places), options) ([(Nothing, False, False), (Just (Text.pack "Noah"), False, False), (Just (Text.pack "Zoe"), True, False)], [])
           Spec.assertEqWith s (at "the seat") level seat
           Spec.assertBool s (decider /= S.carol) (at "setup: another decides as they come")
@@ -688,7 +703,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
           at text = show deciding' <> " asked: " <> text
           (before, after) = List.splitAt (first deciding') (made table)
           ending = case reverse (sentTo 1 table) of
-            Link.MkEnd e : rest -> Just (Ending.said e, take 1 (filter (const True) (fmap isAsked rest)))
+            Link.MkEnd e _ : rest -> Just (Ending.said e, take 1 (filter (const True) (fmap isAsked rest)))
             _ -> Nothing
       Spec.assertEqWith s (at "told last, the question it was asked before it") ending (Just ([Text.pack "The host gave your seat to a bot."], [deciding' == S.bob]))
       Spec.assertEqWith s (at "kept next") (fmap fst (take 1 after)) [Link.MkHanded S.bob (Link.MkBot BotSettings.defaultBot)]
@@ -725,7 +740,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
     let script = MkScript MkByBot Nothing [MkSwap 12 S.alice (Link.MkBot BotSettings.defaultBot), MkSwap 16 S.alice (Link.MkPerson (Name.listed (Text.pack "Zoe")))] Nothing
         (outcome, table) = handedTable script [] matchup
         opened = do
-          Link.MkStart level saw <- sentTo 3 table
+          Link.MkStart level saw _ <- sentTo 3 table
           pure (level, Foldable.elem (Log.MkChanged (Text.pack "The host is watching and sees: Everything.")) (Ending.loggedFor (Just S.alice) saw))
     Spec.assertBool s (either (const False) (either (const False) (const True)) outcome) "finished"
     Spec.assertEqWith s "the seat, the host's watching logged" opened [(Viewpoint.Seat S.alice, True)]
@@ -739,7 +754,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
     let script = MkScript MkByBot Nothing [] Nothing
         zoe = Name.listed (Text.pack "Zoe")
         seated = Link.MkChanged (Change.MkPlayerSeated S.carol (Just (Text.pack "Zoe")) (Just 1))
-        startsSeat message = case message of Link.MkStart _ _ -> True; _ -> False
+        startsSeat message = case message of Link.MkStart {} -> True; _ -> False
     Foldable.for_ [Nothing, Just S.carol] $ \during -> do
       let (outcome, table) = talkedTable [MkTalk 8 Nothing proposes, MkTalk 12 during (says S.carol True), MkTalk 13 Nothing (says S.carol True)] script [] matchup
           at text = maybe "at once: " (const "once decided: ") during <> text
@@ -752,7 +767,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
       let watched = Foldable.foldl' (\saw m -> case m of Link.MkDeciding _ shown _ _ -> Ending.see (Name.wiredNaming [Nothing, Name.listed (Text.pack "Noah"), Nothing]) shown saw; _ -> saw) Ending.unseen before
           logged = Foldable.toList (Ending.loggedFor Nothing watched)
           starts = do
-            Link.MkStart level saw <- take 1 after
+            Link.MkStart level saw _ <- take 1 after
             pure (level, take (Foldable.length logged) (Foldable.toList (Ending.loggedFor (Just S.carol) saw)))
       Spec.assertBool s (Foldable.length logged > 5) (at "setup: she watched a while")
       Spec.assertEqWith s (at "the seat, from the log she had") starts [(Viewpoint.Seat S.carol, logged)]
@@ -766,9 +781,9 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
 
   Spec.it s "one who took a seat the game ended before giving them is told the ending, as they last saw it" $ do
     let sits = tabled (invitedAt Viewpoint.Public 7) >> tabled (Table.heard 7 (Link.MkHello Nothing Nothing)) >> tabled (Table.update (Table.MkProposesSeat S.bob 7) Text.empty) >> tabled (Table.heard 7 (Link.MkTakes S.bob True))
-        ends = Onlookers.end wire' (\level saw -> (Link.removed Nothing saw) {Ending.said = [Text.pack (show level)]})
+        ends = Onlookers.end wire' Nothing (\level saw -> (Link.removed Nothing saw) {Ending.said = [Text.pack (show level)]})
         (_, sent) = played' (sits >> State.gets fst >>= ends)
-    Spec.assertEq s (Maybe.mapMaybe (\m -> case m of Link.MkEnd ending -> Just (Ending.said ending); _ -> Nothing) (sentTo' 7 sent)) [[Text.pack (show Viewpoint.Public)]]
+    Spec.assertEq s (Maybe.mapMaybe (\m -> case m of Link.MkEnd ending _ -> Just (Ending.said ending); _ -> Nothing) (sentTo' 7 sent)) [[Text.pack (show Viewpoint.Public)]]
 
   Spec.it s "a bot's seat offered stays the bot's where the spectator says no, or a yes comes late, to no offer or another seat's, or once they were shown more, though shown less again" $ do
     matchup <- threeSeats 8 <$> BotSpec.bears s registry
@@ -839,6 +854,64 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
       _ -> Spec.assertBool s False ("finished: " <> show (fmap (fmap fst) outcome))
     sameAgain s matchup script outcome whole [4, 6]
 
+-- Every game of a match Alice hosts and Bob plays from his own page, each
+-- played whole, Bob leaving his deck as `swap` has it between them, his
+-- connection dropping the first time he is asked to and he rejoining: each
+-- game's lists, what Bob's page then says of the match, and what he was sent
+-- before the next.
+wholeMatch :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> (Text.Text -> Text.Text) -> Link.Dealt -> m [([Text.Text], Text.Text, [Link.Message])]
+wholeMatch s registry swap dealt = do
+  matchup <- Traversable.for (NonEmpty.zip (S.alice :| [S.bob]) (Link.seats dealt)) $ \(pid, (_, list)) -> do
+    listed <- DeckList.parse registry list
+    either (Spec.assertFailure s . show) (pure . (,) pid) (either (const (Left [])) DeckList.sound listed)
+  (outcome, wire) <- State.runStateT (hosted [S.bob] matchup) unwired
+  won <- case outcome of
+    Right (Result.Won winner, _) -> pure winner
+    _ -> Spec.assertFailure s ("finished: " <> show (fmap fst outcome))
+  let ending = Link.ending Wording.unnamed (if won == S.bob then Ending.MkWon else Ending.MkLost) [] Text.empty (Viewpoint.Seat S.bob) False outcome (Map.findWithDefault Ending.unseen S.bob (hostSeen wire))
+      counted = Ending.counted (Link.series dealt) ending
+  told <- State.execStateT (Link.send (channel S.bob) (Link.MkEnd ending counted)) wire
+  let lists = fmap snd (NonEmpty.toList (Link.seats dealt))
+      shown = case Map.lookup S.bob (ended told) of
+        Just (Link.MkEnded own match) -> Html.toText (Ending.view Wording.unnamed match Ending.MkGoingOn False own)
+        _ -> Text.empty
+      -- Bob's page, asked to sideboard: whether it is connected, and
+      -- everything it was sent.
+      guest :: (Monad l) => Link.Channel (State.StateT (Bool, [Link.Message]) l)
+      guest = Link.MkChannel (\message -> State.modify' (fmap (<> foldMap pure (Link.decode build (Link.encode build message))))) $ do
+        (there, sent) <- State.get
+        pure $ case reverse sent of
+          Link.MkSideboards _ (Just (_, current)) : _ | there -> Just (Link.MkSideboarded (swap current))
+          _ -> Nothing
+      judge sent = case Intermission.listsOf S.bob dealt of
+        Just (first, current) -> Sideboarding.judged (const (pure ([], []))) ([], []) (Sideboarding.open Set.empty first current) sent
+        Nothing -> pure (Left [])
+      waiting state = case Intermission.ready (Set.fromList [S.alice, S.bob]) state of
+        Just next -> pure (Just next)
+        Nothing -> do
+          said <- Link.receive guest
+          (there, _) <- State.get
+          case said of
+            Just message -> do
+              heard <- Intermission.heard judge S.bob message state
+              case heard of
+                Intermission.MkLeft -> pure Nothing
+                Intermission.MkAnswered after replies -> Foldable.traverse_ (Link.send guest) replies >> if Foldable.null replies then waiting after else pure Nothing
+            Nothing
+              | there -> pure Nothing
+              | otherwise -> do
+                  State.modify' (\(_, sent) -> (True, sent))
+                  Foldable.traverse_ (Link.send guest) (Intermission.rejoined played S.bob state)
+                  waiting state
+  if Ending.goesOn counted
+    then do
+      let between = Intermission.new dealt {Link.series = counted}
+          current = maybe Text.empty snd (Intermission.listsOf S.alice dealt)
+      (next, (_, sent)) <- State.runStateT (Foldable.traverse_ (Link.send guest) (Intermission.request S.bob between) >> waiting (Intermission.done S.alice current between)) (False, [])
+      rest <- maybe (Spec.assertFailure s "the match stopped between its games") (wholeMatch s registry swap) next
+      pure ((lists, shown, sent) : rest)
+    else pure [(lists, shown, [])]
+
 -- A game between these seats, every seat in `guests` played from its own
 -- page over its own channel and the rest from the host's: it finishes, each
 -- page answers only its own seat and is sent only its own seat's view, each
@@ -850,8 +923,8 @@ wholeGame s matchup guests = do
   case outcome of
     Right (Result.Won _, _) -> do
       let endingOf g = Link.ending Wording.unnamed Ending.MkStopped [Text.pack "over"] Text.empty (Viewpoint.Seat g) False outcome (Map.findWithDefault Ending.unseen g (hostSeen wire))
-      told <- State.execStateT (Foldable.for_ guests $ \g -> Link.send (channel g) (Link.MkEnd (endingOf g))) wire
-      Spec.assertEqWith s "each guest is told how it ended" (ended told) (Map.fromList (fmap (\g -> (g, Link.MkEnded (endingOf g))) guests))
+      told <- State.execStateT (Foldable.for_ guests $ \g -> Link.send (channel g) (Link.MkEnd (endingOf g) Nothing)) wire
+      Spec.assertEqWith s "each guest is told how it ended" (ended told) (Map.fromList (fmap (\g -> (g, Link.MkEnded (endingOf g) Nothing)) guests))
       -- The game ends on something no request follows: a guest's ending
       -- shows it only as its end's view does (#9658).
       Foldable.for_ guests $ \g -> do
@@ -981,7 +1054,7 @@ hosted guests matchup =
         State.modify' $ \w ->
           let logs = Link.witnessing Wording.unnamed (Map.intersection now (onlookers w)) (fmap shownSeen (onlookers w))
            in w {lastTold = now, onlookers = Map.mapWithKey (\level x -> leaking level x {shownSeen = Map.findWithDefault (shownSeen x) level logs}) (onlookers w)}
-   in Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [Link.deciding decides] (Map.fromList (fmap (\(pid, _) -> (pid, Game.wired (S.fixtureRegistry []) Game.unanswered (Protocol.bySeat (Map.fromList (fmap (\g -> (g, Link.seeing (\shown -> State.modify' (\w -> w {hostSeen = seenBy shown (hostSeen w)})) (Link.remote (rejoined g) played (Map.findWithDefault Ending.unseen g . hostSeen <$> State.get) (pure Map.empty) (pure Nothing) (pure ()) (channel g)))) guests)) (page hostPage)))) (NonEmpty.toList matchup))) (S.seeded 1) Map.empty Nothing matchup
+   in Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [Link.deciding decides] (Map.fromList (fmap (\(pid, _) -> (pid, Game.wired (S.fixtureRegistry []) Game.unanswered (Protocol.bySeat (Map.fromList (fmap (\g -> (g, Link.seeing (\shown -> State.modify' (\w -> w {hostSeen = seenBy shown (hostSeen w)})) (Link.remote (rejoined g) played Nothing (Map.findWithDefault Ending.unseen g . hostSeen <$> State.get) (pure Map.empty) (pure Nothing) (pure ()) (channel g)))) guests)) (page hostPage)))) (NonEmpty.toList matchup))) (S.seeded 1) Map.empty Nothing matchup
 
 -- The game at each decision of a whole one that no one watches, passed
 -- through as every page here does.
@@ -1011,7 +1084,7 @@ turnAt (_, gs, _, _) = PlayerView.turn (PlayerView.Engine.viewFor Viewpoint.Publ
 type Watched = State.State (Onlookers.Onlookers, [(Int, Link.Message)])
 
 played' :: Watched a -> (Onlookers.Onlookers, [(Int, Link.Message)])
-played' run = State.execState run (Onlookers.new Wording.unnamed Nothing (Table.new 0 Map.empty), [])
+played' run = State.execState run (Onlookers.new Wording.unnamed Nothing Nothing (Table.new 0 Map.empty), [])
 
 -- Each decision among these messages.
 decisionsIn :: [Link.Message] -> [Link.Told]
@@ -1237,7 +1310,7 @@ talkedTable talks script start matchup =
           Link.MkBot _ -> do
             change (\t -> t {tableClocks = Clock.setAside seat (tableClocks t)})
             Monad.when fresh $ do
-              Foldable.for_ (Map.lookup seat (Seating.remote before)) $ \n -> post n (Link.MkEnd (Link.removed (Just seat) saw)) >> change (\t -> t {downLinks = Set.insert n (downLinks t)})
+              Foldable.for_ (Map.lookup seat (Seating.remote before)) $ \n -> post n (Link.MkEnd (Link.removed (Just seat) saw) Nothing) >> change (\t -> t {downLinks = Set.insert n (downLinks t)})
               told (Change.MkBotSeated seat)
             change (\t -> t {seatedAs = after, guestSeen = Map.delete seat (guestSeen t)})
             -- The host's own: it watches from here on.
@@ -1292,7 +1365,7 @@ talkedTable talks script start matchup =
         if gone == Just seat && Question.kind (Request.question request) == Text.pack "Concede"
           then pure (Just (Right (R.Text (Text.pack "Concedes"))))
           else case Map.lookup seat (Seating.remote seating) of
-            Just n -> onClock (Link.seeing (sees seat) (Link.remote (rejoins' seat n) (Seating.places (Just seat) seating threePlaces) (table (Map.findWithDefault Ending.unseen seat . guestSeen)) (pure Map.empty) (pure Nothing) (handOver seat n) (wire n))) request
+            Just n -> onClock (Link.seeing (sees seat) (Link.remote (rejoins' seat n) (Seating.places (Just seat) seating threePlaces) Nothing (table (Map.findWithDefault Ending.unseen seat . guestSeen)) (pure Map.empty) (pure Nothing) (handOver seat n) (wire n))) request
             -- The host's page, its question left where its seat is given away.
             Nothing -> flip onClock request $ \r -> do
               change (\t -> t {pageAsked = pageAsked t <> [(Foldable.length (made t), seat)]})
@@ -1339,7 +1412,7 @@ talkedTable talks script start matchup =
           { toMake = start,
             made = [],
             seatedAs = began,
-            telling = Onlookers.new Wording.unnamed Nothing (if Foldable.null talks then Table.new 3 Map.empty else Table.new 4 (Map.singleton 3 (Lobby.newInvite 3) {Lobby.connected = True, Lobby.guestName = Name.listed (Text.pack "Zoe")})),
+            telling = Onlookers.new Wording.unnamed Nothing Nothing (if Foldable.null talks then Table.new 3 Map.empty else Table.new 4 (Map.singleton 3 (Lobby.newInvite 3) {Lobby.connected = True, Lobby.guestName = Name.listed (Text.pack "Zoe")})),
             downLinks = Set.empty,
             sentOut = [],
             unseenSent = Set.empty,
@@ -1457,7 +1530,7 @@ channel g =
   let send message = case Link.decode build (Link.encode build message) of
         Left _ -> pure ()
         -- A reloaded page starts from what its seat has seen (Guest.play).
-        Right again@(Link.MkStart _ seen') -> State.modify' (\w -> w {sentAgain = sentAgain w <> [again], pageSeen = Map.insert g seen' (pageSeen w)})
+        Right again@(Link.MkStart _ seen' _) -> State.modify' (\w -> w {sentAgain = sentAgain w <> [again], pageSeen = Map.insert g seen' (pageSeen w)})
         Right again@(Link.MkMatchup _ _) -> State.modify' (\w -> w {sentAgain = sentAgain w <> [again]})
         Right line -> do
           heard <- Link.guest (const (page (Just g))) line

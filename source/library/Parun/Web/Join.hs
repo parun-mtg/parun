@@ -15,6 +15,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Parun.Extra.Int as Int
+import qualified Parun.Play.Series as Series
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Web.DeckBrowser as DeckBrowser
 import qualified Parun.Web.Element as Element
@@ -45,7 +46,9 @@ data Join = MkJoin
     stage :: Route.Stage,
     -- | Your name, which the host is told only if it is on the list
     -- (Link.MkHello).
-    yourName :: Maybe Name.Name
+    yourName :: Maybe Name.Name,
+    -- | The match the game is one of, if any, as the host last told it.
+    series :: Maybe Series.Series
   }
   deriving (Eq, Show)
 
@@ -66,7 +69,7 @@ data Event
 -- | A join screen for a game at this stage, its decks still to read, you
 -- unnamed.
 new :: Route.Stage -> Join
-new stage' = MkJoin DeckBrowser.new Nothing Nothing False [] [] Nothing stage' Nothing
+new stage' = MkJoin DeckBrowser.new Nothing Nothing False [] [] Nothing stage' Nothing Nothing
 
 -- | Whether the guest brings no deck: the game is under way, its decks are
 -- fixed, or the guest watches ('watches').

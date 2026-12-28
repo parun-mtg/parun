@@ -4508,6 +4508,8 @@ library
     Parun.Web.HtmlSpec
     Parun.Web.Icon
     Parun.Web.IconSpec
+    Parun.Web.Intermission
+    Parun.Web.IntermissionSpec
     Parun.Web.Join
     Parun.Web.JoinSpec
     Parun.Web.Level

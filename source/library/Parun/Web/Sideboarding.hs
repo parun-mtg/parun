@@ -87,6 +87,18 @@ lands screen =
         then written <> fmap CardName.unwrap (filter (\land -> Foldable.notElem land named) Sideboarding.offered)
         else []
 
+-- | A player done sideboarding, or with nothing to swap, waiting for the
+-- other for this game, or asked whether to give the match up.
+waiting :: Natural.Natural -> Bool -> Html.Html Event
+waiting game' leaving' =
+  Element.el
+    "main"
+    ["sideboarding", "waiting"]
+    []
+    [ Element.el "h1" [] [] [Element.string ("Game " <> show game')],
+      if leaving' then Ending.givingUp MkStay MkGiveUp else Element.el "p" [] [Element.attr "role" (Text.pack "status")] [Element.string "Waiting for the other player\x2026"]
+    ]
+
 view :: Screen -> Html.Html Event
 view screen =
   let state = deck screen

@@ -1,0 +1,61 @@
+{-# LANGUAGE Safe #-}
+
+module Parun.Web.IntermissionSpec where
+
+import qualified Data.Functor.Identity as Identity
+import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
+import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
+import qualified Parun.Play.Series as Series
+import qualified Parun.Spec as Spec
+import qualified Parun.Types.GameSettings as GameSettings
+import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Web.Intermission as Intermission
+import qualified Parun.Web.Link as Link
+
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec s = Spec.describe s "Parun.Web.Intermission" $ do
+  let host = PlayerId.MkPlayerId 0
+      guest = PlayerId.MkPlayerId 1
+      list = Text.pack
+      match = Series.after Nothing (Series.MkWonBy guest) (Series.new [list "a", list "b"])
+      dealt = Link.MkDealt ((list "Mine", list "a2") :| [(list "Theirs", list "b2")]) Nothing [] [0] Map.empty GameSettings.plain Nothing (Just match)
+      fresh = Intermission.new dealt
+      -- Every list but this one refused.
+      judge sent = Identity.Identity (if sent == list "b3" then Right sent else Left [Text.pack "not that"])
+      heard message = Identity.runIdentity . Intermission.heard judge guest message
+      both = Set.fromList [host, guest]
+
+  Spec.it s "asks a guest for the list they started the match with and last played" $
+    Spec.assertEq s (Intermission.request guest fresh) [Link.MkSideboards match (Just (list "b", list "b2"))]
+
+  Spec.it s "never starts on a list refused, and tells the guest why" $ do
+    let refused = Intermission.done host (list "a3") fresh
+    Spec.assertEqWith s "refused" (heard (Link.MkSideboarded (list "b9")) refused) (Intermission.MkAnswered refused [Link.MkRefused [Text.pack "not that"]])
+    Spec.assertEqWith s "still waited for" (Intermission.ready both refused) Nothing
+
+  Spec.it s "deals the next game once both are done, in either order, each with their own list" $ do
+    let decks state = fmap Link.seats (Intermission.ready both state)
+        next = Just ((list "Mine", list "a3") :| [(list "Theirs", list "b3")])
+        answered state = case heard (Link.MkSideboarded (list "b3")) state of
+          Intermission.MkAnswered after [] -> after
+          _ -> state
+    Spec.assertEqWith s "one done" (decks (answered fresh)) Nothing
+    Spec.assertEqWith s "the guest first" (decks (Intermission.done host (list "a3") (answered fresh))) next
+    Spec.assertEqWith s "the host first" (decks (answered (Intermission.done host (list "a3") fresh))) next
+
+  Spec.it s "sends a guest who rejoins the match so far and the request again, or that it waits once they are done" $ do
+    Spec.assertEqWith s "not done" (Intermission.rejoined [] guest fresh) [Link.MkMatchup [] [], Link.MkSideboards match (Just (list "b", list "b2"))]
+    Spec.assertEqWith s "done" (Intermission.rejoined [] guest (Intermission.done guest (list "b3") fresh)) [Link.MkMatchup [] [], Link.MkSideboards match Nothing]
+
+  Spec.it s "ends the match as the guest leaves it, and takes nothing else they say" $ do
+    Spec.assertEqWith s "leaves" (heard Link.MkLeaves fresh) Intermission.MkLeft
+    Spec.assertEqWith s "a hello, as a page reloaded says" (heard (Link.MkHello Nothing Nothing) fresh) (Intermission.MkAnswered fresh [])
+
+  Spec.it s "has a bot go on with a guest's last deck, or the one they had finished" $ do
+    let bot = Intermission.handedOver guest
+        lists state = (Link.invited (Intermission.next state), Map.lookup guest (Intermission.lists state))
+    Spec.assertEqWith s "not done" (lists (bot fresh)) ([], Just (list "b2"))
+    Spec.assertEqWith s "done" (lists (bot (Intermission.done guest (list "b3") fresh))) ([], Just (list "b3"))

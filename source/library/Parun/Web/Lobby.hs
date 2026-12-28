@@ -422,11 +422,11 @@ data Match
 matches :: [(Match, (String, String))]
 matches = [(MkSingleGame, ("single", "Single game")), (MkBestOfThree, ("best-of-three", "Best of three"))]
 
--- | Whether the game may be one of a match: two seats (CR 100.6a), no
--- player invited to either, and no archenemy, who would always play first (CR
--- 103.1b). A match with an invited player is not implemented (#15451).
+-- | Whether the game may be one of a match: two seats (CR 100.6a), at most
+-- one of them an invited player's, and no archenemy, who would always play
+-- first (CR 103.1b).
 seriesOffered :: Lobby -> Bool
-seriesOffered lobby = seatCount lobby == 2 && Map.null (invites lobby) && not (archenemyGame lobby)
+seriesOffered lobby = seatCount lobby == 2 && Map.size (invites lobby) <= 1 && not (archenemyGame lobby)
 
 -- | Whether Start starts a best-of-three match.
 playsSeries :: Lobby -> Bool

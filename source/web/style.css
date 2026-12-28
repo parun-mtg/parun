@@ -2753,6 +2753,11 @@ main.game {
     line-height: 1.25;
   }
 
+  /* Under the actions too: beside them it would push the menu off its row. */
+  .series-chip {
+    order: 1;
+  }
+
   /* The stops menu says only its level; its label says what it is. */
   .auto-pass > summary > .k {
     display: none;
