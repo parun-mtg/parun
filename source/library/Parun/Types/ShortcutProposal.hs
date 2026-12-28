@@ -13,7 +13,7 @@ import qualified Parun.Types.StepBegan as StepBegan
 data ShortcutProposal = MkShortcutProposal
   { proposer :: PlayerId.PlayerId,
     steps :: NonEmpty.NonEmpty ShortcutStep.ShortcutStep,
-    -- | The step it ends in, if a later one, and whose turn.
+    -- | The later step that players passing end in, if any, and whose turn.
     upTo :: Maybe StepBegan.StepBegan,
     times :: Natural.Natural,
     -- | Who has shortened it already, and to where.

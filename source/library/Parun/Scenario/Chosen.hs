@@ -4,7 +4,9 @@
 module Parun.Scenario.Chosen where
 
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
@@ -49,7 +51,7 @@ import qualified Parun.Types.XDecision as XDecision
 -- Nothing where `thing` spells none of an object it names; for a card outside
 -- the game, which its owner alone may see (CR 400.11); for an index, told by
 -- its pick (Parun.Types.ShortcutPick); and for what no repeat holds: a look, a
--- random result, or an answer given outside a priority window.
+-- random result, or an answer given before the game's first turn.
 --
 -- Unprinted: a loop asking which event triggers a delayed ability (CR 603.7b)
 -- would need that event in words.
@@ -67,6 +69,9 @@ chosen namer thing response =
       -- How many of each kind for each.
       kinds :: (k -> Maybe R.Reply) -> (c -> Maybe R.Reply) -> Map.Map k (Map.Map c Natural.Natural) -> Maybe R.Reply
       kinds spelled kind = fmap (R.Array . Foldable.fold) . traverse (\(to, each) -> traverse (\(c, n) -> (\a b m -> R.Object [(Text.pack "to", a), (Text.pack "as", b), (Text.pack "amount", m)]) <$> spelled to <*> kind c <*> number n) (Map.toList each)) . Map.toList
+      -- An object with others beside it.
+      beside :: (ObjectId.ObjectId, [ObjectId.ObjectId]) -> Maybe R.Reply
+      beside (oid, others) = (\to as -> R.Object [(Text.pack "to", to), (Text.pack "as", as)]) <$> thing oid <*> things others
       number :: Natural.Natural -> Maybe R.Reply
       number = Just . R.Number . toInteger
       shares :: (k -> Maybe R.Reply) -> Map.Map k Natural.Natural -> Maybe R.Reply
@@ -163,9 +168,10 @@ chosen namer thing response =
           AttackTarget.OfPlayer pid -> seat pid
           AttackTarget.OfPlaneswalker oid -> thing oid
           AttackTarget.OfBattle oid -> thing oid
-        Response.DeclaredBands {} -> Nothing
+        Response.DeclaredBands x -> R.Array <$> traverse beside (Maybe.mapMaybe (List.uncons . Set.toList) x)
         Response.ChoseExert x -> word Codec.OptionalDecision.codec x
-        Response.DeclaredBlockers {} -> Nothing
+        -- A creature blocking nothing is no block.
+        Response.DeclaredBlockers x -> R.Array <$> traverse beside (Map.toList (fmap Set.toList (Map.filter (not . Set.null) x)))
         Response.DividedPiles {} -> Nothing
         Response.AssignedCombatDamage x -> shares (recipient namer thing) x
         Response.ChoseTargets x -> recipients namer thing (foldMap Set.toList x)

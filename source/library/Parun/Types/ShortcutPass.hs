@@ -11,7 +11,7 @@ import qualified Parun.Types.StepBegan as StepBegan
 -- player passing in turn, which may be done once.
 data ShortcutPass = MkShortcutPass
   { steps :: NonEmpty.NonEmpty ShortcutStep.ShortcutStep,
-    -- | The step it ends in, if a later one, and whose turn.
+    -- | The later step that players passing end in, if any, and whose turn.
     upTo :: Maybe StepBegan.StepBegan,
     -- | The most times one proposal may repeat it.
     most :: Natural.Natural,

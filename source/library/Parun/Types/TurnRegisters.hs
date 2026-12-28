@@ -176,7 +176,9 @@ data TurnRegisters = MkTurnRegisters
     turnResume :: TurnResume.TurnResume,
     -- | CR 733.3 / 807.4b: the trail of this turn's open priority window,
     -- kept between the units Parun.Engine.Engine.runUnit gives it while
-    -- another Grand Melee turn runs; empty otherwise, and never encoded.
+    -- another Grand Melee turn runs; outside that variant, between windows,
+    -- what a shortcut can repeat (CR 733.2a), in later turns too; empty
+    -- otherwise, and never encoded.
     loopTrail :: LoopTrail.LoopTrail
   }
   deriving (Eq, Ord, Show)

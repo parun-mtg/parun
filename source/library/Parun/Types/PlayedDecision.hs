@@ -25,7 +25,9 @@ data PlayedDecision = MkPlayedDecision
     answers :: ![ShortcutAnswer.ShortcutAnswer],
     -- | The next object id to be handed out as it began (CR 400.7).
     nextObject :: !ObjectId.ObjectId,
-    -- | How many events the turn's log held as it began.
-    logged :: !Int
+    -- | How many events the game had logged as it began.
+    logged :: !Int,
+    -- | The steps begun between it and the next decision, in order.
+    entered :: ![StepBegan.StepBegan]
   }
   deriving (Eq, Ord, Show)
