@@ -31,7 +31,6 @@ data Flag
   | Save FilePath
   | Search String
   | Seed String
-  | Swings String
   | Turns String
   | Weights String
   deriving (Eq, Show)
@@ -54,7 +53,6 @@ flags =
     GetOpt.Option [] ["candidates"] (GetOpt.ReqArg Candidates "[SEAT=]N") "the worlds the search bot deals once at a decision and weighs by how likely each made the plays its opponents made at priority, every playout's world drawn among them, in every seat or in SEAT alone; 0 when absent, each playout's world dealt fresh",
     GetOpt.Option [] ["mistakes"] (GetOpt.ReqArg Mistakes "[SEAT=]PERCENT") "the percent of the search bot's decisions at which it takes the option scored next below the best, never below a pass, in every seat or in SEAT alone; 0 when absent",
     GetOpt.Option [] ["finals"] (GetOpt.ReqArg Finals "[SEAT=]N") "the further playouts of the options leading after the search bot's samples, in every seat or in SEAT alone; 4 when absent",
-    GetOpt.Option [] ["swings"] (GetOpt.ReqArg Swings "[SEAT=]N") "the further prompts a playout of the search bot's declaration of attackers is answered, through one more turn, to reach the attack back, in every seat or in SEAT alone; 0 when absent, looking no further than at any other decision",
     GetOpt.Option [] ["margin"] (GetOpt.ReqArg Margin "[SEAT=]N") "the standard errors by which the search bot must score an action above passing to take it, in every seat or in SEAT alone; 1 when absent, 0 taking any lead",
     GetOpt.Option [] ["level"] (GetOpt.ReqArg Level "[SEAT=]LEVEL") "how strongly the search bot plays, easy, medium or hard, setting its samples and mistakes (Parun.Play.Opponent), in every seat or in SEAT alone; hard when absent",
     GetOpt.Option [] ["weights"] (GetOpt.ReqArg Weights "[SEAT=]FILE") "the file of the weights the search bot scores a cut-off playout's position by (Parun.Codec.Weights), in every seat or in SEAT alone; every feature weighted 1 on each side when absent",

@@ -32,10 +32,6 @@ data SearchBudget = MkSearchBudget
     margin :: Natural.Natural,
     -- | The further playouts of each of the options leading after `samples`.
     finals :: Natural.Natural,
-    -- | The further prompts a playout of a declaration of attackers is
-    -- answered, through one more turn, to reach the attack back; none, it is
-    -- cut off where any other is.
-    swings :: Natural.Natural,
     -- | How the playouts are spent across the options.
     method :: SearchMethod.SearchMethod
   }
