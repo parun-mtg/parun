@@ -126,6 +126,7 @@
                           "riders": {
                             "exiledFaceDown": true
                           },
+                          "slot": "exiled",
                           "zone": "Exile"
                         }
                       }

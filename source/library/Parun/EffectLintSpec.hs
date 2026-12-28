@@ -6108,8 +6108,8 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any reads' pool) "and some card reads one"
     -- Every card that shows its pile reads it some other way too.
     broker <- S.printingOf s registry "Bane Alley Broker"
-    let shows card = card {Card.Type.faces = fmap (\face -> face {Face.activatedAbilities = mempty}) (Card.Type.faces card)}
-    Spec.assertBool s (Monoid.getAny (Mentions.cardNames Mentions.readsExilePile (shows (Printing.card broker)))) "Bane Alley Broker's look alone reads its pile"
+    let lookOnly card = card {Card.Type.faces = fmap (\face -> face {Face.activatedAbilities = mempty}) (Card.Type.faces card)}
+    Spec.assertBool s (Monoid.getAny (Mentions.cardNames Mentions.readsExilePile (lookOnly (Printing.card broker)))) "Bane Alley Broker's look alone reads its pile"
   -- CR 707.10, swept over the pool. See castTriggerPileOffends.
   Spec.it s "CR 707.10 no card reads its exile pile beside a cast trigger of its own" $ do
     let offenders = filter (castTriggerPileOffends . Printing.card . fst) pool

@@ -134,7 +134,8 @@
         "Cast": {
           "mana": [
             "$i1",
-            "$i2"
+            "$i2",
+            null
           ],
           "object": "$frogify"
         }
