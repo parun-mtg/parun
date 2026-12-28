@@ -23,11 +23,13 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Traversable as Traversable
 import qualified Data.Word as Word
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.BotSpec as BotSpec
 import qualified Parun.CastProhibitionSpec as CastProhibitionSpec
+import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game.Engine
@@ -44,6 +46,8 @@ import qualified Parun.Play.Command.Config as Config
 import qualified Parun.Play.Game as Game
 import qualified Parun.Play.Key as Key
 import qualified Parun.Play.Search as Search
+import qualified Parun.Play.Series as Series
+import qualified Parun.Play.Sideboarding as Sideboarding
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.RemoteSeatSpec as RemoteSeatSpec
@@ -72,6 +76,7 @@ import qualified Parun.Types.Drew as Drew
 import qualified Parun.Types.Entry as Entry
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Expended as Expended
+import qualified Parun.Types.FirstTurn as FirstTurn
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
@@ -120,6 +125,7 @@ import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.When as When
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
+import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Question as Web.Question
 
@@ -136,6 +142,27 @@ spec s registry = Spec.describe s "Play" $ do
     let drew pid n = LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup n) (GameEvent.Drew (Drew.MkDrew pid n False))
         view = PlayerView.viewFor (Viewpoint.Seat S.alice) (witnessing [drew S.bob 1, drew S.bob 2, drew S.alice 1, drew S.bob 3] gs)
     Spec.assertEqWith s "told" (filter (Text.isInfixOf (Text.pack " draws ")) (told view)) [Text.pack "Player 2 draws 2 cards.", Text.pack "Player 1 draws a card.", Text.pack "Player 2 draws a card."]
+
+  Spec.it s "CR 100.4 / 400.11a a card moved into the deck between games is in the next game, one moved out is outside it, and a rematch has neither moved" $ do
+    reference <- fmap S.fixtureRegistry (traverse (S.cardOf s registry) ["Grizzly Bears", "Lightning Bolt", "Forest"])
+    let forest = Text.pack "30 Forest\n"
+        list = Text.pack "4 Lightning Bolt\n30 Forest\n\nSideboard\n2 Grizzly Bears\n"
+        match = Series.after (Just S.alice) (Series.MkWonBy S.alice) (Series.new [list, forest])
+        dealt = Link.MkDealt ((Text.pack "one", list) :| [(Text.pack "two", forest)]) Nothing [] [] Map.empty GameSettings.plain Nothing (Just match)
+        swap = Sideboarding.into (Text.pack "Grizzly Bears") . Sideboarding.out (Text.pack "Lightning Bolt")
+        next = Link.sideboarded (Map.singleton S.alice (Sideboarding.listText (swap (Sideboarding.open Set.empty list list)))) dealt
+        named = CardName.MkCardName . Text.pack
+        within gs = fmap (\name -> S.countByName (named name) S.alice gs) ["Grizzly Bears", "Lightning Bolt", "Forest"]
+        outside gs = do
+          (printingId, n) <- Map.toList (foldMap Player.outsideTheGame (Map.lookup S.alice (GameState.players gs)))
+          Just card <- [Game.Engine.cardOfPrinting printingId gs]
+          pure (S.nameOf card, n)
+    second <- dealtFrom s reference next
+    Spec.assertEqWith s "in the second game" (within second) [1, 3, 30]
+    Spec.assertEqWith s "outside it" (Map.fromList (outside second)) (Map.fromList [(named "Grizzly Bears", 1), (named "Lightning Bolt", 1)])
+    Spec.assertEqWith s "sideboarded once" (fmap Series.sideboards (Link.series next)) (Just False)
+    again <- dealtFrom s reference (Link.afresh next)
+    Spec.assertEqWith s "in a rematch" (within again) [0, 4, 30]
 
   Spec.it s "CR 103.5 another seat is told who kept, who mulliganed and how many cards each mulligan bottoms" $ do
     matchup <- BotSpec.bears s registry
@@ -509,10 +536,23 @@ spec s registry = Spec.describe s "Play" $ do
     Spec.assertBool s (Foldable.any ((> 1) . Set.size) choices) "a bot does not always choose the same seat"
 
   Spec.it s "CR 103.1 --first names the seat that plays first, asking and drawing nothing" $ do
-    let ((first, generator), heard) = starting PlayOptions.none {PlayOptions.first = Just 2} [] 5
+    let ((first, generator), heard) = starting PlayOptions.none {PlayOptions.first = FirstTurn.Taken 2} [] 5
     Spec.assertEqWith s "first" first (Just 2)
     Spec.assertEqWith s "generator" generator (S.seeded 5)
     Spec.assertEqWith s "told and asked" (said heard, asks heard) ([], [])
+
+  Spec.it s "CR 103.1 a seat named to choose is asked, plays or draws, and is not said to be picked at random" $ do
+    let options = PlayOptions.none {PlayOptions.first = FirstTurn.ChosenBy 2}
+        full answer = State.runState (State.runStateT (Game.starter (\line -> State.modify' (\h -> h {said = said h <> [line]})) (\chooser among -> State.modify' (\h -> h {asks = asks h <> [chooser]}) >> pure (answer chooser among)) (1 :| [2]) (pure options)) (S.seeded 5)) (MkHeard [] [] [])
+        ((played, generator), heard) = full plays
+        ((drawn, _), _) = full draws
+    Spec.assertEqWith s "playing, no seat picked" played (Just (2, Nothing))
+    Spec.assertEqWith s "drawing, no seat picked" drawn (Just (1, Nothing))
+    Spec.assertEqWith s "asked" (asks heard) [2]
+    Spec.assertEqWith s "told" (said heard) [Text.pack "Seat 2 plays first."]
+    Spec.assertEqWith s "nothing drawn" generator (S.seeded 5)
+    let bot = starting options {PlayOptions.bots = Map.singleton 2 PlayOptions.bot} []
+    Spec.assertEqWith s "a bot answers for itself" (asks (snd (bot 5)), Set.fromList (fmap (fst . fst . bot) [0 .. 15])) ([], Set.fromList [Just 1, Just 2])
 
   Spec.it s "CR 103.1 a bot picked to choose answers for itself" $ do
     let bots = PlayOptions.none {PlayOptions.bots = Map.fromList (fmap (\n -> (n, PlayOptions.bot)) [1, 2])}
@@ -531,6 +571,15 @@ spec s registry = Spec.describe s "Play" $ do
 started :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 started s registry = do
   matchup <- BotSpec.bears s registry
+  pure (snd (Engine.runGamePure S.castAnswer (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup)))
+
+-- The game these deck lists start, each seat keeping its first hand.
+dealtFrom :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry Identity.Identity -> Link.Dealt -> m GameState.GameState
+dealtFrom s registry dealt = do
+  decks <- Traversable.for (Link.seats dealt) $ \(_, contents) -> case Command.loadText registry "deck" contents of
+    Left problems -> Spec.assertFailure s (show problems)
+    Right listed -> pure (DeckList.deck listed)
+  let matchup = NonEmpty.zip (S.alice :| [S.bob]) decks
   pure (snd (Engine.runGamePure S.castAnswer (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup)))
 
 -- The game with these entries as its turn's log.
@@ -628,6 +677,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
         Spec.assertEqWith s "reported" reports [Text.pack ("Seat " <> show chooser <> " was picked at random to choose who plays first."), Text.pack ("Seat " <> show chooser <> " plays first.")]
         Spec.assertEqWith s "logged" (filter aboutStarting (fmap LoggedEvent.event (PlayerView.Type.witnessed view))) [GameEvent.PickedToChooseStarter pid, GameEvent.StartingPlayerDetermined pid]
         Spec.assertEqWith s "saved" (pickedOf (Scenario.start recorded)) (Just (Label.MkLabel (Text.pack ("player" <> show chooser))))
+        Spec.assertEqWith s "read back" (Command.pickedIn recorded) (Just pid)
         let said' = do
               Log.MkEvent _ line <- snd (Log.unseen Wording.unnamed Map.empty view)
               pure line
@@ -733,7 +783,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
     matchup <- BotSpec.bears s registry
     reference <- fmap S.fixtureRegistry (traverse (S.cardOf s registry) ["Grizzly Bears", "Forest"])
     let seed = Generator.key (S.seeded 7)
-        options = PlayOptions.none {PlayOptions.first = Just 1, PlayOptions.goldfish = Set.fromList [1, 2]}
+        options = PlayOptions.none {PlayOptions.first = FirstTurn.Taken 1, PlayOptions.goldfish = Set.fromList [1, 2]}
     askedRef <- IORef.newIORef (0 :: Int)
     let exchange _ = Nothing <$ IORef.modifyIORef' askedRef (+ 1)
     (report, _) <- capturing
@@ -748,7 +798,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
     matchup <- BotSpec.bears s registry
     reference <- fmap S.fixtureRegistry (traverse (S.cardOf s registry) ["Grizzly Bears", "Forest"])
     let seed = Generator.key (S.seeded 7)
-        options = PlayOptions.none {PlayOptions.first = Just 1, PlayOptions.goldfish = Set.fromList [1, 2]}
+        options = PlayOptions.none {PlayOptions.first = FirstTurn.Taken 1, PlayOptions.goldfish = Set.fromList [1, 2]}
     (report, _) <- capturing
     (_, recorded) <- Command.game report (Text.pack "the web client") (const (pure Nothing)) (pure Nothing) (const (pure ())) [] (pure ()) (pure options) Search.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
     let exchange :: (Stack.HasCallStack) => Request.Request -> IO a

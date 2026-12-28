@@ -16,6 +16,7 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Extra.Int as Int
+import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
@@ -82,7 +83,9 @@ data Seat = MkSeat
     -- | Whether this page hosts the game (Web.Question.hosts).
     hosting :: Bool,
     -- | The puzzle's goal in words (Web.Question.goal).
-    goal :: Text.Text
+    goal :: Text.Text,
+    -- | The match the game is one of, if any (Web.Question.series).
+    series :: Maybe Series.Series
   }
 
 -- | The page's state before its first request line, facing the seat, if any,
@@ -92,7 +95,7 @@ data Seat = MkSeat
 -- elsewhere, calling
 -- the seats as `called` names them.
 newSeat :: Naming.Naming -> Maybe PlayerId.PlayerId -> Ending.Seen -> Stops.Stops -> Seat
-newSeat called seat seen initial = MkSeat seat (foldMap Set.singleton seat) False Map.empty initial Map.empty Set.empty Nothing seen (foldMap (\one -> Map.singleton one (Seq.length (Ending.loggedFor seat seen))) seat) Map.empty Map.empty Web.Clock.none Nothing called False Text.empty
+newSeat called seat seen initial = MkSeat seat (foldMap Set.singleton seat) False Map.empty initial Map.empty Set.empty Nothing seen (foldMap (\one -> Map.singleton one (Seq.length (Ending.loggedFor seat seen))) seat) Map.empty Map.empty Web.Clock.none Nothing called False Text.empty Nothing
 
 -- | The entries a seat has read so far, oldest first.
 loggedFor :: PlayerId.PlayerId -> Seat -> Seq.Seq Log.Entry
@@ -197,7 +200,7 @@ switched v state = reread (fmap (\r -> r {Web.Card.choice = Just v}) (onScreen s
 -- | The screen a seat watches the board `shown` with: its log, the level
 -- it plays at, and these clocks.
 watchedScreen :: (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> PlayerId.PlayerId -> Seat -> [Web.Clock.Face] -> PlayerView.PlayerView -> Web.Question.Screen
-watchedScreen lookUp seat state shownClocks shown = Web.Question.blank {Web.Question.logged = loggedFor seat state, Web.Question.fresh = freshOf seat state, Web.Question.level = level state, Web.Question.written = Web.Card.written lookUp shown, Web.Question.seatNamed = seatNamed seat state, Web.Question.clocks = shownClocks, Web.Question.hosts = hosting state, Web.Question.goal = goal state}
+watchedScreen lookUp seat state shownClocks shown = Web.Question.blank {Web.Question.logged = loggedFor seat state, Web.Question.fresh = freshOf seat state, Web.Question.level = level state, Web.Question.written = Web.Card.written lookUp shown, Web.Question.seatNamed = seatNamed seat state, Web.Question.clocks = shownClocks, Web.Question.hosts = hosting state, Web.Question.goal = goal state, Web.Question.series = series state}
 
 -- | What a tap made while the board was only watched asks of the page
 -- beyond its state (heed).

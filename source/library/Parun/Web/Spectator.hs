@@ -16,6 +16,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
+import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
@@ -62,7 +63,10 @@ data Spectator = MkSpectator
     -- (#13303), which chooses what it is shown.
     hosting :: Bool,
     -- | The seat the host offers this page, if any, and whether it said yes.
-    offered :: Maybe (PlayerId.PlayerId, Bool)
+    offered :: Maybe (PlayerId.PlayerId, Bool),
+    -- | The match the game is one of, if this is the host's page and it is
+    -- (Web.Question.series).
+    series :: Maybe Series.Series
   }
 
 -- | A card read: one of a library, by its name alone, or an object.
@@ -85,14 +89,14 @@ data Event
 -- | A game about to be watched, shown at `level'`, having `seen'` this much
 -- of it, by the host itself where `hosts`.
 new :: Naming.Naming -> Viewpoint.Viewpoint -> Bool -> Ending.Seen -> Spectator
-new called level' hosts seen' = MkSpectator called Nothing 0 Nothing seen' Clock.none Nothing Nothing level' hosts Nothing
+new called level' hosts seen' = MkSpectator called Nothing 0 Nothing seen' Clock.none Nothing Nothing level' hosts Nothing Nothing
 
 -- | The host's own page once a bot plays this seat, its until then: watching
 -- at everything, the table still from there, its log going on.
 unseated :: PlayerId.PlayerId -> Seat.Seat -> Spectator
 unseated seat state =
   let read' = Seat.sighted (maybe id Seat.witness (Seat.current state >>= Request.view) state)
-   in (new (Seat.names state) Viewpoint.Everything True (Ending.moved (Just seat) Nothing read')) {footed = Just seat}
+   in (new (Seat.names state) Viewpoint.Everything True (Ending.moved (Just seat) Nothing read')) {footed = Just seat, series = Seat.series state}
 
 -- | The text of a card the table shows, `pinned` if tapped rather than
 -- previewed (Seat.readingIn), or of one a library or a supplementary deck
@@ -202,7 +206,7 @@ view texts faces state =
       seats = List.sort (foldMap (fmap SeatView.player . PlayerView.seats) shown)
       status = maybe "The game is starting\x2026" (Web.Question.waitingOn naming . List.singleton) (deciding state)
    in Element.el "main" (["game", "spectating"] <> (Monad.guard (hosting state) *> ["hosting"])) [] $
-        foldMap (\b -> [Board.turnBar naming [] (Web.Question.subgameChip (depth state) <> Clock.view naming Nothing False faces <> fmap (fmap MkTable) (Web.Question.barControls (hosting state) Nothing)) b]) shown
+        foldMap (\b -> [Board.turnBar naming [] (Web.Question.seriesChip naming Nothing (series state) <> Web.Question.subgameChip (depth state) <> Clock.view naming Nothing False faces <> fmap (fmap MkTable) (Web.Question.barControls (hosting state) Nothing)) b]) shown
           <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view naming linked texts b]) shown)]
           <> foldMap (Board.hand naming linked) shown
           <> Web.Question.side

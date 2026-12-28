@@ -181,6 +181,8 @@ spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> 
 spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   let cards = Maybe.mapMaybe Registry.referenceCard corpus
       slug = Text.unpack . Slug.unwrap . Registry.filedAs
+      -- Each card beside its slug, worked out once for every part.
+      slugged = fmap (\card -> (slug card, card)) cards
       -- Read one way and worded the same among others.
       inWording scope text = do
         let read_ = Ability.parse scope (Text.toLower (Text.pack text))
@@ -189,7 +191,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
 
   Foldable.for_ Spec.parts $ \(part, within) -> Spec.describe s part $ do
     let -- Each case reads this, so it is read once.
-        whole = fmap (\card -> (card, fmap (\face -> (Reflexive.inlinedFace face, forced (Oracle.readings face))) (Foldable.toList (Card.faces card)))) (filter (within . slug) cards)
+        whole = fmap (\(_, card) -> (card, fmap (\face -> (Reflexive.inlinedFace face, forced (Oracle.readings face))) (Foldable.toList (Card.faces card)))) (filter (within . fst) slugged)
         -- Every reading found at once: one left unlooked for keeps all the parser tried.
         forced passages = Foldable.foldr (\(_, found) rest -> seq (Foldable.length found) rest) passages passages
         faces = do
@@ -255,7 +257,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       listed <- markers "oracle-reworded"
       Spec.assertBool s (not (Foldable.null full)) "no card is read in full"
       Spec.assertEqWith s "reworded, but unlisted (run `parun oracle`)" (filter (\name -> Set.notMember name listed) (fmap fst (filter ((== Oracle.Reworded) . snd) full))) []
-      Spec.assertEqWith s "listed, but no pool card (run `parun oracle`)" (Set.toList (Set.difference listed (Set.fromList (fmap slug cards)))) []
+      Spec.assertEqWith s "listed, but no pool card (run `parun oracle`)" (Set.toList (Set.difference listed (Set.fromList (fmap (slug . fst) whole)))) []
 
     -- A card whose text is read in full renders, but where its data is written as
     -- something else, for the reason data/oracle-misread gives.

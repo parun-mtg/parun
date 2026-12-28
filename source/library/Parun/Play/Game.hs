@@ -29,6 +29,7 @@ import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.FirstTurn as FirstTurn
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Generator as Generator
@@ -160,24 +161,27 @@ underneath :: (Monad m) => m a -> Play m a
 underneath = Trans.lift . Trans.lift
 
 -- | CR 103.1: the seat that plays first, of `seats` in turn order. `--first`
--- names it; otherwise a seat drawn from the generator chooses which seat
--- takes the first turn, the bot through 'Bot.starting' and any other seat by
+-- names it; otherwise the seat the options name, or else one drawn from the
+-- generator, chooses which seat takes the first turn, the bot through 'Bot.starting' and any other seat by
 -- `ask`, which is Nothing at the end of input, a seat that is a bot's by
 -- then (`current` reads the options as they stand) choosing as a bot. Each
 -- step is told through `tell`. With the seat that plays first, the seat drawn
--- to choose it, if one was.
+-- to choose it, if one was: one named is not.
 starter :: (Monad m) => (Text.Text -> m ()) -> (Natural.Natural -> NonEmpty.NonEmpty Natural.Natural -> m (Maybe Natural.Natural)) -> NonEmpty.NonEmpty Natural.Natural -> m PlayOptions.PlayOptions -> State.StateT Generator.Generator m (Maybe (Natural.Natural, Maybe Natural.Natural))
 starter tell ask seats current = do
   first <- Trans.lift (fmap PlayOptions.first current)
+  let choosing chooser picked = do
+        let orBot other = do
+              options <- Trans.lift current
+              if Map.member chooser (PlayOptions.bots options) then fmap Just (Bot.starting chooser seats) else other
+        chosen <- orBot (Trans.lift (ask chooser seats) >>= maybe (orBot (pure Nothing)) (pure . Just))
+        Traversable.for chosen $ \seat -> do
+          Trans.lift (tell (Text.pack ("Seat " <> show seat <> " plays first.")))
+          pure (seat, picked)
   case first of
-    Just seat -> pure (Just (seat, Nothing))
-    Nothing -> do
+    FirstTurn.Taken seat -> pure (Just (seat, Nothing))
+    FirstTurn.ChosenBy chooser -> choosing chooser Nothing
+    FirstTurn.Drawn -> do
       chooser <- Generator.Play.pick seats
       Trans.lift (tell (Text.pack ("Seat " <> show chooser <> " was picked at random to choose who plays first.")))
-      let orBot other = do
-            options <- Trans.lift current
-            if Map.member chooser (PlayOptions.bots options) then fmap Just (Bot.starting chooser seats) else other
-      chosen <- orBot (Trans.lift (ask chooser seats) >>= maybe (orBot (pure Nothing)) (pure . Just))
-      Traversable.for chosen $ \seat -> do
-        Trans.lift (tell (Text.pack ("Seat " <> show seat <> " plays first.")))
-        pure (seat, Just chooser)
+      choosing chooser (Just chooser)

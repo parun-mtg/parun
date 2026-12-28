@@ -22,6 +22,8 @@ import qualified Parun.Codec.TeamId as Codec.TeamId
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Play.Command as Command
+import qualified Parun.Play.Offer as Offer
+import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
@@ -44,6 +46,12 @@ import qualified Parun.Web.Mana as Mana
 data Event
   = -- | The same decks again, shuffled afresh.
     MkRematch
+  | -- | The match's next game.
+    MkNext
+  | -- | The match given up for the way out asked about.
+    MkGiveUp
+  | -- | Not given up after all.
+    MkStay
   | -- | Back to the home screen.
     MkNewGame
   | -- | This game's replay, from its start.
@@ -231,11 +239,33 @@ endingOf verdict' said' scenario' seat shared' seen = MkEnding verdict' said' sc
 reader :: Ending -> Maybe PlayerId.PlayerId
 reader ending = if shared ending then Nothing else viewer ending
 
--- | The ending, offering the game's replay where it was kept among the
--- replays (`kept`).
-view :: Naming.Naming -> Bool -> Ending -> Html.Html Event
-view naming kept ending =
-  let -- The headline says the result, so the lines under it leave it out
+-- | How the game came out for the match it is one of.
+outcomeOf :: Ending -> Series.Outcome
+outcomeOf ending = case (verdict ending, viewer ending) of
+  (MkWon, Just seat) -> Series.MkWonBy seat
+  (MkLost, Just seat) -> Series.MkWonBy (Series.opponent seat)
+  (MkWonBy seat, _) -> Series.MkWonBy seat
+  (MkDrawn, _) -> Series.MkDrawn
+  -- No team plays a game of two, nor does no seat win or lose.
+  (MkTeamWonBy _, _) -> Series.MkStopped
+  (MkWon, Nothing) -> Series.MkStopped
+  (MkLost, Nothing) -> Series.MkStopped
+  (MkStopped, _) -> Series.MkStopped
+
+-- | Whether a match goes on after this many games of it.
+goesOn :: Maybe Series.Series -> Bool
+goesOn = maybe False Series.undecided
+
+-- | The ending, `series` the match this game was one of, if any, counting it:
+-- its score, and while no one has won it its next game, `leaving` asking
+-- whether to give it up; offering the game's replay where it was kept among
+-- the replays (`kept`).
+view :: Naming.Naming -> Maybe Series.Series -> Bool -> Bool -> Ending -> Html.Html Event
+view naming series leaving kept ending =
+  let -- Who leads the match, or who won it.
+      score = Series.standing naming (reader ending)
+      deciding = Monad.mfilter (Maybe.isJust . Series.winner) series
+      -- The headline says the result, so the lines under it leave it out
       -- (said holds it first), but for why play stopped.
       (headline, tone, told) = case verdict ending of
         MkWon -> ("You win!", "won", drop 1 (said ending))
@@ -244,6 +274,7 @@ view naming kept ending =
         MkWonBy pid -> (Text.unpack (Wording.player naming pid) <> " wins!", "won", drop 1 (said ending))
         MkTeamWonBy team -> (Text.unpack (Wording.team team) <> " wins!", "won", drop 1 (said ending))
         MkStopped -> ("Game over", "stopped", said ending)
+      again = if verdict ending == MkStopped then Text.pack " This game is played again." else Text.empty
       won = case verdict ending of
         MkWon -> True
         MkWonBy _ -> True
@@ -259,16 +290,26 @@ view naming kept ending =
               [confetti]
           )
           <> [ Element.el "section" ["verdict", tone] [] $
-                 Element.el "h1" [] [] [Element.string headline] : fmap (Element.el "p" [] [] . Mana.rich) told,
-               Element.el
-                 "div"
-                 ["ending-actions"]
-                 []
-                 ( [ Element.button ["primary"] MkRematch [Element.string "Rematch"],
-                     Element.button [] MkNewGame [Element.string "New game"]
-                   ]
-                     <> (Monad.guard kept *> [Element.button [] MkWatchReplay [Element.string "Watch replay"]])
-                 ),
+                 Element.el "h1" [] [] [maybe (Element.string headline) (Element.text . Offer.capitalised . score) deciding]
+                   : fmap (Element.el "p" [] [] . Mana.rich) told
+                     <> ( do
+                            Monad.guard (goesOn series)
+                            match <- Maybe.maybeToList series
+                            pure (Element.el "p" ["series-score"] [] [Element.text (Text.pack "Best of three: " <> score match <> Text.pack "." <> again)])
+                        ),
+               if leaving
+                 then
+                   givingUp MkStay MkGiveUp
+                 else
+                   Element.el
+                     "div"
+                     ["ending-actions"]
+                     []
+                     ( [ if goesOn series then Element.button ["primary"] MkNext [Element.string "Next game"] else Element.button ["primary"] MkRematch [Element.string "Rematch"],
+                         Element.button [] MkNewGame [Element.string "New game"]
+                       ]
+                         <> (Monad.guard kept *> [Element.button [] MkWatchReplay [Element.string "Watch replay"]])
+                     ),
                Element.el "h2" [] [] [Element.string "How it went"],
                summary naming (reader ending) (trail ending),
                -- A shared screen's log is the seat the page plays's, so its
@@ -278,6 +319,17 @@ view naming kept ending =
                -- during play (Log.grouped).
                Element.el "section" ["game-log"] [] [Log.grouped naming (viewer ending) (const Nothing) (const False) (Log.newestFirst entries)]
              ]
+
+-- | Whether to leave a match under way, which gives it up.
+givingUp :: msg -> msg -> Html.Html msg
+givingUp stay leave =
+  Element.el
+    "section"
+    ["panel", "confirm"]
+    [Element.attr "role" (Text.pack "alertdialog"), Element.attr "aria-label" (Text.pack "Give up the match?")]
+    [ Element.el "p" [] [] [Element.string "Leaving now gives up the match. The games already played stay in Replays."],
+      Element.el "div" ["choices"] [] [Element.button ["primary"] stay [Element.string "Stay"], Element.button [] leave [Element.string "Give up the match"]]
+    ]
 
 -- | Each seat's life through the game as a line chart, its scale, its turns
 -- and each seat's final life written on it, and the numbers it tells: turns

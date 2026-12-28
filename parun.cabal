@@ -2994,6 +2994,10 @@ library
     Parun.Play.Protocol
     Parun.Play.Record
     Parun.Play.Search
+    Parun.Play.Series
+    Parun.Play.SeriesSpec
+    Parun.Play.Sideboarding
+    Parun.Play.SideboardingSpec
     Parun.Play.Tactics
     Parun.Play.Wording
     Parun.PlayerEffectSpec
@@ -3654,6 +3658,7 @@ library
     Parun.Types.Filter
     Parun.Types.FilterPerspective
     Parun.Types.Fingerprint
+    Parun.Types.FirstTurn
     Parun.Types.FlashPermission
     Parun.Types.FlipCoin
     Parun.Types.FlipCount
@@ -4546,6 +4551,8 @@ library
     Parun.Web.SeatingSpec
     Parun.Web.SeatSpec
     Parun.Web.Side
+    Parun.Web.Sideboarding
+    Parun.Web.SideboardingSpec
     Parun.Web.Spectator
     Parun.Web.Stops
     Parun.Web.StopsMenu

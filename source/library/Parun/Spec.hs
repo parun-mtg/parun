@@ -87,6 +87,6 @@ assertGeWith s m = Stack.withFrozenCallStack (assertOp s m ">=" (>=))
 -- from the suite's timeout on a slow machine.
 parts :: [(String, String -> Bool)]
 parts =
-  let count = 16 :: Int
+  let count = 64 :: Int
       within part slug = mod (Foldable.sum (fmap Char.ord slug)) count == part
    in fmap (\part -> ("part " <> show (part + 1) <> " of " <> show count, within part)) [0 .. count - 1]

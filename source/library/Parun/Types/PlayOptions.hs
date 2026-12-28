@@ -6,6 +6,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.FirstTurn as FirstTurn
 import qualified Parun.Types.Key as Key
 import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.Playout as Playout
@@ -17,7 +18,7 @@ import qualified Parun.Types.Weights as Weights
 data PlayOptions = MkPlayOptions
   { -- | The generator's key; drawn from the operating system when absent.
     seed :: Maybe Key.Key,
-    first :: Maybe Natural.Natural,
+    first :: FirstTurn.FirstTurn,
     -- | The seats the search bot plays (Parun.Play.Search), each with how
     -- hard it looks there and what it values in a position it cuts a
     -- playout off at.
@@ -53,7 +54,7 @@ data PlayOptions = MkPlayOptions
 -- standard limits, the search bot dealing an opponent's unseen cards from
 -- the game's format's pool and thinking 5 seconds at most over a decision.
 none :: PlayOptions
-none = MkPlayOptions {seed = Nothing, first = Nothing, bots = Map.empty, goldfish = Set.empty, json = False, save = Nothing, arrangesGraveyard = Set.empty, format = Nothing, limits = Limits.standard, meta = Nothing, pool = Nothing, thinkLimit = 5000}
+none = MkPlayOptions {seed = Nothing, first = FirstTurn.Drawn, bots = Map.empty, goldfish = Set.empty, json = False, save = Nothing, arrangesGraveyard = Set.empty, format = Nothing, limits = Limits.standard, meta = Nothing, pool = Nothing, thinkLimit = 5000}
 
 -- | A seat the search bot plays unless told otherwise: its 'budget', weighing
 -- the neutral weights.

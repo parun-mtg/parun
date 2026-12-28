@@ -406,14 +406,36 @@ data Options = MkOptions
     sharedTeamTurns :: Bool,
     -- | The minutes each seat a person plays has on its clock
     -- (Parun.Web.Clock), which no rule sets; untimed where absent.
-    clock :: Maybe Natural.Type.Natural
+    clock :: Maybe Natural.Type.Natural,
+    -- | CR 100.6a: how long a two-player match is ('playsSeries').
+    match :: Match
   }
   deriving (Eq, Show)
+
+-- | How many games a match is.
+data Match
+  = MkSingleGame
+  | MkBestOfThree
+  deriving (Eq, Show)
+
+-- | The matches offered, each with its value and its label.
+matches :: [(Match, (String, String))]
+matches = [(MkSingleGame, ("single", "Single game")), (MkBestOfThree, ("best-of-three", "Best of three"))]
+
+-- | Whether the game may be one of a match: two seats (CR 100.6a), no
+-- player invited to either, and no archenemy, who would always play first (CR
+-- 103.1b). A match with an invited player is not implemented (#15451).
+seriesOffered :: Lobby -> Bool
+seriesOffered lobby = seatCount lobby == 2 && Map.null (invites lobby) && not (archenemyGame lobby)
+
+-- | Whether Start starts a best-of-three match.
+playsSeries :: Lobby -> Bool
+playsSeries lobby = seriesOffered lobby && match (options lobby) == MkBestOfThree
 
 -- | No option in use: CR 802's attack multiple players, which needs no
 -- seating agreed ('GameSettings.plain').
 noOptions :: Options
-noOptions = MkOptions {variant = MkFreeForAll, ante = False, planechase = False, singlePlanarDeck = False, archenemy = Nothing, attackOption = AttackOption.MultiplePlayers, rangeOfInfluence = Nothing, deployCreatures = False, sharedTeamTurns = False, clock = Nothing}
+noOptions = MkOptions {variant = MkFreeForAll, ante = False, planechase = False, singlePlanarDeck = False, archenemy = Nothing, attackOption = AttackOption.MultiplePlayers, rangeOfInfluence = Nothing, deployCreatures = False, sharedTeamTurns = False, clock = Nothing, match = MkSingleGame}
 
 -- | A multiplayer variant a game started here may use (CR 800.2).
 data Variant
@@ -809,6 +831,9 @@ data Event
   | -- | Sets each seat's time to the one whose value is chosen
     -- (Clock.choices).
     MkClock
+  | -- | Sets how long the match is to the one whose value is chosen
+    -- ('matches').
+    MkMatch
   | -- | Sets the variant to the one whose value is chosen ('variants'),
     -- each seat back on its 'defaultTeam'.
     MkVariant
@@ -1324,6 +1349,7 @@ newGameUpdated event typed lobby =
         MkDeployCreatures -> optioned (\o -> o {deployCreatures = not (deployCreatures o)})
         MkSharedTeamTurns -> optioned (\o -> o {sharedTeamTurns = not (sharedTeamTurns o)})
         MkClock -> maybe lobby (\c -> optioned (\o -> o {clock = c})) (valued Clock.choices)
+        MkMatch -> maybe lobby (\m -> optioned (\o -> o {match = m})) (valued matches)
         MkVariant -> maybe lobby (\v -> (optioned (\o -> o {variant = v})) {teams = Map.empty, emperors = Map.empty}) (valued variants)
         MkTeam place
           | place >= 0 && Int.toNaturalSaturating place < seatCount lobby, Just n <- Read.readMaybe (Text.unpack typed), Just team <- Integer.toNatural n, team < teamChoices lobby -> lobby {teams = Map.insert place team (teams lobby)}
@@ -1604,6 +1630,7 @@ told invitee lobby =
                  )
               <> [(Text.pack "Archenemy", maybe (Text.pack "No") (\place -> Text.pack ("Player " <> show (place + 1))) (archenemy chosen'))]
               <> [timed]
+              <> (Monad.guard (seriesOffered lobby) *> [(Text.pack "Match", labelIn matches (match chosen'))])
               <> ( do
                      Monad.guard (deployOffered lobby)
                      [(Text.pack "Deploy creatures", yesNo (deployCreatures chosen'))]
@@ -2017,6 +2044,19 @@ optionsView lobby =
           ]
    in Element.el "fieldset" ["game-options"] [] $
         [Element.el "legend" ["eyebrow"] [] [Element.string "Game options"]]
+          <> ( do
+                 Monad.guard (seriesOffered lobby)
+                 List.singleton
+                   ( optionMenu
+                       "option-match"
+                       MkMatch
+                       "Match"
+                       ( do
+                           (option, (value, label)) <- matches
+                           pure (value, label, option == match chosen')
+                       )
+                   )
+             )
           <> ( do
                  Monad.guard (multiplayer (seatCount lobby))
                  Monad.guard (not (archenemyGame lobby))

@@ -36,6 +36,7 @@ import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Play.Offer as Offer
 import qualified Parun.Play.Protocol as Protocol
+import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.CardType as CardType
@@ -426,13 +427,15 @@ data Screen = MkScreen
     -- screen (MkTable).
     hosts :: Bool,
     -- | A puzzle's goal in words (Parun.Web.Puzzle.goal); empty outside one.
-    goal :: Text.Text
+    goal :: Text.Text,
+    -- | The match the game is one of, if any (Parun.Play.Series).
+    series :: Maybe Series.Series
   }
   deriving (Eq, Show)
 
 -- | A screen with nothing picked, read or logged.
 blank :: Screen
-blank = MkScreen Set.empty Nothing Seq.empty 0 Nothing Stops.standard Map.empty False [] Text.empty False Text.empty
+blank = MkScreen Set.empty Nothing Seq.empty 0 Nothing Stops.standard Map.empty False [] Text.empty False Text.empty Nothing
 
 -- | A screen carried onto request `new`, which replaces it: the card read
 -- kept while `new`'s board still shows that object (Wording.recalled), and
@@ -560,6 +563,12 @@ subgameChip :: Natural.Type.Natural -> [Html.Html msg]
 subgameChip depth =
   Monad.guard (depth > 0) *> [Element.el "span" ["subgame"] [Element.attr "title" (Text.pack "A subgame: the main game waits until it ends (CR 730)")] [Element.string (if depth == 1 then "Subgame" else "Subgame, " <> show depth <> " deep")]]
 
+-- | The game of the match and the score on the turn bar (Series.heading),
+-- said to this seat, if any; nothing in a single game.
+seriesChip :: Naming.Naming -> Maybe PlayerId.PlayerId -> Maybe Series.Series -> [Html.Html msg]
+seriesChip naming told =
+  foldMap (\series' -> [Element.el "span" ["series-chip"] [Element.attr "title" (Text.pack "A best-of-three match: two wins take it")] [Element.text (Series.heading naming told series')]])
+
 -- | A puzzle's goal on the turn bar; nothing where it is empty.
 goalChip :: Text.Text -> [Html.Html msg]
 goalChip said =
@@ -595,7 +604,7 @@ table naming request screen passing controls given prompt =
         (Just b, Just r) -> Board.linking b (Card.object r) given
         _ -> given
    in Element.el "main" ["game"] [] $
-        foldMap (\b -> [Board.turnBar naming [passing] (seatChip naming (seatNamed screen) b <> goalChip (goal screen) <> subgameChip (Request.depth request) <> Clock.view naming (viewerOf request) (seatNamed screen) (clocks screen) <> controls) b]) board
+        foldMap (\b -> [Board.turnBar naming [passing] (seatChip naming (seatNamed screen) b <> goalChip (goal screen) <> seriesChip naming (if seatNamed screen then Nothing else viewerOf request) (series screen) <> subgameChip (Request.depth request) <> Clock.view naming (viewerOf request) (seatNamed screen) (clocks screen) <> controls) b]) board
           <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view naming marks (written screen) b]) board)]
           <> foldMap (Board.hand naming marks) board
           <> side (Text.pack "Your decision") prompt (reading screen) (\r -> board >>= \b -> sheetFor naming request (written screen) b marks r) (logView naming board (viewerOf request) screen)
@@ -947,15 +956,19 @@ blockOffer offer = do
 -- screen has them.
 handOff :: Naming.Naming -> Request.Request -> Html.Html Event
 handOff naming request =
-  let seat = Question.seat (Request.question request)
-   in Element.el
-        "main"
-        ["handoff"]
-        []
-        [ Element.el "div" ["handoff-bar"] [] [Bar.settingsButton Icon.MkGear "Settings" Nothing Nothing Nothing],
-          Element.el "p" [] [] [Html.text $ Text.pack "Pass the screen to " <> Wording.player naming seat <> Text.pack " to " <> asking (Question.kind (Request.question request)) <> foldMap (\p -> Text.pack ", deciding for " <> Wording.player naming p) (Question.for (Request.question request)) <> Text.pack "."],
-          primary MkReady $ Text.pack "Ready"
-        ]
+  passScreen naming (Question.seat (Request.question request)) (asking (Question.kind (Request.question request)) <> foldMap (\p -> Text.pack ", deciding for " <> Wording.player naming p) (Question.for (Request.question request))) MkReady
+
+-- | The screen passed to this seat, to do this.
+passScreen :: Naming.Naming -> PlayerId.PlayerId -> Text.Text -> msg -> Html.Html msg
+passScreen naming seat what ready =
+  Element.el
+    "main"
+    ["handoff"]
+    []
+    [ Element.el "div" ["handoff-bar"] [] [Bar.settingsButton Icon.MkGear "Settings" Nothing Nothing Nothing],
+      Element.el "p" [] [] [Html.text $ Text.pack "Pass the screen to " <> Wording.player naming seat <> Text.pack " to " <> what <> Text.pack "."],
+      Element.button ["primary"] ready [Element.string "Ready"]
+    ]
 
 -- | What a seat is asked, as a verb phrase, said where every player sees
 -- it (handOff): "decide" for a question asked only of a hidden card, which
@@ -2238,18 +2251,26 @@ passingTo naming shown offer =
   let farthest = Protocol.field "exhausted" offer == Just (R.Boolean True)
    in foldMap (Text.pack (if farthest then " as far as possible, to " else " to ") <>) (Protocol.field "upTo" offer >>= stepNamed naming shown)
 
--- | The place a step of everyone passing is at: what is on the stack, or in
--- passing to a later step, the step it is in and what is on the stack, if
--- anything.
+-- | Whether a shortcut goes through more than one step of the turn: every
+-- player passing to a later one, or a pass that leaves the one it begins in.
+spans :: R.Reply -> Bool
+spans offer =
+  let durings = fmap (Protocol.field "during") (Foldable.fold (Protocol.field "steps" offer >>= Protocol.arrayOf))
+   in Maybe.isJust (Protocol.field "upTo" offer) || Foldable.any (/= take 1 durings) (fmap List.singleton durings)
+
+-- | The place a step of a shortcut is at: what is on the stack, or where it
+-- goes through more than one step, the step it is in and what is on the stack,
+-- if anything.
 passedAt :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Maybe R.Reply -> Text.Text
 passedAt naming shown offer taken = case taken >>= Protocol.field "during" >>= stepNamed naming shown of
-  Just at | Maybe.isJust (Protocol.field "upTo" offer) -> Text.pack "in " <> at <> foldMap (const (Text.pack " " <> stackAt shown taken)) (taken >>= Protocol.field "top")
+  Just at | spans offer -> Text.pack "in " <> at <> foldMap (const (Text.pack " " <> stackAt shown taken)) (taken >>= Protocol.field "top")
   _ -> stackAt shown taken
 
 -- | The steps of a pass a shortcut repeats (CR 733.2a), each in words with
 -- what is chosen before the next; where all are passes, with where each is
 -- (`passedAt`), which is all that tells them apart, those at one place in
--- passing to a later step together.
+-- passing to a later step together. A pass that goes through more than one step
+-- says each as it comes to it.
 shortcutSteps :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> [Text.Text]
 shortcutSteps naming shown offer =
   let seated pid phrase =
@@ -2266,7 +2287,13 @@ shortcutSteps naming shown offer =
       together taken = foldMap (Offer.capitalised . place) (take 1 taken) <> Text.pack ", " <> Text.intercalate (Text.pack ", then ") (fmap (foldMap (\(seat, does) -> seat <> Text.pack " " <> does) . acting) taken)
    in case Protocol.field "upTo" offer of
         Just _ | allPass steps -> fmap together (List.groupBy (\one other -> place one == place other) steps)
-        _ -> fmap worded steps
+        _
+          | spans offer && not (allPass steps) ->
+              let durings = fmap (Protocol.field "during") steps
+                  opening was taken = Monad.guard (was /= Protocol.field "during" taken) *> (Protocol.field "during" taken >>= stepNamed naming shown)
+                  said was taken = maybe (worded taken) (\at -> Text.pack "In " <> at <> Text.pack ": " <> worded taken) (opening was taken)
+               in zipWith said (Nothing : durings) steps
+          | otherwise -> fmap worded steps
 
 -- | What a step of a pass does, as a verb phrase.
 stepPhrase :: Maybe Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text

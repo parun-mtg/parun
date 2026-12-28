@@ -61,6 +61,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.ManaSourceSpec as ManaSourceSpec
 import qualified Parun.Play.Offer as Offer
 import qualified Parun.Play.Protocol as Protocol
+import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
@@ -614,6 +615,17 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "asked: a puzzle, another" (chip (asked puzzle), chip (asked Question.Web.blank)) (True, False)
     Spec.assertEqWith s "watching: a puzzle, another" (fmap chip (watched puzzle), fmap chip (watched Question.Web.blank)) (Just True, Just False)
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "goal-chip") (Html.toText (asked Question.Web.blank)))) "no empty chip"
+
+  Spec.it s "a match's game and score show on the turn bar, to the seat as You unless the screen is shared, and nothing in a single game" $ do
+    let request = requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
+        match = Question.Web.blank {Question.Web.series = Just (Series.after Nothing (Series.MkWonBy S.alice) (Series.new []))}
+        asked = Html.toText . Question.Web.view Wording.unnamed request
+        watched = fmap Html.toText . Question.Web.watching Wording.unnamed (Just S.alice) [S.bob] False request
+        chip said = Text.isInfixOf (Text.pack (">" <> said <> "</span>"))
+    Spec.assertBool s (chip "Game 2, you lead 1-0" (asked match)) "asked"
+    Spec.assertEqWith s "watching" (fmap (chip "Game 2, you lead 1-0") (watched match)) (Just True)
+    Spec.assertBool s (chip "Game 2, Player 1 leads 1-0" (asked match {Question.Web.seatNamed = True})) "shared"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "series-chip") (asked Question.Web.blank))) "a single game"
 
   Spec.it s "a seat named in the lobby is called by its name wherever the screen names it" $ do
     let gs0 = Setup.emptyGame S.bothPlayers
@@ -1918,6 +1930,18 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "CR 400.2 a card in hand only by the choice's kind" (told holding held) (entry [])
     Spec.assertEqWith s "a permanent gone since, by the name it had" (sacrificed >>= uncurry told) (sacrificed >>= \(_, oid) -> entry [(Text.pack "answer", R.Object [(Text.pack "object", chosen oid), (Text.pack "name", R.Text (Text.pack "Grizzly Bears"))])])
     Spec.assertEqWith s "a permanent by itself" (told standing' shown) (entry [(Text.pack "answer", chosen shown)])
+
+  Spec.it s "CR 733.2a / 733.2b a pass that goes through a combat says each step it comes to, and who attacks, bands and blocks in it" $ do
+    loop <- ShortcutSpec.ventmaw s registry ["Benalish Hero"] ["Fog Bank"]
+    let visited times = ShortcutSpec.visiting [Phase.PostcombatMain] loop Map.empty (ShortcutSpec.planned 1 [times])
+        proposed = visited 0 >>= standingRequest >>= \request -> pure (pageText request Set.empty)
+        reviewed = do
+          (pid, proposal, points) <- visited 1 >>= Maybe.listToMaybe . ShortcutSpec.reviews . ShortcutSpec.planOf
+          pure (requestFor (ShortcutSpec.board loop) (Prompt.ReviewShortcut (Decider.MkDecider pid) pid proposal points))
+        says piece = fmap (Text.isInfixOf (Text.pack piece))
+    Spec.assertEqWith s "the attack" (says "In your beginning of combat: You passPlayer 2 passes, then you declare attackers: Savage Ventmaw, Benalish Hero, then you declare bands: Savage Ventmaw (Benalish Hero)In your declare attackers step: You pass" proposed) (Just True)
+    Spec.assertEqWith s "the block" (says "Player 2 passes, then declares blockers: Fog Bank (Savage Ventmaw)In your declare blockers step: You pass" proposed) (Just True)
+    Spec.assertEqWith s "where Bob may stop it" (reviewed >>= \request -> tapOn request (Set.singleton (0, 0)) "In Player 1's declare attackers step") (Just (Question.Web.MkReplied (R.Number 1)))
 
   Spec.it s "CR 733.2a / 733.2b everyone passing until the stack is empty is proposed beside Pass, and stopped by what is on the stack" $ do
     found <- ShortcutSpec.wardens s registry Limits.standard

@@ -9,7 +9,7 @@
   kinds: that player has priority and is offered something besides what the
   shortcut has them do, a mana ability included; or it has them choose something
   later, before the next player gets priority -- a target, a "may" as an ability
-  resolves -- whoever has priority in it. Either way the shortcut ends as the
+  resolves, blocks as the next step begins -- whoever has priority in it. Either way the shortcut ends as the
   decision begins, the last place before the choice where a player has priority
   (CR 733.2a), and play goes on by hand. Where what they did with priority was
   all they chose in it, that action is off their menu until one of theirs
@@ -35,7 +35,8 @@
   `Parun.Engine.Engine.priorityDecision`; proved by the scenarios
   shortcut/cr-733-2b-733-2c-a-player-stops-a-shortcut-where-they-can-act-and-may-not-pass-there,
   shortcut/cr-733-2b-733-2c-a-player-stops-a-shortcut-where-they-acted-and-may-not-act-so-there,
-  shortcut/cr-733-2b-a-player-stops-a-shortcut-before-a-choice-they-make-without-priority and
+  shortcut/cr-733-2b-a-player-stops-a-shortcut-before-a-choice-they-make-without-priority,
+  shortcut/cr-733-2b-a-player-stops-a-shortcut-before-declaring-blockers-in-a-later-combat and
   shortcut/cr-733-2a-733-2b-a-player-stops-a-shortcut-before-a-choice-where-its-proposer-has-priority,
   and by `Parun.ShortcutSpec`.
-- **Issue**: #878, #15460.
+- **Issue**: #878, #15460, #16305.
