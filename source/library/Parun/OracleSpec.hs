@@ -1252,12 +1252,13 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s Nothing (Oracle.render (withFace (\f -> f {Face.replacementEffects = [tapped {PrintedReplacement.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.Literal 1) Comparison.AtLeast (Quantity.Literal 1)))}]})))
 
   -- CR 614.1a / 700.4: a creature's dying replaced by its return to hand
-  -- (Necromancer's Magemark); one from anywhere is not spelled out.
+  -- (Necromancer's Magemark). Only a permanent is a creature you control (CR
+  -- 108.4), whether or not the data says where it is.
   Spec.it s "render prints a creature returned to hand instead of dying" $ do
     let mine = [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.HasAttached (Filter.HasSubtype Subtype.Aura)]
         returning f = withFace (\g -> g {Face.replacementEffects = [PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.ZoneChangeR (ZoneChangeR.MkZoneChangeR (ZoneChangePattern.MkZoneChangePattern (Just Zone.Graveyard) (ControllerRelation.Related PlayerRelation.AnyPlayer) f Nothing Nothing False) Zone.Hand False False LibraryPosition.defaultValue False Nothing Seq.empty)) Set.empty Nothing]})
     Spec.assertBool s (Oracle.says (returning (Filter.And (Filter.IsInZone Zone.Battlefield : mine))) spark (Text.pack "If a creature you control that's enchanted would die, return it to its owner's hand instead.")) "would die"
-    Spec.assertEq s Nothing (Oracle.render (returning (Filter.And mine)))
+    Spec.assertEq s (Just (Text.pack "If an enchanted creature you control would die, return it to its owner's hand instead.")) (Oracle.render (returning (Filter.And mine)))
 
   -- CR 509.1g: a pump for each creature blocking the source (Gang of Elk) or
   -- the creature an event names (Beastmaster's Magemark).

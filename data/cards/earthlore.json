@@ -87,19 +87,7 @@
                         "type": "And",
                         "value": [
                           {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "HasCardType",
-                                "value": "Land"
-                              },
-                              {
-                                "type": "HasAttached",
-                                "value": {
-                                  "type": "IsSource"
-                                }
-                              }
-                            ]
+                            "type": "IsHostOfSource"
                           },
                           {
                             "type": "Not",

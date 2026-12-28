@@ -102,11 +102,11 @@
                               "type": "And",
                               "value": [
                                 {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
+                                  "type": "IsAttacking"
                                 },
                                 {
-                                  "type": "IsAttacking"
+                                  "type": "HasCardType",
+                                  "value": "Creature"
                                 },
                                 {
                                   "type": "HeldBy",
@@ -143,19 +143,7 @@
                         "type": "And",
                         "value": [
                           {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "HasCardType",
-                                "value": "Land"
-                              },
-                              {
-                                "type": "HasAttached",
-                                "value": {
-                                  "type": "IsSource"
-                                }
-                              }
-                            ]
+                            "type": "IsHostOfSource"
                           },
                           {
                             "type": "Not",
@@ -280,9 +268,25 @@
                       "value": {
                         "comparison": "Exactly",
                         "measured": {
-                          "type": "ObjectCounters",
+                          "type": "Count",
                           "value": {
-                            "type": "Time"
+                            "aggregation": {
+                              "type": "Total",
+                              "value": {
+                                "type": "ObjectCounters",
+                                "value": {
+                                  "type": "Time"
+                                }
+                              }
+                            },
+                            "filter": {
+                              "type": "And",
+                              "value": []
+                            },
+                            "scope": {
+                              "type": "OverBound",
+                              "value": "self"
+                            }
                           }
                         },
                         "threshold": {

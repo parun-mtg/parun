@@ -836,10 +836,10 @@ qualifiedHost quotation =
       asserted =
         Grammar.choice
           [ Grammar.before " is " (Grammar.choice [quality, Grammar.exactly "face down" Filter.IsFaceDown]),
-            Grammar.before " isn't " (Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing) quality),
-            Grammar.before " has " Condition.able,
-            Grammar.before " doesn't have " Condition.unable
+            Grammar.before " isn't " (Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing) quality)
           ]
+      -- Which no words before "creature" say.
+      equipped = Grammar.choice [Grammar.before " has " Condition.able, Grammar.before " doesn't have " Condition.unable]
       -- In the order 'host' gives them.
       whole f g =
         let attached = Filter.HasAttached Filter.IsSource
@@ -857,9 +857,9 @@ qualifiedHost quotation =
         Monad.guard (whole f g == who && plainly g) *> [(f, g)]
       saidOf :: (Noun.Conjunct -> Noun.Conjunct -> [Either Modification Rule] -> a) -> (a -> Maybe (Affected.Affected, [Either Modification Rule])) -> Grammar a -> Grammar (Affected.Affected, [Either Modification Rule])
       saidOf arrange make g = (Grammar.partial make (const Nothing) g) {Grammar.render = \s (who, ms) -> halves who >>= \(f, h) -> Grammar.render g s (arrange f h ms)}
-      before_ = saidOf (\f g ms -> ((f, g), ms)) (\((f, g), ms) -> Monad.guard (plainly g) *> Just (whole f g, ms)) (Grammar.both (Reference.noting (\(f, g) -> Reference.bearing (Noun.conjuncts f <> Noun.conjuncts g)) (Grammar.before "As long as " (Grammar.both host asserted))) (Grammar.choice [Grammar.before ", it " said, Grammar.before ", it's " (being quotation number)]))
+      before_ g_ = saidOf (\f g ms -> ((f, g), ms)) (\((f, g), ms) -> Monad.guard (plainly g) *> Just (whole f g, ms)) (Grammar.both (Reference.noting (\(f, g) -> Reference.bearing (Noun.conjuncts f <> Noun.conjuncts g)) (Grammar.before "As long as " (Grammar.both host g_))) (Grammar.choice [Grammar.before ", it " said, Grammar.before ", it's " (being quotation number)]))
       after_ = saidOf (\f g ms -> ((f, ms), g)) (\((f, ms), g) -> Monad.guard (plainly g) *> Just (whole f g, ms)) (Grammar.both (Grammar.both (Grammar.after host " ") said) (Grammar.before " as long as it's " quality))
-   in Scope.rarely (Grammar.choice [before_, Grammar.mentioning " as long as it's " after_])
+   in Grammar.choice [Scope.rarely (Grammar.choice [before_ asserted, Grammar.mentioning " as long as it's " after_]), before_ equipped]
 
 -- | "All creatures able to block ~ do so", "all Walls able to block ~ do so" (CR
 -- 509.1c).

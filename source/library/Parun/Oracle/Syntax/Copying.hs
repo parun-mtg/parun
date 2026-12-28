@@ -50,6 +50,7 @@ import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -276,6 +277,7 @@ original =
       one = ObjectRef.OneAmong CardSelection.ByChoice . ObjectRef.EachCardInExiledPile . pile . Just
       held = Grammar.embed one (\r -> case r of ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.EachCardInExiledPile p) | Just f <- EachCardInExiledPile.filter p, r == one f -> Just f; _ -> Nothing)
       graveyard = ZoneScope.Scoped . PlayerScope.Related
+      hosted = ObjectRef.HostOfBound (HostOfBound.MkHostOfBound Target.selfSlot Nothing False)
    in Grammar.choice
         [ Reference.inSlot . Reference.lastKnown $
             Grammar.choice
@@ -287,7 +289,8 @@ original =
                 Reference.targetCardIn (graveyard PlayerRelation.You) Nothing " in your graveyard" Oracle.Filter.Singular,
                 Reference.targetCardIn (graveyard PlayerRelation.AnyPlayer) Nothing " in a graveyard" Oracle.Filter.Singular
               ],
-          Reference.hosting,
+          -- As the permanent it is attached to last existed, too.
+          Grammar.partial (const (Just hosted)) (\r -> Monad.guard (r == hosted) *> Just (ObjectRef.EachMatching Filter.IsHostOfSource)) Reference.hosting,
           -- What the source's own abilities exiled (CR 607.2a).
           Grammar.admitting (\s _ -> Maybe.isNothing (Scope.exiled s) && Maybe.isNothing (Scope.adrift s) && not (Scope.banishing s)) (Grammar.exactly "the exiled card" (ObjectRef.EachCardInExiledPile (pile Nothing))),
           Grammar.admitting (\s _ -> Scope.banishing s) (Grammar.exactly "the exiled card" (ObjectRef.InSlot Target.exiledSlot)),

@@ -145,22 +145,10 @@
                         }
                       },
                       {
-                        "type": "ForEach",
+                        "type": "Designate",
                         "value": {
-                          "body": [
-                            {
-                              "type": "Designate",
-                              "value": {
-                                "designation": "Suspected",
-                                "slot": "skeleton"
-                              }
-                            }
-                          ],
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "token"
-                          },
-                          "slot": "skeleton"
+                          "designation": "Suspected",
+                          "slot": "token"
                         }
                       }
                     ]

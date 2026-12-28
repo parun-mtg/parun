@@ -634,7 +634,10 @@ ofHost :: Grammar Condition.Condition
 ofHost =
   let standing_ = Filter.And . (Filter.IsHostOfSource :) . Noun.conjuncts
       its = Grammar.partial (const (Just ())) (const (Just (ObjectRef.EachMatching Filter.IsHostOfSource))) Reference.hosting
-      posed = Grammar.choice [quality, Grammar.exactly "face down" Filter.IsFaceDown]
+      -- "A creature with the greatest power" is one to choose, among those that
+      -- could be, and here there is no other.
+      alone f = Foldable.all (\g -> case g of Filter.Measures m | Operand.OfEachOtherCandidate _ <- Measures.operand m -> False; _ -> True) (Noun.conjuncts f)
+      posed = Grammar.choice [Grammar.admitting (const alone) quality, Grammar.exactly "face down" Filter.IsFaceDown]
    in Grammar.embed
         (\((), f) -> Comparing.least 1 (Quantity.Count (Count.members Zone.Battlefield Count.anyone (standing_ f))))
         (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Filter.And (Filter.IsHostOfSource : fs@(_ : _)) <- Count.Type.filter n -> Just ((), Noun.conjunction fs); _ -> Nothing)

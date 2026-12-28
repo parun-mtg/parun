@@ -63,9 +63,9 @@
                             "type": "UntilEndOfTurn"
                           },
                           "ref": {
-                            "type": "HostOfBound",
+                            "type": "EachMatching",
                             "value": {
-                              "slot": "self"
+                              "type": "IsHostOfSource"
                             }
                           }
                         }
@@ -73,9 +73,9 @@
                       {
                         "type": "Untap",
                         "value": {
-                          "type": "HostOfBound",
+                          "type": "EachMatching",
                           "value": {
-                            "slot": "self"
+                            "type": "IsHostOfSource"
                           }
                         }
                       },
@@ -92,9 +92,9 @@
                             }
                           },
                           "ref": {
-                            "type": "HostOfBound",
+                            "type": "EachMatching",
                             "value": {
-                              "slot": "self"
+                              "type": "IsHostOfSource"
                             }
                           }
                         }

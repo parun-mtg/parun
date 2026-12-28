@@ -418,6 +418,10 @@ pooled pool implied =
       match (p, f) = Monad.guard (p == pool) *> Just (implied <> foldMap Noun.conjuncts f)
    in (make, match)
 
+-- | The slot card data has the source's host deal damage as.
+hostDealer :: SlotName.SlotName
+hostDealer = SlotName.MkSlotName (Text.pack "enchanted")
+
 -- | The conjuncts with "other" among them, whose word a determiner says: other
 -- than the target named last, or than the source or what became of it.
 other :: Grammar [Noun.Conjunct] -> Grammar [Noun.Conjunct]
@@ -434,7 +438,9 @@ otherwise_ buried g =
             unmoved = Foldable.notElem Target.selfSlot (Scope.antecedent s) || Foldable.null bound
             -- An Aura's "other creatures" are other than the one it enchants.
             itself = Monad.guard (Scope.permanent s && Set.notMember (Filter.HasSubtype Subtype.Aura) (Scope.kinds s) && unmoved && Foldable.all (\slot -> Foldable.elem slot [Target.becameSlot, Trigger.attackingCreature]) bound) *> [Filter.IsSource]
-         in (fmap (Filter.Not . Filter.IsBound) bound, fmap Filter.Not itself)
+         in (fmap (Filter.Not . unlike) bound, fmap Filter.Not itself)
+      -- That slot is filled only as the damage is dealt, after targets are chosen.
+      unlike slot = if slot == hostDealer then Filter.HasAttached Filter.IsSource else Filter.IsBound slot
       -- Where the event's object and the source are both to be told from, the
       -- word is of the one the description could be of: "whenever a Mountain
       -- enters, if you control five other Mountains".
@@ -1038,10 +1044,13 @@ holder =
             (\(slot, role) -> Monad.guard (slot /= Target.selfSlot) *> Just (PlayerRef.HolderOfBound role Hop.Itself slot))
             (\p -> case p of PlayerRef.HolderOfBound role Hop.Itself slot -> Just (slot, role); _ -> Nothing)
             (Grammar.both (Grammar.after whose " ") roles),
+          -- Of the source's host, while the source is on it. What an instruction
+          -- says of that player the data asks of the host it has named
+          -- (docs/decisions/whether-an-aura-whose-host-left-first-still-reads-that-hosts-controller.md).
           Grammar.partial
             (\((), role) -> Just (PlayerRef.HolderOfBound role Hop.Host Target.selfSlot))
             (\p -> case p of PlayerRef.HolderOfBound role Hop.Host slot | slot == Target.selfSlot -> Just ((), role); _ -> Nothing)
-            (Grammar.both (Grammar.after (Grammar.choice [lodged (<> "'s") ["its"] (), Grammar.partial (const (Just ())) (const (Just (ObjectRef.EachMatching Filter.IsHostOfSource))) (possessed hosting)]) " ") roles),
+            (Grammar.both (Grammar.after (lodged (<> "'s") ["its"] ()) " ") roles),
           Grammar.partial
             (\(ref, role) -> case ref of ObjectRef.AllOf refs -> fmap (PlayerRef.HoldersOfBound role Hop.Itself) (traverse (\r -> case r of ObjectRef.InSlot slot -> Just slot; _ -> Nothing) refs); _ -> Nothing)
             (\p -> case p of PlayerRef.HoldersOfBound role Hop.Itself slots -> Just (ObjectRef.AllOf (fmap ObjectRef.InSlot slots), role); _ -> Nothing)
@@ -1054,10 +1063,14 @@ possessor = possessed holder
 
 -- | "That player", known only as who held an object.
 whomever :: Grammar PlayerRef.PlayerRef
-whomever =
+whomever = whomeverAs "that player"
+
+-- | 'whomever', in the words given.
+whomeverAs :: String -> Grammar PlayerRef.PlayerRef
+whomeverAs words_ =
   let named p = case p of
         PlayerRef.Relative _ -> Nothing
-        _ -> Just "that player"
+        _ -> Just words_
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.anything,
           Grammar.parse = \s t -> do
@@ -1080,13 +1093,14 @@ choosing = noting (\p s -> s {Scope.whom = Just p, Scope.person = Nothing}) (Nou
 chosenTheir :: Grammar PlayerRef.PlayerRef
 chosenTheir = Grammar.admitting (\s _ -> Scope.whom s == Just chosenPlayer) (Grammar.exactly "their" chosenPlayer)
 
--- | "They", the player named last, or "those players each", the opponents just
+-- | "They", the player named last (or who held the object named last), or "those players each", the opponents just
 -- dealt damage; either takes a plural verb.
 severally :: Grammar PlayerRef.PlayerRef
 severally =
   let opponents = PlayerRef.Relative PlayerRelation.Opponent
    in Grammar.choice
         [ Grammar.embed PlayerRef.InSlot (\p -> case p of PlayerRef.InSlot s -> Just s; _ -> Nothing) (they "they "),
+          Grammar.admitting (\s _ -> Maybe.isNothing (Scope.person s)) (whomeverAs "they "),
           Grammar.embed PlayerRef.EachInSlot (\p -> case p of PlayerRef.EachInSlot s -> Just s; _ -> Nothing) (Grammar.after targetPlayers " each "),
           Grammar.admitting (\s _ -> Scope.whom s == Just opponents) (Grammar.exactly "those players each " opponents),
           -- "You and target opponent each".

@@ -142,12 +142,8 @@ damage mood =
       it = Grammar.choice [Grammar.admitting (\s _ -> Scope.spoken s) (Grammar.exactly "it" Target.selfSlot), Grammar.admitting (\s _ -> not (Scope.spoken s)) (Reference.lastKnown (Reference.pronoun "it"))]
       dealers = Grammar.choice [Reference.again named it, Reference.granting, Reference.lastKnown Reference.that, Reference.banished False ["that card"], Reference.targetPermanent Oracle.Filter.Singular]
       -- What the source is attached to, which the damage names by a slot of its own.
-      hosted = Reference.noting (\_ s -> s {Scope.antecedent = [hostDealer], Scope.housed = False}) (Grammar.partial (const (Just hostDealer)) (\slot -> Monad.guard (slot == hostDealer) *> Just (ObjectRef.EachMatching Filter.IsHostOfSource)) (Grammar.choice [Reference.hosting, Reference.tenant (ObjectRef.EachMatching Filter.IsHostOfSource)]))
+      hosted = Reference.noting (\_ s -> s {Scope.antecedent = [Reference.hostDealer], Scope.housed = False}) (Grammar.partial (const (Just Reference.hostDealer)) (\slot -> Monad.guard (slot == Reference.hostDealer) *> Just (ObjectRef.EachMatching Filter.IsHostOfSource)) (Grammar.choice [Reference.hosting, Reference.tenant (ObjectRef.EachMatching Filter.IsHostOfSource)]))
    in Grammar.choice [dealing (Grammar.after dealers verb), Reference.noting (const Reference.lodging) (rehoused (dealing (Grammar.after hosted verb)))]
-
--- | The slot card data has the source's host deal damage as.
-hostDealer :: SlotName.SlotName
-hostDealer = SlotName.MkSlotName (Text.pack "enchanted")
 
 -- | "It deals 1 damage to its owner", whose owner card data asks of the source's
 -- host.
@@ -159,7 +155,7 @@ rehoused =
       moved from to r = case r of
         ObjectRef.Players who | PlayerRef.HolderOfBound role hop slot <- PlayersWho.players who, (hop, slot) == from -> ObjectRef.Players who {PlayersWho.players = uncurry (PlayerRef.HolderOfBound role) to}
         _ -> r
-      own = (Hop.Itself, hostDealer)
+      own = (Hop.Itself, Reference.hostDealer)
       source = (Hop.Host, Target.selfSlot)
    in Grammar.embed (across own source) (Just . across source own)
 
@@ -181,7 +177,7 @@ dealing dealers =
           DealDamage.MkDealDamage
             { DealDamage.parts = Seq.fromList (fmap (\(n, r) -> DamagePart.MkDamagePart r n) parts),
               DealDamage.dealer = if dealer == Target.selfSlot then Nothing else Just dealer,
-              DealDamage.dealers = Monad.guard (dealer == hostDealer) *> Just (ObjectRef.HostOfBound (HostOfBound.MkHostOfBound Target.selfSlot Nothing True)),
+              DealDamage.dealers = Monad.guard (dealer == Reference.hostDealer) *> Just (ObjectRef.HostOfBound (HostOfBound.MkHostOfBound Target.selfSlot Nothing True)),
               DealDamage.excess = redirected,
               DealDamage.tally = Nothing,
               DealDamage.damaged = Nothing,

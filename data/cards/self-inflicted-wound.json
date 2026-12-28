@@ -29,10 +29,6 @@
                         "type": "And",
                         "value": [
                           {
-                            "type": "HasCardType",
-                            "value": "Creature"
-                          },
-                          {
                             "type": "Or",
                             "value": [
                               {
@@ -44,12 +40,15 @@
                                 "value": "White"
                               }
                             ]
+                          },
+                          {
+                            "type": "HasCardType",
+                            "value": "Creature"
                           }
                         ]
                       },
-                      "permanents": "sacrificed",
                       "players": {
-                        "type": "InSlot",
+                        "type": "EachInSlot",
                         "value": "target"
                       },
                       "quantity": {
@@ -61,32 +60,6 @@
                 ]
               },
               {
-                "condition": {
-                  "type": "Compares",
-                  "value": {
-                    "comparison": "AtLeast",
-                    "measured": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": []
-                        },
-                        "scope": {
-                          "type": "OverBound",
-                          "value": "sacrificed"
-                        }
-                      }
-                    },
-                    "threshold": {
-                      "type": "Literal",
-                      "value": 1
-                    }
-                  }
-                },
                 "effects": [
                   {
                     "type": "LoseLife",
@@ -101,7 +74,13 @@
                       }
                     }
                   }
-                ]
+                ],
+                "ifTaken": {
+                  "type": "AnyTaken",
+                  "value": [
+                    0
+                  ]
+                }
               }
             ],
             "targetSlots": {

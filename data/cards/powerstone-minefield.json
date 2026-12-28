@@ -26,57 +26,31 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "Attacks",
-            "value": {
-              "type": "Attacker",
-              "value": {
-                "creature": {
-                  "type": "HasCardType",
-                  "value": "Creature"
+            "type": "AnyOf",
+            "value": [
+              {
+                "type": "Attacks",
+                "value": {
+                  "type": "Attacker",
+                  "value": {
+                    "creature": {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    }
+                  }
+                }
+              },
+              {
+                "type": "Blocks",
+                "value": {
+                  "creature": {
+                    "type": "HasCardType",
+                    "value": "Creature"
+                  },
+                  "role": "Blocker"
                 }
               }
-            }
-          },
-          "modal": {
-            "modes": [
-              {
-                "clauses": [
-                  {
-                    "effects": [
-                      {
-                        "type": "DealDamage",
-                        "value": {
-                          "parts": [
-                            {
-                              "quantity": {
-                                "type": "Literal",
-                                "value": 2
-                              },
-                              "ref": {
-                                "type": "InSlot",
-                                "value": "thatAttackingCreature"
-                              }
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
             ]
-          }
-        },
-        {
-          "condition": {
-            "type": "Blocks",
-            "value": {
-              "creature": {
-                "type": "HasCardType",
-                "value": "Creature"
-              },
-              "role": "Blocker"
-            }
           },
           "modal": {
             "modes": [
@@ -94,8 +68,17 @@
                                 "value": 2
                               },
                               "ref": {
-                                "type": "InSlot",
-                                "value": "thatBlocker"
+                                "type": "AllOf",
+                                "value": [
+                                  {
+                                    "type": "InSlot",
+                                    "value": "thatAttackingCreature"
+                                  },
+                                  {
+                                    "type": "InSlot",
+                                    "value": "thatBlocker"
+                                  }
+                                ]
                               }
                             }
                           ]
