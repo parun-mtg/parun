@@ -106,7 +106,14 @@ data Builder = MkBuilder
     -- | Whether a narrow screen shows the search's filters.
     filtersOpen :: Bool,
     -- | Whether a narrow screen shows the deck in place of the search.
-    deckShown :: Bool
+    deckShown :: Bool,
+    -- | The event the deck is built for, as its player calls it: its pool and
+    -- format are the event's, and it enters the event rather than being saved.
+    event :: Maybe Text.Text,
+    -- | The list its problems were found in, once checked.
+    checkedAt :: Maybe Text.Text,
+    -- | The name a copy was last saved under, of a deck built for an event.
+    copied :: Maybe Text.Text
   }
   deriving (Eq, Show)
 
@@ -186,6 +193,8 @@ data Event
     MkToggleFilters
   | -- | Switches a narrow screen between the search and the deck.
     MkToggleDeck
+  | -- | Enters the event with the deck; the shell does it.
+    MkEnter
   deriving (Eq, Show)
 
 -- | An empty casual deck, among these formats, its cards not yet indexed.
@@ -223,15 +232,53 @@ new named =
       aliases = Map.empty,
       recent = [],
       filtersOpen = False,
-      deckShown = False
+      deckShown = False,
+      event = Nothing,
+      checkedAt = Nothing,
+      copied = Nothing
     }
+
+-- | The builder on a deck for this event, from its list as far as it is
+-- built: its pool is the cards the list names, wherever it holds them.
+forEvent :: Text.Text -> Text.Text -> Builder -> Builder
+forEvent called listed builder =
+  let opened = open Nothing Text.empty listed builder
+      named = Map.unionWith (+) (deck opened) (zoneOf DeckList.Side opened)
+   in (withZone DeckList.Side Map.empty opened)
+        { event = Just called,
+          format = Text.pack "limited",
+          pool = Just (Maybe.fromMaybe named (pool opened)),
+          scope = MkPoolCards
+        }
+
+-- | Whether this changes what an event settles of its deck: its pool, its
+-- format, or that every card goes in its main deck.
+fixed :: Event -> Bool
+fixed what = case what of
+  MkFormat -> True
+  MkPoolChoice -> True
+  MkPoolText -> True
+  MkUsePool -> True
+  MkClosePool -> True
+  MkDropPool -> True
+  MkTarget _ -> True
+  MkAdd section _ -> section /= DeckList.Main
+  _ -> False
+
+-- | Why the deck may not enter its event as it stands; none where it may.
+refusals :: Builder -> [Text.Text]
+refusals builder
+  | Maybe.isJust (loadProblem builder) = Maybe.maybeToList (loadProblem builder)
+  | checkedAt builder /= Just (listText builder) = [Text.pack "Checking the deck\x2026"]
+  | otherwise = problems builder
 
 -- | The builder after an event, the value typed being `typed`. Save, Leave,
 -- and Back with nothing changed are the shell's to carry out.
 update :: Event -> Text.Text -> Builder -> Builder
-update event typed builder =
+update what typed builder =
   let withQuery f = builder {query = f (query builder), showing = CardIndex.cap}
-   in case event of
+   in case what of
+        _ | Maybe.isJust (event builder), fixed what -> builder
         MkSearch -> withQuery (CardSearch.typing typed)
         MkToggleColour c -> withQuery (CardSearch.togglingColour c)
         MkToggleKind k -> withQuery (CardSearch.togglingKind k)
@@ -269,7 +316,7 @@ update event typed builder =
                       target = if target builder == DeckList.Side then DeckList.Main else target builder
                     }
                 else changed
-        MkSaveName -> builder {saveName = typed, saveProblems = []}
+        MkSaveName -> builder {saveName = typed, saveProblems = [], copied = Nothing}
         MkSave -> builder
         MkBack -> builder {leaving = dirty builder}
         MkStay -> builder {leaving = False}
@@ -311,6 +358,7 @@ update event typed builder =
         MkDropPool -> builder {pool = Nothing, scope = if scope builder == MkPoolCards then MkEveryCard else scope builder}
         MkToggleFilters -> builder {filtersOpen = not (filtersOpen builder)}
         MkToggleDeck -> builder {deckShown = not (deckShown builder)}
+        MkEnter -> builder
 
 -- | How many of the cards last added a narrow screen's summary names.
 recentShown :: Int
@@ -342,7 +390,7 @@ listText builder =
 
 -- | The builder with a check's problems, and the cards they name.
 checked :: [Text.Text] -> Set.Set CardName.CardName -> Builder -> Builder
-checked found named builder = builder {problems = found, flagged = named}
+checked found named builder = builder {problems = found, flagged = named, checkedAt = Just (listText builder)}
 
 -- | A card's lines holding this many copies: copies added go on the first,
 -- copies removed come off the last.
@@ -360,9 +408,11 @@ fitted n parts =
           [] -> [(Text.empty, n)]
         else reverse (trimmed (total - n) (reverse parts))
 
--- | The builder once saved as this deck.
+-- | The builder once saved as this deck; an event's, once a copy is.
 saved :: Text.Text -> Builder -> Builder
-saved name builder = builder {savedAs = Just name, baseline = snapshot builder, saveProblems = []}
+saved name builder
+  | Maybe.isJust (event builder) = builder {copied = Just (Text.strip (saveName builder)), saveProblems = []}
+  | otherwise = builder {savedAs = Just name, baseline = snapshot builder, saveProblems = []}
 
 -- | The sections of a list opened beside its main deck, each with how many
 -- cards its lines name, in the order written.
@@ -377,9 +427,9 @@ kept builder =
    in reverse (Foldable.foldl' step [] (rest builder))
 
 -- | Whether the deck, its choices, format or pool differ from when it was
--- last saved or opened.
+-- last saved or opened; never an event's, which keeps each change.
 dirty :: Builder -> Bool
-dirty builder = snapshot builder /= baseline builder
+dirty builder = Maybe.isNothing (event builder) && snapshot builder /= baseline builder
 
 -- | The saved deck a save writes, given the saved decks' names: the one
 -- this deck was saved as, or else the one the typed name makes, unless it
@@ -571,9 +621,39 @@ view builder =
                 [Element.attr "role" (Text.pack "alertdialog")]
                 [Element.el "p" [] [] [Element.string "Leave without saving your changes?"], Element.button [] MkStay [Element.string "Stay"], Element.button ["danger"] MkLeave [Element.string "Leave"]]
             )
-   in Element.keyed "main" ["builder"] [] $
+      naming locked =
+        [ Element.el "label" ["sr-only"] [Element.attr "for" (Text.pack "builder-name")] [Element.string "Deck name"],
+          Element.el
+            "input"
+            ["builder-name"]
+            ([Element.attr "id" (Text.pack "builder-name"), Element.attr "type" (Text.pack "text"), Element.attr "autocomplete" (Text.pack "off"), Element.attr "placeholder" (Text.pack "Deck name"), Element.attr "value" (saveName builder), Element.on "input" MkSaveName] <> (Monad.guard locked *> [Element.attr "disabled" Text.empty]))
+            []
+        ]
+      listed found = Monad.guard (not (Foldable.null found)) *> [Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] (fmap (\p -> Element.el "li" [] [] [Element.text p]) found)]
+      -- An event's: its pool and format said, not offered, Enter with what
+      -- keeps the deck out under it, and a copy to save.
+      eventTop called =
+        [ Element.el
+            "div"
+            ["builder-head"]
+            []
+            [ Element.button ["home-button"] MkBack [Element.string "Back"],
+              Element.el "h1" [] [] [Element.string "Build your deck"],
+              Element.el "button" ["primary", "enter"] ([Element.attr "type" (Text.pack "button"), Element.on "click" MkEnter, Element.attr "aria-describedby" (Text.pack "enter-note")] <> (Monad.guard (not (Foldable.null (refusals builder))) *> [Element.attr "disabled" Text.empty])) [Element.string "Enter with this deck"]
+            ],
+          Element.el "div" ["enter-note"] [Element.attr "id" (Text.pack "enter-note"), Element.attr "aria-live" (Text.pack "polite")] $
+            if Foldable.null (refusals builder)
+              then [Element.el "p" ["muted"] [] [Element.string "Ready. Once you enter, the deck stays as it is for the whole event."]]
+              else [Element.el "ul" ["problems"] [] (fmap (\p -> Element.el "li" [] [] [Element.text p]) (refusals builder))],
+          Element.el "p" ["event-pool", "muted"] [] [Element.text called, Element.string (" \x00b7 Limited \x00b7 " <> show (Foldable.sum (Map.filterWithKey (\card _ -> not (isBasic builder card)) (held builder))) <> " cards in your pool besides basic lands")]
+        ]
+          <> naming False
+          <> [Element.button ["save-copy"] MkSave [Element.string "Save a copy"]]
+          <> fmap (\name -> Element.el "span" ["saved", "chip"] [Element.attr "role" (Text.pack "status")] [Element.text (Text.pack "Saved as " <> name)]) (Maybe.maybeToList (copied builder))
+          <> listed (saveProblems builder)
+   in Element.keyed "main" (["builder"] <> (Monad.guard (Maybe.isJust (event builder)) *> ["for-event"])) [] $
         [ ( Text.pack "top",
-            Element.el "div" ["builder-top"] [] $
+            Element.el "div" ["builder-top"] [] . maybe id (const . eventTop) (event builder) $
               [ Element.el "div" ["builder-head"] [] $
                   [ Element.button ["home-button"] MkBack [Element.string "Back"],
                     Element.el "h1" [] [] [Element.string (if Maybe.isJust (savedAs builder) then "Edit deck" else "New deck")]
@@ -583,39 +663,34 @@ view builder =
                            Monad.guard (not (dirty builder))
                            [Element.el "span" ["saved", "chip"] [] [Element.string "Saved"]]
                        )
-                    <> [Element.button ["primary"] MkSave [Element.string "Save"]],
-                Element.el "label" ["sr-only"] [Element.attr "for" (Text.pack "builder-name")] [Element.string "Deck name"],
-                Element.el
-                  "input"
-                  ["builder-name"]
-                  ([Element.attr "id" (Text.pack "builder-name"), Element.attr "type" (Text.pack "text"), Element.attr "autocomplete" (Text.pack "off"), Element.attr "placeholder" (Text.pack "Deck name"), Element.attr "value" (saveName builder), Element.on "input" MkSaveName] <> (Monad.guard (Maybe.isJust (savedAs builder)) *> [Element.attr "disabled" Text.empty]))
-                  [],
-                Element.el "label" ["sr-only"] [Element.attr "for" (Text.pack "builder-format")] [Element.string "Format"],
-                Element.el
-                  "select"
-                  ["format", "deck-menu"]
-                  [Element.attr "id" (Text.pack "builder-format"), Element.on "change" MkFormat]
-                  (option (format builder) (Text.empty, Text.pack "Casual (no format)") : fmap (\f -> option (format builder) (f, DeckBrowser.formatTitle f)) (formats builder <> (Monad.guard (not (Text.null (format builder)) && Foldable.notElem (format builder) (formats builder)) *> [format builder]))),
-                Element.el "label" ["sr-only"] [Element.attr "for" (Text.pack "builder-pool")] [Element.string "Card pool"],
-                Element.el "select" ["pool", "deck-menu"] [Element.attr "id" (Text.pack "builder-pool"), Element.on "change" MkPoolChoice] $
-                  [option poolValue (Text.empty, Text.pack "Every card")]
-                    <> fmap (\(code, title) -> option poolValue (Text.pack "set:" <> code, title)) (sets builder)
-                    <> ( do
-                           Monad.guard (Maybe.isJust (pool builder))
-                           [option poolValue (Text.pack "pool", Text.pack "The pool")]
-                       )
-                    <> [option poolValue (Text.pack "paste", Text.pack "Paste a pool\x2026")]
+                    <> [Element.button ["primary"] MkSave [Element.string "Save"]]
               ]
+                <> naming (Maybe.isJust (savedAs builder))
+                <> [ Element.el "label" ["sr-only"] [Element.attr "for" (Text.pack "builder-format")] [Element.string "Format"],
+                     Element.el
+                       "select"
+                       ["format", "deck-menu"]
+                       [Element.attr "id" (Text.pack "builder-format"), Element.on "change" MkFormat]
+                       (option (format builder) (Text.empty, Text.pack "Casual (no format)") : fmap (\f -> option (format builder) (f, DeckBrowser.formatTitle f)) (formats builder <> (Monad.guard (not (Text.null (format builder)) && Foldable.notElem (format builder) (formats builder)) *> [format builder]))),
+                     Element.el "label" ["sr-only"] [Element.attr "for" (Text.pack "builder-pool")] [Element.string "Card pool"],
+                     Element.el "select" ["pool", "deck-menu"] [Element.attr "id" (Text.pack "builder-pool"), Element.on "change" MkPoolChoice] $
+                       [option poolValue (Text.empty, Text.pack "Every card")]
+                         <> fmap (\(code, title) -> option poolValue (Text.pack "set:" <> code, title)) (sets builder)
+                         <> ( do
+                                Monad.guard (Maybe.isJust (pool builder))
+                                [option poolValue (Text.pack "pool", Text.pack "The pool")]
+                            )
+                         <> [option poolValue (Text.pack "paste", Text.pack "Paste a pool\x2026")]
+                   ]
                 <> ( do
                        Monad.guard (Maybe.isJust (pool builder))
                        [Element.button ["drop-pool"] MkDropPool [Element.string "Drop pool"]]
                    )
                 <> ( do
-                       Monad.guard (not (Foldable.null (poolProblems builder)))
                        Monad.guard (Maybe.isNothing (pasting builder))
-                       [Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] (fmap (\p -> Element.el "li" [] [] [Element.text p]) (poolProblems builder))]
+                       listed (poolProblems builder)
                    )
-                <> (Monad.guard (not (Foldable.null (saveProblems builder))) *> [Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] (fmap (\p -> Element.el "li" [] [] [Element.text p]) (saveProblems builder))])
+                <> listed (saveProblems builder)
           ),
           ( Text.pack "body",
             Element.el
@@ -625,7 +700,7 @@ view builder =
               [ summary,
                 Element.el "section" ["card-search"] [Element.attr "aria-label" (Text.pack "Cards")] $
                   CardSearch.controls searchEvents CardSearch.kinds (filtersOpen builder) (query builder)
-                    <> [targets]
+                    <> (Monad.guard (Maybe.isNothing (event builder)) *> [targets])
                     -- No basic land goes in a planar deck (CR 901.3).
                     <> ( do
                            Monad.guard (target builder /= planar)
@@ -645,10 +720,8 @@ view builder =
                            [Element.el "ul" ["notices"] [] (fmap (\n -> Element.el "li" [] [] [Element.text n]) (notices builder))]
                        )
                     <> keptNote
-                    <> ( do
-                           Monad.guard (not (Foldable.null (problems builder)))
-                           [Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] (fmap (\p -> Element.el "li" [] [] [Element.text p]) (problems builder))]
-                       )
+                    -- An event's stand under Enter.
+                    <> (if Maybe.isJust (event builder) then [] else listed (problems builder))
                     <> zoneBlock DeckList.Commander "Commander"
                     <> kindBlock "Creatures" DeckBrowser.MkCreature
                     <> kindBlock "Spells" DeckBrowser.MkSpell

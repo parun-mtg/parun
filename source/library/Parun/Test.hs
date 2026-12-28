@@ -211,6 +211,7 @@ import qualified Parun.RingSpec
 import qualified Parun.RoomSpec
 import qualified Parun.SagaSpec
 import qualified Parun.ScenarioSpec
+import qualified Parun.SealedSpec
 import qualified Parun.SearchMulliganSpec
 import qualified Parun.SearchSpec
 import qualified Parun.SeatingSpec
@@ -273,6 +274,7 @@ import qualified Parun.Web.LobbySpec
 import qualified Parun.Web.ManaSpec
 import qualified Parun.Web.NameSpec
 import qualified Parun.Web.NavigateSpec
+import qualified Parun.Web.PacksSpec
 import qualified Parun.Web.RejoinSpec
 import qualified Parun.Web.ReplaySpec
 import qualified Parun.Web.RouteSpec
@@ -529,6 +531,7 @@ spec s dataRoot reference corpus = do
   Parun.ScenarioSpec.perturbSpec s registry
   Parun.ScenarioSpec.referenceSpec dataRoot s
   Parun.ScenarioSpec.spec s registry
+  Parun.SealedSpec.spec s dataRoot registry
   Parun.SearchSpec.spec s registry
   Parun.SearchMulliganSpec.spec s registry
   Parun.SearchSpec.poolSpec dataRoot s registry
@@ -586,6 +589,7 @@ spec s dataRoot reference corpus = do
   Parun.Web.IconSpec.spec s
   Parun.Web.ManaSpec.spec s
   Parun.Web.NameSpec.spec s
+  Parun.Web.PacksSpec.spec s
   Parun.Web.RejoinSpec.spec s
   Parun.Web.SeatingSpec.spec s
   Parun.Web.SideboardingSpec.spec s

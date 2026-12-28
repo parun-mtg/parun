@@ -3009,6 +3009,7 @@ library
     Parun.Play.Protocol
     Parun.Play.Rating
     Parun.Play.Record
+    Parun.Play.Sealed
     Parun.Play.Search
     Parun.Play.Series
     Parun.Play.SeriesSpec
@@ -3058,6 +3059,7 @@ library
     Parun.Scenario.Puzzle
     Parun.Scenario.Reply
     Parun.ScenarioSpec
+    Parun.SealedSpec
     Parun.SearchMulliganSpec
     Parun.SearchSpec
     Parun.SeatingSpec
@@ -4558,6 +4560,8 @@ library
     Parun.Web.Navigate
     Parun.Web.NavigateSpec
     Parun.Web.Onlookers
+    Parun.Web.Packs
+    Parun.Web.PacksSpec
     Parun.Web.Patch
     Parun.Web.Printed
     Parun.Web.Puzzle

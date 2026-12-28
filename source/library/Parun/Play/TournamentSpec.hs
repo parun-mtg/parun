@@ -14,6 +14,8 @@ import qualified Data.Text as Text
 import qualified Data.Word as Word
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
+import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Play.Generator as Generator
 import qualified Parun.Play.Series as Series
@@ -23,6 +25,7 @@ import qualified Parun.Types.Difficulty as Difficulty
 import qualified Parun.Types.Key as Key
 import qualified Parun.Types.Persona as Persona
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 
 -- | A key of its own for each number.
 keyed :: Word.Word64 -> Key.Key
@@ -31,8 +34,14 @@ keyed = Generator.derive (Key.UnsafeKey (Seq.replicate 8 7))
 -- | An event of eight under this key, nothing played.
 begun :: Key.Key -> Tournament.Tournament
 begun key =
-  let entrant n = Tournament.MkEntrant (Text.pack ("Bot " <> show n) <$ Monad.guard (n > 0)) (Text.pack ("deck " <> show n)) (Text.pack ("list " <> show n))
+  let entrant n = Tournament.MkEntrant (Text.pack ("Bot " <> show n) <$ Monad.guard (n > 0)) (Text.pack ("deck " <> show n)) (Text.pack ("list " <> show n)) []
    in Tournament.new key Tournament.MkConstructed (Difficulty.MkEasy, Persona.MkAggro) (fmap entrant [0 .. 7 :: Int])
+
+-- | An event of eight under this key who build their decks, none built.
+sealed :: Key.Key -> Tournament.Tournament
+sealed key =
+  let entrant n = Tournament.MkEntrant (Text.pack ("Bot " <> show n) <$ Monad.guard (n > 0)) (Text.pack "Foundations sealed") Text.empty []
+   in Tournament.new key (Tournament.MkSealed (Text.pack "FDN")) (Difficulty.MkEasy, Persona.MkAggro) (fmap entrant [0 .. 7 :: Int])
 
 -- | The event after the player's next game went to this seat.
 won :: Natural.Natural -> Tournament.Tournament -> Tournament.Tournament
@@ -179,11 +188,46 @@ spec s = Spec.describe s "Parun.Play.Tournament" $ do
       Spec.assertEq s (places (begun (keyed 1))) (places (won 0 (begun (keyed 1))))
       Spec.assertEqWith s "the places" (fmap Tournament.place (Tournament.standings (begun (keyed 1)))) [1 .. 8]
 
+  Spec.describe s "with decks to build" $ do
+    let bare = sealed (keyed 9)
+        list = Text.pack "a deck"
+        entered = Tournament.entered (Tournament.rebuilt list bare)
+        lists event = fmap (Tournament.lists . snd) (Tournament.current event)
+        opened = [[PrintingIdentity.MkPrintingIdentity (Text.pack "FDN") (Text.pack "7")]]
+        bots event = fmap (\e -> (Tournament.packs e, Tournament.list e)) (drop 1 (Tournament.entrants event))
+        bot = Tournament.unbuilt entered
+
+    Spec.it s "pairs nobody until the player enters, with the deck as last built" $ do
+      Spec.assertEqWith s "building" (Tournament.building bare, Tournament.current bare, Tournament.finished bare) (True, Nothing, False)
+      Spec.assertEqWith s "the last" (fmap Tournament.list (Tournament.entrantAt (Tournament.rebuilt list (Tournament.rebuilt (Text.pack "half") bare)) 0)) (Just list)
+      Spec.assertEqWith s "entered" (Tournament.building entered, Foldable.length (Tournament.rounds entered)) (False, 1)
+      Spec.assertEqWith s "locked" (Tournament.rebuilt (Text.pack "another") entered) entered
+      Spec.assertEqWith s "once" (Tournament.entered entered) entered
+
+    Spec.it s "builds the deck of the bot the player meets alone, once, and starts their match with it" $ do
+      let theirs = Text.pack "theirs"
+          ready = Tournament.built opened theirs entered
+      Spec.assertEqWith s "the bot met" bot (fmap (Tournament.two . snd) (Tournament.current entered))
+      Spec.assertEqWith s "built" (Tournament.unbuilt ready) Nothing
+      Spec.assertEqWith s "their match" (lists ready, fmap (Foldable.toList . Series.began . Tournament.series . snd) (Tournament.current ready)) (Just [list, theirs], Just [list, theirs])
+      Spec.assertEqWith s "no other" (filter (/= ([], Text.empty)) (bots ready)) [(opened, theirs)]
+      Spec.assertEqWith s "once" (Tournament.built [] (Text.pack "another") ready) ready
+      Spec.assertEqWith s "the next to build" (Maybe.isJust (Tournament.unbuilt (after [0] ready)), Tournament.unbuilt (after [0] ready) /= bot) (True, True)
+
+    Spec.it s "round-trips while building and after" $
+      CommonSpec.assertValuesCodec s Tournament.codec [bare, Tournament.rebuilt list bare, entered, Tournament.built opened list entered]
+
+  Spec.it s "reads an event kept before events had kinds with sets or packs" $ do
+    let start = begun (keyed 8)
+        kept = Common.render (Codec.encode Tournament.codec start)
+    Spec.assertBool s (Text.isInfixOf (Text.pack "\"kind\":\"MkConstructed\"") kept) "its kind a bare tag"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "packs") kept)) "no packs"
+
   Spec.it s "round-trips at each stage" $ do
     let start = begun (keyed 8)
     CommonSpec.assertValuesCodec s Tournament.codec [start, won 0 start, won 1 (won 0 start), after [0] start, after [0, 1] start, after [0, 1, 0] start, snd (Tournament.dealing start)]
 
   Spec.it s "draws each part of an event from a key of its own" $ do
-    let parts = Tournament.MkField : Tournament.MkLots : foldMap (\n -> [Tournament.MkPairings n, Tournament.MkResults n, Tournament.MkDeal n]) [0 .. 4]
+    let parts = Tournament.MkField : Tournament.MkLots : foldMap (\n -> [Tournament.MkPairings n, Tournament.MkResults n, Tournament.MkDeal n, Tournament.MkPacks n]) [0 .. 4]
         keys = fmap (Foldable.toList . Key.unwrap . Tournament.drawing (keyed 0)) parts
     Spec.assertEq s (Map.size (Map.fromList (zip keys parts))) (Foldable.length parts)

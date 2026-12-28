@@ -1630,10 +1630,138 @@ main.lobby.new-game.play-on {
   padding: 8px 18px;
 }
 
+/* What an event's decks come from, and the sets one may open, a row each,
+   with no deck chosen to show beside them. */
+.segmented.sources {
+  align-self: flex-start;
+}
+
+@media (min-width: 1200px) {
+  main.lobby.new-game.choosing-set {
+    grid-template-columns: minmax(300px, 340px) minmax(0, 1fr);
+    grid-template-areas: "seats browser";
+  }
+}
+
+.set-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 8px;
+}
+
+#app .set-list button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  text-align: left;
+}
+
+#app .set-list button.on {
+  border-color: var(--act);
+  box-shadow: 0 0 0 2px var(--act);
+  background: var(--act-soft);
+}
+
+.set-list .set-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.set-list .set-year {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The packs opened for an event (Parun.Web.Packs): which is shown and the
+   way on, held in view where there is room, over its cards as printed. */
+main.packs {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 max(16px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+.packs-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 16px 0;
+  background: var(--bg);
+}
+
+@media (min-width: 760px) {
+  .packs-head {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+  }
+}
+
+.packs-title {
+  flex-grow: 1;
+}
+
+.packs-head h1 {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.pack-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+ul.pack {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pack-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--cline);
+  border-top: 6px solid var(--c);
+  border-radius: 12px;
+  background: var(--cbg);
+  font-size: 14px;
+}
+
+.pack-card .face-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pack-card h2,
+.pack-card h3 {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.pack-card .type-line {
+  font-size: 13px;
+}
+
+.pack-card .stats-row {
+  margin-top: auto;
+  align-self: flex-end;
+}
+
 /* An event in progress or finished (Parun.Web.Tournament): its head, then
    its standings beside its rounds and deck, stacked on a phone. */
 main.lobby.event {
   display: grid;
+  align-content: start;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
@@ -6089,6 +6217,26 @@ main.sideboarding {
   flex: 1 1 240px;
   width: auto;
   min-width: 0;
+}
+
+/* An event's: what keeps the deck out, and what it is built from. */
+.enter-note,
+.event-pool {
+  flex-basis: 100%;
+}
+
+@media (max-width: 559px) {
+  .for-event .builder-head {
+    flex-wrap: wrap;
+  }
+
+  .for-event .builder-head h1 {
+    font-size: 24px;
+  }
+
+  #app .builder-head .enter {
+    flex-basis: 100%;
+  }
 }
 
 .builder-top .problems,

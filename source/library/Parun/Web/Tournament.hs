@@ -11,6 +11,7 @@ import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Ord as Ord
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.JsonCodec.Codec as Codec
@@ -41,7 +42,34 @@ data Screen = MkScreen
     -- | How every bot in it is to play.
     bots :: (Difficulty.Difficulty, Persona.Persona),
     -- | Whether dropping out is being asked about.
-    leaving :: Bool
+    leaving :: Bool,
+    -- | Where the decks of an event to start come from.
+    source :: Source,
+    -- | The sets whose boosters may be opened, newest first, once listed, or
+    -- why they are not.
+    sets :: Maybe (Either Text.Text [Set]),
+    -- | What the sets are searched by.
+    typed :: Text.Text,
+    -- | The code of the set chosen for an event.
+    chosen :: Maybe Text.Text,
+    -- | The cards of the event in progress that this build has none of, once
+    -- looked for: with any, it can only be dropped.
+    missing :: Maybe [Text.Text]
+  }
+  deriving (Eq, Show)
+
+-- | Where the decks of an event to start come from (Tournament.Kind).
+data Source
+  = MkConstructed
+  | MkSealed
+  deriving (Bounded, Enum, Eq, Show)
+
+-- | A set whose boosters may be opened.
+data Set = MkSet
+  { code :: Text.Text,
+    setName :: Text.Text,
+    -- | Its release date, as YYYY-MM-DD.
+    released :: Text.Text
   }
   deriving (Eq, Show)
 
@@ -51,6 +79,9 @@ data Event
   | -- | Plays the event's next game, or goes back to the one set aside; the
     -- shell does it.
     MkPlay
+  | -- | Goes on to the event's packs and the deck built of them; the shell
+    -- does it.
+    MkBuild
   | -- | Asks whether to drop out.
     MkLeave
   | -- | Stays in after all.
@@ -63,22 +94,77 @@ data Event
     MkDifficulty
   | -- | Sets every bot's persona to the one whose name is chosen.
     MkPersona
+  | -- | Has the decks of an event to start come from there.
+    MkSource Source
+  | -- | Searches the sets by what is typed.
+    MkSearch
+  | -- | Chooses the set with this code.
+    MkChoose Text.Text
   deriving (Eq, Show)
 
 -- | No event, no deck chosen for one.
 new :: Screen
-new = MkScreen Nothing False Nothing BotSettings.defaultBot False
+new =
+  MkScreen
+    { running = Nothing,
+      underway = False,
+      entering = Nothing,
+      bots = BotSettings.defaultBot,
+      leaving = False,
+      source = MkConstructed,
+      sets = Nothing,
+      typed = Text.empty,
+      chosen = Nothing,
+      missing = Nothing
+    }
 
 update :: Event -> Text.Text -> Screen -> Screen
-update event typed screen = case event of
+update event value screen = case event of
   MkEnter -> screen
   MkPlay -> screen
+  MkBuild -> screen
   MkLeave -> screen {leaving = True}
   MkStay -> screen {leaving = False}
   MkDropOut -> screen
   MkAnother -> screen
-  MkDifficulty -> screen {bots = BotSettings.levelled typed (bots screen)}
-  MkPersona -> screen {bots = BotSettings.styled typed (bots screen)}
+  MkDifficulty -> screen {bots = BotSettings.levelled value (bots screen)}
+  MkPersona -> screen {bots = BotSettings.styled value (bots screen)}
+  MkSource from -> screen {source = from}
+  MkSearch -> screen {typed = value}
+  MkChoose which -> screen {chosen = Just which}
+
+-- | Whether the sets are being chosen from.
+listing :: Screen -> Bool
+listing screen = Maybe.isNothing (running screen) && source screen == MkSealed
+
+-- | The set chosen, of those listed.
+chosenSet :: Screen -> Maybe Set
+chosenSet screen = do
+  Right among <- sets screen
+  which <- chosen screen
+  Foldable.find ((== which) . code) among
+
+-- | What keeps an event of packs from starting, if anything.
+unready :: Screen -> Maybe String
+unready screen = case sets screen of
+  Nothing -> Just "Reading the sets\x2026"
+  Just (Left _) -> Just "The sets did not load."
+  Just (Right _) -> if Maybe.isNothing (chosenSet screen) then Just "Choose a set to start." else Nothing
+
+-- | The sets whose names or codes hold what is typed.
+found :: Screen -> [Set] -> [Set]
+found screen = filter (\set -> Foldable.any (DeckBrowser.holds (typed screen)) [setName set, code set])
+
+-- | The sets of these codes, newest first, each named by `releases`, or else
+-- as `named`.
+setsOf :: Map.Map Text.Text DeckBrowser.Release -> Map.Map Text.Text Set -> [Text.Text] -> [Set]
+setsOf releases named codes =
+  let set which = Map.findWithDefault (MkSet which which Text.empty) which (Map.union (Map.mapWithKey (\k r -> MkSet k (DeckBrowser.setName r) (DeckBrowser.released r)) releases) named)
+   in List.sortOn (\s -> (Ord.Down (released s), setName s)) (fmap set codes)
+
+-- | What a player calls their event and their deck in it.
+called :: Text.Text -> Text.Text
+called set = set <> Text.pack " sealed"
 
 -- | Whether there is an event with matches still to play.
 inProgress :: Screen -> Bool
@@ -99,7 +185,7 @@ dealt event = do
   (round', yours) <- Tournament.current event
   you <- Tournament.entrantAt event (Tournament.one yours)
   bot <- Tournament.entrantAt event (Tournament.two yours)
-  [mine, theirs] <- Just (Tournament.lists yours)
+  [mine, theirs] <- Tournament.lists yours <$ Monad.guard (Maybe.isNothing (Tournament.unbuilt event))
   pure
     Link.MkDealt
       { Link.seats = (Tournament.deck you, mine) :| [(Tournament.deck bot, theirs)],
@@ -156,13 +242,14 @@ playLabel aside round' yours =
    in if game == 1 && not aside then "Play round " <> show round' else "Continue round " <> show round' <> ", game " <> show game
 
 -- | The left column of the lobby while no event runs: the player's deck for
--- one, how the bots play, and Start, with what stops it, if anything, and
--- why their deck breaks its format.
+-- one, or the set to open, how the bots play, and Start, with what stops it,
+-- if anything, and why their deck breaks its format.
 entry :: Screen -> Html.Html Event -> Maybe String -> [Text.Text] -> [Html.Html Event]
 entry screen held blocking problems =
   [ Element.el "h1" [] [] [Element.string "New event"],
-    Element.el "p" ["muted"] [] [Element.string ("You and " <> show (Tournament.size - 1) <> " bots play " <> show Tournament.length' <> " Swiss rounds, each a best-of-three match.")],
-    Element.el "span" ["eyebrow"] [] [Element.string "Your deck"],
+    Element.el "div" ["segmented", "sources"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Kind of event")] (fmap (\from -> pressing (source screen == from) (MkSource from) [Element.string (sourceName from)]) [minBound .. maxBound]),
+    Element.el "p" ["muted"] [] [Element.string ((case source screen of MkConstructed -> "Bring a deck. "; MkSealed -> "Everyone opens six packs of one set and builds a deck of 40 or more cards. ") <> "You and " <> show (Tournament.size - 1) <> " bots play " <> show Tournament.length' <> " Swiss rounds, each a best-of-three match.")],
+    Element.el "span" ["eyebrow"] [] [Element.string (case source screen of MkConstructed -> "Your deck"; MkSealed -> "The set")],
     held,
     Element.el "span" ["eyebrow"] [] [Element.string "The bots"],
     BotSettings.botView "event" MkDifficulty MkPersona (bots screen),
@@ -172,50 +259,120 @@ entry screen held blocking problems =
           ["primary", "start"]
           ([Element.attr "type" (Text.pack "button"), Element.on "click" MkEnter, Element.attr "aria-describedby" (Text.pack "start-note")] <> (Monad.guard (Maybe.isJust blocking) *> [Element.attr "disabled" Text.empty]))
           [Element.string "Start event"],
-        Element.el "p" ["start-note", "muted"] [Element.attr "id" (Text.pack "start-note"), Element.attr "aria-live" (Text.pack "polite")] [Element.string (Maybe.fromMaybe "The event keeps a copy of your deck as it is now." blocking)]
+        Element.el "p" ["start-note", "muted"] [Element.attr "id" (Text.pack "start-note"), Element.attr "aria-live" (Text.pack "polite")] [Element.string (Maybe.fromMaybe (case source screen of MkConstructed -> "The event keeps a copy of your deck as it is now."; MkSealed -> "Your packs are opened once, and stay with the event.") blocking)]
       ]
         <> (Monad.guard (not (Foldable.null problems)) *> [Element.el "ul" ["problems", "refusal"] [] (fmap (\p -> Element.el "li" [] [] [Element.text p]) problems)])
   ]
+
+-- | What a kind of event is called.
+sourceName :: Source -> String
+sourceName from = case from of
+  MkConstructed -> "Constructed"
+  MkSealed -> "Sealed"
+
+-- | A button marked as pressed or not.
+pressing :: Bool -> Event -> [Html.Html Event] -> Html.Html Event
+pressing on event = Element.el "button" (Monad.guard on *> ["on"]) [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if on then "true" else "false")), Element.on "click" event]
+
+-- | The set chosen, as the left column holds it.
+setView :: Screen -> [Html.Html Event]
+setView screen = case chosenSet screen of
+  Just set -> [Element.el "span" ["seat-deck"] [] [Element.el "span" ["seat-deck-name"] [] [Element.text (setName set)]], Element.el "span" ["seat-note", "muted"] [] [Element.text (Text.take 4 (released set))]]
+  Nothing -> [Element.el "span" ["seat-deck"] [] [Element.el "span" ["seat-deck-name"] [] [Element.string "No set yet"]], Element.el "span" ["seat-note", "muted"] [] [Element.string "Choose one to start"]]
+
+-- | The sets to choose from, searched by name.
+setsView :: Screen -> [(Text.Text, Html.Html Event)]
+setsView screen =
+  let row set = pressing (chosen screen == Just (code set)) (MkChoose (code set)) [Element.el "span" ["set-title"] [] [Element.text (setName set)], Element.el "span" ["set-year", "muted"] [] [Element.text (Text.take 4 (released set))]]
+      listed = case sets screen of
+        Nothing -> Element.el "p" ["empty"] [] [Element.string "Reading the sets\x2026"]
+        Just (Left problem) -> Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text problem]
+        Just (Right among) -> case found screen among of
+          [] -> Element.el "p" ["empty"] [] [Element.string "No set matches."]
+          some -> Element.el "div" ["set-list"] [] (fmap row some)
+   in [ (Text.pack "head", Element.el "div" ["browser-head"] [] [Element.el "h2" [] [] [Element.string "Choose a set"]]),
+        ( Text.pack "search",
+          Element.el
+            "div"
+            ["search-row"]
+            []
+            [ Element.el "label" ["sr-only"] [Element.attr "for" (Text.pack "set-search")] [Element.string "Search sets"],
+              Element.el "input" ["search"] [Element.attr "id" (Text.pack "set-search"), Element.attr "type" (Text.pack "search"), Element.attr "placeholder" (Text.pack "Search sets"), Element.attr "autocomplete" (Text.pack "off"), Element.on "input" MkSearch] []
+            ]
+        ),
+        (Text.pack "sets", listed)
+      ]
 
 -- | An event in progress or finished: where the player stands and what they
 -- may do, the standings, the round under way, those played, and their deck,
 -- whose cards `sections` reads from its list.
 view :: (Text.Text -> [(String, [(Natural.Natural, Text.Text)])]) -> Screen -> Tournament.Tournament -> [Html.Html Event]
 view sections screen event =
-  let standings = Tournament.standings event
+  let building = Tournament.building event
+      standings = Tournament.standings event
       place' = maybe "" (ordinal . Tournament.place) (Foldable.find ((== 0) . Tournament.entrant) standings)
       over = Tournament.finished event
-      (title, doing) = case Tournament.current event of
+      dropOut = Element.button ["quiet", "drop-out"] MkLeave [Element.string "Drop out"]
+      (heading, doing) = case Tournament.current event of
+        _ | not (Foldable.null (lost screen)) -> ("This event can't go on", [dropOut])
+        _
+          | building ->
+              ( "Build your deck",
+                [ Element.button ["primary", "start"] MkBuild [Element.string (if Foldable.all (Text.null . Tournament.list) (Tournament.entrantAt event 0) then "See your packs" else "Continue building")],
+                  dropOut
+                ]
+              )
         Just (round', yours) ->
           ( "Round " <> show round' <> " of " <> show Tournament.length',
             [ Element.button ["primary", "start"] MkPlay [Element.string (playLabel (underway screen) round' yours)],
-              Element.button ["quiet", "drop-out"] MkLeave [Element.string "Drop out"]
+              dropOut
             ]
           )
         Nothing -> ("You finished " <> place', [Element.button ["primary", "start"] MkAnother [Element.string "New event"]])
       played = filter (not . Foldable.any (Series.undecided . Tournament.series) . snd) (zip [1 :: Int ..] (Tournament.rounds event))
-   in [ Element.el "section" ["event-head"] [Element.attr "aria-label" (Text.pack "Event")] $
-          [ Element.el "span" ["eyebrow"] [] [Element.string "Constructed event"],
-            Element.el "h1" [] [] [Element.string title]
+      why
+        | not (Foldable.null (lost screen)) = [Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text (Text.pack "This version of Parun has no card for these of the event's, so it can only be dropped: " <> Text.intercalate (Text.pack ", ") (lost screen) <> Text.singleton '.')]]
+        | building = [Element.el "p" ["muted"] [] [Element.string "Your packs are open. Round 1 is paired once you enter with a deck of 40 or more cards; the pool and the deck so far are kept here until you do."]]
+        | otherwise = []
+      head' =
+        Element.el "section" ["event-head"] [Element.attr "aria-label" (Text.pack "Event")] $
+          [ Element.el "span" ["eyebrow"] [] [Element.text (kindOf event)],
+            Element.el "h1" [] [] [Element.string heading]
           ]
-            <> [if leaving screen && not over then droppingOut else Element.el "div" ["choices"] [] doing],
-        Element.el
-          "section"
-          ["panel", "event-standings"]
-          [Element.attr "aria-labelledby" (Text.pack "standings")]
-          [ Element.el "h2" [] [Element.attr "id" (Text.pack "standings")] [Element.string (if over then "Final standings" else "Standings")],
-            standingsTable event standings,
-            Element.el "p" ["muted"] [] [Element.string "Results between bots are simulated."]
-          ],
-        Element.el
-          "div"
-          ["event-rounds"]
-          []
-          ( foldMap (\(round', _) -> [roundView event ("Round " <> show round' <> " pairings") (foldMap snd (List.unsnoc (Tournament.rounds event)))]) (Tournament.current event)
-              <> fmap (\(n, pairings) -> roundView event ("Round " <> show n <> " results") pairings) (reverse played)
-              <> foldMap (pure . deckView sections) (Tournament.entrantAt event 0)
-          )
-      ]
+            <> why
+            <> [if leaving screen && not over then droppingOut else Element.el "div" ["choices"] [] doing]
+   in if building
+        then [head']
+        else
+          [ head',
+            Element.el
+              "section"
+              ["panel", "event-standings"]
+              [Element.attr "aria-labelledby" (Text.pack "standings")]
+              [ Element.el "h2" [] [Element.attr "id" (Text.pack "standings")] [Element.string (if over then "Final standings" else "Standings")],
+                standingsTable event standings,
+                Element.el "p" ["muted"] [] [Element.string "Results between bots are simulated."]
+              ],
+            Element.el
+              "div"
+              ["event-rounds"]
+              []
+              ( foldMap (\(round', _) -> [roundView event ("Round " <> show round' <> " pairings") (foldMap snd (List.unsnoc (Tournament.rounds event)))]) (Tournament.current event)
+                  <> fmap (\(n, pairings) -> roundView event ("Round " <> show n <> " results") pairings) (reverse played)
+                  <> foldMap (pure . deckView sections) (Tournament.entrantAt event 0)
+              )
+          ]
+
+-- | The cards the event in progress can't go on without.
+lost :: Screen -> [Text.Text]
+lost = Foldable.concat . missing
+
+-- | What an event is called: the set a sealed one opened, as its player's deck
+-- is named for it.
+kindOf :: Tournament.Tournament -> Text.Text
+kindOf event = case Tournament.kind event of
+  Tournament.MkConstructed -> Text.pack "Constructed event"
+  Tournament.MkSealed set -> maybe (called set) Tournament.deck (Tournament.entrantAt event 0)
 
 -- | Whether to drop out, asked.
 droppingOut :: Html.Html Event

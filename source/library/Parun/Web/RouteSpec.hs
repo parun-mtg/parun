@@ -23,6 +23,7 @@ spec s = Spec.describe s "Parun.Web.Route" $ do
           Route.MkCards (Just (Text.pack "Fire // Ice")),
           Route.MkCards (Just (Text.pack "R&D's Secret Lair")),
           Route.MkBuild Nothing,
+          Route.MkEvent,
           Route.MkBuild (Just (Text.pack "starter/red")),
           Route.MkReplays,
           Route.MkReplay Route.MkWatching (Web.Replay.MkScenario (Text.pack "cards/lightning-bolt")) 3,

@@ -33,6 +33,9 @@ data Next
     MkToEvents
   | -- | The next game of the event in progress.
     MkToRound
+  | -- | The deck of the event in progress, still to build: its packs, then
+    -- the builder; the lobby on its side for events where none is.
+    MkToBuilding
   | -- | The Decks screen, this deck selected if any.
     MkToDecks (Maybe Text.Text)
   | -- | The Cards screen, on the card of this name if any.
@@ -88,6 +91,7 @@ nextOf route = case route of
   Route.MkDecks deck -> MkToDecks deck
   Route.MkCards card -> MkToCards card
   Route.MkBuild deck -> MkToBuilder deck MkToHome
+  Route.MkEvent -> MkToBuilding
   Route.MkReplays -> MkToReplays Nothing
   Route.MkReplay Route.MkWatching source at -> MkToReplay source at
   Route.MkReplay Route.MkPlayingOn (Replay.MkPuzzle name) _ -> solving name
@@ -114,6 +118,7 @@ routeOf next = case next of
   MkToLobby _ -> Route.MkPlay
   MkToEvents -> Route.MkPlay
   MkToRound -> Route.MkPlay
+  MkToBuilding -> Route.MkEvent
   MkToDecks deck -> Route.MkDecks deck
   MkToCards card -> Route.MkCards card
   MkToMatchup _ _ -> Route.MkPlay
