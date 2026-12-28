@@ -2847,10 +2847,8 @@ manaCostColors mc = case mc of
 -- that suppressed a sibling's ability in one walk and not the next would disagree
 -- with itself.
 --
--- anyConditional deliberately does NOT narrow by it: a superset costs a second
--- walk where a subset would leave an "as long as" clause (CR 611.3a) wired
--- open. Nor does Parun.Engine.Replacement.replacementsAffecting, whose siblings
--- Event.loop already drops by SOURCE (channel 2 of applyReplacementsIn's note).
+-- Parun.Engine.Projection.replacementsAffecting does NOT narrow by it, whose
+-- siblings Event.loop already drops by SOURCE (channel 2 of applyReplacementsIn's note).
 abilitySources :: GameState.GameState -> [ObjectId.ObjectId]
 abilitySources gs = Set.toList (Set.difference (GameState.battlefield gs) (Scratch.enteringBeside (GameState.scratch gs)))
 
