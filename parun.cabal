@@ -2516,6 +2516,7 @@ library
     Parun.DepartureSpec
     Parun.DetainSpec
     Parun.DiceSpec
+    Parun.DraftSpec
     Parun.DriverSpec
     Parun.DungeonSpec
     Parun.EffectLintSpec
@@ -2987,6 +2988,7 @@ library
     Parun.Play.Command.ConfigSpec
     Parun.Play.Command.Flag
     Parun.Play.Command.FlagSpec
+    Parun.Play.Draft
     Parun.Play.Fit
     Parun.Play.FitSpec
     Parun.Play.Game
