@@ -85,6 +85,56 @@ spec s = Spec.describe s "Parun.Web.Tournament" $ do
     Spec.it s "deals no bot a deck too small to meet yours" $
       Spec.assertEq s (Set.fromList (fmap snd (Identity.runIdentity (Lobby.botsDrawn (TournamentSpec.keyed 1) (Identity.Identity . (/= Text.pack "b")) (Lobby.entering picked))))) (Set.fromList [Text.pack "a", Text.pack "c"])
 
+  Spec.describe s "starting a sealed one" $ do
+    let set code name date = Web.Tournament.MkSet (Text.pack code) (Text.pack name) (Text.pack date)
+        listed = [set "FDN" "Foundations" "2024-11-15", set "DSK" "Duskmourn: House of Horror" "2024-09-27", set "MIR" "Mirage" "1996-10-08"]
+        screened f lobby = lobby {Lobby.tournament = f (Lobby.tournament lobby)}
+        reading = does (Lobby.update (Lobby.MkSide Lobby.MkEvents) Text.empty Lobby.new) (Web.Tournament.MkSource Web.Tournament.MkSealed)
+        choosing = screened (\screen -> screen {Web.Tournament.sets = Just (Right listed)}) reading
+        chosen = does choosing (Web.Tournament.MkChoose (Text.pack "DSK"))
+
+    Spec.it s "asks for a set in place of a deck, and starts once one is chosen" $ do
+      Spec.assertEqWith s "offered" (tapping (Lobby.update (Lobby.MkSide Lobby.MkEvents) Text.empty Lobby.new) "Sealed") (Just (Lobby.MkTournament (Web.Tournament.MkSource Web.Tournament.MkSealed)))
+      Spec.assertBool s (shows' reading "Reading the sets") "reads them"
+      Spec.assertBool s (not (shows' choosing "Import a deck") && shows' choosing "Choose a set to start.") "no deck"
+      Spec.assertEqWith s "starts" (fmap Lobby.enterable [reading, choosing, chosen]) [False, False, True]
+      Spec.assertEqWith s "with it" (fmap Web.Tournament.code (Web.Tournament.chosenSet (Lobby.tournament chosen))) (Just (Text.pack "DSK"))
+      Spec.assertEqWith s "Start" (tapping chosen "Start event") (Just (Lobby.MkTournament Web.Tournament.MkEnter))
+      Spec.assertBool s (shows' (does chosen (Web.Tournament.MkSource Web.Tournament.MkConstructed)) "Import a deck") "and back"
+
+    Spec.it s "finds a set by its name or code" $ do
+      let search typed = let screen = Lobby.tournament (Lobby.update (Lobby.MkTournament Web.Tournament.MkSearch) (Text.pack typed) choosing) in fmap (Text.unpack . Web.Tournament.code) (Web.Tournament.found screen listed)
+      Spec.assertEq s (fmap search ["house", "mir", "", "zendikar"]) [["DSK"], ["MIR"], ["FDN", "DSK", "MIR"], []]
+      Spec.assertBool s (shows' (Lobby.update (Lobby.MkTournament Web.Tournament.MkSearch) (Text.pack "zendikar") choosing) "No set matches.") "says none does"
+
+    Spec.it s "lists the sets newest first, each named as the decks' are, else as its boosters are" $ do
+      let releases = Map.fromList [(Text.pack "FDN", DeckBrowser.MkRelease (Text.pack "Foundations") (Text.pack "2024-11-15")), (Text.pack "MIR", DeckBrowser.MkRelease (Text.pack "Mirage") (Text.pack "1996-10-08")), (Text.pack "ZEN", DeckBrowser.MkRelease (Text.pack "Zendikar") (Text.pack "2009-10-02"))]
+      Spec.assertEq s (Web.Tournament.setsOf releases (Map.singleton (Text.pack "DSK") (set "DSK" "Duskmourn: House of Horror" "2024-09-27")) (fmap Text.pack ["MIR", "DSK", "FDN"])) listed
+
+    Spec.it s "names seven bots, none twice or as you are" $ do
+      let named n = Lobby.botsNamedFor (TournamentSpec.keyed n) (Name.chosen (Text.pack "Maya"))
+      Foldable.for_ [0 .. 9] $ \n -> Spec.assertEqWith s "names" (Set.size (Set.insert (Text.pack "Maya") (Set.fromList (fmap Name.text (named n))))) 8
+      Spec.assertBool s (named 2 /= named 3) "others from another key"
+
+  Spec.describe s "building" $ do
+    let bare = TournamentSpec.sealed (TournamentSpec.keyed 3)
+        half = Tournament.rebuilt (Text.pack "half") bare
+
+    Spec.it s "leads to the packs, then to the deck so far, and to no round" $ do
+      Spec.assertEqWith s "packs" (tapping (lobbyWith (Just bare)) "See your packs") (Just (Lobby.MkTournament Web.Tournament.MkBuild))
+      Spec.assertEqWith s "the deck" (tapping (lobbyWith (Just half)) "Continue building") (Just (Lobby.MkTournament Web.Tournament.MkBuild))
+      Spec.assertBool s (shows' (lobbyWith (Just half)) "Foundations sealed" && not (shows' (lobbyWith (Just half)) "Standings")) "no standings"
+      Spec.assertEqWith s "no game" (Web.Tournament.dealt half) Nothing
+      Spec.assertEqWith s "nor one against a deck unbuilt" (Web.Tournament.dealt (Tournament.entered half)) Nothing
+      Spec.assertEqWith s "but one built" (fmap (fmap snd . NonEmpty.toList . Link.seats) (Web.Tournament.dealt (Tournament.built [] (Text.pack "theirs") (Tournament.entered half)))) (Just (fmap Text.pack ["half", "theirs"]))
+
+    Spec.it s "only drops an event with a card this build has none of" $ do
+      let lacking = (\lobby -> lobby {Lobby.tournament = (Lobby.tournament lobby) {Web.Tournament.missing = Just [Text.pack "FDN 7"]}}) . lobbyWith . Just
+      Foldable.for_ [half, Tournament.entered half] $ \event -> do
+        Spec.assertBool s (shows' (lacking event) "FDN 7") "which"
+        Spec.assertEqWith s "no way on" (fmap (tapping (lacking event)) ["Continue building", "Play round 1"]) [Nothing, Nothing]
+        Spec.assertEqWith s "drops" (tapping (lacking event) "Drop out") (Just (Lobby.MkTournament Web.Tournament.MkLeave))
+
   Spec.it s "shows the round to play, the standings and the pairings between rounds" $ do
     let start = lobbyWith (Just begun)
         second = lobbyWith (Just (after [1] begun))

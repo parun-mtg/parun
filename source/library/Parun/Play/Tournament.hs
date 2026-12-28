@@ -19,6 +19,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Word as Word
 import qualified Numeric.Natural as Natural.Type
+import qualified Parun.Codec.PrintingIdentity as Codec.PrintingIdentity
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.JsonCodec.Arm as Arm
@@ -33,6 +34,7 @@ import qualified Parun.Types.Generator as Generator.Type
 import qualified Parun.Types.Key as Key.Type
 import qualified Parun.Types.Persona as Persona
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 
 data Tournament = MkTournament
   { -- | What everything random in it is drawn from ('drawing').
@@ -43,7 +45,8 @@ data Tournament = MkTournament
     -- | How every bot plays.
     bots :: (Difficulty.Difficulty, Persona.Persona),
     -- | Each round paired so far, oldest first, the player's pairing first in
-    -- each. The next is paired as one ends, up to 'length''.
+    -- each; none until the player has entered with a deck ('entered'). The
+    -- next is paired as one ends, up to 'length''.
     rounds :: [[Pairing]],
     -- | How many games have been dealt in it ('dealing').
     deals :: Natural.Type.Natural
@@ -54,15 +57,21 @@ data Tournament = MkTournament
 data Kind
   = -- | Each brought one.
     MkConstructed
-  deriving (Bounded, Enum, Eq, Show)
+  | -- | Each opens packs of the set with this code and builds one of them.
+    MkSealed Text.Text
+  deriving (Eq, Show)
 
 data Entrant = MkEntrant
   { -- | What they are called; none for a player who gave no name.
     called :: Maybe Text.Text,
     -- | Their deck's name when they entered.
     deck :: Text.Text,
-    -- | Its list then, which every match starts from.
-    list :: Text.Text
+    -- | Its list then, which every match starts from; the player's as far as
+    -- it is built until they enter, and empty for a deck not begun.
+    list :: Text.Text,
+    -- | The packs they opened, which make their pool; none for a deck brought,
+    -- or for a bot whose packs are still to open ('unbuilt').
+    packs :: [[PrintingIdentity.PrintingIdentity]]
   }
   deriving (Eq, Show)
 
@@ -116,6 +125,8 @@ data Drawing
     MkResults Natural.Type.Natural
   | -- | The game dealt after so many.
     MkDeal Natural.Type.Natural
+  | -- | The packs of the entrant at this place.
+    MkPacks Natural.Type.Natural
   deriving (Eq, Show)
 
 -- | The key this is drawn from.
@@ -129,14 +140,56 @@ drawing key what =
         MkPairings n -> part 2 n
         MkResults n -> part 3 n
         MkDeal n -> part 4 n
+        MkPacks n -> part 5 n
 
 -- | What these draws make from that key.
 drawn :: Key.Type.Key -> State.State Generator.Type.Generator a -> a
 drawn key draws = State.evalState draws (Generator.fromKey key)
 
--- | An event of these entrants, its first round paired.
+-- | An event of these entrants: its first round paired where they brought
+-- their decks, else the player's still to build.
 new :: Key.Type.Key -> Kind -> (Difficulty.Difficulty, Persona.Persona) -> [Entrant] -> Tournament
-new key kind' bots' entered = paired (MkTournament key kind' entered bots' [] 0)
+new key kind' bots' everyone =
+  let event = MkTournament key kind' everyone bots' [] 0
+   in case kind' of
+        MkConstructed -> paired event
+        MkSealed _ -> event
+
+-- | Whether the player's deck is still to build.
+building :: Tournament -> Bool
+building = Foldable.null . rounds
+
+-- | The event with the player's deck built so far this list; as it was once
+-- they have entered with it.
+rebuilt :: Text.Text -> Tournament -> Tournament
+rebuilt listed event = if building event then entrantChanged 0 (\you -> you {list = listed}) event else event
+
+-- | The event entered with the player's deck as it is, its first round
+-- paired; as it was if they already had.
+entered :: Tournament -> Tournament
+entered event = if building event then paired event else event
+
+-- | The bot the player is to meet whose deck is still to build, by its place
+-- in 'entrants'.
+unbuilt :: Tournament -> Maybe Int
+unbuilt event = do
+  (_, yours) <- current event
+  bot <- entrantAt event (two yours)
+  two yours <$ Monad.guard (Text.null (list bot))
+
+-- | The event with the deck of the bot the player is to meet built: the packs
+-- it opened, and its list, with which their match starts. As it was where that
+-- is built already ('unbuilt').
+built :: [[PrintingIdentity.PrintingIdentity]] -> Text.Text -> Tournament -> Tournament
+built opened listed event = case (unbuilt event, List.unsnoc (rounds event)) of
+  (Just bot, Just (before, yours : others)) ->
+    let after = entrantChanged bot (\entrant' -> entrant' {list = listed, packs = opened}) event
+     in after {rounds = before <> [begun after (one yours, two yours) : others]}
+  _ -> event
+
+-- | The event with the entrant at this place in 'entrants' changed.
+entrantChanged :: Int -> (Entrant -> Entrant) -> Tournament -> Tournament
+entrantChanged i change event = event {entrants = zipWith (\j -> if i == j then change else id) [0 ..] (entrants event)}
 
 -- | The event with its next round paired, if it has one: each pairing
 -- equally likely, of those in which nobody meets an opponent twice and the
@@ -155,12 +208,16 @@ paired event
           among = if Foldable.null fresh then every else fresh
           closest = filter ((== Foldable.minimum (fmap gap among)) . gap) among
           number = Natural.length (rounds event) + 1
-          begun (a, b)
-            | a == 0 = let held = listsOf event [a, b] in MkPairing a b (Series.new held) held
-            | otherwise = MkPairing a b (Series.new []) []
        in case NonEmpty.nonEmpty closest of
             Nothing -> event
-            Just options -> event {rounds = rounds event <> [fmap begun (drawn (drawing (seed event) (MkPairings number)) (Generator.pick options))]}
+            Just options -> event {rounds = rounds event <> [fmap (begun event) (drawn (drawing (seed event) (MkPairings number)) (Generator.pick options))]}
+
+-- | The match of these two, by their places in 'entrants', not begun: the
+-- player's from the decks they entered with.
+begun :: Tournament -> (Int, Int) -> Pairing
+begun event (a, b)
+  | a == 0 = let held = listsOf event [a, b] in MkPairing a b (Series.new held) held
+  | otherwise = MkPairing a b (Series.new []) []
 
 -- | The deck lists these entrants entered with.
 listsOf :: Tournament -> [Int] -> [Text.Text]
@@ -289,7 +346,7 @@ codec =
   Fields.object $
     MkTournament
       <$> Fields.required "seed" (reading "not a seed" Common.text Key.fromHex Key.toHex) seed
-      <*> Fields.required "kind" Arm.enum kind
+      <*> Fields.required "kind" kindCodec kind
       <*> Fields.required "entrants" (Common.list entrantCodec) entrants
       <*> ( (,)
               <$> Fields.required "difficulty" Arm.enum (fst . bots)
@@ -307,6 +364,18 @@ reading refusal other from to =
       Codec.schema = Codec.schema other
     }
 
+-- | A kind alone is its bare tag, as an event kept before any other was.
+kindCodec :: Codec.Codec Kind
+kindCodec =
+  let tagOf x = case x of
+        MkConstructed -> "MkConstructed"
+        MkSealed _ -> "MkSealed"
+   in Arm.keyed
+        tagOf
+        [ Arm.nullary "MkConstructed" MkConstructed,
+          Arm.payload "MkSealed" Common.text MkSealed (\x -> case x of MkSealed set -> Just set; MkConstructed -> Nothing)
+        ]
+
 entrantCodec :: Codec.Codec Entrant
 entrantCodec =
   Fields.object $
@@ -314,6 +383,7 @@ entrantCodec =
       <$> Fields.required "called" (Common.maybe Common.text) called
       <*> Fields.required "deck" Common.text deck
       <*> Fields.required "list" Common.text list
+      <*> Fields.defaulted "packs" [] (Common.list (Common.list Codec.PrintingIdentity.codec)) packs
 
 pairingCodec :: Codec.Codec Pairing
 pairingCodec =

@@ -2,6 +2,7 @@
 
 module Parun.Web.BuilderSpec where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -74,6 +75,41 @@ spec s =
           Spec.it s "draws its colour filters and menus as the decks screen does" $ do
             let shown = page fresh
             Spec.assertBool s (Foldable.all (\x -> Text.isInfixOf x shown) [Text.pack "class=\"colour-toggles\"", Text.pack "class=\"mana-value deck-menu\"", Text.pack "class=\"format deck-menu\""]) "restyled"
+
+        Spec.describe s "for an event" $ do
+          let listed = Text.pack "Format: limited\n\nSideboard\n2 Lightning Bolt\n1 Shock\n"
+              building = Builder.withIndex (Seq.fromList [card "Lightning Bolt", (card "Mountain") {CardIndex.basic = True}, card "Shock"]) (Builder.forEvent (Text.pack "Foundations sealed") listed fresh)
+              shock = named "Shock"
+              add land = tap (Builder.MkAdd DeckList.Main land)
+              controls = [Text.pack "id=\"builder-format\"", Text.pack "id=\"builder-pool\"", Text.pack "Drop pool", Text.pack "class=\"targets\""]
+
+          Spec.it s "keeps its pool, its scope and its format, which another deck's builder changes" $ do
+            let changes = [(Builder.MkFormat, "pauper"), (Builder.MkPoolChoice, ""), (Builder.MkPoolChoice, "paste"), (Builder.MkPoolText, "9 Shock"), (Builder.MkUsePool, ""), (Builder.MkDropPool, ""), (Builder.MkTarget DeckList.Commander, ""), (Builder.MkAdd DeckList.Commander shock, ""), (Builder.MkAdd DeckList.Side shock, "")]
+                other event = building {Builder.event = Nothing, Builder.pasting = Text.pack "1 Shock" <$ Monad.guard (event /= Builder.MkPoolChoice)}
+            Foldable.for_ changes $ \(event, typed) -> Spec.assertEqWith s (show event) (Builder.update event (Text.pack typed) building) building
+            Foldable.for_ (take 7 changes) $ \(event, typed) -> Spec.assertBool s (Builder.update event (Text.pack typed) (other event) /= other event) (show event <> " changes another's")
+            Spec.assertEqWith s "none offered" (filter (\x -> Text.isInfixOf x (page building)) controls) []
+            Spec.assertEqWith s "another's offered" (filter (\x -> Text.isInfixOf x (page (pooled "1 Shock"))) controls) controls
+
+          Spec.it s "adds the pool's cards up to their counts, and basic lands freely" $ do
+            let full = add mountain (add mountain (add shock (add shock (add bolt building))))
+            Spec.assertEqWith s "the deck" (Builder.deck full) (Map.fromList [(bolt, 1), (shock, 1), (mountain, 2)])
+            Spec.assertEqWith s "the rest" (Builder.unused full) [(bolt, 1)]
+
+          Spec.it s "reads back as built from the list it keeps, the pool whole" $ do
+            let some = add mountain (add shock (add bolt (add bolt building)))
+                again = Builder.forEvent (Text.pack "Foundations sealed") (Builder.listText some) fresh
+            Spec.assertEqWith s "the deck" (Builder.deck again) (Builder.deck some)
+            Spec.assertEqWith s "the pool's cards" (Map.delete mountain (Builder.held again)) (Map.fromList [(bolt, 2), (shock, 1)])
+            Spec.assertEqWith s "every one still its" (Builder.scope again, Builder.format again) (Builder.MkPoolCards, Text.pack "limited")
+
+          Spec.it s "says why it may not enter, asks nothing on leaving, and saves copies" $ do
+            let refused = Builder.checked [Text.pack "39 cards in the deck, fewer than 40"] Set.empty (add bolt building)
+                copy = Builder.saved (Text.pack "saved/mine") (Builder.update Builder.MkSaveName (Text.pack "Mine") refused)
+            Spec.assertBool s (Text.isInfixOf (Text.pack "39 cards in the deck, fewer than 40") (page refused)) "why"
+            Spec.assertEqWith s "leaves" (Builder.leaving (tap Builder.MkBack refused)) False
+            Spec.assertBool s (Text.isInfixOf (Text.pack "Saved as Mine") (page copy)) "saved"
+            Spec.assertEqWith s "still the event's" (Builder.savedAs copy, Builder.event copy) (Nothing, Just (Text.pack "Foundations sealed"))
 
         Spec.describe s "checked" $ do
           Spec.it s "holds the check's problems and the cards they name" $ do

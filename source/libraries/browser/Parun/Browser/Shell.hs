@@ -24,6 +24,7 @@ import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
+import qualified Parun.Boosters as Boosters
 import qualified Parun.Browser as Browser
 import qualified Parun.Browser.Guest as Guest
 import qualified Parun.Browser.Hotseat as Hotseat
@@ -41,6 +42,8 @@ import qualified Parun.Interpreter as Interpreter
 import qualified Parun.Legality as Legality
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Key as Key
+import qualified Parun.Play.Limited as Limited
+import qualified Parun.Play.Sealed as Sealed
 import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Sideboarding as Sideboarding
 import qualified Parun.Play.Tournament as Tournament
@@ -48,6 +51,7 @@ import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
 import qualified Parun.Scenario.Puzzle as Puzzle
+import qualified Parun.Types.Booster as Booster.Type
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
@@ -60,6 +64,8 @@ import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.Persona as Persona
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
+import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.Puzzle as Puzzle.Type
 import qualified Parun.Types.Scenario as Scenario.Type
 import qualified Parun.Types.Viewpoint as Viewpoint
@@ -85,6 +91,7 @@ import qualified Parun.Web.Lobby as Lobby
 import qualified Parun.Web.Name as Name
 import qualified Parun.Web.Navigate as Navigate
 import qualified Parun.Web.Onlookers as Onlookers
+import qualified Parun.Web.Packs as Packs
 import qualified Parun.Web.Puzzle as Web.Puzzle
 import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Rejoin as Rejoin
@@ -177,7 +184,10 @@ data Loaded = MkLoaded
     -- so far.
     deckCurves :: Map.Map Text.Text [Natural.Type.Natural],
     -- | Each set's name and release, by its code, once the decks are read.
-    releases :: Map.Map Text.Text DeckBrowser.Release
+    releases :: Map.Map Text.Text DeckBrowser.Release,
+    -- | The sets whose boosters may be opened, newest first, each with its
+    -- file, once an event has asked for them.
+    boosterSets :: Maybe [(Web.Tournament.Set, FilePath)]
   }
 
 -- | What woke a screen's loop.
@@ -199,7 +209,7 @@ start = do
   (games, gone) <- History.loaded <$> Browser.playedGames
   Foldable.traverse_ Browser.forgetPlayed gone
   entered <- eventKept
-  shell <- MkShell <$> Browser.mount <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing [] Map.empty [] Nothing Nothing Nothing Nothing False Nothing Map.empty Map.empty [] Nothing Nothing Map.empty Map.empty Map.empty Map.empty) <*> IORef.newIORef chosen <*> pure built <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named <*> IORef.newIORef entered
+  shell <- MkShell <$> Browser.mount <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing [] Map.empty [] Nothing Nothing Nothing Nothing False Nothing Map.empty Map.empty [] Nothing Nothing Map.empty Map.empty Map.empty Map.empty Nothing) <*> IORef.newIORef chosen <*> pure built <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named <*> IORef.newIORef entered
   Exception.catch (opening shell >>= \next -> Browser.locate Browser.MkReplace (Route.render (Navigate.routeOf next)) >> follow shell next) $ \problem ->
     Browser.display (page shell) $ message ["The page stopped on an error:", Exception.displayException (problem :: Exception.SomeException)]
 
@@ -265,7 +275,8 @@ follow shell next =
     Navigate.MkToPaused -> home shell Home.new >>= follow shell . Navigate.afterHome
     Navigate.MkToLobby deck -> lobbyHolding shell deck >>= \shown -> lobby shell shown [] Nothing >>= follow shell
     Navigate.MkToEvents -> lobbyForEvents shell >>= \shown -> lobby shell shown [] Nothing >>= follow shell
-    Navigate.MkToRound -> IORef.readIORef (tournament shell) >>= maybe (follow shell Navigate.MkToEvents) (begin shell Monad.>=> follow shell) . (>>= Web.Tournament.dealt)
+    Navigate.MkToRound -> nextRound shell >>= either pure (begin shell) >>= follow shell
+    Navigate.MkToBuilding -> building shell >>= follow shell
     Navigate.MkToDecks deck -> decksScreen shell deck >>= follow shell
     Navigate.MkToCards card -> cardsScreen shell card >>= follow shell
     Navigate.MkToMatchup level' decks -> lobby shell (Navigate.matchup level' decks) [] Nothing >>= follow shell
@@ -351,7 +362,7 @@ lobby shell initial said pending =
       section = if Maybe.isJust (Lobby.playingOn initial) then Bar.MkReplays else Bar.MkPlay
       go' shown told = go'' shown told Nothing
       go'' shown told first = do
-        current <- refreshed shell shown >>= Lobby.botsNamed randomBelow
+        current <- refreshed shell shown >>= eventRefreshed shell >>= Lobby.botsNamed randomBelow
         keepName shell (Lobby.yourName current)
         IORef.writeIORef (opponent shell) (Lobby.bots current)
         IORef.writeIORef (gameOptions shell) (Lobby.options current)
@@ -383,11 +394,14 @@ lobby shell initial said pending =
                 Lobby.MkAbandon | Just (left, event') <- Lobby.abandoned current -> leaving (Navigate.MkToAbandoned left event')
                 Lobby.MkResume -> leaving Navigate.MkToPaused
                 Lobby.MkTournament Web.Tournament.MkEnter
-                  | Maybe.isNothing (Web.Tournament.running entered),
-                    Lobby.pressable (Lobby.entering current) -> do
+                  | Lobby.enterable current,
+                    Just set <- Monad.guard (Web.Tournament.listing entered) *> Web.Tournament.chosen entered ->
+                      openPacks shell (Lobby.yourName current) set (Web.Tournament.bots entered) >>= leaving
+                  | Lobby.enterable current -> do
                       started' <- enter shell (Lobby.entering current) (Web.Tournament.bots entered)
                       changeEvent shell (Monad.mplus started')
                       go (Lobby.withEvent started' current)
+                Lobby.MkTournament Web.Tournament.MkBuild -> leaving Navigate.MkToBuilding
                 Lobby.MkTournament Web.Tournament.MkPlay
                   | Web.Tournament.underway entered -> leaving Navigate.MkToPaused
                   | not (Lobby.paused current) -> leaving Navigate.MkToRound
@@ -508,9 +522,115 @@ enter shell chooser styles = do
   key <- Key.fresh
   yours <- maybe (pure 0) (deckSize shell) (Lobby.mine chooser)
   drawn <- Lobby.botsDrawn key (fmap (>= Lobby.fewestDealt yours) . deckSize shell) chooser
-  let entrant (name, deck) = fmap (Tournament.MkEntrant (fmap Name.text name) deck) <$> deckText shell deck
+  let entrant (name, deck) = fmap (\list -> Tournament.MkEntrant (fmap Name.text name) deck list []) <$> deckText shell deck
   entrants <- traverse entrant (fmap ((,) (Lobby.yourName chooser)) (Maybe.maybeToList (Lobby.mine chooser)) <> fmap (Bifunctor.first Just) drawn)
   pure (Tournament.new key Tournament.MkConstructed styles <$> (sequenceA entrants >>= \everyone -> everyone <$ Monad.guard (Foldable.length everyone == Tournament.size)))
+
+-- | An event of this set's packs, the player called so and its bots playing
+-- so, the player's packs opened; where that leads.
+openPacks :: (Stack.HasCallStack) => Shell -> Maybe Name.Name -> Text.Text -> (Difficulty.Difficulty, Persona.Persona) -> IO Navigate.Next
+openPacks shell you set styles =
+  withBoosters shell set $ \_ booster coloured title -> do
+    key <- Key.fresh
+    began <- Clock.getMonotonicTime
+    let entrant name = Tournament.MkEntrant (Name.text <$> name) title Text.empty
+        packs = Sealed.opened coloured booster key 0
+        bots = fmap (\name -> entrant (Just name) []) (Lobby.botsNamedFor key you)
+    changeEvent shell (const (Just (Tournament.new key (Tournament.MkSealed set) styles (entrant you packs : bots))))
+    timed "Opened your packs" began
+    pure Navigate.MkToBuilding
+
+-- | Says on the console how long something took since then.
+timed :: String -> Double -> IO ()
+timed what began = Clock.getMonotonicTime >>= \ended -> Browser.logLine (Text.pack (what <> " in " <> show (ended - began) <> " s"))
+
+-- | What this makes of the registry, the boosters of the set with this code,
+-- their printings' colours (Sealed.colouring), and what a player calls an
+-- event of them, once they have loaded; else a screen saying why they did not.
+withBoosters :: (Stack.HasCallStack) => Shell -> Text.Text -> (Registry.Registry Identity.Identity -> Booster.Type.Booster -> (PrintingIdentity.PrintingIdentity -> Set.Set Color.Color) -> Text.Text -> IO Navigate.Next) -> IO Navigate.Next
+withBoosters shell set use = do
+  built <- untilBuilt shell (loadingScreen shell) [Loading.MkCards, Loading.MkRules] (registry <$> IORef.readIORef (loaded shell))
+  listed <- untilBuilt shell (loadingScreen shell) [Loading.MkDecks, Loading.MkBoosters] (boosterSets <$> IORef.readIORef (loaded shell))
+  let ofSet sets = maybe (Left (Text.pack "No boosters of the set are here: " <> set)) Right (Foldable.find ((== set) . Web.Tournament.code . fst) sets)
+  opened' <- either (pure . Left) (\(named, path) -> fmap ((,) named) <$> Boosters.load path) (listed >>= ofSet)
+  case (,) <$> built <*> opened' of
+    Left problem -> notice shell [problem]
+    Right (reg, (named, booster)) -> case Identity.runIdentity (Sealed.colouring reg booster) of
+      Left corpus -> notice shell [Text.pack (Exception.displayException corpus)]
+      Right coloured -> use reg booster coloured (Web.Tournament.called (Web.Tournament.setName named))
+
+-- | The event's next game, the deck of the bot to meet built first where it
+-- is still to be; else where to go instead: the event's page where there is
+-- none to play, or a card of it is missing.
+nextRound :: (Stack.HasCallStack) => Shell -> IO (Either Navigate.Next Link.Dealt)
+nextRound shell = do
+  running <- IORef.readIORef (tournament shell)
+  let dealt = maybe (Left Navigate.MkToEvents) Right . (>>= Web.Tournament.dealt)
+  case running of
+    Just event
+      | Tournament.MkSealed set <- Tournament.kind event,
+        Just bot <- Tournament.unbuilt event -> do
+          onwards <- withBoosters shell set $ \reg booster coloured _ -> do
+            began <- Clock.getMonotonicTime
+            let packs = Sealed.opened coloured booster (Tournament.seed event) bot
+            case (,) <$> Identity.runIdentity (Sealed.missing reg event) <*> Identity.runIdentity (Sealed.built reg booster packs) of
+              Left corpus -> notice shell [Text.pack (Exception.displayException corpus)]
+              Right (_ : _, _) -> pure Navigate.MkToEvents
+              Right ([], list) -> do
+                changeEvent shell (fmap (Tournament.built packs list))
+                timed "Built a bot's deck" began
+                pure Navigate.MkToRound
+          if onwards == Navigate.MkToRound then dealt <$> IORef.readIORef (tournament shell) else pure (Left onwards)
+    _ -> pure (dealt running)
+
+-- | The deck of the event in progress, still to build: its packs until the
+-- player goes on from them, then the builder on it; where they lead. The
+-- event's page where none is, or a card of its pool is missing.
+building :: (Stack.HasCallStack) => Shell -> IO Navigate.Next
+building shell = do
+  running <- Monad.mfilter Tournament.building <$> IORef.readIORef (tournament shell)
+  case running >>= \event -> Tournament.entrantAt event 0 of
+    Nothing -> pure Navigate.MkToEvents
+    Just you -> do
+      built <- untilBuilt shell (loadingScreen shell) [Loading.MkCards, Loading.MkRules] (registry <$> IORef.readIORef (loaded shell))
+      case built of
+        Left problem -> notice shell [problem]
+        Right reg ->
+          let pooled = Identity.runIdentity . Limited.pool reg
+              cardsOf = either (const []) (fmap Printing.card . Map.keys . fst) . pooled . pure
+              -- Only the pool and the basic lands are indexed: every card
+              -- takes seconds.
+              screen held list =
+                let lands = either (const []) Map.elems (Identity.runIdentity (Limited.basics reg))
+                    entries = Maybe.mapMaybe (CardIndex.entryOf . Printing.card) (Map.keys held <> lands)
+                    each = Map.elems (Map.fromList (fmap (\e -> (CardIndex.name e, e)) entries))
+                 in Builder.withIndex (Seq.fromList each) (Builder.forEvent (Tournament.deck you) list (Builder.new []))
+           in case pooled (Foldable.concat (Tournament.packs you)) of
+                Left corpus -> notice shell [Text.pack (Exception.displayException corpus)]
+                Right (_, _ : _) -> pure Navigate.MkToEvents
+                Right (held, [])
+                  | Text.null (Tournament.list you) -> do
+                      onwards <- packsScreen shell (Packs.MkPacks (Tournament.deck you) (fmap (Foldable.concatMap cardsOf) (Tournament.packs you)) 0)
+                      if onwards == Navigate.MkToBuilding
+                        then do
+                          changeEvent shell (fmap (Tournament.rebuilt (Sealed.unbegun reg held)))
+                          deckBuilder shell (screen held (Sealed.unbegun reg held)) Navigate.MkToEvents
+                        else pure onwards
+                  | otherwise -> deckBuilder shell (screen held (Tournament.list you)) Navigate.MkToEvents
+
+-- | The packs opened, one at a time, until the player goes on to build with
+-- them, or elsewhere.
+packsScreen :: (Stack.HasCallStack) => Shell -> Packs.Packs -> IO Navigate.Next
+packsScreen shell shown = do
+  Browser.display (page shell) (framed Bar.MkPlay (fmap Screen.MkPacks (Packs.view shown)))
+  woke <- await shell
+  case woke of
+    MkTapped (Screen.MkNav section) _ -> pure (Navigate.sectionNext section)
+    MkTapped (Screen.MkPacks event) _ -> case event of
+      Packs.MkBuild -> pure Navigate.MkToBuilding
+      Packs.MkBack -> pure Navigate.MkToEvents
+      _ -> packsScreen shell (Packs.update event shown)
+    _ -> packsScreen shell shown
 
 -- | Tells the browser over this link that a game between seats named so
 -- starts, one of this match, if any, seen from there, and what the host
@@ -615,6 +735,24 @@ refreshed shell shown = do
         _ -> shown
   browsed <- catalogued shell (Maybe.catMaybes (Lobby.mine withDecks : Lobby.mine (Lobby.choosingDecks withDecks) : Lobby.theirs withDecks)) (Lobby.browser withDecks)
   pure withDecks {Lobby.browser = browsed}
+
+-- | The lobby with what an event waits on: the sets whose boosters may be
+-- opened, asked for once their list is shown, and the cards of the one in
+-- progress that this build has none of, once the registry is built.
+eventRefreshed :: Shell -> Lobby.Lobby -> IO Lobby.Lobby
+eventRefreshed shell shown = do
+  let screen = Lobby.tournament shown
+  before <- IORef.readIORef (loaded shell)
+  Monad.when (Lobby.eventful shown && Web.Tournament.listing screen && Foldable.notElem Loading.MkBoosters (Loading.wanted (loading before))) $ need shell Loading.MkBoosters
+  now <- IORef.readIORef (loaded shell)
+  let sets = case boosterSets now of
+        Just listed -> Just (Right (fmap fst listed))
+        Nothing -> Left <$> Foldable.asum (fmap (\wanted -> Loading.problemFor wanted (loading now)) [Loading.MkBoosters, Loading.MkDecks])
+      lost = do
+        event <- Web.Tournament.running screen
+        reg <- registry now
+        either (const Nothing) (Just . fmap (\(PrintingIdentity.MkPrintingIdentity set number) -> set <> Text.singleton ' ' <> number)) (Identity.runIdentity (Sealed.missing reg event))
+  pure shown {Lobby.tournament = screen {Web.Tournament.sets = sets, Web.Tournament.missing = Monad.mplus (Web.Tournament.missing screen) lost}}
 
 -- | A deck browser with what has loaded since: why the decks did not load,
 -- their colours, legality, sizes and curves so far, and the lists of the
@@ -735,14 +873,31 @@ decksScreen shell chosen =
 
 -- | The deck builder until it leads back where `back` says, or elsewhere
 -- from the top bar, on this deck if any (a saved one to save over, any
--- other as a copy): its cards indexed as they load, its list checked after
--- each change once the registry is built, and saved as a lobby deck. Leaving
--- with changes unsaved asks first.
+-- other as a copy).
 builder :: (Stack.HasCallStack) => Shell -> Maybe Text.Text -> Navigate.Next -> IO Navigate.Next
-builder shell deck back =
-  let -- The builder, the list it was last checked at, and where leaving it
-      -- leads.
-      go shown lastChecked leaving = do
+builder shell deck back = do
+  files <- Maybe.fromMaybe Map.empty <$> decksRead shell
+  listed <- IORef.readIORef (loaded shell)
+  initial <- case deck >>= \name -> (,) name <$> Map.lookup name files of
+    Just (name, path) -> do
+      contents <- Encoding.Extra.decodeUtf8Lenient <$> ByteString.readFile path
+      pure (Builder.open (if DeckBrowser.isSaved name then Just name else Nothing) (snd (DeckBrowser.describe (titles listed) name)) contents (Builder.new []))
+    Nothing ->
+      pure
+        (Builder.new [])
+          { Builder.notices = Monad.guard (Maybe.isJust deck) *> [Text.pack "That deck could not be opened, so this is a new one."]
+          }
+  deckBuilder shell initial back
+
+-- | The builder, from this one until it leads back where `back` says, or
+-- elsewhere from the top bar: its cards indexed as they load, its list checked
+-- after each change once the registry is built, and saved as a lobby deck.
+-- Leaving with changes unsaved asks first; an event's deck is kept with the
+-- event at each change instead, until it enters.
+deckBuilder :: (Stack.HasCallStack) => Shell -> Builder.Builder -> Navigate.Next -> IO Navigate.Next
+deckBuilder shell initial back =
+  let -- The builder, and where leaving it leads.
+      go shown leaving = do
         now <- IORef.readIORef (loaded shell)
         named <- if Foldable.null (Builder.formats shown) then Legality.builtFormats Browser.dataRoot else pure (Builder.formats shown)
         least <- maybe (fmap (fmap (\(n, counted, _) -> (n, counted))) (Legality.sizesFor Browser.dataRoot (Builder.format shown))) (pure . Just) (Builder.least shown)
@@ -750,56 +905,49 @@ builder shell deck back =
             filled = indexed {Builder.formats = named, Builder.least = least, Builder.sets = Builder.setsNamed (releases now) (Map.keys (setLists now)), Builder.loadProblem = Loading.problem (loading now)}
             -- Checked again whenever the list it saves would change.
             key = Builder.listText filled
+        Monad.when (Maybe.isJust (Builder.event filled)) $ do
+          before <- (>>= \event -> Tournament.entrantAt event 0) <$> IORef.readIORef (tournament shell)
+          Monad.when (fmap Tournament.list before /= Just key) $ changeEvent shell (fmap (Tournament.rebuilt key))
         -- Taps waiting go first: the list is checked once they are done.
         waiting <- Browser.pending (page shell)
         current <- case registry now of
           Just reg
             | not waiting,
-              lastChecked /= Just key,
+              Builder.checkedAt filled /= Just key,
               Loading.ready Loading.MkRules (loading now) -> do
-                (found, cards') <- deckProblems shell reg (Builder.listText filled)
-                pure (Builder.checked found cards' filled, Just key)
-          _ -> pure (filled, lastChecked)
-        Browser.display (page shell) (framed Bar.MkDecks (fmap Screen.MkBuilder (Builder.view (fst current))))
+                (found, cards') <- deckProblems shell reg key
+                pure (Builder.checked found cards' filled)
+          _ -> pure filled
+        Browser.display (page shell) (framed (if Maybe.isJust (Builder.event current) then Bar.MkPlay else Bar.MkDecks) (fmap Screen.MkBuilder (Builder.view current)))
         woke <- await shell
-        let shownNow = fst current
-            -- Leaves for `next`, asking first while changes are unsaved.
+        let -- Leaves for `next`, asking first while changes are unsaved.
             leave next
-              | Builder.dirty shownNow = go (Builder.update Builder.MkBack Text.empty shownNow) (snd current) next
-              | otherwise = pure (Navigate.returnTo shownNow next)
+              | Builder.dirty current = go (Builder.update Builder.MkBack Text.empty current) next
+              | otherwise = pure (Navigate.returnTo current next)
         case woke of
           MkTapped (Screen.MkNav section) _ -> leave (Navigate.sectionNext section)
           MkTapped (Screen.MkBuilder event) value -> case event of
             Builder.MkBack -> leave back
             -- Where it leads as the builder now stands: a save since the
             -- question was asked selects the deck saved.
-            Builder.MkLeave -> pure (Navigate.returnTo shownNow leaving)
+            Builder.MkLeave -> pure (Navigate.returnTo current leaving)
+            Builder.MkEnter
+              | Foldable.null (Builder.refusals current) -> Navigate.MkToEvents <$ changeEvent shell (fmap Tournament.entered)
             Builder.MkSave -> do
-              saved' <- saveBuilt shell shownNow
-              go saved' (snd current) leaving
-            Builder.MkFormat -> go (Builder.update event value shownNow) {Builder.least = Nothing} (snd current) leaving
+              saved' <- saveBuilt shell current
+              go saved' leaving
+            Builder.MkFormat -> go (Builder.update event value current) {Builder.least = Nothing} leaving
             Builder.MkPoolChoice
               | Just code <- Text.stripPrefix (Text.pack "set:") value -> do
                   listed <- setCards shell code
-                  go (either (\problem -> shownNow {Builder.poolProblems = [problem]}) (\names -> Builder.setPool code names shownNow) listed) (snd current) leaving
-            _ -> go (Builder.update event value shownNow) (snd current) leaving
-          _ -> go shownNow (snd current) leaving
+                  go (either (\problem -> current {Builder.poolProblems = [problem]}) (\names -> Builder.setPool code names current) listed) leaving
+            _ -> go (Builder.update event value current) leaving
+          _ -> go current leaving
    in do
         need shell Loading.MkDecks
         need shell Loading.MkCards
-        IORef.modifyIORef' (loaded shell) $ \l -> l {indexWanted = True}
-        files <- Maybe.fromMaybe Map.empty <$> decksRead shell
-        listed <- IORef.readIORef (loaded shell)
-        initial <- case deck >>= \name -> (,) name <$> Map.lookup name files of
-          Just (name, path) -> do
-            contents <- Encoding.Extra.decodeUtf8Lenient <$> ByteString.readFile path
-            pure (Builder.open (if DeckBrowser.isSaved name then Just name else Nothing) (snd (DeckBrowser.describe (titles listed) name)) contents (Builder.new []))
-          Nothing ->
-            pure
-              (Builder.new [])
-                { Builder.notices = Monad.guard (Maybe.isJust deck) *> [Text.pack "That deck could not be opened, so this is a new one."]
-                }
-        go initial Nothing back
+        Monad.when (Maybe.isNothing (Builder.index initial)) $ IORef.modifyIORef' (loaded shell) (\l -> l {indexWanted = True})
+        go initial back
 
 -- | The cards a set's list names, by the set's code, or why they were not
 -- read.
@@ -2014,6 +2162,7 @@ leaveFor shell entered called chosen played board =
         Navigate.MkToReplay source at -> located next >> replay shell source at >>= visit
         Navigate.MkToMatchup level' decks -> located next >> lobby shell (Lobby.setAside entered (Navigate.matchup level' decks)) [] Nothing >>= visit
         Navigate.MkToBuilder deck back -> located next >> builder shell deck back >>= visit
+        Navigate.MkToBuilding -> located next >> building shell >>= visit
         Navigate.MkToPlayOn game -> located next >> playOnLobby shell game (Just entered) >>= visit
         Navigate.MkToDecks deck -> located next >> decksScreen shell deck >>= visit
         Navigate.MkToCards card -> located next >> cardsScreen shell card >>= visit
@@ -2378,6 +2527,15 @@ work shell =
         sets <- DeckBrowser.releasesOf . Encoding.Extra.decodeUtf8Lenient <$> ByteString.readFile (Decks.setsPath Browser.dataRoot)
         Foldable.for_ (Either.lefts [sets]) $ \problem -> Browser.logLine (Text.pack "The sets did not decode: " <> problem)
         IORef.modifyIORef' (loaded shell) $ \l -> l {deckFiles = Just files, formats = Map.mapMaybe DeckList.formatOf texts, titles = Map.mapMaybe DeckList.nameOf texts, unread = Map.toList files, unchecked = List.sortOn (not . DeckBrowser.isSaved . fst) (Map.toList files), setLists = lists, releases = Either.fromRight Map.empty sets}
+      -- The sets an event opens, each named as the decks' sets are, else by
+      -- its own file.
+      readSets = do
+        paths <- Boosters.listRoot (Boosters.rootIn Browser.dataRoot)
+        named <- releases <$> IORef.readIORef (loaded shell)
+        let setOf code booster = Web.Tournament.MkSet code (Booster.Type.name booster) (Booster.Type.releaseDate booster)
+        others <- Map.traverseWithKey (\code path -> either (const Nothing) (Just . setOf code) <$> Boosters.load path) (Map.difference paths named)
+        let listed = Web.Tournament.setsOf named (Map.mapMaybe id others) (Map.keys paths)
+        IORef.modifyIORef' (loaded shell) $ \l -> l {boosterSets = Just (Maybe.mapMaybe (\set -> (,) set <$> Map.lookup (Web.Tournament.code set) paths) listed)}
       readCards = do
         let root = Registry.rootIn Browser.dataRoot
         bundles <- traverse ByteString.readFile (Registry.bundlePaths Browser.dataRoot)
@@ -2485,7 +2643,8 @@ work shell =
               _ -> Nothing
             steps =
               [ Monad.guard (ready Loading.MkDecks && Maybe.isNothing (deckFiles now)) >> Just readDecks,
-                Monad.guard (ready Loading.MkCards && Maybe.isNothing (cards now)) >> Just readCards
+                Monad.guard (ready Loading.MkCards && Maybe.isNothing (cards now)) >> Just readCards,
+                Monad.guard (ready Loading.MkBoosters && Maybe.isJust (deckFiles now) && Maybe.isNothing (boosterSets now)) >> Just readSets
               ]
                 <> (if gameWaits then [buildRegistry, readColours] else [readColours, buildRegistry])
                 <> [buildIndex, loadChecks, checkDecks]

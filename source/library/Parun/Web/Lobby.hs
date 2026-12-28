@@ -904,7 +904,7 @@ forEvents lobby = lobby {side = MkEvents, tournament = (tournament lobby) {Web.T
 
 -- | The lobby with this the event in progress or finished, if any.
 withEvent :: Maybe Tournament.Tournament -> Lobby -> Lobby
-withEvent running lobby = lobby {tournament = (tournament lobby) {Web.Tournament.running = running, Web.Tournament.leaving = False}}
+withEvent running lobby = lobby {tournament = (tournament lobby) {Web.Tournament.running = running, Web.Tournament.leaving = False, Web.Tournament.missing = Nothing}}
 
 -- | The lobby as it opens: on its side for events while there are matches of
 -- one to play.
@@ -925,6 +925,15 @@ entering lobby =
       mine = Web.Tournament.entering (tournament lobby),
       naming = foldMap (Map.singleton 0) (yourName lobby)
     }
+
+-- | Whether an event may start as the lobby has it: with the deck chosen, or
+-- the set.
+enterable :: Lobby -> Bool
+enterable lobby =
+  let screen = tournament lobby
+   in Maybe.isNothing (Web.Tournament.running screen) && case Web.Tournament.source screen of
+        Web.Tournament.MkConstructed -> pressable (entering lobby)
+        Web.Tournament.MkSealed -> Maybe.isNothing (Web.Tournament.unready screen)
 
 -- | The lobby as its decks are chosen from on the side it shows.
 choosingDecks :: Lobby -> Lobby
@@ -1057,6 +1066,11 @@ botsDrawn key keeps lobby =
               Nothing -> pure []
               Just (name, deck) -> ((name, deck) :) <$> go (Just name : held) (Seq.filter (/= deck) (if Maybe.isNothing first then among else left)) (n - 1)
    in State.evalStateT (go [yourName lobby] among (Tournament.size - 1)) (Generator.fromKey (Tournament.drawing key Tournament.MkField))
+
+-- | The names of an event's bots who bring no decks, each listed and no
+-- other's, drawn from this key.
+botsNamedFor :: Key.Key -> Maybe Name.Name -> [Name.Name]
+botsNamedFor key you = take (Tournament.size - 1) (Maybe.mapMaybe Name.listed (Tournament.drawn (Tournament.drawing key Tournament.MkField) (Generator.shuffle (Name.free [you]))))
 
 -- | A card a planar deck may hold (CR 901.3): its name and whether it is a
 -- phenomenon card; nothing for any other card, or a synthetic one.
@@ -1835,6 +1849,15 @@ eventView lobby =
         Just running ->
           Element.el "main" ["lobby", "event"] [] $
             sidesView lobby : foldMap (pure . abandoningView lobby) (abandoning lobby) <> fmap (fmap MkTournament) (Web.Tournament.view sectionsOf screen running)
+        Nothing
+          | Web.Tournament.listing screen ->
+              Element.keyed
+                "main"
+                ["lobby", "new-game", "new-event", "choosing-set"]
+                []
+                [ (Text.pack "seats", Element.el "section" ["seats"] [Element.attr "aria-label" (Text.pack "Event")] (sidesView lobby : fmap (fmap MkTournament) (Web.Tournament.entry screen (Element.el "div" ["lobby-seat", "on"] [] [Element.el "div" ["seat-pick"] [] (Web.Tournament.setView screen)]) (Web.Tournament.unready screen) []))),
+                  (Text.pack "browser", Element.keyed "section" ["browser"] [Element.attr "aria-label" (Text.pack "Sets")] (fmap (fmap (fmap MkTournament)) (Web.Tournament.setsView screen)))
+                ]
         Nothing ->
           Element.keyed
             "main"

@@ -12,6 +12,7 @@ import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Home as Home
 import qualified Parun.Web.Join as Join
 import qualified Parun.Web.Lobby as Lobby
+import qualified Parun.Web.Packs as Packs
 import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Rejoin as Rejoin
 import qualified Parun.Web.Replay as Web.Replay
@@ -27,6 +28,7 @@ data Event
   | MkEnding Ending.Event
   | MkSideboarding Web.Sideboarding.Event
   | MkBuilder Builder.Event
+  | MkPacks Packs.Event
   | MkDecks Decks.Event
   | MkCards Cards.Event
   | MkJoin Join.Event

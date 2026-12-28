@@ -54,6 +54,7 @@ spec s = Spec.describe s "Parun.Web.Navigate" $ do
               Route.MkCards Nothing,
               Route.MkCards (Just (Text.pack "Fire // Ice")),
               Route.MkBuild Nothing,
+              Route.MkEvent,
               Route.MkBuild (Just deck),
               Route.MkReplays,
               Route.MkReplay Route.MkWatching cast 3,

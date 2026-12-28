@@ -31,6 +31,8 @@ data Route
     MkCards (Maybe Text.Text)
   | -- | The builder, on this deck if any.
     MkBuild (Maybe Text.Text)
+  | -- | The deck of the event in progress, still to build.
+    MkEvent
   | -- | The list of replays.
     MkReplays
   | -- | A replay at this position, watched or played on from there.
@@ -76,6 +78,7 @@ fields route =
         MkDecks deck -> named "decks" deck
         MkCards card -> named "cards" card
         MkBuild deck -> named "build" deck
+        MkEvent -> [(Text.pack "event", Text.empty)]
         MkReplays -> [(Text.pack "replays", Text.empty)]
         MkReplay way source at ->
           let which = case source of
@@ -123,5 +126,6 @@ parse query =
             MkJoin MkSpectating <$ field "spectate",
             MkDecks <$> named "decks",
             MkCards <$> named "cards",
-            MkBuild <$> named "build"
+            MkBuild <$> named "build",
+            MkEvent <$ field "event"
           ]
