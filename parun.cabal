@@ -123,6 +123,7 @@ library
     Parun.Boosters
     Parun.BoostersSpec
     Parun.BotSpec
+    Parun.CardColorsSpec
     Parun.Cards
     Parun.CardSpec
     Parun.CardsSpec
@@ -2856,6 +2857,7 @@ library
     Parun.LegalitySpec
     Parun.LibraryOrderSpec
     Parun.LifeTriggerSpec
+    Parun.LimitedSpec
     Parun.LimitSpec
     Parun.ManaSourceSpec
     Parun.ManaSpec
@@ -2978,6 +2980,7 @@ library
     Parun.Play.Booster
     Parun.Play.BoosterSpec
     Parun.Play.Bot
+    Parun.Play.CardColors
     Parun.Play.Chance
     Parun.Play.Command
     Parun.Play.Command.Config
@@ -2991,6 +2994,7 @@ library
     Parun.Play.GeneratorSpec
     Parun.Play.Key
     Parun.Play.KeySpec
+    Parun.Play.Limited
     Parun.Play.Match
     Parun.Play.Match.Config
     Parun.Play.Match.ConfigSpec
@@ -3003,6 +3007,7 @@ library
     Parun.Play.OpponentSpec
     Parun.Play.Polarity
     Parun.Play.Protocol
+    Parun.Play.Rating
     Parun.Play.Record
     Parun.Play.Search
     Parun.Play.Series
@@ -3027,6 +3032,7 @@ library
     Parun.PuzzleSpec
     Parun.RadSpec
     Parun.RangeOfInfluenceSpec
+    Parun.RatingSpec
     Parun.RecordSpec
     Parun.RecruitSpec
     Parun.Registry

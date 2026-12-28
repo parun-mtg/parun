@@ -19,6 +19,7 @@ import qualified Parun.Boosters as Boosters
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Ingest as Ingest
 import qualified Parun.Play.Booster as Play.Booster
+import qualified Parun.Play.CardColors as CardColors
 import qualified Parun.Play.Generator as Generator
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
@@ -30,7 +31,6 @@ import qualified Parun.Types.Key as Key
 import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.PrintingTable as PrintingTable
-import qualified Parun.Web.Lobby as Lobby
 
 spec :: (Stack.HasCallStack, MonadIO.MonadIO n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> n ()
 spec s dataRoot registry = Spec.describe s "Boosters" $ do
@@ -67,7 +67,7 @@ spec s dataRoot registry = Spec.describe s "Boosters" $ do
   Spec.it s "a booster of every set opens, whole and with no card twice from a sheet" $ do
     boosters <- loaded
     cards <- Registry.characteristics registry >>= either (S.brokenCorpus s) pure
-    let colours = Map.fromList (fmap (\card -> (Ingest.cardKey card, Lobby.cardColours card)) cards)
+    let colours = Map.fromList (fmap (\card -> (Ingest.cardKey card, CardColors.cardColors card)) cards)
         coloured printing = Maybe.fromMaybe Set.empty (keyAt printing >>= \named -> Map.lookup named colours)
         key = Key.UnsafeKey (Seq.replicate 8 15453)
     Foldable.for_ (zip [0 ..] (Map.toList boosters)) $ \(n, (code, booster)) -> do

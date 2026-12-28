@@ -26,6 +26,7 @@ import qualified Parun.BindingSpec
 import qualified Parun.BoardEffectSpec
 import qualified Parun.BoostersSpec
 import qualified Parun.BotSpec
+import qualified Parun.CardColorsSpec
 import qualified Parun.CardSpec
 import qualified Parun.CardTriggerSpec
 import qualified Parun.CardsSpec
@@ -141,6 +142,7 @@ import qualified Parun.LegalitySpec
 import qualified Parun.LibraryOrderSpec
 import qualified Parun.LifeTriggerSpec
 import qualified Parun.LimitSpec
+import qualified Parun.LimitedSpec
 import qualified Parun.ManaSourceSpec
 import qualified Parun.ManaSpec
 import qualified Parun.ManaSymbolSpec
@@ -192,6 +194,7 @@ import qualified Parun.PutCounterSpec
 import qualified Parun.PuzzleSpec
 import qualified Parun.RadSpec
 import qualified Parun.RangeOfInfluenceSpec
+import qualified Parun.RatingSpec
 import qualified Parun.RecordSpec
 import qualified Parun.RecruitSpec
 import qualified Parun.Registry as Registry
@@ -329,6 +332,7 @@ spec s dataRoot reference corpus = do
   Parun.BindingSpec.spec s
   Parun.BoardEffectSpec.spec s registry
   Parun.BoostersSpec.spec s dataRoot registry
+  Parun.CardColorsSpec.spec s registry
   Parun.CardSpec.spec s dataRoot registry corpus pool
   Parun.CardsSpec.spec s dataRoot
   Parun.CardTriggerSpec.spec s registry
@@ -404,6 +408,7 @@ spec s dataRoot reference corpus = do
   Parun.Extra.NaturalSpec.spec s
   Parun.Extra.Word32Spec.spec s
   Parun.Extra.Word64Spec.spec s
+  Parun.LimitedSpec.spec s dataRoot registry
   Parun.Play.GeneratorSpec.spec s
   Parun.Play.KeySpec.spec s
   Parun.Play.SeriesSpec.spec s
@@ -490,6 +495,7 @@ spec s dataRoot reference corpus = do
   Parun.PutCounterSpec.spec s registry
   Parun.RadSpec.spec s registry
   Parun.RangeOfInfluenceSpec.spec s registry
+  Parun.RatingSpec.spec s registry
   Parun.RecruitSpec.spec s registry
   Parun.LimitSpec.spec s registry
   Parun.ShortcutSpec.spec s registry

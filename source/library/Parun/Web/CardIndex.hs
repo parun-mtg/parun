@@ -17,6 +17,7 @@ import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Card as EngineCard
 import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Play.CardColors as CardColors
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -29,7 +30,6 @@ import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Web.Card as Web.Card
 import qualified Parun.Web.Html as Html
-import qualified Parun.Web.Lobby as Lobby
 
 -- | A card as it is searched and shown.
 data Entry = MkEntry
@@ -130,7 +130,7 @@ entryOf c =
                 faces = printed,
                 cost = Face.manaCost (EngineCard.combined c),
                 value = Quantity.manaValueOf (EngineCard.combined c),
-                colours = Lobby.cardColours c,
+                colours = CardColors.cardColors c,
                 types = kindsOf,
                 folded = Text.toCaseFold (Text.unlines (fmap faceName printed <> fmap faceType printed <> foldMap faceText printed)),
                 buildable = not (Foldable.any (\x -> Set.member x kindsOf) outside),

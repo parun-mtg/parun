@@ -40,6 +40,7 @@ import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Text as Text.Extra
+import qualified Parun.Play.CardColors as CardColors
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Generator as Generator
 import qualified Parun.Play.Opponent as Opponent
@@ -56,12 +57,7 @@ import qualified Parun.Types.Emperors as Emperors
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.Hybrid as Hybrid
-import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
 import qualified Parun.Types.Key as Key
-import qualified Parun.Types.ManaCost as ManaCost
-import qualified Parun.Types.ManaSymbol as ManaSymbol
-import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.Persona as Persona
@@ -1190,30 +1186,6 @@ schemeDealt shuffle chosen' pool seats =
                   | Foldable.length deck < schemeDeckSize = Left short
                   | otherwise = Right (withSide SideDeck.Scheme deck seat)
             pure (traverse (uncurry deal) (NonEmpty.zip (0 :| [1 ..]) seats))
-
--- | A card's colours as a deck shows them: those of the mana symbols in
--- its faces' costs.
-cardColours :: Card.Card -> Set.Set Color.Color
-cardColours c = foldMap (foldMap costColours . Face.manaCost) (Card.faces c)
-
--- | The colours a cost's symbols name (CR 105.2, 202.2).
-costColours :: ManaCost.ManaCost -> Set.Set Color.Color
-costColours printed =
-  let ofType t = case t of
-        ManaType.Colored c -> Set.singleton c
-        ManaType.Colorless -> Set.empty
-      symbol sym = case sym of
-        ManaSymbol.Generic _ -> Set.empty
-        ManaSymbol.OfType t -> ofType t
-        ManaSymbol.Hybrid h -> Set.union (ofType (Hybrid.left h)) (ofType (Hybrid.right h))
-        ManaSymbol.MonocoloredHybrid t -> ofType t
-        ManaSymbol.Phyrexian c -> Set.singleton c
-        ManaSymbol.HybridPhyrexian h -> Set.fromList [HybridPhyrexian.left h, HybridPhyrexian.right h]
-        ManaSymbol.Snow -> Set.empty
-        ManaSymbol.Variable -> Set.empty
-        ManaSymbol.ConfinedX _ -> Set.empty
-        ManaSymbol.Endless _ -> Set.empty
-   in foldMap symbol (ManaCost.unwrap printed)
 
 -- | A deck list's colours: those of each card a line names, by `colours`.
 deckColours :: (CardName.CardName -> Set.Set Color.Color) -> Text.Text -> Set.Set Color.Color
@@ -2505,7 +2477,7 @@ capitalised t = maybe t (\(c, rest) -> Text.cons (Char.toUpper c) rest) (Text.un
 -- | A card's colours, of the cards read; none for a card not read.
 colourIn :: FilePath -> LazyMap.Map FilePath (Either Text.Text Card.Card) -> CardName.CardName -> Set.Set Color.Color
 colourIn root byFile name = case LazyMap.lookup (Registry.cardPath root (Registry.slugFor name)) byFile of
-  Just (Right card) -> cardColours card
+  Just (Right card) -> CardColors.cardColors card
   _ -> Set.empty
 
 -- | A card of a deck's list, as the lobby previews it.
