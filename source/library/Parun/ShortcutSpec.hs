@@ -13,6 +13,7 @@ module Parun.ShortcutSpec where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
@@ -22,13 +23,17 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
+import qualified Data.Word as Word
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.GrandMelee as GrandMelee
 import qualified Parun.Engine.Limit as Limit
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Engine.Shortcut as Shortcut
+import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Registry as Registry
@@ -42,16 +47,20 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.EndingStep as EndingStep
+import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.History as History
 import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoopTrail as LoopTrail
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
+import qualified Parun.Types.PastTurn as PastTurn
 import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PlayedDecision as PlayedDecision
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Program as Program
@@ -113,7 +122,11 @@ data Standing where
 -- Play a combo's priority window until a player other than Alice who stopped
 -- a shortcut is to act, or Alice has carried out her plan.
 playing :: Combo -> Stops -> Plan -> Maybe Standing
-playing combo stops plan0 =
+playing = playingOn Engine.priorityRounds
+
+-- The same, played by this rather than one window's decisions.
+playingOn :: Game.Type.Game a -> Combo -> Stops -> Plan -> Maybe Standing
+playingOn from combo stops plan0 =
   let go :: Plan -> Program.Program (Asked.Asked GameState.GameState) a -> Maybe Standing
       go plan program = case program of
         Program.Return _ -> Nothing
@@ -137,7 +150,7 @@ playing combo stops plan0 =
                   | otherwise -> Just (MkStanding plan asked)
                 Prompt.ReviewShortcut _ pid proposal points -> go plan {reviews = reviews plan <> [(pid, proposal, points)]} (k (Map.lookup pid stops))
                 prompt -> go plan (k (Maybe.fromMaybe (S.identityAnswer prompt) (answering combo (Asked.game asked) prompt)))
-   in go plan0 (programOf (board combo) Engine.priorityRounds)
+   in go plan0 (programOf (board combo) from)
 
 -- The same through whole turns, Alice beginning one pass in each step of hers of
 -- these names, with nothing on the stack, until she has carried out her plan or
@@ -166,7 +179,7 @@ visiting phases combo stops plan0 =
                 Prompt.ReviewShortcut _ pid proposal points -> go visited plan {reviews = reviews plan <> [(pid, proposal, points)]} (k (Map.lookup pid stops))
                 prompt -> go visited plan (k (Maybe.fromMaybe (S.identityAnswer prompt) (answering combo gs prompt)))
       isStep event = case event of
-        GameEvent.StepBegan {} -> True
+        GameEvent.StepBegan began -> StepBegan.player began == S.alice
         _ -> False
    in go (-1) plan0 (programOf (board combo) Engine.playGame)
 
@@ -211,12 +224,12 @@ gond s registry players = do
 
 -- The same, each token then sacrificed to Ashnod's Altar: the pass's second
 -- action names an object its first made.
-altar :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m Combo
-altar s registry = do
-  loop <- gond s registry S.bothPlayers
+altar :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> NonEmpty.NonEmpty PlayerId.PlayerId -> m Combo
+altar s registry players = do
+  loop <- gond s registry players
   printing <- S.printingOf s registry "Ashnod's Altar"
   let gs = snd (S.addPermanent printing S.alice (board loop))
-      tokens now = filter (\oid -> Map.notMember oid (GameState.objects gs)) (Map.keys (GameState.objects now))
+      tokens now = filter (\oid -> fmap Object.owner (Map.lookup oid (GameState.objects now)) == Just S.alice) (Set.toAscList (Set.difference (GameState.battlefield now) (GameState.battlefield gs)))
       choosing :: GameState.GameState -> Prompt.Prompt r -> Maybe r
       choosing now prompt = case prompt of
         Prompt.ChooseSacrifices {} -> Just (Set.fromList (take 1 (tokens now)))
@@ -320,6 +333,31 @@ undrawn s registry combo = do
   appeasement <- S.printingOf s registry "Dragon Appeasement"
   let gs = snd (S.addPermanent appeasement S.bob (snd (S.addPermanent appeasement S.alice (board combo))))
   pure combo {board = gs {GameState.turn = (GameState.turn gs) {TurnRegisters.remaining = S.phasesAfter S.precombatMain}}}
+
+-- A loop's board as a Grand Melee game (CR 807), each player with three cards
+-- to draw, Alice's marker's turn at her precombat main phase and each other
+-- marker's at its start.
+melee :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Combo -> m Combo
+melee s registry combo = do
+  island <- S.printingOf s registry "Island"
+  let gs = board combo
+      stocked = Foldable.foldl' (\now pid -> snd (S.addLibraryCard island pid now)) gs (foldMap (replicate 3) (GameState.seating gs))
+  pure combo {board = GrandMelee.setUp stocked {GameState.turn = (GameState.turn stocked) {TurnRegisters.remaining = S.phasesAfter S.precombatMain}}}
+
+eightPlayers :: NonEmpty.NonEmpty PlayerId.PlayerId
+eightPlayers = fmap PlayerId.MkPlayerId (0 NonEmpty.:| [1 .. 7])
+
+-- Where each other marker's turn is.
+elsewhere :: GameState.GameState -> [(PlayerId.PlayerId, Phase.Phase)]
+elsewhere = drop 1 . Turn.runningTurns
+
+-- How many object ids others handed out between the decisions Alice's turn
+-- could repeat.
+between :: GameState.GameState -> [Word.Word64]
+between gs =
+  let decided = Foldable.toList (LoopTrail.played (TurnRegisters.loopTrail (GameState.turn gs)))
+      gap was is = ObjectId.unwrap (PlayedDecision.nextObject is) - ObjectId.unwrap (PlayedDecision.nextObject was) - PlayedDecision.made was
+   in zipWith gap decided (drop 1 decided)
 
 -- Two Wardens' triggers on the stack (`triggered`).
 wardens :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Limits.Limits -> m (Maybe Passing)
@@ -473,7 +511,7 @@ spec s registry = Spec.describe s "Shortcut" $ do
         Spec.assertBool s (fmap gameOf shortened == fmap gameOf played) "the same game state"
         Spec.assertBool s (fmap gameOf shortened /= fmap gameOf (playing loop Map.empty (planned hand []))) "and not the one it was proposed in"
   reaches "Presence of Gond and Intruder Alarm" (gond s registry S.bothPlayers) 1 4
-  reaches "Presence of Gond, Intruder Alarm and Ashnod's Altar" (altar s registry) 1 4
+  reaches "Presence of Gond, Intruder Alarm and Ashnod's Altar" (altar s registry S.bothPlayers) 1 4
   reaches "Ashnod's Altar, Melira and Kitchen Finks" (finks s registry) 1 4
   reaches "Kiki-Jiki and Felidar Guardian" (kiki s registry "Felidar Guardian") 2 3
   reaches "Presence of Gond and Intruder Alarm, an opponent's Auriok Champion triggering" (gond s registry S.bothPlayers >>= champion s registry) 1 4
@@ -643,7 +681,94 @@ spec s registry = Spec.describe s "Shortcut" $ do
     let twice = quiet {GameState.turn = (GameState.turn quiet) {TurnRegisters.remaining = Seq.fromList [combat, Phase.PostcombatMain] <> S.phasesAfter S.precombatMain}}
     Spec.assertEqWith s "the first of each name" (fmap (Foldable.length . filter (== (alices combat, False))) (ends twice)) (Just 1)
 
-  Spec.it s "CR 807.4b in a Grand Melee everyone may pass until the stack is empty, and to no later step" $ do
+  -- CR 807.4c: the one marker of two players' game comes round with the turn.
+  crossing "Ashnod's Altar, Melira and Kitchen Finks, once a turn of a Grand Melee's one marker" [Phase.PrecombatMain] (finks s registry >>= undrawn s registry >>= melee s registry) 1 2
+
+  -- docs/decisions/what-the-other-running-turns-do-during-a-shortcut.md
+  Spec.it s "CR 807.4b Presence of Gond and Intruder Alarm are repeated beside another running turn, which stands still" $ do
+    loop <- gond s registry eightPlayers >>= melee s registry
+    let run = playingOn Engine.playGame loop Map.empty
+        asked = fmap gameOf (run (planned 1 []))
+        taken = fmap gameOf (run (planned 1 [4]))
+        tokens gs = Set.size (GameState.battlefield gs) - 3
+    Spec.assertEqWith s "one token by hand, four by the shortcut" (fmap tokens asked, fmap tokens taken) (Just 1, Just 5)
+    Spec.assertEqWith s "the other turn is in the step it was in" (fmap elsewhere taken) (fmap elsewhere asked)
+    Spec.assertBool s (fmap (elsewhere . gameOf) (run (planned 5 [])) /= fmap elsewhere asked) "as it would not be by hand"
+
+  Spec.it s "CR 807.4b a repeat beside another running turn names the objects it makes itself" $ do
+    -- Without an upkeep step, the fifth player draws before Alice's token is made.
+    hub <- S.printingOf s registry "Eon Hub"
+    loop <- altar s registry eightPlayers >>= \combo -> melee s registry combo {board = snd (S.addPermanent hub (PlayerId.MkPlayerId 4) (board combo))}
+    let taken = fmap gameOf (playingOn Engine.playGame loop Map.empty (planned 1 [4]))
+        asked = fmap gameOf (playingOn Engine.playGame loop Map.empty (planned 1 []))
+        made = Foldable.length . filter (\event -> case event of GameEvent.PermanentSacrificed {} -> True; _ -> False) . fmap LoggedEvent.event . Foldable.toList . Game.gameLog
+    Spec.assertEqWith s "another turn makes an object before the token" (fmap (take 3 . between) asked) (Just [0, 0, 1])
+    Spec.assertEqWith s "each token sacrificed" (fmap made asked, fmap made taken) (Just 1, Just 5)
+
+  Spec.it s "CR 807.4b what a game logged since a moment is read in order, a turn that ended beside another's included" $ do
+    let logged groups = Seq.fromList (fmap (\n -> LoggedEvent.MkLoggedEvent {LoggedEvent.group = EventGroup.MkEventGroup n, LoggedEvent.event = GameEvent.GameBegan}) groups)
+        gs = Setup.emptyGame S.bothPlayers
+        ended = PastTurn.MkPastTurn {PastTurn.activePlayers = [S.bob], PastTurn.events = logged [0, 2, 4], PastTurn.draws = Map.empty}
+        now = gs {GameState.history = (GameState.history gs) {History.pastTurns = Seq.singleton ended}, GameState.turn = (GameState.turn gs) {TurnRegisters.events = logged [1, 3, 5]}}
+    Spec.assertEqWith s "from the third" (fmap (EventGroup.unwrap . LoggedEvent.group) (Foldable.toList (Shortcut.loggedSince (EventGroup.MkEventGroup 2) now))) [2, 3, 4, 5]
+
+  Spec.it s "CR 733.2b only where they have priority on the shortcut's stack does a player stop it, whatever priority they have on another" $ do
+    let seat = PlayerId.MkPlayerId
+    loop <- gond s registry eightPlayers >>= lightning s registry S.bob >>= lightning s registry (seat 4) >>= melee s registry
+    let run stops = playingOn Engine.playGame loop stops (planned 1 [2])
+        stoppable = fmap (fmap (\(pid, _, points) -> (pid, not (Foldable.null points))) . reviews . planOf) (run Map.empty)
+        stopped = run (Map.singleton S.bob (at 2 2))
+    Spec.assertEqWith s "all are asked, in turn order" stoppable (Just (fmap (\n -> (seat n, n == 1)) [1 .. 7]))
+    Spec.assertEqWith s "Bob acts, and may not pass" (fmap (fmap (Foldable.elem Action.Pass)) (stopped >>= menuOf)) (Just (S.bob, False))
+    Spec.assertEqWith s "with one repeat done and an ability on his stack" (fmap ((\gs -> (Set.size (GameState.battlefield gs) - 5, Foldable.length (stackOf gs))) . gameOf) stopped) (Just (2, 1))
+
+  Spec.it s "CR 807.4b a pass through several steps is repeated beside another running turn" $ do
+    gs <- fmap snd (staged s registry eightPlayers ["Savage Ventmaw", "Aggravated Assault"])
+    attacking <- ventmaw s registry [] []
+    loop <- melee s registry attacking {board = gs}
+    let run = visiting [Phase.PostcombatMain] loop Map.empty
+        asked = fmap gameOf (run (planned 1 [0]))
+        taken = fmap gameOf (run (planned 1 [2]))
+        life = fmap Player.life . Map.lookup S.bob . GameState.players
+    Spec.assertEqWith s "the other turn is in the step it was in" (fmap elsewhere taken) (fmap elsewhere asked)
+    Spec.assertEqWith s "two more combats" (liftA2 (liftA2 (-)) (fmap life asked) (fmap life taken)) (Just (Just 8))
+
+  Spec.it s "CR 807.4d everyone passes to the end of a turn beside another, and it goes on from there" $ do
+    (_, gs) <- staged s registry eightPlayers []
+    loop <- gond s registry eightPlayers >>= \combo -> melee s registry combo {board = gs}
+    let ending = StepBegan.MkStepBegan (Phase.Ending EndingStep.EndStep) S.alice
+        found = ahead Engine.playGame (board loop)
+        there = StepBegan.MkStepBegan S.precombatMain S.alice
+        played = drop 1 (unfolding (Just (there, ending)) (board loop))
+        turnsSeen = ListUtils.nubOrd (fmap (TurnRegisters.activePlayer . GameState.turn) (take 200 played))
+    Spec.assertEqWith s "no place past Alice's turn, which the next can't follow yet" (fmap (Set.fromList . Maybe.mapMaybe (fmap StepBegan.player . ShortcutPass.upTo) . NonEmpty.toList . snd) found) (Just (Set.singleton S.alice))
+    Spec.assertEqWith s "her end step is one" (fmap (Foldable.elem (Just ending) . fmap ShortcutPass.upTo . snd) found) (Just True)
+    Spec.assertEqWith s "then the turns go on in order" (take 4 turnsSeen) (fmap PlayerId.MkPlayerId [0, 4, 1, 5])
+
+  Spec.it s "CR 807.4c everyone passes into the next turn of a marker beside another, which goes on from there" $ do
+    let seat = PlayerId.MkPlayerId
+        upkeep = Phase.Beginning BeginningStep.Upkeep
+        passingTo pid = unfolding (Just (StepBegan.MkStepBegan S.precombatMain S.alice, StepBegan.MkStepBegan upkeep pid))
+        -- How often this player's upkeep began, once their turn is at its main
+        -- phase.
+        upkeeps pid gss = do
+          gs <- Foldable.find ((== StepBegan.MkStepBegan S.precombatMain pid) . inStep) gss
+          pure (Foldable.length (filter ((== GameEvent.StepBegan (StepBegan.MkStepBegan upkeep pid)) . LoggedEvent.event) (Foldable.toList (Game.gameLog gs))))
+        staging players = do
+          (_, gs) <- staged s registry players []
+          loop <- gond s registry players
+          fmap board (melee s registry loop {board = gs})
+    -- Of nine players, the fifth passes her marker on while the first's turn runs.
+    nine <- staging (fmap seat (1 NonEmpty.:| [2, 3, 4, 0, 5, 6, 7, 8]))
+    Spec.assertEqWith s "the next player's upkeep begins once" (upkeeps (seat 5) (passingTo (seat 5) nine)) (Just 1)
+    -- Of eight, the sixth waits with a marker for the first's turn to end.
+    eight <- staging eightPlayers
+    let waiting = eight {GameState.turnMarkers = fmap (\m -> if TurnMarker.number m == 2 then m {TurnMarker.holder = seat 5} else m) (GameState.turnMarkers eight)}
+        played = passingTo S.bob waiting
+    Spec.assertEqWith s "Bob's upkeep begins once" (upkeeps S.bob played) (Just 1)
+    Spec.assertEqWith s "beside the turn that waited" (take 2 (ListUtils.nubOrd (fmap (TurnRegisters.activePlayer . GameState.turn) played))) [S.bob, seat 5]
+
+  Spec.it s "CR 807.4b in a Grand Melee of one marker everyone may pass as far as in any game" $ do
     found <- wardens s registry Limits.standard
     let marker = TurnMarker.MkTurnMarker {TurnMarker.number = 1, TurnMarker.holder = S.alice, TurnMarker.underWay = True, TurnMarker.owesTurn = False, TurnMarker.removals = 0, TurnMarker.lapsed = False}
         offered marked = do
@@ -651,7 +776,7 @@ spec s registry = Spec.describe s "Shortcut" $ do
           (_, places) <- ahead Engine.priorityRounds gs {GameState.turnMarkers = marked}
           pure (fmap ShortcutPass.upTo (NonEmpty.toList places))
     Spec.assertEqWith s "a later step elsewhere" (fmap (Foldable.any Maybe.isJust) (offered [])) (Just True)
-    Spec.assertEqWith s "only the stack empty" (offered [marker]) (Just [Nothing])
+    Spec.assertEqWith s "the same places" (offered [marker]) (offered [])
 
   Spec.it s "everyone passes no more often than the host lets a pass repeat" $ do
     once <- wardens s registry Limits.standard {Limits.repeats = 1}
