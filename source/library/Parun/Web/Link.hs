@@ -41,6 +41,7 @@ import qualified Parun.Play.Game as Game
 import qualified Parun.Play.Key as Key
 import qualified Parun.Play.Opponent as Opponent
 import qualified Parun.Play.Protocol as Protocol
+import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Difficulty as Difficulty
@@ -711,8 +712,9 @@ fillingFromToken token = case Text.unpack <$> Text.Extra.splitOn (pure '-') toke
 -- no seat, if it does, each seat's name (Parun.Web.Name), if any, the slots
 -- (Parun.Web.Lobby.placeAt) players were invited to, those played on the host's screen
 -- and how, the options the game is played with (CR 800.2) but its format,
--- which its lists' headers name, and the minutes each seat a person plays
--- has on its clock (Parun.Web.Clock), if timed.
+-- which its lists' headers name, the minutes each seat a person plays
+-- has on its clock (Parun.Web.Clock), if timed, and the match before it
+-- (Parun.Play.Series), if it is one of a match's games.
 data Dealt = MkDealt
   { seats :: NonEmpty.NonEmpty (Text.Text, Text.Text),
     watching :: Maybe Viewpoint.Viewpoint,
@@ -720,7 +722,8 @@ data Dealt = MkDealt
     invited :: [Int],
     locals :: Map.Map Int Sitting,
     settings :: GameSettings.GameSettings,
-    clock :: Maybe Natural.Type.Natural
+    clock :: Maybe Natural.Type.Natural,
+    series :: Maybe Series.Series
   }
   deriving (Eq, Show)
 
@@ -754,7 +757,8 @@ saved build game =
                 Value.pair "locals" (slots MkHandedOver),
                 Value.pair "yours" (slots MkYours),
                 Value.pair "settings" (Codec.encode Codec.GameSettings.codec (settings dealt)),
-                Value.pair "clock" (Codec.encode (Common.maybe Common.natural) (clock dealt))
+                Value.pair "clock" (Codec.encode (Common.maybe Common.natural) (clock dealt)),
+                Value.pair "series" (Codec.encode (Common.maybe Series.codec) (series dealt))
               ]
         MkReplayed game' ->
           [ Value.pair "replay" (Value.text (Route.render (Route.MkReplay Route.MkPlayingOn (replayed game') (position game')))),
@@ -881,7 +885,8 @@ unsaved build kept =
         played <- slotsAt "yours"
         options <- Common.field "settings" header >>= Codec.decode Codec.GameSettings.codec
         timed <- Common.field "clock" header >>= Codec.decode (Common.maybe Common.natural)
-        pure (MkLobby (MkDealt decks level called slots (Map.fromList (fmap (\i -> (i, MkHandedOver)) handed <> fmap (\i -> (i, MkYours)) played)) options timed))
+        match <- Common.field "series" header >>= Codec.decode (Common.maybe Series.codec)
+        pure (MkLobby (MkDealt decks level called slots (Map.fromList (fmap (\i -> (i, MkHandedOver)) handed <> fmap (\i -> (i, MkYours)) played)) options timed match))
       namesOf header = fmap (>>= Name.chosen) <$> (Common.field "names" header >>= Codec.decode (Common.list (Common.maybe Common.text)))
    in case Text.lines kept of
         [] -> Left (Text.pack "no game")

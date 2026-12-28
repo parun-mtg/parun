@@ -1367,7 +1367,7 @@ sameAgain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> NonEmpty.NonEmpty
 sameAgain s matchup script outcome whole counts = do
   let steps = fmap fst (made whole)
       handedAt = Foldable.length (takeWhile (not . isHanded) steps)
-      game stepped = Link.MkSaved (Generator.key (S.seeded 1)) (Link.MkLobby (Link.MkDealt (pure (Text.pack "one", Text.empty)) Nothing [] [] Map.empty GameSettings.plain Nothing)) Map.empty stepped Nothing
+      game stepped = Link.MkSaved (Generator.key (S.seeded 1)) (Link.MkLobby (Link.MkDealt (pure (Text.pack "one", Text.empty)) Nothing [] [] Map.empty GameSettings.plain Nothing Nothing)) Map.empty stepped Nothing
       after k = List.dropWhile (\(n, _, _) -> n < k) . prompts
   Spec.assertBool s (Foldable.length steps > handedAt + 1) "setup: the seat is handed over, and another answers"
   Foldable.for_ (fmap (handedAt +) counts) $ \k -> do

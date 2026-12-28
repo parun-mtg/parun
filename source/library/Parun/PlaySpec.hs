@@ -72,6 +72,7 @@ import qualified Parun.Types.Drew as Drew
 import qualified Parun.Types.Entry as Entry
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Expended as Expended
+import qualified Parun.Types.FirstTurn as FirstTurn
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
@@ -509,10 +510,23 @@ spec s registry = Spec.describe s "Play" $ do
     Spec.assertBool s (Foldable.any ((> 1) . Set.size) choices) "a bot does not always choose the same seat"
 
   Spec.it s "CR 103.1 --first names the seat that plays first, asking and drawing nothing" $ do
-    let ((first, generator), heard) = starting PlayOptions.none {PlayOptions.first = Just 2} [] 5
+    let ((first, generator), heard) = starting PlayOptions.none {PlayOptions.first = FirstTurn.Taken 2} [] 5
     Spec.assertEqWith s "first" first (Just 2)
     Spec.assertEqWith s "generator" generator (S.seeded 5)
     Spec.assertEqWith s "told and asked" (said heard, asks heard) ([], [])
+
+  Spec.it s "CR 103.1 a seat named to choose is asked, plays or draws, and is not said to be picked at random" $ do
+    let options = PlayOptions.none {PlayOptions.first = FirstTurn.ChosenBy 2}
+        full answer = State.runState (State.runStateT (Game.starter (\line -> State.modify' (\h -> h {said = said h <> [line]})) (\chooser among -> State.modify' (\h -> h {asks = asks h <> [chooser]}) >> pure (answer chooser among)) (1 :| [2]) (pure options)) (S.seeded 5)) (MkHeard [] [] [])
+        ((played, generator), heard) = full plays
+        ((drawn, _), _) = full draws
+    Spec.assertEqWith s "playing, no seat picked" played (Just (2, Nothing))
+    Spec.assertEqWith s "drawing, no seat picked" drawn (Just (1, Nothing))
+    Spec.assertEqWith s "asked" (asks heard) [2]
+    Spec.assertEqWith s "told" (said heard) [Text.pack "Seat 2 plays first."]
+    Spec.assertEqWith s "nothing drawn" generator (S.seeded 5)
+    let bot = starting options {PlayOptions.bots = Map.singleton 2 PlayOptions.bot} []
+    Spec.assertEqWith s "a bot answers for itself" (asks (snd (bot 5)), Set.fromList (fmap (fst . fst . bot) [0 .. 15])) ([], Set.fromList [Just 1, Just 2])
 
   Spec.it s "CR 103.1 a bot picked to choose answers for itself" $ do
     let bots = PlayOptions.none {PlayOptions.bots = Map.fromList (fmap (\n -> (n, PlayOptions.bot)) [1, 2])}
@@ -628,6 +642,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
         Spec.assertEqWith s "reported" reports [Text.pack ("Seat " <> show chooser <> " was picked at random to choose who plays first."), Text.pack ("Seat " <> show chooser <> " plays first.")]
         Spec.assertEqWith s "logged" (filter aboutStarting (fmap LoggedEvent.event (PlayerView.Type.witnessed view))) [GameEvent.PickedToChooseStarter pid, GameEvent.StartingPlayerDetermined pid]
         Spec.assertEqWith s "saved" (pickedOf (Scenario.start recorded)) (Just (Label.MkLabel (Text.pack ("player" <> show chooser))))
+        Spec.assertEqWith s "read back" (Command.pickedIn recorded) (Just pid)
         let said' = do
               Log.MkEvent _ line <- snd (Log.unseen Wording.unnamed Map.empty view)
               pure line
@@ -733,7 +748,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
     matchup <- BotSpec.bears s registry
     reference <- fmap S.fixtureRegistry (traverse (S.cardOf s registry) ["Grizzly Bears", "Forest"])
     let seed = Generator.key (S.seeded 7)
-        options = PlayOptions.none {PlayOptions.first = Just 1, PlayOptions.goldfish = Set.fromList [1, 2]}
+        options = PlayOptions.none {PlayOptions.first = FirstTurn.Taken 1, PlayOptions.goldfish = Set.fromList [1, 2]}
     askedRef <- IORef.newIORef (0 :: Int)
     let exchange _ = Nothing <$ IORef.modifyIORef' askedRef (+ 1)
     (report, _) <- capturing
@@ -748,7 +763,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
     matchup <- BotSpec.bears s registry
     reference <- fmap S.fixtureRegistry (traverse (S.cardOf s registry) ["Grizzly Bears", "Forest"])
     let seed = Generator.key (S.seeded 7)
-        options = PlayOptions.none {PlayOptions.first = Just 1, PlayOptions.goldfish = Set.fromList [1, 2]}
+        options = PlayOptions.none {PlayOptions.first = FirstTurn.Taken 1, PlayOptions.goldfish = Set.fromList [1, 2]}
     (report, _) <- capturing
     (_, recorded) <- Command.game report (Text.pack "the web client") (const (pure Nothing)) (pure Nothing) (const (pure ())) [] (pure ()) (pure options) Search.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
     let exchange :: (Stack.HasCallStack) => Request.Request -> IO a

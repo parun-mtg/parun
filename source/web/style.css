@@ -1174,6 +1174,7 @@ main.home .recent-games,
 }
 
 main.home .confirm,
+main.ending .confirm,
 main.lobby .confirm {
   padding: 24px;
   display: flex;
@@ -1183,6 +1184,7 @@ main.lobby .confirm {
 }
 
 main.home .confirm .choices,
+main.ending .confirm .choices,
 main.lobby .confirm .choices {
   display: flex;
   flex-wrap: wrap;
@@ -2898,6 +2900,18 @@ details.commander-damage > summary::-webkit-details-marker {
   color: var(--text);
   font-weight: 700;
   font-size: 13px;
+}
+
+/* The game of the match and its score, on the turn bar. */
+.series-chip {
+  flex: none;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Day or night (CR 732), beside the turn. */

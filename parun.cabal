@@ -2991,6 +2991,8 @@ library
     Parun.Play.Protocol
     Parun.Play.Record
     Parun.Play.Search
+    Parun.Play.Series
+    Parun.Play.SeriesSpec
     Parun.Play.Tactics
     Parun.Play.Wording
     Parun.PlayerEffectSpec
@@ -3651,6 +3653,7 @@ library
     Parun.Types.Filter
     Parun.Types.FilterPerspective
     Parun.Types.Fingerprint
+    Parun.Types.FirstTurn
     Parun.Types.FlashPermission
     Parun.Types.FlipCoin
     Parun.Types.FlipCount
