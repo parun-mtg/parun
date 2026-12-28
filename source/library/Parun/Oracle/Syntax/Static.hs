@@ -1247,7 +1247,7 @@ part quotation number =
             stated "can't transform" (Restricted RestrictedAction.Transform),
             stated "can't become suspected" (Restricted (RestrictedAction.BecomeDesignated Designation.Suspected)),
             stated "can't become untapped" (StaysTapped Always),
-            -- CR 303.4b, CR 301.5c.
+            -- CR 303.4b, CR 301.5a.
             stated "can't be enchanted" (CantBeAttached (Filter.HasSubtype Subtype.Aura)),
             stated "can't be enchanted by other Auras" (CantBeAttached (Filter.And [Filter.HasSubtype Subtype.Aura, Filter.Not Filter.IsSource])),
             stated "can't be equipped" (CantBeAttached (Filter.HasSubtype Subtype.Equipment)),

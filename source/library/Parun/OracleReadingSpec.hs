@@ -2967,7 +2967,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- Fiery Annihilation's ruling: not where that creature is an illegal target.
     Spec.assertEqWith s "attached to another target" (Foldable.length (Ability.parse Scope.empty (Text.pack "~ deals 5 damage to target creature. exile up to one target equipment attached to that creature."))) 0
 
-  -- CR 303.4b, CR 702.103b: what an Aura says of its host, and "enchanted" as a
+  -- CR 303.4b: what an Aura says of its host, and "enchanted" as a
   -- description of another.
   Spec.it s "reads what an Aura says of what it enchants, and what else is enchanted" $ do
     let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text

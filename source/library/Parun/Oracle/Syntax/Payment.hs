@@ -218,8 +218,8 @@ unless priceable =
 answered :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
 answered sentences =
   let offer = Grammar.both (Grammar.after Reference.player " may ") (Syntax.Cost.options Syntax.Cost.Base)
-      either__ branch words_ = Grammar.embed (uncurry (paying branch)) paid (Grammar.both offer (Grammar.choice (fmap (\w -> Grammar.before (". if " <> w <> ", ") sentences) words_)))
-   in announcing (Grammar.choice [either__ PayBranch.IfNotPaid ["that player doesn't", "they don't", "the player doesn't"], either__ (PayBranch.IfPaid Nothing) ["that player does", "they do", "the player does"]])
+      eitherWay branch words_ = Grammar.embed (uncurry (paying branch)) paid (Grammar.both offer (Grammar.choice (fmap (\w -> Grammar.before (". if " <> w <> ", ") sentences) words_)))
+   in announcing (Grammar.choice [eitherWay PayBranch.IfNotPaid ["that player doesn't", "they don't", "the player doesn't"], eitherWay (PayBranch.IfPaid Nothing) ["that player does", "they do", "the player does"]])
 
 -- | "Counter target spell unless its controller pays {2}. If they do, surveil 2",
 -- the payment offered once, by the clause at the place given.
