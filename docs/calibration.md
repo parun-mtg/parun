@@ -245,7 +245,7 @@ parun ab --jobs 4 --decks precon --batch 2 --max-batches 32 --limit 2400 \
 | 8 against 2 | better | 128 | 22 | 8 | 94 | 4 | 55.6% | 0.016 | 3.32 |
 | 4 against 2 | undecided | 128 | 15 | 9 | 104 | 0 | 52.3% | 0.307 | 0.45 |
 
-Each deal left out holds a game with no result in 40 minutes.
+Each deal left out holds a game with no result in 40 minutes (#16365).
 
 What samples cost, both seats at the same setting and the three settings side
 by side on one machine, a core each, the CPU time including loading the cards:
