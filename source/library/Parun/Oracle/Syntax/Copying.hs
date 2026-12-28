@@ -14,9 +14,9 @@ import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Becoming as Becoming
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
+import qualified Parun.Oracle.Syntax.Exiled as Exiled
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Mood as Mood
-import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -290,9 +290,9 @@ original =
         [ Reference.inSlot . Reference.lastKnown $
             Grammar.choice
               [ Reference.source,
-                Grammar.admitting (\s _ -> buried s) (Move.banished False ["it", "that card"]),
+                Grammar.admitting (\s _ -> buried s) (Reference.banished False ["it", "that card"]),
                 Grammar.admitting (\s _ -> not (buried s)) (Grammar.choice [Reference.pronoun "it", Reference.that]),
-                Scope.rarely (Move.banished False ["the exiled card"]),
+                Scope.rarely (Reference.banished False ["the exiled card"]),
                 Reference.targetPermanent Oracle.Filter.Singular,
                 Reference.targetCardIn (graveyard PlayerRelation.You) Nothing " in your graveyard" Oracle.Filter.Singular,
                 Reference.targetCardIn (graveyard PlayerRelation.AnyPlayer) Nothing " in a graveyard" Oracle.Filter.Singular
@@ -300,7 +300,9 @@ original =
           -- What the source's own abilities exiled (CR 607.2a).
           Grammar.admitting (\s _ -> Maybe.isNothing (Scope.exiled s) && Maybe.isNothing (Scope.adrift s) && not (Scope.banishing s)) (Grammar.exactly "the exiled card" (ObjectRef.EachCardInExiledPile (pile Nothing))),
           Grammar.admitting (\s _ -> Scope.banishing s) (Grammar.exactly "the exiled card" (ObjectRef.InSlot Target.exiledSlot)),
-          held (Grammar.after (Cost.articled Noun.Card) (" exiled with " <> Reference.self))
+          held (Grammar.before "a " (Exiled.kinds Oracle.Filter.Singular)),
+          held (Grammar.before "an " (Exiled.kinds Oracle.Filter.Singular)),
+          Reference.inSlot (Reference.targetCardExiled Oracle.Filter.Singular)
         ]
 
 -- | "Target activated or triggered ability you control from an artifact source"

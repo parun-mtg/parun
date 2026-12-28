@@ -17,6 +17,7 @@ import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Amount
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Pile as Pile
@@ -158,7 +159,7 @@ actions verb who = do
       whole = cards scope Nothing
       hand = their <> " hand"
       revealing slot ref = Effect.Reveal Reveal.MkReveal {Reveal.ref = ref, Reveal.slot = slot, Reveal.revealer = Nothing}
-      reveals, randomly, described, exiles, partly, disposes, banishes :: Grammar Effect
+      reveals, randomly, described, exiles, emptied, partly, disposes, banishes :: Grammar Effect
       -- Card data leaves the slot out where nothing reads it.
       reveals =
         exposing True $
@@ -202,15 +203,24 @@ actions verb who = do
       picked f n = ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = who, ChosenCardInHand.filter = f, ChosenCardInHand.count = n, ChosenCardInHand.onePer = Nothing}
       exiles =
         Grammar.embed
-          (\(n, f) -> moving Zone.Exile Nothing (picked f n))
-          (\e -> case moved e of Just (ObjectRef.ChosenCardInHand c) -> Just (ChosenCardInHand.count c, ChosenCardInHand.filter c); _ -> Nothing)
-          (Grammar.before (verb "exile" "exiles") (Grammar.after (Grammar.choice [single, Grammar.both (Grammar.after (exactly numbered) " ") (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))]) (" from " <> hand)))
+          (\((n, f), down) -> hidden_ down (moving Zone.Exile Nothing (picked f n)))
+          (\e -> case e of Effect.MoveToZone m | ObjectRef.ChosenCardInHand c <- MoveToZone.ref m -> Just ((ChosenCardInHand.count c, ChosenCardInHand.filter c), EntryRiders.exiledFaceDown (MoveToZone.riders m)); _ -> Nothing)
+          (Grammar.both (Grammar.before (verb "exile" "exiles") (Grammar.after (Grammar.choice [single, Grammar.both (Grammar.after (exactly numbered) " ") (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))]) (" from " <> hand))) (Grammar.choice [Pile.facing, Grammar.exactly "" False]))
+      -- "Exile all cards from your hand face down".
+      emptied =
+        Grammar.partial
+          (\((), down) -> Just (hidden_ down (moving Zone.Exile Nothing whole)))
+          (\e -> case e of Effect.MoveToZone m | hidden_ (EntryRiders.exiledFaceDown (MoveToZone.riders m)) (moving Zone.Exile Nothing whole) == e -> Just ((), EntryRiders.exiledFaceDown (MoveToZone.riders m)); _ -> Nothing)
+          (Grammar.both (Grammar.word (verb "exile" "exiles" <> "all cards from " <> hand)) (Grammar.choice [Pile.facing, Grammar.exactly "" False]))
+      hidden_ down e = case e of
+        Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.exiledFaceDown = down}}
+        _ -> e
       single = Grammar.partial (\f -> Just (HowMany.one, f)) (\(n, f) -> Monad.guard (n == HowMany.one) *> Just f) (Cost.articled Noun.Card)
   [ reveals,
     randomly,
     Grammar.exactly (verb "discard" "discards" <> hand) (discarding Nothing whole),
     described,
-    Reference.forgetting exiles,
+    Move.exiling (Reference.forgetting (Grammar.choice [exiles, emptied])),
     partly,
     Grammar.exactly (verb "shuffle" "shuffles" <> hand <> " and graveyard into " <> their <> " library") shuffled,
     Reference.forgetting disposes

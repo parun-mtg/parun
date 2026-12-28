@@ -153,20 +153,25 @@
                       {
                         "type": "MoveToZone",
                         "value": {
-                          "origin": "Exile",
                           "ref": {
-                            "type": "OneChosenAmong",
+                            "type": "ChosenPermanents",
                             "value": {
-                              "type": "EachCardInExiledPile",
-                              "value": {
-                                "filter": {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                "pile": {
-                                  "type": "OwnAbilities"
-                                }
-                              }
+                              "filter": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "IsExiledWithSource",
+                                    "value": {
+                                      "type": "OwnAbilities"
+                                    }
+                                  }
+                                ]
+                              },
+                              "zone": "Exile"
                             }
                           },
                           "zone": "Battlefield"

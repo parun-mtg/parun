@@ -322,8 +322,7 @@
                           "ref": {
                             "type": "InSlot",
                             "value": "exiled"
-                          },
-                          "zone": "AnyPublic"
+                          }
                         }
                       }
                     ]

@@ -161,30 +161,6 @@
                   {
                     "effects": [
                       {
-                        "type": "ChoosePermanents",
-                        "value": {
-                          "permanents": {
-                            "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                {
-                                  "type": "IsExiledWithSource",
-                                  "value": {
-                                    "type": "OwnAbilities"
-                                  }
-                                }
-                              ]
-                            },
-                            "zone": "Exile"
-                          },
-                          "slot": "copied"
-                        }
-                      },
-                      {
                         "type": "BecomeCopy",
                         "value": {
                           "duration": {
@@ -193,8 +169,19 @@
                           "original": {
                             "type": "OfObject",
                             "value": {
-                              "type": "InSlot",
-                              "value": "copied"
+                              "type": "OneChosenAmong",
+                              "value": {
+                                "type": "EachCardInExiledPile",
+                                "value": {
+                                  "filter": {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  "pile": {
+                                    "type": "OwnAbilities"
+                                  }
+                                }
+                              }
                             }
                           },
                           "subject": {

@@ -28,6 +28,7 @@ import qualified Parun.Oracle.Syntax.Copying as Copying
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
+import qualified Parun.Oracle.Syntax.Exiled as Exiled
 import qualified Parun.Oracle.Syntax.Forbidding as Forbidding
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
@@ -62,6 +63,7 @@ import qualified Parun.Types.CantAttackPlayer as CantAttackPlayer
 import qualified Parun.Types.CantBeBlockedBy as CantBeBlockedBy
 import qualified Parun.Types.CantBlockCreatures as CantBlockCreatures
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardAbilities as CardAbilities
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardTypeOffer as CardTypeOffer
 import qualified Parun.Types.ChangeMode as ChangeMode
@@ -95,6 +97,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LandAllowance as LandAllowance
+import qualified Parun.Types.LentCards as LentCards
 import qualified Parun.Types.LimitUnless as LimitUnless
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpent as ManaSpent
@@ -1014,6 +1017,7 @@ part quotation number =
      in Grammar.choice
           [ Grammar.only (change (Grammar.before gets scaled)),
             Grammar.only (change tapped),
+            Grammar.only (change (Grammar.before has lent)),
             Grammar.only (Grammar.choice (Grammar.before gets (change resized) : fmap (\literal -> Scope.rarely (Grammar.before literal (change resized))) more)),
             Grammar.before has (changed (Grammar.choice [Becoming.granted quotation, spared])),
             Grammar.only (Grammar.before is (change (becoming number))),
@@ -1056,6 +1060,15 @@ part quotation number =
             stated ("can block creatures with shadow as though " <> it <> " had shadow") (Waived (RuleWaiver.ShadowEvasion BlockRole.Blocker)),
             Grammar.only (rule (Grammar.before (stays <> " untap during ") (Grammar.choice [Grammar.exactly "your untap step" (StaysTapped Yours), Grammar.exactly their (StaysTapped Controllers)])))
           ]
+
+-- | "All activated abilities of all creature cards exiled with ~" (CR 607.2a).
+lent :: Grammar Modification
+lent =
+  let make f = Modification.GainCardAbilities CardAbilities.MkCardAbilities {CardAbilities.from = LentCards.InExile, CardAbilities.cards = f, CardAbilities.triggered = False, CardAbilities.only = Nothing, CardAbilities.loyalty = Nothing, CardAbilities.restrictions = []}
+      match m = case m of
+        Modification.GainCardAbilities c -> Monad.mfilter ((== m) . make) (Just (CardAbilities.cards c))
+        _ -> Nothing
+   in Grammar.embed make match (Grammar.before "all activated abilities of all " (Exiled.described Oracle.Filter.Plural))
 
 -- | "Blue or black spells", "spells or abilities your opponents control",
 -- "abilities from artifact sources": what can't target something (CR 101.2).

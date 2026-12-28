@@ -42,21 +42,28 @@
                           "ref": {
                             "type": "EachMatching",
                             "value": {
-                              "type": "Or",
+                              "type": "And",
                               "value": [
                                 {
-                                  "type": "IsBound",
-                                  "value": "target"
+                                  "type": "Not",
+                                  "value": {
+                                    "type": "HasCardType",
+                                    "value": "Land"
+                                  }
                                 },
                                 {
-                                  "type": "And",
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Controller",
+                                    "relation": "Opponent"
+                                  }
+                                },
+                                {
+                                  "type": "Or",
                                   "value": [
                                     {
-                                      "type": "Not",
-                                      "value": {
-                                        "type": "HasCardType",
-                                        "value": "Land"
-                                      }
+                                      "type": "IsBound",
+                                      "value": "target"
                                     },
                                     {
                                       "type": "Shares",
@@ -70,13 +77,6 @@
                                         "trait": {
                                           "type": "Name"
                                         }
-                                      }
-                                    },
-                                    {
-                                      "type": "HeldBy",
-                                      "value": {
-                                        "holder": "Controller",
-                                        "relation": "Opponent"
                                       }
                                     }
                                   ]

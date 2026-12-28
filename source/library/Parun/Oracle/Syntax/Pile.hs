@@ -8,12 +8,14 @@ module Parun.Oracle.Syntax.Pile where
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Syntax.Condition as Syntax.Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
@@ -53,18 +55,22 @@ import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HiddenZone as HiddenZone
+import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.NextStepOf as NextStepOf
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
+import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Piling as Piling
@@ -224,16 +230,43 @@ turns who =
 turning :: Scope.Act -> Grammar ObjectRef.ObjectRef -> Grammar Effect
 turning act g =
   let slot = slotFor act
-      make ref = case act of
+      make (ref, down) = case act of
         Scope.Exiled -> case putting ref (Zone.Exile, (TapState.Untapped, LibraryPlacement.defaultValue)) of
-          Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = Just slot}
+          Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = Just slot, MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.exiledFaceDown = down}}
           e -> e
         _ -> Effect.Reveal Reveal.MkReveal {Reveal.ref = ref, Reveal.slot = Just slot, Reveal.revealer = Nothing}
       match e = case e of
-        Effect.Reveal r -> Just (Reveal.ref r)
-        Effect.MoveToZone m -> Just (MoveToZone.ref m)
+        Effect.Reveal r -> Just (Reveal.ref r, False)
+        Effect.MoveToZone m -> Just (MoveToZone.ref m, EntryRiders.exiledFaceDown (MoveToZone.riders m))
         _ -> Nothing
-   in Grammar.embed make match (Reference.noting (piling act) g)
+      up = Grammar.exactly "" False
+   in Grammar.embed make match (Grammar.both (Reference.noting (piling act) g) (if act == Scope.Exiled then Grammar.choice [facing, up] else up))
+
+-- | Whether what is exiled is exiled face down (CR 406.3).
+facing :: Grammar Bool
+facing = Grammar.exactly " face down" True
+
+-- | Leave to play cards in exile.
+permission :: Duration.Duration -> PermissionVerb.PermissionVerb -> ObjectRef.ObjectRef -> ManaSpending.ManaSpending -> Effect
+permission duration verb ref spending =
+  Effect.GrantPlayFromExile
+    GrantPlayFromExile.MkGrantPlayFromExile
+      { GrantPlayFromExile.duration = duration,
+        GrantPlayFromExile.player = Reference.you,
+        GrantPlayFromExile.ref = ref,
+        GrantPlayFromExile.spending = spending,
+        GrantPlayFromExile.alternativeCost = Nothing,
+        GrantPlayFromExile.condition = Nothing,
+        GrantPlayFromExile.verb = verb,
+        GrantPlayFromExile.increase = 0,
+        GrantPlayFromExile.increaseUnless = Nothing,
+        GrantPlayFromExile.landEnters = TapState.Untapped,
+        GrantPlayFromExile.spellEnters = TapState.Untapped,
+        GrantPlayFromExile.upTo = Nothing,
+        GrantPlayFromExile.keywords = [],
+        GrantPlayFromExile.zone = GrantZone.Exile,
+        GrantPlayFromExile.matching = Filter.And []
+      }
 
 -- | The scope in which "it", "that card" or "them" is what a slot holds.
 holding :: Oracle.Filter.Number -> SlotName.SlotName -> Scope.Scope -> Scope.Scope
@@ -885,36 +918,27 @@ ofNumber number = Grammar.partial (\(n, a) -> Monad.guard (n == number) *> Just 
 -- cast those cards" (CR 611.2a), said of cards exiled.
 permitted :: Grammar Effect
 permitted =
-  let make (duration, ((verb, ref), spending)) =
-        Effect.GrantPlayFromExile
-          GrantPlayFromExile.MkGrantPlayFromExile
-            { GrantPlayFromExile.duration = duration,
-              GrantPlayFromExile.player = Reference.you,
-              GrantPlayFromExile.ref = ref,
-              GrantPlayFromExile.spending = spending,
-              GrantPlayFromExile.alternativeCost = Nothing,
-              GrantPlayFromExile.condition = Nothing,
-              GrantPlayFromExile.verb = verb,
-              GrantPlayFromExile.increase = 0,
-              GrantPlayFromExile.increaseUnless = Nothing,
-              GrantPlayFromExile.landEnters = TapState.Untapped,
-              GrantPlayFromExile.spellEnters = TapState.Untapped,
-              GrantPlayFromExile.upTo = Nothing,
-              GrantPlayFromExile.keywords = [],
-              GrantPlayFromExile.zone = GrantZone.Exile,
-              GrantPlayFromExile.matching = Filter.And []
-            }
+  let priced free e = case e of
+        Effect.GrantPlayFromExile g | free -> Effect.GrantPlayFromExile g {GrantPlayFromExile.alternativeCost = Just (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []))}
+        _ -> e
+      make (owned, (duration, (((verb, ref), free), spending))) = case (owned, priced free (permission duration verb ref spending)) of
+        (True, Effect.GrantPlayFromExile g) | ObjectRef.InSlot slot <- ref -> Just (Effect.GrantPlayFromExile g {GrantPlayFromExile.player = PlayerRef.HoldersOfBound Holder.Owner Hop.Itself (NonEmpty.singleton slot)})
+        (True, _) -> Nothing
+        (False, e) -> Just e
       match e = case e of
-        Effect.GrantPlayFromExile g -> Just (GrantPlayFromExile.duration g, ((GrantPlayFromExile.verb g, GrantPlayFromExile.ref g), GrantPlayFromExile.spending g))
+        Effect.GrantPlayFromExile g -> Just (GrantPlayFromExile.player g /= Reference.you, (GrantPlayFromExile.duration g, (((GrantPlayFromExile.verb g, GrantPlayFromExile.ref g), Maybe.isJust (GrantPlayFromExile.alternativeCost g)), GrantPlayFromExile.spending g)))
         _ -> Nothing
       exiled = Grammar.admitting (\s _ -> fmap Scope.act (Scope.pile s) == Just Scope.Exiled)
-      any_ = Grammar.choice [exiled (ofNumber Oracle.Filter.Singular allowed), exiled (ofNumber Oracle.Filter.Plural allowed), unseen]
+      any_ = Grammar.choice [exiled (ofNumber Oracle.Filter.Singular allowed), exiled (ofNumber Oracle.Filter.Plural allowed), unseen, gone False ["it", "that card"], gone True ["them", "those cards"], Scope.rarely (gone False ["the exiled card"])]
+      -- What was exiled from elsewhere, as a target.
+      gone several literals = Reference.inSlot (Reference.banished several literals)
       -- What was exiled face down, whatever has been done with the rest since.
       unseen =
         let named several = if several then ["those cards", "the exiled cards"] else ["that card", "it", "the exiled card"]
             worded s = foldMap (\(slot, several) -> fmap (\literal -> Grammar.exactly literal (ObjectRef.InSlot slot)) (named several)) (Scope.hidden s)
          in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (Grammar.choice (worded s)) s t, Grammar.render = \s r -> Grammar.render (Grammar.choice (worded s)) s r}
-      deed =
+      deed = Grammar.both does (Grammar.choice [Grammar.exactly "" False, Grammar.exactly " without paying its mana cost" True])
+      does =
         Grammar.choice
           [ Grammar.both (Grammar.exactly "play " PermissionVerb.Play) any_,
             Grammar.both (Grammar.exactly "cast " PermissionVerb.Cast) any_,
@@ -932,10 +956,21 @@ permitted =
                     <> worded (ManaSpending.AnyColor ManaFilter.Any) ", and you may spend mana as though it were mana of any color to cast "
                     <> fmap Scope.rarely (worded ManaSpending.AnyType ", and you may spend mana as though it were mana of any type to cast ")
               )
-      before_ = Grammar.both (Grammar.after (Grammar.choice (fmap (uncurry Grammar.exactly) leading)) ", you may ") deed
-      after_ = Grammar.partial (\(a, b) -> Just (b, a)) (\(b, a) -> Just (a, b)) (Grammar.both (Grammar.before "you may " deed) (Grammar.before " " (Grammar.choice (fmap (uncurry Grammar.exactly) trailing))))
-      shaped = Grammar.partial (\((d, x), m) -> Just (d, (x, m))) (\(d, (x, m)) -> Just ((d, x), m)) (Grammar.both (Grammar.choice [before_, after_]) mana)
-   in Grammar.embed make match shaped
+      remaining = Scope.rarely (Grammar.choice (fmap (\what -> Grammar.exactly ("for as long as " <> what <> " exiled") Duration.Indefinite) ["that card remains", "it remains", "those cards remain", "they remain"]))
+      may = Grammar.choice [Grammar.exactly "you may " False, Grammar.exactly "its owner may " True]
+      swapped = Grammar.partial (\(d, (o, x)) -> Just (o, (d, x))) (\(o, (d, x)) -> Just (d, (o, x)))
+      before_ = swapped (Grammar.both (Grammar.after (Grammar.choice (fmap (uncurry Grammar.exactly) leading <> [remaining])) ", ") (Grammar.both may deed))
+      after_ = Grammar.partial (\((o, a), b) -> Just (o, (b, a))) (\(o, (b, a)) -> Just ((o, a), b)) (Grammar.both (Grammar.both may deed) (Grammar.before " " (Grammar.choice (fmap (uncurry Grammar.exactly) trailing))))
+      shaped = Grammar.partial (\((o, (d, x)), m) -> Just (o, (d, (x, m)))) (\(o, (d, (x, m))) -> Just ((o, (d, x)), m)) (Grammar.both (Grammar.choice [before_, after_]) mana)
+      -- "You may play it if you control a Kavu", asked whenever it is played.
+      gated = Grammar.partial (\(e, c) -> fmap (conditioned c) (make e)) ungated (Grammar.both shaped (Grammar.before " if " Syntax.Condition.condition))
+      conditioned c e = case e of
+        Effect.GrantPlayFromExile g -> Effect.GrantPlayFromExile g {GrantPlayFromExile.condition = Just c}
+        _ -> e
+      ungated e = case e of
+        Effect.GrantPlayFromExile g | Just c <- GrantPlayFromExile.condition g -> let plain = Effect.GrantPlayFromExile g {GrantPlayFromExile.condition = Nothing} in fmap (\x -> (x, c)) (Monad.mfilter ((== Just plain) . make) (match plain))
+        _ -> Nothing
+   in Grammar.choice [Grammar.partial make (\e -> Monad.mfilter ((== Just e) . make) (match e)) shaped, gated]
 
 putting :: ObjectRef.ObjectRef -> (Zone.Zone, (TapState.TapState, LibraryPlacement.LibraryPlacement)) -> Effect
 putting ref (zone, (tapped, placement)) =

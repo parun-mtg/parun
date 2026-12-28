@@ -44,14 +44,26 @@
                 "value": "Legendary"
               },
               "perEach": {
-                "type": "AgainstExiledPile",
+                "type": "Count",
                 "value": {
-                  "pile": {
-                    "type": "OwnAbilities"
+                  "aggregation": {
+                    "type": "Members"
                   },
-                  "quantity": {
-                    "type": "Literal",
-                    "value": 1
+                  "filter": {
+                    "type": "IsExiledWithSource",
+                    "value": {
+                      "type": "OwnAbilities"
+                    }
+                  },
+                  "scope": {
+                    "type": "InZone",
+                    "value": {
+                      "player": {
+                        "type": "Relative",
+                        "value": "AnyPlayer"
+                      },
+                      "zone": "Exile"
+                    }
                   }
                 }
               },

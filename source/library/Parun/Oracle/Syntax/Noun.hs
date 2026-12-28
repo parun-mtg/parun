@@ -28,6 +28,7 @@ import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AbilityTrait as AbilityTrait
 import qualified Parun.Types.Anchor as Anchor
+import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.CardName as CardName
@@ -39,7 +40,9 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntryWindow as EntryWindow
+import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword
@@ -50,11 +53,13 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Zone as Zone
 
 type Conjunct = Filter.Filter Keyword.Keyword
@@ -440,7 +445,7 @@ isQualifier f = case f of
   Filter.Not Filter.HasCounters {} -> True
   Filter.Not Filter.HasCountersOfAnyKind -> True
   Filter.HasCountersOfAnyKind -> True
-  _ | isAttached f || Past.isPast f || Engaged.isEngaged f -> True
+  _ | isAttached f || Past.isPast f || Engaged.isEngaged f || Maybe.isJust (namesakeOf f) -> True
   Filter.HasName _ -> True
   Filter.Not (Filter.HasName _) -> True
   Filter.Not (Filter.HasAbility Nothing) -> True
@@ -498,7 +503,7 @@ qualifiers kind number =
           -- A spell's place among the turn's casts.
           Grammar.before " that's the " (Grammar.after (Grammar.embed (Filter.Measures . Measures.MkMeasures Measure.CastOrdinal Comparison.Exactly . Operand.Literal) (\f -> case f of Filter.Measures (Measures.MkMeasures _ _ (Operand.Literal n)) -> Just n; _ -> Nothing) (Grammar.spelled (Foldable.concatMap (\n -> fmap (\w -> (w, n)) (Prose.ordinal n)) [1 .. 10]))) " spell cast this turn")
         ]
-      more = Grammar.choice (held <> described <> [chosen, unchosen number, namesake] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> [Past.clause number, Engaged.clause number]))
+      more = Grammar.choice (held <> described <> [chosen, unchosen number, namesake, sharing] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> [Past.clause number, Engaged.clause number]))
       cons = Grammar.partial (Just . uncurry (:)) List.uncons
       -- "Without flying or islandwalk", neither of them.
       lacking =
@@ -555,6 +560,48 @@ namesake =
   let words_ s = "named " <> (if Scope.quoted s then "^" else "~")
       own s = let f = Filter.HasName (CardName.MkCardName (Scope.title s)) in Grammar.choice [Grammar.exactly (" " <> words_ s) f, Grammar.exactly (" not " <> words_ s) (Filter.Not f)]
    in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" "], Grammar.parse = \s t -> Grammar.parse (own s) s t, Grammar.render = \s f -> Grammar.render (own s) s f}
+
+-- | " with the same name as that creature" (CR 201.2).
+sharing :: Grammar.Grammar Scope.Scope Conjunct
+sharing =
+  let -- What left has the name it had (CR 603.10a).
+      known s slot = if Foldable.elem slot [Target.becameSlot, Trigger.departedCard] then Maybe.fromMaybe slot (Scope.departed s) else slot
+      slots s = fmap (known s) (ListUtils.nubOrd (filter (/= Target.selfSlot) ((if Scope.plural s then [] else take 1 (Scope.antecedent s)) <> Scope.befallen s)))
+      words_ = ["creature", "permanent", "card", "land", "artifact", "enchantment", "planeswalker"]
+      called s slot
+        | slot == Trigger.castSpell = ["spell"]
+        | otherwise = let first = filter (\noun -> Foldable.elem (Text.pack noun) (Scope.called s)) words_ in first <> filter (\noun -> Foldable.notElem noun first) words_
+      objects s = foldMap (\slot -> fmap (\noun -> Grammar.exactly ("that " <> noun) (Anchor.Bound Nothing slot)) (called s slot)) (slots s)
+      exiled = Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.ExiledCards SelfInclusion.IncludesCandidate (Filter.IsExiledWithSource ExiledPile.OwnAbilities)
+      permanent :: SelfInclusion.SelfInclusion -> Conjunct -> Anchor.Anchor Conjunct
+      permanent = Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents
+      one =
+        Grammar.embed
+          (permanent SelfInclusion.IncludesCandidate . conjunction)
+          (\a -> case a of Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate f -> Just (conjuncts f); _ -> Nothing)
+          (Grammar.choice [Grammar.before "a " (plainly Oracle.Filter.Singular), Grammar.before "an " (plainly Oracle.Filter.Singular)])
+      -- A name shared with a permanent that shares another's is nobody's text.
+      plainly number = Grammar.admitting (const (Foldable.all (Maybe.isNothing . namesakeOf))) (phrase Permanent number)
+      anchored s =
+        Grammar.choice $
+          [ Grammar.exactly "~" Anchor.Source,
+            Scope.rarely (Grammar.admitting (const (const (Foldable.all (== Target.selfSlot) (Scope.antecedent s)))) (Grammar.exactly "it" Anchor.Source)),
+            -- What was just exiled, or what the source's own abilities have; a spell's
+            -- own that is out of reach is neither.
+            Grammar.admitting (const (const (Scope.permanent s || Maybe.isJust (Scope.exiled s)))) (Grammar.exactly "the exiled card" (maybe exiled (Anchor.Bound Nothing . fst) (Scope.exiled s))),
+            Grammar.exactly "a card exiled with ~" exiled,
+            Grammar.exactly "another permanent" (permanent SelfInclusion.ExcludesCandidate (Filter.And [])),
+            one
+          ]
+            <> objects s
+      whole s = Grammar.before " with the same name as " (Grammar.embed (Filter.Shares Trait.Name) namesakeOf (anchored s))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" with the same name as "], Grammar.parse = \s t -> Grammar.parse (whole s) s t, Grammar.render = \s f -> Grammar.render (whole s) s f}
+
+-- | What a description's objects share a name with.
+namesakeOf :: Conjunct -> Maybe (Anchor.Anchor Conjunct)
+namesakeOf f = case f of
+  Filter.Shares Trait.Name a -> Just a
+  _ -> Nothing
 
 -- | Since when a card has been in the graveyard its description names, which is
 -- said after it: " that was put there from the battlefield this turn".

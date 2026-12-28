@@ -18,6 +18,7 @@ import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
+import qualified Parun.Oracle.Syntax.Exiled as Exiled
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
@@ -539,6 +540,7 @@ component =
             Grammar.embed (exhuming PlayerRelation.AnyPlayer Nothing) exhumed (Grammar.before "Exile " (lone Noun.Card " from a graveyard")),
             Grammar.embed (exhuming PlayerRelation.AnyPlayer (Just Trait.Owner)) exhumed (Grammar.before "Exile " (many Noun.Card " from a single graveyard")),
             Grammar.embed fromHand (\c -> case c of CostComponent.MoveCardsFromHand m -> Just (MoveCardsFromHand.count m, MoveCardsFromHand.whichCards m); _ -> Nothing) (Grammar.before "Exile " (numbered Noun.Card " from your hand")),
+            Grammar.embed CostComponent.PutExiledIntoGraveyard (\c -> case c of CostComponent.PutExiledIntoGraveyard f -> Just f; _ -> Nothing) (Grammar.before "Put a " (Grammar.after (Exiled.described Oracle.Filter.Singular) " into its owner's graveyard")),
             Grammar.embed exiling (\c -> case c of CostComponent.ExilePermanents e -> Just (ExilePermanents.count e, ExilePermanents.whichPermanents e); _ -> Nothing) (Grammar.before "Exile " (certain (numbered Noun.Permanent ""))),
             Grammar.embed revealing (\c -> case c of CostComponent.RevealCardsFromHand h | ObjectCount.Exactly n <- CardsFromHand.count h -> Just (n, CardsFromHand.whichCards h); _ -> Nothing) (Grammar.before "Reveal " (numbered Noun.Card " from your hand")),
             Grammar.embed returning (\c -> case c of CostComponent.ReturnPermanents p -> Just (ReturnPermanents.count p, ReturnPermanents.whichPermanents p); _ -> Nothing) (Grammar.before "Return " (Grammar.choice [lone Noun.Permanent " to its owner's hand", many Noun.Permanent " to their owner's hand"])),

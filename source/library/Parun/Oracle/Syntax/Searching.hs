@@ -21,7 +21,6 @@ import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
-import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.Effect as Effect
@@ -35,7 +34,6 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SlotName as SlotName
-import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Zone as Zone
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
@@ -154,21 +152,11 @@ oneSought =
       named = Grammar.before "a card named " (Grammar.choice [titled, together titled titled])
       plain = Syntax.Cost.articled Noun.Card
       together a b = Grammar.partial (\(f, g) -> Just (Filter.Or [f, g])) (\f -> case f of Filter.Or [g, h] -> Just (g, h); _ -> Nothing) (Grammar.both (Grammar.after a " or ") b)
-   in Grammar.choice [plain, named, Grammar.before "a card" sameName, together (Grammar.before "a card named " titled) (Grammar.before "a card named " titled), together (Syntax.Cost.single Noun.Card) named]
+   in Grammar.choice [plain, named, together (Grammar.before "a card named " titled) (Grammar.before "a card named " titled), together (Syntax.Cost.single Noun.Card) named]
 
 -- | A card of the name given (CR 201.2).
 titled :: Grammar Noun.Conjunct
 titled = Grammar.embed Filter.HasName (\f -> case f of Filter.HasName n -> Just n; _ -> Nothing) Noun.title
-
--- | "With the same name as that creature" (CR 201.2).
-sameName :: Grammar Noun.Conjunct
-sameName =
-  let nouns = ["creature", "land", "permanent", "artifact", "enchantment", "card", "planeswalker"]
-   in Grammar.before " with the same name as " $
-        Grammar.embed
-          (Filter.Shares Trait.Name . Anchor.Bound Nothing)
-          (\f -> case f of Filter.Shares Trait.Name (Anchor.Bound Nothing slot) -> Just slot; _ -> Nothing)
-          (Grammar.choice (Reference.thatSpell : fmap (\noun -> Reference.lastKnown (Reference.pronoun ("that " <> noun))) nouns))
 
 -- | Several cards looked for: "up to two basic land cards", "three cards", "any
 -- number of cards named Forest". "Up to" is left out where a quality is asked
@@ -176,7 +164,7 @@ sameName =
 manySought :: Grammar ((Maybe Quantity.Quantity, Bool), Noun.Conjunct)
 manySought =
   let phrase = Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)
-      described = Grammar.choice [phrase, Grammar.before "cards named " titled, Grammar.before "cards" sameName]
+      described = Grammar.choice [phrase, Grammar.before "cards named " titled]
       quality f = f /= Filter.And []
       counted isUpTo g = Grammar.embed (\(n, f) -> ((Just n, isUpTo), f)) (\((many, _), f) -> fmap (\n -> (n, f)) many) (Grammar.both (Grammar.after g " ") described)
       ceiling_ isUpTo = counted isUpTo (Grammar.before "up to " Number.manifold)

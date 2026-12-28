@@ -376,7 +376,8 @@
                           "ref": {
                             "type": "InSlot",
                             "value": "exiled"
-                          }
+                          },
+                          "verb": "Cast"
                         }
                       }
                     ]

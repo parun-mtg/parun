@@ -17,6 +17,7 @@ import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
+import qualified Parun.Oracle.Syntax.Exiled as Exiled
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
@@ -325,6 +326,8 @@ stated ofSource sourceStatus =
           holding (const hand) (cardsInHand (Grammar.before "you have " (Grammar.after CounterWord.quantifier " cards in hand"))),
           holding graveyard (Grammar.before "there are " (Grammar.after (many Noun.Card) " in your graveyard")),
           holding graveyard (Grammar.before "there is " (Grammar.after (one Noun.Card) " in your graveyard")),
+          holding (Count.members Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer)) (Grammar.before "there are " (Reference.noting (\_ s -> s {Syntax.Scope.antecedent = [Target.selfSlot], Syntax.Scope.plural = False}) (Grammar.both (Grammar.after CounterWord.quantifier " ") (Exiled.described Oracle.Filter.Plural)))),
+          holding (Count.members Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer)) (Grammar.partial (\(q, f) -> Just (q, Exiled.among f)) (\(q, f) -> fmap ((,) q) (Exiled.apart f)) (Grammar.choice [Grammar.after (one Noun.Card) (" is exiled with " <> Reference.self), Syntax.Scope.rarely (Grammar.after (one Noun.Card) " is exiled with it")])),
           holding permanents (Grammar.before "there are " (Grammar.after (many Noun.Permanent) " on the battlefield")),
           holding permanents (Grammar.after (many Noun.Permanent) " are on the battlefield"),
           holding permanents (Grammar.before "there is " (Grammar.after (one Noun.Permanent) " on the battlefield")),

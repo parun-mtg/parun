@@ -5,6 +5,7 @@
 module Parun.Oracle.Syntax.Reference where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -31,6 +32,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.DivisionBound as DivisionBound
+import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
@@ -53,6 +55,7 @@ import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Together as Together
 import qualified Parun.Types.TotalCap as TotalCap
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
 
@@ -545,6 +548,21 @@ targetCardIn graveyards together place number =
       described g = arrived (Grammar.both (Grammar.after (capped (single (Grammar.partials [pooled (Pool.CardsInGraveyard graveyards) []] g))) place) (Noun.putThere number))
    in noting (\slot s -> s {Scope.called = [Text.pack "card"], Scope.interred = Just slot}) . naming number . announced . Grammar.embed (\t -> t {TargetSlot.together = together}) grouped $ countedSlot number (described phrase) (described (other phrase))
 
+-- | A target card exiled by another ability of the source, " exiled with ~"
+-- (CR 607.2a).
+targetCardExiled :: Oracle.Filter.Number -> Grammar SlotName.SlotName
+targetCardExiled number =
+  let phrase = Noun.phrase Noun.Card number
+      linked = Filter.IsExiledWithSource ExiledPile.OwnAbilities
+      with t = t {TargetSlot.filter = Just (Noun.conjunction (foldMap Noun.conjuncts (TargetSlot.filter t) <> [linked]))}
+      without t = do
+        fs <- fmap Noun.conjuncts (TargetSlot.filter t)
+        Monad.guard (Foldable.elem linked fs)
+        let rest = List.delete linked fs
+        Just t {TargetSlot.filter = if Foldable.null rest then Nothing else Just (Noun.conjunction rest)}
+      described g = Grammar.embed with without (Grammar.after (single (Grammar.partials [pooled Pool.CardsInExile []] g)) (" exiled with " <> self))
+   in noting (\_ s -> s {Scope.called = [Text.pack "card"]}) . naming number . announced $ countedSlot number (described phrase) (described (other phrase))
+
 -- | The most several objects may come to together: "with total mana value 3 or
 -- less" (CR 601.2c).
 totalled :: Grammar (Maybe TotalCap.TotalCap)
@@ -770,7 +788,7 @@ targetsJoined =
 
 -- | The permanents an instruction to all of them names.
 objects :: Grammar ObjectRef.ObjectRef
-objects = Grammar.choice [object, targetsJoined, gathered ["them", "those creatures"], every "all " Oracle.Filter.Plural, every "each " Oracle.Filter.Singular]
+objects = Grammar.choice [object, targetsJoined, namesakes, gathered ["them", "those creatures"], every "all " Oracle.Filter.Plural, every "each " Oracle.Filter.Singular]
 
 -- | What a sentence says something of, with its number, which its verb agrees
 -- with: "target creature" gets, "creatures you control" get.
@@ -787,6 +805,7 @@ subject number = case number of
   Oracle.Filter.Plural ->
     Grammar.choice
       [ sourceAndTarget,
+        namesakes,
         inSlot (Grammar.after (Grammar.choice [targetPermanent number, pronouns "they"]) " each"),
         inSlot (Grammar.choice [pronouns "they", pronouns "those creatures", thoseTokens, targetPermanent number]),
         gathered ["they", "those creatures"],
@@ -1017,6 +1036,63 @@ defender =
         pure (slot, after {Scope.person = Just slot}, rest),
       Grammar.render = \s slot -> Monad.guard (Scope.defending s == Just slot) *> [(Text.pack "defending player", s {Scope.person = Just slot})]
     }
+
+-- | What was exiled last, by the words given.
+banished :: Bool -> [String] -> Grammar SlotName.SlotName
+banished several_ literals =
+  let held s = foldMap (\(slot, number) -> Monad.guard (number == several_) *> [slot]) (Scope.exiled s)
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.starting literals,
+          Grammar.parse = \s t -> do
+            slot <- Attempt.each (held s)
+            ((), after, rest) <- Grammar.parse (Grammar.choice (fmap Grammar.word literals)) s t
+            pure (slot, reading slot after, rest),
+          Grammar.render = \s slot -> Monad.guard (Foldable.elem slot (held s)) *> fmap (\w -> (Text.pack w, reading slot s)) literals
+        }
+
+-- | "Target creature and all other creatures with the same name as that
+-- creature", which the target is one of (CR 201.2).
+namesakes :: Grammar ObjectRef.ObjectRef
+namesakes =
+  let alike slot = Filter.Shares Trait.Name (Anchor.Bound Nothing slot)
+      -- What the target is as well is asked of both.
+      asked s slot = foldMap (\t -> foldMap Noun.conjuncts (TargetSlot.filter t) <> (Monad.guard (TargetSlot.pool t == Pool.Creatures) *> [Filter.HasCardType CardType.Creature])) (Map.lookup slot (Scope.slots s))
+      make s slot fs =
+        let rest = List.delete (alike slot) fs
+         in if Foldable.all (\f -> Foldable.elem f (asked s slot)) rest
+              then ObjectRef.EachMatching (Noun.conjunction (rest <> [Filter.Or [Filter.IsBound slot, alike slot]]))
+              else ObjectRef.EachMatching (Filter.Or [Filter.IsBound slot, Noun.conjunction fs])
+      others slot = Grammar.choice [Grammar.before " and all other " (alike_ slot Oracle.Filter.Plural), Grammar.before " and each other " (alike_ slot Oracle.Filter.Singular)]
+      alike_ slot number = Grammar.choice [Noun.phrase Noun.Permanent number, fellow slot number]
+      -- "Creatures its controller controls with the same name as that creature".
+      fellow slot number =
+        let fellows = Filter.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot
+         in Grammar.partial
+              (\((fs, ()), qs) -> Just (fs <> qs <> [fellows]))
+              (\fs -> Monad.guard (Foldable.elem fellows fs) *> (let (qs, ks) = List.partition Noun.isQualifier (List.delete fellows fs) in Just ((ks, ()), qs)))
+              (Grammar.both (Grammar.both (Noun.phrase Noun.Permanent number) (Grammar.choice [Grammar.word " that player controls", Scope.rarely (Grammar.word " its controller controls")])) (Noun.qualifiers Noun.Permanent number))
+      target = targetPermanent Oracle.Filter.Singular
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens target,
+          Grammar.parse = \s t -> do
+            (slot, named, rest) <- Grammar.parse target s t
+            (fs, after, end) <- Grammar.parse (others slot) named rest
+            Monad.guard (Foldable.elem (alike slot) fs)
+            let r = make after slot fs
+            pure (r, gathering r after, end),
+          Grammar.render = \s r -> do
+            (slot, fs) <- case r of
+              ObjectRef.EachMatching (Filter.Or [Filter.IsBound slot, f]) -> [(slot, Noun.conjuncts f)]
+              ObjectRef.EachMatching f -> do
+                c <- Noun.conjuncts f
+                case c of
+                  Filter.Or [Filter.IsBound slot, g] -> [(slot, List.delete c (Noun.conjuncts f) <> [g])]
+                  _ -> []
+              _ -> []
+            (w, named) <- Grammar.render target s slot
+            Monad.guard (Foldable.elem (alike slot) fs)
+            fmap (Bifunctor.bimap (w <>) (gathering r)) (Grammar.render (others slot) named fs)
+        }
 
 -- | "That creature", whichever of two events befell, or "the blocking creature",
 -- the one that blocked.

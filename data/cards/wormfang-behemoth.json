@@ -47,18 +47,8 @@
                         "type": "MoveToZone",
                         "value": {
                           "ref": {
-                            "type": "EachCardInHiddenZone",
-                            "value": {
-                              "scope": {
-                                "type": "Scoped",
-                                "value": {
-                                  "type": "You"
-                                }
-                              },
-                              "zone": "Hand"
-                            }
+                            "type": "EachCardInYourHand"
                           },
-                          "slot": "exiled",
                           "zone": "Exile"
                         }
                       }
