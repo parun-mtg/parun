@@ -29,6 +29,10 @@ engine.postMessage({ saved: Object.fromEntries(Object.keys(localStorage).filter(
 // Safari runs WebAssembly far slower outside a secure context (#8419), and
 // plain http from a network address is not one.
 if (!isSecureContext) document.getElementById("insecure").hidden = false;
+// The engine's functions end in WebAssembly tail calls (flake.nix): this is the
+// least module with one, a function that return_calls itself.
+const tailCalling = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 10, 6, 1, 4, 0, 18, 0, 11]);
+if (!WebAssembly.validate(tailCalling)) document.getElementById("outdated").hidden = false;
 // Once fetched, the engine is kept for later visits (sw.js).
 if ("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("./sw.js").catch((problem) => console.warn(problem));
 
