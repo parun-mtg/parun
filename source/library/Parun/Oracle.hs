@@ -187,7 +187,7 @@ scopeOf :: Face.Face Card.Card -> Scope.Scope
 scopeOf face =
   let -- What becomes an Aura, as a Licid does, has a host its type line does not
       -- tell of, and "enchanted land" is one of a land type.
-      named = filter (\w -> Text.isInfixOf w (Text.toLower (Foldable.fold (Face.oracleText face)))) (fmap Text.pack ["enchanted creature", "enchanted land", "fortified land"])
+      named = filter (\w -> Text.isInfixOf w (Text.toLower (Foldable.fold (Face.oracleText face)))) (fmap Text.pack ["enchanted creature", "enchanted land", "enchanted permanent", "enchanted artifact", "enchanted artifact creature", "enchanted enchantment", "enchanted planeswalker", "fortified land"])
       printedAbove = case List.break (Text.isPrefixOf (Text.pack "backup ")) (Text.lines (Normalise.withoutReminders (Text.toLower (Foldable.fold (Face.oracleText face))))) of
         (lines', _ : _) -> Set.fromList (Foldable.concatMap (Foldable.concat . take 1 . Ability.keywords . Text.strip) lines')
         _ -> Set.empty

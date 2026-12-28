@@ -281,7 +281,7 @@ exhumed sentence =
 
 -- | "If you do", of the clause at the place given.
 following :: Natural.Natural -> Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
-following place = Grammar.embed (Sentence.clause Optionality.Mandatory (Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex place :| [])))) (Just . Sentence.effects) . Grammar.before ". if you do, "
+following place = Grammar.embed (Sentence.clause Optionality.Mandatory (Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex place :| [])))) (Just . Sentence.effects) . (\g -> Grammar.choice (Grammar.before ". if you do, " g : fmap (\w -> Scope.rarely (Grammar.before (". if " <> w <> ", ") g)) ["they do", "that player does", "the player does"]))
 
 -- | A clause for where the one at the place given was not taken.
 refusing :: Natural.Natural -> Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
@@ -304,7 +304,7 @@ done :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card
 done told after =
   -- What is only to be done later has not been done.
   let whole = Sentence.two (Grammar.admitting (const (not . Foldable.any (\e -> Sentence.isLater e || Sentence.enters e) . Sentence.effects)) told) after
-   in Grammar.mentioning ". if you do, " whole {Grammar.render = \s cs -> Monad.guard (Foldable.any (Maybe.isJust . Clause.ifTaken) (drop 1 cs)) *> Grammar.render (Sentence.two told after) s cs}
+   in Grammar.whereSaid [". if you do, ", ". if they do, ", " player does, "] whole {Grammar.render = \s cs -> Monad.guard (Foldable.any (Maybe.isJust . Clause.ifTaken) (drop 1 cs)) *> Grammar.render (Sentence.two told after) s cs}
 
 -- | Two clauses read as one, where nothing stops the first, so that there is
 -- nothing to ask of it: a card revealed, a quality chosen.

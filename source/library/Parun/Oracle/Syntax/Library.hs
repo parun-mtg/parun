@@ -196,7 +196,7 @@ returned =
       fallen = Grammar.admitting (\s _ -> Scope.departed s == Just Target.selfSlot) (Grammar.exactly Reference.self (ObjectRef.InSlot Target.becameSlot))
    in Reference.noting owned . Reference.forgetting $
         Grammar.choice
-          [ intoOwners (Grammar.before "shuffle " (Grammar.after (Grammar.choice [Reference.preferring fallen object, Reference.inSlot (Reference.targetCard PlayerRelation.AnyPlayer Oracle.Filter.Singular)]) " into its owner's library")),
+          [ intoOwners (Grammar.before "shuffle " (Grammar.after (Grammar.choice [Reference.preferring fallen object, Reference.hosting, Reference.inSlot (Reference.targetCard PlayerRelation.AnyPlayer Oracle.Filter.Singular)]) " into its owner's library")),
             beneath (Grammar.both (Grammar.before "put " (Grammar.after object " into its owner's library ")) nth)
           ]
 

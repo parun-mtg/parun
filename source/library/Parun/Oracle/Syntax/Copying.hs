@@ -287,6 +287,7 @@ original =
                 Reference.targetCardIn (graveyard PlayerRelation.You) Nothing " in your graveyard" Oracle.Filter.Singular,
                 Reference.targetCardIn (graveyard PlayerRelation.AnyPlayer) Nothing " in a graveyard" Oracle.Filter.Singular
               ],
+          Reference.hosting,
           -- What the source's own abilities exiled (CR 607.2a).
           Grammar.admitting (\s _ -> Maybe.isNothing (Scope.exiled s) && Maybe.isNothing (Scope.adrift s) && not (Scope.banishing s)) (Grammar.exactly "the exiled card" (ObjectRef.EachCardInExiledPile (pile Nothing))),
           Grammar.admitting (\s _ -> Scope.banishing s) (Grammar.exactly "the exiled card" (ObjectRef.InSlot Target.exiledSlot)),

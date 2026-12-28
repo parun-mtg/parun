@@ -82,6 +82,7 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAmount as CostAmount
+import qualified Parun.Types.CostBasis as CostBasis
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostKeyword as CostKeyword
 import qualified Parun.Types.CostReduction as CostReduction
@@ -115,6 +116,7 @@ import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
@@ -1695,8 +1697,6 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "{t}: ^ deals 1 damage to any target.",
         -- Whom the words outside the quotation name is no one in it.
         "target player loses 2 life. until end of turn, lands you control gain \"{t}: that player draws a card.\"",
-        -- Other than each creature that gets it, which is not other than the source.
-        "all slivers get +1/+1 for each other sliver on the battlefield.",
         "enchanted creature has \"{t}: draw a card.",
         "enchanted creature has \"win a coin toss.\""
       ]
@@ -2966,6 +2966,89 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "when you do" duties [PayObligation.Mandatory]
     -- Fiery Annihilation's ruling: not where that creature is an illegal target.
     Spec.assertEqWith s "attached to another target" (Foldable.length (Ability.parse Scope.empty (Text.pack "~ deals 5 damage to target creature. exile up to one target equipment attached to that creature."))) 0
+
+  -- CR 303.4b, CR 702.103b: what an Aura says of its host, and "enchanted" as a
+  -- description of another.
+  Spec.it s "reads what an Aura says of what it enchants, and what else is enchanted" $ do
+    let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        standing = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        aura = Scope.empty {Scope.permanent = True, Scope.kinds = Set.fromList [Filter.HasCardType CardType.Enchantment, Filter.HasSubtype Subtype.Aura], Scope.bearer = Set.singleton (Filter.HasCardType CardType.Creature), Scope.host = [Text.pack "enchanted creature"]}
+        curse = Scope.empty {Scope.permanent = True, Scope.kinds = Set.fromList [Filter.HasCardType CardType.Enchantment, Filter.HasSubtype Subtype.Aura]}
+        enchanted = Filter.HasAttached (Filter.HasSubtype Subtype.Aura)
+        kinds = Filter.HasCardType
+    Foldable.for_
+      [ "Destroy target enchanted permanent.",
+        "Destroy target enchanted creature or enchantment creature.",
+        "Destroy target creature that isn't enchanted.",
+        "Counter target spell unless its controller pays {2}. If they do, surveil 2."
+      ]
+      (wanting Scope.empty)
+    Foldable.for_
+      [ "Whenever an enchanted creature dies, draw a card.",
+        "Creatures you control that are enchanted get +1/+1 and have first strike.",
+        "Creature tokens you control that are enchanted or equipped get +1/+1.",
+        "Whenever a creature you control that's enchanted by an Aura you control attacks, draw a card.",
+        "~ can't be blocked by enchanted creatures or enchantment creatures."
+      ]
+      (wanting standing)
+    Foldable.for_
+      [ "At the beginning of the end step, if enchanted creature's power is 4 or greater, destroy ~.",
+        "When ~ enters, if enchanted creature is red, tap it.",
+        "When ~ enters, if enchanted creature has toxic, that creature gains hexproof until end of turn.",
+        "As long as enchanted creature isn't legendary, it gets +2/+2.",
+        "As long as enchanted creature is face down, it can't be turned face up.",
+        "Enchanted creature can't be enchanted by other Auras.",
+        "Enchanted creature can't be sacrificed.",
+        "Enchanted creature can't transform.",
+        "Enchanted creature can't become untapped and can't have counters put on it.",
+        "Enchanted creature can't attack, block, or crew Vehicles.",
+        "Enchanted creature can't attack or block unless its controller pays {3}.",
+        "Whenever enchanted creature attacks or blocks, its controller loses 3 life.",
+        "Sacrifice enchanted creature: Draw a card.",
+        "{U}{U}: Shuffle enchanted creature into its owner's library.",
+        "When ~ enters, suspect enchanted creature."
+      ]
+      (wanting aura)
+    Foldable.for_
+      [ "Whenever enchanted player draws a card, they lose 2 life and you gain 2 life.",
+        "Whenever a creature deals combat damage to enchanted player, put a +1/+1 counter on that creature.",
+        "Creatures attacking enchanted player have trample."
+      ]
+      (wanting curse)
+    -- Each half is a creature, not a creature that is one or the other twice over.
+    let aimed text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.pack text)
+          mode <- Foldable.toList (Modal.modes m)
+          foldMap (pure . TargetSlot.filter) (Mode.targetSlots mode)
+    Spec.assertEqWith s "enchanted or an enchantment" (aimed "destroy target enchanted creature or enchantment creature.") [Just (Filter.Or [Filter.And [enchanted, kinds CardType.Creature], Filter.And [kinds CardType.Enchantment, kinds CardType.Creature]])]
+    -- Other than what gets it, and other than the source where that is one.
+    let counted scope text = do
+          Ability.Static x <- Ability.parse scope (Text.pack text)
+          Modification.ModifyPowerToughness m <- foldMap (Foldable.toList . StaticAbility.modifications) (Static.changes x)
+          Quantity.Count n <- [ModifyPowerToughness.power m]
+          case Count.Type.filter n of
+            Filter.And fs -> filter (\f -> case f of Filter.Not _ -> True; _ -> False) fs
+            _ -> []
+    Spec.assertEqWith s "each other Sliver" (counted standing "all slivers get +1/+1 for each other sliver on the battlefield.") [Filter.Not Filter.IsEvaluated]
+    Spec.assertEqWith s "each other creature" (counted aura "enchanted creature gets +1/+1 for each other creature you control.") [Filter.Not Filter.IsEvaluated]
+    Spec.assertEqWith s "each other enchantment" (counted aura "enchanted creature gets +1/+1 for each other enchantment you control.") [Filter.Not Filter.IsSource]
+    -- Whichever of the two it did, one of them binds it.
+    let losers = do
+          Ability.Triggered t <- Ability.parse aura (Text.pack "whenever enchanted creature attacks or blocks, its controller loses 3 life.")
+          Effect.LoseLife l <- Foldable.concatMap (Foldable.toList . Mode.allEffects) (Modal.modes (TriggeredAbility.modal t))
+          [LifeLoss.player l]
+    Spec.assertEqWith s "its controller" losers [PlayerRef.HoldersOfBound Holder.Controller Hop.Itself (fmap (SlotName.MkSlotName . Text.pack) ("thatAttackingCreature" NonEmpty.:| ["thatBlocker"]))]
+    -- One offer, which both sentences ask about (CR 118.12a).
+    let offers = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.pack "counter target spell unless its controller pays {2}. if they do, surveil 2.")
+          Foldable.concatMap (fmap (fmap PayGate.offeredAt . Clause.payGate) . Foldable.toList . Mode.clauses) (Modal.modes m)
+    Spec.assertEqWith s "paid once" offers [Just Nothing, Just (Just (ClauseIndex.MkClauseIndex 0))]
+    -- A price reckoned from the permanent, which is no fixed one.
+    let bases = do
+          Ability.Triggered t <- Ability.parse standing (Text.pack "at the beginning of your upkeep, sacrifice ~ unless you pay its mana cost.")
+          mode <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          fmap (fmap CostBasis.slot . (PayGate.basis Monad.<=< Clause.payGate)) (Foldable.toList (Mode.clauses mode))
+    Spec.assertEqWith s "its mana cost" bases [Just Target.selfSlot]
 
   Spec.it s "reads numbers a player chooses, and two targets named together" $ do
     let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text

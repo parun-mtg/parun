@@ -783,9 +783,26 @@ host =
           Grammar.render = \s r -> Monad.guard (r == ref) *> fmap (\w -> (w, s)) (Scope.host s >>= \w -> filter ((== Text.toLower w) . Text.toLower) phrasings)
         }
 
--- | 'host' as an instruction names it, after which "it" is not the source.
+-- | 'host' as an instruction names it, after which "it" is that ('lodged').
 hosting :: Grammar ObjectRef.ObjectRef
-hosting = forgetting host
+hosting = noting (const lodging) (forgetting host)
+
+-- | The scope once the source's host has been named.
+lodging :: Scope.Scope -> Scope.Scope
+lodging s = s {Scope.housed = True, Scope.antecedent = [], Scope.called = [], Scope.gathered = Nothing, Scope.plural = False}
+
+-- | Words for the source's host once it has been named, given what each is before
+-- and after: "it", "that creature".
+lodged :: (Eq a) => (String -> String) -> [String] -> a -> Grammar a
+lodged around pronouns_ a =
+  let here s = Scope.housed s && Foldable.null (Scope.antecedent s) && Maybe.isNothing (Scope.gathered s)
+      nouns s = ListUtils.nubOrd (fmap (Text.unpack . Text.unwords . (Text.pack "that" :) . drop 1 . Text.words) (Scope.host s))
+      named s = Grammar.choice (fmap (\w -> Grammar.exactly w a) (Monad.guard (here s) *> (pronouns_ <> fmap around (nouns s))))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting (pronouns_ <> [around "that "]), Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s b -> Grammar.render (named s) s b}
+
+-- | The source's host once named, as an instruction's object or subject.
+tenant :: (Eq a) => a -> Grammar a
+tenant = lodged id ["it"]
 
 -- | One permanent, or each of several in the singular, as a verb's object.
 object :: Grammar ObjectRef.ObjectRef
@@ -793,7 +810,8 @@ object =
   Grammar.choice
     [ inSlot (Grammar.choice [again source (pronoun "it"), that, pronouns "them", pronouns "those creatures", thoseTokens, targetPermanent Oracle.Filter.Singular, targetPermanent Oracle.Filter.Plural]),
       jointly,
-      hosting
+      hosting,
+      tenant (ObjectRef.EachMatching Filter.IsHostOfSource)
     ]
 
 -- | What each counter an instruction puts goes on: each of several is said so.
@@ -803,6 +821,7 @@ bearer =
     [ jointly,
       inSlot (Grammar.choice [again source (pronoun "it"), that, pronouns "each of them", targetPermanent Oracle.Filter.Singular, Grammar.before "each of " (targetPermanent Oracle.Filter.Plural)]),
       hosting,
+      tenant (ObjectRef.EachMatching Filter.IsHostOfSource),
       every "each " Oracle.Filter.Singular
     ]
 
@@ -833,6 +852,7 @@ subject number = case number of
       [ inSlot (Grammar.choice [again source (pronoun "it"), that, targetPermanent number]),
         jointly,
         hosting,
+        tenant (ObjectRef.EachMatching Filter.IsHostOfSource),
         every "each " number,
         inSlot (pronouns "each of them")
       ]
@@ -872,6 +892,7 @@ damaged =
           inSlot targetOther,
           inSlot (Grammar.choice [targetPlayer, pronoun "it", that, targetPermanent Oracle.Filter.Singular, thatPlayer, defender]),
           jointly,
+          tenant (ObjectRef.EachMatching Filter.IsHostOfSource),
           Grammar.embed (\p -> ObjectRef.Players (PlayersWho.MkPlayersWho p Nothing Nothing)) (\r -> case r of ObjectRef.Players who -> Just (PlayersWho.players who); _ -> Nothing) (Grammar.choice [choosing, whomever, noting (\p t -> t {Scope.whom = Just p}) holder]),
           inSlot (Grammar.before "each of " (targetPermanent Oracle.Filter.Plural)),
           eachOf,
@@ -1012,10 +1033,20 @@ holder :: Grammar PlayerRef.PlayerRef
 holder =
   let roles = Grammar.spelled [(Text.pack "controller", Holder.Controller), (Text.pack "owner", Holder.Owner)]
       whose = lastKnown (Grammar.choice [pronoun "its", possessed that])
-   in Grammar.partial
-        (\(slot, role) -> Monad.guard (slot /= Target.selfSlot) *> Just (PlayerRef.HolderOfBound role Hop.Itself slot))
-        (\p -> case p of PlayerRef.HolderOfBound role Hop.Itself slot -> Just (slot, role); _ -> Nothing)
-        (Grammar.both (Grammar.after whose " ") roles)
+   in Grammar.choice
+        [ Grammar.partial
+            (\(slot, role) -> Monad.guard (slot /= Target.selfSlot) *> Just (PlayerRef.HolderOfBound role Hop.Itself slot))
+            (\p -> case p of PlayerRef.HolderOfBound role Hop.Itself slot -> Just (slot, role); _ -> Nothing)
+            (Grammar.both (Grammar.after whose " ") roles),
+          Grammar.partial
+            (\((), role) -> Just (PlayerRef.HolderOfBound role Hop.Host Target.selfSlot))
+            (\p -> case p of PlayerRef.HolderOfBound role Hop.Host slot | slot == Target.selfSlot -> Just ((), role); _ -> Nothing)
+            (Grammar.both (Grammar.after (Grammar.choice [lodged (<> "'s") ["its"] (), Grammar.partial (const (Just ())) (const (Just (ObjectRef.EachMatching Filter.IsHostOfSource))) (possessed hosting)]) " ") roles),
+          Grammar.partial
+            (\(ref, role) -> case ref of ObjectRef.AllOf refs -> fmap (PlayerRef.HoldersOfBound role Hop.Itself) (traverse (\r -> case r of ObjectRef.InSlot slot -> Just slot; _ -> Nothing) refs); _ -> Nothing)
+            (\p -> case p of PlayerRef.HoldersOfBound role Hop.Itself slots -> Just (ObjectRef.AllOf (fmap ObjectRef.InSlot slots), role); _ -> Nothing)
+            (Grammar.both (Grammar.after (jointlyAs (\w -> if w == "it" then "its" else w <> "'s")) " ") roles)
+        ]
 
 -- | "Its controller's".
 possessor :: Grammar PlayerRef.PlayerRef
@@ -1137,13 +1168,19 @@ namesakes =
 -- | "That creature", whichever of two events befell, or "the blocking creature",
 -- the one that blocked.
 jointly :: Grammar ObjectRef.ObjectRef
-jointly =
+jointly = jointlyAs id
+
+-- | 'jointly', given what its words are where they are possessive.
+jointlyAs :: (String -> String) -> Grammar ObjectRef.ObjectRef
+jointlyAs worded_ =
   let ref s = case fmap ObjectRef.InSlot (Scope.joint s) of
         a : b : rest -> [ObjectRef.AllOf (a :| (b : rest))]
         one -> one
-      called s = Text.pack "that creature" : (Monad.guard (Scope.joint s == [Trigger.thatBlocker]) *> [Text.pack "the blocking creature"])
+      -- "It", where nothing else is.
+      lone s = Foldable.length (Scope.joint s) > 1 && Foldable.null (Scope.antecedent s) && Maybe.isNothing (Scope.gathered s)
+      called s = fmap (Text.pack . worded_) ("that creature" : (Monad.guard (lone s) *> ["it"]) <> (Monad.guard (Scope.joint s == [Trigger.thatBlocker]) *> ["the blocking creature"]))
    in Grammar.MkGrammar
-        { Grammar.opens = Grammar.starting ["that creature", "the blocking creature"],
+        { Grammar.opens = Grammar.starting (fmap worded_ ["that creature", "the blocking creature", "it"]),
           Grammar.parse = \s t -> do
             r <- Attempt.each (ref s)
             rest <- foldMap (\literal -> Attempt.strip literal t) (called s)

@@ -83,19 +83,10 @@
                     "value": 1
                   },
                   "whichPermanents": {
-                    "type": "And",
-                    "value": [
-                      {
-                        "type": "HasCardType",
-                        "value": "Creature"
-                      },
-                      {
-                        "type": "HasAttached",
-                        "value": {
-                          "type": "IsSource"
-                        }
-                      }
-                    ]
+                    "type": "HasAttached",
+                    "value": {
+                      "type": "IsSource"
+                    }
                   }
                 }
               }

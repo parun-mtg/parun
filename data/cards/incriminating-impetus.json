@@ -79,9 +79,9 @@
                             }
                           ],
                           "ref": {
-                            "type": "HostOfBound",
+                            "type": "EachMatching",
                             "value": {
-                              "slot": "self"
+                              "type": "IsHostOfSource"
                             }
                           },
                           "slot": "creature"

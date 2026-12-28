@@ -492,6 +492,7 @@ units place =
             Payment.unable sentences
           ],
         spanning 2 (settled (Payment.either_ place sentence)),
+        spanning 2 (settled (Payment.conceded place unless sentence)),
         spanning 2 (settled (Conditional.failing place told sentence)),
         spanning 1 (settled (Grammar.only Paying.freely)),
         (spanning 2 (settled (Paying.gated sentence))) {branched = True},
@@ -509,7 +510,7 @@ units place =
         spanning 2 (Conditional.exhumed sentence),
         spanning 1 (Grammar.only unless),
         spanning 2 (Payment.priceLast sooner unless),
-        spanning 1 (Grammar.only (Payment.refused sentences)),
+        spanning 1 (Grammar.only (Payment.answered sentences)),
         spanning 1 (Grammar.only (Payment.invited sentences)),
         spanning 1 (Grammar.only (Payment.unpaid sentence)),
         spanning 1 (Grammar.only Counters.monstrosity)
