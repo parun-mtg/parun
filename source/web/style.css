@@ -654,7 +654,8 @@ main.message {
   to { transform: rotate(360deg); }
 }
 
-#insecure {
+#insecure,
+#outdated {
   margin: 0;
   padding: 0.6em 1em;
   background: color-mix(in srgb, var(--danger) 18%, var(--surface));
