@@ -127,7 +127,8 @@ within s =
   let kinds = Scope.bearer s
       attached subtype = Set.member (Filter.HasSubtype subtype) kinds
    in Scope.empty
-        { Scope.lax = Scope.lax s,
+        { Scope.amounts = Scope.amounts s,
+          Scope.lax = Scope.lax s,
           Scope.quoted = True,
           Scope.title = Scope.title s,
           Scope.permanent = True,

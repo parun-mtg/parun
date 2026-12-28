@@ -9754,9 +9754,15 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- there is one.
         spellReadsSpent c =
           Resolve.hasRead StaticRead.ReadsManaSpent (Modal.allEffects (Face.spell c))
+            || Foldable.any (Foldable.any conditionReadsSpent . Foldable.concatMap (Maybe.maybeToList . Clause.condition) . Mode.clauses) (Modal.modes (Face.spell c))
             || entersTriggerReads (Resolve.hasRead StaticRead.ReadsManaSpent . Modal.allEffects) c
             || entryCountersRead (Quantity.hasRead StaticRead.ReadsManaSpent) (Foldable.concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
             || asCopyAmountRead (Quantity.hasRead StaticRead.ReadsManaSpent) (Foldable.concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
+        -- "If its mana value is less than or equal to the number of colors of mana
+        -- spent to cast this spell" (Prismatic Ending).
+        conditionReadsSpent condition = case condition of
+          Condition.Type.Compares (Compares.MkCompares q _ k) -> Foldable.any (Quantity.hasRead StaticRead.ReadsManaSpent) [q, k]
+          _ -> False
         -- CR 702.44a's reader: sunburst counts the colours of the mana spent
         -- to cast the spell, X's among them (Engineered Explosives). Like
         -- spellReadsSpent, it answers only for a spell declaring X.

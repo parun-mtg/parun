@@ -20,22 +20,6 @@
           {
             "clauses": [
               {
-                "effects": [
-                  {
-                    "type": "BindAmount",
-                    "value": {
-                      "quantity": {
-                        "type": "ManaSpent",
-                        "value": {
-                          "type": "Colors"
-                        }
-                      },
-                      "slot": "colors"
-                    }
-                  }
-                ]
-              },
-              {
                 "condition": {
                   "type": "Compares",
                   "value": {
@@ -51,8 +35,10 @@
                       }
                     },
                     "threshold": {
-                      "type": "InSlot",
-                      "value": "colors"
+                      "type": "ManaSpent",
+                      "value": {
+                        "type": "Colors"
+                      }
                     }
                   }
                 },

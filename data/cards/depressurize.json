@@ -53,48 +53,20 @@
                 "condition": {
                   "type": "Compares",
                   "value": {
-                    "comparison": "AtLeast",
+                    "comparison": "AtMost",
                     "measured": {
-                      "type": "Count",
+                      "type": "AgainstSlot",
                       "value": {
-                        "aggregation": {
-                          "type": "Members"
+                        "quantity": {
+                          "type": "Measure",
+                          "value": "Power"
                         },
-                        "filter": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "IsBound",
-                              "value": "target"
-                            },
-                            {
-                              "type": "Measures",
-                              "value": {
-                                "comparison": "AtMost",
-                                "measure": "Power",
-                                "operand": {
-                                  "type": "Literal",
-                                  "value": 0
-                                }
-                              }
-                            }
-                          ]
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "AnyPlayer"
-                            },
-                            "zone": "Battlefield"
-                          }
-                        }
+                        "slot": "target"
                       }
                     },
                     "threshold": {
                       "type": "Literal",
-                      "value": 1
+                      "value": 0
                     }
                   }
                 },

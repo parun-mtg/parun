@@ -41,26 +41,13 @@
                       "value": {
                         "comparison": "AtLeast",
                         "measured": {
-                          "type": "Count",
+                          "type": "AgainstSlot",
                           "value": {
-                            "aggregation": {
-                              "type": "Members"
+                            "quantity": {
+                              "type": "Measure",
+                              "value": "Toughness"
                             },
-                            "filter": {
-                              "type": "Measures",
-                              "value": {
-                                "comparison": "AtLeast",
-                                "measure": "Toughness",
-                                "operand": {
-                                  "type": "Literal",
-                                  "value": 1
-                                }
-                              }
-                            },
-                            "scope": {
-                              "type": "OverBound",
-                              "value": "target"
-                            }
+                            "slot": "target"
                           }
                         },
                         "threshold": {

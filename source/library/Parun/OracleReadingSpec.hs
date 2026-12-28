@@ -1052,9 +1052,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         -- Nothing has left.
         "Return it to the battlefield.",
         -- Nothing is announced for each of them.
-        "For each opponent, proliferate.",
-        -- The source may be gone, so this is worked out first.
-        "Creatures you control with power less than ~'s power gain trample until end of turn."
+        "For each opponent, proliferate."
       ]
       (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
 
@@ -2767,6 +2765,80 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "unseen" (fmap taken [Scope.Bare, Scope.Unseen]) [[False], [True]]
     -- A spell's exiled card out of reach is no pile of a source's.
     Spec.assertEqWith s "no source" (Foldable.length (Ability.parse Scope.empty (Text.pack "search your library for a card with the same name as the exiled card, reveal it, put it into your hand, then shuffle."))) 0
+
+  -- CR 107.1, 202.3, 208.1, 700.5.
+  Spec.it s "reads amounts of mana spent, and amounts something is described by" $ do
+    let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        standing = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        heard = Ability.parse standing . Text.pack
+        clauses a = do
+          mode <- case a of
+            Ability.Spell m -> Foldable.toList (Modal.modes m)
+            Ability.Triggered t -> Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+            _ -> []
+          Foldable.toList (Mode.clauses mode)
+        effects = Foldable.concatMap (Foldable.toList . Clause.effects) . clauses
+    Foldable.for_
+      [ "~ deals X damage to each creature, where X is the number of colors of mana spent to cast ~.",
+        "Counter target spell. Draw cards equal to the amount of mana spent to cast that spell.",
+        "Counter target spell if the amount of mana spent to cast that spell was less than its mana value.",
+        "Exile target nonland permanent if its mana value is less than or equal to the number of colors of mana spent to cast ~.",
+        "Search your library for a card with mana value less than or equal to your devotion to black, reveal it, put it into your hand, then shuffle.",
+        "Search your library for up to X basic land cards, where X is the number of lands you control, reveal them, put them into your hand, then shuffle.",
+        "Destroy each creature with power greater than the number of cards in your hand.",
+        "Destroy target creature with the greatest power among creatures on the battlefield.",
+        "You may cast an instant or sorcery spell from your hand with mana value less than or equal to the number of lands you control without paying its mana cost.",
+        "Destroy target creature. If its mana value was 3 or less, you gain 3 life.",
+        "Counter target spell. Create an X/X green Ooze creature token, where X is that spell's mana value.",
+        "Creatures you control with power less than ~'s power gain trample until end of turn.",
+        "Destroy each creature with power greater than or equal to your life total.",
+        "Counter target spell if its mana value is less than or equal to the greatest mana value among permanents you control."
+      ]
+      (wanting Scope.empty)
+    Foldable.for_
+      [ "~ isn't a creature as long as your devotion to white is less than five.",
+        "Whenever you discard one or more cards, put that many +1/+1 counters on ~.",
+        "Whenever one or more nonland cards are milled, draw that many cards.",
+        "Whenever one or more creature tokens you control enter, put that many +1/+1 counters on ~.",
+        "Whenever ~ deals combat damage to a player, you may cast an artifact spell from your hand with mana value less than or equal to that damage without paying its mana cost.",
+        "At the beginning of your end step, draw a card if you control a creature with the greatest power among creatures on the battlefield.",
+        "At the beginning of your end step, if your life total is greater than your starting life total, draw a card.",
+        "{T}: Destroy each nonland permanent with mana value equal to the number of charge counters on ~.",
+        "Remove three charge counters from ~ and sacrifice it: Draw two cards.",
+        "Remove two +1/+1 counters from among creatures you control: Draw a card.",
+        "Remove three counters from among artifacts you control: Draw a card.",
+        "Remove one or more +1/+1 counters from among creatures you control: Draw a card.",
+        "{T}: Gain control of target creature with power less than or equal to the number of charge counters on ~."
+      ]
+      (wanting standing)
+    -- The number is worked out before what it describes changes.
+    Spec.assertEqWith
+      s
+      "worked out first"
+      (fmap (\e -> case e of Effect.BindAmount _ -> True; _ -> False) (Foldable.concatMap effects (Ability.parse Scope.empty (Text.pack "destroy each creature with power greater than the number of cards in your hand."))))
+      [True, False]
+    -- What is so otherwise is the opposite, of the same two numbers.
+    let compared text = fmap (Maybe.mapMaybe (\c -> case Clause.condition c of Just (Condition.Compares k) -> Just (Compares.comparison k, Compares.threshold k); _ -> Nothing) . clauses) (heard text)
+        against = Quantity.InSlot (SlotName.MkSlotName (Text.pack "against"))
+    Spec.assertEqWith
+      s
+      "otherwise"
+      (compared "whenever another creature you control enters, put a +1/+1 counter on that creature if its power is less than ~'s power. otherwise, put a +1/+1 counter on ~.")
+      [[(Comparison.LessThan, against), (Comparison.AtLeast, against)]]
+    Spec.assertEqWith s "in a quoted ability" (Foldable.length (heard "angels you control have \"{t}: destroy target creature with power less than ~'s power.\"")) 1
+    -- The one spell named, not the token made since.
+    Spec.assertEqWith s "that spell's" (Foldable.length (heard "whenever you cast a noncreature spell, create an x/x blue shark creature token with flying, where x is that spell's mana value.")) 1
+    -- How many cards were discarded, and how many permanents entered.
+    let drawn text = do
+          a <- heard text
+          Effect.Draw d <- effects a
+          [Draw.quantity d]
+    Spec.assertEqWith s "that many cards" (drawn "whenever you discard one or more cards, draw that many cards.") [Quantity.InSlot Target.thatMuchSlot]
+    Spec.assertEqWith s "that many creatures" (drawn "whenever one or more creatures you control enter, draw that many cards.") [Quantity.BoundCount Target.becameSlot]
+    -- CR 601.2c, 601.2h: a target is chosen before the cost says how many.
+    Spec.assertEqWith s "removed this way" (Foldable.length (heard "{t}, remove one or more +1/+1 counters from ~: gain control of target creature with power less than or equal to the number of +1/+1 counters removed this way.")) 0
+    -- No filter reads the cards in a hand but as an amount worked out for it.
+    Spec.assertEqWith s "a rule on attacking" (Foldable.length (heard "creatures with power greater than the number of cards in your hand can't attack.")) 0
 
   Spec.it s "reads about commanders" $ do
     Foldable.for_

@@ -243,6 +243,7 @@ counting number =
           counters (plural " counter on " " counters on "),
           playerCounters (plural " counter" " counters"),
           Grammar.admitting (const (const (number == Oracle.Filter.Singular))) manaFrom,
+          Grammar.before (plural "color" "colors" <> " of mana spent to cast ") (spent ManaSpent.Colors),
           kicked (plural "time " "times "),
           -- CR 903.8.
           Grammar.choice (fmap (\whose -> Grammar.exactly (plural "time" "times" <> " you've cast " <> whose <> " commander from the command zone this game") (Quantity.Recorded PlayerRecord.CommanderCasts Reference.you)) ["your", "a"]),
@@ -346,6 +347,36 @@ manaFrom =
     (\(f, _) -> case f of Filter.HasSubtype t -> Just (Quantity.ManaSpent (ManaSpent.Tagged (ProductionTag.Subtype t))); _ -> Nothing)
     (\q -> case q of Quantity.ManaSpent (ManaSpent.Tagged (ProductionTag.Subtype t)) -> Just (Filter.HasSubtype t, Target.selfSlot); _ -> Nothing)
     (Grammar.both (Grammar.before "mana from a " (Grammar.after (Noun.subtyped Oracle.Filter.Singular) " spent to cast ")) itself)
+
+-- | The mana spent to cast the source, or the spell cast (CR 601.2h), after the
+-- words for it.
+spent :: ManaSpent.ManaSpent -> Grammar Quantity.Quantity
+spent which =
+  Grammar.partial
+    (\slot -> Just (if slot == Target.selfSlot then Quantity.ManaSpent which else against slot (Quantity.ManaSpent which)))
+    ( \q -> case q of
+        Quantity.ManaSpent m | m == which -> Just Target.selfSlot
+        Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.ManaSpent m)) | m == which -> Just slot
+        _ -> Nothing
+    )
+    (Grammar.choice [itself, Scope.rarely (Reference.pronoun "her"), Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it"), theSpell])
+
+-- | "That spell", whatever has been named since: the one the event or an
+-- instruction was about.
+theSpell :: Grammar SlotName.SlotName
+theSpell =
+  let spells s = ListUtils.nubOrd (filter (== Trigger.castSpell) (Scope.befallen s) <> Scope.spells s)
+      only s = case spells s of [slot] -> Just slot; _ -> Nothing
+      named = Grammar.word "that spell"
+      g =
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.opens named,
+            Grammar.parse = \s t -> do
+              slot <- foldMap pure (only s)
+              fmap (\((), after, rest) -> (slot, Reference.reading slot after, rest)) (Grammar.parse named s t),
+            Grammar.render = \s slot -> Monad.guard (only s == Just slot) *> fmap (fmap (Reference.reading slot)) (Grammar.render named s ())
+          }
+   in Grammar.choice [g, Grammar.admitting (\s slot -> Maybe.isNothing (only s) && Foldable.elem slot (spells s)) Reference.thatSpell]
 
 -- | "Charge counter on ~", "+1/+1 counters on it" (CR 122.1), the source's, or
 -- those of what grants the ability.
@@ -468,6 +499,8 @@ term =
           -- CR 702.140d.
           Grammar.exactly ("the number of times " <> Reference.self <> " has mutated") (Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Mutated WhichTurn.ThisGame)),
           Record.amount,
+          -- CR 202.3, CR 601.2h.
+          Grammar.before "the amount of mana spent to cast " (spent ManaSpent.Total),
           Grammar.before "your devotion to " devoted,
           Chance.result
         ]
@@ -538,7 +571,7 @@ characteristic =
                   fmap (\((), after, rest) -> (slot, after, rest)) (Grammar.parse g s t),
                 Grammar.render = \s slot -> Monad.guard (Foldable.elem slot (card s)) *> Grammar.render g s ()
               }
-      whose = Reference.lastKnown (Grammar.choice [named, Reference.possessed Reference.granting, Reference.pronoun "its", Scope.rarely (Reference.pronoun "his"), Scope.rarely (Reference.pronoun "her"), Reference.possessed Reference.that, Reference.possessed revealed, Reference.possessed Reference.victim])
+      whose = Reference.lastKnown (Grammar.choice [named, Reference.possessed Reference.granting, Reference.pronoun "its", Scope.rarely (Reference.pronoun "his"), Scope.rarely (Reference.pronoun "her"), Reference.possessed Reference.that, Reference.possessed revealed, Reference.possessed Reference.victim, Reference.possessed theSpell])
       -- A card just revealed (CR 701.20a).
       revealed =
         let card s = Grammar.choice (foldMap (\(slot, _) -> [Grammar.exactly "that card" slot, Grammar.exactly "the revealed card" slot]) (Scope.exposed s))

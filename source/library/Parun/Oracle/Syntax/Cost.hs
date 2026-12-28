@@ -7,6 +7,7 @@ module Parun.Oracle.Syntax.Cost where
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
@@ -135,7 +136,21 @@ mana =
 -- | A cost to activate: its mana, then each other part, with commas between.
 cost :: Grammar (Cost.Type.Cost Keyword.Keyword)
 cost =
-  let components = Grammar.separated (Grammar.word ", ") component
+  let listed = Grammar.separated (Grammar.word ", ") component
+      components = Grammar.choice [listed, ending (Grammar.word " and sacrifice it") fromThis, Scope.rarely (ending (Grammar.word (" and sacrifice " <> Reference.self)) (not . fromThis))]
+      -- "Remove three quest counters from ~ and sacrifice it".
+      ending said allowed =
+        Grammar.partial
+          (\(cs, ()) -> Monad.guard (Foldable.any (\c -> removes c && allowed c) (fmap snd (List.unsnoc cs))) *> Just (cs <> [CostComponent.SacrificeThis]))
+          (List.unsnoc Monad.>=> \(before, c) -> Monad.guard (c == CostComponent.SacrificeThis && Foldable.any (\b -> removes b && allowed b) (fmap snd (List.unsnoc before))) *> Just (before, ()))
+          (Grammar.both listed said)
+      removes c = case c of
+        CostComponent.RemoveCounters _ -> True
+        _ -> fromThis c
+      fromThis c = case c of
+        CostComponent.RemoveCountersFromThis _ -> True
+        CostComponent.RemoveCounters r -> CountersFromPermanents.whichPermanent r == Filter.IsSource
+        _ -> False
       make m cs = Cost.Type.MkCost {Cost.Type.mana = Just m, Cost.Type.components = cs}
       -- A cost with parts prints no {0} before them.
       free = ManaCost.MkManaCost []
@@ -496,9 +511,29 @@ component =
       -- from ~".
       emptying (kind, (held, spread)) = CostComponent.RemoveCounters CountersFromPermanents.MkCountersFromPermanents {CountersFromPermanents.count = held, CountersFromPermanents.kind = WhichCounters.OfKind kind, CountersFromPermanents.whichPermanent = Filter.IsSource, CountersFromPermanents.spread = spread, CountersFromPermanents.partner = Nothing}
       emptied c = case c of
-        CostComponent.RemoveCounters r | WhichCounters.OfKind kind <- CountersFromPermanents.kind r -> Just (kind, (CountersFromPermanents.count r, CountersFromPermanents.spread r))
+        CostComponent.RemoveCounters r | WhichCounters.OfKind kind <- CountersFromPermanents.kind r, CountersFromPermanents.whichPermanent r == Filter.IsSource -> Just (kind, (CountersFromPermanents.count r, CountersFromPermanents.spread r))
         _ -> Nothing
       many_ = Grammar.choice [Grammar.exactly "any number of " (ObjectCount.Exactly (CostAmount.Fixed 0), CounterSpread.FromAmongAtLeast), Grammar.exactly "one or more " (ObjectCount.Exactly (CostAmount.Fixed 1), CounterSpread.FromAmongAtLeast), Grammar.exactly "all " (ObjectCount.Every, CounterSpread.FromAmong)]
+      -- "Remove two +1/+1 counters from among creatures you control".
+      spread_ :: Grammar Component
+      spread_ =
+        Grammar.partial
+          (\((kind, (held, spread)), f) -> Just (CostComponent.RemoveCounters CountersFromPermanents.MkCountersFromPermanents {CountersFromPermanents.count = held, CountersFromPermanents.kind = kind, CountersFromPermanents.whichPermanent = f, CountersFromPermanents.spread = spread, CountersFromPermanents.partner = Nothing}))
+          ( \c -> case c of
+              CostComponent.RemoveCounters r | Maybe.isNothing (CountersFromPermanents.partner r), CountersFromPermanents.whichPermanent r /= Filter.IsSource -> Just ((CountersFromPermanents.kind r, (CountersFromPermanents.count r, CountersFromPermanents.spread r)), CountersFromPermanents.whichPermanent r)
+              _ -> Nothing
+          )
+          (Grammar.before "Remove " (Grammar.both spreading (Grammar.before " from among " (Noun.filtered (others (Noun.phrase Noun.Permanent Oracle.Filter.Plural))))))
+      exactly n = (ObjectCount.Exactly n, CounterSpread.FromAmong)
+      exact (held, spread) = case held of
+        ObjectCount.Exactly n | spread == CounterSpread.FromAmong -> Just n
+        _ -> Nothing
+      spreading =
+        Grammar.choice
+          [ Grammar.partial (\(n, kind) -> Just (WhichCounters.OfKind kind, exactly n)) (\(which, h) -> case which of WhichCounters.OfKind kind -> fmap (flip (,) kind) (exact h); _ -> Nothing) tallies,
+            Grammar.partial (\n -> Just (WhichCounters.OfAnyKind, exactly n)) (\(which, h) -> case which of WhichCounters.OfAnyKind -> exact h; _ -> Nothing) (quantified (Number.counted "counter" "counters")),
+            Grammar.partial (\(h, kind) -> Just (WhichCounters.OfKind kind, h)) (\(which, h) -> case which of WhichCounters.OfKind kind -> Just (h, kind); _ -> Nothing) (Grammar.both many_ (Grammar.after CounterWord.counterKind " counters"))
+          ]
       granted slot = CostComponent.Sacrifice Sacrifice.MkSacrifice {Sacrifice.count = ObjectCount.Exactly (CostAmount.Fixed 1), Sacrifice.whichPermanents = Filter.IsBound slot, Sacrifice.differentIn = Set.empty}
       -- Braid of Fire's cumulative upkeep.
       types = ManaType.Colorless : fmap ManaType.Colored [minBound .. maxBound :: Color.Color]
@@ -514,6 +549,7 @@ component =
             Grammar.exactly "{Q}" CostComponent.UntapThis,
             Grammar.exactly ("Sacrifice " <> Reference.self) CostComponent.SacrificeThis,
             Grammar.embed emptying emptied (Grammar.before "Remove " (Grammar.partial (\(n, kind) -> Just (kind, n)) (\(kind, n) -> Just (n, kind)) (Grammar.both many_ (Grammar.after CounterWord.counterKind (" counters from " <> Reference.self))))),
+            spread_,
             Grammar.before "Sacrifice " (Grammar.embed granted (\c -> case c of CostComponent.Sacrifice s | Filter.IsBound slot <- Sacrifice.whichPermanents s -> Just slot; _ -> Nothing) Reference.granting),
             Grammar.before "Unattach " (Grammar.embed (CostComponent.Unattach . Filter.IsBound) (\c -> case c of CostComponent.Unattach (Filter.IsBound slot) -> Just slot; _ -> Nothing) Reference.granting),
             Grammar.embed CostComponent.PayLife (\c -> case c of CostComponent.PayLife a -> Just a; _ -> Nothing) (Grammar.before "Pay " (Grammar.after amount " life")),

@@ -14,6 +14,7 @@ import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
+import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Move as Move
@@ -170,14 +171,15 @@ manySought =
       ceiling_ isUpTo = counted isUpTo (Grammar.before "up to " Number.manifold)
       unlimited isUpTo literal = Grammar.embed ((,) (Nothing, isUpTo)) (Just . snd) (Grammar.before literal described)
       asking wanted = Grammar.admitting (const ((== wanted) . quality . snd))
-   in Grammar.choice
-        [ counted False Number.manifold,
-          asking True (ceiling_ False),
-          asking False (ceiling_ True),
-          Reference.laxly (asking True (ceiling_ True)),
-          unlimited True "any number of ",
-          unlimited False "all "
-        ]
+   in Count.defining (const id) (const Nothing) $
+        Grammar.choice
+          [ counted False Number.manifold,
+            asking True (ceiling_ False),
+            asking False (ceiling_ True),
+            Reference.laxly (asking True (ceiling_ True)),
+            unlimited True "any number of ",
+            unlimited False "all "
+          ]
 
 -- | Whose library is shuffled after a search, and when.
 data Shuffling

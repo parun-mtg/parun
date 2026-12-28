@@ -25,7 +25,6 @@
                   {
                     "type": "DealDamage",
                     "value": {
-                      "excessTally": "excess",
                       "parts": [
                         {
                           "quantity": {
