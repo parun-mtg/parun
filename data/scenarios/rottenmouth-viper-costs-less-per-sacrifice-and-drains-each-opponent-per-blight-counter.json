@@ -121,6 +121,17 @@
   "note": "Alice casts the Viper for {3}{B}, sacrificing her Grizzly Bears and Horned Turtle; her tapped Plains is refused as a sacrifice. On entering (one counter) bob discards his Mountain and carol takes 4. Attacking bob on turn 4 (two counters), bob sacrifices his Grizzly Bears, then takes 4 and 6 combat damage; carol declines both times and takes 8.",
   "timeline": [
     {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "ChooseX",
+          "with": 2
+        }
+      }
+    },
+    {
       "do": {
         "Cast": {
           "mana": [
@@ -129,8 +140,7 @@
             "$s3",
             "$s4"
           ],
-          "object": "$viper",
-          "x": 2
+          "object": "$viper"
         }
       },
       "player": "alice",

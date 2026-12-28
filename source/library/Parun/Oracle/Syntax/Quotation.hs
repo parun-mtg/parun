@@ -249,12 +249,13 @@ losesItself e = case e of
 paidFor :: Grammar (Cost.Type.Cost Keyword.Keyword) -> Grammar (Cost.Type.Cost Keyword.Keyword)
 paidFor =
   let varies c = Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Cost.Type.mana c) || Cost.announcing (Cost.Type.components c)
-   in (. Reference.supposing (\s -> s {Scope.known = Scope.Announced})) $
+   in (. Reference.supposing (\s -> s {Scope.known = Scope.Announced, Scope.activating = True})) $
         Reference.noting
           ( \c s ->
               let granter = Cost.granterNamed (Cost.Type.components c)
-               in (Cost.removals (Cost.Type.components c) s)
-                    { Scope.announced = varies c,
+               in (Cost.numbered_ (Cost.Type.components c) (Cost.removals (Cost.Type.components c) s))
+                    { Scope.activating = False,
+                      Scope.announced = varies c,
                       Scope.known = if varies c then Scope.Announced else Scope.Unknown,
                       Scope.victim = Cost.victims (Cost.Type.components c),
                       Scope.banishing = Cost.banishes (Cost.Type.components c),

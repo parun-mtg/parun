@@ -19,7 +19,7 @@
                             {
                               "quantity": {
                                 "type": "InSlot",
-                                "value": "x"
+                                "value": "paid"
                               },
                               "ref": {
                                 "type": "InSlot",
@@ -131,7 +131,7 @@
                               }
                             ]
                           },
-                          "slot": "x"
+                          "slot": "paid"
                         }
                       }
                     ]
@@ -143,7 +143,7 @@
                         "comparison": "AtLeast",
                         "measured": {
                           "type": "InSlot",
-                          "value": "x"
+                          "value": "paid"
                         },
                         "threshold": {
                           "type": "Literal",

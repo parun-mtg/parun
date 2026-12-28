@@ -88,7 +88,7 @@
             "kind": "ChooseX",
             "offer": {
               "source": "Torgaar, Famine Incarnate",
-              "variable": "X",
+              "variable": "sacrificeCount",
               "least": 0,
               "greatest": 3
             }
@@ -101,6 +101,17 @@
       "turn": 1
     },
     {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "ChooseX",
+          "with": 3
+        }
+      }
+    },
+    {
       "do": {
         "Cast": {
           "mana": [
@@ -109,8 +120,7 @@
             "$s3",
             "$s4"
           ],
-          "object": "$torgaar",
-          "x": 3
+          "object": "$torgaar"
         }
       },
       "player": "alice",

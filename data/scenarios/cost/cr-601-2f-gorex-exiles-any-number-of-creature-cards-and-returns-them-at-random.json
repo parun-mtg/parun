@@ -82,18 +82,39 @@
   "timeline": [
     {
       "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "ChooseX",
+          "with": 2
+        }
+      }
+    },
+    {
+      "player": "alice",
       "refuse": {
         "Cast": {
           "mana": [
             "$s1",
             "$s2"
           ],
-          "object": "$gorex",
-          "x": 2
+          "object": "$gorex"
         }
       },
       "step": "PrecombatMain",
       "turn": 1
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "ChooseX",
+          "with": 3
+        }
+      }
     },
     {
       "do": {
@@ -117,8 +138,7 @@
             "$s1",
             "$s2"
           ],
-          "object": "$gorex",
-          "x": 3
+          "object": "$gorex"
         }
       },
       "player": "alice",

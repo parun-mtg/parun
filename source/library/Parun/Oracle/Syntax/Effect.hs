@@ -41,6 +41,7 @@ import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Offer as Offer
+import qualified Parun.Oracle.Syntax.Paying as Paying
 import qualified Parun.Oracle.Syntax.Payment as Payment
 import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Pile as Pile
@@ -456,9 +457,14 @@ units place =
         (spanning 2 (settled (Conditional.done (Grammar.admitting (const (not . casting)) told) following))) {branched = True},
         spanning 1 . settled . Grammar.only . Grammar.choice $
           [ Payment.compelled sentences,
-            Payment.spurned sentences
+            Payment.spurned sentences,
+            Payment.unable sentences
           ],
         spanning 2 (settled (Payment.either_ place sentence)),
+        spanning 2 (settled (Conditional.failing place told sentence)),
+        spanning 1 (settled (Grammar.only Paying.freely)),
+        (spanning 2 (settled (Paying.gated sentence))) {branched = True},
+        (spanning 2 (Paying.prompting modal)) {closing = True},
         (spanning 2 (settled (Sentence.two (asking optional) following))) {branched = True},
         spanning 2 (settled (Sentence.two Offer.freely (Offer.declined place sentences))),
         (spanning 1 (settled (Grammar.only (Conditional.lining (Grammar.choice [plain, optional]))))) {lined = True},

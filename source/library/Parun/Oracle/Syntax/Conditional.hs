@@ -33,6 +33,7 @@ import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Compares as Compares
@@ -41,6 +42,7 @@ import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
@@ -260,6 +262,17 @@ following place = Grammar.embed (Sentence.clause Optionality.Mandatory (Just (If
 -- | A clause for where the one at the place given was not taken.
 refusing :: Natural.Natural -> Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
 refusing place = Grammar.embed (Sentence.clause Optionality.Mandatory (Just (IfTaken.NoneTaken (ClauseIndex.MkClauseIndex place :| [])))) (Just . Sentence.effects)
+
+-- | "Sacrifice another creature. If you can't, tap ~", the first at the place
+-- given.
+failing :: Natural.Natural -> Grammar (Clause.Clause Card.Card Ability) -> Grammar [Effect] -> Grammar [Clause.Clause Card.Card Ability]
+failing place told sentence =
+  -- Too few of several cards are not exiled at all ('Payment.unable').
+  let exiles e = case e of
+        Effect.MoveToZone m | ObjectRef.ChosenCardInGraveyard c <- MoveToZone.ref m -> ChosenCardInGraveyard.count c /= HowMany.one
+        _ -> False
+   in Grammar.mentioning ". if you can't, " . Sentence.two (Grammar.admitting (const (not . Foldable.any exiles . Sentence.effects)) told) $
+        Grammar.embed (Sentence.clause Optionality.Mandatory (Just (IfTaken.Couldnt (ClauseIndex.MkClauseIndex place :| [])))) (Just . Sentence.effects) (Grammar.before ". if you can't, " sentence)
 
 -- | "Discard a card. If you do, draw a card" (CR 118.12), of what is done and
 -- what follows.

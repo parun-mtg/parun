@@ -208,7 +208,14 @@ that =
         -- "Target land deals 3 damage to that creature" is not to the land.
         | calls s "permanent" = Scope.called s <> (Monad.guard (Foldable.length (Scope.called s) == 1) *> [creature])
         | otherwise = creature : Scope.called s
-   in thatCalled nouns
+   in Grammar.choice [thatCalled nouns, ofDuo]
+
+-- | "The creature you control", of two targets chosen together.
+ofDuo :: Grammar SlotName.SlotName
+ofDuo =
+  let named s = Grammar.choice (Foldable.concatMap (\(ws, slot) -> fmap (\w -> Grammar.exactly (Text.unpack w) slot) ws) (Scope.duo s))
+      chosen_ slot s = s {Scope.antecedent = [slot], Scope.plural = False, Scope.unread = Set.delete slot (Scope.unread s)}
+   in noting chosen_ Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s slot -> Grammar.render (named s) s slot}
 
 -- | "That creature or planeswalker", or "that permanent", as the target was
 -- described.
@@ -421,12 +428,6 @@ other g =
             fmap (fmap (heard isOther)) (Grammar.render g s (List.delete isOther fs))
         }
 
--- | "Creature you control other than ~".
-besides :: Grammar [Noun.Conjunct] -> Grammar [Noun.Conjunct]
-besides g =
-  let itself = Filter.Not Filter.IsSource
-   in Grammar.partial (Just . (itself :)) (\fs -> Monad.guard (Foldable.elem itself fs) *> Just (List.delete itself fs)) (Grammar.admitting (\s _ -> Scope.permanent s) (Grammar.after g (" other than " <> self)))
-
 -- | The conjuncts with "third" among them: other than both targets before.
 third :: Grammar [Noun.Conjunct] -> Grammar [Noun.Conjunct]
 third g =
@@ -451,7 +452,7 @@ targetPermanent number =
   let creature = [Filter.HasCardType CardType.Creature]
       described = targeting creature
       phrase = Noun.phrase Noun.Permanent number
-      whole = counted number (described (Grammar.choice [phrase, besides phrase])) (described (other phrase))
+      whole = counted number (described phrase) (described (other phrase))
       final = Grammar.embed (uncurry TargetSlot.required) (\t -> Just (TargetSlot.pool t, TargetSlot.filter t)) (Grammar.before "a third target " (described (third phrase)))
       -- "That land" or "that permanent", after "target land".
       typed f = case f of
@@ -721,7 +722,6 @@ every determiner number =
               ( Grammar.choice
                   [ Grammar.before (determiner <> "other ") (other phrase),
                     Grammar.before determiner phrase,
-                    Grammar.before determiner (besides phrase),
                     Grammar.before determiner (held phrase),
                     Grammar.before determiner (targetedPlayers phrase)
                   ]
@@ -1022,7 +1022,12 @@ severally =
    in Grammar.choice
         [ Grammar.embed PlayerRef.InSlot (\p -> case p of PlayerRef.InSlot s -> Just s; _ -> Nothing) (they "they "),
           Grammar.embed PlayerRef.EachInSlot (\p -> case p of PlayerRef.EachInSlot s -> Just s; _ -> Nothing) (Grammar.after targetPlayers " each "),
-          Grammar.admitting (\s _ -> Scope.whom s == Just opponents) (Grammar.exactly "those players each " opponents)
+          Grammar.admitting (\s _ -> Scope.whom s == Just opponents) (Grammar.exactly "those players each " opponents),
+          -- "You and target opponent each".
+          Grammar.embed
+            (\slot -> PlayerRef.Together (you :| [PlayerRef.InSlot slot]))
+            (\p -> case p of PlayerRef.Together (_ :| [PlayerRef.InSlot slot]) -> Just slot; _ -> Nothing)
+            (Grammar.before "you and " (Grammar.after (Grammar.choice [targetPlayer, thatPlayer, defender]) " each "))
         ]
 
 -- | "Defending player" (CR 508.5).

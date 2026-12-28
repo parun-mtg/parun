@@ -65,6 +65,17 @@
   "note": "X = 0 has the empty set as its one answer, so the two creature cards stay in the graveyard with no ChooseExilesFromGraveyard asked; an unscheduled one would fail the run. Eight Swamps pay.",
   "timeline": [
     {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "ChooseX",
+          "with": 0
+        }
+      }
+    },
+    {
       "do": {
         "Cast": {
           "mana": [
@@ -77,8 +88,7 @@
             "$s7",
             "$s8"
           ],
-          "object": "$gorex",
-          "x": 0
+          "object": "$gorex"
         }
       },
       "player": "alice",

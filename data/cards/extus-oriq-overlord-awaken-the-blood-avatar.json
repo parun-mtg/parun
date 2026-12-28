@@ -159,7 +159,7 @@
           "value": {
             "count": {
               "type": "Announced",
-              "value": "X"
+              "value": "sacrificeCount"
             },
             "whichPermanents": {
               "type": "And",
@@ -190,7 +190,7 @@
           ],
           "perEach": {
             "type": "InSlot",
-            "value": "X"
+            "value": "sacrificeCount"
           }
         }
       ],

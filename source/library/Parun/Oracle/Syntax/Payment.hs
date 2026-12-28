@@ -24,6 +24,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Cost as Cost.Type
+import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Effect as Effect
@@ -32,6 +33,8 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
+import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
@@ -136,6 +139,18 @@ compelled sentences =
       (\c -> Just c {Clause.payGate = fmap (\p -> p {PayGate.obligation = PayObligation.Mandatory}) (Clause.payGate c)})
       (const Nothing)
       (Grammar.embed (uncurry (paying (PayBranch.IfPaid Nothing))) paid (Grammar.both (yours (Syntax.Cost.options Syntax.Cost.Base)) (Grammar.before ". if you do, " sentences)))
+
+-- | "Exile two cards from your graveyard. If you can't, sacrifice ~", which
+-- exiles both or neither, by Egon, God of Death's ruling.
+unable :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
+unable sentences =
+  let exiles (_, cost) = Foldable.any (\c -> case c of CostComponent.MoveCardsFromGraveyard m -> MoveCardsFromGraveyard.count m /= ObjectCount.Exactly (CostAmount.Fixed 1); _ -> False) (Cost.Type.components (NonEmpty.head cost))
+      duty o c = c {Clause.payGate = fmap (\p -> p {PayGate.obligation = o}) (Clause.payGate c)}
+   in Grammar.mentioning ". if you can't, " $
+        Grammar.embed
+          (\(p, es) -> duty PayObligation.Mandatory (paying PayBranch.IfNotPaid p es))
+          (\c -> Monad.guard (fmap PayGate.obligation (Clause.payGate c) == Just PayObligation.Mandatory) *> paid (duty PayObligation.Optional c))
+          (Grammar.both (Grammar.admitting (const exiles) (yours (Syntax.Cost.options Syntax.Cost.Base))) (Grammar.before ". if you can't, " sentences))
 
 -- | "You may pay {2}. If you don't, sacrifice ~".
 spurned :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)

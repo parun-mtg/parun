@@ -130,8 +130,18 @@ acts mood =
           Grammar.embed
             (\((first, hop), second) -> Effect.Fight Fight.MkFight {Fight.first = first, Fight.second = second, Fight.hop = hop, Fight.excessTally = Nothing, Fight.paired = False})
             (\e -> case e of Effect.Fight f -> Just ((Fight.first f, Fight.hop f), Fight.second f); _ -> Nothing)
-            (Grammar.both (Grammar.after fighter (verb Oracle.Filter.Singular "fight" "fights" <> " ")) (Reference.targetPermanent Oracle.Filter.Singular))
+            (Grammar.both (Grammar.after fighter (verb Oracle.Filter.Singular "fight" "fights" <> " ")) (Reference.targetPermanent Oracle.Filter.Singular)),
+          pairing
         ]
+
+-- | "Those creatures fight each other", of two targets chosen together (CR
+-- 701.14a).
+pairing :: Grammar Effect
+pairing =
+  let both s = case fmap snd (Scope.duo s) of
+        [a, b] -> Grammar.choice (fmap (\w -> Grammar.exactly w (Effect.Fight Fight.MkFight {Fight.first = a, Fight.second = b, Fight.hop = Hop.Itself, Fight.excessTally = Nothing, Fight.paired = False})) ["those creatures fight each other", "the chosen creatures fight each other"])
+        _ -> Grammar.choice []
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["those creatures ", "the chosen creatures "], Grammar.parse = \s t -> Grammar.parse (both s) s t, Grammar.render = \s e -> Grammar.render (both s) s e}
 
 -- | One action done over, each time an instruction of its own (CR 608.2c):
 -- "investigate twice".

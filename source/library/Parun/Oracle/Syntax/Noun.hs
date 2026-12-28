@@ -66,6 +66,7 @@ import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Zone as Zone
 
@@ -134,8 +135,10 @@ phrase kind number =
         let moved = if Foldable.any Oracle.Filter.isDisjunction ns then [] else filter (Maybe.isJust . rank) qs
             others = filter (\q -> Foldable.notElem q moved) qs
             -- "Permanents that are creatures and/or Vehicles".
-            (choices, final) = if Foldable.null ns then List.partition Oracle.Filter.isDisjunction others else ([], others)
-         in Monad.guard (coherent kind as ns qs) *> Just (uncurry (<>) (sorted (as <> moved) (ns <> choices)) <> final)
+            (choices, plainly) = if Foldable.null ns then List.partition Oracle.Filter.isDisjunction others else ([], others)
+            -- "A creature other than ~" is "another creature".
+            (itself, final) = List.partition (== Filter.Not Filter.IsSource) plainly
+         in Monad.guard (coherent kind as ns qs) *> Just (itself <> uncurry (<>) (sorted (as <> moved) (ns <> choices)) <> final)
       plain =
         Grammar.MkGrammar
           { Grammar.opens = Grammar.opens phrasings,
@@ -202,6 +205,8 @@ coherent kind as ns qs =
       distributed f = kindred || kind /= Permanent || Foldable.elem f [Filter.IsTapped, Filter.Not Filter.IsTapped]
       shared f = case f of
         _ | isHeld f -> True
+        Filter.Not Filter.IsSource -> True
+        Filter.Not (Filter.HasAttached Filter.IsSource) -> True
         Filter.HeldByBound Holder.Controller _ -> True
         Filter.Measures m -> Measures.measure m == Measure.ManaValue
         Filter.Or _ -> hues f || Maybe.isJust (eitherHeld f)
@@ -210,7 +215,8 @@ coherent kind as ns qs =
         _ | Past.isPast f -> True
         _ -> f == Filter.Or [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing]
       measures f = case f of
-        Filter.Measures _ -> True
+        -- How many colors is no measure of the other's.
+        Filter.Measures m -> Measures.measure m /= Measure.ColorCount
         _ -> False
    in Foldable.length (filter measures qs) < 2 && not (Foldable.any Oracle.Filter.isDisjunction ns) || (Foldable.all distributed as && Foldable.all shared qs)
 
@@ -457,6 +463,10 @@ isQualifier f = case f of
   Filter.Not (Filter.HasName _) -> True
   Filter.Not (Filter.HasAbility Nothing) -> True
   Filter.HasAbility (Just AbilityTrait.IsManaAbility) -> True
+  -- "Other than ~".
+  Filter.Not Filter.IsSource -> True
+  Filter.Not (Filter.HasAttached Filter.IsSource) -> True
+  Filter.Not (Filter.And [Filter.HasSupertype _, Filter.HasCardType _]) -> True
   Filter.Not g | isChosen g -> True
   _ -> isChosen f
 
@@ -506,11 +516,27 @@ qualifiers kind number =
           Grammar.before (case number of Oracle.Filter.Singular -> " that's "; Oracle.Filter.Plural -> " that are ") colored,
           Grammar.before (case number of Oracle.Filter.Singular -> " that's "; Oracle.Filter.Plural -> " that are ") (eitherOf number),
           -- CR 105.2.
+          Grammar.exactly (case number of Oracle.Filter.Singular -> " that's one or more colors"; Oracle.Filter.Plural -> " that are one or more colors") (colorCount Comparison.AtLeast 1),
           Grammar.before (case number of Oracle.Filter.Singular -> " that's exactly "; Oracle.Filter.Plural -> " that are exactly ") (Grammar.partial (Just . colorCount Comparison.Exactly) (\f -> case f of Filter.Measures (Measures.MkMeasures Measure.ColorCount Comparison.Exactly (Operand.Literal n)) | n > 1 -> Just n; _ -> Nothing) (Grammar.after Number.several " colors")),
           -- A spell's place among the turn's casts.
           Grammar.before " that's the " (Grammar.after (Grammar.embed (Filter.Measures . Measures.MkMeasures Measure.CastOrdinal Comparison.Exactly . Operand.Literal) (\f -> case f of Filter.Measures (Measures.MkMeasures _ _ (Operand.Literal n)) -> Just n; _ -> Nothing) (Grammar.spelled (Foldable.concatMap (\n -> fmap (\w -> (w, n)) (Prose.ordinal n)) [1 .. 10]))) " spell cast this turn")
         ]
-      more = Grammar.choice (held <> described <> [chosen, unchosen number, namesake, sharing] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> [Past.clause number, Engaged.clause number]))
+      -- What it is none of: "a creature other than ~". "Another creature" says the
+      -- same, and of a card "a nonbasic" is no land's alone.
+      others, other :: Grammar.Grammar Scope.Scope Conjunct
+      others = Grammar.before " other than " (Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing) other)
+      other =
+        Grammar.choice $
+          [ Grammar.exactly "~" Filter.IsSource,
+            Grammar.admitting (\s _ -> Foldable.elem (Text.pack "enchanted creature") (Scope.host s)) (Grammar.exactly "enchanted creature" (Filter.HasAttached Filter.IsSource))
+          ]
+            <> case (kind, number) of
+              (Card, Oracle.Filter.Singular) -> [Grammar.exactly "a basic land card" basicLand]
+              (Card, Oracle.Filter.Plural) -> [Grammar.exactly "basic land cards" basicLand]
+              (Permanent, Oracle.Filter.Singular) -> [Grammar.exactly "a basic land" basicLand]
+              _ -> []
+      basicLand = Filter.And [Filter.HasSupertype Supertype.Basic, Filter.HasCardType CardType.Land]
+      more = Grammar.choice (held <> described <> [others, chosen, unchosen number, namesake, sharing] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> [Past.clause number, Engaged.clause number]))
       cons = Grammar.partial (Just . uncurry (:)) List.uncons
       -- "Without flying or islandwalk", neither of them.
       lacking =

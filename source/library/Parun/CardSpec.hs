@@ -7689,6 +7689,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         --     when the cost taps or untaps permanents the payer chooses, per
         --     `turnedAsCost`: Swallow Whole's "the creature tapped to pay this
         --     spell's additional cost".
+        --   * the numbers announced apart from X, per Cost.announcedCounts, and
+        --     only when the cost announces them (CR 601.2b): Burn at the Stake's
+        --     "the number of creatures tapped this way".
         --   * Binding.convokers, and only when the face has convoke:
         --     Parun.Engine.Cast binds it, so Everything Comes to Dust's "a
         --     creature that convoked this spell" is an ordinary slot read.
@@ -7734,6 +7737,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                   then Set.singleton Binding.exiledPermanent
                   else Set.empty
               tapped = foldMap turnedAsCost (spellCostsOf card)
+              counted = Set.fromList (Foldable.concatMap Cost.announcedCounts (spellCostsOf card))
               convoking =
                 if Map.member Keyword.Convoke (Face.keywords card)
                   then Set.singleton Binding.convokers
@@ -7749,7 +7753,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                   else Set.singleton Binding.printedAlternativeCost
               optional = Set.fromList (zipWith const (fmap Binding.optionalCostPaid [0 ..]) (CastingCosts.optionalCosts (Face.castingCosts card)))
               choices = Set.fromList (zipWith const (fmap Binding.additionalCostChosen [0 ..]) (CastingCosts.additionalCostChoices (Face.castingCosts card)))
-           in modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, exiledPermanents, tapped, convoking, recorded, chooser, alternative, optional, choices, payGateBound (Face.spell card)]) (Face.spell card)
+           in modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, exiledPermanents, tapped, counted, convoking, recorded, chooser, alternative, optional, choices, payGateBound (Face.spell card)]) (Face.spell card)
         sweeps = anyFaceOrMinted cardOffends
         offenders = fmap fst (filter (anySurveyedOrMinted cardOffends . snd) pool)
         slot = SlotName.MkSlotName (Text.pack "creature")

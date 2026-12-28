@@ -544,6 +544,12 @@ recurring =
       against role other verb =
         noting (\s -> s {Scope.antecedent = [Target.selfSlot], Scope.joint = [other]}) $
           Grammar.embed (fighting role) fought (Grammar.before (Reference.self <> verb) (Cost.articled Noun.Permanent))
+      thronged role f = TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role Filter.IsSource (BlockCount.AtLeast 1 f) PairwiseFrame.Source Batching.EachOccurrence Nothing)
+      thronging c = case c of
+        TriggerCondition.Blocks t | BlockCount.AtLeast 1 f <- BlockTrigger.count t -> Just f
+        _ -> Nothing
+      throng = Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
+      massed_ role verb = Grammar.embed (thronged role) thronging (Grammar.before (Reference.self <> verb) throng)
       life direction who = TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction who (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing Nothing)
       -- Of one that entered, whoever controls it now (CR 603.2).
       under = noting (\s -> if Maybe.isJust (Scope.whom s) then s {Scope.whom = Nothing, Scope.person = Just Trigger.thatPlayer} else s)
@@ -589,6 +595,16 @@ recurring =
               (\f -> TriggerCondition.AnyOf [fighting BlockRole.Blocker f, fighting BlockRole.Attacker f])
               (\c -> case c of TriggerCondition.AnyOf [a, _] -> fought a; _ -> Nothing)
               (Grammar.before (Reference.self <> " blocks or becomes blocked by ") (Cost.articled Noun.Permanent)),
+          -- Once however many there are (CR 509.3e).
+          about [Target.selfSlot] $
+            Grammar.choice
+              [ massed_ BlockRole.Blocker " blocks one or more ",
+                massed_ BlockRole.Attacker " becomes blocked by one or more ",
+                Grammar.embed
+                  (\f -> TriggerCondition.AnyOf [thronged BlockRole.Blocker f, thronged BlockRole.Attacker f])
+                  (\c -> case c of TriggerCondition.AnyOf [a, _] -> thronging a; _ -> Nothing)
+                  (Grammar.before (Reference.self <> " blocks or becomes blocked by one or more ") throng)
+              ],
           attacking (own "blocks or becomes blocked" (TriggerCondition.AnyOf [blocking BlockRole.Blocker, blocking BlockRole.Attacker])),
           Grammar.exactly "chaos ensues" TriggerCondition.ChaosEnsues,
           -- CR 705.2.
@@ -941,11 +957,13 @@ draws opened their relation =
 -- is "it".
 sacrificed :: String -> PlayerRelation.PlayerRelation -> Grammar TriggerCondition.TriggerCondition
 sacrificed opened relation =
-  let make = TriggerCondition.PermanentSacrificed . sacrificing relation
+  let make batching f = TriggerCondition.PermanentSacrificed (sacrificing relation f) {SacrificeTrigger.batching = batching}
+      several = Grammar.before "one or more " (Noun.filtered (Grammar.choice [Grammar.before "other " (Reference.other plurally), plurally]))
+      plurally = Noun.phrase Noun.Permanent Oracle.Filter.Plural
       match c = case c of
         TriggerCondition.PermanentSacrificed t -> Just (PlayerActsOn.filter (SacrificeTrigger.acts t))
         _ -> Nothing
-   in noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) (Grammar.embed make match (Grammar.before opened (Cost.articled Noun.Permanent)))
+   in noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) (Grammar.before opened (Grammar.choice [Grammar.embed (make Batching.EachOccurrence) match (Cost.articled Noun.Permanent), Grammar.embed (make Batching.OneOrMore) match several]))
 
 -- | "You discard a card" (CR 701.9a) or, in the way given, "you cycle a card",
 -- after which no permanent is "it".
@@ -1651,7 +1669,7 @@ castingAs soonest =
               Grammar.partial
                 (\f -> Just ([Filter.TargetsMatching (onto f)], (everyTurn, Nothing)))
                 (\(fs, rest) -> case fs of [Filter.TargetsMatching f] | rest == (everyTurn, Nothing) -> off f; _ -> Nothing)
-                (Grammar.before " that targets " (Cost.articled Noun.Permanent)),
+                (Grammar.before " that targets " (Grammar.choice [Cost.articled Noun.Permanent, Scope.rarely (Grammar.before "one or more " (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)))])),
             aimed [] $
               Grammar.partial
                 (\f -> Just ([Filter.TargetsOnlyOne (onto f)], (everyTurn, Nothing)))

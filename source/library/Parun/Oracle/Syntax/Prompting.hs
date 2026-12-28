@@ -38,12 +38,12 @@ type Grammar = Grammar.Grammar Scope.Scope
 
 -- | ". When you do, ...", whose words are a reflexive ability's (CR 603.12), of
 -- the payload given.
-whenDone :: Grammar (Modal.Modal Card.Card Ability) -> Grammar Effect
-whenDone modal = Grammar.embed Reflexive.arm Reflexive.payload (Grammar.before ". when you do, " (separately modal))
+whenDone :: String -> Grammar (Modal.Modal Card.Card Ability) -> Grammar Effect
+whenDone literal modal = Grammar.embed Reflexive.arm Reflexive.payload (Grammar.before literal (separately modal))
 
 -- | A payment that creates the ability.
 reflexive :: Grammar (Modal.Modal Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
-reflexive = Payment.whenPaid . Grammar.only . whenDone
+reflexive = Payment.whenPaid . Grammar.only . whenDone ". when you do, "
 
 -- | What must be done rather than may, which the ability asks of itself whether
 -- it was. Tokens created instead of others would each be one it was done for,
@@ -65,7 +65,7 @@ prompted sentence modal =
               (es, a) <- List.unsnoc (Sentence.effects c)
               Monad.guard (not (Foldable.null es) && not (Foldable.any creates es)) *> Just (es, a)
           )
-          (Grammar.both sentence (whenDone modal))
+          (Grammar.both sentence (whenDone ". when you do, " modal))
 
 -- | "You may exile ~. When you do, ...", asked of whether it was exiled.
 vanished :: Grammar (Modal.Modal Card.Card Ability) -> Grammar [Clause.Clause Card.Card Ability]
@@ -77,7 +77,7 @@ vanished modal =
         Grammar.embed
           (\(r, a) -> [Sentence.clause Sentence.may Nothing (Move.departing r), (Sentence.clause Optionality.Mandatory Nothing [a]) {Clause.condition = Just did}])
           (\cs -> case fmap Sentence.effects cs of [[Effect.MoveToZone m], [a]] -> Just (MoveToZone.ref m, a); _ -> Nothing)
-          (Grammar.both (Grammar.before "you may exile " (Reference.inSlot (Grammar.choice [became, Reference.pronoun "it", Grammar.admitting (\st _ -> Maybe.isNothing (Scope.departed st)) Reference.source]))) (whenDone modal))
+          (Grammar.both (Grammar.before "you may exile " (Reference.inSlot (Grammar.choice [became, Reference.pronoun "it", Grammar.admitting (\st _ -> Maybe.isNothing (Scope.departed st)) Reference.source]))) (whenDone ". when you do, " modal))
 
 -- | Another ability's words, whose target slots are its own.
 separately :: Grammar a -> Grammar a

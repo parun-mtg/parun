@@ -2930,6 +2930,7 @@ library
     Parun.Oracle.Syntax.Number
     Parun.Oracle.Syntax.Offer
     Parun.Oracle.Syntax.Past
+    Parun.Oracle.Syntax.Paying
     Parun.Oracle.Syntax.Payment
     Parun.Oracle.Syntax.Picking
     Parun.Oracle.Syntax.Pile

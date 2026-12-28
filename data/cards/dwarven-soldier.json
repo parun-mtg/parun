@@ -37,17 +37,8 @@
                     "value": {
                       "floor": 1,
                       "others": {
-                        "type": "And",
-                        "value": [
-                          {
-                            "type": "HasCardType",
-                            "value": "Creature"
-                          },
-                          {
-                            "type": "HasSubtype",
-                            "value": "Orc"
-                          }
-                        ]
+                        "type": "HasSubtype",
+                        "value": "Orc"
                       }
                     }
                   },
@@ -62,17 +53,8 @@
                     "value": {
                       "floor": 1,
                       "others": {
-                        "type": "And",
-                        "value": [
-                          {
-                            "type": "HasCardType",
-                            "value": "Creature"
-                          },
-                          {
-                            "type": "HasSubtype",
-                            "value": "Orc"
-                          }
-                        ]
+                        "type": "HasSubtype",
+                        "value": "Orc"
                       }
                     }
                   },
