@@ -134,30 +134,64 @@ described s r = case r of
   ObjectRef.EachCardInGraveyard c -> Noun.conjuncts (EachCardInGraveyard.filter c)
   _ -> []
 
+-- | What the one object an instruction is done to is called, where it is done
+-- to one: "discard a card", "target player sacrifices a creature".
+sole :: Effect -> Maybe [Text.Text]
+sole e =
+  let alone who = case who of
+        PlayerRef.Relative _ -> who == Reference.you
+        _ -> True
+      single who n nouns = Monad.guard (alone who && n == Quantity.Literal 1) *> Just nouns
+      card = [Text.pack "card"]
+   in case e of
+        Effect.PlayerSacrifices x -> single (PlayerSacrifices.players x) (PlayerSacrifices.quantity x) (Noun.callings (PlayerSacrifices.filter x) <> [Text.pack "permanent"])
+        Effect.Discard (Discard.Counted c) -> single (CountedDiscard.player c) (CountedDiscard.quantity c) card
+        Effect.Mill m -> single (Mill.player m) (Mill.quantity m) card
+        _ -> Nothing
+
 -- | An instruction that holds what it did where later words ask.
 kept :: Grammar Effect -> Grammar Effect
 kept g =
   let named slot h s = s {Scope.deeds = (deed h) {Scope.done = slot} : Scope.deeds s, Scope.filled = Set.insert slot (Scope.filled s)}
       asked rest h = Foldable.any (\verb -> Text.isInfixOf (verb <> Text.pack " this way") (if Scope.carded (deed h) then rest else Text.replace partings Text.empty rest)) (Scope.participles (deed h))
+      -- "Sacrifice a creature. You gain life equal to that creature's toughness":
+      -- the one thing it was done to, which is then the object named last.
+      done h w = fmap (\verb -> Text.pack "the " <> verb <> Text.pack " " <> w) (Scope.participles (deed h))
+      spoken h w = (Text.pack "that " <> w) : done h w
+      pointed slot h nouns s = (named slot h s) {Scope.antecedent = [slot], Scope.called = nouns, Scope.worded = [(Foldable.concatMap (done h) nouns, slot)], Scope.gathered = Nothing, Scope.plural = False}
       name h = Text.takeWhile (/= ' ') (Foldable.fold (take 1 (Scope.participles (deed h))))
       fresh s h = take 1 (filter (\n -> Set.notMember n (Scope.filled s)) (fmap SlotName.MkSlotName (name h : fmap (\n -> name h <> Text.pack (show n)) [2 :: Integer ..])))
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> do
             (e, after, rest) <- Grammar.parse g s t
-            let one h = case held h of
+            let aimed = do
+                  nouns <- foldMap pure (sole e)
+                  h <- take 1 (holds after e)
+                  Monad.guard (Foldable.any (\w -> Text.isInfixOf w rest) (Foldable.concatMap (spoken h) nouns))
+                  Monad.guard (Maybe.isNothing (held h))
+                  slot <- fresh after h
+                  let final = pointed slot h nouns after
+                  [(e, after, rest), (holding h (Just slot), final {Scope.unread = Set.insert slot (Scope.unread final)}, rest)]
+                one h = case held h of
                   Just slot -> [(e, named slot h after, rest)]
                   Nothing -> do
                     slot <- fresh after h
                     let final = named slot h after
                     [(holding h (Just slot), final {Scope.unread = Set.insert slot (Scope.unread final)}, rest)]
             case Foldable.concatMap one (filter (asked rest) (holds after e)) of
-              [] -> pure (e, after, rest)
+              [] -> Attempt.each (if Foldable.null aimed then [(e, after, rest)] else aimed)
               found -> Attempt.each found,
           Grammar.render = \s e -> do
             let bare = Foldable.foldr (\h _ -> holding h Nothing) e (filter (Maybe.isJust . held) (holds s e))
             (t, after) <- ListUtils.nubOrd (Grammar.render g s e <> Grammar.render g s bare)
-            pure (t, Foldable.foldr (\h final -> Foldable.foldr (\slot -> named slot h) final (held h)) after (holds after e))
+            let told = Foldable.foldr (\h final -> Foldable.foldr (\slot -> named slot h) final (held h)) after (holds after e)
+                singly = do
+                  nouns <- foldMap pure (sole e)
+                  h <- take 1 (holds after e)
+                  slot <- foldMap pure (held h)
+                  [pointed slot h nouns after]
+            fmap ((,) t) (told : singly)
         }
 
 -- | The words 'parting' reads.

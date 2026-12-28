@@ -151,6 +151,23 @@
                         }
                       },
                       {
+                        "type": "PlayerSacrifices",
+                        "value": {
+                          "filter": {
+                            "type": "And",
+                            "value": []
+                          },
+                          "players": {
+                            "type": "InSlot",
+                            "value": "target"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 7
+                          }
+                        }
+                      },
+                      {
                         "type": "Discard",
                         "value": {
                           "type": "Counted",
@@ -167,23 +184,6 @@
                               "type": "Literal",
                               "value": 7
                             }
-                          }
-                        }
-                      },
-                      {
-                        "type": "PlayerSacrifices",
-                        "value": {
-                          "filter": {
-                            "type": "And",
-                            "value": []
-                          },
-                          "players": {
-                            "type": "InSlot",
-                            "value": "target"
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 7
                           }
                         }
                       },

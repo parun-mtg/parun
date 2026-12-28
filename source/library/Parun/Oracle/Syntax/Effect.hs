@@ -10,10 +10,12 @@ import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import qualified Data.Map as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Int as Int
+import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Attaching as Attaching
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Chance as Chance
@@ -63,6 +65,7 @@ import qualified Parun.Oracle.Syntax.Trigger as Trigger
 import qualified Parun.Oracle.Syntax.Turn as Turn
 import qualified Parun.Oracle.Syntax.Voting as Voting
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.ChooseBetween as ChooseBetween
@@ -73,6 +76,7 @@ import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.MayPass as MayPass
@@ -90,6 +94,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RiderObligation as RiderObligation
+import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Zone as Zone
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
@@ -173,6 +178,7 @@ stated =
     Grammar.only Hand.either_,
     Grammar.only (Move.exiling (Return.move Pile.Allowed)),
     struck,
+    Grammar.only Static.entrant,
     Restricting.allowed,
     Offer.regranting,
     Changing.licid,
@@ -272,6 +278,30 @@ struck =
    in -- "That creature" after it is not whatever else was dealt damage.
       Reference.forgetting $ Grammar.partial (\(f, es) -> traverse (turned one (every f)) es) match (Grammar.both (Grammar.before "if " (Grammar.after (Syntax.Cost.articled Noun.Permanent) " is dealt damage this way, ")) (it (instruction Mood.Stated)))
 
+-- | "That player or that planeswalker's controller discards two cards": the
+-- same of each, one of whom there is not.
+eitherWay :: Mood.Person -> Grammar [Effect]
+eitherWay person =
+  let words_ = Text.pack "that player or that planeswalker's controller "
+      ways slot = (Player.performed quotation person (PlayerRef.InSlot slot), Player.performed quotation person (PlayerRef.HolderOfBound Holder.Controller Hop.Itself slot))
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.starting [Text.unpack words_],
+          Grammar.parse = \s t -> do
+            slot <- foldMap pure (Scope.struck s)
+            ((), s1, t1) <- Grammar.parse (Grammar.word (Text.unpack words_)) s t
+            (es, after, rest) <- Grammar.parse (fst (ways slot)) s1 t1
+            (fs, _, end) <- Grammar.parse (snd (ways slot)) s1 t1
+            Monad.guard (rest == end)
+            pure (es <> fs, after, rest),
+          Grammar.render = \s es -> do
+            slot <- foldMap pure (Scope.struck s)
+            let (as, bs) = List.splitAt (div (Foldable.length es) 2) es
+            Monad.guard (not (Foldable.null as) && Foldable.length as == Foldable.length bs)
+            (t, after) <- Grammar.render (fst (ways slot)) s as
+            (u, _) <- Grammar.render (snd (ways slot)) s bs
+            Monad.guard (t == u) *> [(words_ <> t, after)]
+        }
+
 -- | What one player does, one thing or several.
 players :: Mood.Mood -> Grammar [Effect]
 players mood =
@@ -286,7 +316,7 @@ players mood =
       informed g = Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (g s) s t, Grammar.render = \s es -> Grammar.render (g s) s es}
    in Grammar.choice
         ( (if mood == Mood.Stated then [Player.performed quotation Mood.Imperative Reference.you, Grammar.before "you " (Player.performed quotation Mood.Second Reference.you)] else [])
-            <> [about, aboutThem]
+            <> [about, aboutThem, eitherWay person]
         )
 
 -- | The clauses of one sentence or two, the first of them at the place given.
@@ -473,7 +503,7 @@ units place =
         -- "You may choose a card from it. If you do, ... If you don't, ..."
         spanning 3 (Grammar.embed (uncurry (:)) List.uncons (Grammar.both taking (Sentence.two following (Conditional.refusing place (Grammar.before ". if you don't, " sentences))))),
         (spanning 1 (Grammar.only (Payment.gated branching))) {branched = True},
-        (spanning 1 . Grammar.only . Grammar.choice $ [Prompting.reflexive modal, Prompting.prompted sentence modal]) {closing = True},
+        (spanning 1 . Grammar.only . Grammar.choice $ [Prompting.reflexive modal, Prompting.compelled modal, Prompting.prompted sentence modal]) {closing = True},
         (spanning 2 (Prompting.vanished modal)) {closing = True},
         spanning 2 (Conditional.exhumed sentence),
         spanning 1 (Grammar.only unless),
@@ -529,11 +559,20 @@ mode =
       -- 607.2a), so not where this one exiles something.
       linked e = case e of
         Effect.OfferCast o | Just (ObjectRef.EachCardInExiledPile _) <- OfferCast.ref o -> True
+        Effect.ArmDelayedTrigger _ -> Foldable.any (Foldable.any (Foldable.any linked . Mode.allEffects) . Modal.modes) (fmap snd (Reflexive.delayed e))
         _ -> False
       exiles e = case e of
         Effect.MoveToZone m -> MoveToZone.zone m == Zone.Exile
         _ -> False
-      sound m = not (Foldable.any linked (Mode.allEffects m) && Foldable.any exiles (Mode.allEffects m))
+      -- "Exile up to one target Equipment attached to that creature" does not
+      -- where that creature is an illegal target (Fiery Annihilation's ruling),
+      -- which is not what is read of the Equipment alone.
+      attached m f = case f of
+        Filter.IsAttachedTo (Anchor.Bound Nothing slot) -> Map.member slot (Mode.targetSlots m)
+        _ -> False
+      sound m =
+        not (Foldable.any linked (Mode.allEffects m) && Foldable.any exiles (Mode.allEffects m))
+          && not (Foldable.any (Foldable.any (attached m) . foldMap Noun.conjuncts . TargetSlot.filter) (Mode.targetSlots m))
       either_ = Grammar.choice [clauses, Sentence.choosing clauses]
       -- What a line of a table is done to is best chosen before the roll.
       worded = either_ {Grammar.render = \s cs -> Grammar.render (if Sentence.rolling cs then Grammar.choice [Sentence.choosing clauses, clauses] else either_) s cs}

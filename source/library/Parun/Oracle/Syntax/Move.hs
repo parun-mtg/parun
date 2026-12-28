@@ -126,6 +126,10 @@ move =
           Reference.forgetting (Grammar.embed detaining (\e -> case e of Effect.MoveToZone m -> Just (MoveToZone.ref m); _ -> Nothing) (Grammar.admitting (\s _ -> Scope.permanent s) (between "exile " picks (" until " <> Reference.self <> " leaves the battlefield")))),
           Reference.forgetting (put Zone.Hand (between "return " Picking.one " to its owner's hand")),
           Reference.forgetting (put Zone.Hand (between "return " Picking.several " to their owner's hand")),
+          -- The card a permanent became as it left.
+          Scope.rarely (put Zone.Exile (between "exile " (Reference.inSlot (Grammar.admitting (\s slot -> slot == Target.becameSlot && Maybe.isJust (Scope.departed s)) (Reference.pronoun "that card"))) "")),
+          -- A card just discarded.
+          to Zone.Exile (Just Zone.Graveyard) LibraryPlacement.defaultValue (between "exile " (Reference.inSlot (Grammar.admitting (\s _ -> Scope.befallen s == [Target.becameSlot] && Scope.called s == [Text.pack "card"]) Reference.that)) " from your graveyard"),
           put Zone.Hand (between "return " many " to their owners' hands"),
           put Zone.Hand (between "return " many " to their owner's hand"),
           put Zone.Hand (between "return " (Reference.every "each " Oracle.Filter.Singular) " to its owner's hand"),

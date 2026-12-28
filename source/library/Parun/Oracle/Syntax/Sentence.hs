@@ -452,7 +452,7 @@ choosingTwo g =
         f <- foldMap Noun.conjuncts (TargetSlot.filter t)
         (whose, _) <- filter ((/= Text.empty) . fst) (Grammar.render (Noun.qualifiers Noun.Permanent Oracle.Filter.Singular) s [f])
         fmap (<> whose) [Text.pack "the creature", Text.pack "the chosen creature"]
-      named s (a, b) after = after {Scope.duo = fmap (\slot -> (titles s slot, slot)) [a, b], Scope.antecedent = [], Scope.called = []}
+      named s (a, b) after = after {Scope.worded = fmap (\slot -> (titles s slot, slot)) [a, b], Scope.antecedent = [], Scope.called = []}
    in Grammar.mentioning " and target creature " $
         Grammar.MkGrammar
           { Grammar.opens = Grammar.opens pair,
