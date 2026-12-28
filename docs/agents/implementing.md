@@ -1,34 +1,10 @@
-# Adding cards set by set
+# Implementing and auditing a change
 
-What the sessions working a set's issues follow. `CLAUDE.md` and
-`CONTRIBUTING.md` apply throughout and override this file except where it says
-otherwise. Rules only: the incidents behind them are in git history.
+What `CLAUDE.md` and `CONTRIBUTING.md` leave out about working an issue, and
+how to audit a merged change read-only. Both apply throughout and override this
+file. Rules only: the incidents behind them are in git history.
 
-Three roles. The **orchestrator** runs the set: it reads all of this file and
-`docs/agents/orchestrating.md`, writes the set's issues and dispatches each by
-labelling it `claude-opus` or `claude-sonnet`. An **implementer** is the
-session that label starts: it works one issue, from the issue's body alone,
-and opens the PR closing it; it reads "What every unit repeats" and "Implementing a
-unit". An **auditor** is the orchestrator's read-only subagent; it reads
-"Auditing a unit".
-
-## What every unit repeats
-
-- Card-pool negatives ("no card does X") need the enumeration behind them.
-- `parun ingest` may restamp out-of-set cards from a newer dump; say whether
-  to keep or revert them, and have the agent list them.
-- `parun read` without `--out DIR` writes into `data/cards/`; every dry
-  run passes `--out`.
-- `parun ingest` also rewrites `data/legalities.json`, one sorted file every
-  card PR would edit: restore it (`git checkout origin/main --
-  data/legalities.json`) before committing. The finish unit regenerates it.
-
-## Implementing a unit
-
-You hold a build; the issue carries only what is specific to your unit.
-Work the whole issue: the orchestrator sized it, so never stop for length
-or split off a remainder. A card or task that cannot land goes where the
-issue and "Follow-ups: fold in or file" send it.
+## Implementing
 
 ### Distrust the issue
 
@@ -274,6 +250,10 @@ first with `BindAmount` (Visions of Beyond). So is an X two instructions read
 (Champion of Dusk; CR 608.2h). `NoneTaken` is not "otherwise": it asks
 whether the named clause's instructions ran, as a cost (CR 118.12).
 
+`parun ingest` may restamp other cards from a newer dump; say in the PR which
+you kept and which you reverted. `parun read` without `--out DIR` writes into
+`data/cards/`; every dry run passes `--out`.
+
 A hand-written card runs `parun oracle` and then `-p Parun.Ingest -p
 Parun.Engine.Card.Lint -p Parun.Cards` before the push (`CLAUDE.md`):
 `parun oracle` gives a
@@ -303,8 +283,6 @@ so in the PR.
 
 ### Follow-ups: fold in or file
 
-- **A batch unit folds in no engine change** (its issue says so): the card
-  goes to a capability issue. The rest of this list is for the other units.
 - **Fold it in** unless it needs an owner design call, new engine state or a
   new core type, or would push the unit past ~300k tokens or ~300 tool uses.
   Fold anything costing one more proving test and roughly 30k tokens, even
@@ -319,11 +297,8 @@ so in the PR.
   card in the pool. A problem only an unprinted card shape reaches is fenced
   with a lint in the unit's PR, not filed. Only a rules reason lets a known
   problem go unfiled.
-- **File a set's issue under its tracker** (a sub-issue), so the
-  orchestrator schedules it, opening with the "Session setup" line and
-  ending with the Footer (`docs/agents/orchestrating.md`, "Templates"). An
-  issue that is not the set's card work (a variant corner, an older bug no
-  set card needs) goes under no tracker.
+- **Try the card with the lint aside before filing a capability for it**: it
+  often needs no engine code.
 - **Blocked is a good outcome.** A unit that cannot land adds
   `needs-planning`, links its blocker as a dependency (`CLAUDE.md`), or, where
   the blocker is an owner decision, names the question. A decomposition beats
@@ -331,7 +306,7 @@ so in the PR.
 
 ### Git and the PR
 
-- When cut from another unit's branch, say so in the PR body.
+- When cut from another PR's branch, say so in the PR body.
 - **Start from the latest `origin/main`, and merge it in only to resolve a
   conflict or fix a CI failure**: the merge queue tests each PR against
   `main`. When you do merge, never force-push, and resolve conflicts taking
@@ -354,7 +329,7 @@ so in the PR.
 - After a CR update, grep the renumbered rules in the tree (fix in the PR) and
   in issue bodies (fix in a comment).
 
-## Auditing a unit
+## Auditing a change
 
 You are read-only: no build, test, compiler, branch, checkout, edit or PR, and
 no issue comments or labels unless your prompt says those are the

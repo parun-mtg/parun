@@ -28,11 +28,8 @@ Start:
 
 - The time you noted is your start; the Cost line needs it.
 - Follow CLAUDE.md and CONTRIBUTING.md as written.
-- If the issue names a set tracker or tells you to follow
-  docs/agents/set-by-set.md, it is an orchestrated unit: its footer applies,
-  and _scratch inputs are fetched per docs/agents/orchestrating.md, "Session
-  setup", when a step needs them. Otherwise it is not an orchestrated unit,
-  and missing _scratch prior art is a skipped step.
+- Fetch a missing _scratch input per docs/agents/card-data-tools.md when a step
+  needs it; missing prior art is a skipped step.
 - If an open PR already addresses this issue, or it is closed, comment saying
   so and stop.
 - Claim the issue before anything else touches it: the event sometimes fires

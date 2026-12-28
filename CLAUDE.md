@@ -45,11 +45,10 @@ Read `docs/` by section, on demand, never a whole doc "for context".
 - What landed units established: git history, their merged PRs and issues. The
   milestone era's log, specs and plans are there too, as `docs/progress.md` and
   `docs/superpowers/`
-- What each set's run added, left out and never filed: `docs/sets.md`
-- Working an issue under a set's tracker, or running a set?
-  `docs/agents/set-by-set.md` --- "Implementing a unit" if you hold the
-  build, "Auditing a unit" if you are read-only; all of it and
-  `docs/agents/orchestrating.md` if you orchestrate.
+- Cards left out by the owner's call, and audit leads nobody filed:
+  `docs/sets.md`
+- Working an issue, or auditing a change read-only?
+  `docs/agents/implementing.md`, the half that applies
 
 ## Workflow
 
@@ -147,9 +146,9 @@ to agents as written. What it doesn't say:
   names each card left without a scenario and the scenario covering it.
 
 - Labels: `elision`, `gap`, `rules-correctness`, `bug`, and the expiry
-  triggers `expires:milestone`, `expires:card-driven`, `expires:subsystem`,
-  `expires:synthetic`. Priority labels are the owner's: prefer high priority
-  when picking, never set one. `gap` (the capability does not exist) and
+  triggers `expires:card-driven`, `expires:subsystem`, `expires:synthetic`.
+  Priority labels are the owner's: prefer high priority when picking, never set
+  one. `gap` (the capability does not exist) and
   `rules-correctness` (behaviour observably diverges) often both apply;
   `elision` excludes `rules-correctness`. `expires:card-driven` means add the
   card, not wait. No `expires:*` means the trigger already fired. Add an
@@ -224,7 +223,7 @@ to agents as written. What it doesn't say:
   engine does where the CR is silent.
 
   Fold a known problem in or file it, naming the card that exercises it;
-  `docs/agents/set-by-set.md`, "Follow-ups: fold in or file", has the rule.
+  `docs/agents/implementing.md`, "Follow-ups: fold in or file", has the rule.
 
   A relationship between issues is an explicit GitHub link: blocked by, parent
   and sub-issue, or related. A mention is not one, "related to #N" least of
@@ -255,7 +254,7 @@ to agents as written. What it doesn't say:
     new test *fails*, put it back. If the assertion that failed is not the
     gameplay-level one, an assertion ahead of it absorbed the mutation and
     the behaviour is unproven. If nothing fails, say so in the PR.
-    `script/mutate.sh` runs one mutation; `docs/agents/set-by-set.md`,
+    `script/mutate.sh` runs one mutation; `docs/agents/implementing.md`,
     "Mutation testing", lists the traps.
 
 4.  Find the sites `-Werror` won't. Grep the sibling constructor, read every
@@ -290,7 +289,7 @@ project-specific rules it doesn't cover:
 
 - A constructor, field or function that differs from an existing one only by
   a parameter IS that parameter on the existing one: find the sibling,
-  extend it, and name it in the PR body (`docs/agents/set-by-set.md`,
+  extend it, and name it in the PR body (`docs/agents/implementing.md`,
   "Parameters, not siblings").
 
 - An exhaustive list --- of constructors, of fields, of the `GameState` rows

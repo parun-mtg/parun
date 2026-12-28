@@ -119,7 +119,7 @@ chooseNoModes p = case p of
   Prompt.ChooseModes {} -> Seq.empty
   _ -> S.identityAnswer p
 
--- The single ability of a printing (all M3e gates have exactly one). Total: the
+-- The single ability of a printing (every fixture here has exactly one). Total: the
 -- empty-ability fallback is unreachable in these fixtures, and honors the
 -- no-partial-functions rule (no `error`).
 theAbility :: Printing.Printing -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)

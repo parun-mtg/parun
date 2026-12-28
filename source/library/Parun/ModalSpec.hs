@@ -92,12 +92,12 @@ fizzleSpec s registry = Spec.describe s "Fizzle" $ do
     Spec.assertEqWith s "no damage was dealt" (S.damageEventsOf after) []
     Spec.assertEqWith s "stack empty" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 0
 
--- M4h task 1: Aether Channeler's "another nonland permanent" slot as data --
+-- Aether Channeler's "another nonland permanent" slot as data --
 -- Pool.Permanents narrowed by Not (HasCardType Land), with the printed
 -- "another" as the Not IsSource conjunct (#163). This proves the target slot
--- and the exclusion in isolation; the wiring to a consumer is a later M4h task.
+-- and the exclusion in isolation.
 nonlandPermanentTargetSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-nonlandPermanentTargetSpec s registry = Spec.describe s "M4h NonlandPermanentTarget" $ do
+nonlandPermanentTargetSpec s registry = Spec.describe s "NonlandPermanentTarget" $ do
   Spec.it s "NonlandPermanentTarget excludes lands (CR 109.2/110.4)" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     mindslaver <- S.printingOf s registry "Mindslaver"
@@ -124,12 +124,12 @@ nonlandPermanentTargetSpec s registry = Spec.describe s "M4h NonlandPermanentTar
       got
       (Map.singleton (SlotName.MkSlotName (Text.pack "x")) (Set.singleton (Recipient.ToObject (S.artifactId gs))))
 
--- M4h task 2: the mode-scoped reader folds, lifted off Parun.Engine.Card onto
+-- The mode-scoped reader folds, lifted off Parun.Engine.Card onto
 -- Parun.Engine.Modal (a card-free Modal card -> ... shape shared by the spell and,
 -- later, both ability types). Card.Type.Card just fixes the ambiguous `card`
 -- type parameter -- these two Modes never mention a card value.
 modalReaderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
-modalReaderSpec s = Spec.describe s "M4h Modal reader" $ do
+modalReaderSpec s = Spec.describe s "Modal reader" $ do
   Spec.it s "modesEffects reads only chosen modes, ModeIndex order" $ do
     let m =
           ModalT.MkModal
@@ -146,7 +146,7 @@ modalReaderSpec s = Spec.describe s "M4h Modal reader" $ do
     Spec.assertEqWith s "only mode 1's effect" (Modal.modesEffects chosen m) [Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 2) Nothing Nothing Nothing Nothing)]
     Spec.assertEqWith s "an exact instruction's two bounds are its count" (Modal.leastOf (ModalT.selection m), Modal.mostOf (ModalT.selection m)) (1, Just 1)
 
--- M4h task 4: CR 602.2b -- the activation path prompts ChooseModes exactly like
+-- CR 602.2b -- the activation path prompts ChooseModes exactly like
 -- Cast.castSpell does, gated by a synthetic modal activated ability (no real one
 -- exists in the pool yet: data/cards/synthetic-modal-activated.json, a {2} 2/2
 -- whose lone {1} ability is ChooseExactly 1 over two CreatureTarget modes --
@@ -155,7 +155,7 @@ modalReaderSpec s = Spec.describe s "M4h Modal reader" $ do
 -- does not self-exclude), so `legal = {0,1}` and `count = 1`: a real prompt,
 -- not the forced/single-mode path.
 activationModalSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-activationModalSpec s registry = Spec.describe s "M4h activation modal (CR 602.2b)" $ do
+activationModalSpec s registry = Spec.describe s "activation modal (CR 602.2b)" $ do
   Spec.it s "activating a modal ability prompts the mode; only the chosen mode resolves" $ do
     syntheticModalActivated <- S.printingOf s registry "Synthetic Modal Activator"
     mountain <- S.printingOf s registry "Mountain"

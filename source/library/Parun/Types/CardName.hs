@@ -26,7 +26,7 @@ newtype CardName = MkCardName
 -- Unspaced rather than the printed "Wax // Wane" is a decision already made,
 -- not an open question: Parun.Slug.fromText maps '/' to a space and splits on
 -- words, so "Wax//Wane" and "Wax // Wane" both slugify to "wax-wane" --
--- Task 5's filename check cannot diverge either way, whichever this writes.
+-- the file name check cannot diverge either way, whichever this writes.
 --
 -- Here rather than in Parun.Engine.Card because `registry` sits BEFORE `engine`
 -- in the layer order and cannot reach it, while both sit after `types`.

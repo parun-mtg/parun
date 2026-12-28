@@ -109,7 +109,7 @@ spec s registry = Spec.describe s "Parun.Codec (integration)" $ do
   -- elision in both directions, lives in Parun.Codec.ModeSpec now; Modal's own
   -- coverage, including the empty-modes decode failure, lives in
   -- Parun.Codec.ModalSpec.
-  Spec.it s "M4e Cancel loads as a single Counter effect targeting a spell" $ do
+  Spec.it s "Cancel loads as a single Counter effect targeting a spell" $ do
     cancel <- S.printingOf s registry "Cancel"
     let card = S.combinedFace cancel
     Spec.assertEqWith

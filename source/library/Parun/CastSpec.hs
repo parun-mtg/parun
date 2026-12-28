@@ -921,9 +921,9 @@ kickerSpec s registry = Spec.describe s "Kicker" $ do
 -- CR 303.4a/601.2c: an Aura spell's target is its enchant slot, defined by the
 -- card, not by a mode -- Unholy Strength (the Auras gate card) has one empty
 -- mode and a Face.enchant of "target creature" (CardSpec's auraCardSpec).
--- Task 6 merges Card.enchantSlotMap into allTargetSlots/modesTargetSlots and
--- teaches Target.fillableModes the extra slots a card declares outside its
--- modes, so castability sees the enchant slot too -- without either function
+-- allTargetSlots/modesTargetSlots hold Card.enchantSlotMap, and
+-- Target.fillableModes takes the slots a card declares outside its modes, so
+-- castability sees the enchant slot too -- without either function
 -- learning what an Aura is.
 auraTargetSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 auraTargetSpec s registry = Spec.describe s "AuraTarget" $ do

@@ -1,5 +1,4 @@
-/.claude/*
-!/.claude/skills/
+/.claude/
 /_scratch/
 /cabal.project.*
 /dist-*/

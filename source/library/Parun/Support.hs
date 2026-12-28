@@ -767,7 +767,7 @@ fightAnswer p = case p of
 -- and the one prompt that actually settles which opponent is attacked. Falls
 -- through to aggressiveAnswer's head otherwise, which is a board where `who` is
 -- not a defending player at all. Everything else is aggressiveAnswer -- the
--- shared shape of CombatSpec's and GameSpec's M5.6d defending-player fixtures.
+-- shared shape of CombatSpec's and GameSpec's defending-player fixtures.
 --
 -- Its own type is the ordinary rank-1 `forall r.
 -- PlayerId -> Prompt r -> r` (the implicit forall is outermost, quantifying
@@ -999,7 +999,7 @@ tapForMana oid = do
 noSource :: ObjectId.ObjectId
 noSource = ObjectId.MkObjectId 999
 
--- The M4h NonlandPermanentTarget fixture (CR 109.2/110.4): alice controls a Piker
+-- The NonlandPermanentTarget fixture (CR 109.2/110.4): alice controls a Piker
 -- (creature), a Mindslaver (a Legendary Artifact -- nonland, non-creature),
 -- and a Mountain (land). Three permanents so a nonland-permanent legal set can
 -- be distinguished from both "all permanents" and "creatures only".
@@ -1147,7 +1147,7 @@ withHumility humility gs = snd (addPermanent humility bob gs)
 -- The TargetSlot declared under the "target" slot name, read straight out of a
 -- JSON-loaded printing's spell (Modal.allTargetSlots, keyed by SlotName) -- so a
 -- gate test exercises the codec's parse of the committed card data, never a
--- hand-built TargetSlot (P9 Task 5: Terror, Reprisal).
+-- hand-built TargetSlot (Terror, Reprisal).
 spellTargetSlot :: Printing.Printing -> Maybe TargetSlot.TargetSlot
 spellTargetSlot printing =
   Map.lookup
@@ -1812,10 +1812,10 @@ tappedCount pid gs =
 handSize :: PlayerId.PlayerId -> GameState.GameState -> Int
 handSize pid gs = Foldable.length (Game.zoneMembers Zone.Hand pid gs)
 
--- The cards M2a adds, paired with the single keyword each must carry. Named
+-- Cards paired with the single keyword each must carry. Named
 -- rather than loaded here so Parun.Support stays pure: the caller loads them.
-m2aKeywords :: [(String, Keyword.Keyword)]
-m2aKeywords =
+soleKeywords :: [(String, Keyword.Keyword)]
+soleKeywords =
   [ ("Bird Maiden", Keyword.Flying),
     ("Nimble Birdsticker", Keyword.Reach),
     ("Ogre Sentry", Keyword.Defender),

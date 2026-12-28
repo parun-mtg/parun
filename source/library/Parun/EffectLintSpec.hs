@@ -2544,7 +2544,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offends c = not (Foldable.null (live c)) && Maybe.isNothing (Card.poolMeet (fmap TargetSlot.pool (live c)))
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "no card's enchant pools fail to nest, since the fold then admits nothing" (fmap (S.nameOf . Printing.card) offenders) []
-  -- Parun.Engine.Card.allTargetSlots binds the enchant slot under this name (Task 6), so a
+  -- Parun.Engine.Card.allTargetSlots binds the enchant slot under this name, so a
   -- mode declaring it would be silently shadowed.
   -- #199: no card authors a layer-2 control modification into an effect that
   -- RESOLVES. SetControllerToSource is the payload-free constructor and is

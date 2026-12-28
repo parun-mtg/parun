@@ -6,7 +6,7 @@
 -- CR 608.2h freeze that 7b's stored effects owe, 7c modification and 7d P/T
 -- switching), Parun.Engine.Quantity and Parun.Engine.ManaCount (the counting
 -- quantities, and CR 208.2a's substitution of 0 for a number a CDA cannot
--- determine) and the P3b/M5.5 gates (Tarmogoyf, Inner Calm Outer Strength,
+-- determine) and the cards that count (Tarmogoyf, Inner Calm Outer Strength,
 -- Twisted Image, Nightmare, Monstrous War-Leech, Omnath Locus of Mana, Serra
 -- Avatar), plus CR 604.2's "as long as" gate on a printed static ability (Kird
 -- Ape for the clause that names a player, Knight of Grace for the one that names

@@ -207,7 +207,7 @@ magicalHackTimingSpec s registry = Spec.describe s "MagicalHackTiming" $ do
     -- when it moved. Mountain -> Island, not identityAnswer's Forest ->
     -- Island, is what tells the two apart.
     Spec.assertEqWith s "the hacked Mountain projects Island" (Projection.subtypesOf mountainId resolved) (Set.singleton Subtype.Island)
-    -- M0 determinism: the prompt moved, so the recorded stream has to still
+    -- Determinism: the prompt moved, so the recorded stream has to still
     -- feed a replay of the same run back to the same state.
     let ((_, replayed), desync) = Replay.replay resolveTranscript cast Stack.resolveTop
     Spec.assertEqWith s "the resolution replays deterministically" replayed resolved
@@ -1192,7 +1192,7 @@ weighTheTriggerSpec s registry = Spec.describe s "Synthetic Weigh the Trigger" $
 
 fizzleSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 fizzleSpec s registry = Spec.describe s "Fizzle" $ do
-  -- CR 608.2b pins the `targeted` restriction Task 3 added (Resolve.hs's
+  -- CR 608.2b pins the `targeted` restriction (Resolve.hs's
   -- resolveEffects/resolveSpellWith): a reserved slot (Binding.triggerSource)
   -- is vacuously legal, since CR 608.2b is about TARGETS and a reserved
   -- slot was never one -- but its vacuous legality must not rescue a

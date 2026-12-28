@@ -295,7 +295,7 @@ targetSpec s registry = Spec.describe s "Target" $ do
     Spec.assertEqWith s "both players, no creatures" (Target.legalRecipients StackObjectKind.Spell Nothing S.noSource (TargetSlot.required Pool.Players Nothing) gs) expected
   -- CR 109.2 / 115.1a / 700.2c: "target Wall" (Chaos Charm) is any permanent
   -- whose PROJECTED subtypes include Wall. Wall of Stone (a real 0/8 Creature -
-  -- Wall, M4g) and Firdoch Core (a noncreature with changeling) are the Walls; a
+  -- Wall) and Firdoch Core (a noncreature with changeling) are the Walls; a
   -- Piker is the non-Wall control.
   Spec.it s "CR 109.2 / 115.1a / 700.2c \"target Wall\" offers a Wall, creature or not, but not a non-Wall creature" $ do
     wallOfStone <- S.printingOf s registry "Wall of Stone"
