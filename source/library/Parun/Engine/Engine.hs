@@ -1847,27 +1847,29 @@ priorityLoop = do
   priorityDecisions trail handed
 
 -- A new window's trail: fresh but for the decisions before it a shortcut can
--- repeat (CR 733.2a), which `crossing` kept on the turn, outside a Grand Melee.
+-- repeat (CR 733.2a), which `crossing` kept on the turn.
 carriedTrail :: Game.Type.Game LoopTrail.LoopTrail
 carriedTrail = do
-  gs <- State.get
-  if Foldable.null (GameState.turnMarkers gs)
-    then do
-      setTrail LoopTrail.empty
-      pure LoopTrail.empty {LoopTrail.played = LoopTrail.played (TurnRegisters.loopTrail (GameState.turn gs))}
-    else pure LoopTrail.empty
+  played <- State.gets (LoopTrail.played . TurnRegisters.loopTrail . GameState.turn)
+  setTrail LoopTrail.empty
+  pure LoopTrail.empty {LoopTrail.played = played}
 
 setTrail :: LoopTrail.LoopTrail -> Game.Type.Game ()
-setTrail trail =
-  State.modify'
-    ( \g ->
-        g
-          { GameState.turn =
-              (GameState.turn g)
-                { TurnRegisters.loopTrail = trail
-                }
-          }
-    )
+setTrail trail = do
+  worked <- State.gets Turn.workedMarker
+  State.modify' (setTrailOf worked trail)
+
+-- The trail of this Grand Melee marker's running turn, worked or parked, none
+-- if it has none; outside the variant, whose turns have no marker, the turn's.
+trailOf :: Maybe Natural.Type.Natural -> GameState.GameState -> LoopTrail.LoopTrail
+trailOf marker gs
+  | marker == Turn.workedMarker gs = TurnRegisters.loopTrail (GameState.turn gs)
+  | otherwise = maybe LoopTrail.empty TurnRegisters.loopTrail (marker >>= \n -> Map.lookup n (GameState.parkedTurns gs))
+
+setTrailOf :: Maybe Natural.Type.Natural -> LoopTrail.LoopTrail -> GameState.GameState -> GameState.GameState
+setTrailOf marker trail gs
+  | marker == Turn.workedMarker gs = gs {GameState.turn = (GameState.turn gs) {TurnRegisters.loopTrail = trail}}
+  | otherwise = gs {GameState.parkedTurns = maybe id (Map.adjust (\r -> r {TurnRegisters.loopTrail = trail})) marker (GameState.parkedTurns gs)}
 
 -- Part of the way from one priority window to the next, what it asks noted
 -- with the decision that closed the last (Shortcut.crossed), so that a
@@ -1877,10 +1879,12 @@ crossing going = do
   before <- State.get
   (a, heard) <- Shortcut.hearing going
   after <- State.get
-  let trail = TurnRegisters.loopTrail (GameState.turn after)
+  -- CR 807.4c: another marker's turn may have begun meanwhile, and be worked.
+  let marker = Turn.workedMarker before
+      trail = trailOf marker after
       played = LoopTrail.played trail
   Monad.unless (Seq.null played) $
-    let next = Shortcut.crossed before after heard played in seq next (setTrail trail {LoopTrail.played = next})
+    let next = Shortcut.crossed before after heard played in seq next (State.modify' (setTrailOf marker trail {LoopTrail.played = next}))
   pure a
 
 -- Priority decisions until the window closes, from a fresh trail.
@@ -1948,7 +1952,7 @@ recordedDecision now handed trail = do
   after <- State.get
   case window of
     PriorityWindow.Closed
-      | Foldable.null (GameState.turnMarkers after) && playsOn after ->
+      | playsOn after ->
           let played = Shortcut.playedAfter before after trail heard in seq played (setTrail LoopTrail.empty {LoopTrail.played = played})
     _ -> pure ()
   pure (Shortcut.record before after trail heard window, handed')
@@ -1961,17 +1965,19 @@ playsOn gs = Maybe.isNothing (GameState.result gs) && GameState.restartSignal gs
 -- next one, as playing by hand goes on to it: closed still where the game ends
 -- or restarts first.
 --
--- In a Grand Melee (CR 807.4b), whose markers begin its turns, playing on past
--- a step in a shortcut is not implemented (#16267).
+-- In a Grand Melee (CR 807.4b) it plays on in the turns of the marker it began
+-- on alone, closed where that marker's next turn can't begin yet (CR 807.4d;
+-- docs/decisions/what-the-other-running-turns-do-during-a-shortcut.md).
 passingDecision :: Shortcut.Deciding
 passingDecision handed trail = do
+  marker <- State.gets Turn.workedMarker
   decided@(window, _) <- recordedDecision Nothing handed trail
   gs <- State.get
   case window of
     PriorityWindow.Closed
-      | Foldable.null (GameState.turnMarkers gs) && playsOn gs -> do
+      | playsOn gs -> do
           endCurrentStep
-          next <- nextWindow
+          next <- nextWindow marker
           case next of
             Nothing -> pure (window, Nothing)
             Just handing -> do
@@ -1980,21 +1986,24 @@ passingDecision handed trail = do
     _ -> pure decided
 
 -- Play on, as playGame does, until a step opens its priority window, for what
--- its first decision is handed: Nothing if the game ends first.
-nextWindow :: Game.Type.Game (Maybe Shortcut.Handed)
-nextWindow = do
+-- its first decision is handed: Nothing if the game ends first, or if this
+-- Grand Melee marker, whose turns alone are played, has none running.
+nextWindow :: Maybe Natural.Type.Natural -> Game.Type.Game (Maybe Shortcut.Handed)
+nextWindow marker = do
   Departure.checkMandatoryLoop
-  ended <- State.gets (Maybe.isJust . GameState.result)
+  Foldable.for_ marker $ \n ->
+    State.modify' (\gs -> if Map.member n (GameState.parkedTurns gs) then workOn n gs else gs)
+  ended <- State.gets (\gs -> Maybe.isJust (GameState.result gs) || Turn.workedMarker gs /= marker)
   if ended
     then pure Nothing
     else
       enterStep >>= \began -> case began of
-        Nothing -> nextWindow
+        Nothing -> nextWindow marker
         Just phase ->
           startStep phase >>= \started -> case started of
             Nothing -> pure Nothing
             Just True -> Just <$> openPriorityWindow
-            Just False -> endCurrentStep >> nextWindow
+            Just False -> endCurrentStep >> nextWindow marker
 
 unrecordedDecision :: Maybe Shortcut.Moment -> Shortcut.Deciding
 unrecordedDecision now handed trail = do
@@ -2595,6 +2604,7 @@ takeOrdinaryTurn = do
 takeMarkedTurn :: Game.Type.Game ()
 takeMarkedTurn = do
   gs <- State.get
+  let marker = Turn.workedMarker gs
   let playing = Game.stillPlaying gs
       (gone, staying) = List.partition (\entry -> Foldable.notElem (ExtraTurn.taker entry) playing) (GameState.extraTurns gs)
       spent = Foldable.foldl' (flip wouldHaveBegun) gs {GameState.extraTurns = staying} (fmap ExtraTurn.taker gone)
@@ -2602,6 +2612,9 @@ takeMarkedTurn = do
   -- CR 807.4g: a removed marker's planes.
   Planechase.markerlessToBottom
   beginReady
+  -- CR 733.2a: a shortcut can repeat what the marker's last turn held in its
+  -- next.
+  State.modify' (setTrailOf marker (TurnRegisters.loopTrail (GameState.turn gs)))
 
 -- CR 807.4b / 807.4d: begin the turn of each marker with none under way whose
 -- holder can begin, in number order
@@ -2671,7 +2684,8 @@ unbegunRegisters gs =
       TurnRegisters.combat = Combat.emptyCombat,
       TurnRegisters.turnAnchor = Nothing,
       TurnRegisters.endTurnSignal = EndTurnSignal.Running,
-      TurnRegisters.turnResume = TurnResume.AtStepStart
+      TurnRegisters.turnResume = TurnResume.AtStepStart,
+      TurnRegisters.loopTrail = LoopTrail.empty
     }
 
 -- CR 807.4b / 807.5: one unit of one running Grand Melee turn -- a step's
@@ -2718,8 +2732,8 @@ chooseStack n order = do
     _ -> pure n
 
 -- The worked turn's next unit, or with `alone` the rest of its step. A
--- window's CR 733.3 trail is kept on its turn between units
--- (TurnRegisters.loopTrail), so a loop on one stack is seen across them;
+-- window's trail is kept on its turn between units (TurnRegisters.loopTrail),
+-- so a CR 733.3 loop on one stack is seen across them;
 -- Parun.GrandMeleeSpec's "CR 733.3" case is the proof.
 runUnit :: Bool -> Game.Type.Game ()
 runUnit alone =
@@ -2734,9 +2748,8 @@ runUnit alone =
                 }
           )
       finishStep = do
-        phase <- State.gets (TurnRegisters.phase . GameState.turn)
         resumeAt TurnResume.AtStepStart
-        endStep phase
+        endCurrentStep
    in do
         resume <- State.gets (TurnRegisters.turnResume . GameState.turn)
         case resume of
@@ -2753,13 +2766,13 @@ runUnit alone =
           TurnResume.InWindow
             | alone -> do
                 State.gets (TurnRegisters.loopTrail . GameState.turn) >>= (\x -> priorityDecisions x Nothing)
-                setTrail LoopTrail.empty
                 finishStep
             | otherwise -> do
                 (window, _) <- State.gets (TurnRegisters.loopTrail . GameState.turn) >>= priorityDecision Nothing
-                setTrail (case window of PriorityWindow.Open trail -> trail; PriorityWindow.Closed -> LoopTrail.empty)
                 restarted <- State.gets GameState.restartSignal
                 case (window, restarted) of
+                  -- A shortcut may have gone on to a later step's window.
+                  (PriorityWindow.Open trail, _) -> setTrail trail >> resumeAt TurnResume.InWindow
                   (PriorityWindow.Closed, RestartSignal.Playing) -> resumeAt TurnResume.AtStepEnd
                   _ -> pure ()
           TurnResume.AtStepEnd -> finishStep

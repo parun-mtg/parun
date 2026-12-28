@@ -1888,14 +1888,23 @@ affectsCandidate frame grants peers source oid a view onBattlefield inReach gs =
 -- leaves a copy to make its own choice, so two permanents of the one printing
 -- answer differently.
 --
--- The source's measures and counters ride `peers`, the reader at the
--- candidate's depth: in the layer fold, the layers before the effect's own
--- (projectUpTo), so the read cannot reach the effect it frames. Baeloth Barrityl, Entertainer's goad (CR
--- 613.11, after every layer) is the one writer, which
+-- The source's measures, counters and names (CR 201.2a) ride `peers`, the
+-- reader at the candidate's depth: in the layer fold, the layers before the
+-- effect's own (projectUpTo), so the read cannot reach the effect it frames.
+-- Two goads (CR 613.11, after every layer) are the writers: Baeloth Barrityl,
+-- Entertainer's of the measures, which
 -- data/scenarios/goad/baeloth-barrityl-entertainer-makes-a-treasure-only-for-the-goaded-creature-that-dies.json
+-- proves, and Mocking Doppelganger's of the names, which
+-- data/scenarios/mocking-doppelganger-goads-the-creatures-it-is-named-like.json
 -- proves.
 affectedContext :: Count.ViewOf -> ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> GameState.GameState -> Filter.Context
-affectedContext peers source perspective gs = (SourceContext.sourceContext peers gs perspective source) {Filter.sourceMeasures = sourceMeasuresOf (peers source), Filter.sourceCounters = Filter.counters <$> peers source}
+affectedContext peers source perspective gs =
+  let view = peers source
+   in (SourceContext.sourceContext peers gs perspective source)
+        { Filter.sourceMeasures = sourceMeasuresOf view,
+          Filter.sourceCounters = Filter.counters <$> view,
+          Filter.sourceNames = foldMap Filter.names view
+        }
 
 -- The characteristics view of an object: its CR 613 projection and its projected
 -- controller (CR 613.1b; Nothing when the id is unknown). Rule 613.1 names no

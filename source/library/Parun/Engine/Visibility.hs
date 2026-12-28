@@ -13,8 +13,8 @@ import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
-import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as View
+import qualified Parun.Engine.Shown as Shown
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.Audience as Audience
 import qualified Parun.Types.BeginningStep as BeginningStep
@@ -33,7 +33,6 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.RevealWindow as RevealWindow
-import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.ShownCards as ShownCards
 import qualified Parun.Types.Shows as Shows
 import qualified Parun.Types.Teams as Teams
@@ -223,19 +222,19 @@ base printed viewer oid gs = case Game.lookupObject oid gs of
   Nothing -> Visibility.Obscured
   Just obj -> case Game.zoneOf oid gs of
     Nothing -> visibleIf (Foldable.elem (Object.owner obj) viewer) -- CR 400.11
-    Just Zone.Library -> shownTo printed viewer oid gs -- CR 401.2, 401.5
+    Just Zone.Library -> visibleIf (Shown.shownTo printed viewer oid gs) -- CR 401.2, 401.5
     Just Zone.Hand ->
       if Game.keptFaceDown oid gs
         then Visibility.Obscured -- CR 121.8, 708.5
-        else visibleIf (Foldable.any (\pid -> reviewsHandOf pid (Object.owner obj) gs) viewer) <> shownTo printed viewer oid gs -- CR 400.2
-    Just Zone.Exile -> visibleIf (maybe (not (Object.exiledFaceDown obj)) (\pid -> Exile.mayLookAt pid oid gs) viewer) -- CR 406.3
+        else visibleIf (Foldable.any (\pid -> reviewsHandOf pid (Object.owner obj) gs) viewer) <> visibleIf (Shown.shownTo printed viewer oid gs) -- CR 400.2
+    Just Zone.Exile -> visibleIf (maybe (not (Object.exiledFaceDown obj)) (\pid -> Exile.mayLookAtGiven printed pid oid gs) viewer) -- CR 406.3
     -- A supplementary deck's cards are face down (CR 314.6, 701.31b, 701.51b,
     -- 730.5a; the Unstable FAQ's Contraption back), owner included (CR 708.5).
     Just Zone.Command | Set.member oid (Game.supplementaryDeckIds gs) -> Visibility.Obscured
     Just zone -> case Object.facing obj of
       Facing.FaceUp -> Visibility.Visible
       Facing.FaceDown _
-        | zone == Zone.Battlefield || zone == Zone.Stack -> visibleIf (Foldable.any (\pid -> View.controllerOf oid gs == Just pid) viewer) <> shownTo printed viewer oid gs -- CR 708.5
+        | zone == Zone.Battlefield || zone == Zone.Stack -> visibleIf (Foldable.any (\pid -> View.controllerOf oid gs == Just pid) viewer) <> visibleIf (Shown.shownTo printed viewer oid gs) -- CR 708.5
         | Conspiracy.isFaceDownConspiracy oid gs -> visibleIf (Foldable.any (\pid -> View.controllerOf oid gs == Just pid) viewer) -- CR 315.7
         | otherwise -> Visibility.Obscured -- CR 708.5
 
@@ -249,45 +248,6 @@ reviewsHandOf pid owner gs =
   let settings = MatchScope.settings (GameState.match gs)
       beside = Foldable.elem owner (Game.neighbours pid gs)
    in pid == owner || Teams.sameTeam (Game.teams gs) pid owner && (not (GameSettings.alternatingTeams settings) || beside)
-
--- | CR 401.5 / 400.2 / 708.5: a player effect showing a player's hand, top card
--- or face-down creatures; with no player, to everyone.
-shownTo :: [PlayerEffect.PrintedRow] -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
-shownTo printed viewer oid gs =
-  let holder = if Game.zoneOf oid gs == Just Zone.Battlefield then View.controllerOf oid gs else fmap Object.owner (Game.lookupObject oid gs)
-      reaches (row, grant) = case Shows.to grant of
-        Audience.Everyone -> True
-        Audience.ThatPlayer -> Foldable.any (\seat -> holder == Just seat) viewer
-        Audience.Controller -> Foldable.any (\seat -> RowSource.controller row == Just seat) viewer
-   in visibleIf (Foldable.any reaches (grantsShowing printed oid gs))
-
--- | CR 701.20a / 400.2: is this object revealed by a player effect, one showing
--- it to every player (Telepathy, Future Sight)? A grant showing it to fewer is a
--- look, whoever they are:
--- docs/decisions/whether-a-card-discarded-from-a-revealed-hand-is-revealed.md.
-revealedByGrant :: [PlayerEffect.PrintedRow] -> ObjectId.ObjectId -> GameState.GameState -> Bool
-revealedByGrant printed oid gs = Foldable.any ((== Audience.Everyone) . Shows.to . snd) (grantsShowing printed oid gs)
-
--- The player effects showing this object to anyone, each with the row it is on.
-grantsShowing :: [PlayerEffect.PrintedRow] -> ObjectId.ObjectId -> GameState.GameState -> [(RowSource.RowSource, Shows.Shows)]
-grantsShowing printed oid gs = case Game.lookupObject oid gs of
-  Nothing -> []
-  Just obj ->
-    let owner = Object.owner obj
-        zone = Game.zoneOf oid gs
-        -- CR 108.3, 110.2: a hidden card is its owner's, a permanent its controller's.
-        holder = if zone == Just Zone.Battlefield then View.controllerOf oid gs else Just owner
-        isTop = Game.shownTop owner gs == Just oid
-        covers (row, grant) =
-          Foldable.all (\f -> PlayerEffect.matchesObjectFrom row f oid gs) (Shows.matching grant) && case (Shows.cards grant, zone) of
-            (ShownCards.Hand, Just Zone.Hand) -> not (Game.keptFaceDown oid gs) -- CR 121.8
-            (ShownCards.TopOfLibrary, Just Zone.Library) -> isTop
-            (ShownCards.FaceDownCreatures, Just Zone.Battlefield) -> Projection.isCreatureOf oid gs && not (Map.member oid (GameState.phasedOut gs)) -- CR 109.2, 702.26b
-            _ -> False
-     in -- Only the top card of a library can be shown, so skip the grants below it.
-        if zone == Just Zone.Library && not isTop
-          then []
-          else filter covers (foldMap (\h -> PlayerEffect.shownGrantsGiven printed h gs) holder)
 
 -- | CR 401.6: the top card of a player's library, if a player effect reveals it
 -- to every player now. A grant showing it to its owner alone is a look, not a

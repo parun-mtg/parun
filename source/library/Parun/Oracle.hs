@@ -224,7 +224,6 @@ scopeOf face =
       tells = Foldable.any (\w -> Text.isInfixOf (Text.pack w) (Text.toLower printed))
       veil
         | not (tells ["face down"]) = Scope.Bare
-        | tells ["look at cards exiled with", "look at the cards exiled with"] = Scope.Watched
         | tells ["look at"] = Scope.Bare
         | otherwise = Scope.Unseen
       announced = Syntax.Cost.announcing paid || Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face)
@@ -514,10 +513,7 @@ describedBy heard named =
       stating x = do
         w <- wording (Ability.Static x)
         [w, firstOccurrence (Text.pack " gets ") (Text.pack " gets an additional ") w]
-      -- The standing rule that you may look at the cards exiled is not
-      -- implemented (#16325), so no wording leaves it to another paragraph.
-      own = scopeOf face
-      scope = if Scope.veil own == Scope.Watched then own {Scope.veil = Scope.Bare} else own
+      scope = scopeOf face
       wording = fmap (ranged . bulleted) . Ability.render self scope
       -- A table whose ranges are printed with hyphens (Mathise, Surge Channeler).
       ranged = if Foldable.any (Foldable.any (\l -> Chance.tabled (Text.pack "roll ") l && Text.isInfixOf (Text.pack "-") (fst (Text.breakOn (Text.pack " | ") l))) . Text.lines) (Face.oracleText face) then Chance.hyphenated else id

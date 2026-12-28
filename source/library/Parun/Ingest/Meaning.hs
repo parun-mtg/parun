@@ -488,9 +488,6 @@ settled ps =
             k : _ <- filter (\n -> lookup "threshold" fs == Just (tagged "Literal" (Value.integer n))) [-30 .. 30] ->
               settled [("type", Value.string "Compares"), ("value", object (("comparison", Value.string loose) : ("threshold", tagged "Literal" (Value.integer (k + step))) : filter (\(key, _) -> Foldable.notElem key ["comparison", "threshold"]) fs))]
         -- The source's own number.
-        -- The one permanent that is the source, which a static ability's filter
-        -- has to name so (gap #16324).
-        (Just "AnyPermanent", Just v) | v == tag "IsSource" -> tag "Source"
         (Just "Compares", Just v) | v /= sourced v -> settled [("type", Value.string "Compares"), ("value", sourced v)]
         -- A count is never below zero.
         (Just "Compares", Just v)

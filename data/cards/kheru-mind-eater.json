@@ -24,6 +24,18 @@
       "playerAbilities": [
         {
           "effect": {
+            "type": "Shows",
+            "value": {
+              "cards": "ExiledWithSource",
+              "to": "Controller"
+            }
+          },
+          "scope": {
+            "type": "AnyPlayer"
+          }
+        },
+        {
+          "effect": {
             "type": "CastFrom",
             "value": {
               "from": {
@@ -104,18 +116,7 @@
                           "riders": {
                             "exiledFaceDown": true
                           },
-                          "slot": "exiled",
                           "zone": "Exile"
-                        }
-                      },
-                      {
-                        "type": "GrantLookAtExiled",
-                        "value": {
-                          "cards": {
-                            "type": "InSlot",
-                            "value": "exiled"
-                          },
-                          "followsExiler": true
                         }
                       }
                     ]
