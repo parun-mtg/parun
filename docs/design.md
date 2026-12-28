@@ -83,7 +83,7 @@ Note the `Decider` field, separate from `PlayerId`. Rule **724 (Controlling Anot
 
 APNAP ordering, **801 (Limited Range of Influence)**, the monarch. A hardcoded two-player assumption is a rewrite, and it costs almost nothing to avoid up front.
 
-**Called in M5.6, and half vindicated.** The data model needed nothing: `turnOrder`, `players`, `Departure.outcomeAfterLeaving`, `Count.playersFor`, and `emptyGame` were all N-player-shaped throughout, and `PlayerRelation.Opponent` — the piece this bet's own wording would have predicted was largest — turned out not to be a piece at all; every site that resolves an opponent relation was already set-shaped. What the bet missed: the *control flow* around a player's departure was two-player-shaped in four concentrated places (turn handoff, priority, CR 800.4a's object removal, and combat's defending-player choice), because a departure had always ended a two-player game before any of the four ran. That cost one interstitial, not a rewrite — see `docs/progress.md`'s M5.6 entry.
+**Called in M5.6, and half vindicated.** The data model needed nothing: `turnOrder`, `players`, `Departure.outcomeAfterLeaving`, `Count.playersFor`, and `emptyGame` were all N-player-shaped throughout, and `PlayerRelation.Opponent` — the piece this bet's own wording would have predicted was largest — turned out not to be a piece at all; every site that resolves an opponent relation was already set-shaped. What the bet missed: the *control flow* around a player's departure was two-player-shaped in four concentrated places (turn handoff, priority, CR 800.4a's object removal, and combat's defending-player choice), because a departure had always ended a two-player game before any of the four ran. That cost one interstitial, not a rewrite .
 
 ### 2.5 Immutable state, base vs. projected
 
@@ -173,7 +173,7 @@ This is load-bearing, not a party trick. **Designing for Little Girl gets you Ta
 
 Sequenced to retire *architectural* risk first, not to maximize card count. The ABI is the thing you can't cheaply change later; Lightning Bolt will still be there in six months and will take an afternoon.
 
-This section **was** the forward plan, and is now largely the record of the path actually taken. Milestones **M0 through M5.6 are complete**, as is the card-driven Auras unit; for what each established — gate card, the decision it proved, the opcodes and types it added, every elision and its expiry — see the completion log in `progress.md`. Only M6 and M7 remain, and they are no longer milestones: they are ordinary GitHub issues, picked up when they are picked up. M6 is #9; M7's first clients, the random bot and a text client behind `parun play`, landed under #10 (the text client since gave way to the web client, #9074), its harness `parun match` under #5417, and its search bot and engine-side redaction are #5419 and #5418. Work is issue-driven now — see `CONTRIBUTING.md`.
+This section **was** the forward plan, and is now largely the record of the path actually taken. Milestones **M0 through M5.6 are complete**, as is the card-driven Auras unit; what each established is in git history, as `docs/progress.md` and `docs/superpowers/`. Only M6 and M7 remain, and they are no longer milestones: they are ordinary GitHub issues, picked up when they are picked up. M6 is #9; M7's first clients, the random bot and a text client behind `parun play`, landed under #10 (the text client since gave way to the web client, #9074), its harness `parun match` under #5417, and its search bot and engine-side redaction are #5419 and #5418. Work is issue-driven now — see `CONTRIBUTING.md`.
 
 ### M0 — A complete game with zero cards
 
@@ -207,8 +207,6 @@ Riders split two ways, and it matters: **production-time tags** (snow, caused-li
 
 **Exit criterion:** a game in which creature spells are cast and resolve completes, and its `DecisionLog` replays deterministically.
 
-Spec: `docs/superpowers/specs/2026-07-16-m1a-casting-design.md`.
-
 #### M1b — Combat
 
 Declare attackers, declare blockers, combat damage, and the SBAs that follow (lethal damage 704.5g, zero toughness 704.5f). Summoning sickness (302.6) lands here — nothing can observe it in M1a. Still zero opcodes.
@@ -235,7 +233,7 @@ This is where combat gets genuinely hard, and it's all closed half:
 
 The strategy is **one keyword per structural axis to prove the architecture, then volume**. Not "all of one group first" — that proves you can do that group. Each proving milestone carries the keyword that **falsifies its own naive implementation**.
 
-- **M2a — the seam + flying, reach, defender, vigilance, haste.** Touches `Combat`. Five keywords, four shapes: a relation (flying/reach), a unary attack legality (defender), a modifier on an action (vigilance), an override of existing state (haste). *Reach is the falsifier* — a reach creature blocks a flier without having flying, so flying-alone lets you write a check that passes its own test and is wrong. Spec: `docs/superpowers/specs/2026-07-16-m2a-keywords-design.md`.
+- **M2a — the seam + flying, reach, defender, vigilance, haste.** Touches `Combat`. Five keywords, four shapes: a relation (flying/reach), a unary attack legality (defender), a modifier on an action (vigilance), an override of existing state (haste). *Reach is the falsifier* — a reach creature blocks a flier without having flying, so flying-alone lets you write a check that passes its own test and is wrong.
 - **M2b — first strike + double strike.** Touches `Turn`. *Double strike is the falsifier*: the obvious implementation is "first strikers in step one, everyone else in step two", which double strike breaks by being in **both**. Also pays off `#19 — see below.
 
   **M2b should make the turn *data*, not a pure function plus flags.** `Turn.next :: Phase -> Maybe Phase` walks a static `allPhases`, so nothing can add to a turn; and `GameState.phase` holds a *kind* of phase rather than an *occurrence*, so two combat phases in one turn are indistinguishable. Model the remaining phases as a sequence in `GameState`, with `allPhases` demoted to the template a new turn refills from, and one mechanism covers everything: CR 508.8's skip is a drop, 510.4's second damage step is a splice (CR 500.9), and an additional combat phase is a splice (CR 500.8 — "adding the phases directly after the specified phase … the most recently created phase will occur first", which is exactly *splice after current*, LIFO, for free). Occurrence identity becomes positional. The alternative — one flag per conditional — needs a new flag for every future case and cannot represent extra phases at all. The *cards* are M4+ (Relentless Assault, Aggravated Assault, World at War, Moraug are effects and need opcodes), but the mechanism is M2b's to choose, and it is cheap now and a retrofit later. Not covered by this: Moraug's "for each time it has attacked this turn" is turn-scoped **event history** — the same want M1b's spec already recorded for deathtouch and Bloodthirst-style cards ("those want an event log, which the engine needs anyway once triggers exist"). Second customer, not a new problem.
@@ -420,9 +418,7 @@ cycle. M4h cashed that: `ActivatedAbility`/`TriggeredAbility` both carry a
 `modal :: Modal card`, the mode choice is wired into the activation path (CR
 602.2b) and trigger placement (CR 700.2b/603.3c/603.3d — including the
 trigger-only "if no mode is chosen, the ability is removed from the stack" rule,
-which has no spell analog), gated by Aether Channeler, at zero new opcodes. See
-`progress.md`'s M4h entry for the gate, fixtures, and every other named deferred
-expiry.
+which has no spell analog), gated by Aether Channeler, at zero new opcodes.
 
 **The volume line — after the seams.** Once the seams exist, the remaining CR 701
 keyword actions and the "obvious English verbs" §4 names (life gain/loss,
@@ -497,8 +493,7 @@ Its three gate cards — Palace Jailer, Master Thief, Silence — are all alread
 the pool, which is itself the finding: this is closed-half work the card corpus
 had been waiting on, not new territory the corpus forced open. §2.4's
 "almost nothing" held for the data model and did not hold for departure's
-control flow; see §2.4's annotation above and `docs/progress.md`'s M5.6 entry
-for the per-phase decisions, gates, and deferrals.
+control flow; see §2.4's annotation above.
 
 ### M6 — The transpiler
 

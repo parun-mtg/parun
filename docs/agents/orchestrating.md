@@ -15,9 +15,9 @@ sub-issues are the set's units. Each unit is one issue a fresh cloud session
 can finish from its body alone, and one PR closing it. GitHub is the only
 progress record: open and closed sub-issues, their blocked-by links and the
 tracker's census snapshot. No unit edits a file another unit of the set also
-edits for bookkeeping: the set's doc, `docs/sets/<set>.md`, is written once,
-by the finish unit. `<set>` is the code in lower case, plus `_` where Windows
-reserves it as a device name (`con_`; `script/check-windows-names.sh`).
+edits for bookkeeping: the set's row in `docs/sets.md` is written once, by
+the finish unit. In a path, `<set>` is the code in lower case, plus `_` where
+Windows reserves it as a device name (`con_`; `script/check-windows-names.sh`).
 
 The orchestrator dispatches a unit by applying a label to its issue,
 `claude-opus` for an Opus session or `claude-sonnet` for a Sonnet one; the
@@ -45,8 +45,8 @@ one tracker scoped by card type instead of a set code. Its census takes every
 name the type's printings carry in AllPrintings and gives `parun read`
 the list as `@FILE` in place of `--set`. Its finish commits the set list only
 of each set the tracker completes, and ticks those; a mixed set keeps its own
-run, whose census finds the type's cards already in the pool. Its doc is
-`docs/sets/<line>.md`.
+run, whose census finds the type's cards already in the pool. It takes one
+row of `docs/sets.md`.
 
 A **pool run** covers many sets of a ladder under one tracker, for sets whose
 missing cards overlap. Each missing card is censused once, whichever sets
@@ -65,9 +65,9 @@ print it. It differs from a set's run in this:
   parent of the issues it files, and "a sub-issue of the tracker" reads as
   "of the census issue". The orchestrator writes the snapshot.
 - A finish covers every set of the run whose cards are all in the pool, one
-  finish at a time, and writes one doc for the run, `docs/sets/<run>.md`,
-  which later finishes extend. A set printing cards the run excludes is ticked
-  with the exclusions listed there.
+  finish at a time, and the run takes one row of `docs/sets.md`, which
+  later finishes extend. A set printing cards the run excludes is ticked with
+  the exclusions listed there.
 
 A **companion** on #8355 (MTGJSON `parentCode` names an expansion or core
 set) runs only once its parent is ticked on its ladder. Rank a capability issue
@@ -172,12 +172,13 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
    name and release date to `data/decks/sets.json` (`DecksSpec` fails on a set
    directory it does not name), regenerates
    `data/legalities.json` with `parun ingest` (no other unit commits it),
-   and writes `docs/sets/<set>.md`; once it merges, the orchestrator ticks
-   the set on its ladder, keeping the link: ``- [x] SETNAME (SET):
-   `docs/sets/<set>.md` #T``. The doc is the tracker's census snapshot, then
-   `## How it went`: a frozen record (the no-tallies rule for trackers does
-   not apply) built from the tracker and its sub-issues' merged PRs, where a
-   figure nobody recorded is "not recorded", never an estimate:
+   and adds to `docs/sets.md` the set's row, whatever it left out and any
+   audit lead nobody filed. It comments the run's record on the tracker, a
+   frozen one (the no-tallies rule for trackers does not apply) built from the
+   tracker and its sub-issues' merged PRs, where a figure nobody recorded is
+   "not recorded", never an estimate. Once the PR merges, the orchestrator
+   ticks the set on its ladder, keeping the link: `- [x] SETNAME (SET): #T`.
+   The record:
 
    ```markdown
    ## How it went
@@ -303,7 +304,7 @@ Every unit issue but the finish ends with **Footer**.
 > Follow `CLAUDE.md` and `docs/agents/set-by-set.md` ("What every unit
 > repeats" and "Implementing a unit"). Part of SETNAME (SET), tracked in #T;
 > file anything new for the set as a sub-issue of #T. Do not edit
-> `docs/sets/<set>.md`. The PR closes this issue.
+> `docs/sets.md`. The PR closes this issue.
 
 **Census.**
 

@@ -1,15 +1,7 @@
 /.claude/*
 !/.claude/skills/
-/.direnv/
-/.superpowers/
 /_scratch/
 /cabal.project.*
-/dist-manabrew/
-/dist-newstyle/
-/dist-opt/
-/dist-wasm/
-/dist-web/
+/dist-*/
 /tags
-/dist-prof/
-/dist-prof-late/
 /parun.prof

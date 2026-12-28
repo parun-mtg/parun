@@ -1,7 +1,7 @@
 # Contributing
 
-To set up the local development environment, use [Nix][1] (`nix develop`) or
-[direnv][2] (`direnv allow`). Then run:
+To set up the local development environment, use [Nix][1] (`nix develop`). Then
+run:
 
 ``` sh
 cabal configure \
@@ -33,7 +33,7 @@ answered by the binary itself: `eval "$(parun completion bash)"` in
 completion fish > ~/.config/fish/completions/parun.fish`.
 
 Prefer clarity over cleverness: code that is easy to read, debug, and modify.
-See the [style guide][3] for specifics.
+See the [style guide][2] for specifics.
 
 All changes must start with an issue that clearly describes the problem or
 enhancement. Then branch off the latest default branch, which is `main`.
@@ -72,5 +72,4 @@ A draft whose build went wrong is deleted and the workflow re-run. To deploy an
 older release's web client, run `gh workflow run pages.yml -f tag=TAG`.
 
 [1]: https://nixos.org
-[2]: https://direnv.net
-[3]: ./docs/style-guide.md
+[2]: ./docs/style-guide.md

@@ -42,8 +42,10 @@ Read `docs/` by section, on demand, never a whole doc "for context".
 - Readings only a synthetic card can observe: `docs/synthetic-readings/`,
   checked likewise
 - Prior-art evidence: `docs/prior-art-lessons.md`
-- What the milestone era established: `docs/progress.md` (frozen), newest first
-- A landed unit's authoritative detail: `docs/superpowers/`
+- What landed units established: git history, their merged PRs and issues. The
+  milestone era's log, specs and plans are there too, as `docs/progress.md` and
+  `docs/superpowers/`
+- What each set's run added, left out and never filed: `docs/sets.md`
 - Working an issue under a set's tracker, or running a set?
   `docs/agents/set-by-set.md` --- "Implementing a unit" if you hold the
   build, "Auditing a unit" if you are read-only; all of it and
@@ -233,10 +235,10 @@ to agents as written. What it doesn't say:
   When a capability lands, read its dependents and name in the PR body the
   issues it unblocked.
 
-- A spec or plan is optional; commit one in the same PR when the unit
-  warrants it. Following one, work its tasks in order, and never edit the
-  plan, weaken an assertion, or delete a test to make a check pass. If the
-  plan looks wrong, stop and say so.
+- A spec or plan is optional; it goes in the issue, never the tree. Following
+  one, work its tasks in order, and never edit the plan, weaken an assertion,
+  or delete a test to make a check pass. If the plan looks wrong, stop and say
+  so.
 
 ## Before you consider a change done
 
