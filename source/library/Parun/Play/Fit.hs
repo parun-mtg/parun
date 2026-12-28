@@ -187,7 +187,7 @@ fit rows = do
       summed samples = do
         (w, won, x) <- samples
         pure (w, won, [Foldable.sum x])
-      fitted with kept = newton (crossValidated with kept) (samplesOf with kept)
+      fitted with kept = landed (crossValidated with kept) (samplesOf with kept)
       chosen = crossValidated plain rows
   Monad.when (count < 2) $ Left (Text.pack "too few games to hold any out: fit needs positions from at least two games")
   pure
@@ -199,7 +199,7 @@ fit rows = do
         fittedLoss = crossLoss (fitted plain) (samplesOf plain) rows,
         clockedLoss = crossLoss (fitted clocked) (samplesOf clocked) rows,
         ridge = chosen,
-        weights = weighted (newton chosen (samplesOf plain rows))
+        weights = weighted (landed chosen (samplesOf plain rows))
       }
 
 -- | The games of every `k`th fifth, by the order of their keys.
@@ -223,7 +223,7 @@ crossLoss train samples rows =
 -- predicts the other fifth best ('crossLoss'), the first on a tie.
 crossValidated :: (Features.Features -> Features.Features -> [Double]) -> [(Text.Text, PlayerId.PlayerId, Position.Position)] -> Double
 crossValidated with rows =
-  let scored = fmap (\candidate -> (crossLoss (newton candidate . samplesOf with) (samplesOf with) rows, candidate)) ridges
+  let scored = fmap (\candidate -> (crossLoss (landed candidate . samplesOf with) (samplesOf with) rows, candidate)) ridges
    in maybe 0 snd (Maybe.listToMaybe (List.sortOn fst scored))
 
 -- | The ridges cross-validation chooses among, from none to one holding the
@@ -334,6 +334,37 @@ dotted xs ys = Foldable.sum (zipWith (*) xs ys)
 -- and each by a trace so a feature constant at zero leaves the step solvable.
 newton :: Double -> [Sample] -> [Double]
 newton penalty samples =
+  let width = Foldable.length (Foldable.concatMap (\(_, _, x) -> x) (take 1 samples))
+   in newtonFrom (replicate width 0) [] penalty samples
+
+-- | 'newton' on samples alike from both sides ('samplesOf'), with a land on
+-- the battlefield, itself a permanent, worth at least 'landLead' more than a
+-- card in hand on each side: a fit that has it worth less makes the land
+-- drop a loss, and the search bot holds its lands. The likelihood is
+-- concave, so where the free fit falls short the best allowed leads by just
+-- that.
+landed :: Double -> [Sample] -> [Double]
+landed penalty samples =
+  let free = newton penalty samples
+      names = fmap fst Search.featureFields
+      half = div (Foldable.length free) 2
+      side f = let one = take half (fmap f names <> repeat 0) in [one <> replicate half 0, replicate half 0 <> one]
+      leads :: [[Double]]
+      leads = side (\name -> if name == Text.pack "hand" then -1 else if Foldable.elem name [Text.pack "lands", Text.pack "permanents"] then 1 else 0)
+      -- Coefficients that lead by 'landLead' on both sides.
+      start = Foldable.foldr (zipWith (+)) (replicate (2 * half) 0) (side (\name -> if name == Text.pack "hand" then negate landLead else 0))
+   in if Foldable.all (\lead -> dotted lead free >= landLead) leads then free else newtonFrom start leads penalty samples
+
+-- | The least a land on the battlefield is worth over a card in hand, as a
+-- coefficient: 20 as 'weighted' writes weights, a lead rounding cannot undo
+-- (docs/calibration.md has what it costs the fit).
+landLead :: Double
+landLead = 0.04
+
+-- | 'newton' from these coefficients, each of `ties`' combinations of them
+-- held at its value there: every step solves for the ties' multipliers too.
+newtonFrom :: [Double] -> [[Double]] -> Double -> [Sample] -> [Double]
+newtonFrom start ties penalty samples =
   let weights' = fmap (\(w, _, _) -> w) samples
       results = fmap (\(_, won, _) -> if won then 1 else 0 :: Double) samples
       columns = List.transpose (fmap (\(_, _, x) -> x) samples)
@@ -350,12 +381,13 @@ newton penalty samples =
                 curvatures = zipWith (\w p -> w * p * (1 - p)) weights' predicted
                 gradient = zipWith (+) (fmap (dotted betas) penalized) (fmap (dotted residuals) columns)
                 hessian = zipWith (zipWith (+)) penalized (fmap (\one -> fmap (Foldable.sum . zipWith3 (\c a b -> c * a * b) curvatures one) columns) columns)
-             in case solve hessian gradient of
+                bordered = zipWith (<>) hessian (if Foldable.null ties then fmap (const []) hessian else List.transpose ties) <> fmap (<> fmap (const 0) ties) ties
+             in case solve bordered (gradient <> fmap (const 0) ties) of
                   Nothing -> betas
                   Just step ->
                     let next = zipWith (-) betas step
                      in if Foldable.maximum (0 : fmap abs step) < 1e-9 then next else go (left - 1) next
-   in go (50 :: Integer) (fmap (const 0) columns)
+   in go (50 :: Integer) start
 
 -- | The solution of a square linear system, by Gaussian elimination with
 -- partial pivoting; Nothing where it is singular.

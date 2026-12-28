@@ -52,6 +52,28 @@ spec s =
                 Spec.assertBool s (abs (first' - second') < 1e-3 && first' > 0.1) ("penalized: " <> show (first', second'))
               other -> Spec.assertFailure s (show other)
 
+        Spec.describe s "landed" $ do
+          -- A card in hand wins `cards` games in ten, a land in play six.
+          let lead cards =
+                let rows = do
+                      (features, wins, name) <- [(Features.MkFeatures 0 1 0 0 0 0, cards, "hand"), (Features.MkFeatures 0 0 0 0 1 1, 6, "land")]
+                      k <- [1 .. 10 :: Integer]
+                      pure (Text.pack (name <> show k), if k <= wins then one else two, Position.MkPosition {Position.turn = 1, Position.features = Map.fromList [(one, features), (two, Features.MkFeatures 0 0 0 0 0 0)]})
+                    samples = Fit.samplesOf Fit.plain rows
+                    over side = Features.lands side + Features.permanents side - Features.hand side
+                    leads weights = [over (Weights.ours weights), over (Weights.theirs weights)]
+                 in (leads (Fit.weighted (Fit.newton 1e-3 samples)), leads (Fit.weighted (Fit.landed 1e-3 samples)))
+
+          Spec.it s "weighs a land on the battlefield over a card in hand on each side, where the free fit would hold the land" $ do
+            let (free, held) = lead 9
+            Spec.assertBool s (Foldable.all (< 0) free) ("free: " <> show free)
+            Spec.assertBool s (Foldable.all (\x -> x > 0 && abs (x - 20) <= 2) held) ("held: " <> show held)
+
+          Spec.it s "leaves a fit that plays the land alone" $ do
+            let (free, held) = lead 5
+            Spec.assertBool s (Foldable.all (> 20) free) ("free: " <> show free)
+            Spec.assertEq s held free
+
         Spec.describe s "samplesOf" $ do
           Spec.it s "weighs each game 1 in all, merging a position it holds twice, from each seat's side" $ do
             let at life = Position.MkPosition {Position.turn = 1, Position.features = Map.fromList [(one, Features.MkFeatures life 0 0 0 0 0), (two, Features.MkFeatures 20 0 0 0 0 0)]}
