@@ -963,7 +963,7 @@ burdened =
               { rules =
                   mempty
                     { RuleAbilities.attackCosts = [AttackCost.MkAttackCost {AttackCost.subject = who, AttackCost.perAttacker = price, AttackCost.scope = AttackCostScope.EveryAttack, AttackCost.while = Nothing}],
-                      RuleAbilities.blockCosts = Monad.guard both_ *> [BlockCost.MkBlockCost {BlockCost.subject = who, BlockCost.perBlocker = price, BlockCost.attackers = Nothing, BlockCost.frame = PairwiseFrame.Source, BlockCost.while = Nothing}]
+                      RuleAbilities.blockCosts = Monad.guard both_ *> [BlockCost.MkBlockCost {BlockCost.subject = who, BlockCost.perBlocker = price, BlockCost.attackers = Nothing, BlockCost.frame = PairwiseFrame.Counterpart, BlockCost.while = Nothing}]
                     }
               }
       match s = case RuleAbilities.attackCosts (rules s) of
