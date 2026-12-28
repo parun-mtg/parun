@@ -37,12 +37,14 @@ import qualified Parun.Interpreter as Interpreter
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Game as Game
 import qualified Parun.Play.Protocol as Protocol
+import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Difficulty as Difficulty
+import qualified Parun.Types.FirstTurn as FirstTurn
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Key as Key.Type
@@ -93,8 +95,9 @@ data Leave
 data Start
   = -- | Dealt from these decks, each a label and its list's text, seat 0's
     -- first, with these options (CR 800.2) under the format the lists'
-    -- headers name (Command.game).
-    MkDealt GameSettings.GameSettings (NonEmpty.NonEmpty (FilePath, Text.Text))
+    -- headers name (Command.game), as one of this match's games, if any,
+    -- whose chooser chooses who plays first (CR 103.1).
+    MkDealt (Maybe Series.Series) GameSettings.GameSettings (NonEmpty.NonEmpty (FilePath, Text.Text))
   | -- | Played on from this position of the scenario (Command.branch),
     -- until the goal of the puzzle it is, if one (Puzzle.played), is met or
     -- failed.
@@ -146,45 +149,49 @@ data Start
 -- loses to a reload: how it came out, or why it could not start, taking
 -- no seat's side where another person plays at this screen
 -- (Link.MkHandedOver); and a spectator's, from what it was shown from its
--- viewpoint, taking no side (Link.withheld). The `others` are given, as the
+-- viewpoint, taking no side (Link.withheld). With how it ended goes the seat
+-- drawn at random to choose who played first, if one was (CR 103.1). The `others` are given, as the
 -- game is ready to play, what they may do to it (Running).
-game :: (Stack.HasCallStack) => Browser.Page Screen.Event -> Registry.Registry Identity.Identity -> [Either Text.Text Card.Card] -> IO (Either Text.Text LegalityTable.LegalityTable) -> IORef.IORef Stops.Stops -> Map.Map Int (Difficulty.Difficulty, Persona.Persona) -> Start -> Maybe Natural.Type.Natural -> Link.Host -> Set.Set PlayerId.PlayerId -> Others -> Map.Map PlayerId.PlayerId Link.Sitting -> Key.Type.Key -> [(Link.Step, Link.Banks)] -> Maybe Web.Clock.Kept -> (Link.Step -> Link.Banks -> IO ()) -> IO () -> (Web.Clock.Kept -> IO ()) -> (PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Link.Banks -> IO ()) -> ((PlayerId.PlayerId -> Ending.Ending) -> (Viewpoint.Viewpoint -> Ending.Seen -> Ending.Ending) -> IO ()) -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> IO (Either [Text.Text] Ending.Played)
+game :: (Stack.HasCallStack) => Browser.Page Screen.Event -> Registry.Registry Identity.Identity -> [Either Text.Text Card.Card] -> IO (Either Text.Text LegalityTable.LegalityTable) -> IORef.IORef Stops.Stops -> Map.Map Int (Difficulty.Difficulty, Persona.Persona) -> Start -> Maybe Natural.Type.Natural -> Link.Host -> Set.Set PlayerId.PlayerId -> Others -> Map.Map PlayerId.PlayerId Link.Sitting -> Key.Type.Key -> [(Link.Step, Link.Banks)] -> Maybe Web.Clock.Kept -> (Link.Step -> Link.Banks -> IO ()) -> IO () -> (Web.Clock.Kept -> IO ()) -> (PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Link.Banks -> IO ()) -> ((PlayerId.PlayerId -> Ending.Ending) -> (Viewpoint.Viewpoint -> Ending.Seen -> Ending.Ending) -> IO ()) -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> IO (Either [Text.Text] (Ending.Played, Maybe PlayerId.PlayerId))
 game page registry cards table levelRef bots start clock hosted goldfish others locals seed stored running kept retract keepRunning decides tell leave = do
   begun <- IORef.readIORef (seating others)
   let host = Link.hostSeat hosted
       people = Seating.people begun
       seatedNow = IORef.readIORef (seating others)
       count = case start of
-        MkDealt _ seats -> Natural.length seats
+        MkDealt _ _ seats -> Natural.length seats
         MkBranched scenario _ _ -> Natural.length (Scenario.seatsOf scenario)
       -- A puzzle's seats are never handed over, so its menu does not lead to
       -- the table's screen.
       puzzle = case start of
         MkDealt {} -> Nothing
         MkBranched _ _ solving -> solving
-      started = (Lobby.playOptions bots count host (people <> goldfish)) {PlayOptions.goldfish = Set.map ((+ 1) . PlayerId.unwrap) goldfish}
-  seatRef <- IORef.newIORef . (\s -> s {Seat.yours = Seat.yours s <> Map.keysSet (Map.filter (== Link.MkYours) locals), Seat.handed = Foldable.elem Link.MkHandedOver locals, Seat.hosting = Maybe.isNothing puzzle, Seat.goal = foldMap Web.Puzzle.goal puzzle, Seat.clocks = Web.Clock.resumed (Web.Clock.starting clock people) (fmap snd stored) (Set.toList (Link.botsAfter (fmap fst stored))) running}) . Seat.newSeat (Seating.naming begun) host Ending.unseen =<< IORef.readIORef levelRef
+      started = (Lobby.playOptions bots count host (people <> goldfish)) {PlayOptions.goldfish = Set.map ((+ 1) . PlayerId.unwrap) goldfish, PlayOptions.first = maybe FirstTurn.Drawn (FirstTurn.ChosenBy . (+ 1) . PlayerId.unwrap) (match >>= Series.chooser)}
+      match = case start of
+        MkDealt series _ _ -> series
+        MkBranched {} -> Nothing
+  seatRef <- IORef.newIORef . (\s -> s {Seat.yours = Seat.yours s <> Map.keysSet (Map.filter (== Link.MkYours) locals), Seat.handed = Foldable.elem Link.MkHandedOver locals, Seat.hosting = Maybe.isNothing puzzle, Seat.goal = foldMap Web.Puzzle.goal puzzle, Seat.series = match, Seat.clocks = Web.Clock.resumed (Web.Clock.starting clock people) (fmap snd stored) (Set.toList (Link.botsAfter (fmap fst stored))) running}) . Seat.newSeat (Seating.naming begun) host Ending.unseen =<< IORef.readIORef levelRef
   -- The table as the host watches it, where it plays no seat, or none any
   -- longer (unseated), and the seat
   -- deciding there, with the game then and its depth.
-  watchRef <- IORef.newIORef (fmap (\level -> Spectator.new (Seating.naming begun) level True Ending.unseen) (Link.hostSees hosted))
+  watchRef <- IORef.newIORef (fmap (\level -> (Spectator.new (Seating.naming begun) level True Ending.unseen) {Spectator.series = match}) (Link.hostSees hosted))
   latestRef <- IORef.newIORef Nothing
-  keepingLevel levelRef seatRef . Exception.handle (\Abandoned.MkAbandonedGame -> pure (Right Ending.MkAbandoned)) $ do
+  keepingLevel levelRef seatRef . Exception.handle (\Abandoned.MkAbandonedGame -> pure (Right (Ending.MkAbandoned, Nothing))) $ do
     -- The game's format, and how it is played from there: its outcome and
     -- the scenario a game dealt here replays as.
     ready <- case start of
-      MkDealt settings seats -> do
+      MkDealt _ settings seats -> do
         let listed = fmap (uncurry (Command.loadText registry)) seats
         case sequenceA listed of
           Left _ -> pure (Left (foldMap (Either.fromLeft []) listed))
           Right lists -> do
             settled <- Command.settle Browser.dataRoot settings Nothing (zip (fmap fst (NonEmpty.toList seats)) (NonEmpty.toList lists))
-            pure . flip fmap settled $ \format -> (format, \send next keep watchers breathe playing pooled -> fmap (Bifunctor.bimap (fmap (Bifunctor.first Just)) Command.rendered) (Command.game (const (pure ())) (Text.pack "the web client") send next keep watchers breathe playing pooled registry settings {GameSettings.format = format} (fmap DeckList.deck lists) seed))
+            pure . flip fmap settled $ \format -> (format, \send next keep watchers breathe playing pooled -> fmap (Bifunctor.bimap (fmap (Bifunctor.first Just)) (\recorded -> (Command.rendered recorded, Command.pickedIn recorded))) (Command.game (const (pure ())) (Text.pack "the web client") send next keep watchers breathe playing pooled registry settings {GameSettings.format = format} (fmap DeckList.deck lists) seed))
       MkBranched scenario at _ ->
         let format = case Scenario.Type.start scenario of
               Start.FromDecks settings _ _ _ -> GameSettings.format settings
               Start.FromBoard _ -> Nothing
-         in pure (Right (format, \send next keep watchers breathe playing pooled -> fmap (\reached -> (reached, Text.empty)) (Command.branch send next keep watchers breathe playing pooled registry (fmap Puzzle.goal puzzle) scenario at seed)))
+         in pure (Right (format, \send next keep watchers breathe playing pooled -> fmap (\reached -> (reached, (Text.empty, Nothing))) (Command.branch send next keep watchers breathe playing pooled registry (fmap Puzzle.goal puzzle) scenario at seed)))
     prior <- either (pure . Left) (\(format, _) -> Command.pooled table format cards) ready
     case (,) <$> ready <*> prior of
       Left problems -> pure (Left problems)
@@ -479,7 +486,7 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
               banksNow = banks,
               hands = \seat taker link -> hand seat taker link >> Browser.tapping page (Screen.MkQuestion Web.Question.MkPrintedTexts)
             }
-        (reached, scenario) <- hearingGuests (played (Protocol.resumed next replayed keep (departing answered)) next keep [watchShortcut, Link.deciding movedOn, watchPending] breathe playing pooled)
+        (reached, (scenario, picked)) <- hearingGuests (played (Protocol.resumed next replayed keep (departing answered)) next keep [watchShortcut, Link.deciding movedOn, watchPending] breathe playing pooled)
         finished <- IORef.readIORef seatRef
         watching <- IORef.readIORef watchRef
         sent <- IORef.readIORef guestsRef
@@ -510,7 +517,7 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
             -- no seat's side.
             shared = Foldable.elem Link.MkHandedOver locals
         tell endingFor (\viewpoint -> Link.withheld . endingOf (Seating.wiredNaming final) Nothing viewpoint False outcome)
-        pure . Right . Ending.MkFinished . maybe id (\(verdict, why) ending -> ending {Ending.verdict = verdict, Ending.said = why}) judged $ case (watching, host) of
+        pure . Right . flip (,) picked . Ending.MkFinished . maybe id (\(verdict, why) ending -> ending {Ending.verdict = verdict, Ending.said = why}) judged $ case (watching, host) of
           (Nothing, Just seat) -> endingAs (if shared then Nothing else Just seat) seat
           _ -> endingOf called Nothing (maybe Viewpoint.Public Spectator.level watching) False outcome (maybe Ending.unseen Spectator.seen watching)
 
@@ -599,7 +606,7 @@ exchange lookUp page seatRef leave concede request =
         let reading = Applicative.liftA2 (\r again -> again {Web.Card.choice = Web.Card.choice r}) before (before >>= \r -> Seat.readingOf held lookUp pending (Web.Card.object r) (Web.Card.pinned r))
         shownClocks <- facesOf state
         let asked = Question.seat (Request.question pending)
-            screen = Web.Question.MkScreen picked reading (Seat.loggedFor asked state) (Seat.freshOf asked state) focus (Seat.level state) (foldMap (Web.Card.written lookUp) (Request.view pending)) (Seat.seatNamed asked state) shownClocks typed (Seat.hosting state) (Seat.goal state)
+            screen = Web.Question.MkScreen picked reading (Seat.loggedFor asked state) (Seat.freshOf asked state) focus (Seat.level state) (foldMap (Web.Card.written lookUp) (Request.view pending)) (Seat.seatNamed asked state) shownClocks typed (Seat.hosting state) (Seat.goal state) (Seat.series state)
         IORef.writeIORef seatRef state {Seat.onScreen = Just (Just pending, screen)}
         Browser.display page . fmap Screen.MkQuestion $ Web.Question.view (Seat.names state) pending screen
         (event, value) <- Browser.next page

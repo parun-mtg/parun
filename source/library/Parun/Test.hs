@@ -174,6 +174,7 @@ import qualified Parun.Play.KeySpec
 import qualified Parun.Play.Match.ConfigSpec
 import qualified Parun.Play.Match.FlagSpec
 import qualified Parun.Play.OpponentSpec
+import qualified Parun.Play.SeriesSpec
 import qualified Parun.PlaySpec
 import qualified Parun.PlayerEffectSpec
 import qualified Parun.PlayerViewSpec
@@ -397,6 +398,7 @@ spec s dataRoot reference corpus = do
   Parun.Extra.Word64Spec.spec s
   Parun.Play.GeneratorSpec.spec s
   Parun.Play.KeySpec.spec s
+  Parun.Play.SeriesSpec.spec s
   Parun.Play.Ab.ConfigSpec.spec s
   Parun.Play.Ab.PoolSpec.spec s
   Parun.Play.Ab.RecordSpec.spec s

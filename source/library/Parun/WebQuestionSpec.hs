@@ -61,6 +61,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.ManaSourceSpec as ManaSourceSpec
 import qualified Parun.Play.Offer as Offer
 import qualified Parun.Play.Protocol as Protocol
+import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
@@ -614,6 +615,17 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "asked: a puzzle, another" (chip (asked puzzle), chip (asked Question.Web.blank)) (True, False)
     Spec.assertEqWith s "watching: a puzzle, another" (fmap chip (watched puzzle), fmap chip (watched Question.Web.blank)) (Just True, Just False)
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "goal-chip") (Html.toText (asked Question.Web.blank)))) "no empty chip"
+
+  Spec.it s "a match's game and score show on the turn bar, to the seat as You unless the screen is shared, and nothing in a single game" $ do
+    let request = requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
+        match = Question.Web.blank {Question.Web.series = Just (Series.after Nothing (Series.MkWonBy S.alice) Series.new)}
+        asked = Html.toText . Question.Web.view Wording.unnamed request
+        watched = fmap Html.toText . Question.Web.watching Wording.unnamed (Just S.alice) [S.bob] False request
+        chip said = Text.isInfixOf (Text.pack (">" <> said <> "</span>"))
+    Spec.assertBool s (chip "Game 2, you lead 1-0" (asked match)) "asked"
+    Spec.assertEqWith s "watching" (fmap (chip "Game 2, you lead 1-0") (watched match)) (Just True)
+    Spec.assertBool s (chip "Game 2, Player 1 leads 1-0" (asked match {Question.Web.seatNamed = True})) "shared"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "series-chip") (asked Question.Web.blank))) "a single game"
 
   Spec.it s "a seat named in the lobby is called by its name wherever the screen names it" $ do
     let gs0 = Setup.emptyGame S.bothPlayers

@@ -431,10 +431,10 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
           chosen l = set Lobby.MkClock "10" (set Lobby.MkRangeOfInfluence "1" (set Lobby.MkAttackOption "left" (set Lobby.MkAnte "" l)))
           pairs :: [(Text.Text, Text.Text)] -> [(String, String)]
           pairs = fmap (Bifunctor.bimap Text.unpack Text.unpack)
-      Spec.assertEqWith s "none chosen" (pairs (Lobby.told (Lobby.MkPlayer 0) lobby)) [("Play for ante", "No"), ("Planechase", "No"), ("Archenemy", "No"), ("Clock", "Off")]
-      Spec.assertEqWith s "two seats" (pairs (Lobby.told (Lobby.MkPlayer 0) (chosen lobby))) [("Play for ante", "Yes"), ("Planechase", "No"), ("Archenemy", "No"), ("Clock", "10 minutes")]
+      Spec.assertEqWith s "none chosen" (pairs (Lobby.told (Lobby.MkPlayer 0) lobby)) [("Play for ante", "No"), ("Planechase", "No"), ("Archenemy", "No"), ("Clock", "Off"), ("Match", "Single game")]
+      Spec.assertEqWith s "two seats" (pairs (Lobby.told (Lobby.MkPlayer 0) (chosen lobby))) [("Play for ante", "Yes"), ("Planechase", "No"), ("Archenemy", "No"), ("Clock", "10 minutes"), ("Match", "Single game")]
       Spec.assertEqWith s "three seats" (pairs (Lobby.told (Lobby.MkPlayer 0) (chosen three))) [("Variant", "Free-for-All"), ("Play for ante", "Yes"), ("Planechase", "No"), ("Archenemy", "No"), ("Clock", "10 minutes"), ("Attacks", "Attack left"), ("Range of influence", "1 seat")]
-      Spec.assertEqWith s "Planechase" (pairs (Lobby.told (Lobby.MkPlayer 0) (set Lobby.MkPlanechase "" lobby))) [("Play for ante", "No"), ("Planechase", "Yes"), ("Single planar deck", "No"), ("Archenemy", "No"), ("Clock", "Off")]
+      Spec.assertEqWith s "Planechase" (pairs (Lobby.told (Lobby.MkPlayer 0) (set Lobby.MkPlanechase "" lobby))) [("Play for ante", "No"), ("Planechase", "Yes"), ("Single planar deck", "No"), ("Archenemy", "No"), ("Clock", "Off"), ("Match", "Single game")]
 
     Spec.it s "sets each seat's clock from its menu, untimed unless told otherwise, at any count of seats" $ do
       let set value = Lobby.update Lobby.MkClock (Text.pack value)
@@ -447,6 +447,21 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       Spec.assertEqWith s "no rule's option" (Lobby.settings timed) (Lobby.settings lobby)
       Spec.assertEqWith s "the menu" (handled lobby) (Just Lobby.MkClock)
       Spec.assertBool s (Text.isInfixOf (Text.pack "<option value=\"10\" selected=\"\">10 minutes</option>") (Html.toText (Lobby.view timed))) "the time chosen in its menu"
+
+    Spec.it s "CR 100.6a offers a best-of-three match at two seats, no one invited and no archenemy, and plays one only there" $ do
+      let set event value = Lobby.update event (Text.pack value)
+          bestOf = set Lobby.MkMatch "best-of-three"
+          offered l = Html.search (Text.isPrefixOf (Text.pack "<select class=\"deck-menu\" id=\"option-match\"") . Html.toText) (Lobby.view l) >>= \path -> Html.handler (Text.pack "change") path (Lobby.view l)
+          both l = (offered l, Lobby.playsSeries l)
+          here = set (Lobby.MkAdd (Lobby.MkHere Link.MkHandedOver)) "" alone
+      Spec.assertEqWith s "a single game unless chosen" (both lobby) (Just Lobby.MkMatch, False)
+      Spec.assertEqWith s "against a bot" (both (bestOf lobby)) (Just Lobby.MkMatch, True)
+      Spec.assertEqWith s "on a shared screen" (both (bestOf here)) (Just Lobby.MkMatch, True)
+      Spec.assertEqWith s "back to a single game" (both (set Lobby.MkMatch "single" (bestOf lobby))) (Just Lobby.MkMatch, False)
+      Spec.assertEqWith s "alone" (both (bestOf alone)) (Nothing, False)
+      Spec.assertEqWith s "three seats, chosen at two" (both (set (Lobby.MkAdd Lobby.MkBot) "" (bestOf lobby))) (Nothing, False)
+      Spec.assertEqWith s "an archenemy, who always plays first (CR 103.1b)" (both (set Lobby.MkArchenemy "" (bestOf lobby))) (Nothing, False)
+      Spec.assertEqWith s "a player invited" (both (bestOf (set (Lobby.MkAdd Lobby.MkInvited) "" alone))) (Nothing, False)
 
     Spec.it s "shows the saved decks apart from the shipped" $ do
       let holding = Lobby.withDecks (Seq.fromList [a, saved]) Map.empty Map.empty Lobby.new

@@ -16,6 +16,7 @@ import qualified Parun.Play.Opponent as Opponent
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Difficulty as Difficulty
+import qualified Parun.Types.FirstTurn as FirstTurn
 import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.Persona as Persona
 import qualified Parun.Types.PlayOptions as PlayOptions
@@ -38,7 +39,7 @@ spec s =
               ( Right
                   PlayOptions.none
                     { PlayOptions.seed = Key.fromHex (Text.pack key),
-                      PlayOptions.first = Just 3,
+                      PlayOptions.first = FirstTurn.Taken 3,
                       PlayOptions.bots = Map.singleton 1 (Opponent.budgetAt Difficulty.MkEasy PlayOptions.budget, Opponent.weightsOf Persona.MkAggro),
                       PlayOptions.json = True,
                       PlayOptions.save = Just "g.json",

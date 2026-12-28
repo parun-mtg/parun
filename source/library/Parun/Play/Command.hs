@@ -37,6 +37,7 @@ import qualified Parun.Exceptions.Conceded as Conceded
 import qualified Parun.Exceptions.Leaving as Leaving
 import qualified Parun.Extra.Clock as Clock
 import qualified Parun.Extra.Encoding as Encoding.Extra
+import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -60,6 +61,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.Entrant as Entrant
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Format as Format
 import qualified Parun.Types.GameSettings as GameSettings
@@ -81,6 +83,7 @@ import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Scenario as Scenario
+import qualified Parun.Types.Start as Start
 import qualified Parun.Types.Timed as Timed
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified System.Exit as Exit
@@ -453,6 +456,13 @@ relativeTo meta path = case (path, List.dropWhileEnd (/= '/') meta) of
 -- | Each of so many seats' label in a saved game.
 labels :: Natural.Type.Natural -> Map.Map PlayerId.PlayerId Label.Label
 labels count = Map.fromList (fmap (\n -> (idOf n, Label.MkLabel (Text.pack ("player" <> show n)))) [1 .. count])
+
+-- | The seat a saved game names as picked at random to choose who played
+-- first, if one was.
+pickedIn :: Scenario.Scenario -> Maybe PlayerId.PlayerId
+pickedIn scenario = case Scenario.start scenario of
+  Start.FromDecks _ entrants _ (Just picked) -> PlayerId.MkPlayerId . Int.toNaturalSaturating <$> List.elemIndex picked (fmap Entrant.name (NonEmpty.toList entrants))
+  _ -> Nothing
 
 -- | The scenario a game played from this matchup under `settings`, each seat at
 -- its graveyard order in `orders`, the seat `picked` at random to choose the

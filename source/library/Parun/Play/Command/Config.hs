@@ -9,7 +9,6 @@ import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
-import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -23,6 +22,7 @@ import qualified Parun.Play.Command.Flag as Flag
 import qualified Parun.Play.Key as Key
 import qualified Parun.Play.Opponent as Opponent
 import qualified Parun.Types.DataRoot as DataRoot
+import qualified Parun.Types.FirstTurn as FirstTurn
 import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.PlayOptions as PlayOptions
 import qualified Text.Read as Read
@@ -55,11 +55,18 @@ fromFlags fs positional = do
       count = List.genericLength positional :: Natural.Natural
   Monad.unless (help config) $ do
     CommandLine.positionals ["DECK", "DECK"] Nothing positional
-    Foldable.for_ (Foldable.find (> count) (Maybe.maybeToList (PlayOptions.first o) <> Set.toList (Map.keysSet (PlayOptions.bots o) <> PlayOptions.arrangesGraveyard o))) $ \n ->
+    Foldable.for_ (Foldable.find (> count) (firstNamed (PlayOptions.first o) <> Set.toList (Map.keysSet (PlayOptions.bots o) <> PlayOptions.arrangesGraveyard o))) $ \n ->
       Exception.Extra.throw (InvalidOption.MkInvalidOption ("not a seat: " <> show n))
     Foldable.for_ (unplayed o count) $ \n ->
       Exception.Extra.throw (InvalidOption.MkInvalidOption ("seat " <> show n <> " has no player: name it with --bot, or speak the line protocol with --json"))
   pure config {decks = positional}
+
+-- | The seat an answer to who plays first names, if any.
+firstNamed :: FirstTurn.FirstTurn -> [Natural.Natural]
+firstNamed first = case first of
+  FirstTurn.Drawn -> []
+  FirstTurn.ChosenBy n -> [n]
+  FirstTurn.Taken n -> [n]
 
 applyFlag :: (Stack.HasCallStack, Catch.MonadThrow m) => Config -> Flag.Flag -> m Config
 applyFlag config flag =
@@ -78,7 +85,7 @@ applyFlag config flag =
         Flag.ArrangeGraveyard s -> seatNamed s >>= \n -> set o {PlayOptions.arrangesGraveyard = Set.insert n (PlayOptions.arrangesGraveyard o)}
         Flag.Bot s -> seatNamed s >>= \n -> set o {PlayOptions.bots = Map.insert n PlayOptions.bot (PlayOptions.bots o)}
         Flag.Data d -> pure config {dataRoot = DataRoot.MkDataRoot d}
-        Flag.First s -> seatNamed s >>= \n -> set o {PlayOptions.first = Just n}
+        Flag.First s -> seatNamed s >>= \n -> set o {PlayOptions.first = FirstTurn.Taken n}
         Flag.Format s -> set o {PlayOptions.format = Just (Text.pack s)}
         Flag.Help b -> pure config {help = b}
         Flag.Json b -> set o {PlayOptions.json = b}
