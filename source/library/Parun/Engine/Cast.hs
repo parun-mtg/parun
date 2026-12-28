@@ -3237,8 +3237,8 @@ castProposalReads ungated among pid gs =
       inZone zone = Foldable.concatMap (\oid -> proposals oid <> fusedProposals zone oid) (filter among (zoneCandidates zone pid gs))
    in Foldable.concatMap inZone castZones <> Foldable.concatMap proposals (Game.standInsOf pid gs)
 
--- CR 601.3 / 613.1f: is `oid` a graveyard or exiled card no permission can name on this
--- board, in any half or facing? Decided without projecting it, so
+-- CR 601.3 / 613.1f: is `oid` a graveyard or exiled card no permission can name
+-- on this board, in any half or facing? Decided without projecting it, so
 -- castableSpells pays nothing per such card (#6472).
 --
 -- Each of permitsCastFromGraveyard's permissions needs something the card or
@@ -3306,7 +3306,7 @@ castFromQuiet printed ungated gs = not (PlayerEffect.anyCastFromRow printed gs) 
 -- CR 304.1 / 601.3: is `oid` a card in a zone only a CastFrom row opens to
 -- `pid` -- a hand `pid` does not own, or a library (permittedFrom's library
 -- arm) -- on a board where no permission can? Decided without projecting it,
--- as unpermittedWhereItLies decides a graveyard card (#9687):
+-- as unpermittedWhereItLies decides one in a graveyard or exile (#9687):
 -- castFromQuiet rules every such row out, and a card printing no static or
 -- player ability on any face, with no copy stamp (CR 707.2), adds none under
 -- any proposal. permittedOutside needs such a row too, or the copy-cast
