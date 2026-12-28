@@ -228,6 +228,49 @@ side on one machine, the CPU time including loading the cards:
 
 `parun play` and the web client keep playing without finals.
 
+### Samples at the play budget, 2026-12-28
+
+8 and 4 samples of every option, each against 2, over core-set precons, on an
+optimized build of `87c51ded2` (tactical playouts, `--margin 1`), alone on four
+cores; the second command is the first with `--samples 1=4` and its name
+changed to match:
+
+```
+parun ab --jobs 4 --decks precon --batch 2 --max-batches 32 --limit 2400 \
+  --cutoff 40 --finals 0 --samples 1=8 --samples 2=2 samples-8-against-2
+```
+
+| Samples | Verdict | Deals | Won both ways | Lost both ways | Split | Left out | Game win rate | Sign test p | Log likelihood ratio |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 8 against 2 | better | 128 | 22 | 8 | 94 | 4 | 55.6% | 0.016 | 3.32 |
+| 4 against 2 | undecided | 128 | 15 | 9 | 104 | 0 | 52.3% | 0.307 | 0.45 |
+
+Each deal left out holds a game with no result in 40 minutes.
+
+What samples cost, both seats at the same setting and the three settings side
+by side on one machine, a core each, the CPU time including loading the cards:
+
+| Decks | Games each | CPU seconds a turn, 2 samples | 4 | 8 |
+| --- | --- | --- | --- | --- |
+| Mono Red against Rakdos Madness | 8 | 2.1 | 6.2 | 9.2 |
+| Mystical Might against Vampire Onslaught (M12) | 6 | 1.4 | 2.3 | 5.0 |
+| Nature's Fury against Presence of Mind (M10) | 6 | 2.2 | 3.2 | 8.6 |
+| All | 20 | 1.9 | 3.9 | 7.5 |
+
+How many decisions reach `parun play`'s limit of 5 seconds, over three `parun
+play` games of each of those pairings, both seats bots:
+
+| Samples | Decisions | Reached 5 seconds |
+| --- | --- | --- |
+| 2 | 593 | 5 (0.8%) |
+| 4 | 617 | 10 (1.6%) |
+| 8 | 689 | 48 (7.0%) |
+
+`parun ab` has no such limit, so 8 may gain less in play. The rule
+set beforehand was the largest count that is better and takes at most three
+times the CPU a turn of 2. Neither meets it: 8 takes 4.0 times, and 4 isn't
+shown to be better. `parun play`, the web client and `parun match` keep 2.
+
 ## Fitting the evaluation weights
 
 `parun fit` fits the search bot's evaluation weights (`Parun.Types.Weights`)
