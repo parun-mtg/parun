@@ -371,7 +371,7 @@ duplicate quotation who =
       several = Grammar.both (Grammar.admitting (const (/= one)) Number.manifold) (Grammar.before " " (Grammar.after state "tokens that are copies of "))
       minted n g = Grammar.both g (Grammar.both original (Reference.supposing token (excepting quotation (List.sortOn ((/= n) . number) (pronouns <> nouns "the token" "the tokens")))))
       token s = s {Scope.bearer = Set.insert Filter.IsToken (Scope.bearer s)}
-   in Grammar.embed make match (Grammar.choice [minted Oracle.Filter.Singular single, minted Oracle.Filter.Plural several])
+   in Grammar.admitting (\s _ -> not (Scope.tokened s)) $ Grammar.embed make match (Grammar.choice [minted Oracle.Filter.Singular single, minted Oracle.Filter.Plural several])
 
 -- | "For each creature you control, create a token that's a copy of that
 -- creature": a copy of every one of them.

@@ -79,40 +79,23 @@
                 },
                 "effects": [
                   {
-                    "type": "ForEach",
+                    "type": "Discard",
                     "value": {
-                      "body": [
-                        {
-                          "type": "Discard",
+                      "type": "Counted",
+                      "value": {
+                        "player": {
+                          "type": "HolderOfBound",
                           "value": {
-                            "type": "Counted",
-                            "value": {
-                              "player": {
-                                "type": "InSlot",
-                                "value": "player"
-                              },
-                              "quantity": {
-                                "type": "Literal",
-                                "value": 1
-                              }
-                            }
+                            "holder": "Controller",
+                            "hop": "Itself",
+                            "slot": "target"
                           }
+                        },
+                        "quantity": {
+                          "type": "Literal",
+                          "value": 1
                         }
-                      ],
-                      "ref": {
-                        "type": "Players",
-                        "value": {
-                          "players": {
-                            "type": "HolderOfBound",
-                            "value": {
-                              "holder": "Controller",
-                              "hop": "Itself",
-                              "slot": "target"
-                            }
-                          }
-                        }
-                      },
-                      "slot": "player"
+                      }
                     }
                   }
                 ]

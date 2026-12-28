@@ -55,7 +55,7 @@
                 "condition": {
                   "type": "Compares",
                   "value": {
-                    "comparison": "Exactly",
+                    "comparison": "AtLeast",
                     "measured": {
                       "type": "Count",
                       "value": {
@@ -63,33 +63,21 @@
                           "type": "Members"
                         },
                         "filter": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "IsBound",
-                              "value": "target"
-                            },
-                            {
-                              "type": "HasKeywordFamily",
-                              "value": "Rampage"
-                            }
-                          ]
+                          "type": "Not",
+                          "value": {
+                            "type": "HasKeywordFamily",
+                            "value": "Rampage"
+                          }
                         },
                         "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "AnyPlayer"
-                            },
-                            "zone": "Battlefield"
-                          }
+                          "type": "OverBound",
+                          "value": "target"
                         }
                       }
                     },
                     "threshold": {
                       "type": "Literal",
-                      "value": 0
+                      "value": 1
                     }
                   }
                 },

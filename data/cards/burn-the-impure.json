@@ -53,29 +53,14 @@
                           "type": "Members"
                         },
                         "filter": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "IsBound",
-                              "value": "target"
-                            },
-                            {
-                              "type": "HasKeyword",
-                              "value": {
-                                "type": "Infect"
-                              }
-                            }
-                          ]
+                          "type": "HasKeyword",
+                          "value": {
+                            "type": "Infect"
+                          }
                         },
                         "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "AnyPlayer"
-                            },
-                            "zone": "Battlefield"
-                          }
+                          "type": "OverBound",
+                          "value": "target"
                         }
                       }
                     },

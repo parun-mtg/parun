@@ -12,7 +12,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
 import qualified Parun.Oracle.Filter as Oracle.Filter
-import qualified Parun.Oracle.Syntax.Condition as Condition
+import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
@@ -117,7 +117,7 @@ shieldless =
 -- | "A Dinosaur is dealt damage this way", "a player is dealt damage this way".
 harmed :: Grammar Condition.Type.Condition
 harmed =
-  let count f = Condition.compares (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Noun.conjunction (Filter.IsBound Replacement.damagedSlot : Noun.conjuncts f)))) Comparison.AtLeast 1
+  let count f = Comparing.compares (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Noun.conjunction (Filter.IsBound Replacement.damagedSlot : Noun.conjuncts f)))) Comparison.AtLeast 1
       match c = case c of
         Condition.Type.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Filter.And (_ : fs) <- Count.Type.filter n -> Just (Noun.conjunction fs)
         _ -> Nothing
@@ -126,7 +126,7 @@ harmed =
    in Reference.noting (const unnamed) (Grammar.choice [Grammar.exactly "a player is dealt damage this way" playerHarmed, Grammar.embed count match (Grammar.after (Syntax.Cost.articled Noun.Permanent) " is dealt damage this way")])
 
 playerHarmed :: Condition.Type.Condition
-playerHarmed = Condition.compares (Quantity.Count Count.Type.MkCount {Count.Type.scope = Scope.Type.OverPlayers (PlayerRef.EachInSlot Replacement.damagedSlot), Count.Type.filter = Filter.And [], Count.Type.aggregation = Aggregation.Members}) Comparison.AtLeast 1
+playerHarmed = Comparing.compares (Quantity.Count Count.Type.MkCount {Count.Type.scope = Scope.Type.OverPlayers (PlayerRef.EachInSlot Replacement.damagedSlot), Count.Type.filter = Filter.And [], Count.Type.aggregation = Aggregation.Members}) Comparison.AtLeast 1
 
 -- | "~ deals 2 damage to any target", "it deals 1 damage to each creature and
 -- each player", "target creature you control deals damage equal to its power to
@@ -194,7 +194,7 @@ excessive g =
 -- | "Excess damage was dealt this way" (CR 120.10).
 exceeded :: Grammar Condition.Type.Condition
 exceeded =
-  let some slot = Condition.compares (Quantity.InSlot slot) Comparison.AtLeast 1
+  let some slot = Comparing.compares (Quantity.InSlot slot) Comparison.AtLeast 1
       whom = Grammar.choice (Grammar.word "" : fmap (Scope.rarely . Grammar.word) [" to that creature", " to that permanent", " to a permanent"])
       g = Grammar.before "excess damage was dealt" (Grammar.after whom " this way")
    in Grammar.MkGrammar

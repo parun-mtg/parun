@@ -17,7 +17,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Causing as Causing
-import qualified Parun.Oracle.Syntax.Condition as Condition
+import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Effect as Effect
@@ -172,7 +172,7 @@ spread a = case a of
               Just
                 [ Triggered
                     (Quotation.triggering (TriggerCondition.StepBegins StepBegins.MkStepBegins {StepBegins.phase = Phase.Ending EndingStep.EndStep, StepBegins.ordinal = Nothing, StepBegins.scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)}) (designating (Effect.Type.Designate Designate.MkDesignate {Designate.designation = Designation.Solved, Designate.slot = Target.selfSlot, Designate.value = Nothing})))
-                      { TriggeredAbility.intervening = Just (Section.also c (Just (Condition.compares (Quantity.HasDesignation Designation.Solved) Comparison.Exactly 0)))
+                      { TriggeredAbility.intervening = Just (Section.also c (Just (Comparing.compares (Quantity.HasDesignation Designation.Solved) Comparison.Exactly 0)))
                       }
                 ]
             _ -> Nothing
@@ -330,7 +330,7 @@ flashing =
           { CostReduction.amount = ManaCost.MkManaCost [ManaSymbol.Generic 1],
             CostReduction.components = [],
             CostReduction.perEach = q,
-            CostReduction.condition = Just (Condition.least 1 (Quantity.CastUsing (KeywordDesignator.OfKeyword k))),
+            CostReduction.condition = Just (Comparing.least 1 (Quantity.CastUsing (KeywordDesignator.OfKeyword k))),
             CostReduction.whichTargets = Nothing,
             CostReduction.noneTargeted = False,
             CostReduction.direction = CostDirection.Less

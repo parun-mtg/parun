@@ -33,6 +33,7 @@ import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.Actor as Actor
+import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.AttachDirection as AttachDirection
@@ -57,6 +58,7 @@ import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastFrom as CastFrom
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.CoinFlipTrigger as CoinFlipTrigger
@@ -170,7 +172,7 @@ type Grammar = Reference.Grammar
 -- | A trigger condition with its "when", "whenever" or "at", up to the comma.
 condition :: Grammar TriggerCondition.TriggerCondition
 condition =
-  conjoined . Grammar.choice $
+  Reference.noting (const calling) . conjoined . Grammar.choice $
     [ opening "When " "Whenever " once,
       opening "Whenever " "When " recurring,
       Grammar.before "At the beginning of " step,
@@ -182,6 +184,12 @@ condition =
       exerting,
       befalling (noting (\s -> s {Scope.befallen = [Target.hostSlot]}) (Grammar.before "At the beginning of " hosted))
     ]
+
+-- | "That land", of what the event befell, whatever is named after it.
+calling :: Scope.Scope -> Scope.Scope
+calling s = case (Scope.called s, Scope.antecedent s) of
+  ([noun], [slot]) | noun /= Text.pack "creature", slot /= Target.selfSlot, Foldable.elem noun (fmap (Oracle.Filter.cardType Oracle.Filter.Singular) [minBound .. maxBound]) -> s {Scope.worded = ([Text.pack "that " <> noun], slot) : Scope.worded s}
+  _ -> s
 
 -- | Two events said in full, either of which triggers the ability (CR 603.1b):
 -- "When ~ enters and whenever you expend 4". What the words after them may refer
@@ -264,12 +272,12 @@ header intervening =
     [ Grammar.partial (Just . flip (,) Set.empty) (\(c, zones) -> Monad.guard (Set.null zones) *> Just c) $
         Grammar.choice
           [ Grammar.partials
-              [ (\(c, final) -> either (const Nothing) (Just . (,) c) final, \(c, gate) -> Just (c, Right gate)),
+              [ (\(c, final) -> either (const Nothing) (\gate -> Monad.guard (not (moving c && Foldable.any qualifies gate)) *> Just (c, gate)) final, \(c, gate) -> Just (c, Right gate)),
                 (\(c, final) -> either (bounded c) (const Nothing) final, unbounded First),
                 (const Nothing, unbounded During),
                 (const Nothing, unbounded Fighting)
               ]
-              ( Grammar.both condition $
+              ( Grammar.both (Grammar.choice [qualified, condition]) $
                   Grammar.choice
                     [ Grammar.before ", " (Grammar.embed Right (either (const Nothing) Just) intervening),
                       Grammar.exactly " during your turn, " (Left During),
@@ -281,6 +289,65 @@ header intervening =
           ],
       Grammar.after exiled ", "
     ]
+
+-- | Whether the event is an entering or a leaving, whose filter says what the
+-- object was ('qualified').
+moving :: TriggerCondition.TriggerCondition -> Bool
+moving c = case c of
+  TriggerCondition.Enters _ -> True
+  TriggerCondition.Leaves _ -> True
+  _ -> False
+
+-- | Whether it asks if what the event befell was a token or uncast, which
+-- 'qualified' says.
+qualifies :: Condition.Condition -> Bool
+qualifies c = case c of
+  Condition.Compares (Compares.MkCompares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot q)) comparison _) | slot == Target.becameSlot -> case q of
+    Quantity.WasToken -> True
+    Quantity.WasCastFrom from -> comparison == Comparison.Exactly && Maybe.isNothing (CastFrom.from from)
+    _ -> False
+  Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) -> Foldable.elem (Count.filter n) [Filter.IsToken, Filter.Not Filter.IsToken] && Count.scope n == Scope.Type.OverBound BoundReading.AsBound Target.selfSlot
+  _ -> False
+
+-- | What the source or another object was as the event befell it, which card
+-- data says of the object itself: "when ~ dies, if it was a creature", "whenever
+-- another creature you control enters, if it wasn't cast" (CR 603.4, CR 603.10a).
+qualified :: Grammar TriggerCondition.TriggerCondition
+qualified =
+  let uncast = Filter.Not (Filter.WasCastFrom Nothing)
+      own_ f = Filter.And [Filter.IsSource, f]
+      ofOwn f = case f of
+        Filter.And [Filter.IsSource, g] -> Just g
+        _ -> Nothing
+      make (c, f) = case c of
+        TriggerCondition.Enters t | EntersTrigger.permanent t == ActingPermanent.Self, f /= uncast -> Just (TriggerCondition.Enters t {EntersTrigger.permanent = ActingPermanent.Matching (own_ f)})
+        TriggerCondition.Leaves t | LeavesTrigger.permanent t == LeavingPermanent.Self -> Just (TriggerCondition.Leaves t {LeavesTrigger.permanent = LeavingPermanent.Matching (own_ f)})
+        TriggerCondition.Enters t | f == uncast, ActingPermanent.Matching g <- EntersTrigger.permanent t -> Just (TriggerCondition.Enters t {EntersTrigger.permanent = ActingPermanent.Matching (Noun.conjunction (Noun.conjuncts g <> [f]))})
+        _ -> Nothing
+      match c = case c of
+        TriggerCondition.Enters t | ActingPermanent.Matching g <- EntersTrigger.permanent t -> case ofOwn g of
+          Just f -> Just (TriggerCondition.Enters t {EntersTrigger.permanent = ActingPermanent.Self}, f)
+          Nothing -> Monad.guard (Foldable.elem uncast (Noun.conjuncts g)) *> Just (TriggerCondition.Enters t {EntersTrigger.permanent = ActingPermanent.Matching (Noun.conjunction (List.delete uncast (Noun.conjuncts g)))}, uncast)
+        TriggerCondition.Leaves t | LeavingPermanent.Matching g <- LeavesTrigger.permanent t -> fmap ((,) (TriggerCondition.Leaves t {LeavesTrigger.permanent = LeavingPermanent.Self})) (ofOwn g)
+        _ -> Nothing
+      wearing words_ kinds = Grammar.exactly words_ (Filter.HasAttached kinds)
+      aura = Filter.HasSubtype Subtype.Aura
+      equipment = Filter.HasSubtype Subtype.Equipment
+      kind = Cost.single Noun.Permanent
+      denied :: Grammar Noun.Conjunct -> Grammar Noun.Conjunct
+      denied = Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing)
+      being =
+        Grammar.choice
+          [ Grammar.exactly "'s not a token" (Filter.Not Filter.IsToken),
+            Scope.rarely (Grammar.exactly " isn't a token" (Filter.Not Filter.IsToken)),
+            Grammar.exactly " wasn't cast" uncast,
+            wearing " was enchanted" aura,
+            wearing " was equipped" equipment,
+            wearing " was enchanted or equipped" (Filter.Or [aura, equipment]),
+            Grammar.before " was " (Grammar.admitting (const (\f -> f /= Filter.And [])) kind),
+            Grammar.before " wasn't " (denied (Grammar.admitting (const (\f -> f /= Filter.And [])) kind))
+          ]
+   in Grammar.mentioning ", if it" (Grammar.partial make match (Grammar.both condition (Grammar.before ", if it" being)))
 
 -- | What an event says of when it counts.
 data Bound

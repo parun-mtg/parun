@@ -2900,6 +2900,7 @@ library
     Parun.Oracle.Syntax.Changing
     Parun.Oracle.Syntax.Choosing
     Parun.Oracle.Syntax.Combat
+    Parun.Oracle.Syntax.Comparing
     Parun.Oracle.Syntax.Condition
     Parun.Oracle.Syntax.Conditional
     Parun.Oracle.Syntax.Control
@@ -2936,6 +2937,7 @@ library
     Parun.Oracle.Syntax.Picking
     Parun.Oracle.Syntax.Pile
     Parun.Oracle.Syntax.Player
+    Parun.Oracle.Syntax.PlayerCondition
     Parun.Oracle.Syntax.Prevention
     Parun.Oracle.Syntax.Pricing
     Parun.Oracle.Syntax.Prompting

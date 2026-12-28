@@ -239,6 +239,7 @@ scopeOf face =
           Scope.cited = naming,
           Scope.victim = Syntax.Cost.victims paid,
           Scope.announced = announced,
+          Scope.tokened = tells ["created with"],
           Scope.veil = veil,
           -- An X in a cycling cost is that of what cycling triggers too.
           Scope.known = if announced || Text.isInfixOf (Text.pack "cycling {x}") (Text.toLower (Foldable.fold (Face.oracleText face))) then Scope.Announced else Scope.Unknown,
@@ -489,7 +490,8 @@ describedBy heard named =
         [heading <> w]
       legible = not (Foldable.any (Foldable.null . snd) heard)
       known a = legible || Foldable.any (Foldable.elem a . snd) heard
-      worded a = Monad.guard (known a) *> foldMap (\(first, more) -> first : passed a <> more) (List.uncons (wording a))
+      worded a = Monad.guard (known a) *> offering a (wording a)
+      offering a = foldMap (\(first, more) -> first : passed a <> more) . List.uncons
       -- The face's own passage read as that first, any other reading meaning the
       -- same (Parun.OracleReadingSpec).
       passed a = do
@@ -503,7 +505,7 @@ describedBy heard named =
               _ -> t
       bulleted = Text.replace (Text.pack " \8226 ") (Text.pack "\n\8226 ")
       -- The slot a cost counts goes by card data's own name, not the one read.
-      costing r = Monad.guard (Maybe.isJust (Pricing.counted r) || known (Ability.Costing r)) *> Ability.render (Text.pack "this spell") (scopeOf face) (Ability.Costing r)
+      costing r = Monad.guard (Maybe.isJust (Pricing.counted r) || known (Ability.Costing r)) *> offering (Ability.Costing r) (Ability.render (Text.pack "this spell") (scopeOf face) (Ability.Costing r))
       -- A rule in no sentence read: only a face with no text has it said alone.
       rows :: (Show a) => Kind -> (Face.Face Card.Card -> [a]) -> (a -> RuleAbilities.RuleAbilities) -> [Described]
       rows k held rule = each k (\r -> Monad.guard (Foldable.null heard) *> wording (Ability.Static mempty {Static.rules = rule r})) (held bared)

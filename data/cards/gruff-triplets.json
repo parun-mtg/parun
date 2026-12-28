@@ -47,33 +47,23 @@
         {
           "condition": {
             "type": "Enters",
-            "value": {}
-          },
-          "intervening": {
-            "type": "Compares",
             "value": {
-              "comparison": "AtLeast",
-              "measured": {
-                "type": "Count",
+              "permanent": {
+                "type": "Matching",
                 "value": {
-                  "aggregation": {
-                    "type": "Members"
-                  },
-                  "filter": {
-                    "type": "Not",
-                    "value": {
-                      "type": "IsToken"
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "IsSource"
+                    },
+                    {
+                      "type": "Not",
+                      "value": {
+                        "type": "IsToken"
+                      }
                     }
-                  },
-                  "scope": {
-                    "type": "OverBound",
-                    "value": "self"
-                  }
+                  ]
                 }
-              },
-              "threshold": {
-                "type": "Literal",
-                "value": 1
               }
             }
           },

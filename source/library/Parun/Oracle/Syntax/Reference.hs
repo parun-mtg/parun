@@ -238,7 +238,11 @@ asWorded =
   let named s = Grammar.choice (Foldable.concatMap (\(ws, slot) -> fmap (\w -> Grammar.exactly (Text.unpack w) slot) ws) (Scope.worded s))
       -- "That spell or ability's controller gains control of that creature".
       kindOf slot s = if slot == Trigger.targetingObject then [Text.pack "object"] else Scope.called s
-      chosen_ slot s = s {Scope.antecedent = [slot], Scope.called = kindOf slot s, Scope.plural = False, Scope.unread = Set.delete slot (Scope.unread s)}
+      -- "Tap target creature. If that land is an Island, that creature doesn't
+      -- untap": the land is no creature, so the target is still the one.
+      chosen_ slot s
+        | slot == Target.becameSlot, Just target <- Scope.creature s, Foldable.elem target (Scope.antecedent s) = reading slot s
+        | otherwise = s {Scope.antecedent = [slot], Scope.called = kindOf slot s, Scope.plural = False, Scope.unread = Set.delete slot (Scope.unread s)}
    in noting chosen_ Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the ", "that "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s slot -> Grammar.render (named s) s slot}
 
 -- | "That creature or planeswalker", or "that permanent", as the target was
@@ -990,16 +994,17 @@ widowed = Foldable.elem Trigger.departedCard . Scope.befallen
 remains :: Grammar SlotName.SlotName
 remains = Grammar.admitting (\s _ -> widowed s && Set.member (Filter.HasSubtype Subtype.Aura) (Scope.kinds s)) (Grammar.exactly self Target.becameSlot)
 
--- | "The sacrificed creature", sacrificed to pay the cost, which is then what
--- "it" means (CR 608.2c).
+-- | "The sacrificed creature" or "the discarded card", which paid the cost and is
+-- then what "it" means (CR 608.2c).
 victim :: Grammar SlotName.SlotName
 victim =
   noting (\slot s -> s {Scope.antecedent = [slot], Scope.called = [], Scope.gathered = Nothing, Scope.plural = False}) $
-    Grammar.MkGrammar
-      { Grammar.opens = Grammar.starting ["the sacrificed "],
-        Grammar.parse = \s t -> Grammar.parse (Grammar.choice (fmap (\noun -> Grammar.exactly ("the sacrificed " <> Text.unpack noun) Target.sacrificedSlot) (Scope.victim s))) s t,
-        Grammar.render = \s slot -> Monad.guard (slot == Target.sacrificedSlot) *> fmap (\noun -> (Text.pack "the sacrificed " <> noun, s)) (Scope.victim s)
-      }
+    let spent s = Grammar.choice (fmap (\noun -> Grammar.exactly ("the sacrificed " <> Text.unpack noun) Target.sacrificedSlot) (Scope.victim s) <> (Monad.guard (Scope.discarding s) *> [Grammar.exactly "the discarded card" Target.discardedSlot]))
+     in Grammar.MkGrammar
+          { Grammar.opens = Grammar.starting ["the sacrificed ", "the discarded "],
+            Grammar.parse = \s t -> Grammar.parse (spent s) s t,
+            Grammar.render = \s slot -> Grammar.render (spent s) s slot
+          }
 
 -- | "Its controller", "that creature's owner": who holds an object named already
 -- (CR 108.3, CR 109.4).

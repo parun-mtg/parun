@@ -17,6 +17,7 @@ import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
+import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
@@ -95,7 +96,7 @@ repeated act =
 
 -- | When a change applies: a turn, or anything a static ability may ask.
 turns :: Grammar Condition.Type.Condition
-turns = Grammar.choice [Grammar.exactly "during your turn" Condition.yourTurn, Grammar.exactly "during turns other than yours" (Condition.compares (Quantity.IsActivePlayer Reference.you) Comparison.Exactly 0)]
+turns = Grammar.choice [Grammar.exactly "during your turn" Condition.yourTurn, Grammar.exactly "during turns other than yours" (Comparing.compares (Quantity.IsActivePlayer Reference.you) Comparison.Exactly 0)]
 
 -- | When a spell's own cost changes, besides how often.
 data Gate

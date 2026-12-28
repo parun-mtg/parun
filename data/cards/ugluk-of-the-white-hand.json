@@ -73,56 +73,36 @@
               {
                 "clauses": [
                   {
-                    "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "AtLeast",
-                        "measured": {
-                          "type": "Count",
-                          "value": {
-                            "aggregation": {
-                              "type": "Members"
-                            },
-                            "filter": {
-                              "type": "Or",
-                              "value": [
-                                {
-                                  "type": "HasSubtype",
-                                  "value": "Goblin"
-                                },
-                                {
-                                  "type": "HasSubtype",
-                                  "value": "Orc"
-                                }
-                              ]
-                            },
-                            "scope": {
-                              "type": "OverBound",
-                              "value": "thatDepartedPermanent"
-                            }
-                          }
-                        },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 1
-                        }
-                      }
-                    },
                     "effects": [
                       {
-                        "type": "PutCounters",
+                        "type": "BindAmount",
                         "value": {
-                          "kind": {
-                            "type": "PlusOnePlusOne"
-                          },
                           "quantity": {
-                            "type": "Literal",
-                            "value": 2
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasSubtype",
+                                    "value": "Goblin"
+                                  },
+                                  {
+                                    "type": "HasSubtype",
+                                    "value": "Orc"
+                                  }
+                                ]
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "thatDepartedPermanent"
+                              }
+                            }
                           },
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "self"
-                          }
+                          "slot": "asked"
                         }
                       }
                     ]
@@ -131,31 +111,10 @@
                     "condition": {
                       "type": "Compares",
                       "value": {
-                        "comparison": "AtMost",
+                        "comparison": "Exactly",
                         "measured": {
-                          "type": "Count",
-                          "value": {
-                            "aggregation": {
-                              "type": "Members"
-                            },
-                            "filter": {
-                              "type": "Or",
-                              "value": [
-                                {
-                                  "type": "HasSubtype",
-                                  "value": "Goblin"
-                                },
-                                {
-                                  "type": "HasSubtype",
-                                  "value": "Orc"
-                                }
-                              ]
-                            },
-                            "scope": {
-                              "type": "OverBound",
-                              "value": "thatDepartedPermanent"
-                            }
-                          }
+                          "type": "InSlot",
+                          "value": "asked"
                         },
                         "threshold": {
                           "type": "Literal",
@@ -173,6 +132,40 @@
                           "quantity": {
                             "type": "Literal",
                             "value": 1
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "condition": {
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "AtLeast",
+                        "measured": {
+                          "type": "InSlot",
+                          "value": "asked"
+                        },
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 1
+                        }
+                      }
+                    },
+                    "effects": [
+                      {
+                        "type": "PutCounters",
+                        "value": {
+                          "kind": {
+                            "type": "PlusOnePlusOne"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 2
                           },
                           "ref": {
                             "type": "InSlot",

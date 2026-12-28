@@ -14,6 +14,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Text as Text.Extra
+import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
@@ -120,12 +121,12 @@ sections ts = case ts of
 -- | When what a symbol qualifies functions, where something decides that.
 gate :: Symbol -> Maybe Condition.Type.Condition
 gate s =
-  let atLeast q = Condition.compares q Comparison.AtLeast
+  let atLeast q = Comparing.compares q Comparison.AtLeast
       levels = Quantity.ObjectCounters CounterKind.Level
       charges = Quantity.ObjectCounters (CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "charge")))
    in case s of
         Level a Nothing _ -> Just (atLeast levels a)
-        Level a (Just b) _ -> Just (Condition.Type.All [atLeast levels a, Condition.compares levels Comparison.AtMost b])
+        Level a (Just b) _ -> Just (Condition.Type.All [atLeast levels a, Comparing.compares levels Comparison.AtMost b])
         Station n _ -> Just (atLeast charges n)
         Bar _ n -> Just (atLeast Quantity.ClassLevel n)
         Solved -> Just (atLeast (Quantity.HasDesignation Designation.Solved) 1)

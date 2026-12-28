@@ -242,7 +242,6 @@
                             "type": "InSlot",
                             "value": "target"
                           },
-                          "slot": "returned",
                           "zone": "Hand"
                         }
                       }
@@ -264,8 +263,8 @@
                               "value": "Green"
                             },
                             "scope": {
-                              "type": "OverBoundBeforeMove",
-                              "value": "returned"
+                              "type": "OverBound",
+                              "value": "target"
                             }
                           }
                         },

@@ -137,10 +137,6 @@
                       "value": "Wizard"
                     },
                     {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
                       "type": "HeldBy",
                       "value": {
                         "holder": "Controller",
@@ -157,13 +153,13 @@
             "Command"
           ],
           "intervening": {
-            "type": "Compares",
-            "value": {
-              "comparison": "AtLeast",
-              "measured": {
-                "type": "Plus",
+            "type": "Any",
+            "value": [
+              {
+                "type": "Compares",
                 "value": {
-                  "left": {
+                  "comparison": "AtLeast",
+                  "measured": {
                     "type": "Count",
                     "value": {
                       "aggregation": {
@@ -184,7 +180,17 @@
                       }
                     }
                   },
-                  "right": {
+                  "threshold": {
+                    "type": "Literal",
+                    "value": 1
+                  }
+                }
+              },
+              {
+                "type": "Compares",
+                "value": {
+                  "comparison": "AtLeast",
+                  "measured": {
                     "type": "Count",
                     "value": {
                       "aggregation": {
@@ -204,14 +210,14 @@
                         }
                       }
                     }
+                  },
+                  "threshold": {
+                    "type": "Literal",
+                    "value": 1
                   }
                 }
-              },
-              "threshold": {
-                "type": "Literal",
-                "value": 1
               }
-            }
+            ]
           },
           "modal": {
             "modes": [

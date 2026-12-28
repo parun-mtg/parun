@@ -83,7 +83,7 @@
                       {
                         "type": "Search",
                         "value": {
-                          "destination": "Stay",
+                          "destination": "Exile",
                           "filter": {
                             "type": "And",
                             "value": []
@@ -99,25 +99,7 @@
                           "searcher": {
                             "type": "Relative",
                             "value": "You"
-                          },
-                          "slot": "found"
-                        }
-                      },
-                      {
-                        "type": "MoveToZone",
-                        "value": {
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "found"
-                          },
-                          "zone": "Exile"
-                        }
-                      },
-                      {
-                        "type": "Shuffle",
-                        "value": {
-                          "type": "InSlot",
-                          "value": "target"
+                          }
                         }
                       }
                     ]

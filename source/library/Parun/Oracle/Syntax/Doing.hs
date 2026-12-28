@@ -16,7 +16,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
-import qualified Parun.Oracle.Syntax.Condition as Condition
+import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
@@ -241,14 +241,14 @@ happened =
         let kind = if Scope.carded d then Noun.Card else Noun.Permanent
             way tense verb = " " <> tense <> " " <> Text.unpack verb <> " this way"
             one ((_, k), _) = k == 1
-            counted ((comparison, k), f) = Condition.compares (Quantity.Count (Count.done d f)) comparison k
+            counted ((comparison, k), f) = Comparing.compares (Quantity.Count (Count.done d f)) comparison k
             uncounted c = case c of
               Condition.Type.Compares (Compares.MkCompares (Quantity.Count n) comparison (Quantity.Literal k)) -> fmap ((,) (comparison, k)) (Count.undone d n)
               _ -> []
          in do
               verb <- Scope.participles d
               (tense, number) <- [("was", True), ("is", True), ("were", False), ("are", False)]
-              let said = Grammar.admitting (const ((== number) . one)) (Grammar.closed (Condition.anySome kind) (way tense verb))
+              let said = Grammar.admitting (const ((== number) . one)) (Grammar.closed (Comparing.anySome kind) (way tense verb))
               [Grammar.MkGrammar {Grammar.opens = Grammar.opens said, Grammar.parse = \s t -> fmap (\(x, after, rest) -> (counted x, after, rest)) (Grammar.parse said s t), Grammar.render = \s c -> Foldable.concatMap (Grammar.render said s) (uncounted c)}]
       -- "It" is what the instruction was done to, if it was one thing, and is
       -- not the source.
@@ -261,7 +261,7 @@ happened =
         slot <- foldMap pure (Scope.subject d)
         verb <- Scope.participles d
         tense <- ["is", "was"]
-        let any_ = Condition.compares (Quantity.Count (Count.done d (Filter.And []))) Comparison.AtLeast 1
+        let any_ = Comparing.compares (Quantity.Count (Count.done d (Filter.And []))) Comparison.AtLeast 1
         [Grammar.partial (\x -> Monad.guard (x == slot) *> Just any_) (\c -> Monad.guard (c == any_) *> Just slot) (Grammar.after (Grammar.choice [Reference.that, Grammar.exactly Reference.self Target.selfSlot]) (" " <> tense <> " " <> Text.unpack verb <> " this way"))]
       whole s = Grammar.choice (Foldable.concatMap (\d -> agreeing d <> same d) (Scope.wrought s))
    in Grammar.MkGrammar

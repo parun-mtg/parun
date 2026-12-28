@@ -292,4 +292,5 @@ spending costs before =
                     then sacrificed {Scope.antecedent = filter (== Target.selfSlot) (Scope.antecedent s), Scope.befallen = [Target.sacrificedSlot], Scope.called = [], Scope.gathered = Nothing, Scope.plural = False, Scope.joint = []}
                     else sacrificed
           | Syntax.Cost.banishes (Cost.Type.components cost) -> s {Scope.banishing = True}
+          | Syntax.Cost.discards (Cost.Type.components cost) -> s {Scope.discarding = True}
         _ -> s
