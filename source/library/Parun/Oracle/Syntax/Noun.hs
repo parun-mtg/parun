@@ -1010,3 +1010,12 @@ foremost kind plain =
             among CandidateScope.EveryCandidate [theirs] " your opponents control",
             alone
           ]
+
+-- | What one of a filter's permanents may be called: "Hero", "land".
+callings :: Conjunct -> [Text.Text]
+callings =
+  let noun f = case f of
+        Filter.HasSubtype s -> [Subtype.subtypeWord s]
+        Filter.HasCardType t -> [Oracle.Filter.cardType Oracle.Filter.Singular t]
+        _ -> []
+   in Foldable.concatMap noun . conjuncts

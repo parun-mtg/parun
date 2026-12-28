@@ -171,25 +171,22 @@
                                 "value": [
                                   {
                                     "count": {
-                                      "type": "AgainstSlot",
+                                      "type": "Plus",
                                       "value": {
-                                        "quantity": {
-                                          "type": "Plus",
+                                        "left": {
+                                          "type": "AgainstSlot",
                                           "value": {
-                                            "left": {
+                                            "quantity": {
                                               "type": "Measure",
                                               "value": "ManaValue"
                                             },
-                                            "right": {
-                                              "type": "Negate",
-                                              "value": {
-                                                "type": "Literal",
-                                                "value": 4
-                                              }
-                                            }
+                                            "slot": "thatSpell"
                                           }
                                         },
-                                        "slot": "thatSpell"
+                                        "right": {
+                                          "type": "Literal",
+                                          "value": -4
+                                        }
                                       }
                                     },
                                     "kind": {

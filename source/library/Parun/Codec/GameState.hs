@@ -100,6 +100,7 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.History as History
+import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.Limits as Limits.Type
 import qualified Parun.Types.LoopTally as LoopTally.Type
 import qualified Parun.Types.MatchScope as MatchScope
@@ -230,7 +231,7 @@ codec resolve =
                   Bookkeeping.nextTimestamp = nextTimestamp,
                   Bookkeeping.nextEventGroup = nextEventGroup,
                   Bookkeeping.eventGroupDepth = eventGroupDepth,
-                  Bookkeeping.printings = printings,
+                  Bookkeeping.printings = KnownPrintings.fromMap printings,
                   -- Derived rather than written: see the note above.
                   Bookkeeping.printingIds = invert printings,
                   Bookkeeping.lookedUp = lookedUp,
@@ -411,7 +412,7 @@ codec resolve =
       <*> Fields.defaulted "result" Nothing (Common.maybe Result.codec) GameState.result
       <*> Fields.defaulted "restartSignal" RestartSignal.Type.Playing RestartSignal.codec GameState.restartSignal
       <*> Fields.required "nextObjectId" ObjectId.codec (Bookkeeping.nextObjectId . GameState.bookkeeping)
-      <*> Fields.defaulted "printings" Map.empty (Common.naturalMap PrintingId.codec (Printing.reference resolve)) (Bookkeeping.printings . GameState.bookkeeping)
+      <*> Fields.defaulted "printings" Map.empty (Common.naturalMap PrintingId.codec (Printing.reference resolve)) (KnownPrintings.byId . Bookkeeping.printings . GameState.bookkeeping)
       <*> Fields.defaulted "lookedUp" Set.empty (Common.set PrintingId.codec) (Bookkeeping.lookedUp . GameState.bookkeeping)
       <*> Fields.defaulted "referenceNames" Map.empty (Common.keyedList (Common.keyValue (Filter.codec Keyword.codec) (Common.set CardName.codec))) (Bookkeeping.referenceNames . GameState.bookkeeping)
       <*> Fields.defaulted "referenceCards" Map.empty (Common.keyedList (Common.keyValue (Filter.codec Keyword.codec) (Common.keyedList (Common.keyValue CardName.codec PrintingId.codec)))) (Bookkeeping.referenceCards . GameState.bookkeeping)

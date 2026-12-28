@@ -149,6 +149,18 @@ game took 60 to 70 seconds against 6), whatever `wasm-opt` level or nursery
 size it is given. In Chromium a bot's turn took about 8 to 16 seconds before
 the finals were dropped, over a few games too unalike to compare builds by.
 
+Cheaper priority menus and projections (#16347), 2026-12-28, the same games
+move for move at `--cutoff 40 --finals 0`: two games of each pairing, seed
+`16347` and 59 zeros, `+RTS -N1` on an idle host, the median of three runs:
+
+| Pairing | CPU seconds a turn before | After |
+| --- | --- | --- |
+| Pauper, Mono Red against Rakdos Madness | 2.69 | 1.73 |
+| Magic 2010, Death's Minions against Nature's Fury | 1.15 | 0.92 |
+
+One run strays up to 20% from the median. No function is over 5% of the
+profile now.
+
 ## Mono Red again, 2026-12-22
 
 `parun match`'s default budget with those rules, an optimized build, three or
@@ -227,6 +239,25 @@ side on one machine, the CPU time including loading the cards:
 | Nature's Fury against Presence of Mind (M10) | 6 | 2.6 | 1.8 |
 
 `parun play` and the web client keep playing without finals.
+
+### The search tree at the play budget, 2026-12-28
+
+`--method 1=tree` against `flat` at `--cutoff 40 --finals 0`, over core-set
+precons, on four cores in one sitting of about an hour and a half, built from
+`87c51ded2`:
+
+```
+parun ab --jobs 4 --decks precon --batch 2 --max-batches 32 --limit 1200 \
+  --cutoff 40 --finals 0 --method 1=tree tree-against-flat
+```
+
+| Verdict | Deals | Won both ways | Lost both ways | Split | Left out | Game win rate | Sign test p |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| not better | 64 | 4 | 9 | 51 | 0 | 46.1% | 0.267 |
+
+The test stopped after 16 batches at a log likelihood ratio of -3.25, past
+"not better" at -2.94. 13 deals that count can't say the tree is worse. `flat`
+stays the default, and `--method tree` stays available.
 
 ## Fitting the evaluation weights
 

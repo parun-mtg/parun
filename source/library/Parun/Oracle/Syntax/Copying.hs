@@ -373,6 +373,41 @@ duplicate quotation who =
       token s = s {Scope.bearer = Set.insert Filter.IsToken (Scope.bearer s)}
    in Grammar.embed make match (Grammar.choice [minted Oracle.Filter.Singular single, minted Oracle.Filter.Plural several])
 
+-- | "For each creature you control, create a token that's a copy of that
+-- creature": a copy of every one of them.
+mirrored :: Grammar [Modification] -> PlayerRef.PlayerRef -> Grammar Effect
+mirrored quotation who =
+  let each = SlotName.MkSlotName (Text.pack "each")
+      turned from to e = case e of
+        Effect.CreateCopy c | CreateCopy.original c == CopyOriginal.OfObject from -> Just (Effect.CreateCopy c {CreateCopy.original = CopyOriginal.OfObject to})
+        _ -> Nothing
+      whole fs = ObjectRef.EachMatching (Noun.conjunction fs)
+      inside fs s = (Reference.bearing fs s) {Scope.antecedent = [each], Scope.befallen = [], Scope.called = Noun.callings (Noun.conjunction fs) <> [Text.pack "permanent"], Scope.gathered = Nothing, Scope.plural = False}
+      -- Phrased as an instruction on each of them, whose target it may announce.
+      phrase :: Grammar [Noun.Conjunct]
+      phrase =
+        Grammar.partial
+          (\r -> case r of ObjectRef.EachMatching f -> Just (Noun.conjuncts f); _ -> Nothing)
+          (Just . whole)
+          (Grammar.before "for " (Grammar.after (Reference.every "each " Oracle.Filter.Singular) ", create "))
+      one = duplicate quotation who
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.starting ["for each "],
+          Grammar.parse = \s t -> do
+            (fs, s1, t1) <- Grammar.parse phrase s t
+            (e, after, rest) <- Grammar.parse one (inside fs s1) t1
+            whole_ <- foldMap pure (turned (ObjectRef.InSlot each) (whole fs) e)
+            pure (whole_, after {Scope.antecedent = Scope.antecedent s}, rest),
+          Grammar.render = \s e -> do
+            fs <- case e of
+              Effect.CreateCopy c | CopyOriginal.OfObject (ObjectRef.EachMatching f) <- CreateCopy.original c -> [Noun.conjuncts f]
+              _ -> []
+            inner <- foldMap pure (turned (whole fs) (ObjectRef.InSlot each) e)
+            (t1, s1) <- Grammar.render phrase s fs
+            (t2, after) <- Grammar.render one (inside fs s1) inner
+            [(t1 <> t2, after {Scope.antecedent = Scope.antecedent s})]
+        }
+
 -- | "Copy that spell twice. You may choose new targets for the copies" (CR
 -- 707.10), "copy it, except the copy isn't legendary", or what another player may
 -- do: "copy ~ and may choose a new target for that copy".

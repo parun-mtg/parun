@@ -30,42 +30,30 @@
               {
                 "effects": [
                   {
-                    "type": "ForEach",
+                    "type": "CreateCopy",
                     "value": {
-                      "body": [
-                        {
-                          "type": "CreateCopy",
+                      "original": {
+                        "type": "OfObject",
+                        "value": {
+                          "type": "EachMatching",
                           "value": {
-                            "original": {
-                              "type": "OfObject",
-                              "value": {
-                                "type": "InSlot",
-                                "value": "creature"
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              },
+                              {
+                                "type": "HeldByBound",
+                                "value": {
+                                  "holder": "Controller",
+                                  "slot": "target"
+                                }
                               }
-                            }
+                            ]
                           }
                         }
-                      ],
-                      "ref": {
-                        "type": "EachMatching",
-                        "value": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Creature"
-                            },
-                            {
-                              "type": "HeldByBound",
-                              "value": {
-                                "holder": "Controller",
-                                "slot": "target"
-                              }
-                            }
-                          ]
-                        }
-                      },
-                      "slot": "creature"
+                      }
                     }
                   }
                 ]

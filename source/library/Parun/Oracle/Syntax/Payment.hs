@@ -127,6 +127,18 @@ payable = Reference.noting (spending . snd) . yours . Grammar.before "you may " 
 whenPaid :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
 whenPaid g = announcing (Grammar.embed (uncurry (paying (PayBranch.IfPaid Nothing))) paid (Grammar.both payable g))
 
+-- | "Sacrifice a creature", which you must where you can, and what is done where
+-- you did.
+sacrificing :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
+sacrificing g =
+  let given (_, cost :| others) = Foldable.null others && Foldable.all (== ManaCost.MkManaCost []) (Cost.Type.mana cost) && (case Foldable.toList (Cost.Type.components cost) of [CostComponent.Sacrifice _] -> True; _ -> False)
+      duty o c = c {Clause.payGate = fmap (\p -> p {PayGate.obligation = o}) (Clause.payGate c)}
+   in announcing $
+        Grammar.embed
+          (\(p, es) -> duty PayObligation.Mandatory (paying (PayBranch.IfPaid Nothing) p es))
+          (\c -> Monad.guard (fmap PayGate.obligation (Clause.payGate c) == Just PayObligation.Mandatory) *> paid (duty PayObligation.Optional c))
+          (Grammar.both (Reference.noting (spending . snd) (Grammar.admitting (const given) (yours (Syntax.Cost.options Syntax.Cost.Base)))) g)
+
 -- | "You may pay {2}. If you do, draw a card".
 gated :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
 gated = Reference.noting (\_ s -> s {Scope.lent = Maybe.isJust (Scope.pile s)}) . whenPaid . Grammar.before ". if you do, "
@@ -179,7 +191,11 @@ unless priceable =
             Grammar.both (Grammar.after Reference.player " ") (Syntax.Cost.options Syntax.Cost.Third),
             Grammar.both Reference.severally (Syntax.Cost.options Syntax.Cost.Plural)
           ]
-   in Grammar.mentioning " unless " . announcing $
+      -- "Counter target spell unless its controller pays {1}. That player ...".
+      payer c s = case fmap PayGate.payer (Clause.payGate c) of
+        Just p@(PlayerRef.HolderOfBound {}) | Maybe.isNothing (Scope.person s) -> s {Scope.whom = Just p}
+        _ -> s
+   in Grammar.mentioning " unless " . Reference.noting payer . announcing $
         Grammar.embed
           (\(es, (costs, price)) -> pricing price (paying PayBranch.IfNotPaid costs es))
           (\c -> fmap (\(costs, es) -> (es, (costs, priceOf c))) (paid c))

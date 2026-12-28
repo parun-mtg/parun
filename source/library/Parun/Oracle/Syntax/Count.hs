@@ -176,7 +176,8 @@ pile =
             Reference.possessed Reference.holder,
             Reference.chosenTheir,
             -- What each player of several does is counted for that player.
-            Grammar.admitting (\s _ -> Foldable.null (Scope.person s) && Scope.whom s /= Just Reference.chosenPlayer) (Grammar.exactly "their" PlayerRef.Candidate)
+            Grammar.admitting (\s _ -> Foldable.null (Scope.person s) && Scope.whom s /= Just Reference.chosenPlayer) (Grammar.choice [Grammar.exactly "their" PlayerRef.Candidate, Grammar.admitting (\s _ -> Maybe.isNothing (Scope.whom s) || Scope.whom s == Just (PlayerRef.Relative PlayerRelation.Opponent)) (Scope.rarely (Grammar.exactly "that player's" PlayerRef.Candidate))]),
+            Reference.possessed Reference.whomever
           ]
       -- Every player's.
       every = [Grammar.exactly " in all graveyards" (Zone.Graveyard, anyone), Grammar.exactly " in each graveyard" (Zone.Graveyard, anyone), Grammar.exactly " in your opponents' graveyards" (Zone.Graveyard, PlayerRef.Relative PlayerRelation.Opponent)]
@@ -390,8 +391,8 @@ counters noun =
         Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot Quantity.ObjectCountersOfAnyKind) -> Just ((), slot)
         _ -> Nothing
    in Grammar.choice
-        [ Grammar.embed make match (Grammar.both (Grammar.after CounterWord.counterKind noun) (Grammar.choice [itself, Reference.granting])),
-          Grammar.embed makeAny matchAny (Grammar.both every (Reference.preferring itself (Reference.pronoun "it")))
+        [ Grammar.embed make match (Grammar.both (Grammar.after CounterWord.counterKind noun) (Grammar.choice [itself, Reference.granting, Reference.lastKnown Reference.that])),
+          Grammar.embed makeAny matchAny (Grammar.both every (Reference.preferring itself (Grammar.choice [Reference.pronoun "it", Reference.lastKnown Reference.that])))
         ]
 
 -- | "Experience counters you have", "poison counter your opponents have" (CR
@@ -566,7 +567,11 @@ characteristic =
                   fmap (\((), after, rest) -> (slot, after, rest)) (Grammar.parse g s t),
                 Grammar.render = \s slot -> Monad.guard (Foldable.elem slot (card s)) *> Grammar.render g s ()
               }
-      whose = Reference.lastKnown (Grammar.choice [named, Reference.possessed Reference.granting, Reference.pronoun "its", Scope.rarely (Reference.pronoun "his"), Scope.rarely (Reference.pronoun "her"), Reference.possessed Reference.that, Reference.possessed revealed, Reference.possessed Reference.victim, Reference.possessed theSpell])
+      whose = Reference.lastKnown (Grammar.choice [named, Reference.possessed Reference.granting, Reference.pronoun "its", Scope.rarely (Reference.pronoun "his"), Scope.rarely (Reference.pronoun "her"), Reference.possessed Reference.that, Reference.possessed revealed, Reference.possessed interred, Reference.possessed Reference.victim, Reference.possessed theSpell])
+      -- A card targeted in a graveyard and exiled from it.
+      interred =
+        let card s = foldMap (\slot -> Monad.guard (Scope.adrift s == Just slot) *> [slot]) (Scope.interred s)
+         in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that card"], Grammar.parse = \s t -> Grammar.parse (Grammar.choice (fmap (Grammar.exactly "that card") (card s))) s t, Grammar.render = \s slot -> Grammar.render (Grammar.choice (fmap (Grammar.exactly "that card") (card s))) s slot}
       -- A card just revealed (CR 701.20a).
       revealed =
         let card s = Grammar.choice (foldMap (\(slot, _) -> [Grammar.exactly "that card" slot, Grammar.exactly "the revealed card" slot]) (Scope.exposed s))
@@ -582,7 +587,7 @@ characteristic =
             [ Grammar.both (Grammar.after whose " ") measures,
               Grammar.both (Grammar.after atop " ") measures,
               Grammar.both (Grammar.after (Reference.possessed (Reference.targetPermanent Oracle.Filter.Singular)) " ") measures,
-              Grammar.partial (\(m, slot) -> Just (slot, m)) (\(slot, m) -> Just (m, slot)) (Grammar.both (Grammar.before "the " (Grammar.after measures " of ")) (Reference.targetPermanent Oracle.Filter.Singular))
+              Grammar.partial (\(m, slot) -> Just (slot, m)) (\(slot, m) -> Just (m, slot)) (Grammar.both (Grammar.before "the " (Grammar.after measures " of ")) (Grammar.choice [Reference.targetPermanent Oracle.Filter.Singular, Scope.rarely Reference.thatSpell]))
             ]
         )
 
@@ -749,6 +754,10 @@ defining :: (Eq a) => (Quantity.Quantity -> a -> a) -> (a -> Maybe (Quantity.Qua
 defining share unshare g =
   let clause = Text.pack ", where x is "
       undefine s = s {Scope.defined = Nothing}
+      -- "Destroy target creature. Create X tokens, where X is that creature's mana
+      -- value": no token is what they are numbered by.
+      earlier s after = if Scope.called after == [Text.pack "token"] || Foldable.null (Scope.antecedent after) then naming s after else after
+      naming s after = after {Scope.antecedent = Scope.antecedent s, Scope.befallen = Scope.befallen s, Scope.called = Scope.called s, Scope.gathered = Scope.gathered s, Scope.plural = Scope.plural s}
       -- "Where X is the number of cards exiled this way", of the number a cost
       -- announced, which is X already.
       paid = Quantity.InSlot Target.xSlot
@@ -767,7 +776,7 @@ defining share unshare g =
                      -- An X nothing has announced is the one defined here.
                      (bare, before, rest) <- Grammar.parse g s {Scope.known = Scope.Announced} t
                      closing <- foldMap pure (Text.stripPrefix clause rest)
-                     (q, closed, end) <- Grammar.parse amount before closing
+                     (q, closed, end) <- Grammar.parse amount (earlier s before) closing
                      (a, after, again) <- Grammar.parse g s {Scope.defined = Just q} t
                      -- An X it does not define is another's. One divided among
                      -- targets is on their slot.
@@ -783,6 +792,6 @@ defining share unshare g =
               Nothing -> Monad.guard (Maybe.isNothing shared) *> ((t, after) : told t after)
               Just q -> do
                 Monad.guard (maybe (share q a == a) ((== q) . fst) shared)
-                (n, end) <- Grammar.render amount after q
-                [(t <> Text.pack ", where X is " <> n, undefine end)]
+                (n, end) <- Grammar.render amount (earlier s after) q
+                [(t <> Text.pack ", where X is " <> n, undefine (naming after end))]
         }

@@ -760,7 +760,7 @@ permanent slot verb make match =
       -- "That player", of a creature an opponent controls.
       theirs fs = Monad.guard (Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)) fs) *> Just (PlayerRef.HolderOfBound Holder.Controller Hop.Itself slot)
    in Grammar.choice
-        [ Reference.noting (\c s -> s {Scope.called = foldMap nounsOf (match c), Scope.kindred = filter (not . Foldable.null . nounsOf) (foldMap Noun.conjuncts (match c)), Scope.whom = theirs (foldMap Noun.conjuncts (match c))})
+        [ Reference.noting (\c s -> s {Scope.called = foldMap generic (match c), Scope.kindred = filter (not . Foldable.null . Noun.callings) (foldMap Noun.conjuncts (match c)), Scope.whom = theirs (foldMap Noun.conjuncts (match c))})
             . about [slot]
             $ Grammar.embed make match (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, included, hosting]) (" " <> verb)),
           Reference.noting (\c -> maybe id (renamed (gone c)) (match c Monad.>>= boundIn)) $ Grammar.embed make match (Grammar.after already (" " <> verb))
@@ -850,14 +850,9 @@ exerted =
         PermanentActsTrigger.batching = Batching.EachOccurrence
       }
 
--- | What one of a filter's permanents may be called: "Hero", "land".
-nounsOf :: Noun.Conjunct -> [Text.Text]
-nounsOf =
-  let noun f = case f of
-        Filter.HasSubtype s -> [Subtype.subtypeWord s]
-        Filter.HasCardType t -> [Oracle.Filter.cardType Oracle.Filter.Singular t]
-        _ -> []
-   in Foldable.concatMap noun . Noun.conjuncts
+-- | 'Noun.callings', or the one word for a permanent of no kind.
+generic :: Noun.Conjunct -> [Text.Text]
+generic f = if Foldable.null (Noun.callings f) then [Text.pack "permanent"] else Noun.callings f
 
 -- | Whether a filter asks for a creature, which is what "dies" says (CR 700.4).
 aboutCreatures :: Noun.Conjunct -> Bool
@@ -974,10 +969,12 @@ discarded way opened relation =
         TriggerCondition.Discards t | DiscardSubject.Discarder acts <- DiscardTrigger.subject t -> Just (PlayerActsOn.filter acts)
         _ -> Nothing
       cards batching = Grammar.embed (make batching) match
-   in noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) . Grammar.before opened $
+      -- "That card", the one discarded.
+      shed = noting (\s -> s {Scope.antecedent = [], Scope.befallen = [Target.becameSlot], Scope.called = [Text.pack "card"]})
+   in Grammar.before opened $
         Grammar.choice
-          [ cards Batching.EachOccurrence (Cost.articled Noun.Card),
-            amounting (cards Batching.OneOrMore (Grammar.before "one or more " (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))))
+          [ shed (cards Batching.EachOccurrence (Cost.articled Noun.Card)),
+            noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) . amounting $ cards Batching.OneOrMore (Grammar.before "one or more " (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)))
           ]
 
 -- | "~ becomes tapped" (CR 701.26a).
@@ -987,7 +984,12 @@ turned verb status =
       match c = case c of
         TriggerCondition.BecomesTapState t | ActingPermanent.Matching f <- BecomesTapState.actor t -> Just f
         _ -> Nothing
-   in Grammar.choice [own verb (make ActingPermanent.Self), about [Trigger.tappedPermanent] (attached verb make), permanent Trigger.tappedPermanent verb (make . ActingPermanent.Matching) match]
+      slot = case status of
+        TapState.Tapped -> Trigger.tappedPermanent
+        TapState.Untapped -> Trigger.untappedPermanent
+      -- "That land", the one enchanted.
+      called s = s {Scope.called = fmap (Text.toLower . Text.takeWhileEnd (/= ' ')) (Scope.host s)}
+   in Grammar.choice [own verb (make ActingPermanent.Self), noting called (about [slot] (attached verb make)), permanent slot verb (make . ActingPermanent.Matching) match]
 
 -- | "One or more creature cards leave your graveyard" (CR 404.1), or "a card
 -- leaves", once for each.
@@ -1088,7 +1090,7 @@ befell verbs =
         [ (Verb.Itself, Grammar.partial (const (Just ActingPermanent.Self)) ownself (Grammar.word Reference.self), \v _ s -> s {Scope.antecedent = filter (== Target.becameSlot) (Verb.slots v) <> [Target.selfSlot], Scope.befallen = filter (== Target.becameSlot) (Verb.slots v)}),
           (Verb.Attached, Grammar.partial (const (Just (matching (Filter.HasAttached Filter.IsSource)))) host Reference.host, \v _ s -> s {Scope.antecedent = Verb.slots v, Scope.befallen = Verb.slots v}),
           (Verb.Described, Grammar.partial (Just . matching) filterOf (Grammar.choice [Cost.articled Noun.Permanent, included, hosting, Grammar.exactly "your commander" Noun.commander, already]), \v a s -> maybe id (\f -> maybe (described (Verb.slots v) f) (renamed (Verb.slots v)) (boundIn f)) (filterOf a) s),
-          (Verb.Damager, Grammar.partial (Just . matching) filterOf damager, \v _ s -> s {Scope.antecedent = Verb.slots v, Scope.befallen = Verb.slots v, Scope.called = [Text.pack "source"]})
+          (Verb.Damager, Grammar.partial (Just . matching) filterOf damager, \v a s -> (if (filterOf a >>= Maybe.listToMaybe . Noun.conjuncts) == Just (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)) then \x -> x {Scope.person = Just Trigger.damagersController} else id) s {Scope.antecedent = Verb.slots v, Scope.befallen = Verb.slots v, Scope.called = [Text.pack "source"]})
         ]
       one (kind, subject, after) =
         let mine = filter (Foldable.elem kind . Verb.of_) verbs
@@ -1115,8 +1117,8 @@ described held f s =
    in s
         { Scope.antecedent = held,
           Scope.befallen = held,
-          Scope.called = nounsOf f,
-          Scope.kindred = filter (not . Foldable.null . nounsOf) (Noun.conjuncts f),
+          Scope.called = generic f,
+          Scope.kindred = filter (not . Foldable.null . Noun.callings) (Noun.conjuncts f),
           Scope.whom = Maybe.listToMaybe held >>= theirs
         }
 
@@ -1258,7 +1260,7 @@ acting =
             { Verb.said = " becomes the target of" <> what <> whose <> often,
               Verb.of_ = every,
               Verb.slots = [Target.becameSlot],
-              Verb.noted = \s -> if Foldable.elem Target.selfSlot (Scope.antecedent s) then s {Scope.antecedent = [Target.selfSlot], Scope.befallen = []} else s,
+              Verb.noted = (\s -> (if relation == PlayerRelation.Opponent then s {Scope.person = Just Trigger.thatPlayer, Scope.whom = Nothing} else s) {Scope.worded = [([Text.pack ("that" <> dropWhile (/= ' ') (drop 1 what))], Trigger.targetingObject)]}) . (\s -> if Foldable.elem Target.selfSlot (Scope.antecedent s) then s {Scope.antecedent = [Target.selfSlot], Scope.befallen = []} else s),
               Verb.make = \a -> TriggerCondition.BecomesTargeted BecomesTargetedTrigger.defaultValue {BecomesTargetedTrigger.subject = TargetedSubject.Permanent a, BecomesTargetedTrigger.relation = relation, BecomesTargetedTrigger.kinds = Set.fromList stackKinds, BecomesTargetedTrigger.frequency = frequency},
               Verb.match = \c -> case c of
                 TriggerCondition.BecomesTargeted t | TargetedSubject.Permanent a <- BecomesTargetedTrigger.subject t -> Just a
@@ -1581,7 +1583,7 @@ deeds :: Grammar TriggerCondition.TriggerCondition
 deeds =
   let yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
       tapping relation verb =
-        Reference.noting (\c s -> s {Scope.called = Text.pack "permanent" : foldMap nounsOf (manaTapped c)}) . about [Trigger.manaSource] $
+        Reference.noting (\c s -> s {Scope.called = Text.pack "permanent" : foldMap Noun.callings (manaTapped c)}) . about [Trigger.manaSource] $
           Grammar.embed (tappedForMana relation) manaTapped (Grammar.before verb (Grammar.after (Cost.articled Noun.Permanent) " for mana"))
    in Grammar.choice
         [ tapping PlayerRelation.You "you tap ",
@@ -1604,7 +1606,7 @@ attaching =
             (changes AttachDirection.Attaches)
             (\c -> case c of TriggerCondition.AttachmentChanges t -> Just (AttachmentTrigger.other t); _ -> Nothing)
             (Grammar.before (Reference.self <> " becomes attached to ") (describing [Target.hostSlot] (Cost.articled Noun.Permanent))),
-          about [Trigger.formerHost] (Grammar.exactly (Reference.self <> " becomes unattached from a permanent") (changes AttachDirection.Unattaches (Filter.And [])))
+          noting (\s -> s {Scope.called = [Text.pack "permanent"]}) . about [Trigger.formerHost] $ Grammar.exactly (Reference.self <> " becomes unattached from a permanent") (changes AttachDirection.Unattaches (Filter.And []))
         ]
 
 -- | A spell cast with something said of it after its description, or cast or

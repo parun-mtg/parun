@@ -50,6 +50,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaSpending as ManaSpending
@@ -210,7 +211,7 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
     final <- Scenario.run registry scenario >>= either (Spec.assertFailure s . Text.unpack . Scenario.render) pure
     -- The scenario makes its cards by name; say which printing each is.
     let bookkeeping = GameState.bookkeeping final
-        gs = final {GameState.bookkeeping = bookkeeping {Bookkeeping.printings = fmap (\p -> if S.nameOf (Printing.card p) == CardName.MkCardName (Text.pack "Clone") then p {Printing.identity = Just (at "10E" "73")} else p) (Bookkeeping.printings bookkeeping)}}
+        gs = final {GameState.bookkeeping = bookkeeping {Bookkeeping.printings = KnownPrintings.fromMap (fmap (\p -> if S.nameOf (Printing.card p) == CardName.MkCardName (Text.pack "Clone") then p {Printing.identity = Just (at "10E" "73")} else p) (KnownPrintings.byId (Bookkeeping.printings bookkeeping)))}}
         permanents = PlayerView.Type.battlefield (PlayerView.viewFor (Viewpoint.Seat S.bob) gs)
         clones = filter ((== Just (CardName.MkCardName (Text.pack "Clone"))) . ObjectView.beneathCopy) permanents
         tokens = filter (\o -> maybe False (isToken . Object.source) (Game.lookupObject (ObjectView.object o) gs)) permanents

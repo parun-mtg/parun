@@ -640,6 +640,15 @@ spec s registry =
           cast <- traverse (greedily casting) [1 .. 4]
           Spec.assertBool s (Foldable.all isCast cast) ("a spell cast in every seed: " <> show cast)
 
+        Spec.it s "a menu's land plays are read without the actions after the first cast" $ do
+          (_, menu) <- capturing s registry 3 "a menu offering a land play" $ \asked -> case Asked.prompt asked of
+            Prompt.ChooseAction _ _ menu | Foldable.any isPlay menu && Foldable.any isCast menu -> Just (Asked.game asked, menu)
+            _ -> Nothing
+          let lands = filter isPlay menu
+              unread = takeWhile (not . isCast) menu <> take 1 (filter isCast menu) <> error "read past the first cast"
+          Spec.assertEqWith s "every land play of the menu" (Search.landPlays menu) (NonEmpty.nonEmpty lands)
+          Spec.assertEqWith s "and the rest of it unread" (Search.landPlays unread) (NonEmpty.nonEmpty lands)
+
         Spec.it s "the greedy policy leaves a spell with no permanent type to the random pick" $ do
           bear <- S.printingOf s registry "Grizzly Bears"
           growth <- S.printingOf s registry "Giant Growth"
