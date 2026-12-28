@@ -125,14 +125,6 @@
     },
     {
       "do": {
-        "ChooseOptional": "Exercises"
-      },
-      "player": "alice",
-      "step": "CombatDamage",
-      "turn": 1
-    },
-    {
-      "do": {
         "Answer": {
           "prompt": "OfferedCast",
           "with": "Exercises"

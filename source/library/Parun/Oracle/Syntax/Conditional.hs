@@ -160,18 +160,26 @@ twice bound arrange unarrange g =
       over x = Monad.mfilter ((== x) . under) (fmap (\c -> (c, Sentence.effects x)) (Clause.condition x))
       known = Grammar.partial (Just . fmap under . arrange) (traverse over Monad.>=> unarrange) g
       askedSlot = SlotName.MkSlotName (Text.pack "asked")
+      againstSlot = SlotName.MkSlotName (Text.pack "against")
+      -- What it is compared with may change with the instructions too.
       bind (a, (c, b)) = case c of
-        Condition.Type.Compares (Compares.MkCompares q comparison k) -> Just (Sentence.clause Optionality.Mandatory Nothing [Effect.BindAmount (BindAmount.MkBindAmount q askedSlot)] : fmap under (arrange (a, (Condition.Type.Compares (Compares.MkCompares (Quantity.InSlot askedSlot) comparison k), b))))
+        Condition.Type.Compares (Compares.MkCompares q comparison k) ->
+          let still = Condition.fixed k
+              probed = Condition.Type.Compares (Compares.MkCompares (Quantity.InSlot askedSlot) comparison (if still then k else Quantity.InSlot againstSlot))
+           in Just (Sentence.clause Optionality.Mandatory Nothing (Effect.BindAmount (BindAmount.MkBindAmount q askedSlot) : (Monad.guard (not still) *> [Effect.BindAmount (BindAmount.MkBindAmount k againstSlot)])) : fmap under (arrange (a, (probed, b))))
         _ -> Nothing
       unbind cs = case cs of
-        x : rest | [Effect.BindAmount (BindAmount.MkBindAmount q slot)] <- Sentence.effects x -> do
-          (a, (c, b)) <- traverse over rest >>= unarrange
-          case c of
-            Condition.Type.Compares (Compares.MkCompares (Quantity.InSlot s) comparison k) | s == slot, slot == askedSlot -> Just (a, (Condition.Type.Compares (Compares.MkCompares q comparison k), b))
-            _ -> Nothing
+        x : rest
+          | Effect.BindAmount (BindAmount.MkBindAmount q slot) : more <- Sentence.effects x,
+            slot == askedSlot -> do
+              (a, (c, b)) <- traverse over rest >>= unarrange
+              case (c, more) of
+                (Condition.Type.Compares (Compares.MkCompares (Quantity.InSlot s) comparison k), []) | s == slot, Condition.fixed k -> Just (a, (Condition.Type.Compares (Compares.MkCompares q comparison k), b))
+                (Condition.Type.Compares (Compares.MkCompares (Quantity.InSlot s) comparison (Quantity.InSlot t)), [Effect.BindAmount (BindAmount.MkBindAmount k u)]) | s == slot, t == againstSlot, u == againstSlot -> Just (a, (Condition.Type.Compares (Compares.MkCompares q comparison k), b))
+                _ -> Nothing
         _ -> Nothing
    in if bound
-        then Grammar.partial bind unbind (Grammar.admitting (const (not . Condition.settled . fst . snd)) g)
+        then Grammar.partial bind unbind (Grammar.admitting (const (\(_, (c, _)) -> not (Condition.settled c) && Maybe.isJust (Condition.opposite c))) g)
         else known {Grammar.parse = Grammar.parse (Grammar.partial (Just . fmap under . arrange) (const Nothing) (Grammar.admitting (\scope (_, (c, _)) -> Scope.lax scope || Condition.settled c) (Grammar.admitting (const (Maybe.isJust . Condition.opposite . fst . snd)) g)))}
 
 -- | The condition of the part done where the one given fails.

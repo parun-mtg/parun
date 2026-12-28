@@ -48,8 +48,16 @@
                         "type": "AddMana",
                         "value": {
                           "count": {
-                            "type": "InSlot",
-                            "value": "spent"
+                            "type": "AgainstSlot",
+                            "value": {
+                              "quantity": {
+                                "type": "ManaSpent",
+                                "value": {
+                                  "type": "Total"
+                                }
+                              },
+                              "slot": "spell"
+                            }
                           },
                           "production": {
                             "type": "OfType",
@@ -95,24 +103,6 @@
             "clauses": [
               {
                 "effects": [
-                  {
-                    "type": "BindAmount",
-                    "value": {
-                      "quantity": {
-                        "type": "AgainstSlot",
-                        "value": {
-                          "quantity": {
-                            "type": "ManaSpent",
-                            "value": {
-                              "type": "Total"
-                            }
-                          },
-                          "slot": "spell"
-                        }
-                      },
-                      "slot": "spent"
-                    }
-                  },
                   {
                     "type": "Counter",
                     "value": {

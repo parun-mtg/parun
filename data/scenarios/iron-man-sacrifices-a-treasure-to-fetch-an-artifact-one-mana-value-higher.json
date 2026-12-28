@@ -78,7 +78,9 @@
     },
     {
       "do": {
-        "ChooseOptional": "Exercises"
+        "ChooseToPay": {
+          "decision": "Pays"
+        }
       },
       "player": "alice",
       "source": "$iron",

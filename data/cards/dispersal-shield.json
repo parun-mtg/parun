@@ -26,23 +26,13 @@
                   "value": {
                     "comparison": "AtMost",
                     "measured": {
-                      "type": "Count",
+                      "type": "AgainstSlot",
                       "value": {
-                        "aggregation": {
-                          "type": "Greatest",
-                          "value": {
-                            "type": "Measure",
-                            "value": "ManaValue"
-                          }
+                        "quantity": {
+                          "type": "Measure",
+                          "value": "ManaValue"
                         },
-                        "filter": {
-                          "type": "And",
-                          "value": []
-                        },
-                        "scope": {
-                          "type": "OverBound",
-                          "value": "spell"
-                        }
+                        "slot": "spell"
                       }
                     },
                     "threshold": {

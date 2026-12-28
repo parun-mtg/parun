@@ -62,6 +62,7 @@ import qualified Parun.Oracle.Syntax.Trigger as Trigger
 import qualified Parun.Oracle.Syntax.Turn as Turn
 import qualified Parun.Oracle.Syntax.Voting as Voting
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseInstead as ChooseInstead
@@ -117,7 +118,26 @@ instruction mood =
             <> commands mood
             <> [Player.performed quotation Mood.Second Reference.you]
         Mood.Had -> statements mood
-   in Offer.watching . Grammar.distinct . Reference.wanting . Reference.noting (\es s -> s {Scope.trailing = Foldable.all Changing.modifying es}) $ Grammar.choice wordings
+   in Offer.watching . reckoning . Grammar.distinct . Reference.wanting . Reference.noting (\es s -> s {Scope.trailing = Foldable.all Changing.modifying es}) $ Grammar.choice wordings
+
+-- | An instruction after the numbers its descriptions are measured against, which
+-- are worked out before anything it does changes them (CR 608.2h).
+reckoning :: Grammar [Effect] -> Grammar [Effect]
+reckoning g =
+  let bind (slot, q) = Effect.BindAmount (BindAmount.MkBindAmount q slot)
+      binding e = case e of
+        Effect.BindAmount (BindAmount.MkBindAmount q slot) -> Just (slot, q)
+        _ -> Nothing
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
+            (es, after, rest) <- Grammar.parse g s {Scope.reckoning = True} t
+            let added = take (Foldable.length (Scope.reckoned after) - Foldable.length (Scope.reckoned s)) (Scope.reckoned after)
+            pure (fmap bind (reverse added) <> es, after {Scope.reckoning = Scope.reckoning s}, rest),
+          Grammar.render = \s es ->
+            let (bound, others) = List.span (Maybe.isJust . binding) es
+             in fmap (fmap (\after -> after {Scope.reckoning = Scope.reckoning s})) (Grammar.render g s {Scope.reckoning = True, Scope.reckoned = reverse (Maybe.mapMaybe binding bound) <> Scope.reckoned s} others)
+        }
 
 -- | What "you may" is never said of. A pile's words come first of all, a card in
 -- a library not being returned.

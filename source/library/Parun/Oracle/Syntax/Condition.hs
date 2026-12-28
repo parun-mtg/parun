@@ -214,7 +214,13 @@ stated ofSource sourceStatus =
       graveyard = Count.members Zone.Graveyard Reference.you
       -- A comparison of a count with a number, from a filter.
       holding :: (Noun.Conjunct -> Count.Count) -> Grammar ((Comparison.Comparison, Integer), Noun.Conjunct) -> Grammar Condition.Condition
-      holding count =
+      holding count = Grammar.admitting (const (not . supreme)) . holds count
+      -- What has the most of all is asked another way ('foremost').
+      supreme c = case c of
+        Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) -> Foldable.any (\f -> case f of Filter.Measures m | Operand.OfEachOtherCandidate _ <- Measures.operand m -> True; _ -> False) (Noun.conjuncts (Count.Type.filter n))
+        _ -> False
+      holds :: (Noun.Conjunct -> Count.Count) -> Grammar ((Comparison.Comparison, Integer), Noun.Conjunct) -> Grammar Condition.Condition
+      holds count =
         Grammar.embed
           (\((comparison, k), f) -> compares (Quantity.Count (count f)) comparison k)
           ( \c -> case c of
@@ -296,6 +302,24 @@ stated ofSource sourceStatus =
       powers = Quantity.Count ((permanents (Filter.And [Filter.HasCardType CardType.Creature, held PlayerRelation.You])) {Count.Type.aggregation = Aggregation.Distinct DistinctOf.Powers})
       total = Quantity.Count ((permanents (Filter.And [Filter.HasCardType CardType.Creature, held PlayerRelation.You])) {Count.Type.aggregation = Aggregation.Total (Quantity.Measure Measure.Power)})
       coven = Grammar.embed (uncurry (compares powers)) (\c -> case c of Condition.Compares (Compares.MkCompares _ comparison (Quantity.Literal k)) -> Just (comparison, k); _ -> Nothing)
+      -- No other creature, whoever's, has more: "the creature with the greatest power
+      -- or tied for the greatest power".
+      foremost =
+        let ruling (kind, m) =
+              let mine = Filter.And [Filter.HasCardType kind, held PlayerRelation.You]
+                  most f = Quantity.Count ((permanents f) {Count.Type.aggregation = Aggregation.Greatest (Quantity.Measure m)})
+               in Condition.All [compares (Quantity.Count (permanents mine)) Comparison.AtLeast 1, Condition.Compares (Compares.MkCompares (most mine) Comparison.AtLeast (most (Filter.HasCardType kind)))]
+            choices = (,) <$> [CardType.Artifact, CardType.Creature] <*> [Measure.Power, Measure.Toughness, Measure.ManaValue]
+            worded (kind, m) =
+              let noun = Oracle.Filter.cardType Oracle.Filter.Singular kind
+                  others = Text.unpack (Oracle.Filter.cardType Oracle.Filter.Plural kind) <> " on the battlefield"
+                  best = "the greatest " <> case m of Measure.Power -> "power"; Measure.Toughness -> "toughness"; _ -> "mana value"
+                  the_ = "you control the " <> Text.unpack noun <> " with " <> best <> " or tied for " <> best
+               in fmap (\w -> Grammar.exactly w (ruling (kind, m))) ["you control " <> Text.unpack (Prose.article noun) <> " " <> Text.unpack noun <> " with " <> best <> " among " <> others, the_, the_ <> " among " <> others]
+         in Grammar.whereSaid ["with the greatest "] (Grammar.choice (foldMap worded choices))
+      isDevotion q = case q of
+        Quantity.Devotion _ -> True
+        _ -> False
       -- CR 903.3: yours by ownership.
       commanding = compares (Quantity.Count (permanents (Filter.And [Filter.IsCommander, Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You), held PlayerRelation.You]))) Comparison.AtLeast 1
    in Grammar.choice
@@ -345,6 +369,11 @@ stated ofSource sourceStatus =
           reaching lastCast (Grammar.before "a player cast " (Grammar.after Number.several " or more spells last turn")),
           some "it's night" (Quantity.HasDaytime Daytime.Night),
           some "it's day" (Quantity.HasDaytime Daytime.Day),
+          matched (Grammar.choice [Grammar.exactly "your life total" (Quantity.LifeTotal Reference.you), Grammar.before "the number of " (Count.counting Oracle.Filter.Plural)]) (Grammar.choice [Count.amount, Grammar.exactly "your starting life total" (Quantity.StartingLifeTotal (StartingLifeTotal.MkStartingLifeTotal Reference.you LifeStart.AsGameBegan))]),
+          Grammar.embed (compares (Quantity.LifeTotal Reference.you) Comparison.LessThan) (\c -> case c of Condition.Compares (Compares.MkCompares _ _ (Quantity.Literal k)) -> Just k; _ -> Nothing) (Grammar.before "your life total is less than " Grammar.digits),
+          foremost,
+          -- CR 700.5.
+          Grammar.partial (\(q, k) -> Monad.guard (isDevotion q) *> Just (compares q Comparison.LessThan k)) (\c -> case c of Condition.Compares (Compares.MkCompares q Comparison.LessThan (Quantity.Literal k)) | isDevotion q -> Just (q, k); _ -> Nothing) (Grammar.both Count.term (Grammar.before " is less than " Number.several)),
           life (Grammar.before "your life total is " (Grammar.after Grammar.digits " or less")),
           life (Grammar.before "you have " (Grammar.after Grammar.digits " or less life")),
           holding permanents (besides (Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You)) (Grammar.after (one Noun.Permanent) " is attacking you")),
@@ -640,6 +669,20 @@ buried = least 1 (Quantity.Count (Count.members Zone.Graveyard Reference.you Fil
 maxSpeed :: Condition.Condition
 maxSpeed = least 4 (Quantity.Speed Reference.you)
 
+-- | Two numbers, how the first stands to the second (CR 107.1), and no printed
+-- number, which "3 or less" says.
+matched :: Grammar Quantity.Quantity -> Grammar Quantity.Quantity -> Grammar Condition.Condition
+matched left right =
+  let how (comparison, joint) =
+        Grammar.partial
+          (\(q, k) -> Monad.guard (not (isPrinted k)) *> Just (Condition.Compares (Compares.MkCompares q comparison k)))
+          (\c -> case c of Condition.Compares (Compares.MkCompares q x k) | x == comparison, not (isPrinted k) -> Just (q, k); _ -> Nothing)
+          (Grammar.both (Grammar.after left joint) right)
+   in Grammar.choice
+        ( fmap how [(Comparison.AtMost, " is less than or equal to "), (Comparison.LessThan, " is less than "), (Comparison.GreaterThan, " is greater than "), (Comparison.AtLeast, " is greater than or equal to "), (Comparison.Exactly, " is equal to ")]
+            <> fmap (Syntax.Scope.rarely . how) [(Comparison.AtMost, " is equal to or less than "), (Comparison.LessThan, " was less than ")]
+        )
+
 -- | What the object named last is on the battlefield, or was as it last existed
 -- (CR 608.2h): "it's a Spider", "it was an artifact", "you
 -- controlled that permanent".
@@ -682,6 +725,17 @@ ofNamed =
         Filter.EnteredThisTurn _ -> f /= Past.entered Nothing
         _ -> False
       those = Reference.lastKnown $ Grammar.choice [Reference.pronoun "it", Reference.thatCalled (const (fmap Text.pack ["permanent", "creature", "artifact", "land", "enchantment"]))]
+      -- "Its mana value was 3 or less".
+      gauging (slot, f) = case f of
+        Filter.Measures (Measures.MkMeasures m comparison (Operand.Literal n)) -> Just (compares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure m))) comparison n)
+        _ -> Nothing
+      gauged c = case c of
+        Condition.Compares (Compares.MkCompares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure m))) comparison (Quantity.Literal n)) -> Just (slot, Filter.Measures (Measures.MkMeasures m comparison (Operand.Literal n)))
+        _ -> Nothing
+      elsewhere q = case q of
+        Quantity.AgainstSlot _ -> True
+        _ -> False
+      measuredOf = Reference.lastKnown (Grammar.choice [Reference.possessed Count.theSpell, Reference.possessed those, Reference.pronoun "its", Reference.possessed Reference.that])
       described verb subject = Grammar.both (another (Grammar.after subject verb)) quality
       -- "It has three or more +1/+1 counters on it".
       counted c = case c of
@@ -689,6 +743,11 @@ ofNamed =
         _ -> False
    in Grammar.choice
         [ Grammar.admitting (const counted) (bearing True),
+          -- "If its power is less than or equal to ~'s power".
+          matched (Grammar.admitting (const elsewhere) Count.characteristic) Count.amount,
+          -- "The amount of mana spent to cast that spell was less than its mana value".
+          matched (Grammar.before "the amount of mana spent to cast " (Count.spent ManaSpent.Total)) Count.amount,
+          Grammar.partial gauging gauged (Grammar.choice (fmap (Grammar.both (another (Grammar.after measuredOf " ")) . Noun.measuredBy) [" is ", " was "])),
           Grammar.embed (uncurry now) present (Grammar.admitting (\s _ -> not (aSpell s)) standing_),
           did,
           Grammar.embed (uncurry then_) past (Grammar.choice [described " was " (Reference.lastKnown (Reference.pronoun "it")), controlled (Grammar.before "you controlled " (another those))]),
@@ -881,9 +940,17 @@ opposite c = case c of
   Condition.Compares (Compares.MkCompares q Comparison.AtLeast (Quantity.Literal k)) -> Just (compares q Comparison.AtMost (k - 1))
   Condition.Compares (Compares.MkCompares q Comparison.AtMost (Quantity.Literal k)) -> Just (compares q Comparison.AtLeast (k + 1))
   Condition.Compares (Compares.MkCompares q Comparison.Exactly (Quantity.Literal 0)) | neverNegative q -> Just (least 1 q)
+  -- Every number is above another or is not (CR 107.1).
+  Condition.Compares (Compares.MkCompares q comparison k) | not (isPrinted k) -> fmap (\d -> Condition.Compares (Compares.MkCompares q d k)) (lookup comparison [(Comparison.AtLeast, Comparison.LessThan), (Comparison.LessThan, Comparison.AtLeast), (Comparison.AtMost, Comparison.GreaterThan), (Comparison.GreaterThan, Comparison.AtMost)])
   Condition.All cs -> fmap Condition.Any (traverse opposite cs)
   Condition.Any cs -> fmap Condition.All (traverse opposite cs)
   _ -> Nothing
+
+-- | Whether the number is one the text prints.
+isPrinted :: Quantity.Quantity -> Bool
+isPrinted q = case q of
+  Quantity.Literal _ -> True
+  _ -> False
 
 -- | Whether exactly one of the two holds, however either is written.
 opposes :: Condition.Condition -> Condition.Condition -> Bool
@@ -927,6 +994,7 @@ settled c = case c of
 fixed :: Quantity.Quantity -> Bool
 fixed q = case q of
   Quantity.Literal _ -> True
+  Quantity.StartingLifeTotal _ -> True
   Quantity.InSlot slot -> slot == Target.xSlot
   Quantity.TimesPaid _ -> True
   Quantity.ManaSpent _ -> True

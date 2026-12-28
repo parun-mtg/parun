@@ -879,7 +879,7 @@ milled miller =
         Grammar.embed
           (\f -> TriggerCondition.Mills (MillTrigger.MkMillTrigger miller f batching))
           (\c -> case c of TriggerCondition.Mills (MillTrigger.MkMillTrigger who f how) | who == miller && how == batching -> Just f; _ -> Nothing)
-      several = cards Batching.OneOrMore (Grammar.before "one or more " (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)))
+      several = amounting (cards Batching.OneOrMore (Grammar.before "one or more " (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))))
    in case miller of
         Nothing -> several
         Just _ -> Grammar.choice [cards Batching.EachOccurrence (Cost.articled Noun.Card), several]
@@ -959,7 +959,7 @@ discarded way opened relation =
    in noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) . Grammar.before opened $
         Grammar.choice
           [ cards Batching.EachOccurrence (Cost.articled Noun.Card),
-            cards Batching.OneOrMore (Grammar.before "one or more " (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)))
+            amounting (cards Batching.OneOrMore (Grammar.before "one or more " (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))))
           ]
 
 -- | "~ becomes tapped" (CR 701.26a).
@@ -1391,7 +1391,9 @@ manaTapped c = case c of
 -- graveyard from anywhere is no token, and one from a library never is.
 grouped :: Grammar TriggerCondition.TriggerCondition
 grouped =
-  let phrase kind = Noun.phrase kind Oracle.Filter.Plural
+  let -- "That many" is how many of them did.
+      numbering = noting (\s -> s {Scope.much = Just (Quantity.BoundCount Target.becameSlot)}) . about []
+      phrase kind = Noun.phrase kind Oracle.Filter.Plural
       many = Grammar.before "one or more " (Noun.filtered (Grammar.choice [Grammar.before "other " (Reference.other (phrase Noun.Permanent)), phrase Noun.Permanent]))
       several literal build find = Grammar.embed build find (Grammar.after many literal)
       gone literal destinations =
@@ -1429,11 +1431,11 @@ grouped =
             tail_ (whose, from) = fst whose <> " from " <> fst from
             placed_ batching verb cards = Grammar.choice (fmap (\p -> Grammar.embed (uncurry (put batching) p) (uncurry found p) (Grammar.after cards (verb <> tail_ p))) places)
          in Grammar.choice
-              [ about [] (placed_ Batching.OneOrMore " are put into " (Grammar.before "one or more " (Noun.filtered (phrase Noun.Card)))),
+              [ numbering (placed_ Batching.OneOrMore " are put into " (Grammar.before "one or more " (Noun.filtered (phrase Noun.Card)))),
                 noting (\s -> s {Scope.called = [Text.pack "card"]}) (about [Target.becameSlot] (placed_ Batching.EachOccurrence " is put into " (Cost.articled Noun.Card)))
               ]
    in Grammar.choice
-        [ about [] $
+        [ numbering $
             Grammar.choice
               [ several
                   " enter"

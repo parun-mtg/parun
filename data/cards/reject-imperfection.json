@@ -44,33 +44,20 @@
                 "condition": {
                   "type": "Compares",
                   "value": {
-                    "comparison": "AtLeast",
+                    "comparison": "AtMost",
                     "measured": {
-                      "type": "Count",
+                      "type": "AgainstSlot",
                       "value": {
-                        "aggregation": {
-                          "type": "Members"
+                        "quantity": {
+                          "type": "Measure",
+                          "value": "ManaValue"
                         },
-                        "filter": {
-                          "type": "Measures",
-                          "value": {
-                            "comparison": "AtMost",
-                            "measure": "ManaValue",
-                            "operand": {
-                              "type": "Literal",
-                              "value": 3
-                            }
-                          }
-                        },
-                        "scope": {
-                          "type": "OverBound",
-                          "value": "spell"
-                        }
+                        "slot": "spell"
                       }
                     },
                     "threshold": {
                       "type": "Literal",
-                      "value": 1
+                      "value": 3
                     }
                   }
                 },

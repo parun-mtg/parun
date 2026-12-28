@@ -73,33 +73,20 @@
                     "condition": {
                       "type": "Compares",
                       "value": {
-                        "comparison": "AtLeast",
+                        "comparison": "AtMost",
                         "measured": {
-                          "type": "Count",
+                          "type": "AgainstSlot",
                           "value": {
-                            "aggregation": {
-                              "type": "Members"
+                            "quantity": {
+                              "type": "Measure",
+                              "value": "Power"
                             },
-                            "filter": {
-                              "type": "Measures",
-                              "value": {
-                                "comparison": "AtMost",
-                                "measure": "Power",
-                                "operand": {
-                                  "type": "Literal",
-                                  "value": 2
-                                }
-                              }
-                            },
-                            "scope": {
-                              "type": "OverBound",
-                              "value": "target"
-                            }
+                            "slot": "target"
                           }
                         },
                         "threshold": {
                           "type": "Literal",
-                          "value": 1
+                          "value": 2
                         }
                       }
                     },
