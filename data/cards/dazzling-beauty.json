@@ -95,7 +95,10 @@
                   {
                     "type": "ArmDelayedTrigger",
                     "value": {
-                      "name": "draw"
+                      "name": "draw",
+                      "onset": {
+                        "type": "FromNextTurnOf"
+                      }
                     }
                   }
                 ]

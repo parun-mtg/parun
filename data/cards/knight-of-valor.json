@@ -62,9 +62,12 @@
                                   }
                                 },
                                 {
-                                  "type": "IsBlocking",
+                                  "type": "IsBlockPartnerOf",
                                   "value": {
-                                    "type": "IsSource"
+                                    "anchor": {
+                                      "type": "Source"
+                                    },
+                                    "role": "Blocker"
                                   }
                                 }
                               ]

@@ -803,6 +803,12 @@ sourceAndTarget =
     (\r -> case r of ObjectRef.AllOf (ObjectRef.InSlot a :| [ObjectRef.InSlot b]) -> Just (a, b); _ -> Nothing)
     (Grammar.after (Grammar.both (Grammar.after source " and ") (targetPermanent Oracle.Filter.Singular)) " each")
 
+-- | "The player or planeswalker it's attacking" (CR 508.1b).
+pursued :: Grammar ObjectRef.ObjectRef
+pursued =
+  let attacker = Grammar.choice [Grammar.after (pronoun "it") "'s attacking", Grammar.after that " is attacking", Grammar.after source " is attacking"]
+   in Grammar.embed ObjectRef.AttackedBy (\r -> case r of ObjectRef.AttackedBy slot -> Just slot; _ -> Nothing) (Grammar.before "the player or planeswalker " attacker)
+
 -- | What damage is dealt to (CR 120.1).
 damaged :: Grammar ObjectRef.ObjectRef
 damaged =
@@ -817,6 +823,7 @@ damaged =
           inSlot (Grammar.before "each of " (targetPermanent Oracle.Filter.Plural)),
           eachOf,
           eachAlso,
+          pursued,
           noting (\_ s -> s {Scope.whom = Just (PlayerRef.Relative PlayerRelation.Opponent)}) (Grammar.exactly "each opponent" (players PlayerRelation.Opponent)),
           Grammar.exactly "each player" (players PlayerRelation.AnyPlayer),
           among otherPlayers,
@@ -882,7 +889,16 @@ eachOf =
 -- | "That player", the one named last or whom the event befell. "That opponent"
 -- is written only of a text wanted, since nothing here knows them for one.
 thatPlayer :: Grammar SlotName.SlotName
-thatPlayer =
+thatPlayer = Grammar.choice [thatPerson, aggressor]
+
+-- | "That attacking player", where another was attacked (CR 508.3).
+aggressor :: Grammar SlotName.SlotName
+aggressor =
+  let named s = foldMap (\slot -> [Grammar.exactly "that attacking player" slot, Scope.rarely (Grammar.exactly "the attacking player" slot)]) (Scope.aggressor s)
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that ", "the "], Grammar.parse = \s t -> Grammar.parse (Grammar.choice (named s)) s t, Grammar.render = \s slot -> Grammar.render (Grammar.choice (named s)) s slot}
+
+thatPerson :: Grammar SlotName.SlotName
+thatPerson =
   Grammar.MkGrammar
     { Grammar.opens = Grammar.starting ["that "],
       Grammar.parse = \s t -> do

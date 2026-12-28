@@ -361,7 +361,7 @@ sealing g =
 
 -- | "For each creature you control, create a 1/1 white Soldier creature token and
 -- you gain 1 life": each instruction as many times over as there are, where "it"
--- would be one of them.
+-- would be one of them, and "that opponent" each in turn.
 overall :: Grammar [Effect] -> Grammar [Effect]
 overall g =
   let make (q, es) = fmap (SharedAmount.bind SharedAmount.counted q) (traverse (scale q) es)
@@ -375,7 +375,7 @@ overall g =
           fmap ((,) one) (traverse (unscale one) es)
       amount :: Effect -> [Quantity.Quantity]
       amount = Const.getConst . SharedAmount.amounts (Const.Const . pure)
-      unnamed s = s {Scope.antecedent = [], Scope.befallen = [], Scope.gathered = Nothing}
+      unnamed s = s {Scope.antecedent = [], Scope.befallen = [], Scope.gathered = Nothing, Scope.person = Nothing}
       body = g {Grammar.parse = Grammar.parse g . unnamed, Grammar.render = Grammar.render g . unnamed}
    in Grammar.partial make (\es -> Monad.mfilter ((== Just es) . make) (match es)) (Grammar.both (Grammar.before "for each " (Grammar.choice [Grammar.after (Count.counting Oracle.Filter.Singular) ", ", Grammar.exactly "opponent, " Count.opponents])) body)
 

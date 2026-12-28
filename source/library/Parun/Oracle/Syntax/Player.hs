@@ -330,11 +330,21 @@ performed quotation person who =
       attachedTo host c = c {Create.riders = (Create.riders c) {EntryRiders.attachedTo = host}}
       -- CR 508.4.
       charging =
-        Grammar.mentioning "tapped and attacking" $
-          Grammar.partial
-            (\(tapped, ks) -> Monad.guard (tapped == TapState.Untapped) *> Just ((TapState.Tapped, Just EntryAttack.Chosen), ks))
-            (\(how, ks) -> Monad.guard (how == (TapState.Tapped, Just EntryAttack.Chosen)) *> Just (TapState.Untapped, ks))
-            (Grammar.choice [Grammar.admitting (const single) (Grammar.after minted " that's tapped and attacking"), Grammar.admitting (const (not . single)) (Grammar.after minted " that are tapped and attacking")])
+        Grammar.mentioning "attacking" $
+          Grammar.choice
+            [ Grammar.partial
+                (\((tapped, ks), whom) -> Monad.guard (tapped == TapState.Untapped) *> Just ((TapState.Tapped, Just whom), ks))
+                (\((tapped, whom), ks) -> Monad.guard (tapped == TapState.Tapped) *> fmap ((,) (TapState.Untapped, ks)) whom)
+                (thatAre "tapped and attacking"),
+              Grammar.partial
+                (\((tapped, ks), whom) -> Monad.guard (tapped == TapState.Untapped) *> Just ((tapped, Just whom), ks))
+                (\((tapped, whom), ks) -> Monad.guard (tapped == TapState.Untapped) *> fmap ((,) (tapped, ks)) whom)
+                (thatAre "attacking"),
+              -- "Create a tapped 1/1 white Soldier creature token that's attacking."
+              Scope.rarely (Grammar.partial (\((tapped, ks), whom) -> Monad.guard (tapped == TapState.Tapped) *> Just ((tapped, Just whom), ks)) (\((tapped, whom), ks) -> Monad.guard (tapped == TapState.Tapped) *> fmap ((,) (tapped, ks)) whom) (thatAre "attacking"))
+            ]
+      thatAre how = Grammar.both (Grammar.choice [Grammar.admitting (const single) (Grammar.after minted (" that's " <> how)), Grammar.admitting (const (not . single)) (Grammar.after minted (" that are " <> how))]) charged
+      charged = Grammar.choice [Grammar.exactly "" EntryAttack.Chosen, Grammar.embed EntryAttack.ThatPlayer (\a -> case a of EntryAttack.ThatPlayer slot -> Just slot; _ -> Nothing) (Grammar.before " " Reference.thatPlayer)]
       -- "That's tapped and attacking for each creature card in your graveyard".
       forEach = Grammar.partial (\(q, (how, c)) -> Just (how, (q, c) :| [])) (\(how, ks) -> case ks of (q, c) :| [] -> Just (q, (how, c)); _ -> Nothing) . Count.perEach . Grammar.partial (\(how, ks) -> case ks of (n, c) :| [] -> Just (n, (how, c)); _ -> Nothing) (\(n, (how, c)) -> Just (how, (n, c) :| []))
       single (_, (n, _) :| more) = n == Quantity.Literal 1 && Foldable.null more

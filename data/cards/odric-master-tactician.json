@@ -42,20 +42,19 @@
             "type": "Attacks",
             "value": {
               "type": "Attacker",
-              "value": {
-                "while": {
-                  "type": "Compares",
-                  "value": {
-                    "comparison": "AtLeast",
-                    "measured": {
-                      "type": "AttackersDeclaredThisCombat"
-                    },
-                    "threshold": {
-                      "type": "Literal",
-                      "value": 4
-                    }
-                  }
-                }
+              "value": {}
+            }
+          },
+          "intervening": {
+            "type": "Compares",
+            "value": {
+              "comparison": "AtLeast",
+              "measured": {
+                "type": "AttackersDeclaredThisCombat"
+              },
+              "threshold": {
+                "type": "Literal",
+                "value": 4
               }
             }
           },

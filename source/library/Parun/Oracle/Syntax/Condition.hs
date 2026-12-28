@@ -32,6 +32,7 @@ import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackedDuring as AttackedDuring
+import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.CardType as CardType
@@ -244,6 +245,9 @@ stated ofSource sourceStatus =
           ( Grammar.spelled
               [ (Text.pack "attacking", Filter.IsAttacking Nothing),
                 (Text.pack "blocking", Filter.IsBlocking Nothing),
+                -- CR 509.1h.
+                (Text.pack "unblocked", Filter.HasBlockStatus BlockStatus.Unblocked),
+                (Text.pack "blocked", Filter.HasBlockStatus BlockStatus.Blocked),
                 (Text.pack "untapped", Filter.Not Filter.IsTapped),
                 (Text.pack "tapped", Filter.IsTapped),
                 (Text.pack "attacking or blocking", Filter.Or [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing])

@@ -52,13 +52,6 @@
                     }
                   },
                   "target": {
-                    "filter": {
-                      "type": "Not",
-                      "value": {
-                        "type": "IsBound",
-                        "value": "blocker"
-                      }
-                    },
                     "pool": {
                       "type": "Creatures"
                     }

@@ -153,6 +153,9 @@ import qualified Parun.Types.RemovalCount as RemovalCount
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
+import qualified Parun.Types.RequireBlock as RequireBlock
+import qualified Parun.Types.RequirementArity as RequirementArity
+import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.Search as Search
@@ -2170,11 +2173,11 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Destroy target noncreature permanent. Then that permanent's controller may copy ~ and may choose new targets for the copy.",
         "Exile target instant or sorcery card from your graveyard. Copy it. You may cast the copy without paying its mana cost.",
         "Exile target instant or sorcery card from your graveyard and copy it. You may cast the copy.",
-        "Copy the exiled card. You may cast the copy without paying its mana cost.",
-        "When you next cast an instant or sorcery spell this turn, copy that spell. You may choose new targets for the copy.",
-        "When you next cast an instant or sorcery spell with mana value 3 or less this turn, copy that spell."
+        "Copy the exiled card. You may cast the copy without paying its mana cost."
       ]
       (inWording creature)
+    inWording Scope.empty "When you next cast an instant or sorcery spell with mana value 3 or less this turn, copy that spell."
+    inWording Scope.empty "When you next cast an instant or sorcery spell this turn, copy that spell. You may choose new targets for the copy."
     Foldable.for_
       [ "You may have ~ enter tapped as a copy of any creature on the battlefield.",
         "You may have ~ enter as a copy of any creature on the battlefield, except it's an artifact in addition to its other types.",
@@ -2646,6 +2649,58 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           case e of Effect.DealDamage d -> [Maybe.isJust (DealDamage.excessTally d)]; _ -> []
     Spec.assertEqWith s "asked for" (tallied "~ deals 6 damage to target creature. if excess damage was dealt this way, draw a card.") [True]
     Spec.assertEqWith s "not asked for" (tallied "~ deals 6 damage to target creature. draw a card.") [False]
+
+  Spec.it s "reads what creatures must do in combat" $ do
+    Foldable.for_
+      [ "Target creature attacks this turn if able.",
+        "Target creature attacks you this turn if able.",
+        "Target creature attacks or blocks this turn if able.",
+        "Target creature blocks target creature this turn if able.",
+        "Target creature must be blocked this turn if able.",
+        "All creatures able to block target creature this turn do so.",
+        "Target creature gets +3/+3 until end of turn and must be blocked this turn if able.",
+        "Until your next turn, creatures your opponents control attack each combat if able and attack a player other than you if able.",
+        "Target creature attacks during its controller's next combat phase if able.",
+        "You choose which creatures attack this turn.",
+        "You choose which creatures block this turn and how those creatures block."
+      ]
+      (inWording Scope.empty)
+    let requirements text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.pack text)
+          mode <- Foldable.toList (Modal.modes m)
+          clause <- Foldable.toList (Mode.clauses mode)
+          e <- Foldable.toList (Clause.effects clause)
+          case e of Effect.RequireBlock b -> [RequireBlock.arity b]; _ -> []
+    -- CR 509.1c: one requirement, or one on each creature.
+    Spec.assertEqWith s "must be blocked" (requirements "target creature must be blocked this turn if able.") [RequirementArity.AnySubject]
+    Spec.assertEqWith s "all do so" (requirements "all creatures able to block target creature this turn do so.") [RequirementArity.EachSubject]
+    -- "It" is what attacks, not the creature targeted between.
+    let blocked text = do
+          Ability.Triggered t <- Ability.parse Scope.empty {Scope.permanent = True} (Text.pack text)
+          mode <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          clause <- Foldable.toList (Mode.clauses mode)
+          e <- Foldable.toList (Clause.effects clause)
+          case e of Effect.RequireBlock b -> [RequireBlock.attacker b]; _ -> []
+    Spec.assertEqWith s "it" (blocked "whenever ~ attacks, target creature blocks it this turn if able.") [Just (RestrictedCreatures.Named (ObjectRef.InSlot Target.selfSlot))]
+
+  Spec.it s "reads creatures leaving combat and what they fight" $ do
+    Foldable.for_
+      [ "{T}: Remove target attacking creature from combat.",
+        "{T}: Untap target attacking creature and remove it from combat.",
+        "{T}: Destroy target creature blocking ~.",
+        "{T}: Destroy target creature blocked by ~.",
+        "{T}: Destroy target creature blocking or blocked by ~.",
+        "{T}: Tap target creature that's attacking you.",
+        "{T}: Tap target creature that's attacking you or a planeswalker you control.",
+        "{T}: ~ can block an additional creature this turn.",
+        "Whenever ~ becomes tapped, you may draw a card. Do this only once each turn."
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
+    -- CR 603.2h: an instruction nobody may decline is not one to take once.
+    Spec.assertEqWith s "once each turn" (Foldable.length (Ability.parse Scope.empty {Scope.permanent = True} (Text.pack "whenever ~ becomes tapped, draw a card. do this only once each turn."))) 0
+    -- CR 113.3a: a permanent's paragraph is no spell ability.
+    let ends kind = Foldable.length (Ability.parse Scope.empty {Scope.kinds = Set.singleton (Filter.HasCardType kind)} (Text.pack "at end of combat, draw a card."))
+    Spec.assertEqWith s "a permanent" (ends CardType.Creature) 1
 
   Spec.it s "reads about commanders" $ do
     Foldable.for_
