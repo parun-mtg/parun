@@ -51,6 +51,52 @@ begun set key packs =
   let entrant n = Tournament.MkEntrant (Just (Text.pack ("Entrant " <> show n))) (Text.pack "Sealed") Text.empty (if n == 0 then packs else [])
    in Tournament.new key (Tournament.MkSealed set) (Difficulty.MkEasy, Persona.MkAggro) (fmap entrant [0 .. 7 :: Int])
 
+-- | The deck of a list without a fault.
+deckOf :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> Text.Text -> IO Deck.Deck
+deckOf s registry list = do
+  listed <- DeckList.parse registry list >>= either (S.brokenCorpus s) pure
+  Spec.assertEqWith s "bad lines" (DeckList.problems listed) []
+  pure (DeckList.deck listed)
+
+-- | An event of packs entered, played to its end: every seat a random bot,
+-- the player's sideboarding a land in for each match's second game, and each
+-- bot's pool and deck these.
+playing :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> (Int -> [[PrintingIdentity.PrintingIdentity]]) -> ([[PrintingIdentity.PrintingIdentity]] -> IO Text.Text) -> Tournament.Tournament -> IO Tournament.Tournament
+playing s registry poolOf builds =
+  let dealt event = case Tournament.unbuilt event of
+        Nothing -> pure event
+        Just bot -> do
+          let theirs = poolOf bot
+          list <- builds theirs
+          pure (Tournament.built theirs list event)
+      boarded list = do
+        deck <- deckOf s registry list
+        lands <- Limited.basics registry >>= either (S.brokenCorpus s) pure
+        pure (Limited.render registry deck {Deck.cards = Map.unionWith (+) (Deck.cards deck) (Map.fromList (fmap (\land -> (land, 1 :: Natural.Natural)) (take 1 (Map.elems lands))))})
+      go event = case Tournament.current event of
+        Nothing -> pure event
+        Just _ -> do
+          ready <- dealt event
+          kept <- either (Spec.assertFailure s . Text.unpack) pure (Web.Tournament.decode (Web.Tournament.encode ready))
+          Spec.assertEqWith s "kept" kept ready
+          case Tournament.current kept of
+            Just (round', yours) | [mine, theirs] <- Tournament.lists yours -> do
+              let game = Series.number (Tournament.series yours)
+                  (deal, after) = Tournament.dealing kept
+              Monad.when (game == 1) $ do
+                Spec.assertEqWith s "the locked deck" (Just mine) (Tournament.list <$> Tournament.entrantAt event 0)
+                Spec.assertEqWith s "the match's own" (Foldable.toList (Series.began (Tournament.series yours))) [mine, theirs]
+              now <- if game == 2 then boarded mine else pure mine
+              decks <- (NonEmpty.:|) <$> deckOf s registry now <*> fmap pure (deckOf s registry theirs)
+              (outcome, _) <- Match.game registry Nothing Map.empty Search.known deal 0 [] decks
+              result <- case outcome of
+                Right (Result.Won winner, _) -> pure (Series.MkWonBy winner)
+                Right _ -> pure Series.MkDrawn
+                Left why -> Spec.assertFailure s (Text.unpack why)
+              go (Tournament.report round' game Nothing result [now, theirs] after)
+            _ -> Spec.assertFailure s "no decks to play"
+   in go
+
 spec :: (Stack.HasCallStack, MonadIO.MonadIO n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> n ()
 spec s dataRoot registry = Spec.describe s "Sealed" $ do
   let sound = (either (S.brokenCorpus s) pure Monad.=<<)
@@ -61,10 +107,6 @@ spec s dataRoot registry = Spec.describe s "Sealed" $ do
         booster <- boosters
         coloured <- sound (Sealed.colouring registry booster)
         pure (Sealed.opened Sealed.count coloured booster, sound . Sealed.built registry booster)
-      deckOf list = do
-        listed <- sound (DeckList.parse registry list)
-        Spec.assertEqWith s "bad lines" (DeckList.problems listed) []
-        pure (DeckList.deck listed)
 
   Spec.it s "opens the same six packs from the same seed, and others for each entrant and seed" $ do
     (opens, _) <- opening
@@ -80,7 +122,7 @@ spec s dataRoot registry = Spec.describe s "Sealed" $ do
     let packs = opens (keyed 0) 0
         forest = CardName.MkCardName (Text.pack "Forest")
         checking builder = do
-          deck <- deckOf (Builder.listText builder)
+          deck <- deckOf s registry (Builder.listText builder)
           pure (Builder.checked (fmap Legality.explain (check GameSettings.plain Nothing deck)) Set.empty builder)
         enters builder = let shown = Builder.view builder in Html.labelled (Text.pack "button") (Text.pack "Enter with this deck") shown >>= \path -> Html.handler (Text.pack "click") path shown
         disabled builder = Text.isInfixOf (Text.pack "disabled") (Text.takeWhile (/= '>') (snd (Text.breakOn (Text.pack "primary enter") (Html.toText (Builder.view builder)))))
@@ -109,49 +151,15 @@ spec s dataRoot registry = Spec.describe s "Sealed" $ do
     some <- sound (Sealed.missing registry (begun set (keyed 0) ([gone] : packs)))
     Spec.assertEq s (none, some) ([], [gone])
 
-  -- Every seat a random bot, the player's sideboarding a land in for each
-  -- match's later games.
   Spec.it s "plays a whole event at a fixed seed, from packs to final standings" $ do
     (opens, builds) <- opening
     let key = keyed 2
         packs = opens key 0
-        dealt event = case Tournament.unbuilt event of
-          Nothing -> pure event
-          Just bot -> do
-            let theirs = opens key bot
-            list <- builds theirs
-            pure (Tournament.built theirs list event)
-        boarded list = do
-          deck <- deckOf list
-          lands <- sound (Limited.basics registry)
-          pure (Limited.render registry deck {Deck.cards = Map.unionWith (+) (Deck.cards deck) (Map.fromList (fmap (\land -> (land, 1 :: Natural.Natural)) (take 1 (Map.elems lands))))})
-        playing event = case Tournament.current event of
-          Nothing -> pure event
-          Just _ -> do
-            ready <- dealt event
-            kept <- either (Spec.assertFailure s . Text.unpack) pure (Web.Tournament.decode (Web.Tournament.encode ready))
-            Spec.assertEqWith s "kept" kept ready
-            case Tournament.current kept of
-              Just (round', yours) | [mine, theirs] <- Tournament.lists yours -> do
-                let game = Series.number (Tournament.series yours)
-                    (deal, after) = Tournament.dealing kept
-                Monad.when (game == 1) $ do
-                  Spec.assertEqWith s "the locked deck" (Just mine) (Tournament.list <$> Tournament.entrantAt event 0)
-                  Spec.assertEqWith s "the match's own" (Foldable.toList (Series.began (Tournament.series yours))) [mine, theirs]
-                now <- if game == 2 then boarded mine else pure mine
-                decks <- (NonEmpty.:|) <$> deckOf now <*> fmap pure (deckOf theirs)
-                (outcome, _) <- Match.game registry Nothing Map.empty Search.known deal 0 [] decks
-                result <- case outcome of
-                  Right (Result.Won winner, _) -> pure (Series.MkWonBy winner)
-                  Right _ -> pure Series.MkDrawn
-                  Left why -> Spec.assertFailure s (Text.unpack why)
-                playing (Tournament.report round' game Nothing result [now, theirs] after)
-              _ -> Spec.assertFailure s "no decks to play"
         bare = begun set key packs
     list <- builds packs
     Spec.assertEqWith s "nothing paired while building" (Tournament.building bare, Tournament.current bare) (True, Nothing)
     let entered = Tournament.entered (Tournament.rebuilt list bare)
-    over <- playing entered
+    over <- playing s registry (opens key) builds entered
     Spec.assertEqWith s "over" (Tournament.finished over, Foldable.length (Tournament.rounds over)) (True, 3)
     Spec.assertEqWith s "the player's own" (Tournament.packs <$> Tournament.entrantAt over 0, Tournament.list <$> Tournament.entrantAt over 0) (Just packs, Just list)
     let met = foldMap (fmap Tournament.two . take 1) (Tournament.rounds over)

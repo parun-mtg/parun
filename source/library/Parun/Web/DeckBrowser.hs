@@ -26,9 +26,11 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Web.Card as Web.Card
+import qualified Parun.Web.CardIndex as CardIndex
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Mana as Mana
@@ -415,6 +417,17 @@ data Kind
   | -- | Brought beside the main deck, in this section, so not counted in it.
     MkBeside DeckList.Section
   deriving (Eq, Ord, Show)
+
+-- | This many of a card of a main deck, by its entry.
+lineOf :: Natural.Natural -> CardName.CardName -> Maybe CardIndex.Entry -> Line
+lineOf n called found =
+  let kindOf types
+        | Set.member CardType.Land types = MkLand
+        | Set.member CardType.Creature types = MkCreature
+        | otherwise = MkSpell
+   in case found of
+        Just e -> MkLine n called (CardIndex.cost e) (CardIndex.value e) (kindOf (CardIndex.types e))
+        Nothing -> MkLine n called Nothing 0 MkSpell
 
 -- | Whether a card of a list is in its main deck, which its count counts.
 inDeck :: Line -> Bool

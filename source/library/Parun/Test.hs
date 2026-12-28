@@ -173,6 +173,7 @@ import qualified Parun.Play.AbSpec
 import qualified Parun.Play.BoosterSpec
 import qualified Parun.Play.Command.ConfigSpec
 import qualified Parun.Play.Command.FlagSpec
+import qualified Parun.Play.DraftSpec
 import qualified Parun.Play.FitSpec
 import qualified Parun.Play.GeneratorSpec
 import qualified Parun.Play.KeySpec
@@ -262,6 +263,7 @@ import qualified Parun.Web.ClockSpec
 import qualified Parun.Web.DeckBrowserSpec
 import qualified Parun.Web.DecksSpec
 import qualified Parun.Web.DiffSpec
+import qualified Parun.Web.DraftingSpec
 import qualified Parun.Web.EndingSpec
 import qualified Parun.Web.HistorySpec
 import qualified Parun.Web.HomeSpec
@@ -413,6 +415,7 @@ spec s dataRoot reference corpus = do
   Parun.Extra.Word32Spec.spec s
   Parun.Extra.Word64Spec.spec s
   Parun.LimitedSpec.spec s dataRoot registry
+  Parun.Play.DraftSpec.spec s
   Parun.Play.GeneratorSpec.spec s
   Parun.Play.KeySpec.spec s
   Parun.Play.SeriesSpec.spec s
@@ -572,6 +575,7 @@ spec s dataRoot reference corpus = do
   Parun.Web.BarSpec.spec s
   Parun.Web.CardSpec.spec s
   Parun.Web.DiffSpec.spec s
+  Parun.Web.DraftingSpec.spec s
   Parun.Web.EndingSpec.spec s
   Parun.Web.HtmlSpec.spec s
   Parun.Web.HomeSpec.spec s

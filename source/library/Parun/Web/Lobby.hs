@@ -933,7 +933,7 @@ enterable lobby =
   let screen = tournament lobby
    in Maybe.isNothing (Web.Tournament.running screen) && case Web.Tournament.source screen of
         Web.Tournament.MkConstructed -> pressable (entering lobby)
-        Web.Tournament.MkSealed -> Maybe.isNothing (Web.Tournament.unready screen)
+        _ -> Maybe.isNothing (Web.Tournament.unready screen)
 
 -- | The lobby as its decks are chosen from on the side it shows.
 choosingDecks :: Lobby -> Lobby

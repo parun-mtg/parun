@@ -56,6 +56,6 @@ built registry booster packs = do
   plenty <- Limited.basics registry
   pure ((\(held, _) lands -> Limited.render registry (Limited.build (Limited.rarityIn booster) lands held)) <$> pool <*> plenty)
 
--- | The cards of the packs the event keeps that the registry has none of.
+-- | The cards the event keeps that the registry has none of.
 missing :: (Monad m) => Registry.Registry m -> Tournament.Tournament -> m (Either InvalidCorpus.InvalidCorpus [PrintingIdentity.PrintingIdentity])
-missing registry event = fmap (fmap snd) (Limited.pool registry (Set.toList (Set.fromList (foldMap (Foldable.concat . Tournament.packs) (Tournament.entrants event)))))
+missing registry event = fmap (fmap snd) (Limited.pool registry (Set.toList (Set.fromList (Tournament.cards event))))

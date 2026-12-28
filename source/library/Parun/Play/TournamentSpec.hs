@@ -17,6 +17,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
+import qualified Parun.Play.Draft as Draft
 import qualified Parun.Play.Generator as Generator
 import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Tournament as Tournament
@@ -42,6 +43,14 @@ sealed :: Key.Key -> Tournament.Tournament
 sealed key =
   let entrant n = Tournament.MkEntrant (Text.pack ("Bot " <> show n) <$ Monad.guard (n > 0)) (Text.pack "Foundations sealed") Text.empty []
    in Tournament.new key (Tournament.MkSealed (Text.pack "FDN")) (Difficulty.MkEasy, Persona.MkAggro) (fmap entrant [0 .. 7 :: Int])
+
+-- | A draft event of eight under this key, its packs of two cards each
+-- numbered by whose they are.
+drafting :: Key.Key -> Tournament.Tournament
+drafting key =
+  let card n r c = PrintingIdentity.MkPrintingIdentity (Text.pack "FDN") (Text.pack (Foldable.concatMap show [n, r, c]))
+      entrant n = Tournament.MkEntrant (Text.pack ("Bot " <> show n) <$ Monad.guard (n > 0)) (Text.pack "Foundations draft") Text.empty (fmap (\r -> fmap (card n r) [1, 2]) [1 .. 3])
+   in Tournament.new key (Tournament.MkDraft (Text.pack "FDN")) (Difficulty.MkEasy, Persona.MkAggro) (fmap entrant [0 .. 7 :: Int])
 
 -- | The event after the player's next game went to this seat.
 won :: Natural.Natural -> Tournament.Tournament -> Tournament.Tournament
@@ -216,6 +225,25 @@ spec s = Spec.describe s "Parun.Play.Tournament" $ do
 
     Spec.it s "round-trips while building and after" $
       CommonSpec.assertValuesCodec s Tournament.codec [bare, Tournament.rebuilt list bare, entered, Tournament.built opened list entered]
+
+  Spec.it s "keeps a draft as it goes, and makes each entrant's picks their pool once it is over" $ do
+    let start = drafting (keyed 9)
+        -- The first card of the player's pack picked, if any.
+        next event = Maybe.fromMaybe event $ do
+          now <- Tournament.draft event
+          card <- Maybe.listToMaybe (Draft.seats now) >>= Maybe.listToMaybe . Draft.pack
+          pure (Tournament.drafted (Draft.picking Map.empty card now) event)
+        states = take 7 (iterate next start)
+        done = Maybe.listToMaybe (reverse states)
+        pools event = fmap Tournament.packs (Tournament.entrants event)
+    Spec.assertEqWith s "picks" (fmap (fmap Draft.pickNumber . Tournament.draft) states) [Just 1, Just 2, Just 1, Just 2, Just 1, Just 2, Nothing]
+    Spec.assertEqWith s "building" (fmap Tournament.building states) (replicate 6 False <> [True])
+    Spec.assertEqWith s "nobody paired" (Tournament.entered start, Tournament.current start, Tournament.finished start) (start, Nothing, False)
+    Spec.assertEqWith s "no pool until then" (pools start) (replicate 8 [])
+    Spec.assertEqWith s "six cards each" (fmap (fmap (fmap Foldable.length) . pools) done) (Just (replicate 8 [6]))
+    Spec.assertEqWith s "the same cards all through" (Set.fromList (fmap (List.sort . Tournament.cards) states)) (Set.singleton (List.sort (Tournament.cards start)))
+    Spec.assertEqWith s "no draft to go on with" (fmap (\event -> maybe event (\now -> Tournament.drafted now event) (Tournament.draft start)) done) done
+    CommonSpec.assertValuesCodec s Tournament.codec states
 
   Spec.it s "reads an event kept before events had kinds with sets or packs" $ do
     let start = begun (keyed 8)
