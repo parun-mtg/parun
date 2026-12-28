@@ -921,7 +921,7 @@ prohibitsCasting pid oid variable gs =
 --
 -- Given the rows the caller has already gathered, which is what lets
 -- Parun.Engine.Cost.manaActivationsGiven ask it inside its own hoisted sweep
--- (#1073); `prohibitsActivating` is the wrapper for a caller holding no list.
+-- (#1073).
 --
 -- A row's source Filter narrows by the ability's SOURCE, read as the zone
 -- shows it (Grand Abolisher's "abilities of artifacts, creatures, or
@@ -935,9 +935,6 @@ prohibitsActivatingGiven facts srcId gs effects =
             && matchesObjectFrom row sources srcId gs
         _ -> False
    in Foldable.any bars effects
-
-prohibitsActivating :: AbilityFacts.AbilityFacts -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Bool
-prohibitsActivating facts srcId pid gs = prohibitsActivatingGiven facts srcId gs (applying pid gs)
 
 -- CR 305.1: does any effect prohibit `pid` from PLAYING this land?
 -- The play-side twin of prohibitsCasting above, and a separate question rather
@@ -2977,7 +2974,7 @@ playAsCopyPermissions effects pid oid gs
 -- abilities" any time they could cast an instant, Birgi's boast twice, Wonder
 -- Man's power-up an additional time, Elvish Refueler's exhaust as though it
 -- hadn't been. The keyword is compared against
--- Parun.Types.ActivatedAbility.keyword, as prohibitsActivating above is, so
+-- Parun.Types.ActivatedAbility.keyword, as prohibitsActivatingGiven above is, so
 -- reconfigure -- no equip ability, per Forge Anew's ruling -- is not reached.
 -- The criterion is asked of the permanent from the effect's source, as
 -- loyaltyGrants' is.

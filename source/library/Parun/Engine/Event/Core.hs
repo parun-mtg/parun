@@ -5019,12 +5019,6 @@ millFromReturningTaken settle pid n
           Monad.unless (Seq.null arrived) (State.modify' (Record.recordEvent (GameEvent.Milled (Milled.MkMilled miller arrived))))
           pure (zip cards moved)
 
--- What this turn's log has gained since `before`.
-eventsSince :: GameState.GameState -> GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
-eventsSince before =
-  let events = TurnRegisters.events . GameState.turn
-   in Seq.drop (Seq.length (events before)) . events
-
 -- CR 701.9c / 701.20a: is this object revealed as it leaves -- by a reveal
 -- window live on `gs`, by a reveal its own move logged, or by a player effect on
 -- `lki`, the board before the event, over a card in a hidden zone?
@@ -5068,7 +5062,7 @@ changeZoneReturning settle oid requestedDest = changeZoneAttaching settle Nothin
 -- Projection.defaultControllerOf answers the owner. `shown` is CR 709.3's chosen
 -- half or CR 712.10's carried face, Nothing for every door but
 -- changeZoneShowing. `facing` is CR 110.5's face-up/face-down status, FaceUp for
--- every door but changeZoneFaceDown (CR 708.4) and a changeZoneEntering whose
+-- every door but changeZoneCasting (CR 708.4) and a changeZoneEntering whose
 -- riders say otherwise (CR 708.3), which is CR 110.5b's default standing
 -- everywhere else. `flipped` is CR 110.5b's flipped status, False for every
 -- door but a changeZoneEntering whose riders say otherwise, and written only on

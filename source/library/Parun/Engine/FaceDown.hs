@@ -6,7 +6,7 @@
 -- Everything ELSE rule 708 says is arranged so that no module has to know this
 -- one exists. CR 708.2's substitution lives at Parun.Engine.Game.faceOf, so every
 -- characteristic read gets it for free; CR 708.3/708.4's turning-over-before-the-
--- move lives at Parun.Engine.Event.Move.changeZoneFaceDown; CR 708.9's reveal is
+-- move lives at Parun.Engine.Event.Move.changeZoneCasting; CR 708.9's reveal is
 -- Object.newIncarnation putting the status back to FaceUp, and the Revealed
 -- event Parun.Engine.Event.Core.changeZoneAttaching and
 -- Parun.Engine.Departure.objectsLeaveWith record; the turning-over itself, its

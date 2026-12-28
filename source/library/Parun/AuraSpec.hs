@@ -442,16 +442,6 @@ spec s registry = Spec.describe s "Parun.Engine.Aura" $ do
   groupAttachSpec s registry
   auraSwapSpec s registry
 
--- What every attached battlefield permanent is attached to. The whole-board read
--- an Aura test wants when the id it would look up is not the one it holds: CR
--- 400.7 mints a fresh id for the battlefield incarnation of a resolved Aura
--- spell.
-attachments :: GameState.GameState -> [Maybe Recipient.Recipient]
-attachments gs =
-  fmap
-    Object.attachedTo
-    (filter (\o -> Object.zone o == Zone.Battlefield && Maybe.isJust (Object.attachedTo o)) (Map.elems (GameState.objects gs)))
-
 -- The battlefield permanents attached to `host`. How a test finds the Aura a
 -- resolved Aura SPELL entered as: CR 400.7 mints a fresh id for the battlefield
 -- incarnation, so the spell's own id names nothing afterwards.

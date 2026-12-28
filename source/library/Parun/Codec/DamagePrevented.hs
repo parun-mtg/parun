@@ -26,7 +26,6 @@ codec =
 
 -- | The prevented amount per CR 120.1 source and, within it, per recipient: an
 -- array of source/count-map entries ascending by source, each count map a
--- 'Common.multiset' so a CR 615.12 count of 0 stays sayable. Shared with
--- Parun.Codec.Prevention, whose `amounts` is the same map.
+-- 'Common.multiset' so a CR 615.12 count of 0 stays sayable.
 amountsCodec :: Codec.Codec (Map.Map ObjectId.Type.ObjectId (Map.Map Recipient.Type.Recipient Natural.Natural))
 amountsCodec = Common.keyedList (Common.keyValue ObjectId.codec (Common.multiset Recipient.codec))

@@ -30,20 +30,14 @@ module Parun.RadSpec where
 
 import qualified Data.Foldable as Foldable
 import qualified GHC.Stack as Stack
-import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
-import qualified Parun.Types.ActivatedAbility as ActivatedAbility
-import qualified Parun.Types.Card as Card
-import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.GrantedAbility as GrantedAbility
-import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
@@ -78,19 +72,6 @@ abilitySpec s registry = Spec.describe s "CR 729.1's inherent ability" $ do
     let base = S.addPlayerCounter PlayerCounterKind.Rad 1 S.alice (Setup.emptyGame S.bothPlayers)
         stocked = libraryTopped [bolt, bolt] S.alice base
     Spec.assertEqWith s "one ability on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn (settledAtPrecombatMain S.alice stocked)))) 1
-
--- alice activates The Master's one activated ability and everything resolves.
--- S.identityAnswer picks the least recipient offered, which is deliberately NOT
--- the milled card -- see the group's note.
-activated :: (Stack.HasCallStack) => ObjectId.ObjectId -> Printing.Printing -> GameState.GameState -> GameState.GameState
-activated masterId master gs =
-  S.runPure S.identityAnswer gs (Activate.activateAbility S.alice masterId (theReanimation master) >> Engine.priorityLoop)
-
--- The Master's sole activated ability, off its printed face.
-theReanimation :: (Stack.HasCallStack) => Printing.Printing -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-theReanimation printing = case Face.activatedAbilities (S.combinedFace printing) of
-  ability : _ -> ability
-  [] -> error "Parun.RadSpec: The Master, Transcendent has no activated ability"
 
 -- The given printings in pid's library, FIRST ONE ON TOP -- S.addLibraryCard
 -- puts each new card at the front, so the list is laid down back to front.

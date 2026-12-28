@@ -225,25 +225,6 @@ waxWaneSpec s registry = Spec.describe s "WaxWane" $ do
     Spec.assertEqWith s "CR 601.2i Young Pyromancer saw a cast" (S.countOnBattlefieldByName elemental S.alice after) 1
     Spec.assertEqWith s "and the card stays in exile, never resolving" (Foldable.length (Game.zoneMembers Zone.Exile S.alice after)) 1
 
--- Wear // Tear {1}{R} // {W}, the pool's first card with fuse (CR 702.102):
--- Wear is "Destroy target artifact", Tear is "Destroy target enchantment", and
--- both halves print "Fuse (You may cast one or both halves of this card from
--- your hand.)".
---
--- The card that tells a fused cast from either half: two halves that destroy
--- DIFFERENT permanents, so "both halves resolved" is a board no single half
--- reaches, and two mana costs of different colours, so rule 702.102c's combined
--- cost is a board too.
---
--- Every case casts by NAME, as the WaxWane group above does. The fused spell's
--- name is neither half's -- CR 709.4a's pair rendered, which
--- Parun.Engine.Card.merge2 joins and Parun.Engine.Game.resolveFace turns back into
--- the fused face.
-wearName, tearName, fusedName :: CardName.CardName
-wearName = CardName.MkCardName (Text.pack "Wear")
-tearName = CardName.MkCardName (Text.pack "Tear")
-fusedName = CardName.MkCardName (Text.pack "Wear//Tear")
-
 sphereName, prisonName :: CardName.CardName
 sphereName = CardName.MkCardName (Text.pack "Chromatic Sphere")
 prisonName = CardName.MkCardName (Text.pack "Ghostly Prison")
@@ -441,61 +422,6 @@ boundedFuseXSpec s registry = Spec.describe s "BoundedFuseX" $ do
     -- The same board and the same half, one lower: the refusal above is the
     -- ceiling and not the mana, the timing or a missing action.
     Spec.assertEqWith s "an X of one is within the ceiling and gains one" (S.lifeOf S.alice within) (Just 21)
-
--- Dire Fleet Daredevil {1}{R}: "When this creature enters, exile target instant
--- or sorcery card from an opponent's graveyard. You may cast it this turn ..."
--- The board for CR 405.4's controller and CR 108.3's owner naming different
--- players, kept here for Parun.DepartureSpec; the gameplay cases are the
--- scenarios under data/scenarios/cast-restriction/.
-daredevilName, renewedFaithName :: CardName.CardName
-daredevilName = CardName.MkCardName (Text.pack "Dire Fleet Daredevil")
-renewedFaithName = CardName.MkCardName (Text.pack "Renewed Faith")
-
--- Three seats, because "its controller" and "its owner" collapse onto the two
--- seats of a duel: carol holds nothing and is asked for nothing, so an engine
--- that credited the spell to any player but alice is visible whichever wrong
--- player it picked.
---
--- alice holds the Daredevil and five lands -- two Mountains for its {1}{R} and
--- three Plains for Renewed Faith's {2}{W}. Two Mountains is the whole answer to
--- the cast-gate vacuity trap: {R} can only come from a Mountain, so the worst
--- payment for the Daredevil leaves a Mountain and two Plains, which pays {2}{W}
--- on any split. bob's graveyard holds Renewed Faith ({2}{W} Instant, "You gain 6
--- life") and nothing else, so CR 603.3d's target choice is forced and
--- S.identityAnswer cannot re-find a different one after a mutation.
---
--- Returns the board with the Daredevil's enters trigger already resolved: the
--- Faith exiled, and alice permitted to cast it until end of turn.
-daredevilExiled :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> GameState.GameState
-daredevilExiled mountain plains daredevil faith =
-  let lands = S.landsFor plains S.alice 3 (S.landsFor mountain S.alice 2 S.threePlayerGame)
-      (_, stocked) = S.addGraveyardCard faith S.bob lands
-      (handId, board) = S.addHandCard daredevil S.alice stocked
-      cast = S.runPure S.identityAnswer board (Cast.castSpell S.manaPerformer S.alice handId daredevilName Facing.FaceUp)
-      entered = S.runPure S.identityAnswer cast Stack.resolveTop
-      -- CR 603.3b/603.3d: the enters trigger goes onto the stack the next time a
-      -- player would receive priority, and its target is chosen there.
-      placed = S.runPure S.identityAnswer entered Engine.settleForPriority
-   in S.runPure S.identityAnswer placed Stack.resolveTop
-
--- The one object named `name` in the shared exile zone. Not Game.zoneMembers,
--- which files exile by OWNER -- the whole point of this board is that the owner
--- is not the player doing anything with the card.
-exiledNamed :: CardName.CardName -> GameState.GameState -> [ObjectId.ObjectId]
-exiledNamed name gs = filter (\o -> Projection.hasName name o gs) (Set.toList (GameState.exile gs))
-
--- daredevilExiled with the Faith cast and still on the stack: alice's SPELL off
--- bob's CARD. Exported because Parun.DepartureSpec wants the same board -- CR
--- 800.4a's fourth clause is about an object whose controller is not its owner,
--- and this one is on the stack.
-daredevilFaithCast :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> GameState.GameState
-daredevilFaithCast mountain plains daredevil faith =
-  let exiled = daredevilExiled mountain plains daredevil faith
-   in case exiledNamed renewedFaithName exiled of
-        [exiledId] -> S.runPure S.identityAnswer exiled (Cast.castSpell S.manaPerformer S.alice exiledId renewedFaithName Facing.FaceUp)
-        -- Left to the caller's own assertion about the stack: a board that never
-        -- exiled the card is one where nothing was cast either.
-        _ -> exiled
 
 -- CR 601.2c's count above one, read at cast time. Hearts on Fire {1}{R} Instant
 -- is "One or two target creatures each get +2/+1 until end of turn": the number

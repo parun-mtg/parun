@@ -10,102 +10,57 @@
 module Parun.CodecIntegrationSpec where
 
 import qualified Data.Foldable as Foldable
-import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
-import qualified Data.Sequence as Seq
-import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Condition as Condition
 import qualified Parun.Codec.GameEvent as GameEvent.Codec
-import qualified Parun.Codec.GameState as GameState.Codec
-import qualified Parun.Codec.PlayerControl as PlayerControl.Codec
-import qualified Parun.Codec.PlayerId as PlayerId.Codec
-import qualified Parun.Codec.Printing as Printing.Codec
-import qualified Parun.Codec.TurnRegisters as TurnRegisters.Codec
 import qualified Parun.Engine.Card as Card
-import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event.Damage as Event
-import qualified Parun.Engine.Event.Leave as Event
-import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
-import qualified Parun.Engine.Ring as Ring
 import qualified Parun.Engine.Setup as Setup
-import qualified Parun.Json.Pair as Pair
-import qualified Parun.Json.String as String
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
-import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
-import qualified Parun.Types.AbilityTriggered as AbilityTriggered
-import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Aggregation as Aggregation
-import qualified Parun.Types.Bookkeeping as Bookkeeping
-import qualified Parun.Types.Card as Card.Type
-import qualified Parun.Types.CardName as CardName.Type
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Counter as Counter
-import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Counterability as Counterability
-import qualified Parun.Types.Crown as Crown
-import qualified Parun.Types.DamageEvent as DamageEvent
-import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Effect as Effect
-import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
-import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.HandSight as HandSight
-import qualified Parun.Types.HeldBoard as HeldBoard
-import qualified Parun.Types.History as History
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCost as KeywordCost
-import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Moved as Moved
-import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
-import qualified Parun.Types.PastTurn as PastTurn
-import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Pool as Pool
-import qualified Parun.Types.Printing as Printing.Type
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Quantity as Quantity
-import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.Scope as Scope
-import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SlotName as SlotName
-import qualified Parun.Types.Snapshots as Snapshots
-import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Timestamp as Timestamp
-import qualified Parun.Types.TriggerSource as TriggerSource
-import qualified Parun.Types.TurnOpening as TurnOpening
-import qualified Parun.Types.TurnRegisters as TurnRegisters
-import qualified Parun.Types.WaitingPeriod as WaitingPeriod
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
 roundTrip :: (Stack.HasCallStack, Applicative m, Eq a, Show a) => Spec.Spec m n -> String -> (a -> Value.Value) -> (Value.Value -> Either Text.Text a) -> a -> m ()
 roundTrip s label enc dec x = Spec.assertEqWith s label (dec (enc x)) (Right x)
 
-spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
-spec s registry corpus = Spec.describe s "Parun.Codec (integration)" $ do
-  gameStateRoundTripSpec s registry corpus
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> n ()
+spec s registry = Spec.describe s "Parun.Codec (integration)" $ do
   -- Keyword's own per-constructor coverage, including the payload-bearing
   -- Landwalk/Cycling/Flashback/Entwine/Poisonous/Toxic arms, lives in
   -- Parun.Codec.KeywordSpec now. CounterKind's own per-constructor coverage,
@@ -267,20 +222,6 @@ spec s registry corpus = Spec.describe s "Parun.Codec (integration)" $ do
 -- the CR 603.4 intervening "if" and the CR 603.7 toJsonDelayed/fromJsonDelayed
 -- sort order, lives in Parun.Codec.TriggeredAbilitySpec now.
 
--- Binding's own per-constructor coverage (the empty binding, and every field
--- populated at once) and its toJsonMap/fromJsonMap sort-by-slot-name proof
--- live in Parun.Codec.BindingSpec now. Parun.Codec.CharacteristicPT.codec -- the
--- characteristicPT pair, whose two keys are each a Quantity -- is exercised
--- directly in Parun.Codec.CharacteristicPTSpec, not here: BindingSpec's "every
--- field populated" case sets Binding.copy from
--- ProjectedCharacteristicsSpec.testCharacteristics,
--- whose characteristicPT is Nothing, so the key is absent and
--- Common.defaultedField never calls the decoder.
--- DelayedTrigger's own per-constructor coverage (CR 603.7a/603.7b's default,
--- and each of a restricted window and a stated expiry) lives in
--- Parun.Codec.DelayedTriggerSpec now. Neither needed a registry fixture -- a synthetic Binding/Card stand-in
--- proves the shape just as well.
-
 -- Count's own per-constructor coverage (in a zone, over the event history,
 -- and scoped to a slot) lives in Parun.Codec.CountSpec now; Quantity's Count
 -- arm and its nested-Greatest recursion live in Parun.Codec.QuantitySpec;
@@ -313,422 +254,3 @@ noZombiesOnBattlefield =
         Comparison.Exactly
         (Quantity.Literal 0)
     )
-
--- CR 608.2i and the rest of a game in progress, through JSON and back (#126).
---
--- The acceptance criterion is EXACTNESS: decode (encode gs) == gs, over states
--- built by the same fixtures the rest of the suite plays with, rather than
--- against a hand-written literal. A whole GameState's literal would be tens of
--- thousands of characters and would have to be rewritten by hand every time a
--- field is added -- and a literal nobody can read is not a proof anybody checks.
---
--- The per-field shapes ARE pinned by literals, in the 110-odd Parun.Codec.XSpec
--- modules. What these cases add is the one thing those cannot: that every field
--- is carried, in a state the engine really built.
-gameStateRoundTripSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
-gameStateRoundTripSpec s registry corpus = do
-  let roundTrips :: (Stack.HasCallStack) => String -> GameState.GameState -> IO ()
-      roundTrips label gs = do
-        resolve <- corpusResolver s corpus
-        let c = GameState.Codec.codec resolve
-        CommonSpec.assertMatchesSchema s c gs
-        Spec.assertEqWith s label (Codec.decode c (Codec.encode c gs)) (Right gs)
-
-  Spec.it s "a plain board round trips" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    roundTrips "a board of lands" (S.oneMountainState mountain Phase.PrecombatMain)
-
-  -- Combat is the widest single record in the state, and the only one holding a
-  -- Maybe (Set ObjectId) whose Nothing and Just empty differ (CR 510.1).
-  Spec.it s "a board mid-combat round trips" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, _, _) = S.combatBoard piker 2 1
-    roundTrips "a declared attack" gs
-
-  -- History.triggeredThisGame: the spent record behind the printed rider "This
-  -- ability triggers only once" (Parun.Types.TriggerLimit's OncePerGame), and the
-  -- one field the turn handoff deliberately does not clear. An EMPTY record round
-  -- trips whether or not the codec names the field at all, so the case carries a
-  -- record -- built from the card's own ability, since that value is what the key
-  -- is compared by.
-  Spec.it s "a spent once-per-game trigger rider round trips" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    cheerleader <- S.printingOf s registry "Acrobatic Cheerleader"
-    let (oid, gs) = S.addPermanent cheerleader S.alice (S.oneMountainState mountain Phase.PrecombatMain)
-    case Face.triggeredAbilities (S.combinedFace cheerleader) of
-      [] -> Spec.assertFailure s "Acrobatic Cheerleader should declare one triggered ability"
-      ability : _ ->
-        let spent =
-              AbilityTriggered.MkAbilityTriggered
-                { AbilityTriggered.source = TriggerSource.OfObject oid,
-                  AbilityTriggered.controller = S.alice,
-                  AbilityTriggered.ability = ability,
-                  AbilityTriggered.stackObject = Nothing,
-                  AbilityTriggered.causers = Map.empty,
-                  AbilityTriggered.printed = Nothing,
-                  AbilityTriggered.acquisition = Acquisition.Own
-                }
-         in roundTrips "a spent per-game rider" gs {GameState.history = (GameState.history gs) {History.triggeredThisGame = Seq.singleton spent}}
-
-  -- TurnRegisters.instructionsTakenThisTurn: CR 603.2h's spent "Do this only once
-  -- each turn", carrying a record for the reason the case above does.
-  Spec.it s "a taken once-each-turn instruction round trips" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    baron <- S.printingOf s registry "Baron Strucker, HYDRA Overlord"
-    let (oid, gs) = S.addPermanent baron S.alice (S.oneMountainState mountain Phase.PrecombatMain)
-    case Face.triggeredAbilities (S.combinedFace baron) of
-      [] -> Spec.assertFailure s "Baron Strucker should declare one triggered ability"
-      ability : _ ->
-        let taken =
-              AbilityTriggered.MkAbilityTriggered
-                { AbilityTriggered.source = TriggerSource.OfObject oid,
-                  AbilityTriggered.controller = S.alice,
-                  AbilityTriggered.ability = ability,
-                  AbilityTriggered.stackObject = Nothing,
-                  AbilityTriggered.causers = Map.empty,
-                  AbilityTriggered.printed = Nothing,
-                  AbilityTriggered.acquisition = Acquisition.Own
-                }
-         in roundTrips
-              "a taken instruction"
-              gs
-                { GameState.turn =
-                    (GameState.turn gs)
-                      { TurnRegisters.instructionsTakenThisTurn = Seq.singleton taken
-                      }
-                }
-
-  -- Game.castsThisGame, CR 601.2i's casts of earlier turns, read off the
-  -- finished turn the handoff files. Built through a real cast and handoff, so
-  -- the record is non-empty for the reason the case above gives.
-  Spec.it s "a cast on an earlier turn round trips" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    lightningBolt <- S.printingOf s registry "Lightning Bolt"
-    let (gs, spellId) = S.handOne lightningBolt (S.landsInPlay mountain 1)
-        handed = Engine.beginTurnOf S.bob (S.runPure S.castAnswer gs (S.cast S.alice spellId))
-    Spec.assertEqWith s "the handoff kept alice's cast" (fmap SpellWasCast.player (Foldable.toList (Game.castsThisGame handed))) [S.alice]
-    roundTrips "a cast on an earlier turn" handed
-
-  -- Game.damageBeforeThisTurn, CR 120.1's damage of earlier turns, read off
-  -- the same finished turn and built the same way.
-  Spec.it s "damage on an earlier turn round trips" $ do
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    let (giant, gs) = S.addPermanent hillGiant S.alice (Setup.emptyGame S.bothPlayers)
-        dealt = Event.damageEvent gs DamageKind.Combat Nothing giant (Recipient.ToPlayer S.bob) 3
-        handed = Engine.beginTurnOf S.bob (S.withEvents [GameEvent.DamageDealt dealt] gs)
-    Spec.assertEqWith s "the handoff kept the Giant's 3" (fmap DamageEvent.amount (Foldable.toList (Game.damageBeforeThisTurn handed))) [3]
-    roundTrips "damage on an earlier turn" handed
-
-  -- History.pastTurns, CR 608.2i's finished turns, filed whole at the same
-  -- handoff: one record a turn, oldest first, stamped with whose turn it was
-  -- and holding the log the handoff cleared.
-  Spec.it s "CR 608.2i each handoff files the finished turn, oldest first" $ do
-    hillGiant <- S.printingOf s registry "Hill Giant"
-    let (giant, gs) = S.addPermanent hillGiant S.alice (Setup.emptyGame S.bothPlayers)
-        dealt = Event.damageEvent gs DamageKind.Combat Nothing giant (Recipient.ToPlayer S.bob) 3
-        first = S.withEvents [GameEvent.DamageDealt dealt] gs
-        handed = Engine.beginTurnOf S.bob first
-        second = S.withEvents [GameEvent.DamageDealt dealt, GameEvent.DamageDealt dealt] handed
-        again = Engine.beginTurnOf S.alice second
-        filed = Foldable.toList . History.pastTurns . GameState.history
-        expected turn = PastTurn.MkPastTurn {PastTurn.activePlayers = [TurnRegisters.activePlayer (GameState.turn turn)], PastTurn.events = TurnRegisters.events (GameState.turn turn), PastTurn.draws = Map.empty}
-    Spec.assertEqWith s "nothing is filed before a handoff" (filed first) []
-    Spec.assertEqWith s "the first turn's log is not empty" (Seq.length (TurnRegisters.events (GameState.turn first))) 1
-    Spec.assertEqWith s "the handoff filed alice's turn" (filed handed) [expected first]
-    Spec.assertEqWith s "the next handoff filed bob's turn after it" (filed again) [expected first, expected second]
-    Spec.assertEqWith s "the handoff cleared the live log" (Seq.length (TurnRegisters.events (GameState.turn again))) 0
-    roundTrips "two finished turns" again
-
-  -- GameState.departedThisTurn, CR 801.2c's seats that still count until the
-  -- next turn begins. Non-empty for the reason the case above gives.
-  Spec.it s "a seat emptied this turn round trips" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    roundTrips "a departure this turn" (S.oneMountainState mountain Phase.PrecombatMain) {GameState.departedThisTurn = Set.singleton S.bob}
-
-  -- GameState.cardsPlayed, CR 305.1 / 601.2a's plays.
-  Spec.it s "a played card round trips" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    roundTrips "a play" (S.oneMountainState mountain Phase.PrecombatMain) {GameState.cardsPlayed = Map.singleton (ObjectId.MkObjectId 7) S.bob}
-
-  -- Snapshots.boardAfterEvent, CR 603.4's board per event: a whole GameState
-  -- under a GameState's own codec.
-  Spec.it s "a board after an event round trips" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    let board = S.oneMountainState mountain Phase.PrecombatMain
-    roundTrips "a board after an event" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.boardAfterEvent = Map.singleton EventGroup.first board}}
-
-  -- Snapshots.boardBeforeEvent, CR 603.10a / 603.10d's board, likewise.
-  Spec.it s "a board before a departure round trips" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    let board = S.oneMountainState mountain Phase.PrecombatMain
-    roundTrips "a board before a departure" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.boardBeforeEvent = Map.singleton EventGroup.first board}}
-
-  -- Snapshots.boardAtControlSample, CR 603.10d's board in waiting, likewise.
-  Spec.it s "a board at a control sample round trips" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    let board = S.oneMountainState mountain Phase.PrecombatMain
-    roundTrips "a board at a control sample" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.boardAtControlSample = Just board}}
-
-  -- Snapshots.boardAsEntryBegan, CR 614.12's board as an entry began, likewise.
-  Spec.it s "a board as an entry began round trips" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    let board = S.oneMountainState mountain Phase.PrecombatMain
-    roundTrips "a board as an entry began" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.boardAsEntryBegan = Just board}}
-
-  -- Snapshots.unbegunRows, CR 611.2b's rows in waiting, likewise.
-  Spec.it s "unbegun rows round trip" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    let board = S.oneMountainState mountain Phase.PrecombatMain
-    roundTrips "unbegun rows" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.unbegunRows = Just board}}
-
-  -- Snapshots.waitingPeriods, CR 611.2b's durations of abilities yet to resolve.
-  Spec.it s "waiting periods round trip" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    let board = S.oneMountainState mountain Phase.PrecombatMain
-        condition = Condition.Type.Any []
-    roundTrips "waiting periods" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.waitingPeriods = Map.singleton (ObjectId.MkObjectId 8) (Map.singleton condition WaitingPeriod.Resumed)}}
-
-  -- Snapshots.handSights, CR 400.2's cards seen in another player's hand.
-  Spec.it s "hand sights round trip" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    let (oid, board) = S.addHandCard mountain S.bob (S.oneMountainState mountain Phase.PrecombatMain)
-        sight = HandSight.MkHandSight EventGroup.first (Projection.project oid board)
-    roundTrips "hand sights" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.handSights = Map.singleton oid (Map.singleton S.alice sight)}}
-
-  -- Snapshots.departedHoldings, CR 800.4i's record of a departed player's things.
-  Spec.it s "a departed player's holdings round trip" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    let (oid, board) = S.addHandCard mountain S.bob (S.oneMountainState mountain Phase.PrecombatMain)
-        held = foldMap (Map.singleton oid) (Event.lastKnownRecord board oid)
-    roundTrips "departed holdings" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.departedHoldings = Map.singleton S.bob held}}
-
-  -- Snapshots.heldBoards, CR 603.8's boards, likewise.
-  Spec.it s "a held board round trips" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    let board = S.oneMountainState mountain Phase.PrecombatMain
-    roundTrips "a held board" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.heldBoards = [HeldBoard.MkHeldBoard board []]}}
-
-  -- Snapshots.boardAsCast, CR 601.2i's board a spell became cast on, likewise.
-  Spec.it s "a board as cast round trips" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    let board = S.oneMountainState mountain Phase.PrecombatMain
-    roundTrips "a board as cast" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.boardAsCast = Map.singleton (ObjectId.MkObjectId 8) (ObjectId.MkObjectId 7, board)}}
-
-  -- TurnRegisters.asTurnBegan, CR 500.12's record.
-  Spec.it s "the game as the turn began round trips" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    let board = S.oneMountainState mountain Phase.PrecombatMain
-    roundTrips
-      "the game as the turn began"
-      board
-        { GameState.turn =
-            (GameState.turn board)
-              { TurnRegisters.asTurnBegan =
-                  Just
-                    TurnOpening.MkTurnOpening
-                      { TurnOpening.objects = Map.mapMaybeWithKey (\oid _ -> Event.lastKnownRecord board oid) (GameState.objects board),
-                        TurnOpening.lives = Map.fromList [(S.alice, 20), (S.bob, -3)],
-                        TurnOpening.crowns = Map.singleton Crown.Monarch S.bob,
-                        TurnOpening.initiative = Just S.alice
-                      }
-              }
-        }
-
-  Spec.it s "a non-empty stack round trips" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    bolt <- S.printingOf s registry "Lightning Bolt"
-    let (_, gs) = S.spellOnStack bolt S.alice (S.oneMountainState mountain Phase.PrecombatMain)
-    roundTrips "a spell on the stack" gs
-
-  -- This token copies a registry card verbatim, so its printing is NAMED like
-  -- any other; the Inline arm's own case is "an unnameable printing" below.
-  Spec.it s "a token round trips" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (_, gs) = S.addToken (Printing.Type.card piker) S.alice (S.oneMountainState mountain Phase.PrecombatMain)
-    roundTrips "a token on the battlefield" gs
-
-  Spec.it s "the monarch round trips" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    roundTrips "a state with a monarch" (S.withMonarch S.bob (S.oneMountainState mountain Phase.PrecombatMain))
-
-  -- CR 724.2's row, which is the shape GameState.control grew to hold, see #881:
-  -- a Decider, a lifetime and rule 724.7's restriction, keyed by the controlled
-  -- player. Its own case because the field is Fields.defaulted -- an empty map
-  -- round-trips whatever the codec says about the value type, so a board with a
-  -- row in it is what reads that half of the codec at all.
-  Spec.it s "a control row round trips, and is written only once there is one" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    resolve <- corpusResolver s corpus
-    let plain = S.oneMountainState mountain Phase.PrecombatMain
-        controlled = plain {GameState.control = Map.singleton S.bob (pure (S.resolutionControl S.alice))}
-        c = GameState.Codec.codec resolve
-    roundTrips "alice controlling bob for one resolution" controlled
-    Spec.assertEqWith
-      s
-      "control is absent while nobody is controlled"
-      (fmap (Common.lookupPair "control") (Common.asObject (Codec.encode c plain)))
-      (Right Nothing)
-    Spec.assertEqWith
-      s
-      "and written once there is a row"
-      (fmap (Common.lookupPair "control") (Common.asObject (Codec.encode c controlled)))
-      (Right (Just (Codec.encode (Common.naturalMap PlayerId.Codec.codec (Common.nonEmpty PlayerControl.Codec.codec)) (GameState.control controlled))))
-
-  -- The one thing the round trip above cannot say. `decode . encode == id` holds
-  -- whenever the two sides agree, including on a shape neither of them should
-  -- write, so this reads the encoded object's KEYS instead: a defaulted field is
-  -- absent at its default and present once it differs. The key list is spelled
-  -- out rather than sampled, so a field switched back to Fields.required, or
-  -- given a default the record cannot hold, shows up here.
-  Spec.it s "a defaulted field is omitted at its default and written once it differs" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    resolve <- corpusResolver s corpus
-    let plain = S.oneMountainState mountain Phase.PrecombatMain
-        c = GameState.Codec.codec resolve
-    Spec.assertEqWith
-      s
-      "a plain board writes only the required keys and the ones it moved"
-      (fmap (fmap (Text.unpack . String.unwrap . Pair.name)) (Common.asObject (Codec.encode c plain)))
-      (Right plainBoardKeys)
-    Spec.assertEqWith
-      s
-      "and its turn writes only the required keys and the one it moved"
-      (fmap (fmap (Text.unpack . String.unwrap . Pair.name)) (Common.asObject (Codec.encode TurnRegisters.Codec.codec (GameState.turn plain))))
-      (Right plainTurnKeys)
-    Spec.assertEqWith
-      s
-      "monarch is absent while nobody is the monarch"
-      (fmap (Common.lookupPair "monarch") (Common.asObject (Codec.encode c plain)))
-      (Right Nothing)
-    Spec.assertEqWith
-      s
-      "monarch is written once bob has it"
-      (fmap (Common.lookupPair "monarch") (Common.asObject (Codec.encode c (S.withMonarch S.bob plain))))
-      (Right (Just (Codec.encode PlayerId.Codec.codec S.bob)))
-
-  -- The printings table on the wire, read directly rather than through the round
-  -- trip: encode and decode agree on any shape, so the round trip alone would
-  -- pass with the whole record written out.
-  Spec.it s "a printing the resolver knows is written as its name" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    resolve <- corpusResolver s corpus
-    let gs = S.oneMountainState mountain Phase.PrecombatMain
-    Spec.assertEqWith
-      s
-      "the Mountain is a name reference, not its record"
-      (fmap (Common.lookupPair "printings") (Common.asObject (Codec.encode (GameState.Codec.codec resolve) gs)))
-      (Right (Just (Value.object [Value.pair "0" (Common.tagged "Named" (Just (Value.text (Text.pack "Mountain"))))])))
-
-  -- CR 701.54c: The Ring's emblem is a function of the temptation count, so it is
-  -- not in data/cards and no resolver can answer for it. The Inline arm exists
-  -- for exactly this, and this is the case that drives it.
-  Spec.it s "an unnameable printing is written out in full" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    resolve <- corpusResolver s corpus
-    let emblem = Printing.Type.ofCard (Ring.theRingEmblem 1)
-        (_, gs) = S.addToken (Ring.theRingEmblem 1) S.alice (S.oneMountainState mountain Phase.PrecombatMain)
-        c = GameState.Codec.codec resolve
-        -- The Mountain interns as 0 and the emblem as 1.
-        emblemEntry = Common.asObject (Codec.encode c gs) >>= Common.field "printings" >>= Common.asObject >>= Common.field "1"
-    Spec.assertEqWith s "the resolver really cannot answer for it" (resolve (Printing.Codec.firstFaceName (Printing.Type.card emblem))) Nothing
-    Spec.assertEqWith
-      s
-      "the emblem is tagged Inline rather than Named"
-      (fmap fst (emblemEntry >>= Common.asTagged))
-      (Right "Inline")
-    Spec.assertEqWith
-      s
-      "and the tag carries the emblem's whole record"
-      (emblemEntry >>= Codec.decode (Printing.Codec.reference resolve))
-      (Right emblem)
-    roundTrips "an emblem in the intern table" gs
-
-  -- The other half of what the name reference buys: a state written against one
-  -- registry does not silently mis-resolve against another.
-  Spec.it s "a name no resolver knows fails to decode" $
-    Spec.assertBool
-      s
-      (either (const True) (const False) (Codec.decode (Printing.Codec.reference (const Nothing)) (Common.tagged "Named" (Just (Value.text (Text.pack "Mountain"))))))
-      "a Named printing must fail rather than guess when the resolver cannot answer"
-
-  -- printingIds is DERIVED on decode rather than written, so this is the case
-  -- that says the derivation is exact: the state carries two distinct printings,
-  -- and a decode that rebuilt the table wrongly would not equal the original.
-  Spec.it s "the intern table survives, though only half of it is written" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (_, gs) = S.addPermanent piker S.alice (S.oneMountainState mountain Phase.PrecombatMain)
-    Spec.assertBool s (Map.size (KnownPrintings.byId (Bookkeeping.printings (GameState.bookkeeping gs))) >= 2) "the fixture should hold two printings"
-    roundTrips "two interned printings" gs
-
-  -- Forces Scratch.enteringCounters non-empty by hand rather than through
-  -- play, since the field is normally emptied by flushEnteringCounters before
-  -- an event finishes applying and a round trip in between is not observable
-  -- through play.
-  Spec.it s "a pending entry counter round trips" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (oid, gs0) = S.addPermanent piker S.alice (S.oneMountainState mountain Phase.PrecombatMain)
-        gs =
-          gs0
-            { GameState.scratch =
-                (GameState.scratch gs0)
-                  { Scratch.enteringCounters =
-                      Map.singleton oid (Map.fromList [(Nothing, Map.singleton CounterKind.PlusOnePlusOne 2), (Just S.bob, Map.singleton CounterKind.PlusOnePlusOne 3)]),
-                    Scratch.copyExceptionCounters =
-                      Map.singleton oid (Map.singleton CounterKind.PlusOnePlusOne 1)
-                  }
-            }
-    roundTrips "a pending +1/+1 counter, by putter" gs
-
-  -- CR 730.4: a non-empty outsideObjects, not only the empty default every
-  -- other case here carries. Setup.subgameStateFrom is the one producer, so
-  -- driving it is more honest than hand-building a Map literal.
-  Spec.it s "a non-empty outsideObjects snapshot round trips" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    let (_, gs0) = S.addPermanent mountain S.alice (Setup.emptyGame S.bothPlayers)
-        gs = Setup.subgameStateFrom S.alice gs0
-    Spec.assertBool s (not (Map.null (GameState.outsideObjects gs))) "the fixture should hold at least one outside object"
-    roundTrips "a subgame's outsideObjects snapshot" gs
-
--- | The corpus as the pure lookup Parun.Codec.GameState needs. The registry
--- layer sits ABOVE the codec layer, so a decoder cannot call a registry and the
--- caller hands the answer in instead; this is that caller. Keyed by every face
--- name, which is what Parun.Registry.index keys too, so a split card resolves
--- under either half.
-corpusResolver :: (Stack.HasCallStack) => Spec.Spec IO n -> [(FilePath, Either Text.Text Card.Type.Card)] -> IO (CardName.Type.CardName -> Maybe Card.Type.Card)
-corpusResolver s corpus = do
-  ps <- S.allPrintings s corpus
-  let cards =
-        Map.fromList $ do
-          p <- ps
-          face <- NonEmpty.toList (Card.Type.faces (Printing.Type.card p))
-          pure (Face.name face, Printing.Type.card p)
-  pure (\x -> Map.lookup x cards)
-
--- | Every key Parun.Codec.GameState writes for S.oneMountainState. Spelled out so
--- that the ABSENCE of every other field is asserted rather than assumed: the
--- record has some seventy fields and this board writes these, in the record's
--- own order. `hand`, `priority` and `turnsBegun` are here because the fixture
--- moved them off their defaults; `library`, `battlefield` and the rest of the
--- zones are not, because it did not.
-plainBoardKeys :: [String]
-plainBoardKeys =
-  [ "settings",
-    "objects",
-    "hand",
-    "turn",
-    "players",
-    "nextEventGroup",
-    "seating",
-    "turnsBegun",
-    "nextObjectId",
-    "printings",
-    "nextPrintingId",
-    "nextTimestamp"
-  ]
-
--- The keys of plainBoardKeys' `turn`, its required fields and the one it moved.
-plainTurnKeys :: [String]
-plainTurnKeys = ["activePlayer", "phase", "remaining", "priority", "combat", "turnNumber"]

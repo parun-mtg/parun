@@ -2297,9 +2297,3 @@ spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
 -- looked at the cards and its shuffle re-minted them (CR 701.20d / 701.20e).
 libraryNames :: PlayerId.PlayerId -> GameState.GameState -> [Maybe CardName.CardName]
 libraryNames pid gs = fmap (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Game.zoneMembers Zone.Library pid gs)
-
--- What a later payer's prompt says an earlier payer decided (CR 101.4b).
-told :: PayerAnswer.PayerAnswer -> PaymentDecision.PaymentDecision
-told answer = case answer of
-  PayerAnswer.Declined _ -> PaymentDecision.Declines
-  PayerAnswer.Paid {} -> PaymentDecision.Pays

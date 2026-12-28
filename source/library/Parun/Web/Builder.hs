@@ -935,17 +935,6 @@ entriesOf lines' =
     Just (n, card, _, _) <- [DeckList.entryOf line]
     pure (card, n)
 
--- | A list's lines in this section, less its header, and every other line.
-split :: DeckList.Section -> [Text.Text] -> ([Text.Text], [Text.Text])
-split wanted lines' =
-  let step (current, inside, outside) raw = case DeckList.sectionNamed (Text.strip raw) of
-        Just section | section == wanted -> (Just section, inside, outside)
-        Just section -> (Just section, inside, raw : outside)
-        Nothing | current == Just wanted -> (current, raw : inside, outside)
-        Nothing -> (current, inside, raw : outside)
-      (_, ins, outs) = Foldable.foldl' step (Nothing, [], []) lines'
-   in (reverse ins, reverse outs)
-
 -- | The pool's cards a Limited deck leaves out, by name, basic lands aside:
 -- its sideboard (CR 100.4b).
 unused :: Builder -> [(CardName.CardName, Natural.Natural)]

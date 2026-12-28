@@ -23,8 +23,7 @@ import qualified Data.Traversable as Traversable
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Cards as Cards
-import qualified Parun.Codec.ActiveReplacementSpec as ActiveReplacementSpec
-import qualified Parun.Codec.DelayedTriggerSpec as DelayedTriggerSpec
+import qualified Parun.Codec.FaceSpec as FaceSpec
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Departure as Departure
@@ -66,14 +65,17 @@ import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.ControlClock as ControlClock
+import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Face as Face
@@ -87,6 +89,7 @@ import qualified Parun.Types.History as History
 import qualified Parun.Types.IgnoredAbility as IgnoredAbility
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LeftTheGame as LeftTheGame
+import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.MatchScope as MatchScope
@@ -110,6 +113,7 @@ import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prohibition as Prohibition
@@ -117,6 +121,7 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
@@ -139,11 +144,14 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.TurnWindow as TurnWindow
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
+import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
+import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 
 deckSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 deckSpec s registry = Spec.describe s "Deck" $ do
@@ -454,9 +462,42 @@ everyCarrier source gs0 =
       gs2 = S.addPlayerEffect Expiry.AtCleanup (AffectedPlayers.Named S.bob) PlayerEffect.CantCastSpells S.alice gs1
       creature = RestrictedCreatures.Named source
       choices = SourceChoices.MkSourceChoices Map.empty Set.empty Nothing Nothing Nothing Acquisition.Own Nothing
-      replacement = ActiveReplacement.MkActiveReplacement ActiveReplacementSpec.effect source S.alice ts Expiry.AtCleanup Uses.Unlimited ReplacementOrigin.Other Nothing Nothing Nothing Map.empty choices
+      replacement = ActiveReplacement.MkActiveReplacement exileInstead source S.alice ts Expiry.AtCleanup Uses.Unlimited ReplacementOrigin.Other Nothing Nothing Nothing Map.empty choices
+      exileInstead =
+        ReplacementEffect.ZoneChangeR
+          ( ZoneChangeR.MkZoneChangeR
+              ZoneChangePattern.MkZoneChangePattern
+                { ZoneChangePattern.whenDestination = Just Zone.Graveyard,
+                  ZoneChangePattern.whatObject = Filter.And [],
+                  ZoneChangePattern.whoseObject = ControllerRelation.Related PlayerRelation.AnyPlayer,
+                  ZoneChangePattern.whenDiscarded = Nothing,
+                  ZoneChangePattern.causedBy = Nothing,
+                  ZoneChangePattern.duringResolution = False
+                }
+              Zone.Exile
+              False
+              False
+              LibraryPosition.defaultValue
+              False
+              Nothing
+              Seq.empty
+          )
+      delayedTrigger =
+        DelayedTrigger.MkDelayedTrigger
+          { DelayedTrigger.ability = FaceSpec.minimalTriggeredAbility,
+            DelayedTrigger.source = source,
+            DelayedTrigger.controller = S.alice,
+            DelayedTrigger.bindings = Map.empty,
+            DelayedTrigger.choices = choices,
+            DelayedTrigger.delayed = Map.empty,
+            DelayedTrigger.window = TurnWindow.AnyTurn,
+            DelayedTrigger.expiry = Just Expiry.AtCleanup,
+            DelayedTrigger.createdAt = ts,
+            DelayedTrigger.armedIn = EventGroup.first,
+            DelayedTrigger.kind = DelayedKind.Ordinary
+          }
    in gs2
-        { GameState.stored = (GameState.stored gs2) {StoredEffects.copyEffects = [ActiveCopy.MkActiveCopy source ts Expiry.AtCleanup (CopyCoverage.These (Set.singleton source)) (Projection.project source gs2) Nothing Nothing], StoredEffects.replacements = [replacement], StoredEffects.blockRequirements = [ActiveBlockRequirement.MkActiveBlockRequirement source S.alice ts Expiry.AtCleanup creature Nothing RequirementArity.EachSubject], StoredEffects.attackRequirements = [ActiveAttackRequirement.MkActiveAttackRequirement source S.alice ts Expiry.AtCleanup creature Nothing], StoredEffects.objectProhibitions = [ActiveObjectProhibition.MkActiveObjectProhibition source S.alice ts Expiry.AtCleanup Prohibition.Block creature], StoredEffects.attackProhibitions = [ActiveAttackProhibition.MkActiveAttackProhibition source S.alice ts Expiry.AtCleanup creature Nothing], StoredEffects.evasions = [ActiveEvasion.MkActiveEvasion source S.alice ts Expiry.AtCleanup (Filter.HasCardType CardType.Creature) (Filter.HasCardType CardType.Creature) 0], StoredEffects.ignoredAbilities = [IgnoredAbility.MkIgnoredAbility S.bob source (AbilityName.MkAbilityName (Text.pack "mana")) Expiry.AtCleanup], StoredEffects.delayedTriggers = Seq.singleton DelayedTriggerSpec.entry {DelayedTrigger.source = source, DelayedTrigger.expiry = Just Expiry.AtCleanup}}
+        { GameState.stored = (GameState.stored gs2) {StoredEffects.copyEffects = [ActiveCopy.MkActiveCopy source ts Expiry.AtCleanup (CopyCoverage.These (Set.singleton source)) (Projection.project source gs2) Nothing Nothing], StoredEffects.replacements = [replacement], StoredEffects.blockRequirements = [ActiveBlockRequirement.MkActiveBlockRequirement source S.alice ts Expiry.AtCleanup creature Nothing RequirementArity.EachSubject], StoredEffects.attackRequirements = [ActiveAttackRequirement.MkActiveAttackRequirement source S.alice ts Expiry.AtCleanup creature Nothing], StoredEffects.objectProhibitions = [ActiveObjectProhibition.MkActiveObjectProhibition source S.alice ts Expiry.AtCleanup Prohibition.Block creature], StoredEffects.attackProhibitions = [ActiveAttackProhibition.MkActiveAttackProhibition source S.alice ts Expiry.AtCleanup creature Nothing], StoredEffects.evasions = [ActiveEvasion.MkActiveEvasion source S.alice ts Expiry.AtCleanup (Filter.HasCardType CardType.Creature) (Filter.HasCardType CardType.Creature) 0], StoredEffects.ignoredAbilities = [IgnoredAbility.MkIgnoredAbility S.bob source (AbilityName.MkAbilityName (Text.pack "mana")) Expiry.AtCleanup], StoredEffects.delayedTriggers = Seq.singleton delayedTrigger}
         }
 
 -- How many rows each stored carrier holds, in GameState's order.

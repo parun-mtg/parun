@@ -657,10 +657,6 @@ standing ofSource sourceStatus =
           bearing False
         ]
 
--- | "You cast it from your hand", which what enters reads otherwise (CR 400.7d).
-fromHand :: Condition.Condition
-fromHand = compares (Quantity.WasCastFrom CastFrom.MkCastFrom {CastFrom.caster = Reference.you, CastFrom.from = Just (InZone.MkInZone Zone.Hand Reference.you), CastFrom.ordinal = Nothing}) Comparison.AtLeast 1
-
 -- | "~ is in your graveyard", which an ability functioning there says (CR 113.6b).
 buried :: Condition.Condition
 buried = least 1 (Quantity.Count (Count.members Zone.Graveyard Reference.you Filter.IsSource))

@@ -1736,7 +1736,7 @@ castFromGraveyardIfInstantOrSorcery cardTypes =
 -- CR 702.70b: multiple instances of poisonous each trigger separately, so this
 -- returns one ability PER INSTANCE -- `Poisonous 1` twice is two abilities and two
 -- poison counters, not one ability for 2. (Contrast CR 702.164b, where toxic's N
--- values are SUMMED -- Projection.totalToxic.) Most of the arms below say the same
+-- values are SUMMED -- `totalValue`.) Most of the arms below say the same
 -- under their own rule; a keyword whose rule states no such clause gets it from
 -- CR 113.2c instead.
 --

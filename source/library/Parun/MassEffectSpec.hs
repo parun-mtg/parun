@@ -12,7 +12,6 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
-import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -45,7 +44,6 @@ import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Phase as Phase
-import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -53,15 +51,9 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Revealed as Revealed
-import qualified Parun.Types.Status as Status
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
-
--- Whether a seat is still playing, and if not why it left (CR 800.4a). Nothing
--- for a PlayerId no roster holds.
-statusOf :: PlayerId.PlayerId -> GameState.GameState -> Maybe Status.Status
-statusOf pid gs = fmap Player.status (Map.lookup pid (GameState.players gs))
 
 -- The names of the cards in one player's copy of a zone, in that zone's order.
 -- Named rather than compared by id because CR 400.7 mints a new object on every

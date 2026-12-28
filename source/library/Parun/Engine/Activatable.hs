@@ -90,9 +90,6 @@ import qualified Parun.Types.Zone as Zone
 -- needs the same one and cannot come through here -- CR 605.3b is why
 -- activatableGiven refuses a mana ability outright. All that is left on this
 -- side is handing over the ability's cost.
-sicknessOk :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
-sicknessOk pid srcId ability gs = sicknessOkGiven (Projection.controlGrants gs) Map.empty pid srcId ability gs
-
 sicknessOkGiven :: [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 sicknessOkGiven grants pcs pid srcId ability =
   Cost.sicknessOkGiven grants pcs pid srcId (ActivatedAbility.cost ability)
@@ -133,7 +130,7 @@ sicknessOkGiven grants pcs pid srcId ability =
 -- through functionsIn.
 --
 -- This is the LONE-QUERY convenience wrapper: it precomputes nothing, so it
--- reaches Projection.project for itself, as do sicknessOk above and
+-- reaches Projection.project for itself, as does
 -- activatable's membership check when called the same way. The ENUMERATION path
 -- goes through abilitiesForGiven instead.
 abilitiesFor :: ObjectId.ObjectId -> GameState.GameState -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
@@ -556,7 +553,7 @@ payableCostAtGiven effects aimable sources board x facts spendable pid srcId gs 
 -- (Cost.readsBoundSlot). A cost that names none answers the same under every
 -- aiming, so the cheap search below is exact for it.
 --
--- The COST search (slotReading) is over whole announcements -- Target.aimings --
+-- The COST search (slotReading) is over whole announcements -- Target.aimingsBy --
 -- because a criterion reading a slot is only answerable against one: a "creature
 -- other than the target" cost measured with nothing bound admits the target
 -- itself and offers an activation CR 601.2h then refuses. Each slot is answered

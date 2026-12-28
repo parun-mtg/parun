@@ -20,9 +20,7 @@ import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activate as Activate
-import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Damage as Damage
-import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Replay as Replay
@@ -38,7 +36,6 @@ import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.ActiveReplacement as ActiveReplacement
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Copyability as Copyability
@@ -63,7 +60,6 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.Phase as Phase
-import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Printing as Printing
@@ -132,14 +128,6 @@ aimObject oid p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToObject oid))) sets
   _ -> S.identityAnswer p
 
--- The damage CR 615.5's rider dealt to `pid`, ONE ENTRY PER EVENT rather than
--- summed. What tells CR 615.13's one application apart from one application per
--- recipient: both throw the same total back, and only the number of events
--- differs.
-riderHits :: PlayerId.PlayerId -> GameState.GameState -> [Natural.Natural]
-riderHits pid gs =
-  fmap DamageEvent.amount (filter (\de -> DamageEvent.target de == Recipient.ToPlayer pid) (S.damageEventsOf gs))
-
 -- The CR 615.13 records a board holds, in the order Parun.Engine.Damage wrote
 -- them. One per applying instance, whatever the batch was addressed to.
 preventionsRecorded :: GameState.GameState -> [DamagePrevented.DamagePrevented]
@@ -193,23 +181,6 @@ aimPlayer :: PlayerId.PlayerId -> Prompt.Prompt r -> r
 aimPlayer pid p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToPlayer pid))) sets
   _ -> S.identityAnswer p
-
--- Run whole steps until `done` holds of the board, the game ends, or the bound
--- runs out. The bound is three turns' worth of steps, so a skip that dropped
--- more of the schedule than it should still terminates and fails an assertion
--- rather than hanging.
-runUntil :: (GameState.GameState -> Bool) -> (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
-runUntil done answer gs0 =
-  let go n g =
-        if n <= (0 :: Int) || done g || Maybe.isJust (GameState.result g)
-          then g
-          else go (n - 1) (snd (Engine.runGamePure answer g Engine.runStep))
-   in go 40 gs0
-
--- Run whole steps until the turn hands off, leaving the board at the first step
--- of the next turn.
-nextTurn :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
-nextTurn answer gs = runUntil ((/= TurnRegisters.turnNumber (GameState.turn gs)) . (TurnRegisters.turnNumber . GameState.turn)) answer gs
 
 -- Which sources CR 609.7a's prompt was answered with, in order. The proxy half
 -- of the group below: it says a choice was MADE, where the damage assertions say
@@ -388,72 +359,6 @@ aimCreature :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 aimCreature oid p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToCreature oid))) sets
   _ -> S.identityAnswer p
-
--- How many UNBOUNDED shields (CR 615.1 / 615.3) are on the board.
-preventAllRows :: GameState.GameState -> Int
-preventAllRows gs =
-  let isPreventAll re = case re of
-        ReplacementEffect.DamageR (DamageR.MkDamageR _ DamageRewrite.PreventAll _ _ _) -> True
-        _ -> False
-   in Foldable.length (filter (isPreventAll . ActiveReplacement.effect) (StoredEffects.replacements (GameState.stored gs)))
-
--- Attacks with everything and blocks with NOTHING, so an attack's damage reaches
--- the defending player.
-attackNoBlock :: Prompt.Prompt r -> r
-attackNoBlock p = case p of
-  Prompt.DeclareAttackers _ _ ids -> ids
-  Prompt.DeclareBlockers {} -> Map.empty
-  _ -> S.identityAnswer p
-
--- Put a board at declare attackers with BOB active and alice defending -- the
--- mirror of testOfFaithSpec's `atCombat`, since a shield over "you" is over the
--- player who activated it and it takes combat damage only when that player is
--- the one being attacked.
-bobAttacks :: GameState.GameState -> GameState.GameState
-bobAttacks gs =
-  gs
-    { GameState.turn =
-        (GameState.turn gs)
-          { TurnRegisters.activePlayer = S.bob,
-            TurnRegisters.phase = Phase.Combat CombatStep.DeclareAttackers,
-            -- CR 703.4h has already happened on this board, so the defending player is
-            -- stated rather than derived (S.combatBoardOf's posture).
-            TurnRegisters.combat = Combat.emptyCombat {Combat.Type.defenders = [S.alice]},
-            TurnRegisters.remaining =
-              Seq.fromList
-                [ Phase.Combat CombatStep.DeclareBlockers,
-                  Phase.Combat CombatStep.CombatDamage,
-                  Phase.Combat CombatStep.EndOfCombat,
-                  Phase.PostcombatMain
-                ]
-          }
-    }
-
--- Aim every target slot at one creature by FILTERING the offered set rather than
--- building a recipient, so a candidate the card's filter excludes cannot be
--- smuggled back in: an illegal aim leaves the slot empty instead of silently
--- becoming a legal one.
-onlyCreature :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-onlyCreature oid p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter (== Recipient.ToCreature oid) . snd) sets
-  _ -> S.identityAnswer p
-
--- CR 307.1: hand a player their own precombat main phase, so a sorcery they hold
--- is castable. `bobAttacks` above for the combat half.
-inMainPhase :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
-inMainPhase pid gs =
-  gs
-    { GameState.turn =
-        (GameState.turn gs)
-          { TurnRegisters.activePlayer = pid,
-            TurnRegisters.phase = Phase.PrecombatMain
-          }
-    }
-
--- Put one player at an exact life total, so a board can be built where the very
--- next event would carry them past Worship's floor.
-atLife :: PlayerId.PlayerId -> Integer -> GameState.GameState -> GameState.GameState
-atLife pid n gs = gs {GameState.players = Map.adjust (\p -> p {Player.life = n}) pid (GameState.players gs)}
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do

@@ -1567,9 +1567,6 @@ castResolved answer oid gs =
 throughEndStep :: GameState.GameState -> GameState.GameState
 throughEndStep gs = Foldable.foldl' (\g _ -> S.runPure (payingAttacking []) g Engine.runStep) gs [1 .. (8 :: Int)]
 
-theBlue :: ManaSymbol.ManaSymbol
-theBlue = ManaSymbol.OfType (ManaType.Colored Color.Blue)
-
 -- Cast.entwineOffer's and Cast.announceOptionalCosts' candidate list: each
 -- candidate cost beside the CR 601.2f reductions it brings, which is empty for
 -- every candidate but CR 702.119a's emerge, and its spend rule, which none here has.

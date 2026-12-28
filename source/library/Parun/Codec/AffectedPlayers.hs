@@ -11,11 +11,10 @@ import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 -- | Tagged, in Parun.Codec.ZoneScope's shape for the same pair of readings: a
 -- nested PlayerScope, or the thing the second arm names.
 --
--- PARAMETRIC in that second thing, because both of the type's instantiations are
--- now serialized: a CARD writes @AffectedPlayers PlayerRef@ (Parun.Codec.AffectPlayers
--- passes Parun.Codec.PlayerRef's codec) and the store holds @AffectedPlayers PlayerId@
--- on Parun.Types.ActivePlayerEffect (Parun.Codec.ActivePlayerEffect passes
--- Parun.Codec.PlayerId's). Parun.FilterPositionLintSpec's "no card writes a
+-- PARAMETRIC in that second thing, as the type is: a CARD writes
+-- @AffectedPlayers PlayerRef@ (Parun.Codec.AffectPlayers passes
+-- Parun.Codec.PlayerRef's codec) and the store holds @AffectedPlayers PlayerId@ on
+-- Parun.Types.ActivePlayerEffect. Parun.FilterPositionLintSpec's "no card writes a
 -- Specific PlayerRef" keeps a seat out of a card.
 codec ::
   (Typeable.Typeable player) =>

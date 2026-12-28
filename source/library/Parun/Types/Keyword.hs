@@ -736,7 +736,7 @@ data Keyword
     -- token, then attach this Equipment to it."
     ForMirrodin
   | -- | 702.164a: toxic N. CR 702.164b's total toxic value is the SUM over every
-    -- toxic ability the creature has (Parun.Engine.Projection.totalToxic).
+    -- toxic ability the creature has (Parun.Engine.Keyword.totalValue).
     Toxic Natural.Natural
   | -- | 702.165a: backup N -- "when this creature enters, put N +1\/+1 counters
     -- on target creature. If that's another creature, it also gains the

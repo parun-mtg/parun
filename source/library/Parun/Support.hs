@@ -321,14 +321,13 @@ duel step mine theirs =
 
 -- The phases and steps a script names, so a test writes `S.declareAttackers`
 -- rather than spelling out Phase.Combat CombatStep.DeclareAttackers.
-precombatMain, beginningOfCombat, declareAttackers, declareBlockers, combatDamage, endOfCombat, postcombatMain :: Phase.Phase
+precombatMain, beginningOfCombat, declareAttackers, declareBlockers, combatDamage, endOfCombat :: Phase.Phase
 precombatMain = Phase.PrecombatMain
 beginningOfCombat = Phase.Combat CombatStep.BeginningOfCombat
 declareAttackers = Phase.Combat CombatStep.DeclareAttackers
 declareBlockers = Phase.Combat CombatStep.DeclareBlockers
 combatDamage = Phase.Combat CombatStep.CombatDamage
 endOfCombat = Phase.Combat CombatStep.EndOfCombat
-postcombatMain = Phase.PostcombatMain
 
 aliasRef :: String -> Reference.Reference
 aliasRef = Reference.Labelled . Label.MkLabel . Text.pack
@@ -413,12 +412,6 @@ threePlayerGame = Setup.emptyGame threePlayers
 -- Mindslaver installs, and what a test hand-building a controlled board wants.
 turnControl :: PlayerId.PlayerId -> PlayerId.PlayerId -> Map.Map PlayerId.PlayerId (NonEmpty.NonEmpty PlayerControl.PlayerControl)
 turnControl decider controlled = Map.singleton controlled (pure (turnControlRow decider))
-
--- GameState.control with every row's creation stamp zeroed, so a board an
--- effect stamped compares against turnControl's hand-built rows; the order the
--- stamps give is asserted where CR 724.1a is the subject.
-unstamped :: Map.Map PlayerId.PlayerId (NonEmpty.NonEmpty PlayerControl.PlayerControl) -> Map.Map PlayerId.PlayerId (NonEmpty.NonEmpty PlayerControl.PlayerControl)
-unstamped = fmap (fmap (\row -> row {PlayerControl.timestamp = Timestamp.MkTimestamp 0}))
 
 -- turnControl's one row, unkeyed: also what GameState.pendingControl holds
 -- before the controlled player's turn promotes it (CR 724.1b).
@@ -580,11 +573,6 @@ fixtureRegistry reference =
       Registry.firstPrinted = Map.empty,
       Registry.stickerSheets = Map.empty
     }
-
--- The answer to a broken corpus where a case has no Spec to fail through: a
--- fixtureRegistry never gives one, so reaching it is a broken test.
-unreachableCorpus :: (Stack.HasCallStack) => InvalidCorpus.InvalidCorpus -> m r
-unreachableCorpus = error . Exception.displayException
 
 buildBoardOrFail :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Board.Board -> m Staged.Staged
 buildBoardOrFail s registry setup = do
@@ -908,25 +896,6 @@ youControlNoSwamps =
         Comparison.Exactly
         (Quantity.Type.Literal 0)
     )
-
--- Does a stored continuous effect target `target` specifically? Used to tell
--- "nothing was stored FOR THIS OBJECT" apart from an unrelated entry already
--- in play (S.giveControl's own AtCleanup SetController on the object whose
--- control moved, which is not what CR 611.2b's "never starts" is about).
--- Matches every Affected constructor explicitly (no wildcard): a GainControl
--- effect only ever stores TheseObjects, so a dynamic set is correctly False
--- here, but an exhaustive case means a
--- future Affected constructor forces a decision at this site instead of
--- silently reading as "nothing stored".
-continuousEffectAffects :: ObjectId.ObjectId -> ContinuousEffect.ContinuousEffect Card.Type.Card -> Bool
-continuousEffectAffects target eff = case ContinuousEffect.affected eff of
-  Affected.TheseObjects ids -> Set.member target ids
-  Affected.Matching _ -> False
-  Affected.MatchingAnywhere _ -> False
-  Affected.MatchingOffBattlefield {} -> False
-  Affected.Attached -> False
-  Affected.AttachedPlayerControls _ -> False
-  Affected.PlayedThisWay _ -> False
 
 -- Append a stored continuous effect affecting exactly `oid`, at timestamp `ts`.
 -- Object id 998 is a stand-in source: nothing in these tests reads the

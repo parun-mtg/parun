@@ -106,22 +106,6 @@ untapStep pid gs =
 onBattlefield :: ObjectId.ObjectId -> GameState.GameState -> Bool
 onBattlefield oid gs = Set.member oid (GameState.battlefield gs)
 
--- `owner` controls a Sandbar Crocodile, with an Aura `enchanter` controls
--- attached to it. Attached directly, which is Parun.CombatSpec's `pacifying`
--- posture and for its reason: both printings are real, and a state fixture is
--- the only way to reach an untap step with the Aura already on.
-enchantedCrocodile ::
-  Printing.Printing ->
-  Printing.Printing ->
-  PlayerId.PlayerId ->
-  PlayerId.PlayerId ->
-  GameState.GameState ->
-  (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-enchantedCrocodile crocodile pacifism owner enchanter gs =
-  let (crocId, withCroc) = S.addPermanent crocodile owner gs
-      (auraId, withAura) = S.addPermanent pacifism enchanter withCroc
-   in (crocId, auraId, S.attach auraId crocId withAura)
-
 attachedHostOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Recipient.Recipient
 attachedHostOf oid gs = Game.lookupObject oid gs >>= Object.attachedTo
 
@@ -158,22 +142,6 @@ rippleBoard island ripple stock =
   let (ids, stocked) = stock (S.landsFor island S.alice 2 (Setup.emptyGame S.bothPlayers))
       (board, spell) = S.handOne ripple stocked
    in (ids, spell, board)
-
--- alice's Goblin Piker with a Bonesplitter equipping it, on a rippleBoard.
--- Attached directly rather than through CR 702.6's equip ability, which is
--- enchantedCrocodile's posture above and for its reason: both printings are real,
--- and the attachment is this fixture's premise rather than anything it asserts.
-equippedBoard ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  ((ObjectId.ObjectId, ObjectId.ObjectId), ObjectId.ObjectId, GameState.GameState)
-equippedBoard island piker bonesplitter ripple =
-  rippleBoard island ripple $ \gs ->
-    let (host, withHost) = S.addPermanent piker S.alice gs
-        (equip, withEquip) = S.addPermanent bonesplitter S.alice withHost
-     in ((host, equip), S.attach equip host withEquip)
 
 -- CR 601.2c's whole announcement for Clever Concealment: as many targets as
 -- `oids` names, and exactly those objects taken out of the offered set.

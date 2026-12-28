@@ -53,10 +53,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- carriers rather than within each (Parun.PlayerEffectSpec's Sea Gate Restoration
 -- against The Ten Rings is the proof).
 --
--- Runtime-only: card data writes Parun.Types.PlayerStaticAbility, never one of
--- these. It does have a codec (Parun.Codec.ActivePlayerEffect), because a game in
--- progress has to be writable to JSON (#126); see #1059 for the older claim that
--- a stored carrier had none.
+-- Runtime-only: card data writes Parun.Types.PlayerStaticAbility, never one of these.
 data ActivePlayerEffect = MkActivePlayerEffect
   { -- | The object that resolved -- for an activated or triggered ability, CR
     -- 113.7's source of it. Often an id nothing holds any more: an instant is in

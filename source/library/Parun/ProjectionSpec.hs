@@ -129,26 +129,6 @@ withDynamicEffect aff ts m gs =
           }
    in gs {GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored gs)}}
 
--- Aims every target slot at one object, deferring the rest to S.identityAnswer
--- (ModalSpec.chooseModeAt's shape). Liquimetal Coating's "target permanent" admits
--- every permanent on the board, so the choice has to be answered rather than
--- forced by construction.
-aimAtObject :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-aimAtObject oid p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToObject oid))) sets
-  _ -> S.identityAnswer p
-
--- The card names behind a set of object ids, as a Set so an assertion reads as
--- "exactly these cards" without depending on library order.
-namesOf :: GameState.GameState -> [ObjectId.ObjectId] -> Set.Set Text.Text
-namesOf gs = Set.fromList . fmap CardName.unwrap . Maybe.mapMaybe (fmap Face.name . flip Game.faceOf gs)
-
--- aimAtObject for a Pool.Creatures slot, whose recipients are ToCreature.
-aimAtCreature :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-aimAtCreature oid p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToCreature oid))) sets
-  _ -> S.identityAnswer p
-
 -- The object timestamp of the (single) Humility on the battlefield.
 humilityTimestamp :: Printing.Printing -> GameState.GameState -> Timestamp.Timestamp
 humilityTimestamp humility gs =

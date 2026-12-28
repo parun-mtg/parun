@@ -141,7 +141,6 @@ import qualified Parun.Types.HoldsBound as HoldsBound
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
-import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.KnownPrintings as KnownPrintings
@@ -7787,7 +7786,7 @@ lendersFrom from src gs = case from of
   LentCards.Bound -> (Zone.Stack, [])
 
 -- CR 702: an object's keyword abilities after the layer fold, counted per
--- keyword. Most readers want hasKeyword or totalToxic.
+-- keyword. Most readers want hasKeyword.
 keywordsOf :: ObjectId.ObjectId -> GameState.GameState -> Map.Map Keyword.Type.Keyword Natural.Type.Natural
 keywordsOf = keywordsGiven Map.empty
 
@@ -9191,16 +9190,12 @@ isBattleFrom :: [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> Bool
 isBattleFrom cands oid gs = Set.member CardType.Battle (PC.cardTypes (projectFrom cands oid gs))
 
 -- Membership, which DISCARDS the count -- right for every keyword whose extra
--- instances the rules call redundant (CR 702.3c). totalToxic is the other shape.
+-- instances the rules call redundant (CR 702.3c). Keyword.totalValue is the other shape.
 hasKeyword :: Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Bool
 hasKeyword = hasKeywordGiven Map.empty
 
 hasKeywordGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Bool
 hasKeywordGiven pcs keyword oid gs = Map.member keyword (keywordsGiven pcs oid gs)
-
--- Rule 702.164b: a creature's total toxic value (Keyword.totalValue).
-totalToxic :: ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
-totalToxic oid gs = Keyword.totalValue KeywordFamily.Toxic (keywordsOf oid gs)
 
 -- The battlefield permanents a player controls (CR 108.4). Computes the grant
 -- list ONCE and threads it, which is linear rather than quadratic.

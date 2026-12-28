@@ -4587,15 +4587,7 @@ modesOf oid gs = case Game.lookupObject oid gs of
           -- makes it the spell's text, so CR 612's changes reach it too.
           fmap (fmap rewriteMode) (Card.chosenModes chosen face <> Game.splicedModes obj gs)
 
--- The ref a Parun.Types.RestrictedCreatures names, when its Named arm does; the
--- Matching arm is a Filter, read by matchingSlots instead.
-namedRefs :: RestrictedCreatures.RestrictedCreatures ObjectRef.ObjectRef -> [ObjectRef.ObjectRef]
-namedRefs restricted = case restricted of
-  RestrictedCreatures.Named ref -> [ref]
-  RestrictedCreatures.Matching _ -> []
-
--- The slots a Matching class's Filter reads (CR 611.2c), Search's reading; a
--- Named ref is reported at the head by namedRefs.
+-- The slots a Matching class's Filter reads (CR 611.2c), Search's reading.
 matchingSlots :: RestrictedCreatures.RestrictedCreatures ObjectRef.ObjectRef -> Map.Map SlotName.SlotName SlotArity.SlotArity
 matchingSlots restricted = case restricted of
   RestrictedCreatures.Named _ -> Map.empty

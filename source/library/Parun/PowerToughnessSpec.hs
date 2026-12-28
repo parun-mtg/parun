@@ -38,11 +38,8 @@
 -- resulting game state is asserted on.
 module Parun.PowerToughnessSpec where
 
-import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
-import qualified Data.Maybe as Maybe
-import qualified Data.Ord as Ord
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -65,7 +62,6 @@ import qualified Parun.Types.Choices as Choices
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.DistinctOf as DistinctOf
 import qualified Parun.Types.Existence as Existence
-import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.InZone as InZone
@@ -409,14 +405,6 @@ woodElementalSpec s registry = Spec.describe s "Wood Elemental" $ do
 -- from the engine so the assertion is against the NAME the card data commits to.
 sacrificedForests :: Quantity.Type.Quantity
 sacrificedForests = Quantity.Type.Count (Count.Type.MkCount (Scope.OverBound BoundReading.AsBound (SlotName.MkSlotName (Text.pack "thatSacrificedAsEntered"))) (Filter.Type.HasSubtype Subtype.Forest) Aggregation.Members)
-
--- The newest battlefield permanent with this printed name -- ids ascend, and CR
--- 400.7 mints a fresh one on every zone change, so the id a cast was handed
--- names nothing on the battlefield.
-newestNamed :: String -> GameState.GameState -> Maybe ObjectId.ObjectId
-newestNamed wanted gs =
-  let named oid = fmap Face.name (Game.faceOf oid gs) == Just (CardName.MkCardName (Text.pack wanted))
-   in Maybe.listToMaybe (List.sortOn Ord.Down (filter named (Set.toList (GameState.battlefield gs))))
 
 -- Brightspear Zealot ({2}{W} Creature -- Human Soldier, printed 2/4): "Vigilance
 -- / This creature gets +2/+0 as long as you've cast two or more spells this

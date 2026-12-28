@@ -753,10 +753,6 @@ byStackObject body = do
 overBookkeeping :: (Bookkeeping.Bookkeeping -> Bookkeeping.Bookkeeping) -> GameState.GameState -> GameState.GameState
 overBookkeeping f gs = gs {GameState.bookkeeping = f (GameState.bookkeeping gs)}
 
--- | Rewrite the snapshots (GameState.snapshots).
-overSnapshots :: (Snapshots.Snapshots GameState.GameState -> Snapshots.Snapshots GameState.GameState) -> GameState.GameState -> GameState.GameState
-overSnapshots f gs = gs {GameState.snapshots = f (GameState.snapshots gs)}
-
 -- | CR 103.3a: shuffle this player's supplementary deck of this kind. A player
 -- with none is not asked: there is nothing to shuffle.
 shuffleSideDeck :: SideDeck.SideDeck -> PlayerId.PlayerId -> Game.Game ()
@@ -4723,21 +4719,6 @@ discardAdmits way discarded = case way of
   DiscardWay.Cycled -> Discarded.cause discarded == DiscardCause.ToPayCyclingCost
   DiscardWay.ExiledForMadness -> Maybe.isJust (Discarded.madness discarded)
 
--- The permanent an event describes ENTERING THE BATTLEFIELD, if it is one. CR
--- 400.7's zone change with a destination of Zone.Battlefield, which is what the
--- glossary's "enters the battlefield" is and what a bare "enters" on a card
--- abbreviates.
---
--- The id is ZoneChange.object and not ZoneChange.departed: CR 400.7 makes the
--- entrant a NEW object, and the caller asks about the permanent that is on the
--- battlefield now. The same choice Parun.Engine.Event.Match.enters makes for CR
--- 603.6a, so a trigger and this reader agree on what entered.
---
--- castOf's and discardOf's sibling, and here for their import-graph reason:
--- enteredThisTurn below is the per-object reader.
-enteredBattlefield :: GameEvent.GameEvent -> Maybe ObjectId.ObjectId
-enteredBattlefield = fmap ZoneChange.object . enteredBattlefieldChange
-
 -- CR 400.7 / 608.2i: did this object enter the battlefield this turn?
 -- arrivalThisTurn below, asked of the battlefield. Parun.Engine.Quantity's
 -- EnteredThisTurn and Parun.Engine.Saga's read ahead ask here.
@@ -4882,11 +4863,23 @@ castCardOf oid gs = case arrivalIn (Turn.eventsThisTurn gs) oid of
   Just change | ZoneChange.to change == Zone.Stack -> ZoneChange.departed change
   _ -> oid
 
--- The same entry, kept WHOLE: CR 400.7's `from` is what a reader asking where the
--- entrant came from needs, and ZoneChange.departed is the id the spell had if it
--- came off the stack. Parun.Engine.Quantity's EnteredFrom and WasCastFrom arms are
--- the callers; enteredBattlefield above is this with the extra fields dropped, so
--- the two cannot disagree about what entered.
+-- The permanent an event describes ENTERING THE BATTLEFIELD, if it is one. CR
+-- 400.7's zone change with a destination of Zone.Battlefield, which is what the
+-- glossary's "enters the battlefield" is and what a bare "enters" on a card
+-- abbreviates.
+--
+-- The id is ZoneChange.object and not ZoneChange.departed: CR 400.7 makes the
+-- entrant a NEW object, and the caller asks about the permanent that is on the
+-- battlefield now. The same choice Parun.Engine.Event.Match.enters makes for CR
+-- 603.6a, so a trigger and this reader agree on what entered.
+--
+-- castOf's and discardOf's sibling, and here for their import-graph reason:
+-- enteredThisTurn below is the per-object reader.
+--
+-- The change WHOLE: CR 400.7's `from` is what a reader asking where the entrant
+-- came from needs, and ZoneChange.departed is the id the spell had if it came off
+-- the stack. Parun.Engine.Quantity's EnteredFrom and WasCastFrom arms are the
+-- callers.
 enteredBattlefieldChange :: GameEvent.GameEvent -> Maybe ZoneChange.ZoneChange
 enteredBattlefieldChange event = do
   change <- movedChange event

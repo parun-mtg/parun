@@ -1193,7 +1193,7 @@ weighTheTriggerSpec s registry = Spec.describe s "Synthetic Weigh the Trigger" $
 fizzleSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 fizzleSpec s registry = Spec.describe s "Fizzle" $ do
   -- CR 608.2b pins the `targeted` restriction Task 3 added (Resolve.hs's
-  -- resolveEffects/resolveSpell): a reserved slot (Binding.triggerSource)
+  -- resolveEffects/resolveSpellWith): a reserved slot (Binding.triggerSource)
   -- is vacuously legal, since CR 608.2b is about TARGETS and a reserved
   -- slot was never one -- but its vacuous legality must not rescue a
   -- fizzle whose one genuinely-targeted slot IS illegal. This needs an

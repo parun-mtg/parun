@@ -10,7 +10,6 @@ module Parun.ArchenemySpec where
 
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
-import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -31,7 +30,6 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
@@ -99,10 +97,3 @@ names oids gs = Maybe.mapMaybe (\oid -> fmap (Text.unpack . CardName.unwrap . Fa
 
 creaturesOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 creaturesOf pid gs = filter (\x -> Projection.isCreatureOf x gs) (Projection.controls pid gs)
-
--- Every Prompt.RandomFirstPlayer answered with its last candidate; everything
--- else is S.identityAnswer's.
-lastDrawn :: Prompt.Prompt r -> r
-lastDrawn p = case p of
-  Prompt.RandomFirstPlayer candidates -> NonEmpty.last candidates
-  _ -> S.identityAnswer p

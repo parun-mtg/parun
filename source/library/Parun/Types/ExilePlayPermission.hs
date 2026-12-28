@@ -88,9 +88,7 @@ import qualified Parun.Types.TapState as TapState
 -- proves it.
 --
 -- Runtime-only: a permission is written by a resolution and never printed on a
--- card. It does have a codec (Parun.Codec.ExilePlayPermission), because a game in
--- progress has to be writable to JSON (#126), and so does Object, which is the
--- only thing that holds one.
+-- card. Object is the only thing that holds one.
 data ExilePlayPermission = MkExilePlayPermission
   { player :: PlayerId.PlayerId,
     source :: ObjectId.ObjectId,
