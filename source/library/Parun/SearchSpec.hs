@@ -313,6 +313,12 @@ spec s registry =
           declared <- traverse (searched s asked) [1 .. 4]
           Spec.assertBool s (not (Foldable.any Foldable.null declared)) "attacked in every seed"
 
+        Spec.it s "the search bot at 3 life keeps its only creature home before a tapped Hill Giant that would kill it on the swing back" $ do
+          asked <- swingBack s registry
+          let budget = fst PlayOptions.bot
+          declared <- traverse (\(turns, prompts) -> traverse (searchedAt s budget {SearchBudget.turns = turns, SearchBudget.prompts = prompts} Weights.neutral asked) [1 .. 8]) [(0, 40), (1, 40), (1, 100)]
+          Spec.assertEqWith s "no attack in any seed" declared (fmap ([] <$) declared)
+
         Spec.it s "the search bot waits on its breathe at the prompts its playouts answer, flat or by an information-set tree" $ do
           (_, asked) <- openAttack s registry
           let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
@@ -999,6 +1005,21 @@ intoOpenMana s registry = do
   built <- S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice S.declareAttackers)
   attacker <- maybe (Spec.assertFailure s "no attacker") pure (Map.lookup (Label.MkLabel (Text.pack "attacker")) (Staged.objects built))
   pure (Asked.MkAsked [] (Staged.state built) (Prompt.DeclareAttackers (Decider.MkDecider S.alice) S.alice [attacker]))
+
+-- Alice's declaration of attackers at 3 life, offering her one Centaur
+-- Courser, Bob at 20 life with a tapped Hill Giant.
+swingBack :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Asked.Asked GameState.GameState [ObjectId.ObjectId])
+swingBack s registry = do
+  let cards :: [String] -> [Placement.Placement]
+      cards = fmap S.cardSetup
+      alice = (S.battlefield S.alice [S.settled "attacker" "Centaur Courser"]) {Seat.life = 3, Seat.library = Seq.fromList (cards (replicate 5 "Forest"))}
+      bob = (S.battlefield S.bob [S.settled "giant" "Hill Giant"]) {Seat.library = Seq.fromList (cards (replicate 5 "Mountain"))}
+  built <- S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice S.declareAttackers)
+  let named name = maybe (Spec.assertFailure s ("no " <> name)) pure (Map.lookup (Label.MkLabel (Text.pack name)) (Staged.objects built))
+      gs = Staged.state built
+  attacker <- named "attacker"
+  giant <- named "giant"
+  pure (Asked.MkAsked [] gs {GameState.objects = Map.adjust (\o -> o {Object.tapped = TapState.Tapped}) giant (GameState.objects gs)} (Prompt.DeclareAttackers (Decider.MkDecider S.alice) S.alice [attacker]))
 
 -- Alice's declaration of attackers with two Grizzly Bears, Bob at 2 life
 -- with three: the game as built.
