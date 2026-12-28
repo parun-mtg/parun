@@ -3421,7 +3421,9 @@ projectsByCards pcs gs =
 -- gather may read a board. Nothing wherever that is not plain. The filters and
 -- quantities in the list are asked of the board projected on (projectFrom).
 -- Parun.CastSpec's "#435 castableSpells agrees with the per-card castable on a
--- mixed hand" holds it against each proposal's own gather.
+-- mixed hand" holds it against each proposal's own gather, and "a hand card's
+-- proposal shares the board's gather only where neither can change it" proves
+-- both refusals.
 gatheredAsProposed :: [Gathered] -> GameState.GameState -> ObjectId.ObjectId -> Maybe [Gathered]
 gatheredAsProposed ungated gs =
   let readsBoard part =

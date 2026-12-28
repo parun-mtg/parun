@@ -1889,6 +1889,22 @@ sharedEnumerationSpec s registry = Spec.describe s "SharedEnumeration" $ do
     Spec.assertEqWith s "the unmarked Angel is ruled out, the foretold one is not" (fmap (Cast.unpermittedWhereItLies (PlayerEffect.printedRows gs) (Projection.gatherUngated gs) gs) [angelId, foretoldId]) [True, False]
     Spec.assertEqWith s "the enumeration offers what the plain one does" (Cast.castableSpells S.alice gs) plain
 
+  -- CR 611.3a: a proposal shares the board's gather only where no "as long as"
+  -- clause gates it (Kird Ape's) and the card prints no static ability of its
+  -- own (a second Anthem's).
+  Spec.it s "a hand card's proposal shares the board's gather only where neither can change it" $ do
+    let named = S.printingOf s registry
+    anthem <- named "Glorious Anthem"
+    ape <- named "Kird Ape"
+    piker <- named "Goblin Piker"
+    let (pikerId, g1) = S.addHandCard piker S.alice (snd (S.addPermanent anthem S.alice (Setup.emptyGame S.bothPlayers)))
+        (heldId, plain) = S.addHandCard anthem S.alice g1
+        (_, gated) = S.addPermanent ape S.alice g1
+        shares gs oid = Maybe.isJust (Projection.gatheredAsProposed (Projection.gatherUngated gs) gs oid)
+    Spec.assertEqWith s "beside an unconditional anthem" (shares g1 pikerId) True
+    Spec.assertEqWith s "beside a conditional static ability" (shares gated pikerId) False
+    Spec.assertEqWith s "a card with a static ability" (shares plain heldId) False
+
   -- An effect beyond colour and power and toughness rules a graveyard card out
   -- unprojected unless its candidate set holds the card. Levitation's flying
   -- reaches only the battlefield; Painter's Servant's colour reaches the
