@@ -103,6 +103,7 @@ import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.ExileLink as ExileLink
+import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.ExtraVotes as ExtraVotes
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
@@ -3529,17 +3530,9 @@ castPermissionsFrom variable pid origin oid gs =
       -- CR 109.5: the Filter's "you" is the granting ability's controller, not
       -- the card's -- an exiled card's is its owner (CR 108.4a), which would
       -- make Dawnhand Dissident's "cards you own" true of every card.
-      -- CR 607.2a: the linked set is the cards GameState.exiledWith files
-      -- against this very source object, under the granting ability's pair
-      -- (CR 607.5, Binding.isLinkedExile).
-      -- data/scenarios/urianger-augurelt-s-play-arcanum-skips-what-an-acquired-ability-exiled.json
-      -- and data/scenarios/patchwork-crawler-s-acquired-play-arcanum-plays-only-what-its-pair-exiled.json
-      -- prove both directions.
       inPool source pool = case pool of
         PermissionPool.EveryCard -> True
-        PermissionPool.InExiledPile pile -> case (RowSource.object source, Map.lookup oid (GameState.exiledWith gs)) of
-          (Just sid, Just filed) | Just link <- Game.linkSeenBy sid gs filed -> Binding.isLinkedExile (RowSource.ability source) (maybe (Game.acquisitionFor (RowSource.ability source) sid gs) SourceChoices.acquisition (RowSource.choices source)) pile sid link
-          _ -> False
+        PermissionPool.InExiledPile pile -> inExiledPile source pile oid gs
         -- CR 113.8 / 109.5: what a spell or ability the row's "you"
         -- controlled exiled, any source's, as ExileLink.controller recorded it.
         -- data/scenarios/evelyn-the-covetous-plays-what-its-controller-s-earlier-evelyn-exiled.json
@@ -3557,6 +3550,17 @@ castPermissionsFrom variable pid origin oid gs =
           CastOrigin.FromZone zone -> maybe False (\obj -> Game.topOf zone (Object.owner obj) gs == Just oid) (Game.lookupObject oid gs)
           CastOrigin.OutsideTheGame -> False
    in fmap (Bifunctor.first RowSource.object) (filter allows (Maybe.mapMaybe grantOf (applying pid gs)))
+
+-- | CR 607.2a: is this card in the pile a row's ability reads? The linked set is
+-- the cards GameState.exiledWith files against the row's very source object,
+-- under the row's ability's pair (CR 607.5, Binding.isLinkedExile).
+-- data/scenarios/urianger-augurelt-s-play-arcanum-skips-what-an-acquired-ability-exiled.json
+-- and data/scenarios/patchwork-crawler-s-acquired-play-arcanum-plays-only-what-its-pair-exiled.json
+-- prove both directions.
+inExiledPile :: RowSource.RowSource -> ExiledPile.ExiledPile -> ObjectId.ObjectId -> GameState.GameState -> Bool
+inExiledPile source pile oid gs = case (RowSource.object source, Map.lookup oid (GameState.exiledWith gs)) of
+  (Just sid, Just filed) | Just link <- Game.linkSeenBy sid gs filed -> Binding.isLinkedExile (RowSource.ability source) (maybe (Game.acquisitionFor (RowSource.ability source) sid gs) SourceChoices.acquisition (RowSource.choices source)) pile sid link
+  _ -> False
 
 -- CR 601.3: has this permission a use left? Unlimited always; a
 -- once-each-turn one only while TurnRegisters.castPermissionsUsedThisTurn does not
@@ -4909,10 +4913,10 @@ drawReveals pid nth gs =
       rowOf (source, effect) = (,) <$> RowSource.object source <*> (revealOf effect >>= \reveal -> if revealing reveal then Just reveal else Nothing)
    in Maybe.mapMaybe rowOf (applying pid gs)
 
--- CR 401.5 / 400.2 / 708.5: the grants showing this player's hidden cards,
+-- CR 401.5 / 400.2 / 406.3 / 708.5: the grants showing this player's hidden cards,
 -- each naming whom it shows them to, beside its row (CR 109.5's controller,
 -- and the frame its `matching` Filter is read in). Read by
--- Parun.Engine.Visibility's shownTo and revealedTop, over printedRows taken of
+-- Parun.Engine.Shown and Parun.Engine.Visibility.revealedTop, over printedRows taken of
 -- this same `gs`.
 shownGrantsGiven :: [PrintedRow] -> PlayerId.PlayerId -> GameState.GameState -> [(RowSource.RowSource, Shows.Shows)]
 shownGrantsGiven printed pid gs =

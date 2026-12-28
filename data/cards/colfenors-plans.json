@@ -26,30 +26,14 @@
       "playerAbilities": [
         {
           "effect": {
-            "type": "CastFrom",
+            "type": "Shows",
             "value": {
-              "from": {
-                "player": {
-                  "type": "Relative",
-                  "value": "AnyPlayer"
-                },
-                "zone": "Exile"
-              },
-              "matching": {
-                "type": "HasCardType",
-                "value": "Land"
-              },
-              "pool": {
-                "type": "InExiledPile",
-                "value": {
-                  "type": "OwnAbilities"
-                }
-              },
-              "verb": "Play"
+              "cards": "ExiledWithSource",
+              "to": "Controller"
             }
           },
           "scope": {
-            "type": "You"
+            "type": "AnyPlayer"
           }
         },
         {
@@ -64,18 +48,16 @@
                 "zone": "Exile"
               },
               "matching": {
-                "type": "Not",
-                "value": {
-                  "type": "HasCardType",
-                  "value": "Land"
-                }
+                "type": "And",
+                "value": []
               },
               "pool": {
                 "type": "InExiledPile",
                 "value": {
                   "type": "OwnAbilities"
                 }
-              }
+              },
+              "verb": "Play"
             }
           },
           "scope": {
@@ -144,18 +126,7 @@
                           "riders": {
                             "exiledFaceDown": true
                           },
-                          "slot": "exiled",
                           "zone": "Exile"
-                        }
-                      },
-                      {
-                        "type": "GrantLookAtExiled",
-                        "value": {
-                          "cards": {
-                            "type": "InSlot",
-                            "value": "exiled"
-                          },
-                          "followsExiler": true
                         }
                       }
                     ]

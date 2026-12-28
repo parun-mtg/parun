@@ -108,7 +108,6 @@ import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
-import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
@@ -2728,6 +2727,8 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "~ gets +3/+3 as long as there are three or more cards exiled with ~.",
         "~ has flying as long as a card is exiled with ~.",
         "You may play lands from among cards exiled with ~.",
+        "You may look at cards exiled with ~.",
+        "You may look at cards exiled with ~, and you may play lands and cast spells from among those cards.",
         "You may cast creature spells from among cards you own exiled with ~.",
         "{T}: Until end of turn, you may cast a creature spell from among cards exiled with ~.",
         "Whenever ~ attacks, you may cast an Ally spell from among cards you own exiled with ~.",
@@ -2752,11 +2753,6 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           Effect.GrantPlayFromExile g <- effects Scope.empty "exile the top card of your library. you may play it this turn if you control an artifact."
           [Maybe.isJust (GrantPlayFromExile.condition g)]
     Spec.assertEqWith s "a condition on playing" asked [True]
-    -- The leave to look another paragraph gives goes with the exile.
-    let followed veil = do
-          Effect.GrantLookAtExiled g <- effects Scope.empty {Scope.veil = veil} "exile the top card of your library face down."
-          [GrantLookAtExiled.followsExiler g]
-    Spec.assertEqWith s "watched" (fmap followed [Scope.Bare, Scope.Watched, Scope.Unseen]) [[], [True], []]
     -- Cards nobody may look at are not chosen but taken at random.
     let taken veil = do
           Ability.Activated a <- Ability.parse standing {Scope.veil = veil} (Text.pack "{t}: put a card exiled with ~ into its owner's hand.")

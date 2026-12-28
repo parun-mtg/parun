@@ -117,7 +117,7 @@ instruction mood =
             <> commands mood
             <> [Player.performed quotation Mood.Second Reference.you]
         Mood.Had -> statements mood
-   in Offer.watching . Grammar.distinct . Reference.wanting . Reference.noting (\es s -> s {Scope.trailing = Foldable.all Changing.modifying es}) $ Grammar.choice wordings
+   in Grammar.distinct . Reference.wanting . Reference.noting (\es s -> s {Scope.trailing = Foldable.all Changing.modifying es}) $ Grammar.choice wordings
 
 -- | What "you may" is never said of. A pile's words come first of all, a card in
 -- a library not being returned.

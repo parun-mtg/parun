@@ -1578,6 +1578,10 @@ whomever a = case PlayerStaticAbility.scope a of
   PlayerScope.Related relation -> Just relation
   _ -> Nothing
 
+-- | "You may look at cards exiled with ~" (CR 406.3, 607.2a), whoever owns them.
+watching :: PlayerStaticAbility.PlayerStaticAbility
+watching = binding PlayerRelation.AnyPlayer (PlayerEffect.Shows Shows.MkShows {Shows.cards = ShownCards.ExiledWithSource, Shows.to = Audience.Controller, Shows.matching = Nothing})
+
 -- | A rule for players (CR 604.1).
 governing :: Grammar PlayerStaticAbility.PlayerStaticAbility
 governing =
@@ -1594,6 +1598,7 @@ governing =
           Grammar.exactly "your opponents play with their hands revealed" (binding PlayerRelation.Opponent hands),
           Grammar.exactly "players play with their hands revealed" (binding PlayerRelation.AnyPlayer hands),
           Grammar.exactly "players play with the top card of their libraries revealed" (binding PlayerRelation.AnyPlayer (top Audience.Everyone)),
+          Grammar.exactly ("you may look at cards exiled with " <> Reference.self) watching,
           Pricing.governing,
           forbidden
         ]

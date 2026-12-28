@@ -15,7 +15,7 @@
 - **Rejected**: Asking for a reveal the discard itself makes, on the ruling's
   letter: it would undefine a card a spell's own earlier instruction revealed,
   too, which CR 701.20a keeps revealed until the spell is done with it.
-- **Site**: `Parun.Engine.Visibility.revealedByGrant`, through
+- **Site**: `Parun.Engine.Shown.revealedByGrant`, through
   `Parun.Types.Moved`'s `sightLeaving`. Proved by the scenarios
   cr-701-9c-a-land-discarded-from-a-hand-telepathy-reveals-returns-psychic-miasma
   and
