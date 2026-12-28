@@ -12,6 +12,7 @@ license: 0BSD
 maintainer: Taylor Fausak
 license-file: LICENSE.txt
 extra-source-files:
+  data/boosters/*.json
   data/cards/*.json
   data/comprehensive-rules.txt
   data/decks/**/*.txt
@@ -119,6 +120,8 @@ library
     Parun.Benchmark.HarnessSpec
     Parun.BindingSpec
     Parun.BoardEffectSpec
+    Parun.Boosters
+    Parun.BoostersSpec
     Parun.BotSpec
     Parun.Cards
     Parun.CardSpec
@@ -410,6 +413,10 @@ library
     Parun.Codec.Board
     Parun.Codec.BoardSpec
     Parun.Codec.Bolster
+    Parun.Codec.Booster
+    Parun.Codec.BoosterLayout
+    Parun.Codec.BoosterSheet
+    Parun.Codec.BoosterSpec
     Parun.Codec.BoundMeasure
     Parun.Codec.BoundMeasureSpec
     Parun.Codec.BoundReading
@@ -1926,6 +1933,7 @@ library
     Parun.Codec.RandomCardInGraveyard
     Parun.Codec.RangeOfInfluence
     Parun.Codec.RangeOfInfluenceSpec
+    Parun.Codec.Rarity
     Parun.Codec.Reach
     Parun.Codec.ReachSpec
     Parun.Codec.Readiness
@@ -2966,6 +2974,8 @@ library
     Parun.Play.Ab.Score
     Parun.Play.Ab.ScoreSpec
     Parun.Play.AbSpec
+    Parun.Play.Booster
+    Parun.Play.BoosterSpec
     Parun.Play.Bot
     Parun.Play.Chance
     Parun.Play.Command
@@ -3248,6 +3258,9 @@ library
     Parun.Types.Board
     Parun.Types.Bolster
     Parun.Types.Bookkeeping
+    Parun.Types.Booster
+    Parun.Types.BoosterLayout
+    Parun.Types.BoosterSheet
     Parun.Types.BoundMeasure
     Parun.Types.BoundReading
     Parun.Types.BuybackDecision
@@ -4138,6 +4151,7 @@ library
     Parun.Types.RandomCard
     Parun.Types.RandomCardInGraveyard
     Parun.Types.RangeOfInfluence
+    Parun.Types.Rarity
     Parun.Types.Reach
     Parun.Types.Readiness
     Parun.Types.Recipient

@@ -1,0 +1,127 @@
+{
+  "name": "Battlebond",
+  "releaseDate": "2018-06-08",
+  "layouts": [
+    {"weight":28985,"contents":{"basic":1,"common":10,"rareMythic":1,"uncommon":3}},
+    {"weight":11935,"contents":{"basic":1,"common":9,"foil":1,"rareMythic":1,"uncommon":3}},
+    {"weight":2046,"contents":{"basic":1,"common":10,"rareMythic":1,"uncommon":1,"uncommonPartner1":2}},
+    {"weight":682,"contents":{"basic":1,"common":9,"foil":1,"rareMythic":1,"uncommon":1,"uncommonPartner1":2}},
+    {"weight":2046,"contents":{"basic":1,"common":10,"rareMythic":1,"uncommon":1,"uncommonPartner2":2}},
+    {"weight":682,"contents":{"basic":1,"common":9,"foil":1,"rareMythic":1,"uncommon":1,"uncommonPartner2":2}},
+    {"weight":2046,"contents":{"basic":1,"common":10,"rareMythic":1,"uncommon":1,"uncommonPartner3":2}},
+    {"weight":682,"contents":{"basic":1,"common":9,"foil":1,"rareMythic":1,"uncommon":1,"uncommonPartner3":2}},
+    {"weight":2046,"contents":{"basic":1,"common":10,"rareMythic":1,"uncommon":1,"uncommonPartner4":2}},
+    {"weight":682,"contents":{"basic":1,"common":9,"foil":1,"rareMythic":1,"uncommon":1,"uncommonPartner4":2}},
+    {"weight":2046,"contents":{"basic":1,"common":10,"rareMythic":1,"uncommon":1,"uncommonPartner5":2}},
+    {"weight":682,"contents":{"basic":1,"common":9,"foil":1,"rareMythic":1,"uncommon":1,"uncommonPartner5":2}},
+    {"weight":930,"contents":{"basic":1,"common":10,"rarePartner1":2,"uncommon":2}},
+    {"weight":310,"contents":{"basic":1,"common":9,"foil":1,"rarePartner1":2,"uncommon":2}},
+    {"weight":930,"contents":{"basic":1,"common":10,"rarePartner2":2,"uncommon":2}},
+    {"weight":310,"contents":{"basic":1,"common":9,"foil":1,"rarePartner2":2,"uncommon":2}},
+    {"weight":930,"contents":{"basic":1,"common":10,"rarePartner3":2,"uncommon":2}},
+    {"weight":310,"contents":{"basic":1,"common":9,"foil":1,"rarePartner3":2,"uncommon":2}},
+    {"weight":930,"contents":{"basic":1,"common":10,"rarePartner4":2,"uncommon":2}},
+    {"weight":310,"contents":{"basic":1,"common":9,"foil":1,"rarePartner4":2,"uncommon":2}},
+    {"weight":930,"contents":{"basic":1,"common":10,"rarePartner5":2,"uncommon":2}},
+    {"weight":310,"contents":{"basic":1,"common":9,"foil":1,"rarePartner5":2,"uncommon":2}},
+    {"weight":465,"contents":{"basic":1,"common":10,"mythicPartner1":2,"uncommon":2}},
+    {"weight":155,"contents":{"basic":1,"common":9,"foil":1,"mythicPartner1":2,"uncommon":2}},
+    {"weight":22,"contents":{"basic":1,"common":9,"foilMythicPartner1":2,"rareMythic":1,"uncommon":2}},
+    {"weight":44,"contents":{"basic":1,"common":9,"foilRarePartner1":2,"rareMythic":1,"uncommon":2}},
+    {"weight":44,"contents":{"basic":1,"common":9,"foilRarePartner2":2,"rareMythic":1,"uncommon":2}},
+    {"weight":44,"contents":{"basic":1,"common":9,"foilRarePartner3":2,"rareMythic":1,"uncommon":2}},
+    {"weight":44,"contents":{"basic":1,"common":9,"foilRarePartner4":2,"rareMythic":1,"uncommon":2}},
+    {"weight":44,"contents":{"basic":1,"common":9,"foilRarePartner5":2,"rareMythic":1,"uncommon":2}},
+    {"weight":88,"contents":{"basic":1,"common":9,"foilUncommonPartner1":2,"rareMythic":1,"uncommon":2}},
+    {"weight":88,"contents":{"basic":1,"common":9,"foilUncommonPartner2":2,"rareMythic":1,"uncommon":2}},
+    {"weight":88,"contents":{"basic":1,"common":9,"foilUncommonPartner3":2,"rareMythic":1,"uncommon":2}},
+    {"weight":88,"contents":{"basic":1,"common":9,"foilUncommonPartner4":2,"rareMythic":1,"uncommon":2}},
+    {"weight":88,"contents":{"basic":1,"common":9,"foilUncommonPartner5":2,"rareMythic":1,"uncommon":2}}
+  ],
+  "sheets": {
+    "basic": {"balanced": false, "cards": {
+      "BBD": {"250":1,"251":1,"252":1,"253":1,"254":1}
+    }},
+    "common": {"balanced": true, "cards": {
+      "BBD": {"101":1,"102":1,"103":1,"104":1,"105":1,"106":1,"108":1,"112":1,"113":1,"114":1,"115":1,"116":1,"118":1,"119":1,"120":1,"121":1,"123":1,"124":1,"125":1,"135":1,"137":1,"139":1,"140":1,"142":1,"143":1,"144":1,"145":1,"146":1,"147":1,"148":1,"154":1,"155":1,"157":1,"158":1,"159":1,"164":1,"165":1,"170":1,"173":1,"174":1,"175":1,"177":1,"180":1,"182":1,"183":1,"184":1,"185":1,"188":1,"191":1,"192":1,"193":1,"194":1,"196":1,"198":1,"200":1,"204":1,"205":1,"208":1,"210":1,"211":1,"213":1,"216":1,"218":1,"219":1,"227":1,"228":1,"231":1,"232":1,"234":1,"237":1,"239":1,"24":1,"242":1,"243":1,"244":1,"245":1,"247":1,"248":1,"249":1,"27":1,"31":1,"36":1,"39":1,"40":1,"42":1,"45":1,"46":1,"50":1,"55":1,"57":1,"61":1,"63":1,"66":1,"67":1,"72":1,"88":1,"90":1,"91":1,"92":1,"95":1,"99":1}
+    }},
+    "foil": {"balanced": false, "cards": {
+      "BBD": {"100":1749,"101":2772,"102":2772,"103":2772,"104":2772,"105":2772,"106":2772,"107":1749,"108":2772,"109":1749,"110":1749,"111":1749,"112":2772,"113":2772,"114":2772,"115":2772,"116":2772,"117":1749,"118":2772,"119":2772,"120":2772,"121":2772,"122":1484,"123":2772,"124":2772,"125":2772,"126":1749,"127":1749,"128":1749,"129":1749,"130":1749,"131":1484,"132":1749,"133":1749,"134":1484,"135":2772,"136":742,"137":2772,"138":1749,"139":2772,"140":2772,"141":1484,"142":2772,"143":2772,"144":2772,"145":2772,"146":2772,"147":2772,"148":2772,"149":1749,"150":742,"151":1484,"152":1749,"153":1484,"154":2772,"155":2772,"156":1749,"157":2772,"158":2772,"159":2772,"160":1749,"161":1749,"162":1749,"163":1749,"164":2772,"165":2772,"166":1749,"167":1749,"168":1749,"169":1749,"170":2772,"171":1749,"172":1749,"173":2772,"174":2772,"175":2772,"176":1749,"177":2772,"178":1749,"179":1484,"180":2772,"181":1484,"182":2772,"183":2772,"184":2772,"185":2772,"186":1749,"187":1484,"188":2772,"189":1749,"190":1749,"191":2772,"192":2772,"193":2772,"194":2772,"195":742,"196":2772,"197":1749,"198":2772,"199":1749,"200":2772,"201":1484,"202":1749,"203":1749,"204":2772,"205":2772,"206":1484,"207":1749,"208":2772,"209":1749,"210":2772,"211":2772,"212":1484,"213":2772,"214":1749,"215":1484,"216":2772,"217":1484,"218":2772,"219":2772,"220":1749,"221":1749,"222":1484,"223":1484,"224":1749,"225":1749,"226":1749,"227":2772,"228":2772,"229":1749,"23":742,"230":1749,"231":2772,"232":2772,"233":1749,"234":2772,"235":1749,"236":1749,"237":2772,"238":1749,"239":2772,"24":2772,"240":1484,"241":742,"242":2772,"243":2772,"244":2772,"245":2772,"246":1749,"247":2772,"248":2772,"249":2772,"25":742,"250":2772,"251":2772,"252":2772,"253":2772,"254":2772,"26":1749,"27":2772,"28":1749,"29":1484,"30":1484,"31":2772,"32":1484,"33":742,"34":1749,"35":1484,"36":2772,"37":1749,"38":1749,"39":2772,"40":2772,"41":1484,"42":2772,"43":1484,"44":742,"45":2772,"46":2772,"47":1749,"48":1749,"49":1484,"50":2772,"51":742,"52":1749,"53":1484,"54":1484,"55":2772,"56":1484,"57":2772,"58":1749,"59":1484,"60":1749,"61":2772,"62":742,"63":2772,"64":1484,"65":742,"66":2772,"67":2772,"68":1749,"69":1749,"70":1484,"71":742,"72":2772,"73":1484,"74":1484,"75":1749,"76":1484,"77":1749,"78":1749,"79":1484,"80":1484,"81":1484,"82":1484,"83":1484,"84":1484,"85":1484,"86":1749,"87":1484,"88":2772,"89":1749,"90":2772,"91":2772,"92":2772,"93":1484,"94":742,"95":2772,"96":1749,"97":1749,"98":1484,"99":2772}
+    }},
+    "foilMythicPartner1": {"balanced": false, "cards": {
+      "BBD": {"255":1,"256":1}
+    }},
+    "foilRarePartner1": {"balanced": false, "cards": {
+      "BBD": {"3":1,"4":1}
+    }},
+    "foilRarePartner2": {"balanced": false, "cards": {
+      "BBD": {"5":1,"6":1}
+    }},
+    "foilRarePartner3": {"balanced": false, "cards": {
+      "BBD": {"7":1,"8":1}
+    }},
+    "foilRarePartner4": {"balanced": false, "cards": {
+      "BBD": {"10":1,"9":1}
+    }},
+    "foilRarePartner5": {"balanced": false, "cards": {
+      "BBD": {"11":1,"12":1}
+    }},
+    "foilUncommonPartner1": {"balanced": false, "cards": {
+      "BBD": {"13":1,"14":1}
+    }},
+    "foilUncommonPartner2": {"balanced": false, "cards": {
+      "BBD": {"15":1,"16":1}
+    }},
+    "foilUncommonPartner3": {"balanced": false, "cards": {
+      "BBD": {"17":1,"18":1}
+    }},
+    "foilUncommonPartner4": {"balanced": false, "cards": {
+      "BBD": {"19":1,"20":1}
+    }},
+    "foilUncommonPartner5": {"balanced": false, "cards": {
+      "BBD": {"21":1,"22":1}
+    }},
+    "mythicPartner1": {"balanced": false, "cards": {
+      "BBD": {"1":1,"2":1}
+    }},
+    "rareMythic": {"balanced": false, "cards": {
+      "BBD": {"122":2,"131":2,"134":2,"136":1,"141":2,"150":1,"151":2,"153":2,"179":2,"181":2,"187":2,"195":1,"201":2,"206":2,"212":2,"215":2,"217":2,"222":2,"223":2,"23":1,"240":2,"241":1,"25":1,"29":2,"30":2,"32":2,"33":1,"35":2,"41":2,"43":2,"44":1,"49":2,"51":1,"53":2,"54":2,"56":2,"59":2,"62":1,"64":2,"65":1,"70":2,"71":1,"73":2,"74":2,"76":2,"79":2,"80":2,"81":2,"82":2,"83":2,"84":2,"85":2,"87":2,"93":2,"94":1,"98":2}
+    }},
+    "rarePartner1": {"balanced": false, "cards": {
+      "BBD": {"3":1,"4":1}
+    }},
+    "rarePartner2": {"balanced": false, "cards": {
+      "BBD": {"5":1,"6":1}
+    }},
+    "rarePartner3": {"balanced": false, "cards": {
+      "BBD": {"7":1,"8":1}
+    }},
+    "rarePartner4": {"balanced": false, "cards": {
+      "BBD": {"10":1,"9":1}
+    }},
+    "rarePartner5": {"balanced": false, "cards": {
+      "BBD": {"11":1,"12":1}
+    }},
+    "uncommon": {"balanced": false, "cards": {
+      "BBD": {"100":1,"107":1,"109":1,"110":1,"111":1,"117":1,"126":1,"127":1,"128":1,"129":1,"130":1,"132":1,"133":1,"138":1,"149":1,"152":1,"156":1,"160":1,"161":1,"162":1,"163":1,"166":1,"167":1,"168":1,"169":1,"171":1,"172":1,"176":1,"178":1,"186":1,"189":1,"190":1,"197":1,"199":1,"202":1,"203":1,"207":1,"209":1,"214":1,"220":1,"221":1,"224":1,"225":1,"226":1,"229":1,"230":1,"233":1,"235":1,"236":1,"238":1,"246":1,"26":1,"28":1,"34":1,"37":1,"38":1,"47":1,"48":1,"52":1,"58":1,"60":1,"68":1,"69":1,"75":1,"77":1,"78":1,"86":1,"89":1,"96":1,"97":1}
+    }},
+    "uncommonPartner1": {"balanced": false, "cards": {
+      "BBD": {"13":1,"14":1}
+    }},
+    "uncommonPartner2": {"balanced": false, "cards": {
+      "BBD": {"15":1,"16":1}
+    }},
+    "uncommonPartner3": {"balanced": false, "cards": {
+      "BBD": {"17":1,"18":1}
+    }},
+    "uncommonPartner4": {"balanced": false, "cards": {
+      "BBD": {"19":1,"20":1}
+    }},
+    "uncommonPartner5": {"balanced": false, "cards": {
+      "BBD": {"21":1,"22":1}
+    }}
+  },
+  "rarities": {
+    "BBD": {"1":"mythic","10":"rare","100":"uncommon","101":"common","102":"common","103":"common","104":"common","105":"common","106":"common","107":"uncommon","108":"common","109":"uncommon","11":"rare","110":"uncommon","111":"uncommon","112":"common","113":"common","114":"common","115":"common","116":"common","117":"uncommon","118":"common","119":"common","12":"rare","120":"common","121":"common","122":"rare","123":"common","124":"common","125":"common","126":"uncommon","127":"uncommon","128":"uncommon","129":"uncommon","13":"uncommon","130":"uncommon","131":"rare","132":"uncommon","133":"uncommon","134":"rare","135":"common","136":"mythic","137":"common","138":"uncommon","139":"common","14":"uncommon","140":"common","141":"rare","142":"common","143":"common","144":"common","145":"common","146":"common","147":"common","148":"common","149":"uncommon","15":"uncommon","150":"mythic","151":"rare","152":"uncommon","153":"rare","154":"common","155":"common","156":"uncommon","157":"common","158":"common","159":"common","16":"uncommon","160":"uncommon","161":"uncommon","162":"uncommon","163":"uncommon","164":"common","165":"common","166":"uncommon","167":"uncommon","168":"uncommon","169":"uncommon","17":"uncommon","170":"common","171":"uncommon","172":"uncommon","173":"common","174":"common","175":"common","176":"uncommon","177":"common","178":"uncommon","179":"rare","18":"uncommon","180":"common","181":"rare","182":"common","183":"common","184":"common","185":"common","186":"uncommon","187":"rare","188":"common","189":"uncommon","19":"uncommon","190":"uncommon","191":"common","192":"common","193":"common","194":"common","195":"mythic","196":"common","197":"uncommon","198":"common","199":"uncommon","2":"mythic","20":"uncommon","200":"common","201":"rare","202":"uncommon","203":"uncommon","204":"common","205":"common","206":"rare","207":"uncommon","208":"common","209":"uncommon","21":"uncommon","210":"common","211":"common","212":"rare","213":"common","214":"uncommon","215":"rare","216":"common","217":"rare","218":"common","219":"common","22":"uncommon","220":"uncommon","221":"uncommon","222":"rare","223":"rare","224":"uncommon","225":"uncommon","226":"uncommon","227":"common","228":"common","229":"uncommon","23":"mythic","230":"uncommon","231":"common","232":"common","233":"uncommon","234":"common","235":"uncommon","236":"uncommon","237":"common","238":"uncommon","239":"common","24":"common","240":"rare","241":"mythic","242":"common","243":"common","244":"common","245":"common","246":"uncommon","247":"common","248":"common","249":"common","25":"mythic","250":"common","251":"common","252":"common","253":"common","254":"common","255":"mythic","256":"mythic","26":"uncommon","27":"common","28":"uncommon","29":"rare","3":"rare","30":"rare","31":"common","32":"rare","33":"mythic","34":"uncommon","35":"rare","36":"common","37":"uncommon","38":"uncommon","39":"common","4":"rare","40":"common","41":"rare","42":"common","43":"rare","44":"mythic","45":"common","46":"common","47":"uncommon","48":"uncommon","49":"rare","5":"rare","50":"common","51":"mythic","52":"uncommon","53":"rare","54":"rare","55":"common","56":"rare","57":"common","58":"uncommon","59":"rare","6":"rare","60":"uncommon","61":"common","62":"mythic","63":"common","64":"rare","65":"mythic","66":"common","67":"common","68":"uncommon","69":"uncommon","7":"rare","70":"rare","71":"mythic","72":"common","73":"rare","74":"rare","75":"uncommon","76":"rare","77":"uncommon","78":"uncommon","79":"rare","8":"rare","80":"rare","81":"rare","82":"rare","83":"rare","84":"rare","85":"rare","86":"uncommon","87":"rare","88":"common","89":"uncommon","9":"rare","90":"common","91":"common","92":"common","93":"rare","94":"mythic","95":"common","96":"uncommon","97":"uncommon","98":"rare","99":"common"}
+  }
+}

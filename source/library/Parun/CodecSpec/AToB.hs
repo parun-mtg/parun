@@ -132,6 +132,7 @@ import qualified Parun.Codec.BlockTriggerSpec
 import qualified Parun.Codec.BlockersAreSpec
 import qualified Parun.Codec.BlocksDeclaredSpec
 import qualified Parun.Codec.BoardSpec
+import qualified Parun.Codec.BoosterSpec
 import qualified Parun.Codec.BoundMeasureSpec
 import qualified Parun.Codec.BoundReadingSpec
 import qualified Parun.Spec as Spec
@@ -250,6 +251,7 @@ spec s = do
   Parun.Codec.BlockRoleSpec.spec s
   Parun.Codec.BlockStatusSpec.spec s
   Parun.Codec.BoardSpec.spec s
+  Parun.Codec.BoosterSpec.spec s
   Parun.Codec.BoundMeasureSpec.spec s
   Parun.Codec.BoundReadingSpec.spec s
   Parun.Codec.AttachRewriteSpec.spec s

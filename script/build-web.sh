@@ -3,8 +3,8 @@
 # the page, its style sheet, manifest and icons, the service worker, the
 # engine's Web Worker, the wasm module and its JavaScript FFI glue, the WASI
 # shim, and the data directory the engine mounts, in chunks it fetches one at
-# a time (decks, four slices of the cards, rules, and scenarios and printed
-# texts on demand). Every file but the page,
+# a time (decks, four slices of the cards, rules, and scenarios, printed
+# texts and boosters on demand). Every file but the page,
 # its manifest and icons and the service worker is named by a hash of its
 # contents, so a browser caches each until it changes, and the service
 # worker (sw.js) keeps them for later visits. Runs in the wasm dev shell;
@@ -31,17 +31,19 @@ sed -i "s|@VERSION@|$version|; s|@COMMIT@|$commit|" "$out/index.html"
 # merged into /data as it arrives (engine.js): the decks, formats and puzzles; the
 # cards as four bundles (Parun.Registry.bundlePaths) of equal count, in path
 # order; the rules data; and the scenarios with their titles, fetched only
-# for a replay; and the printed texts, fetched only for a card's sheet.
+# for a replay; the printed texts, fetched only for a card's sheet; and what
+# each set's boosters hold, fetched only to open some.
 staging=$(mktemp -d)
 trap 'rm -rf "$staging"' EXIT
 bundle_cards
 for k in 0 1 2 3; do
   pack "cards-$k" -C "$staging" "cards-$k.bundle"
 done
-minified decks formats puzzles legalities.json printings.json sticker-sheets printed-texts.json scenario-manifest.json scenarios
+minified decks formats puzzles legalities.json printings.json sticker-sheets printed-texts.json scenario-manifest.json scenarios boosters
 pack decks -C "$staging/data" --exclude=README.md decks formats puzzles
 pack rules -C "$staging/data" legalities.json printings.json sticker-sheets
 pack printed -C "$staging/data" printed-texts.json
+pack boosters -C "$staging/data" boosters
 # Each scenario's description by its name (Parun.Scenario.Load.titlesPath),
 # so the replay lists every scenario by its title without decoding each.
 node -e '
@@ -76,7 +78,7 @@ mv "$out/browser_wasi_shim" "$out/$shim"
 sed -i "s|\"\\./browser_wasi_shim/|\"./$shim/|g" "$out/engine.js" "$out/data.js"
 address data.js engine.js
 address parun.wasm engine.js
-for chunk in decks cards-0 cards-1 cards-2 cards-3 rules scenarios printed; do
+for chunk in decks cards-0 cards-1 cards-2 cards-3 rules scenarios printed boosters; do
   address "$chunk.tar.gz" engine.js
 done
 address ghc_wasm_jsffi.js engine.js
