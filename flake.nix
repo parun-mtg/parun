@@ -112,7 +112,7 @@
           ci = pkgs.mkShell {
             nativeBuildInputs = [
               pkgs.cabal-install
-              (native.ghc-musl-native-9_14 or native.ghc-darwin-native-9_14 or pkgs.ghc)
+              (native.ghc-musl-native-9_14 or native.ghc-darwin-native-9_14)
             ];
           };
 
@@ -135,7 +135,7 @@
 
           # The GHC wasm backend, for the web client (#8007), with the native
           # big-integer backend, which keeps GMP (LGPL) out of parun.wasm. The
-          # bundle carries cabal, wasi-sdk, wasmtime, binaryen and node too.
+          # bundle carries cabal, wasi-sdk, binaryen and node too.
           wasm = pkgs.mkShell {
             # The WASI imports a page gives the module; script/build-web.sh
             # copies it into the site.
@@ -184,9 +184,6 @@
               fi
             '';
           };
-        }
-        // nixpkgs.lib.optionalAttrs (native ? ghc-musl-native-9_14) {
-          static = ci;
         }
       );
     };

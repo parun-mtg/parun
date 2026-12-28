@@ -26,7 +26,7 @@ shell() { nix develop --accept-flake-config --no-write-lock-file "${overrides[@]
 shell 'locate() { path=$(command -v "$1") || { echo "no $1 in the dev shell" >&2; exit 1; }; }
   for tool in ast-grep ghc cabal cabal-gild hooky hlint ormolu nixfmt rg; do
   locate "$tool"; ln -sf "$(dirname "$path")"/* /usr/local/bin/; done
-  for tool in wasm-opt wasmtime node npm npx; do locate "$tool"; ln -sf "$path" /usr/local/bin/; done
+  for tool in wasm-opt node npm npx; do locate "$tool"; ln -sf "$path" /usr/local/bin/; done
   for tool in wasm32-wasi-cabal wasm32-wasi-ghc; do
   locate "$tool"; ln -sf "$(dirname "$path")"/wasm32-wasi-* /usr/local/bin/; done'
 
@@ -34,11 +34,8 @@ shell 'locate() { path=$(command -v "$1") || { echo "no $1 in the dev shell" >&2
 # GHC gets -j4 directly: the machine has four cores, the package graph is nearly
 # a chain, and the shared semaphore is unreliable.
 cat > cabal.project.local <<'EOF'
-benchmarks: True
 flags: +pedantic
-ignore-project: False
 jobs: 4
-tests: True
 
 program-options
   ghc-options: -j4 +RTS -A64m -RTS
