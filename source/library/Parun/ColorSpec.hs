@@ -109,15 +109,14 @@ spec s registry = Spec.describe s "Parun.Engine.Color" $ do
   Spec.it s "CR 613.1c/613.1e 2008-05-01 changing a permanent's colour doesn't change its text" $ do
     -- Gatherer ruling on Crimson Wisps / Aphotic Wisps (WotC, 2008-05-01):
     -- "Changing a permanent's color won't change its text. If you turn
-    -- Wilt-Leaf Liege blue, it will still affect green creatures and
-    -- white creatures." Transcribed with Bad Moon, whose own text
-    -- ("Black creatures get +1/+1") is keyed to its OWN printed colour:
-    -- turn Bad Moon itself red with a stored Colors Replace effect (S.withEffect
-    -- reaches non-creature permanents, which no card in the pool
-    -- targets) and its ability still reads Typhoid Rats as black. This
-    -- guards CR 613.1e/613.1c's layer separation -- colour is layer 5,
-    -- text-changing is layer 3 -- and must never be implemented as a
-    -- colour change rewriting the object's own text.
+    -- Wilt-Leaf Liege blue, it will still affect green creatures and white
+    -- creatures." Transcribed with Bad Moon, whose own text ("Black creatures
+    -- get +1/+1") is keyed to its OWN printed colour: turn Bad Moon itself red
+    -- with a stored Colors Replace effect (S.withEffect, Chaoslace's shape) and
+    -- its ability still reads Typhoid Rats as black. This guards CR
+    -- 613.1e/613.1c's layer separation -- colour is layer 5, text-changing is
+    -- layer 3 -- and must never be implemented as a colour change rewriting the
+    -- object's own text.
     badMoon <- S.printingOf s registry "Bad Moon"
     typhoidRats <- S.printingOf s registry "Typhoid Rats"
     let gs0 = Setup.emptyGame S.bothPlayers

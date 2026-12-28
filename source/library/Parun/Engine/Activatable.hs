@@ -859,9 +859,8 @@ ruleComponents ability =
 --
 -- Threading them buys the SHAPE of the loop: those wrappers hoist per CALL, and
 -- the caller is a loop over the battlefield, so an ability that reached them
--- cost a whole-board sweep per permanent. Not implemented: nothing asserts
--- that line -- an allocation ceiling held it until measuring bytes was judged
--- too compiler-specific to keep (gap #578).
+-- cost a whole-board sweep per permanent. No test asserts that line, by choice;
+-- see #578.
 --
 -- `activatable` takes Snapshot.onDemand deliberately. Its one engine caller is
 -- Parun.Engine.Resolve.Arms.Damage's die-roll window, which asks about a handful of

@@ -291,15 +291,13 @@ fortificationSpec s registry = Spec.describe s "Fortification" $ do
 -- anything at all. Both detach and leave the permanent on the battlefield.
 unattachableSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 unattachableSpec s registry = Spec.describe s "Unattachable" $ do
-  -- CR 704.5p, second sentence: "if any nonbattle, noncreature permanent
-  -- that's neither an Aura, an Equipment, nor a Fortification is attached to
-  -- an object or player, it becomes unattached and remains on the
-  -- battlefield." No card can produce this state -- nothing in the pool
-  -- strips the Equipment subtype, and nothing attaches a land -- so the
-  -- attachment is hand-built, the way the CR 301.5 case in the Equipment
-  -- group above hand-builds an Equipment on a land. What it pins is that the
-  -- branch reads the permanent's own types and not its host's: the Piker here
-  -- is a legal host for anything that may be attached at all.
+  -- CR 704.5p, second sentence: "if any nonbattle, noncreature permanent that's
+  -- neither an Aura, an Equipment, nor a Fortification is attached to an object
+  -- or player, it becomes unattached and remains on the battlefield." The
+  -- attachment is hand-built, the way the CR 301.5 case in the Equipment group
+  -- above hand-builds an Equipment on a land. What it pins is that the branch
+  -- reads the permanent's own types and not its host's: the Piker here is a
+  -- legal host for anything that may be attached at all.
   Spec.it s "CR 704.5p a land attached to a creature detaches and stays on the battlefield" $ do
     mountain <- S.printingOf s registry "Mountain"
     piker <- S.printingOf s registry "Goblin Piker"

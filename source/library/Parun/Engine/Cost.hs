@@ -6203,10 +6203,10 @@ regathering capacity measure = case measure of
 -- The same capacity given the player effects the CALLER has already gathered.
 -- `manaActivationAdjustments` is a walk of everything in play asking each what
 -- player abilities it prints, and it does not depend on which route is being
--- measured -- so a caller that asks per ROUTE of per PERMANENT took an identical
--- one every time, which is one more per-permanent O(N) walk inside
--- Action.legalActions' own loop; see #1073, which an allocation guard caught.
--- Not implemented: nothing asserts it stays hoisted (gap #578).
+-- measured -- so a caller that asks per ROUTE of per PERMANENT took an
+-- identical one every time, which is one more per-permanent O(N) walk inside
+-- Action.legalActions' own loop; see #1073. No test asserts it stays hoisted,
+-- by choice; see #578.
 --
 -- PARTIALLY APPLIED, which is the whole of the hoist: one closure carrying one
 -- thunk, so every route the sweep under it measures shares the one walk.

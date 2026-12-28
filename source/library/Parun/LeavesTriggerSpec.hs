@@ -1261,12 +1261,10 @@ promiseOfTomorrowSpec s =
 -- WHAT IS NOT COVERED: an exiled card that leaves exile by some other means
 -- before the return. Resolve.recordExiledWith drops such a key on its next
 -- window (its own comment carries the argument, and CR 400.7 mints the departed
--- card a new id besides), but no card in the pool can pull a card out of exile
--- between Promise's two abilities, so there is nothing to drive it with. The
--- source leaving the battlefield first IS covered, and by construction: the
--- sacrifice runs BEFORE the return in the same resolution, so every assertion
--- below is already read off a board where the linking object is in the
--- graveyard.
+-- card a new id besides); Pull from Eternity could drive it. The source leaving
+-- the battlefield first IS covered, and by construction: the sacrifice runs
+-- BEFORE the return in the same resolution, so every assertion below is already
+-- read off a board where the linking object is in the graveyard.
 promiseOfTomorrowReturnSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 promiseOfTomorrowReturnSpec s registry =
   let board giantUnder = do

@@ -47,8 +47,8 @@ import qualified Parun.Types.TotalCap as TotalCap
 -- audience, so an opponent-chooser over a looked-at group chooses among cards
 -- its log never showed it, as a pile chooser does over a face-down pile. The
 -- prompt names them by id alone, and the chooser's view shows none of them
--- (Parun.Engine.Driver.seated). Not implemented: a fresh id for a card a shuffle
--- moves, so a chooser shown one of them before can tell it apart (#5223).
+-- (Parun.Engine.Driver.seated). A shown card a shuffle moves has a fresh id
+-- (Event.shuffleLibrary), so a chooser can't tell it apart.
 --
 -- The fields are named rather than positional for ChosenCardInHand's reason.
 data ChosenCardFromAmong = MkChosenCardFromAmong

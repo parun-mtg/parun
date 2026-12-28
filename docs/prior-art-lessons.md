@@ -22,7 +22,7 @@
 
 *(1–5 from the first wave — Argentum/Forge/XMage at code level. 6 from the second wave — §8. 7 from the third wave — the Haskell engines, §10.)*
 
-1. **Trial-application layer resolution is the bet the best prior art gave up on.** Argentum *documented* trial application (`docs/continuous-effect-dependency-system.md`) in loving detail and then shipped a hardcoded whitelist (`EffectSorter.dependsOn` pattern-matches ~2 `Modification` subtypes; else → timestamp). It couldn't even *represent* "Blood Moon removes Urborg's ability." Its `CLAUDE.md` still claims trial application it doesn't do. **This is your M3 go/no-go.** Budget real engineering, or scope it down deliberately — do not assume "we'll just do trial application." (§Decisions, §M3)
+1. **Trial-application layer resolution is the bet the best prior art gave up on.** Argentum *documented* trial application (`docs/continuous-effect-dependency-system.md`) in loving detail and then shipped a hardcoded whitelist (`EffectSorter.dependsOn` pattern-matches ~2 `Modification` subtypes; else → timestamp). It couldn't even *represent* "Blood Moon removes Urborg's ability." Its `CLAUDE.md` still claims trial application it doesn't do. **This was the go/no-go.** Budget real engineering, or scope it down deliberately — do not assume "we'll just do trial application." (§Decisions, §M3)
 
 2. **You may not need randomness as a suspension.** Argentum hits *every* goal you cite for suspensions (replay, seeded repro, MCTS determinization, WASM) with a **seeded RNG threaded in state** (`GameRng`, SplitMix64) — the seed is recorded once as "the one sanctioned non-determinism boundary," then the engine is pure. That's strictly *simpler* than modeling shuffle/flip/die as prompts and gets bit-exact replay anyway. Your §2.2 deserves an explicit debate: **player choices as suspensions, chance as a threaded seed.** (§Decisions)
 
@@ -30,7 +30,7 @@
 
 4. **Two design-doc claims about XMage are wrong; fix them before they mislead you.** (a) **Mutate is fully implemented** in XMage (36 cards, `PermanentImpl.mutate():737`, list-based merged permanent) — issue #6390 was resolved; remove it from your impossibility list. Ironically XMage solved it with the *exact* list-based arity your §2.11 preaches. (b) **104.4b loop detection is not deep-copy** — it's a heuristic counter + "draw game?" prompt (`GameImpl.java:1904`). Your AI-search deep-copy claim is correct; the loop-detection one is overstated. (§Corrections)
 
-5. **The opcode build order is now empirical, not guessed.** Forge's 33k cards yield **190 distinct opcodes; the top ~20 cover 77%, top ~50 cover 92%** — *steeper* Zipfian than your "150–200 for 80%." `ChangeZone, Pump, Draw, Token, PutCounter, DealDamage, Mana, GainLife, Destroy, Tap` are the first ten. This is your M4 sequencing, derived from data. (§M4)
+5. **The opcode build order is now empirical, not guessed.** Forge's 33k cards yield **190 distinct opcodes; the top ~20 cover 77%, top ~50 cover 92%** — *steeper* Zipfian than your "150–200 for 80%." `ChangeZone, Pump, Draw, Token, PutCounter, DealDamage, Mana, GainLife, Destroy, Tap` are the first ten. (§6)
 
 6. **~80% is proven; the last 20% is the whole bet — and nobody has held it but Argentum.** Measured across corpora (§8.8): Magarena is **84.3%** declarative (2,057/13,071 need `requires_groovy_code`, *plus* 5,293 cards never attempted at all), Arena's parser gets **~80%** automatically, Forge ~95%. Three unrelated systems converged on ~80/20 — so "a first-order DSL expresses most cards" is **settled, not a risk**. The risk is elsewhere, and it's sharper than "everyone leaks": the leak ranges **0% → 94%**, and that range *is* the architecture. ygopro looks like your design (15 `EFFECT_TYPE_*`, 75 `EVENT_*`) but **94.4% of its 13,415 cards call `SetOperation`** — an arbitrary Lua closure, even for "take control of 1 monster." Its open half is not data. **Only Argentum is 100% declarative, and only at ~1/10th Forge's corpus.** State the bet honestly: *can parun hold the last 20% with no hatch, at a scale where the sole precedent is untested?* Decide the answer **now**, before card #400 forces it — every other project answered under duress, and answered the same way. (§8.8)
 
@@ -44,7 +44,7 @@
 |---|---|---|
 | XMage can't do Mutate (§5, cites #6390) | Fully implemented — 36 cards, `MutateAbility`, `PermanentImpl.mutate():737-804`, list-based merged permanent | **Delete the claim.** Cite instead as *proof list-based arity works* (§2.11). |
 | 104.4b via deep-copy hash/compare; "Forge and XMage must deep-copy to even attempt it" (§2.5) | XMage uses a heuristic loop counter + player prompt (`GameImpl.java:1904-1930`), not state copy | Keep the *AI-search* deep-copy point (that's real: `createSimulationForAI()→copy()`); **soften the 104.4b line.** |
-| XMage can't nest a game → restart (728) impossible (§M5 lumps 728/730) | *Subgames (730, Shahrazad) confirmed impossible* — `Game` is a mutated singleton, no Shahrazad class. But *restart (728, Karn)* works by mutating the singleton in place (`KarnLiberated.java:95-132`, code comment: "dirty hack… can cause bugs") | **Scope the nesting claim to true subgames (730),** not all of 728–729. |
+| XMage can't nest a game → restart (728) impossible (lumping 728/730) | *Subgames (730, Shahrazad) confirmed impossible* — `Game` is a mutated singleton, no Shahrazad class. But *restart (728, Karn)* works by mutating the singleton in place (`KarnLiberated.java:95-132`, code comment: "dirty hack… can cause bugs") | **Scope the nesting claim to true subgames (730),** not all of 728–729. |
 | Layer 3 "very unlikely" in XMage because "nothing to rewrite" (§5) | Subtler: XMage *can* rewrite structured subtype/color enums via layer 3 (`NewBlood.java:147`). What it can't rewrite is words baked into **compiled ability logic** | Restate precisely: the blocker is *compiled abilities*, not the absence of a mutation mechanism. Sharpens your M3 Magical Hack test rationale. |
 | "Argentum: same base/projected split, same trial-application dependency resolution" (§8) | Base/projected split **confirmed**. Trial application **doc-only, never built** | **Correct the reference:** Argentum validates base/projected; it is a *cautionary* datapoint on trial application, not a positive one. |
 
@@ -71,48 +71,48 @@ These aren't in the doc as decisions; the code says they should be.
 **D1 — Is randomness a suspension, or a threaded seed?** (challenges §2.2)
 Argentum's seeded-RNG-in-state gives replay + MCTS determinization + WASM parity at lower cost than prompt-per-shuffle. *For* keeping it a suspension: uniformity (one interpreter mechanism), and determinization-for-MCTS reads more naturally as "sample a consistent hidden state" when chance is a request. *Against:* ~one extra prompt constructor per RNG use and interpreter plumbing for zero replay benefit over a recorded seed. **Recommendation: player choices = suspensions; chance = threaded seed recorded in the `DecisionLog`.** You lose nothing on replay/determinization and simplify the hot path. Revisit only if a card needs to *react to the RNG mid-request* in a way a seed can't express (none known).
 
-**D2 — How much do you actually spend on trial application?** (the M3 bet)
+**D2 — How much do you actually spend on trial application?**
 The strongest sibling punted. Two honest options: (a) **Full 613.8**: solve what Argentum didn't — re-project effect A under B *cheaply* and compare A's affected set; your immutable+memoized state makes re-projection cheaper than in a mutable engine, which is your genuine edge here. (b) **Scoped**: ship the topological sort + timestamp (Argentum's real behavior) and a *small explicit* dependency table, but — unlike Argentum — **make the incompleteness a tracked metric with failing tests**, not a doc lie. **Recommendation: attempt (a), because it's your differentiator and cards-as-data makes re-projection tractable; but build the test set first (below) so you know the day it degrades into (b).**
 
 **D3 — Is copy a projector layer, or an entry-time replacement?** (refines §2.6)
 Argentum resolves copy (Layer 1) at object-entry time as a replacement effect: the copied component *becomes base state*, so the projector **skips Layer 1 and starts at Layer 2**. This is simpler *and* more correct for 707.2 copiable-values than running copy inside the 613 loop. **Recommendation: carve copy out of the layer loop; resolve it into base state at entry.**
 
 **D4 — How does a first-order effect reference prior choices and payments?** (mtg-pure's wall; shapes every opcode)
-"If {B} was spent to cast this…", "for each…", a mode chosen earlier, X. mtg-pure's author agonized over exactly this (`Recursive.hs:578-584`) — a first-order model can't close over a payment — and punted; their partial answer is `PlayerPays … (Variable FinPayment -> Elect …)`: a payment introduces a *bound variable* later steps read. Argentum's `EffectContext` named collections (§4-M4) are the same move. **Recommendation: named binding slots in the DSL — payments, chosen modes, selected sets, and X introduce names; later fields reference them; a static linter checks every read has a writer (Argentum's AST-dataflow lint, §5).** M1a's mana-unit provenance is the closed-half half of the answer; D4 is the open-half half. Decide at M3 with the first dozen opcodes — it changes their field shapes.
+"If {B} was spent to cast this…", "for each…", a mode chosen earlier, X. mtg-pure's author agonized over exactly this (`Recursive.hs:578-584`) — a first-order model can't close over a payment — and punted; their partial answer is `PlayerPays … (Variable FinPayment -> Elect …)`: a payment introduces a *bound variable* later steps read. Argentum's `EffectContext` named collections (§4) are the same move. **Recommendation: named binding slots in the DSL — payments, chosen modes, selected sets, and X introduce names; later fields reference them; a static linter checks every read has a writer (Argentum's AST-dataflow lint, §5).** M1a's mana-unit provenance is the closed-half half of the answer; D4 is the open-half half. Decide with the first dozen opcodes — it changes their field shapes.
 
 ---
 
-## 4. Milestone-keyed lessons
+## 4. Lessons by area
 
-**M0 (complete game, zero cards).**
-- Steal Argentum's **"atom" pattern**: funnel every observable mutation through one helper that performs the change *and* emits its event *and* owns the no-op→no-event guard (603.2e, 603.2g). Motivated by real lost-tap-event bugs. Co-locate state-change + event emission structurally from the start.
-- Trigger detection is **three passes**, not one: battlefield / phase-step / leaves-battlefield — because LTB/dies triggers reference objects no longer on the battlefield. Design the trigger scan for this now.
-- Profile the goldfish loop for thunk leaks (your risk register) — Argentum confirms memoized-per-state projection is the intended contract; make the projected field lazy + shared, everything else strict.
+**Events and triggers.**
+- Argentum's **"atom" pattern**: every observable mutation goes through one helper that performs the change *and* emits its event *and* owns the no-op→no-event guard (603.2e, 603.2g). Motivated by real lost-tap-event bugs.
+- Trigger detection is **three passes**, not one: battlefield / phase-step / leaves-battlefield, because LTB/dies triggers reference objects no longer on the battlefield.
+- Argentum confirms the memoized-per-state projection is the intended contract; the projected field is lazy and shared, everything else strict.
 
-**M1–M2 (vanilla → French vanilla, zero opcodes).**
-- XMage's `GrizzlyBears.java` is 33 lines of Java for a 2/2 — the visceral case for cards-as-data. Nothing to copy; everything to avoid.
-- Argentum's **build-time hygiene tests** belong here: a test that fails CI if any effect/keyword lacks a handler; source-scanning bans on raw mutation. Invariants enforced, not discouraged.
+**Cards as data.**
+- XMage's `GrizzlyBears.java` is 33 lines of Java for a 2/2, the visceral case for cards-as-data.
+- Argentum's **build-time hygiene tests**: a test that fails CI if any effect or keyword lacks a handler, and source-scanning bans on raw mutation. Invariants enforced, not discouraged.
 
-**M3 (the ABI test — go/no-go).** This is where prior art is most valuable:
-- **Magical Hack (Layer 3):** neither Argentum nor XMage does real text-word rewriting. Argentum's layer 3 is only `SetName`; word-changes are shunted to a *side subsystem outside layer order* — a known incompleteness. XMage can rewrite subtype enums but not words in compiled abilities. **You are genuinely ahead here if your AST is rewritable — but you have no reference implementation to copy. Prove it early.**
-- **Humility + Opalescence / Blood Moon + Urborg:** port Argentum's `ClassicLayerScenariosTest.kt` and `LayerSystemTest.kt` as your target list — but note its Blood Moon test *asserts a simplified wrong outcome* and comments that true 613.8 is unimplemented. Use these as tests to **pass**, not behavior to copy.
-- **Mindslaver:** copy Argentum's `actorFor`/`deciderId` seam directly (`HijackInputRoutingTest.kt` states the invariant exactly: "the affected player remains controller and resource owner; the controlling player is just the input device").
+**Layers and control.**
+- **Magical Hack (layer 3):** neither Argentum nor XMage does real text-word rewriting. Argentum's layer 3 is only `SetName`; word changes are shunted to a *side subsystem outside layer order*, a known incompleteness. XMage can rewrite subtype enums but not words in compiled abilities.
+- **Humility + Opalescence / Blood Moon + Urborg:** Argentum's `ClassicLayerScenariosTest.kt` and `LayerSystemTest.kt` list the cases, but its Blood Moon test *asserts a simplified wrong outcome* and comments that true 613.8 is unimplemented.
+- **Mindslaver:** Argentum's `actorFor`/`deciderId` seam (`HijackInputRoutingTest.kt` states the invariant exactly: "the affected player remains controller and resource owner; the controlling player is just the input device").
 
-**M4 (the vocabulary).**
-- **Build opcodes in Forge's empirical frequency order** (table below). Two non-obvious early needs Forge surfaces: `Effect` (#9 — creates a continuous side-effect object) and `Cleanup` (#6 — clears remembered objects after flicker/copy). They aren't "spells" but you need them early.
-- Steal Argentum's **atomic effect pipelines** (`Gather → Select → Move` with named collections in an `EffectContext`): hundreds of library/zone cards become data compositions with zero new executors. And **late-binding symbolic targets** (`ContextTarget(i)` / `StoredEntityTarget(name)` vs. a resolved `ChosenTarget`) — makes 608.2b re-validation and Oblivion Ring fall out without closures.
+**Vocabulary.**
+- Two non-obvious needs Forge surfaces: `Effect` (#9, creates a continuous side-effect object) and `Cleanup` (#6, clears remembered objects after flicker/copy).
+- Argentum's **atomic effect pipelines** (`Gather → Select → Move` with named collections in an `EffectContext`): hundreds of library/zone cards become data compositions with no new executor. Its **late-binding symbolic targets** (`ContextTarget(i)` / `StoredEntityTarget(name)` vs. a resolved `ChosenTarget`) make 608.2b re-validation and Oblivion Ring fall out without closures.
 
-**M5 (the nightmares as rules sections).**
-- **730 subgames (Shahrazad):** confirmed genuinely impossible in XMage (mutated singleton `Game`). Your nested `Program Prompt` is the real advantage — this is where the architecture pays off.
-- **728 restart (Karn):** XMage does it by in-place mutation with a self-admitted "dirty hack." You can do it cleanly by discarding to a fresh state. Keep 728 and 730 *separate* milestones.
-- **`tests/nightmares/`:** you can't transcribe XMage's list from the repo (it's wiki-only). Derive it from XMage's *observed absences* — the text-word-change cards, the >2-face cards, the subgame cards — plus its `VerifyCardDataTest` skip-lists (Un-set joke cards whose printed data breaks naive validation — a *distinct* category worth its own file).
+**Subgames and restarts.**
+- **730 subgames (Shahrazad):** genuinely impossible in XMage (mutated singleton `Game`).
+- **728 restart (Karn):** XMage does it by in-place mutation with a self-admitted "dirty hack."
+- XMage's list of unimplementable cards is wiki-only. Its *observed absences* stand in for it (text-word-change cards, >2-face cards, subgame cards), with its `VerifyCardDataTest` skip-lists (Un-set joke cards whose printed data breaks naive validation).
 
-**M6 (the transpiler).**
-- Forge cardsfolder is **GPLv3** — see §6. Use it as a **dev-time reference oracle only**; do not ship transpiled output unless parun goes GPLv3.
-- Argentum is **MIT** — you *can* port its card data and subsystems with attribution. Its `mtgish-tooling` predicts which unimplemented cards are pure-authoring vs. need new engine features — build the same, your first-order AST makes it possible.
+**Reading Oracle text.**
+- Forge's cardsfolder is **GPLv3** (§6): a **dev-time reference oracle only**; don't ship output derived from it unless parun goes GPLv3.
+- Argentum is **MIT**: its card data and subsystems can be ported with attribution.
 
-**M7 (interpreters).**
-- Argentum quantifies your MCTS edge: it **deep-copies the whole `GameState` per AI ply** (`createSimulationForAI()→copy()`, ~24 sub-structures cloned). Your held continuation + immutable state resumes twice for free. Real, measurable advantage.
+**Search.**
+- Argentum **deep-copies the whole `GameState` per AI ply** (`createSimulationForAI()→copy()`, ~24 sub-structures cloned); a held continuation over immutable state resumes twice for free.
 
 ---
 
@@ -124,7 +124,7 @@ All from Argentum (MIT — attribute; port freely):
 - **The "atom" mutation helper** (mutation + event + no-op guard + replacement, in one place).
 - **LKI as one frozen `EntitySnapshot`** behind a shared view interface, with `lkiPolicyFor(ref)` an exhaustive match so a new reference variant is a *compile error* until its LKI behavior is classified (603.10 / 608.2h).
 - **`actorFor` / `deciderId` seam** for rule 723.
-- **Atomic effect pipelines** + **late-binding symbolic targets** (M4 above).
+- **Atomic effect pipelines** + **late-binding symbolic targets** (§4).
 - **Copy-as-entry-time-replacement** (D3) — projector skips Layer 1.
 - **Two-phase durations** (reversible gate + latch SBA).
 - **`GameLimits`** saturating arithmetic + token/depth caps.
@@ -144,7 +144,7 @@ Structural warning from XMage: keep the *AI-search-needs-deep-copy* observation 
 
 ## 6. Empirical opcode build order (Forge, 33,300 cards)
 
-57,659 total usages · **190 distinct opcodes** · **top 20 = 77% · top 50 = 92%.** Build in this order for M4.
+57,659 total usages · **190 distinct opcodes** · **top 20 = 77% · top 50 = 92%.** Build in this order.
 
 | # | Opcode | Uses | # | Opcode | Uses | # | Opcode | Uses |
 |--|--|--|--|--|--|--|--|--|
@@ -241,7 +241,7 @@ _card_shock            = 0x4134B0;
 
 ### 8.3 Duels of the Planeswalkers — the closest analogue, and the sharpest warning
 
-C++ core; cards as **Lua embedded in XML**, loaded from `.wad` at runtime, no recompile **[public]**. Buckland ran parun's M0 bet in 2009: shipped without phasing, hybrid mana, type-changing, copying — "we structured the underlying engine in such a way that **none of these features are precluded from its core structure**. In fact some of them (such as the phased-out and removed-from-game zones) are implemented but not used." The stack was real from day one, merely hidden in the UI.
+C++ core; cards as **Lua embedded in XML**, loaded from `.wad` at runtime, no recompile **[public]**. Buckland ran parun's founding bet in 2009: shipped without phasing, hybrid mana, type-changing, copying — "we structured the underlying engine in such a way that **none of these features are precluded from its core structure**. In fact some of them (such as the phased-out and removed-from-game zones) are implemented but not used." The stack was real from day one, merely hidden in the UI.
 
 **Card count is set by architecture, not effort — the cleanest natural experiment in the field.** Stainless shipped ~151 (DotP 2014) to ~300 (Magic 2015); **the modding community reached ~19,000 cards on the same engine** via `DATA_DLC_DECK_BUILDER_CUSTOM` **[weak on the number, but the mechanism is documented]**. Ken Troop (WotC R&D) confirms the shipped cap was content/QA budget, not engine: "those cards have to be coded, their interactions tested" **[public]**.
 
@@ -255,7 +255,7 @@ C++ core; cards as **Lua embedded in XML**, loaded from `.wad` at runtime, no re
 
 **Layers are their acknowledged perf sink** — "any time they change, we have to fully rebuild them from scratch… It's one of the main things that the engine spends time doing. So, we want to avoid doing it whenever possible" **[public]**. They refuse to recalc on step/phase boundaries, and *that is what broke Zurgo* (their first card granting an ability only during a specific step). **parun's memoized-per-immutable-state projection (§2.5) may make full rebuild cheap enough to always do — making correct-by-default what they hand-optimized around.** Worth noting before M3.
 
-Two more: the **GRP** (Game Rules Parser, Python) compiles English card text → CLIPS rules *offline*, and gets "**80% or so** of newly written Magic cards to just work… It's also what we have to update, modify, and improve to get the other 20% to work" **[public]** — the only per-card figure from a shipping engine, and it corroborates §M6. And they keep **~5,000 regression tests**, "fully scripted games of Magic… A text file controls both players," plus **ASUP**, a debug-only card "set" of purpose-built cards to reach awkward states cheaply **[public]**. That second idea is cheap and parun should copy it: *test-only cards are legitimate engine infrastructure.*
+Two more: the **GRP** (Game Rules Parser, Python) compiles English card text → CLIPS rules *offline*, and gets "**80% or so** of newly written Magic cards to just work… It's also what we have to update, modify, and improve to get the other 20% to work" **[public]** — the only per-card figure from a shipping engine, and it corroborates the figures above. And they keep **~5,000 regression tests**, "fully scripted games of Magic… A text file controls both players," plus **ASUP**, a debug-only card "set" of purpose-built cards to reach awkward states cheaply **[public]**. That second idea is cheap and parun should copy it: *test-only cards are legitimate engine infrastructure.*
 
 **Where their split leaks:** effect-classification independence protects the rules core but not the parser or the client — Living Breakthrough required coordinated GRP *and* client changes. Those become the new coupling points.
 
@@ -268,7 +268,7 @@ Conflating them credits the rewrite to the wrong cause, and the popular narrativ
 
 **The encouraging half: the rules core survived every rewrite around it.** MTGO rewrote its client twice and its backend once over 20+ years and never rewrote the rules engine — which was the part contemporaries praised. **A correct closed core is a durable asset; clients and backends are not.** That is a direct argument for parun's sequencing.
 
-Cards are code, not data: "On the cardset team, we primarily use C++, C#, and Perl" (Matt Gregory, MTGO Card Set Development Lead, 2015) **[public]**, and a standing Cardset engineering team exists to this day. That is cost-per-card, paid as salary, forever. MTGO also still ships layer-dependency bugs of exactly the §M3 class (Spreading Seas on Urborg) **[weak]**.
+Cards are code, not data: "On the cardset team, we primarily use C++, C#, and Perl" (Matt Gregory, MTGO Card Set Development Lead, 2015) **[public]**, and a standing Cardset engineering team exists to this day. That is cost-per-card, paid as salary, forever. MTGO also still ships layer-dependency bugs of exactly this class (Spreading Seas on Urborg) **[weak]**.
 
 ### 8.6 The control group — no rules engine, cost-per-card zero
 
@@ -304,7 +304,7 @@ Counted directly from the cloned corpora **[source]**. This reorders §8.7's con
 
 > **84.3% of implemented cards are pure declarative data. 15.7% need the escape hatch. A further 5,293 (29% of all 18,364 known cards) defeated the system entirely.**
 
-That 84.3% is a strikingly close independent match to Arena's GRP "**80% or so** just work… the other 20% we hand-write" (§8.4). **Two unrelated systems, different games' worth of engineering, converged on ~80/20.** Treat that as the field's empirical prior for what a declarative card DSL covers — and note the honest denominator: Magarena's `scripts_missing/` shows the *real* residue is worse than 20%, because the hardest cards never got scripted at all. When parun's transpiler (§M6) reports coverage, **count the unattempted pile too, or the number lies.**
+That 84.3% is a strikingly close independent match to Arena's GRP "**80% or so** just work… the other 20% we hand-write" (§8.4). **Two unrelated systems, different games' worth of engineering, converged on ~80/20.** Treat that as the field's empirical prior for what a declarative card DSL covers — and note the honest denominator: Magarena's `scripts_missing/` shows the *real* residue is worse than 20%, because the hardest cards never got scripted at all. When `parun read` reports coverage, **count the unattempted pile too, or the number lies.**
 
 **ygopro-core / EDOPro** — **this is not the precedent the survey claimed it was.** The classification vocabulary is real and small: **15** `EFFECT_TYPE_*`, **75** `EVENT_*`, **328** `EFFECT_*` codes total. But of **13,415** card scripts, **12,670 — 94.4% — call `SetOperation`**, i.e. hand the core an arbitrary Lua closure. (`SetCondition` 8,994; `SetValue` 6,385.) Even Change of Heart (`c4031928.lua`, 25 lines) — "take control of 1 monster," about as simple as a card gets — is a closure.
 
@@ -339,7 +339,7 @@ Recorded because §9's meta-lesson applies to *research about* engines as much a
 - **"MTGO cards are Perl scripts" — do not cite.** Traced to a 2009 Wikipedia revision footnoted to an unrelated article about a password vulnerability; since removed from Wikipedia, still mirrored on fan wikis. The Gregory quote says the *team uses* Perl among other languages — a different claim.
 - **VentureBeat's MTGO oral history** claims the GRE works by "reading the card text and extrapolating behaviour, removing the requirement to individually develop every card" — **wrong**; parsing is offline in the GRP and 20% of cards need hand work. The 2017 Arena announcement's "sophisticated machine learning that can read any card we can dream up" is marketing, contradicted by Werner's deterministic CLIPS system. Don't cite either.
 - **No GDC/Unite talk on Arena's engine exists**; the two Werner dev diaries are the entire public technical record. **No WotC/Hasbro patent** on a rules engine, card scripting, or card-text parsing exists (the 1994 "tapping" patent expired 2014) — **no patent exposure for parun's design**.
-- **Never discussed publicly by WotC:** determinism, replay, server authority, mana-pool representation. M0 already replays deterministically, so parun is *ahead of the published record* here, not behind it.
+- **Never discussed publicly by WotC:** determinism, replay, server authority, mana-pool representation. parun already replays deterministically, so it is *ahead of the published record* here, not behind it.
 - **"SLED" / rules-engine-as-a-service:** no evidence, likely misremembered.
 - **This section's own phase entry was wrong**, and the fourth wave caught it — §8.7 and §8.8 both had phase as code-per-card at 0% declarative. Corrected in place; see §11.1. The survey rows above are graded no more highly than their method allows, and a project surveyed but not read at code level is a hypothesis.
 
@@ -364,7 +364,7 @@ The most valuable thing in Argentum is not a mechanism — it's the **gap betwee
 1. **Cards as a typed EDSL compiled in modules** (not runtime data). The card *syntax* is genuinely elegant (`counterspell :: Card OTNInstant`, Cards.hs:862) — but the guarantee is paid for in `src/MtgPure/Model/Object/`: **24 files / 5,199 LOC** of type-level object-union plumbing (`OT1..OT7`, `VisitObjectN.hs` 559 LOC, `SmartConstructors.hs` 841 LOC), **plus a code generator** (`ToObjectN/CodeGen.hs`, 428 LOC) that must be run before building — the price of refusing `UndecidableInstances`/overlap. Reflection needs hand-written `ConsIndex`/`Show`/`Ord` instances per type. parun gets serialization, inspection, and rewriting for free by making cards data. **Copy the readability of the card syntax; reject the machinery.**
 2. **Choices as an IO callback record**, not suspensions: `Prompt'` (Engine/Prompt.hs:239-259) is a record of `m`-actions (`promptPick`, `promptChooseOption`, `promptChooseAttackers`, …) over an mtl-style `ExceptT`/`StateT` stack (Monad.hs:91-111). Consequently the engine **cannot snapshot, fork, or resume** a game in flight. Subgames: absent. Mindslaver: `qorController = oPlayer -- TODO mindslaver` (Engine/Core.hs:634). Randomness: `Random{} -> undefined` (PerformElections.hs:143). Decider≠player: not modeled at all.
 
-**Where it stalled — the map of the minefield.** All real development ran Sep 2022–Feb 2023, then the repo went quiet (one cleanup burst Aug 2024). The *mechanical* layer is substantial — turn structure, priority, stack, casting, combat, mana payment (`PayMana.hs`, 22k, is the largest engine file). Then, at the boundary parun's M3 gate probes, everything stops: the CR 704.5 SBA list is enumerated but **~24 entries are `pure () -- TODO`** (legend rule, world rule, aura/equipment attachment); the `Effect 'Continuous` constructors (`StatDelta`, `GainAbility`, `LoseAbility`, `ChangeTo`, Recursive.hs:618-643) **exist in the AST and are never applied by the engine** — no layer pass exists; replacement effects are a comment sketch (Enact.hs:110-114); no text-changing; ~90 cards. Health markers: 198 TODO/XXX/FIXME, 57 `undefined`-as-implementation. Note the never-applied continuous constructors are §9's doc-code gap in *type* form: modeling a feature in the AST is not implementing it. Instrument parun's coverage accordingly (a constructor with no interpreter case should fail a build-time hygiene test, per §5).
+**Where it stalled — the map of the minefield.** All real development ran Sep 2022–Feb 2023, then the repo went quiet (one cleanup burst Aug 2024). The *mechanical* layer is substantial — turn structure, priority, stack, casting, combat, mana payment (`PayMana.hs`, 22k, is the largest engine file). Then, at the boundary parun was built to probe, everything stops: the CR 704.5 SBA list is enumerated but **~24 entries are `pure () -- TODO`** (legend rule, world rule, aura/equipment attachment); the `Effect 'Continuous` constructors (`StatDelta`, `GainAbility`, `LoseAbility`, `ChangeTo`, Recursive.hs:618-643) **exist in the AST and are never applied by the engine** — no layer pass exists; replacement effects are a comment sketch (Enact.hs:110-114); no text-changing; ~90 cards. Health markers: 198 TODO/XXX/FIXME, 57 `undefined`-as-implementation. Note the never-applied continuous constructors are §9's doc-code gap in *type* form: modeling a feature in the AST is not implementing it. Instrument parun's coverage accordingly (a constructor with no interpreter case should fail a build-time hygiene test, per §5).
 
 **Take two things:** the `ElectStage` staging tag (§5), and the **cost-continuation warning** (Recursive.hs:578-584) that motivates D4 — their partial answer is `PlayerPays … (Variable FinPayment -> Elect …)` (Recursive.hs:710), a payment introducing a bound variable.
 
@@ -384,7 +384,7 @@ The most valuable thing in Argentum is not a mechanism — it's the **gap betwee
 
 **Magarena's layer enum confirms sublayer granularity is mandatory.** `MagicLayer.java` enumerates every sublayer *including the CDA splits*: `Copy, Control, Text, CDASubtype, Type, CDAColor, Color, Ability, AbilityCond, CDAPT, SetPT, ModPT, CountersPT, SwitchPT, Player, Game, CostIncrease, CostReduction`. With MedeaMelana's `Layer7a..7e`, that is two independent confirmations (three counting Argentum) that 4a/5a/7a-e cannot be collapsed into "seven layers."
 
-**Magarena's AI quantifies the copy-cost parun avoids, and its determinization is the technique to steal.** MCTS (`MCTSAI.java`) deep-clones the entire game per playout (`MagicCopyMap`/`MagicCopyable`, copy constructor `MagicGame.java:162`); hidden information is handled by **determinization** — `showRandomizedHiddenCards()` (`MagicGame.java:540`) deals a random consistent version of hidden zones into the clone — with an `artificial` flag so playouts skip UI. Steal the determinization pattern for M7 ("sample a hidden state consistent with observations" — §2.2's framing); the per-playout deep clone is the measured baseline that resume-the-continuation beats.
+**Magarena's AI quantifies the copy-cost parun avoids, and its determinization is the technique to steal.** MCTS (`MCTSAI.java`) deep-clones the entire game per playout (`MagicCopyMap`/`MagicCopyable`, copy constructor `MagicGame.java:162`); hidden information is handled by **determinization** — `showRandomizedHiddenCards()` (`MagicGame.java:540`) deals a random consistent version of hidden zones into the clone — with an `artificial` flag so playouts skip UI. Steal the determinization pattern ("sample a hidden state consistent with observations" — §2.2's framing); the per-playout deep clone is the measured baseline that resume-the-continuation beats.
 
 **Magarena's DSL is regex-over-oracle-English — the argument for an AST over surface text.** `MagicRuleEventAction.java` (3,786 lines) is an enum of regex→factory pairs (`Destroy` at :390 matches `"destroy " + ARG.PERMANENTS`), plus a PEG grammar (`grammar/mtg.peg`). Coverage-efficient (§8.8: 84.3%), but unanalyzable — you can't know what an effect does without running the parser, and near-duplicate phrasings need near-duplicate regexes. parun's round-trip (§design 4) deliberately points the text-shaped thing *outward* (pretty-print for diffing) and keeps the AST as truth; Magarena is the mirror image, and the brittleness lives exactly where you'd predict.
 

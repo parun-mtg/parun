@@ -879,12 +879,9 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "still Forest" (Projection.subtypesOf landId gs) (Set.singleton Subtype.Type.Forest)
 
   -- CR 612.1 into the OTHER place a trigger condition keeps card text: the
-  -- Filter that rule 509.3's narrowed forms carry. Hand-built for the reason the
-  -- cross-family case below is -- no printing in the pool puts a SUBTYPE word in
-  -- one of these Filters (Netcaster Spider's says "with flying", Serra
-  -- Inquisitors' "black"), so no board can make the swap visible and an arm that
-  -- returned the condition unchanged would pass every gameplay case in
-  -- Parun.TriggerSpec.
+  -- Filter that rule 509.3's narrowed forms carry. Battering Ram's "becomes
+  -- blocked by a Wall" is one; hand-built here to state all three forms
+  -- together.
   Spec.it s "CR 612.1 a rule 509.3 condition's Filter is rewritten, and the source's own is not" $ do
     let rewrite = Projection.rewriteTriggerCondition [(TextWord.SubtypeWord Subtype.Type.Wraith, TextWord.SubtypeWord Subtype.Type.Elf)]
     Spec.assertEqWith

@@ -72,9 +72,7 @@ bloodthirstSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Re
 bloodthirstSpec s _ =
   Spec.describe s "Bloodthirst (CR 702.54)" $ do
     -- "If an object has multiple instances of bloodthirst, each applies
-    -- separately." Asserted at the mint rather than at gameplay level, because
-    -- nothing in the pool prints or grants a second instance -- the same footing
-    -- Parun.TriggerSpec's vanishing group states its rule 702.63c claim on.
+    -- separately." Asserted at the mint rather than at gameplay level.
     Spec.it s "CR 702.54c each instance is its own row" $
       Spec.assertEqWith
         s
@@ -376,8 +374,7 @@ amplifySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Regist
 amplifySpec s _ = Spec.describe s "Amplify (CR 702.38)" $ do
   -- CR 702.38b: "if a creature has multiple instances of amplify, each one
   -- works separately." Asserted at the mint rather than at gameplay level,
-  -- because nothing in the pool prints or grants a second instance -- the
-  -- footing the bloodthirst group's rule 702.54c case states.
+  -- because nothing in the pool prints or grants a second instance.
   Spec.it s "CR 702.38b each instance is its own row" $
     Spec.assertEqWith
       s

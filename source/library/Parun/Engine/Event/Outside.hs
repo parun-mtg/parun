@@ -254,15 +254,14 @@ commanderAdmits pid card gs
 -- reading.
 --
 -- A player with no eligible card reveals nothing and puts nothing anywhere,
--- which is CR 609.3's "if an effect attempts to do something impossible,
--- it does only as much as possible" -- and is why
--- this returns unit rather than the ids: nothing about Burning Wish's sentence
--- reads the card back. The library a destination shuffles is shuffled all the
--- same (CR 701.24d).
+-- which is CR 609.3's "if an effect attempts to do something impossible, it
+-- does only as much as possible" -- and is why this returns unit rather than
+-- the ids: nothing about Burning Wish's sentence reads the card back. The
+-- library a destination shuffles is shuffled all the same (CR 701.24d). The
+-- reveal is logged as the card ARRIVES, which nothing can tell from before the
+-- move; see #2450.
 --
--- Not implemented: where the reveal is printed it happens as the card ARRIVES at
--- its destination rather than before the move as the card prints it, so a
--- revealed card a pick leaves outside the game is never shown (#2450).
+-- Not implemented: showing a revealed card a pick leaves outside the game (#16357).
 bringInto :: FromOutsideTheGame.FromOutsideTheGame -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 bringInto payload source pid = do
   gs0 <- State.get

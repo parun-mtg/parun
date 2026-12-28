@@ -4063,10 +4063,8 @@ gatherGiven typesSettled stripped waited functioning gs =
       -- and exile, so what the walk costs per card is the whole of what it costs:
       -- mayStateZone below settles the common card without building a face, and
       -- Game.faceOfObject takes one lookup where the chain through Game.faceOf
-      -- took three. Not implemented: nothing asserts what that walk costs per
-      -- card -- a per-library-card ceiling held both until measuring bytes was
-      -- judged too compiler-specific to keep (gap #578). See #1935, which
-      -- measured the walk at 26% of the suite before them.
+      -- took three. No test asserts that cost, by choice; see #578. The walk
+      -- was 26% of the suite before them; see #1935.
       stateable = stateableIn gs
       stating = staticStating gs
       fromStatingCard zone printings cardId = case Game.lookupObject cardId gs of
@@ -8728,8 +8726,7 @@ elsewhereGrants p gs =
 -- Does a granted ability write a modification satisfying `p` once its new host
 -- holds it? Only a STATIC one writes anything (CR 113.3d); the gates asking
 -- this widen what is gathered, so a stored grant of one is read as its parts.
--- A regression fence: no card in the pool grants a static ability that grants
--- a keyword or a type.
+-- Rune of Flight's grant is one.
 grantedStaticWrites :: (Rewrite.Modification -> Bool) -> GrantedAbility.GrantedAbility Card.Type.Card -> Bool
 grantedStaticWrites p g = case g of
   GrantedAbility.Static sa -> Foldable.any p (StaticAbility.modifications sa)
