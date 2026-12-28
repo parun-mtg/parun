@@ -34,25 +34,20 @@
                 "type": "Count",
                 "value": {
                   "aggregation": {
-                    "type": "Greatest",
-                    "value": {
-                      "type": "SpellsCast",
-                      "value": {
-                        "player": {
-                          "type": "Candidate"
-                        }
-                      }
-                    }
+                    "type": "Members"
                   },
                   "filter": {
-                    "type": "And",
-                    "value": []
+                    "type": "HeldBy",
+                    "value": {
+                      "holder": "Controller",
+                      "relation": "Opponent"
+                    }
                   },
                   "scope": {
-                    "type": "OverPlayers",
+                    "type": "InHistory",
                     "value": {
-                      "type": "Relative",
-                      "value": "Opponent"
+                      "type": "SpellCast",
+                      "value": "ThisTurn"
                     }
                   }
                 }

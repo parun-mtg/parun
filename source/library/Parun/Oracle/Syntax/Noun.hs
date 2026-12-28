@@ -489,7 +489,7 @@ qualifiers kind number =
             : thatPlayers
             : defenders
             : thatEither
-            : Scope.rarely (Grammar.exactly " you don't own" (Filter.Not (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You))))
+            : Grammar.exactly " you don't own" (Filter.Not (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)))
             : Grammar.exactly " you own" (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You))
             : Grammar.exactly " your team controls" (holder PlayerRelation.YourTeam)
             : having (Set.member Scope.Player) (Grammar.exactly " the chosen player controls" (Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Chosen)))

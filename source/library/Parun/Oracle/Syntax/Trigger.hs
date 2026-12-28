@@ -272,7 +272,7 @@ header intervening =
     [ Grammar.partial (Just . flip (,) Set.empty) (\(c, zones) -> Monad.guard (Set.null zones) *> Just c) $
         Grammar.choice
           [ Grammar.partials
-              [ (\(c, final) -> either (const Nothing) (\gate -> Monad.guard (not (Foldable.any qualifies gate)) *> Just (c, gate)) final, \(c, gate) -> Just (c, Right gate)),
+              [ (\(c, final) -> either (const Nothing) (\gate -> Monad.guard (not (moving c && Foldable.any qualifies gate)) *> Just (c, gate)) final, \(c, gate) -> Just (c, Right gate)),
                 (\(c, final) -> either (bounded c) (const Nothing) final, unbounded First),
                 (const Nothing, unbounded During),
                 (const Nothing, unbounded Fighting)
@@ -290,6 +290,14 @@ header intervening =
       Grammar.after exiled ", "
     ]
 
+-- | Whether the event is an entering or a leaving, whose filter says what the
+-- object was ('qualified').
+moving :: TriggerCondition.TriggerCondition -> Bool
+moving c = case c of
+  TriggerCondition.Enters _ -> True
+  TriggerCondition.Leaves _ -> True
+  _ -> False
+
 -- | Whether it asks if what the event befell was a token or uncast, which
 -- 'qualified' says.
 qualifies :: Condition.Condition -> Bool
@@ -298,6 +306,7 @@ qualifies c = case c of
     Quantity.WasToken -> True
     Quantity.WasCastFrom from -> comparison == Comparison.Exactly && Maybe.isNothing (CastFrom.from from)
     _ -> False
+  Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) -> Foldable.elem (Count.filter n) [Filter.IsToken, Filter.Not Filter.IsToken] && Count.scope n == Scope.Type.OverBound BoundReading.AsBound Target.selfSlot
   _ -> False
 
 -- | What the source or another object was as the event befell it, which card
