@@ -183,50 +183,55 @@ additionalCosts face =
 -- | The scope a face's abilities are rendered in.
 scopeOf :: Face.Face Card.Card -> Scope.Scope
 scopeOf face =
-  let -- What becomes an Aura, as a Licid does, has a host its type line does not
+  let stamped = Foldable.fold (Face.oracleText face)
+      -- With its reminders, and without.
+      reminding = Text.toLower stamped
+      lowered = Text.toLower printed
+      -- What becomes an Aura, as a Licid does, has a host its type line does not
       -- tell of, and "enchanted land" is one of a land type.
-      named = filter (\w -> Text.isInfixOf w (Text.toLower (Foldable.fold (Face.oracleText face)))) (fmap Text.pack ["enchanted creature", "enchanted land", "enchanted permanent", "enchanted artifact", "enchanted artifact creature", "enchanted enchantment", "enchanted planeswalker", "fortified land"])
-      printedAbove = case List.break (Text.isPrefixOf (Text.pack "backup ")) (Text.lines (Normalise.withoutReminders (Text.toLower (Foldable.fold (Face.oracleText face))))) of
+      named = filter (\w -> Text.isInfixOf w reminding) (fmap Text.pack ["enchanted creature", "enchanted land", "enchanted permanent", "enchanted artifact", "enchanted artifact creature", "enchanted enchantment", "enchanted planeswalker", "fortified land"])
+      printedAbove = case List.break (Text.isPrefixOf (Text.pack "backup ")) (Text.lines lowered) of
         (lines', _ : _) -> Set.fromList (Foldable.concatMap (Foldable.concat . take 1 . Ability.keywords . Text.strip) lines')
         _ -> Set.empty
       offered =
         Set.fromList $ do
-          line <- fmap Text.strip (Text.lines (Normalise.withoutReminders (Text.toLower (Foldable.fold (Face.oracleText face)))))
+          line <- fmap Text.strip (Text.lines lowered)
           Monad.guard (Foldable.any (\w -> Text.isPrefixOf (Text.pack w) line) ["multikicker ", "teamwork "])
           Foldable.concat (take 1 (Ability.keywords line))
       -- What is after each "named " or "Partner with ", and after the "or" of two names.
       naming = do
         after <- foldMap (\w -> drop 1 (Text.splitOn (Text.pack w) printed)) ["named ", "Partner with "]
         ListUtils.nubOrd (after : drop 1 (Text.splitOn (Text.pack " or ") after))
-      printed = Normalise.withoutReminders (Foldable.fold (Face.oracleText face))
+      printed = Normalise.withoutReminders stamped
       opening = Text.pack "as an additional cost"
       -- What the text says is paid besides the mana cost.
       paid = do
-        Monad.guard (Text.isInfixOf opening (Text.toLower (Foldable.fold (Face.oracleText face))))
+        Monad.guard (Text.isInfixOf opening reminding)
         passage <- filter (Text.isPrefixOf opening) (passages face)
         a <- take 1 (Ability.parse Scope.empty passage)
         Ability.Additional (Syntax.Cost.Paid cs) <- Foldable.fold (Ability.spread a)
         cs
       optional = do
-        Monad.guard (Text.isInfixOf (opening <> Text.pack " to cast ") (Text.toLower (Foldable.fold (Face.oracleText face))))
+        Monad.guard (Text.isInfixOf (opening <> Text.pack " to cast ") reminding)
         passage <- filter (Text.isPrefixOf opening) (passages face)
         Ability.Additional (Syntax.Cost.Optional c) <- take 1 (Ability.parse Scope.empty passage)
         Foldable.concatMap Syntax.Cost.binding (Cost.Type.components (OptionalCost.cost c))
       -- What the text says is chosen as it enters.
       chosen = do
+        Monad.guard (tells ["enters, choose "])
         passage <- filter (\t -> Text.isPrefixOf (Text.pack "as ") t && Text.isInfixOf (Text.pack "enters, choose ") t) (passages face)
         Ability.Entering r <- take 1 (Ability.parse Scope.empty passage)
         [Static.choices r]
       -- What its cards exiled face down are to you.
       tells :: [String] -> Bool
-      tells = Foldable.any (\w -> Text.isInfixOf (Text.pack w) (Text.toLower printed))
+      tells = Foldable.any (\w -> Text.isInfixOf (Text.pack w) lowered)
       veil
         | not (tells ["face down"]) = Scope.Bare
         | tells ["look at"] = Scope.Bare
         | otherwise = Scope.Unseen
       announced = Syntax.Cost.announcing paid || Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Face.manaCost face)
       -- A conspiracy's name was chosen before the game (CR 702.106a).
-      agenda = Monad.guard (Foldable.elem (Text.pack "hidden agenda") (passages face)) *> [Set.singleton Scope.CardName]
+      agenda = Monad.guard (tells ["hidden agenda"] && Foldable.elem (Text.pack "hidden agenda") (passages face)) *> [Set.singleton Scope.CardName]
    in (Syntax.Cost.numbered_ paid Scope.empty)
         { Scope.title = CardName.unwrap (Face.name face),
           Scope.choices = Set.unions (chosen <> agenda),
@@ -240,7 +245,7 @@ scopeOf face =
           Scope.tokened = tells ["created with"],
           Scope.veil = veil,
           -- An X in a cycling cost is that of what cycling triggers too.
-          Scope.known = if announced || Text.isInfixOf (Text.pack "cycling {x}") (Text.toLower (Foldable.fold (Face.oracleText face))) then Scope.Announced else Scope.Unknown,
+          Scope.known = if announced || Text.isInfixOf (Text.pack "cycling {x}") reminding then Scope.Announced else Scope.Unknown,
           Scope.host = ListUtils.nubOrd (fmap Text.toLower (attachedTo face) <> named),
           Scope.kinds = Set.map Filter.HasCardType (TypeLine.types (Face.typeLine face)) <> Set.fromList (fmap Filter.HasSubtype (TypeLine.subtypes (Face.typeLine face)))
         }

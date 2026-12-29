@@ -117,7 +117,7 @@ replaceWord needle replacement haystack =
 -- | The text with every parenthesised span removed, nested ones included, and
 -- the spaces before each: "you get {E} (an energy counter)." is "you get {E}.".
 withoutReminders :: Text.Text -> Text.Text
-withoutReminders = foldMap snd . filter (not . fst) . reminders
+withoutReminders t = if Text.isInfixOf (Text.pack "(") t then foldMap snd (filter (not . fst) (reminders t)) else t
 
 -- | The text cut where reminder text (CR 207.2a) starts and stops, each piece
 -- with whether it is reminder text: a parenthesised span, nested ones
