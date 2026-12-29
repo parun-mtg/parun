@@ -88,30 +88,35 @@ problemFor need loading =
         MkBoosters -> "boosters"
    in Text.pack ("Couldn't load the " <> said <> ". Reload to try again.") <$ blocked need loading
 
--- | Where a step of loading stands.
-data Step
-  = MkDone
-  | -- | Under way, the cards this percentage through where that is known.
-    MkDoing (Maybe Natural.Natural)
-  | MkWaiting
-  deriving (Eq, Show)
-
--- | The steps a screen waits through, as the splash (index.html) names
--- them: the engine and the cards, fetched at once, the cards as far as their
--- chunks have arrived (the engine runs, so it is fetched); then the rest of
--- what the screen waits on, read and built, how far unknown.
-steps :: Loading -> [(String, Step)]
-steps loading =
+-- | What a loading screen waits on, as the splash (index.html) says it, and
+-- how far it has come, in percent: the cards, as far as their chunks have
+-- arrived; then the rest, read and built, how far unknown.
+progress :: Loading -> (String, Natural.Natural)
+progress loading =
   let cards = chunksOf MkCards
       fetched = Foldable.length (filter (\x -> Set.member x (arrived loading)) cards)
-   in [ ("Fetching the engine and the cards", if ready MkCards loading then MkDone else MkDoing (Just (Int.toNaturalSaturating (div (100 * fetched) (Foldable.length cards))))),
-        ("Setting the table", if ready MkCards loading then MkDoing Nothing else MkWaiting)
-      ]
+   in if ready MkCards loading
+        then ("Setting the table\x2026", 100)
+        else ("Loading the cards\x2026", Int.toNaturalSaturating (div (100 * fetched) (Foldable.length cards)))
 
--- | The screen shown while loading: the logo in a turning ring, and the
--- steps with where each stands.
+-- | The screen shown while loading: the logo in a turning ring, and how far
+-- it has come.
 view :: Loading -> Html.Html msg
-view loading = Element.el "main" ["message", "loading"] [Element.attr "aria-busy" (Text.pack "true")] [ring, stepList (steps loading)]
+view loading =
+  let (doing, percent) = progress loading
+   in Element.el
+        "main"
+        ["message", "loading"]
+        [Element.attr "aria-busy" (Text.pack "true")]
+        [ ring,
+          Element.el
+            "div"
+            ["load-progress"]
+            []
+            [ Element.el "label" ["muted"] [Element.attr "for" (Text.pack "load-bar")] [Element.string doing],
+              Element.el "progress" [] [Element.attr "id" (Text.pack "load-bar"), Element.attr "max" (Text.pack "100"), Element.attr "value" (Text.pack (show percent))] []
+            ]
+        ]
 
 -- | The logo in a ring whose arc turns while something loads (index.html's
 -- splash draws the same).
@@ -130,21 +135,3 @@ ring =
         ],
       Element.el "img" ["logo"] [Element.attr "src" (Text.pack "./icon.svg"), Element.attr "alt" Text.empty, Element.attr "width" (Text.pack "104"), Element.attr "height" (Text.pack "104")] []
     ]
-
--- | Each step, marked done, under way or waiting, said so beside it: done,
--- or the cards' percentage where one is known.
-stepList :: [(String, Step)] -> Html.Html msg
-stepList listed =
-  let stateClass step = case step of
-        MkDone -> "done"
-        MkDoing _ -> "now"
-        MkWaiting -> "waiting"
-      said step = case step of
-        MkDone -> "Done"
-        MkDoing percent -> foldMap (\p -> "Cards " <> show p <> "%") percent
-        MkWaiting -> ""
-   in Element.el
-        "ol"
-        ["steps", "panel"]
-        [Element.attr "aria-label" (Text.pack "Loading progress")]
-        (fmap (\(label, step) -> Element.el "li" [stateClass step] [] [Element.el "span" ["dot"] [Element.attr "aria-hidden" (Text.pack "true")] [], Element.el "span" ["label"] [] [Element.string label], Element.el "span" ["state"] [] [Element.string (said step)]]) listed)

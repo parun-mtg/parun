@@ -692,7 +692,7 @@ view builder =
               []
               [ summary,
                 Element.el "section" ["card-search"] [Element.attr "aria-label" (Text.pack "Cards")] $
-                  CardSearch.controls searchEvents CardSearch.kinds (filtersOpen builder) (query builder)
+                  CardSearch.controls searchEvents [] 0 CardSearch.kinds (filtersOpen builder) (query builder)
                     <> (Monad.guard (Maybe.isNothing (event builder)) *> [targets])
                     -- No basic land goes in a planar deck (CR 901.3).
                     <> ( do

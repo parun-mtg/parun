@@ -154,7 +154,6 @@ afterHome :: Home.Outcome -> Next
 afterHome outcome = case outcome of
   Home.MkGo (Home.MkNewGame deck) -> MkToLobby deck
   Home.MkGo Home.MkBuildDeck -> MkToBuilder Nothing MkToHome
-  Home.MkGo (Home.MkEditDeck name) -> MkToBuilder (Just name) MkToHome
   Home.MkGo (Home.MkBrowseDecks deck) -> MkToDecks deck
   Home.MkGo Home.MkBrowseCards -> MkToCards Nothing
   Home.MkGo Home.MkReplays -> MkToReplays Nothing

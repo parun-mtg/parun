@@ -308,13 +308,13 @@ begin shell dealt
       sideboarding shell (const (pure ())) between >>= either id (\(next', links) -> onward shell next' links (Table.new 0 Map.empty))
   | otherwise = play shell dealt Map.empty (Table.new 0 Map.empty) Nothing
 
--- | A new lobby with this deck yours, else the deck you chose last, if any,
--- and then as it opens (Lobby.opened).
+-- | A new lobby against a bot with this deck yours, else the deck you chose
+-- last, if any, and then as it opens (Lobby.opened).
 lobbyHolding :: Shell -> Maybe Text.Text -> IO Lobby.Lobby
 lobbyHolding shell deck = do
   last' <- IORef.readIORef (yourDeck shell)
   running <- IORef.readIORef (tournament shell)
-  let held = Lobby.withEvent running (maybe Lobby.new Lobby.holding (Foldable.asum [deck, last']))
+  let held = Lobby.withEvent running (Lobby.againstBot (maybe Lobby.new Lobby.holding (Foldable.asum [deck, last'])))
   pure (if Maybe.isNothing deck then Lobby.opened held else held)
 
 -- | A new lobby on its side for events.

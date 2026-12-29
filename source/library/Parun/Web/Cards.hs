@@ -6,6 +6,7 @@
 module Parun.Web.Cards where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -29,7 +30,7 @@ data Cards = MkCards
     query :: CardIndex.Query,
     -- | How many of the search's results are shown (CardIndex.cap).
     showing :: Int,
-    -- | Whether a narrow screen shows the search's filters.
+    -- | Whether the search's filters are shown.
     filtersOpen :: Bool,
     -- | The sets the search may be narrowed to, by code, each with its name.
     sets :: [(Text.Text, Text.Text)],
@@ -52,7 +53,7 @@ data Event
   | MkValue
   | -- | The set chosen, by code, which the shell reads; empty for every card.
     MkSet
-  | -- | Shows or hides a narrow screen's filters.
+  | -- | Shows or hides the filters.
     MkToggleFilters
   | -- | Shows more of the search's results.
     MkMore
@@ -142,6 +143,10 @@ view :: Cards -> Html.Html Event
 view screen =
   let problems = Maybe.catMaybes [loadProblem screen, setProblem screen]
       chosenSet = foldMap fst (set screen)
+      setMenu =
+        [ Element.el "label" ["sr-only"] [Element.attr "for" (Text.pack "card-set")] [Element.string "Set"],
+          Element.el "select" ["deck-menu"] [Element.attr "id" (Text.pack "card-set"), Element.on "change" MkSet] (fmap (CardSearch.option chosenSet) ((Text.empty, Text.pack "Any set") : sets screen))
+        ]
       -- The card read, keyed by its name so the next opens at its top; a name
       -- no card has says so once the index is built.
       detail = case reading screen of
@@ -154,17 +159,9 @@ view screen =
    in Element.keyed "main" (["cards-screen"] <> (Monad.guard (Maybe.isJust (reading screen)) *> ["detailing"])) [] $
         ( Text.pack "search",
           Element.el "section" ["card-search"] [Element.attr "aria-label" (Text.pack "Cards")] $
-            [ Element.el
-                "div"
-                ["cards-head"]
-                []
-                [ Element.el "h1" [] [] [Element.string "Cards"],
-                  Element.el "label" ["sr-only"] [Element.attr "for" (Text.pack "card-set")] [Element.string "Set"],
-                  Element.el "select" ["deck-menu"] [Element.attr "id" (Text.pack "card-set"), Element.on "change" MkSet] (fmap (CardSearch.option chosenSet) ((Text.empty, Text.pack "Every card") : sets screen))
-                ]
-            ]
+            [Element.el "h1" [] [] [Element.string "Cards"]]
               <> fmap (\p -> Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p]) problems
-              <> CardSearch.controls searchEvents kinds (filtersOpen screen) (query screen)
+              <> CardSearch.controls searchEvents setMenu (Foldable.length (set screen)) kinds (filtersOpen screen) (query screen)
               <> CardSearch.results searchEvents (const ([], [])) (showing screen) (searchQuery screen) (index screen)
         )
           : detail

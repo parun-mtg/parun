@@ -214,6 +214,31 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       Spec.assertBool s (not (Text.isInfixOf (Text.pack "seat-tools") (Html.toText (Lobby.view full)))) "nothing to add once full"
       Spec.assertBool s (not (Foldable.any (Text.isInfixOf (Text.pack "instead") . Html.toText . Lobby.view) [lobby, full])) "no seat switched in place"
 
+    Spec.it s "opens against a bot, your deck the one to choose, ready once it is chosen" $ do
+      let against = Lobby.againstBot (Lobby.browsed (const (Lobby.browser lobby)) Lobby.new)
+          picked = Lobby.update (Lobby.MkPick a) Text.empty against
+      Spec.assertEqWith s "a bot's random deck" (Lobby.theirs against, Map.null (Lobby.locals against), Map.null (Lobby.invites against)) ([Nothing], True, True)
+      Spec.assertEqWith s "yours to choose" (Lobby.choosing against) Lobby.MkMine
+      Spec.assertEqWith s "one pick starts it" (Lobby.startsOnTap against, Lobby.mine picked, Lobby.startsOnTap picked) (False, Just a, True)
+
+    Spec.it s "keeps what is folded open as a seat is added, its parts keyed" $ do
+      let against = Lobby.againstBot (Lobby.browsed (const (Lobby.browser lobby)) Lobby.new)
+          keysOf l = foldMap (\html -> case html of Html.MkElement node | Html.MkKeyed kids <- Html.children node -> fmap (Text.unpack . fst) (Foldable.toList kids); _ -> []) (take 1 (Html.elements (Text.pack "section") (Lobby.view l)))
+      Spec.assertEqWith s "one bot" (keysOf against) ["sides", "title", "seat-0", "versus-1", "seat-1", "add", "spectators", "options", "start"]
+      Spec.assertEqWith s "two" (keysOf (Lobby.update (Lobby.MkAdd Lobby.MkBot) Text.empty against)) ["sides", "title", "seat-0", "versus-1", "seat-1", "versus-2", "seat-2", "add", "spectators", "options", "start"]
+
+    Spec.it s "says how many of the game's options are changed, folded away, and none not in use" $ do
+      let titled l = filter (Text.isPrefixOf (Text.pack "Game options")) (fmap Html.content (Html.elements (Text.pack "summary") (Lobby.view l)))
+          duel = Lobby.againstBot (Lobby.browsed (const (Lobby.browser lobby)) Lobby.new)
+          ante = Lobby.update Lobby.MkAnte Text.empty duel
+          team = duel {Lobby.options = (Lobby.options duel) {Lobby.variant = Lobby.MkTeamVsTeam, Lobby.sharedTeamTurns = True}}
+          watched = Lobby.update (Lobby.MkWatch True) Text.empty ante
+      Spec.assertEqWith s "none" (titled duel) [Text.pack "Game options"]
+      Spec.assertEqWith s "ante" (titled ante) [Text.pack "Game options \x00b7 1"]
+      Spec.assertEqWith s "a variant two seats do not use" (titled team) [Text.pack "Game options"]
+      Spec.assertEqWith s "at three seats" (titled (Lobby.update (Lobby.MkAdd Lobby.MkBot) Text.empty team)) [Text.pack "Game options \x00b7 2"]
+      Spec.assertEqWith s "watching" (titled watched) [Text.pack "Game options \x00b7 2"]
+
     Spec.it s "sets each bot's level and style on its own seat by the name chosen, ignoring one it does not know" $ do
       let set event value = Lobby.update event (Text.pack value)
           two = Lobby.update (Lobby.MkChoose Lobby.MkMine) Text.empty (Lobby.update (Lobby.MkAdd Lobby.MkBot) Text.empty lobby)

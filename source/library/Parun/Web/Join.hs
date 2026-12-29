@@ -164,7 +164,7 @@ view screen =
               ( Text.pack "detail",
                 Element.el "aside" ["detail"] [Element.attr "aria-label" (Text.pack "Deck chosen")] $
                   Element.el "span" ["eyebrow"] [] [Element.string "Your deck"]
-                    : maybe [Element.el "p" ["muted"] [] [Element.string "Pick one of the decks to see it here."]] (DeckBrowser.detailBody browsing) (picked screen)
+                    : maybe [Element.el "p" ["muted"] [] [Element.string "Pick one of the decks to see it here."]] (\name -> DeckBrowser.detailHead browsing name <> DeckBrowser.detailBody browsing name) (picked screen)
               )
             ]
    in let place (p, (label, deck)) =

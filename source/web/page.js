@@ -36,31 +36,25 @@ if (!WebAssembly.validate(tailCalling)) document.getElementById("outdated").hidd
 // Once fetched, the engine is kept for later visits (sw.js).
 if ("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("./sw.js").catch((problem) => console.warn(problem));
 
-// The engine's load phases go to the console, and the loading screen marks
-// each step as it is heard of (engine.js). The engine compiles while the
-// cards download, so the two are one step, done once both are, saying how
-// many of the cards' chunks have arrived; the table is set once the engine
-// is compiled. A failure is said as it is, and stops the ring.
+// The engine's load phases go to the console, and the loading screen says how
+// far it has come (engine.js): the engine compiles while the cards download,
+// so the bar counts the cards' chunks, and what is said names the engine only
+// where the cards arrive first. A failure is said as it is, and stops the ring.
 const cardsFetched = new Set();
 let compiled = false;
 // How many chunks the cards come in, as engine.js says before fetching any.
 let cardChunks = Infinity;
-function step(name, state, said = "") {
-  const item = document.querySelector(`.splash [data-step="${name}"]`);
-  if (!item) return;
-  item.className = state;
-  item.querySelector(".state").textContent = said;
-}
 function note(line) {
   console.log(line);
   const name = line.split(" ")[0];
   if (name === "compiled" || name.startsWith("cards-")) {
     if (name === "compiled") compiled = true;
     else cardsFetched.add(name);
+    const progress = document.querySelector(".splash .load-progress");
+    if (!progress) return;
     const cardsDone = cardsFetched.size === cardChunks;
-    if (cardsDone && compiled) step("fetch", "done", "Done");
-    else step("fetch", "now", cardsDone ? "Cards done" : `Cards ${Math.round((100 * cardsFetched.size) / cardChunks)}%`);
-    if (compiled) step("table", "now");
+    progress.querySelector("progress").value = Math.round((100 * cardsFetched.size) / cardChunks);
+    progress.querySelector("label").textContent = !cardsDone ? "Loading the cards\u2026" : compiled ? "Setting the table\u2026" : "Starting the engine\u2026";
   } else if (!["decks", "rules", "scenarios", "started"].includes(name)) {
     const phase = document.getElementById("phase");
     if (phase) phase.textContent = line;
