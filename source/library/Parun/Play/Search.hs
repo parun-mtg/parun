@@ -28,6 +28,7 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Engine.Card
+import qualified Parun.Engine.Combat as Engine.Combat
 import qualified Parun.Engine.Cost as Engine.Cost
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Engine as Engine
@@ -44,6 +45,7 @@ import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
 import qualified Parun.Engine.Quantity as Quantity
+import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Shortcut as Shortcut
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
@@ -71,6 +73,7 @@ import qualified Parun.Types.ClaimAxis as ClaimAxis
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Combat as Combat
+import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Concession as Concession
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostComponent as CostComponent
@@ -119,6 +122,7 @@ import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.PaymentSubject as PaymentSubject
+import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
@@ -505,8 +509,9 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
           | firstBlocks pid (Asked.game asked) && searchable asked decider pid (blocks candidates),
             Just choices <- NonEmpty.nonEmpty (blockChoices pid candidates (Asked.game asked)) -> do
               deal <- dealing pid (Asked.game asked)
+              probe <- deal
               aimAt Nothing
-              best budget Engine.resumeTurnBasedAction pid (Asked.game asked) deal choices Blocked
+              best budget Engine.resumeTurnBasedAction pid (Asked.game asked) deal (Maybe.fromMaybe choices (NonEmpty.nonEmpty (thrifty pid probe (NonEmpty.toList choices)))) Blocked
         prompt
           | Just _ <- paymentPayer prompt -> do
               now <- held aim
@@ -1037,7 +1042,7 @@ decisionOf asked = case Asked.prompt asked of
   Prompt.DeclareAttackers decider pid offered
     | searchable asked decider pid (attacks offered) -> (,) pid <$> NonEmpty.nonEmpty (fmap (\declared -> (Attacked declared, declared)) (attackChoices pid offered (Asked.game asked)))
   Prompt.DeclareBlockers decider pid candidates _
-    | searchable asked decider pid (blocks candidates) -> (,) pid <$> NonEmpty.nonEmpty (fmap (\declared -> (Blocked declared, declared)) (blockChoices pid candidates (Asked.game asked)))
+    | searchable asked decider pid (blocks candidates) -> (,) pid <$> NonEmpty.nonEmpty (fmap (\declared -> (Blocked declared, declared)) (thrifty pid (Asked.game asked) (blockChoices pid candidates (Asked.game asked))))
   _ -> Nothing
 
 -- | UCB1 over a node's legal edges, all tried, by availability (SO-ISMCTS):
@@ -1442,6 +1447,67 @@ attackChoices pid offered gs =
 -- (Tactics.blockers).
 blockChoices :: PlayerId.PlayerId -> [(ObjectId.ObjectId, [ObjectId.ObjectId])] -> GameState.GameState -> [Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)]
 blockChoices pid candidates gs = ListUtils.nubOrd (blocks candidates <> [Tactics.blockers pid candidates gs])
+
+-- | The declarations of blockers, each without the creatures it throws away
+-- while `pid`'s life is in no danger: those that die to attackers left
+-- standing and leave `pid` a card down, by 'undisturbed'; one illegal without
+-- them (CR 509.1b-c) is dropped. All stand where blocking nothing leaves `pid`
+-- less life than Tactics.frail, or where combat cannot be restarted
+-- ('firstBlocks'), and one stands where `pid` could respond to it, a playout
+-- judging what a trick makes of the block. Parun.SearchSpec's Spined Wurm is
+-- the proof.
+thrifty :: PlayerId.PlayerId -> GameState.GameState -> [Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)] -> [Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)]
+thrifty pid gs declarations =
+  let cards after = maybe 0 (\count -> Features.hand count + Features.permanents count) (Map.lookup pid (featuresOfAll after))
+      standing after oid = Set.member oid (GameState.battlefield after)
+      spare unblocked declared = case undisturbed pid declared gs of
+        Just (False, after)
+          | cards after < cards unblocked,
+            kept <- Map.filterWithKey (\blocker attackers -> standing after blocker || not (Foldable.all (standing after) attackers)) declared,
+            kept /= declared ->
+              if Engine.Combat.legalBlockDeclaration pid kept gs then spare unblocked kept else Nothing
+        _ -> Just declared
+   in case undisturbed pid Map.empty gs of
+        Just (_, unblocked)
+          | firstBlocks pid gs && Tactics.lifeOf pid unblocked >= Tactics.frail ->
+              ListUtils.nubOrd (Maybe.mapMaybe (spare unblocked) declarations)
+        _ -> declarations
+
+-- | The game as combat ends once `pid` declares these blockers (CR 509.1) and
+-- every player passes, and whether `pid` had an action that 'responds'
+-- before damage; Nothing where the game ends first or asks too much.
+undisturbed :: PlayerId.PlayerId -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> Maybe (Bool, GameState.GameState)
+undisturbed pid declared world =
+  let go :: Int -> Bool -> Bool -> Program.Program (Asked.Asked GameState.GameState) a -> Maybe (Bool, GameState.GameState)
+      go left blocked responded program = case program of
+        Program.Then asked k ->
+          let gs = Asked.game asked
+              continuing = go (left - 1) blocked responded . k
+           in case (TurnRegisters.phase (GameState.turn gs), Asked.prompt asked) of
+                (Phase.Combat step, prompt)
+                  | left == 0 -> Nothing
+                  | otherwise -> case prompt of
+                      Prompt.DeclareBlockers _ defender _ _
+                        | defender == pid && not blocked -> go (left - 1) True responded (k declared)
+                      Prompt.ChooseAction _ holder menu ->
+                        go (left - 1) blocked (responded || (holder == pid && step == CombatStep.DeclareBlockers && Foldable.any (responds gs) (options pid gs menu))) (k Action.Pass)
+                      _ -> continuing (Maybe.fromMaybe (Replay.defaultAnswer prompt) (Tactics.judged asked))
+                _ -> Just (responded, gs)
+        Program.Return _ -> Nothing
+   in go 200 False False (State.runStateT Engine.resumeTurnBasedAction world)
+
+-- | Whether an action could change a combat: any but a pass, and a spell or
+-- ability whose every effect only has a player draw, discard, mill, or gain
+-- or lose life (Polarity.polarity), as cycling's.
+responds :: GameState.GameState -> Action.Action -> Bool
+responds gs action =
+  let aside effect = Maybe.isJust (Polarity.polarity (const False) (const True) effect)
+      telling effects = Foldable.null effects || not (Foldable.all aside effects)
+   in case action of
+        Action.Pass -> False
+        Action.Cast oid _ _ -> telling (foldMap (Engine.Modal.allEffects . Face.spell) (Engine.Game.faceOf oid gs))
+        Action.Activate _ ability -> telling (Engine.Modal.allEffects (ActivatedAbility.modal ability))
+        _ -> True
 
 -- | The declarations of blockers searched, from the creatures offered, each
 -- with the attackers it may block (CR 509.1a-b): every one blocking at most
