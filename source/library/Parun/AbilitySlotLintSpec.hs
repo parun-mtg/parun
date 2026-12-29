@@ -3181,7 +3181,7 @@ namedRemovals surveyed =
 -- Every AbilityName a face's Filter.HasAbility atoms read (Musician's "If it
 -- doesn't have"), off the encoding so that every Filter position is swept.
 namedHasAbilityReads :: CardSpec.Surveyed -> Set.Set AbilityName.AbilityName
-namedHasAbilityReads = Set.fromList . hasAbilityNames . CardSpec.surveyedEncoding
+namedHasAbilityReads = Set.fromList . hasAbilityNames . CardSpec.encodingWith ["HasAbility"]
 
 hasAbilityNames :: Value.Value -> [AbilityName.AbilityName]
 hasAbilityNames value =
@@ -3232,8 +3232,8 @@ abilityNameOffends :: CardSpec.Surveyed -> Bool
 abilityNameOffends surveyed =
   let face = CardSpec.surveyedFace surveyed
       removed = namedRemovals surveyed
-      declared = Set.union (declaredAbilityNames face) (declaredIgnorableAbilityNames face)
-      activatedOnly = Set.unions [namedExileReferences surveyed, namedActivationCriteria face, namedLoyaltyGrants face]
+      declared = Set.union (declaredAbilityNames surveyed) (declaredIgnorableAbilityNames face)
+      activatedOnly = Set.unions [namedExileReferences surveyed, namedActivationCriteria face, namedLoyaltyGrants surveyed]
       targetedSlots = namedTargetedReferences surveyed
       targeted = Set.map fst targetedSlots
       declaresTarget (name, slot) = Foldable.any (\t -> TriggeredAbility.name t == Just name && Map.member slot (Modal.allTargetSlots (TriggeredAbility.modal t))) (Face.triggeredAbilities face)

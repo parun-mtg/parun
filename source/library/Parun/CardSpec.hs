@@ -6885,6 +6885,11 @@ surveyedAtoms tag = Map.findWithDefault 0 tag . surveyedStrings
 surveyedAnyAtoms :: [String] -> Surveyed -> Bool
 surveyedAnyAtoms tags card = Foldable.any (\tag -> surveyedAtoms (Text.pack tag) card /= 0) tags
 
+-- A face's encoding for a walk that finds something only beside one of these
+-- tags, blank where the face writes none of them.
+encodingWith :: [String] -> Surveyed -> Value.Value
+encodingWith tags card = if surveyedAnyAtoms tags card then surveyedEncoding card else Value.null
+
 -- Whether a face's encoding can hold this value somewhere: every string the
 -- value carries, as often as it carries it. A needle it fails occurs nowhere.
 surveyedMayHold :: Value.Value -> Surveyed -> Bool

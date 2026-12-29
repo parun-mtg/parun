@@ -4523,7 +4523,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (Foldable.any chosenRelationOffends (CardSpec.cardReplacementEffects (S.combinedFace sawhorn)))) "as a damage recipient, which is accepted"
   -- See TargetedSubject.NamedBySource.
   Spec.it s "CR 303.4b no card watches the enchanted player become a target" $ do
-    let offenders = fmap fst (filter (Foldable.any ((/= 0) . targetedSubjects (TargetedSubject.NamedBySource SourcePlayer.Enchanted) . CardSpec.surveyedEncoding) . snd) pool)
+    let offenders = fmap fst (filter (Foldable.any ((/= 0) . targetedSubjects (TargetedSubject.NamedBySource SourcePlayer.Enchanted) . CardSpec.encodingWith ["BecomesTargeted"]) . snd) pool)
     Spec.assertEqWith s "no offender" (fmap (S.nameOf . Printing.card) offenders) []
   Spec.it s "the lint itself catches the enchanted player as a targeted subject" $ do
     imprison <- S.printingOf s registry "Imprison This Insolent Wretch"
