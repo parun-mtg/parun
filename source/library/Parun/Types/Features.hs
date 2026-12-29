@@ -20,6 +20,9 @@ data Features = MkFeatures
     lands :: Integer,
     -- | CR 110.1: the permanents the player controls, lands and creatures
     -- included.
-    permanents :: Integer
+    permanents :: Integer,
+    -- | CR 605.1: the nonland permanents giving the player mana turn after turn
+    -- (Parun.Play.Search.manaSourcesFor).
+    manaSources :: Integer
   }
   deriving (Eq, Show)

@@ -36,11 +36,14 @@ import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Engine.Game
 import qualified Parun.Engine.Limit as Limit
 import qualified Parun.Engine.Mana as Engine.Mana
+import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.Modal as Engine.Modal
 import qualified Parun.Engine.ObjectIds as ObjectIds
 import qualified Parun.Engine.PlayerEffect as Engine.PlayerEffect
+import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
+import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Shortcut as Shortcut
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
@@ -93,6 +96,7 @@ import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
+import qualified Parun.Types.ManaOption as ManaOption
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.MatchScope as MatchScope
@@ -1453,7 +1457,7 @@ evaluate :: Weights.Weights -> PlayerId.PlayerId -> GameState.GameState -> Integ
 evaluate weights pid gs =
   let position = featuresOfAll gs
       weighed side player = dot (side weights) (Map.findWithDefault none player position)
-      none = Features.MkFeatures 0 0 0 0 0 0
+      none = Features.MkFeatures 0 0 0 0 0 0 0
    in weighed Weights.ours pid
         - maybe
           0
@@ -1487,7 +1491,8 @@ featureFields =
     (Text.pack "power", Features.power),
     (Text.pack "toughness", Features.toughness),
     (Text.pack "lands", Features.lands),
-    (Text.pack "permanents", Features.permanents)
+    (Text.pack "permanents", Features.permanents),
+    (Text.pack "manaSources", Features.manaSources)
   ]
 
 -- | `pid`'s generic features, from the board projected and the control
@@ -1507,8 +1512,30 @@ features board grants pid gs =
           Features.power = total ProjectedCharacteristics.power,
           Features.toughness = total ProjectedCharacteristics.toughness,
           Features.lands = toInteger (Foldable.length (typed CardType.Land)),
-          Features.permanents = toInteger (Foldable.length controlled)
+          Features.permanents = toInteger (Foldable.length controlled),
+          Features.manaSources = toInteger (Foldable.length (manaSourcesFor board grants pid gs))
         }
+
+-- | The nonland permanents of the projected `board` giving `pid` mana turn
+-- after turn: each they control with a mana ability (CR 605.1a) costing nothing
+-- but tapping, untapping and mana, and adding more mana than it costs, so no
+-- Lotus Petal and no Mana Cylix; and each with a triggered mana ability (CR
+-- 605.1b), such as Wild Growth, that is attached to a permanent they control,
+-- or that they control where it is attached to none. One tapped counts.
+-- Parun.SearchSpec's mana sources are the proof.
+manaSourcesFor :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.View.ControlGrant] -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
+manaSourcesFor board grants pid gs = do
+  (oid, characteristics) <- Map.toList board
+  Monad.guard (Set.notMember CardType.Land (ProjectedCharacteristics.cardTypes characteristics))
+  let holds object = Projection.View.controllerOfGiven grants object gs == Just pid
+      gains option =
+        let cost = ManaOption.cost option
+         in Foldable.all Engine.Cost.turnsOnly (Cost.components cost)
+              && Foldable.any (\mana -> toInteger (Foldable.length (Production.yieldUnits option)) > Quantity.manaCostValue mana) (Cost.mana cost)
+      taps = holds oid && Foldable.any ManaAbility.isManaAbility (ProjectedCharacteristics.activatedAbilities characteristics) && Foldable.any gains (Production.manaOptionsOfGiven board oid gs)
+      triggers = Foldable.any ManaAbility.mayBeTriggeredManaAbility (ProjectedCharacteristics.triggeredAbilities characteristics) && holds (Maybe.fromMaybe oid (Engine.Game.hostOf oid gs))
+  Monad.guard (taps || triggers)
+  pure oid
 
 -- | The greedy playout policy, cheap enough to answer every prompt of every
 -- playout: a land played where one may be, else a permanent spell cast, else

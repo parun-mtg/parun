@@ -16,4 +16,4 @@ data Weights = MkWeights
 
 -- | Every feature weighted 1 on each side: the weights unless told otherwise.
 neutral :: Weights
-neutral = let one = Features.MkFeatures 1 1 1 1 1 1 in MkWeights one one
+neutral = let one = Features.MkFeatures 1 1 1 1 1 1 1 in MkWeights one one

@@ -114,7 +114,7 @@ header =
 -- file.
 row :: Text.Text -> PlayerId.PlayerId -> Position.Position -> Text.Text
 row key winner position =
-  let absent = Features.MkFeatures 0 0 0 0 0 0
+  let absent = Features.MkFeatures 0 0 0 0 0 0 0
    in Text.intercalate (Text.pack "\t") $
         [key, Text.pack (show (Position.turn position)), Text.pack (show (seatOf winner))]
           <> do
@@ -144,7 +144,7 @@ rowsOf contents =
 -- | The features of a 'row's counts, in Search.featureFields's order.
 featuresFrom :: [Integer] -> Maybe Features.Features
 featuresFrom counts = case counts of
-  [life, hand, power, toughness, lands, permanents] -> Just (Features.MkFeatures life hand power toughness lands permanents)
+  [life, hand, power, toughness, lands, permanents, manaSources] -> Just (Features.MkFeatures life hand power toughness lands permanents manaSources)
   _ -> Nothing
 
 -- | The seats a positions file has.
@@ -285,7 +285,7 @@ weighted :: [Double] -> Weights.Weights
 weighted betas =
   let integral = fmap (\beta -> round (beta * Integer.toDouble Search.won / 2) :: Integer) betas
       width = Foldable.length Search.featureFields
-      side = Maybe.fromMaybe (Features.MkFeatures 0 0 0 0 0 0) . featuresFrom
+      side = Maybe.fromMaybe (Features.MkFeatures 0 0 0 0 0 0 0) . featuresFrom
    in Weights.MkWeights {Weights.ours = side (take width integral), Weights.theirs = side (take width (drop width integral))}
 
 -- | The coefficients integer weights stand for, as 'weighted' writes them.
