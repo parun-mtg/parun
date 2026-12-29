@@ -61,6 +61,7 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
+import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.BuybackDecision as BuybackDecision
@@ -97,6 +98,7 @@ import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.LoggedEvent as LoggedEvent
+import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaOption as ManaOption
@@ -111,6 +113,7 @@ import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.Observer as Observer
 import qualified Parun.Types.OptionalCostSource as OptionalCostSource
@@ -1355,9 +1358,9 @@ exposes pid gs action = case action of
 
 -- | The actions of a priority menu worth searching: all but CR 605.3a's mana
 -- abilities activated at priority, which a payment activates as it needs
--- (CR 601.2g), life paid for mana at priority (Action.PayLifeForMana) and an
--- ability activated for nothing 'again' this turn, which nothing would stop
--- being activated forever.
+-- (CR 601.2g), life paid for mana at priority (Action.PayLifeForMana), a
+-- 'premature' pump and an ability activated for nothing 'again' this turn,
+-- which nothing would stop being activated forever.
 options :: PlayerId.PlayerId -> GameState.GameState -> [Action.Action] -> [Action.Action]
 options pid gs = filter $ \action -> case action of
   Action.ActivateManaAbility {} -> False
@@ -1365,8 +1368,41 @@ options pid gs = filter $ \action -> case action of
   -- CR 733.2a: a shortcut only does what the bot can choose itself.
   Action.RepeatPass -> False
   Action.PassAhead -> False
-  Action.Activate oid ability | again gs action -> costly pid oid ability gs
+  Action.Activate oid ability
+    | premature pid gs action -> False
+    | again gs action -> costly pid oid ability gs
   _ -> True
+
+-- | Whether an action pays mana alone to pump until end of turn (CR 514.2) a
+-- creature neither attacking nor blocking, which it could as well do once the
+-- creature is: nothing on the stack to answer, no mana in `pid`'s pool to
+-- lose (CR 500.5), and no restriction (CR 602.5b) but a count of activations.
+-- A pump of anything but its source waits for any creature to attack or
+-- block. Left to the playouts it wins by scaring off an attack
+-- ('Tactics.attackers') that waiting would punish. Parun.SearchSpec's
+-- Weaselback Redcap is the proof.
+premature :: PlayerId.PlayerId -> GameState.GameState -> Action.Action -> Bool
+premature pid gs action = case action of
+  Action.Activate oid ability ->
+    let cost = ActivatedAbility.cost ability
+        combat = TurnRegisters.combat (GameState.turn gs)
+        fighting = Map.keysSet (Combat.attackers combat) <> Foldable.fold (Combat.blockers combat)
+        effects = Engine.Modal.allEffects (ActivatedAbility.modal ability)
+        waits effect = case Polarity.pumped effect of
+          Just (ObjectRef.InSlot slot) | slot == Binding.triggerSource -> Set.notMember oid fighting
+          Just _ -> Set.null fighting
+          Nothing -> False
+        counted restriction = case restriction of
+          ActivationRestriction.TimesEachTurn _ -> True
+          ActivationRestriction.TimesEver _ -> True
+          _ -> False
+     in Foldable.null (TurnRegisters.stack (GameState.turn gs))
+          && Foldable.all (Foldable.null . Mana.unwrap) (Map.lookup pid (GameState.manaPool gs))
+          && Foldable.null (Cost.components cost)
+          && Foldable.all counted (ActivatedAbility.restrictions ability)
+          && not (Foldable.null effects)
+          && Foldable.all waits effects
+  _ -> False
 
 -- | Whether an action activates an ability already activated this turn (CR
 -- 602.2) whose whole cost is {0}, or {X}, which X = 0 pays with nothing (CR

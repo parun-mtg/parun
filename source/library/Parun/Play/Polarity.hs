@@ -21,6 +21,7 @@ import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Draw as Draw
+import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
@@ -123,6 +124,19 @@ modification m = case m of
   Modification.GainKeyword _ -> Just Polarity.Helps
   Modification.LoseAllAbilities _ -> Just Polarity.Harms
   Modification.SetControllerToSource _ -> Just Polarity.Harms
+  _ -> Nothing
+
+-- | What an effect changes the power and toughness of until end of turn (CR
+-- 514.2) and nothing else, lowering no toughness: a change that matters only
+-- in combat, or to an effect reading it.
+pumped :: Effect.Effect card ability -> Maybe ObjectRef.ObjectRef
+pumped effect = case effect of
+  Effect.ModifyTarget m
+    | Duration.UntilEndOfTurn <- ModifyTarget.duration m,
+      Modification.ModifyPowerToughness change <- ModifyTarget.modification m,
+      Quantity.Literal toughness <- ModifyPowerToughness.toughness change,
+      toughness >= 0 ->
+        Just (ModifyTarget.ref m)
   _ -> Nothing
 
 -- | Whether an Aura harms or helps what it enchants (CR 303.4), from the

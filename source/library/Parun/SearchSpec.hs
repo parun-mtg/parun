@@ -52,10 +52,14 @@ import qualified Parun.Support as S
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
+import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.BuybackDecision as BuybackDecision
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Color as Color
+import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.Concession as Concession
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.DataRoot as DataRoot
@@ -70,6 +74,9 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.Limits as Limits
+import qualified Parun.Types.Mana as Mana
+import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -602,6 +609,51 @@ spec s registry =
             taken <- traverse (searchedAt s (budget method) Weights.neutral asked) [1 .. 8]
             Spec.assertEqWith s ("a pass in every seed, " <> show method) taken (Action.Pass <$ taken)
 
+        Spec.it s "CR 514.2 the search bot with two Mountains passes in Bob's draw step rather than pump Weaselback Redcap until end of turn, flat or by an information-set tree" $ do
+          asked <- besideAttackers s registry "Weaselback Redcap" ["Mountain", "Mountain"] ["Grizzly Bears", "Grizzly Bears"]
+          case Asked.prompt asked of
+            Prompt.ChooseAction _ _ menu -> Spec.assertEqWith s "the pump offered by the rules" (Foldable.length (filter isActivation menu)) 1
+            _ -> Spec.assertFailure s "no priority decision"
+          Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
+            taken <- traverse (searchedAt s PlayOptions.budget {SearchBudget.method = method} Weights.neutral asked) [1 .. 8]
+            Spec.assertEqWith s ("a pass in every seed, " <> show method) taken (Action.Pass <$ taken)
+
+        Spec.it s "a pump is premature while what it pumps neither attacks nor blocks, unless waiting would lose it something" $ do
+          let judged name others change = do
+                asked <- besideAttackers s registry name others ["Grizzly Bears"]
+                let gs = Asked.game asked
+                    his = filter (\oid -> Projection.View.controllerOf oid gs == Just S.bob) (Set.toList (GameState.battlefield gs))
+                pure $ case Asked.prompt asked of
+                  Prompt.ChooseAction _ pid menu -> do
+                    action@(Action.Activate mine _) <- menu
+                    attacker <- his
+                    pure (Search.premature pid (change mine attacker gs) action)
+                  _ -> []
+              still _ _ gs = gs
+              turned f gs = gs {GameState.turn = f (GameState.turn gs)}
+              fought attacker blockers = turned (\turn -> turn {TurnRegisters.combat = (TurnRegisters.combat turn) {Combat.attackers = Map.singleton attacker (AttackTarget.OfPlayer S.bob), Combat.blockers = Map.singleton attacker (Set.fromList blockers)}})
+              red = Mana.MkMana [ManaUnit.plain (ManaType.Colored Color.Red)]
+              two = replicate 2 "Mountain"
+              table =
+                [ ("Weaselback Redcap at rest", "Weaselback Redcap", two, still, True),
+                  ("the Redcap attacking", "Weaselback Redcap", two, \mine _ -> fought mine [], False),
+                  ("the Redcap blocking", "Weaselback Redcap", two, \mine his -> fought his [mine], False),
+                  ("the Redcap beside another's attack", "Weaselback Redcap", two, \_ his -> fought his [], True),
+                  ("CR 405.1 an object on the stack", "Weaselback Redcap", two, \_ his -> turned (\turn -> turn {TurnRegisters.stack = [his]}), False),
+                  ("CR 500.5 mana in the pool", "Weaselback Redcap", two, \_ _ gs -> gs {GameState.manaPool = Map.singleton S.alice red}, False),
+                  ("CR 500.5 mana in Bob's pool", "Weaselback Redcap", two, \_ _ gs -> gs {GameState.manaPool = Map.singleton S.bob red}, True),
+                  ("Leonin Sun Standard, no creature fighting", "Leonin Sun Standard", ["Plains", "Plains"], still, True),
+                  ("the Standard, a creature attacking", "Leonin Sun Standard", ["Plains", "Plains"], \_ his -> fought his [], False),
+                  ("CR 602.5b Kraven's Cats, once each turn", "Kraven's Cats", replicate 3 "Forest", still, True),
+                  ("CR 602.5b Atarka Beastbreaker, only at 8 total power", "Atarka Beastbreaker", "Craw Wurm" : replicate 5 "Forest", still, False),
+                  ("Llanowar Behemoth, a creature tapped", "Llanowar Behemoth", [], still, False),
+                  ("Flowstone Shambler, a toughness lowered", "Flowstone Shambler", two, still, False),
+                  ("CR 701.19a Drudge Skeletons, no pump", "Drudge Skeletons", ["Swamp"], still, False)
+                ]
+          Foldable.for_ table $ \(what, name, others, change, expected) -> do
+            found <- judged name others change
+            Spec.assertEqWith s what found [expected]
+
         Spec.it s "CR 117.3d the search bot holding Counterspell passes rather than counter its own Boomerang aimed at Bob's Grizzly Bears, making a mistake at no decision or at every one, flat or by an information-set tree" $ do
           asked <- ownSpellOnStack s registry
           Foldable.for_
@@ -615,8 +667,8 @@ spec s registry =
               taken <- traverse (searchedAt s budget Weights.neutral asked) [1 .. 8]
               Spec.assertEqWith s ("a pass in every seed, " <> show (mistakes, method)) taken (Action.Pass <$ taken)
 
-        Spec.it s "CR 117.3d the search bot passes in its first main phase rather than pump Wall of Fire, a lucky playout short of the margin, flat or by an information-set tree" $ do
-          asked <- wallOfFire s registry
+        Spec.it s "CR 117.3d the search bot passes in its first main phase rather than pump Flowstone Shambler, a lucky playout short of the margin, flat or by an information-set tree" $ do
+          asked <- flowstoneShambler s registry
           taken <- traverse (searchedAt s (convinced SearchMethod.Flat) Weights.neutral asked) [1 .. 8]
           Spec.assertEqWith s "a pass in every seed, at parun play's budget" taken (Action.Pass <$ taken)
           -- Playouts whose combat is random, so that luck alone favours the pump.
@@ -1305,6 +1357,16 @@ atEndWith s registry permanents = do
         _ -> Spec.assertFailure s "Alice is asked to act, an activation offered"
   first (State.runStateT Engine.resumePriority gs)
 
+-- Alice's priority decision in Bob's draw step, this permanent and these
+-- others hers and these creatures his, all untapped.
+besideAttackers :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> [String] -> [String] -> m (Asked.Asked GameState.GameState Action.Action)
+besideAttackers s registry permanent others creatures = do
+  let library = Seq.fromList (replicate 5 (S.cardSetup "Forest"))
+      alice = (S.battlefield S.alice (S.settled "hers" permanent : fmap S.cardSetup others)) {Seat.library = library}
+      bob = (S.battlefield S.bob (zipWith (\i name -> S.settled ("his" <> show i) name) [1 :: Int ..] creatures)) {Seat.library = library}
+  gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.bob (Phase.Beginning BeginningStep.DrawStep))
+  alicesPriority s gs
+
 -- The search bot's budget unless told otherwise, by `method`, with finals.
 convinced :: SearchMethod.SearchMethod -> SearchBudget.SearchBudget
 convinced method = PlayOptions.budget {SearchBudget.finals = 2, SearchBudget.method = method}
@@ -1327,11 +1389,12 @@ tactically s gs found =
         _ -> pure (reverse taken)
    in traverse (\seed -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (go (200 :: Int) [] (State.runStateT Engine.resumePriority gs)) (S.seeded seed))) [1 .. 24]
 
--- Alice's priority decision in her precombat main phase with Wall of Fire, an
--- untapped Mountain and a Grizzly Bears, Bob with two Grizzly Bears.
-wallOfFire :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Asked.Asked GameState.GameState Action.Action)
-wallOfFire s registry = do
-  let alice = (S.battlefield S.alice [S.cardSetup "Mountain", S.settled "wall" "Wall of Fire", S.settled "bears" "Grizzly Bears"]) {Seat.library = Seq.fromList (replicate 5 (S.cardSetup "Mountain"))}
+-- Alice's priority decision in her precombat main phase with Flowstone
+-- Shambler, whose pump lowers its toughness and so is not 'Search.premature',
+-- an untapped Mountain and a Grizzly Bears, Bob with two Grizzly Bears.
+flowstoneShambler :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Asked.Asked GameState.GameState Action.Action)
+flowstoneShambler s registry = do
+  let alice = (S.battlefield S.alice [S.cardSetup "Mountain", S.settled "shambler" "Flowstone Shambler", S.settled "bears" "Grizzly Bears"]) {Seat.library = Seq.fromList (replicate 5 (S.cardSetup "Mountain"))}
       bob = (S.battlefield S.bob [S.settled "his" "Grizzly Bears", S.settled "other" "Grizzly Bears"]) {Seat.library = Seq.fromList (replicate 5 (S.cardSetup "Forest"))}
   gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice S.precombatMain)
   alicesPriority s gs
