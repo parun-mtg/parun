@@ -11,10 +11,10 @@ import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 
 -- | A text the reader may have a sheet show.
 data View
-  = -- | The Oracle text (CR 108.1), which no effect changes.
-    MkOracle
-  | -- | The renderer's wording (Parun.Oracle) of the abilities it has now.
+  = -- | The renderer's wording (Parun.Oracle) of the abilities it has now.
     MkRendered
+  | -- | The Oracle text (CR 108.1), which no effect changes.
+    MkOracle
   | -- | The words printed on the physical card (ObjectView.printed).
     MkPrinted
   deriving (Bounded, Enum, Eq, Show)
@@ -48,6 +48,8 @@ data Side = MkSide
     printing :: Maybe PrintingIdentity.PrintingIdentity,
     -- | The view that says what it is now, before the reader picks one.
     opening :: View,
+    -- | Whether the renderer words every ability `rendered` is of.
+    whole :: Bool,
     -- | Whether its abilities have changed and the renderer can't word them
     -- all, so `opening` is Oracle text that may be out of date.
     outOfDate :: Bool

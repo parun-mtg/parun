@@ -79,7 +79,6 @@ import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Screen as Screen
 import qualified Parun.Web.Seat as Seat
 import qualified Parun.Web.Seating as Seating
-import qualified Parun.Web.Side as Side
 import qualified Parun.Web.Spectator as Spectator
 import qualified Parun.Web.Stops as Stops
 
@@ -578,7 +577,7 @@ exchange lookUp page seatRef leave concede request =
         (event, value) <- Browser.next page
         case event of
           Screen.MkQuestion (Web.Question.MkRead object)
-            | Just r <- Seat.readingOf held lookUp pending object True -> asking pending picked (Just r) focus typed
+            | Just r <- Seat.readingOf held lookUp pending object True -> askingPrinted page Screen.MkQuestion [Web.Question.MkRead object] >> asking pending picked (Just r) focus typed
           -- A preview shows only while no tapped sheet is open, and ends only
           -- itself, never the tapped sheet (the pointer leaving the tile for
           -- that sheet's scrim ends a preview).
@@ -601,6 +600,8 @@ exchange lookUp page seatRef leave concede request =
               MkAbandon -> Exception.Extra.throw Abandoned.MkAbandonedGame
           Screen.MkQuestion e -> case Web.Question.step (Seat.names state) pending picked e value of
             Web.Question.MkReplied answered -> do
+              -- The card read closes, its action likely the answer.
+              IORef.modifyIORef' seatRef (Seat.reread Nothing)
               Monad.when (e == Web.Question.MkAuto) . IORef.modifyIORef' seatRef $ \s -> s {Seat.paying = Map.insert asked pending (Seat.paying s)}
               case e of
                 Web.Question.MkSkip stop -> IORef.modifyIORef' seatRef $ \s -> s {Seat.skipping = Map.insert asked stop (Seat.skipping s)}
@@ -688,10 +689,11 @@ exchange lookUp page seatRef leave concede request =
               IORef.modifyIORef' seatRef $ \s -> s {Seat.decided = Map.insert seat (Seq.length (Seat.loggedFor seat s)) (Seat.decided s)}
               pure reply
 
--- | Asks for the printed texts where one of these switches a sheet to them
--- (Browser.askPrinted), their coming told by the screen's own event.
+-- | Asks for the printed texts where one of these may show one
+-- (Web.Question.showsPrinted;
+-- Browser.askPrinted), their coming told by the screen's own event.
 askingPrinted :: Browser.Page Screen.Event -> (Web.Question.Event -> Screen.Event) -> [Web.Question.Event] -> IO ()
-askingPrinted page wrapped events = Monad.when (Foldable.elem (Web.Question.MkSwitch Side.MkPrinted) events) (Browser.askPrinted page (wrapped Web.Question.MkPrintedTexts))
+askingPrinted page wrapped events = Monad.when (Foldable.any Web.Question.showsPrinted events) (Browser.askPrinted page (wrapped Web.Question.MkPrintedTexts))
 
 -- | Seat `seat` conceding at once where it can (Web.Question.MkConceded),
 -- kept among those that conceded, then given to `concede`.

@@ -289,7 +289,7 @@ numberedPiles s registry = Spec.describe s "Numbered piles" $ do
       let view = PlayerView.viewFor (Viewpoint.Seat pid) after
           exiled = foldMap SeatView.exile (PlayerView.Type.seats view)
           keys picks = fmap (Text.pack . show . ObjectId.unwrap . ObjectView.object) (filter ((== picks) . ObjectView.faceDownPile) exiled)
-          sheets = fmap (filter (Text.isPrefixOf (Text.pack "In face-down")) . Web.Card.status Wording.unnamed Map.empty view) exiled
+          sheets = fmap (filter (Text.isPrefixOf (Text.pack "In face-down")) . Web.Card.status False Wording.unnamed Map.empty view) exiled
       Spec.assertEqWith s (seatIn pid <> "the headings and counts") (headingsFor pid after) (fmap Text.pack ["Face-down pile 1 (7 cards)", "Face-down pile 2 (1 card)", "Face-down pile 3 (1 card)"])
       Spec.assertEqWith
         s

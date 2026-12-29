@@ -615,24 +615,22 @@ table naming request screen ways controls given prompt =
           <> side (Text.pack "Your decision") [Element.el "div" ["question"] [] question, Element.el "div" ["foot"] [] (answers <> [StopsMenu.view MkLevel ways (level screen)])] (reading screen) (\r -> board >>= \b -> sheetFor naming request (written screen) b marks r) (logNews naming (viewerOf request) screen)
 
 -- | The side column: the prompt, labelled, which a wide screen shows last
--- (style.css); the card tapped, which on a phone opens over the table
--- instead (style.css); and the log's news (logNews). Then, beside the column, the card previewed, which floats by the pointer
--- (page.js's placePeek) and leaves the column as it was.
+-- (style.css), and the log's news (logNews). Then the sheet open, if any:
+-- page.js puts one tapped open beside its card, or on a phone over the table,
+-- and one previewed by the pointer.
 side :: Text.Text -> [Html.Html msg] -> Maybe (Card.Reading object) -> (Card.Reading object -> Maybe (Html.Html msg)) -> [Html.Html msg] -> [Html.Html msg]
 side label prompt opened sheetOf news =
-  let shown tapped = do r <- opened; Monad.guard (Card.pinned r == tapped); sheetOf r
-      card = shown True
-   in [ Element.el "aside" ["side"] [] $
-          [ Element.el "section" ["prompt"] [Element.attr "aria-label" label] prompt,
-            Element.el
-              "section"
-              (["inspector"] <> (Monad.guard (Maybe.isNothing card) *> ["empty"]))
-              [Element.attr "aria-label" (Text.pack "Card")]
-              [Maybe.fromMaybe (Element.el "p" ["inspector-hint"] [] [Element.string "Select a card to read it here."]) card]
-          ]
-            <> news
-      ]
-        <> Maybe.maybeToList (shown False)
+  [Element.el "aside" ["side"] [] (Element.el "section" ["prompt"] [Element.attr "aria-label" label] prompt : news)]
+    <> Maybe.maybeToList (opened >>= sheetOf)
+
+-- | Whether an event may show a printed text, which the page fetches only
+-- once asked for (Printed.Texts): a sheet opened, whose control offers the
+-- printed text only where it differs (Card.views), or switched to it.
+showsPrinted :: Event -> Bool
+showsPrinted event = case event of
+  MkRead _ -> True
+  MkSwitch v -> v == Side.MkPrinted
+  _ -> False
 
 -- | The log the turn bar opens (Board.turnBar): each turn under its own
 -- heading, newest first, the entries since the seat last decided lit, the

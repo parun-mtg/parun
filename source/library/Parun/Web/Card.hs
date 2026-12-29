@@ -860,6 +860,7 @@ sidesOf texts lookUp o = do
                           Side.printed = Nothing,
                           Side.printing = Nothing,
                           Side.opening = Side.MkOracle,
+                          Side.whole = True,
                           Side.outOfDate = False
                         }
                   apart f = if Foldable.elem f had then (side f) {Side.rendered = Nothing, Side.opening = Side.opening together} else side f
@@ -893,6 +894,7 @@ printedSides texts lookUp physical = do
             Side.printed = Just text,
             Side.printing = Just identity,
             Side.opening = Side.MkOracle,
+            Side.whole = True,
             Side.outOfDate = False
           }
   pure (zipWith side faces (Printed.linesOf texts identity (Foldable.length faces)))
@@ -910,17 +912,19 @@ namedSides lookUp name = do
 -- text, or that data rendered.
 printedSide :: Text.Text -> Side.Standing -> [Face.Face Card.Card] -> Side.Side
 printedSide name standing faces =
-  Side.MkSide
-    { Side.name = name,
-      Side.face = Maybe.listToMaybe faces,
-      Side.standing = standing,
-      Side.oracle = Just (Foldable.concatMap printed faces),
-      Side.rendered = Just (Foldable.concatMap (\f -> said (rendering False (printedMana f) f)) faces),
-      Side.printed = Nothing,
-      Side.printing = Nothing,
-      Side.opening = Side.MkOracle,
-      Side.outOfDate = False
-    }
+  let renderings = fmap (\f -> rendering False (printedMana f) f) faces
+   in Side.MkSide
+        { Side.name = name,
+          Side.face = Maybe.listToMaybe faces,
+          Side.standing = standing,
+          Side.oracle = Just (Foldable.concatMap printed faces),
+          Side.rendered = Just (Foldable.concatMap unsaid renderings),
+          Side.printed = Nothing,
+          Side.printing = Nothing,
+          Side.opening = Side.MkOracle,
+          Side.whole = Foldable.all complete renderings,
+          Side.outOfDate = False
+        }
 
 -- | The side saying, rendered, what this wording does, and opening on it
 -- where the abilities differ and the renderer words every one.
@@ -928,7 +932,8 @@ opened :: Wording -> Side.Side -> Side.Side
 opened how x =
   let whole = complete (abilities how)
    in x
-        { Side.rendered = Just (said (abilities how)),
+        { Side.rendered = Just ((if changed how then said else unsaid) (abilities how)),
+          Side.whole = whole,
           Side.opening = if changed how && whole then Side.MkRendered else Side.MkOracle,
           Side.outOfDate = changed how && not whole
         }
@@ -979,6 +984,10 @@ said r
   | not (complete r) = phrases r <> [Text.pack "It has abilities this can't word yet."]
   | Foldable.null (phrases r) = [Text.pack "It has no abilities."]
   | otherwise = phrases r
+
+-- | 'said' of a face as printed: nothing where it has no abilities.
+unsaid :: Rendering -> [Text.Text]
+unsaid r = if complete r && Foldable.null (phrases r) then [] else said r
 
 -- | A face's abilities rendered, with these intrinsic mana abilities (CR
 -- 305.6); incomplete where it has `more` that no face field holds.
@@ -1107,17 +1116,34 @@ data Reading object = MkReading
   deriving (Eq, Show)
 
 -- | The view the sheet shows: the one picked, while a side has it; else
--- rendered, where a side's abilities have changed and the renderer words them
--- or no side has Oracle text; else the Oracle text.
+-- rendered, where the renderer words every ability or a side's have changed
+-- and it words those, or no side has Oracle text; else the Oracle text.
 viewOf :: Reading object -> Side.View
-viewOf reading = Maybe.fromMaybe (if Foldable.elem Side.MkRendered (fmap Side.opening (sides reading)) then Side.MkRendered else Side.MkOracle) (Monad.mfilter (\v -> Foldable.elem v (views (sides reading))) (choice reading))
+viewOf reading =
+  let xs = sides reading
+      worded = filter (Maybe.isJust . Side.rendered) xs
+      opens = Foldable.elem Side.MkRendered (fmap Side.opening xs) || (not (Foldable.null worded) && Foldable.all Side.whole worded)
+   in Maybe.fromMaybe (if opens then Side.MkRendered else Side.MkOracle) (Monad.mfilter (\v -> Foldable.any (Maybe.isJust . Side.textIn v) xs) (choice reading))
 
--- | The views the sheet can show: those any side has a text in.
-views :: [Side.Side] -> [Side.View]
-views xs = filter (\v -> Foldable.any (Maybe.isJust . Side.textIn v) xs) [minBound .. maxBound]
+-- | The views worth switching between: the one shown, and each a side has a
+-- text in that says something, and other than those before it.
+views :: Side.View -> [Side.Side] -> [Side.View]
+views shown xs =
+  let texts v = List.sort (Maybe.mapMaybe (\x -> fmap (wordsOf (Side.name x)) (Side.textIn v x)) xs)
+      told = fmap (\v -> (v, texts v)) [minBound .. maxBound]
+      differs (v, t) = v == shown || (Foldable.any (/= ([], [])) t && Foldable.notElem t (fmap snd (takeWhile ((/= v) . fst) told)))
+   in fmap fst (filter differs told)
 
--- | The control over a sheet's text, a button for each view, the one shown
--- pressed; none where there is nothing to switch between.
+-- | A text as the switcher compares it: what the Oracle check compares
+-- (Normalise.normalise), and its reminder text, which the renderer leaves out.
+wordsOf :: Text.Text -> [Text.Text] -> ([Text.Text], [Text.Text])
+wordsOf name texts =
+  let text = Text.unlines texts
+      aside = filter (not . Text.null) . fmap (Text.toLower . Text.strip . snd) . filter fst $ Normalise.reminders text
+   in (Normalise.normalise (CardName.MkCardName name) text, List.sort aside)
+
+-- | The control under a sheet's text, a button for each view worth switching
+-- to (views), the one shown pressed; none where there is but one.
 switcher :: (Side.View -> msg) -> Side.View -> [Side.Side] -> [Html.Html msg]
 switcher switch shown xs =
   let label v = case v of
@@ -1132,15 +1158,15 @@ switcher switch shown xs =
               (Monad.guard on *> ["on"])
               [Element.attr "type" (Text.pack "button"), Element.attr "title" (Text.pack tip), Element.attr "aria-pressed" (Text.pack (if on then "true" else "false")), Element.on "click" (switch v)]
               [Element.string name]
-      offered = views xs
+      offered = views shown xs
    in Monad.guard (Foldable.length offered > 1)
-        *> [Element.el "div" ["segmented"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Text shown")] (fmap option offered)]
+        *> [Element.el "div" ["views"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Text shown")] (fmap option offered)]
 
 -- | The one side of an object no card data prints, saying these lines: an
 -- emblem's abilities (abilityLines), or why the card data could not say. It
 -- has no Oracle text to switch to.
 unprinted :: [Text.Text] -> [Side.Side]
-unprinted xs = [Side.MkSide {Side.name = Text.empty, Side.face = Nothing, Side.standing = Side.MkCurrent, Side.oracle = Nothing, Side.rendered = Just xs, Side.printed = Nothing, Side.printing = Nothing, Side.opening = Side.MkRendered, Side.outOfDate = False}]
+unprinted xs = [Side.MkSide {Side.name = Text.empty, Side.face = Nothing, Side.standing = Side.MkCurrent, Side.oracle = Nothing, Side.rendered = Just xs, Side.printed = Nothing, Side.printing = Nothing, Side.opening = Side.MkRendered, Side.whole = True, Side.outOfDate = False}]
 
 -- | Where the sheet reads a face's characteristics: the object as it is now
 -- (its projection), or a face as printed.
@@ -1155,7 +1181,7 @@ data Source
 -- seat's options for it. The one face it has now is the object large, its
 -- full type line, status and Oracle text; an ability's text as `texts` words
 -- it (quoted). Every other face is as printed. A tapped sheet's text has a
--- control over it (switcher), each of its buttons sending what `switch` makes.
+-- control under it (switcher), each of its buttons sending what `switch` makes.
 sheet :: Naming.Naming -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> Maybe ObjectView.ObjectView -> Reading object -> [Html.Html msg] -> (Side.View -> msg) -> msg -> Html.Html msg
 sheet naming texts view o reading actions switch close =
   let shown = viewOf reading
@@ -1176,20 +1202,17 @@ sheet naming texts view o reading actions switch close =
             Monad.guard (not (Foldable.null actions))
             [Element.el "div" ["sheet-actions"] [] actions]
         )
-          <> (Monad.guard (pinned reading) *> [Element.button ["close"] close [Element.string "Close"]])
+          <> (Monad.guard (pinned reading) *> [Element.button ["close"] close [Element.el "span" ["sr-only"] [] [Element.string "Close"]]])
       labelled x = Element.el "p" ["face-label"] [] [Element.string (standingWord (Side.standing x))]
       note = Monad.guard (shown == Side.MkOracle && Foldable.any Side.outOfDate (sides reading)) *> [Element.el "p" ["out-of-date"] [] [Element.text outOfDate]]
-      -- Over the text: the control, then the note on the Oracle text.
-      control = case (Monad.guard (pinned reading) *> switcher switch shown (sides reading)) <> note of
-        [] -> []
-        xs -> [Element.el "div" ["views"] [] xs]
-      card over i x =
+      control = Monad.guard (pinned reading) *> switcher switch shown (sides reading)
+      card over under i x =
         let source = sourceOf x
             lively = Monad.guard (i == live) *> o
          in sideHeader view source x
               <> ( do
                      object' <- Maybe.maybeToList lively
-                     fmap (Element.el "p" ["status"] [] . Mana.rich) (status naming texts view object')
+                     fmap (Element.el "p" ["status"] [] . Mana.rich) (status (shown == Side.MkRendered && Side.whole x && maybe False (not . Foldable.null) (Side.rendered x)) naming texts view object')
                  )
               <> over
               <> ( do
@@ -1202,6 +1225,7 @@ sheet naming texts view o reading actions switch close =
                      Monad.guard (not (Foldable.null text))
                      [Element.el "div" ["oracle"] [] (Mana.oracle [] text)]
                  )
+              <> under
               <> ( let corner = foldMap badges lively <> maybe (foldMap printedStats (Side.face x)) stats (Monad.guard (shown /= Side.MkPrinted) *> lively)
                     in Monad.guard (not (Foldable.null corner)) *> [Element.el "div" ["stats-row"] [] corner]
                  )
@@ -1209,20 +1233,21 @@ sheet naming texts view o reading actions switch close =
    in Element.el
         "div"
         ["sheet-backdrop", if pinned reading then "" else "peek"]
-        (if pinned reading then [Element.attr "role" (Text.pack "dialog"), Element.attr "aria-modal" (Text.pack "true")] else [Element.attr "aria-hidden" (Text.pack "true")])
+        (if pinned reading then [Element.attr "role" (Text.pack "dialog"), Element.attr "aria-modal" (Text.pack "true"), Element.attr "aria-label" (Text.pack "Card")] else [Element.attr "aria-hidden" (Text.pack "true")])
         $ ( do
               Monad.guard (pinned reading)
               [Element.button ["scrim"] close [Element.el "span" ["sr-only"] [] [Element.string "Close"]]]
           )
           <> [ case given of
-                 [one] -> Element.el "section" ["sheet", colourOf one] [] (card control 0 one <> ending)
+                 [one] -> Element.el "section" ["sheet", colourOf one] [] (card note control 0 one <> ending)
                  _ ->
                    Element.el
                      "section"
                      ["sheet", "faced", maybe "c-none" colourOf (lookup live (zip [0 ..] given))]
                      []
-                     ( control
-                         <> [Element.el "div" ["faces"] [] (zipWith (\i x -> Element.el "article" (["face", colourOf x] <> (Monad.guard (Side.standing x == Side.MkCurrent) *> ["current"])) [] (labelled x : card [] i x)) [0 ..] given)]
+                     ( note
+                         <> [Element.el "div" ["faces"] [] (zipWith (\i x -> Element.el "article" (["face", colourOf x] <> (Monad.guard (Side.standing x == Side.MkCurrent) *> ["current"])) [] (labelled x : card [] [] i x)) [0 ..] given)]
+                         <> control
                          <> ending
                      )
              ]
@@ -1310,13 +1335,14 @@ heldBack source = do
   Monad.guard (not (Foldable.null held))
   [Element.el "details" ["held-types"] [] [Element.el "summary" [] [] [Element.text (Text.unwords (heldCount held))], Element.text (Text.unwords held)]]
 
--- | What the tile cannot fit: tapped, the band it attacks in (CR 702.22c), its designations and choices spelled
+-- | What the tile cannot fit, its keywords only where the text shown does not
+-- say them (`worded`): tapped, the band it attacks in (CR 702.22c), its designations and choices spelled
 -- out, what it is attached to, the face-down pile it is in (CR 406.4), its
 -- links (linked), what affects it (affected), the event that brings it back (awaited), what it was exiled
 -- with before the game (CR 607.2n), what an ability says, the modes and X chosen
 -- for a spell or ability and what it targets, divided how, and the card behind a face-down one.
-status :: Naming.Naming -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]
-status naming texts view o =
+status :: Bool -> Naming.Naming -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]
+status worded naming texts view o =
   (Monad.guard (ObjectView.tapped o == TapState.Tapped) *> [Text.pack "Tapped"])
     <> ( do
            Monad.guard (Map.member (ObjectView.object o) (PlayerView.attackers view))
@@ -1336,7 +1362,7 @@ status naming texts view o =
        )
     <> fmap (\(_, tip) -> Text.pack tip) (marked naming o <> chosen naming view o)
     <> ( do
-           Monad.guard (not (Foldable.null (keywords o)))
+           Monad.guard (not worded && not (Foldable.null (keywords o)))
            [Text.pack "Keyword abilities: " <> Text.intercalate (Text.pack ", ") (keywords o)]
        )
     <> fmap (\r -> Text.pack "Attached to " <> Wording.recipientName naming view r) (Maybe.maybeToList (ObjectView.attachedTo o))

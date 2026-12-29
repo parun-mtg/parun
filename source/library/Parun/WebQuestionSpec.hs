@@ -253,17 +253,12 @@ spec s registry = Spec.describe s "WebQuestion" $ do
           path <- Html.labelled (Text.pack "button") (Text.pack "Play Mountain") inner
           Html.handler (Text.pack "click") (at <> path) reading
     Spec.assertEqWith s "sheet action" action (Just (Question.Web.MkAnswer (R.Number 1)))
-    -- The card tapped is the side column's inspector, after the prompt; one
-    -- previewed floats outside it, which stays empty, as with none read.
-    let inspector html = Html.search (Text.isPrefixOf (Text.pack "<section class=\"inspector") . Html.toText) html >>= \path -> Html.at path html
-        previewed = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.reading = Just (Card.MkReading land [] False Nothing)}
-        inspected html = maybe False (Text.isInfixOf (Text.pack "<section class=\"sheet c-land\"><header><h2>Mountain</h2>") . Html.toText) (inspector html)
-    Spec.assertBool s (inspected reading) "the card tapped, in the inspector"
-    Spec.assertBool s (not (inspected previewed)) "the card previewed, not in the inspector"
+    -- The card tapped or previewed opens its sheet beside the side column.
+    let previewed = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.reading = Just (Card.MkReading land [] False Nothing)}
+        column html = maybe Text.empty Html.toText (Html.search (Text.isPrefixOf (Text.pack "<aside class=\"side\"") . Html.toText) html >>= \path -> Html.at path html)
+        headed = Text.pack "<section class=\"sheet c-land\"><header><h2>Mountain</h2>"
+    Spec.assertBool s (Text.isInfixOf headed (Html.toText reading) && not (Text.isInfixOf headed (column reading))) "the card tapped, outside the column"
     Spec.assertBool s (Text.isInfixOf (Text.pack "<div class=\"sheet-backdrop peek\"") (Html.toText previewed)) "the card previewed, shown"
-    Spec.assertBool s (maybe False (Text.isPrefixOf (Text.pack "<section class=\"inspector empty\"") . Html.toText) (inspector previewed)) "empty while one is previewed"
-    Spec.assertBool s (Text.isInfixOf (Text.pack "<section class=\"prompt\"") (fst (Text.Extra.breakOn (Text.pack "<section class=\"inspector") (Html.toText reading)))) "under the prompt"
-    Spec.assertBool s (maybe False (Text.isPrefixOf (Text.pack "<section class=\"inspector empty\"") . Html.toText) (inspector view)) "empty while none is read"
     -- The seat's zones are chips by their icons, named aloud; its turn too.
     Spec.assertBool s (Text.isInfixOf (Text.pack "title=\"Cards in hand\"><span class=\"k\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#ui-hand\"></use></svg><span class=\"sr-only\">Hand</span></span>1</span>") page) "Hand 1"
     Spec.assertBool s (Text.isInfixOf (Text.pack "title=\"Cards in library\"><span class=\"k\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#ui-library\"></use></svg><span class=\"sr-only\">Library</span></span>0</span>") page) "Library 0"
@@ -771,7 +766,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
           Spec.assertEqWith s (name <> ": a side per face") (Foldable.length sides) faces
           Spec.assertEqWith s (name <> ": a card per face") (count ('<' :| "article class=\"face ") sheet) faces
           Spec.assertEqWith s (name <> ": the current faces marked") (count (' ' :| "current\"><p class=\"face-label\">Current face</p>") sheet) currents
-          Spec.assertEqWith s (name <> ": one Close, after the faces") (count ('>' :| "Close</button></section>") sheet) 1
+          Spec.assertEqWith s (name <> ": one Close, after the faces") (count ('>' :| "Close</span></button></section>") sheet) 1
           Spec.assertEqWith s (name <> ": each face's type line") (count ('<' :| "div class=\"type-line\">") sheet) faces
           Foldable.for_ typeLines $ \line -> Spec.assertBool s (Text.isInfixOf (Text.pack ("<div class=\"type-line\">" <> line <> "</div>")) sheet) (name <> ": the type line " <> line)
           Foldable.for_ sides $ \side -> Foldable.for_ (Side.face side) $ \f ->
@@ -795,7 +790,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
               lookUp n = Right (if Foldable.any ((== n) . Face.name) (Card.Type.faces card) then Just card else Nothing) :: Either () (Maybe Card.Type.Card)
           o <- maybe (Spec.assertFailure s (name <> ": not in view")) pure (Wording.recalled view oid)
           sides <- either (Spec.assertFailure s . show) pure (Card.sidesOf Printed.MkComing lookUp o)
-          pure (\stale -> Html.toText (Card.sheet Wording.unnamed Map.empty view (Just o) (Card.MkReading oid (fmap (\side -> side {Side.outOfDate = stale}) sides) True Nothing) [] (const ()) ()))
+          pure (\stale -> Html.toText (Card.sheet Wording.unnamed Map.empty view (Just o) (Card.MkReading oid (fmap (\side -> side {Side.outOfDate = stale}) sides) True (Just Side.MkOracle)) [] (const ()) ()))
         says name sheet wanted = Spec.assertBool s (Text.isInfixOf (Text.pack wanted) sheet) (name <> ": " <> wanted <> " in " <> Text.unpack sheet)
         unmarked name sheet = do
           says name sheet "<p>(<span class=\"ms\""
