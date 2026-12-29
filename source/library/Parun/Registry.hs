@@ -370,13 +370,24 @@ filedAs = Slug.fromText . CardName.unwrap . CardName.join . fmap Face.name . Car
 -- removed between listDirectory and the read) throws a raw IOException and
 -- aborts construction.
 loadRoot :: FilePath -> IO [(FilePath, Either Text.Text Card.Card)]
-loadRoot = fmap (fmap (fmap parseCard)) . readRoot
+loadRoot root = listNames root >>= loadNames root
+
+-- | 'loadRoot' of the files 'listNames' found, for a caller that also keeps
+-- their names.
+loadNames :: FilePath -> [Text.Text] -> IO [(FilePath, Either Text.Text Card.Card)]
+loadNames root = fmap (fmap (fmap parseCard)) . readNames root
 
 -- 'loadRoot''s files, their bytes not yet parsed.
 readRoot :: FilePath -> IO [(FilePath, ByteString.ByteString)]
-readRoot root = do
-  paths <- listRoot root
-  traverse (\path -> fmap ((,) path) (ByteString.readFile path)) paths
+readRoot root = listNames root >>= readNames root
+
+-- 'readRoot' of these files.
+readNames :: FilePath -> [Text.Text] -> IO [(FilePath, ByteString.ByteString)]
+readNames root names = do
+  -- Gathered in reverse, since a traverse would hold a frame per file across
+  -- every read, and each file by its name, its path left unbuilt.
+  gathered <- Foldable.foldlM (\found name -> fmap (\bytes -> (name, bytes) : found) (ByteString.readFile (beneath root name))) [] names
+  pure (Foldable.foldl' (\files (name, bytes) -> (beneath root name, bytes) : files) [] gathered)
 
 -- 'loadRoot''s answer from a bundle of the root's card files rather than the
 -- directory: each file's name beneath the root and its JSON, each followed by
@@ -412,6 +423,12 @@ bundlePaths dataRoot = fmap (\k -> DataRoot.unwrap dataRoot <> "/cards-" <> show
 -- Every card file in a root, ascending by path, read no further: the
 -- enumeration half of 'loadRoot', for a caller that parses each file later.
 listRoot :: FilePath -> IO [FilePath]
-listRoot root = do
-  entries <- fmap List.sort (Directory.listDirectory root)
-  pure (fmap (\entry -> root <> "/" <> entry) (filter (List.isSuffixOf ".json") entries))
+listRoot root = fmap (fmap (beneath root)) (listNames root)
+
+-- 'listRoot''s files, each named beneath the root.
+listNames :: FilePath -> IO [Text.Text]
+listNames root = fmap (List.sort . filter (Text.isSuffixOf (Text.pack ".json")) . fmap Text.pack) (Directory.listDirectory root)
+
+-- The path of a root's file.
+beneath :: FilePath -> Text.Text -> FilePath
+beneath root name = root <> "/" <> Text.unpack name

@@ -7,7 +7,6 @@
 module Parun.CardsSpec where
 
 import qualified Control.Monad as Monad
-import qualified Control.Monad.IO.Class as MonadIO
 import qualified Data.ByteString as ByteString
 import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
@@ -34,12 +33,11 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Printing as Printing
 
-spec :: (Stack.HasCallStack, MonadIO.MonadIO n) => Spec.Spec IO n -> DataRoot.DataRoot -> n ()
-spec s dataRoot = Spec.describe s "Parun.Cards" $ do
-  -- Listed, not parsed: each case reads its own file, so building the test
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> [Text.Text] -> n ()
+spec s dataRoot names = Spec.describe s "Parun.Cards" $ do
+  -- Named, not parsed: each case reads its own file, so building the test
   -- tree decodes nothing and a narrow -p pays for no corpus parse.
   let root = Registry.rootIn dataRoot
-  paths <- MonadIO.liftIO (Registry.listRoot root)
 
   -- The emitted document rooted at the card branch, so a defect reports the
   -- card's own failures rather than a failed one-of (Parun.Codec.Schema).
@@ -62,10 +60,9 @@ spec s dataRoot = Spec.describe s "Parun.Cards" $ do
     Spec.assertEqWith s "neither matches the other's branch" (fmap (Validate.validate Schema.document {Define.root = Schema.scenario}) card == Right [], fmap (Validate.validate Schema.document {Define.root = Schema.card}) scenario == Right []) (False, False)
     Spec.assertEqWith s "a card without faces and a scenario without a description do not" (fmap (valid . without "faces") card, fmap (valid . without "description") scenario) (Right False, Right False)
 
-  -- Held packed: the cases hold every path until they run.
-  Foldable.for_ (fmap Text.pack paths) $ \path ->
-    path `seq` Spec.it s (Text.unpack (Text.dropEnd (Foldable.length (".json" :: String)) (Text.takeWhileEnd (/= '/') path))) $ do
-      checkFile s root schema (Text.unpack path)
+  Foldable.for_ names $ \name ->
+    Spec.it s (Text.unpack (Text.dropEnd (Foldable.length (".json" :: String)) name)) $ do
+      checkFile s root schema (Registry.beneath root name)
 
 checkFile :: (Stack.HasCallStack) => Spec.Spec IO n -> FilePath -> Define.Document -> FilePath -> IO ()
 checkFile s root schema path = do

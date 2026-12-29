@@ -302,19 +302,22 @@ import qualified Parun.ZoneTriggerSpec
 
 main :: (Stack.HasCallStack) => IO ()
 main = Runner.main $ \dataRoot -> do
-  corpus <- Registry.loadRoot (Registry.rootIn dataRoot)
+  let root = Registry.rootIn dataRoot
+  cards <- Registry.listNames root
+  corpus <- Registry.loadNames root cards
   reference <- Registry.defaultRegistry dataRoot corpus
-  Writer.execWriterT $ spec Runner.runner dataRoot reference corpus
+  Writer.execWriterT $ spec Runner.runner dataRoot reference cards corpus
 
 -- Specs that reach for card data take a registry over the same monad they
 -- assert in, and lints of the corpus parun ships take it loaded: every file's
 -- path and parse, read once and parsed only as a lint reaches it, so a run
--- whose pattern skips the lints pays for the reads alone. The rest need none at
+-- whose pattern skips the lints pays for the reads alone. The cases per card
+-- file take the files' names from that one listing. The rest need none at
 -- all. One registry serves both monads, so every spec shares its index of the
 -- whole corpus. A spec reading another of parun's files takes the data
 -- directory the command line names.
-spec :: (Stack.HasCallStack, MonadIO.MonadIO n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry Identity.Identity -> [(FilePath, Either Text.Text Card.Card)] -> n ()
-spec s dataRoot reference corpus = do
+spec :: (Stack.HasCallStack, MonadIO.MonadIO n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry Identity.Identity -> [Text.Text] -> [(FilePath, Either Text.Text Card.Card)] -> n ()
+spec s dataRoot reference cards corpus = do
   let registry :: Registry.Registry IO
       registry = Registry.hoist (pure . Identity.runIdentity) reference
       -- The pool-wide lints' shared survey: a thunk, each face's walks forced
@@ -345,7 +348,7 @@ spec s dataRoot reference corpus = do
   Parun.BoostersSpec.spec s dataRoot registry
   Parun.CardColorsSpec.spec s registry
   Parun.CardSpec.spec s dataRoot registry corpus pool
-  Parun.CardsSpec.spec s dataRoot
+  Parun.CardsSpec.spec s dataRoot cards
   Parun.CardTriggerSpec.spec s registry
   Parun.CastPermissionSpec.spec s registry
   Parun.CastProhibitionSpec.spec s registry
