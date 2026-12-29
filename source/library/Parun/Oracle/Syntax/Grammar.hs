@@ -132,9 +132,13 @@ depending first told second =
 before :: String -> Grammar s a -> Grammar s a
 before literal = partial (Just . snd) (\a -> Just ((), a)) . both (word literal)
 
--- | The grammar, then the words.
+-- | The grammar, then the words. Text without the words has no reading, which is
+-- known before the grammar is tried: only how far it was followed asks for that.
 after :: Grammar s a -> String -> Grammar s a
-after g literal = partial (Just . fst) (\a -> Just (a, ())) (both g (word literal))
+after g literal =
+  let whole = partial (Just . fst) (\a -> Just (a, ())) (both g (word literal))
+      lower = Text.toLower (Text.pack literal)
+   in whole {parse = \s t -> let tried = parse whole s t in if Text.isInfixOf lower t then tried else tried {Attempt.readings = []}}
 
 -- | Any of the grammars, the preferred first.
 choice :: [Grammar s a] -> Grammar s a

@@ -176,11 +176,20 @@
                 "attacker": "You",
                 "attackers": {
                   "filter": {
-                    "type": "HasAttached",
-                    "value": {
-                      "type": "HasSubtype",
-                      "value": "Equipment"
-                    }
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      },
+                      {
+                        "type": "HasAttached",
+                        "value": {
+                          "type": "HasSubtype",
+                          "value": "Equipment"
+                        }
+                      }
+                    ]
                   },
                   "floor": 1
                 }

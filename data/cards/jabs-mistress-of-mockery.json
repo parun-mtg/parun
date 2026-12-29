@@ -29,13 +29,6 @@
                     "value": "Battlefield"
                   },
                   {
-                    "type": "HeldBy",
-                    "value": {
-                      "holder": "Controller",
-                      "relation": "You"
-                    }
-                  },
-                  {
                     "type": "Not",
                     "value": {
                       "type": "HeldBy",

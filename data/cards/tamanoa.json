@@ -60,34 +60,7 @@
                     }
                   ]
                 }
-              },
-              "recipients": [
-                {
-                  "type": "Player",
-                  "value": {
-                    "type": "Relative",
-                    "value": "AnyPlayer"
-                  }
-                },
-                {
-                  "type": "Permanent",
-                  "value": {
-                    "cardType": "Battle"
-                  }
-                },
-                {
-                  "type": "Permanent",
-                  "value": {
-                    "cardType": "Creature"
-                  }
-                },
-                {
-                  "type": "Permanent",
-                  "value": {
-                    "cardType": "Planeswalker"
-                  }
-                }
-              ]
+              }
             }
           },
           "modal": {

@@ -141,7 +141,7 @@
                             "value": {
                               "holder": "Owner",
                               "hop": "Itself",
-                              "slot": "became"
+                              "slot": "thatDepartedPermanent"
                             }
                           },
                           "quantity": {

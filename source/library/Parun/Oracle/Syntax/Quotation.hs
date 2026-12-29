@@ -16,6 +16,7 @@ import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
+import qualified Parun.Oracle.Syntax.Befalling as Befalling
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Damage as Damage
@@ -209,7 +210,7 @@ activatedBeside beside payload =
   let make ((c, m), (x, (who, rs))) = ((costing c m) {ActivatedAbility.activator = who, ActivatedAbility.restrictions = rs}, x)
       match (a, x) = ((ActivatedAbility.cost a, ActivatedAbility.modal a), (x, (ActivatedAbility.activator a, ActivatedAbility.restrictions a)))
       checked (a, x) = Monad.guard (fst (make (match (a, x))) == a) *> Just (match (a, x))
-   in Grammar.partial (Just . make) checked (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (paidFor (Trigger.about [Target.selfSlot] Cost.cost))) ": ") payload) (Grammar.both beside activating))
+   in Grammar.partial (Just . make) checked (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (paidFor (Befalling.about [Target.selfSlot] Cost.cost))) ": ") payload) (Grammar.both beside activating))
 
 -- | Who may activate it (CR 602.2) and when.
 activating :: Grammar (Activator.Activator, [ActivationRestriction.ActivationRestriction])
@@ -348,7 +349,20 @@ triggered payload =
               Monad.guard (Maybe.isNothing (TriggeredAbility.intervening t)) *> Just ((c, TriggeredAbility.modal t), TriggeredAbility.limit t)
           )
           (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (Reference.noting (\_ s -> s {Scope.announced = False, Scope.responding = True}) Trigger.condition)) " during an opponent's turn, ") payload) limited)
-   in Grammar.choice [whole, Grammar.mentioning " during your turn, " beside, Grammar.mentioning " during an opponent's turn, " theirs]
+      -- "While you're the monarch", said of the event.
+      whilst =
+        Grammar.embed
+          (\(((c, gate), m), limit) -> (triggering c m) {TriggeredAbility.intervening = gate, TriggeredAbility.checked = if Maybe.isJust gate then InterveningCheck.OnTriggerOnly else InterveningCheck.OnTriggerAndResolution, TriggeredAbility.limit = limit})
+          (\t -> Just (((TriggeredAbility.condition t, TriggeredAbility.intervening t), TriggeredAbility.modal t), TriggeredAbility.limit t))
+          (Grammar.both (Grammar.both (Trigger.speaking (resolving_ Trigger.whilst)) payload) limited)
+      interred =
+        Grammar.embed
+          (\((c, m), limit) -> (triggering c m) {TriggeredAbility.functionsFrom = Set.singleton Zone.Graveyard, TriggeredAbility.limit = limit})
+          (\t -> Just ((TriggeredAbility.condition t, TriggeredAbility.modal t), TriggeredAbility.limit t))
+          (Grammar.both (Grammar.both (Trigger.speaking (resolving_ Trigger.interred)) payload) limited)
+      resolving_ :: Grammar a -> Grammar a
+      resolving_ = Reference.noting (\_ s -> s {Scope.announced = False, Scope.responding = True})
+   in Grammar.choice [whole, whilst, Grammar.mentioning (" while " <> Reference.self <> " is in your graveyard, ") (Reference.wanting interred), Grammar.mentioning " during your turn, " beside, Grammar.mentioning " during an opponent's turn, " theirs]
 
 -- | A triggered ability on that event and no more words.
 triggering :: TriggerCondition.TriggerCondition -> Payload -> TriggeredAbility.TriggeredAbility Card.Card Ability

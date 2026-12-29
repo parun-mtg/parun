@@ -50,66 +50,47 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "Blocks",
-            "value": {
-              "count": {
-                "type": "EachCreature",
-                "value": {
-                  "type": "HasSubtype",
-                  "value": "Vampire"
-                }
-              },
-              "creature": {
-                "type": "HasAttached",
-                "value": {
-                  "type": "IsSource"
-                }
-              },
-              "role": "Blocker"
-            }
-          },
-          "modal": {
-            "modes": [
+            "type": "AnyOf",
+            "value": [
               {
-                "clauses": [
-                  {
-                    "effects": [
-                      {
-                        "type": "Destroy",
-                        "value": {
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "thatAttacker"
-                          },
-                          "regenerability": "CantBeRegenerated"
-                        }
-                      }
-                    ]
-                  }
-                ]
+                "type": "Blocks",
+                "value": {
+                  "count": {
+                    "type": "EachCreature",
+                    "value": {
+                      "type": "HasSubtype",
+                      "value": "Vampire"
+                    }
+                  },
+                  "creature": {
+                    "type": "HasAttached",
+                    "value": {
+                      "type": "IsSource"
+                    }
+                  },
+                  "role": "Blocker"
+                }
+              },
+              {
+                "type": "Blocks",
+                "value": {
+                  "count": {
+                    "type": "EachCreature",
+                    "value": {
+                      "type": "HasSubtype",
+                      "value": "Vampire"
+                    }
+                  },
+                  "creature": {
+                    "type": "HasAttached",
+                    "value": {
+                      "type": "IsSource"
+                    }
+                  },
+                  "role": "Attacker"
+                }
               }
             ]
-          }
-        },
-        {
-          "condition": {
-            "type": "Blocks",
-            "value": {
-              "count": {
-                "type": "EachCreature",
-                "value": {
-                  "type": "HasSubtype",
-                  "value": "Vampire"
-                }
-              },
-              "creature": {
-                "type": "HasAttached",
-                "value": {
-                  "type": "IsSource"
-                }
-              },
-              "role": "Attacker"
-            }
           },
           "modal": {
             "modes": [
@@ -121,8 +102,17 @@
                         "type": "Destroy",
                         "value": {
                           "ref": {
-                            "type": "InSlot",
-                            "value": "thatBlocker"
+                            "type": "AllOf",
+                            "value": [
+                              {
+                                "type": "InSlot",
+                                "value": "thatAttacker"
+                              },
+                              {
+                                "type": "InSlot",
+                                "value": "thatBlocker"
+                              }
+                            ]
                           },
                           "regenerability": "CantBeRegenerated"
                         }

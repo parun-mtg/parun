@@ -71,64 +71,57 @@
                 "type": "Triggered",
                 "value": {
                   "condition": {
-                    "type": "Blocks",
-                    "value": {
-                      "count": {
-                        "type": "EachCreature",
+                    "type": "AnyOf",
+                    "value": [
+                      {
+                        "type": "Blocks",
                         "value": {
-                          "type": "HasKeyword",
-                          "value": {
-                            "type": "Deathtouch"
-                          }
+                          "count": {
+                            "type": "EachCreature",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HasKeyword",
+                                  "value": {
+                                    "type": "Deathtouch"
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          "role": "Attacker"
                         }
                       },
-                      "role": "Blocker"
-                    }
-                  },
-                  "modal": {
-                    "modes": [
                       {
-                        "clauses": [
-                          {
-                            "effects": [
-                              {
-                                "type": "Destroy",
-                                "value": {
-                                  "ref": {
-                                    "type": "InSlot",
-                                    "value": "thatAttacker"
-                                  },
-                                  "regenerability": "Regenerable"
+                        "type": "Blocks",
+                        "value": {
+                          "count": {
+                            "type": "EachCreature",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HasKeyword",
+                                  "value": {
+                                    "type": "Deathtouch"
+                                  }
                                 }
-                              }
-                            ]
-                          }
-                        ]
+                              ]
+                            }
+                          },
+                          "role": "Blocker"
+                        }
                       }
                     ]
-                  }
-                }
-              }
-            },
-            {
-              "type": "GainAbility",
-              "value": {
-                "type": "Triggered",
-                "value": {
-                  "condition": {
-                    "type": "Blocks",
-                    "value": {
-                      "count": {
-                        "type": "EachCreature",
-                        "value": {
-                          "type": "HasKeyword",
-                          "value": {
-                            "type": "Deathtouch"
-                          }
-                        }
-                      },
-                      "role": "Attacker"
-                    }
                   },
                   "modal": {
                     "modes": [
@@ -140,8 +133,17 @@
                                 "type": "Destroy",
                                 "value": {
                                   "ref": {
-                                    "type": "InSlot",
-                                    "value": "thatBlocker"
+                                    "type": "AllOf",
+                                    "value": [
+                                      {
+                                        "type": "InSlot",
+                                        "value": "thatAttacker"
+                                      },
+                                      {
+                                        "type": "InSlot",
+                                        "value": "thatBlocker"
+                                      }
+                                    ]
                                   },
                                   "regenerability": "Regenerable"
                                 }

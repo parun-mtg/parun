@@ -2705,6 +2705,7 @@ library
     Parun.Oracle.Syntax.Attaching
     Parun.Oracle.Syntax.Attempt
     Parun.Oracle.Syntax.Becoming
+    Parun.Oracle.Syntax.Befalling
     Parun.Oracle.Syntax.Casting
     Parun.Oracle.Syntax.Causing
     Parun.Oracle.Syntax.Chance
@@ -2714,6 +2715,7 @@ library
     Parun.Oracle.Syntax.Comparing
     Parun.Oracle.Syntax.Condition
     Parun.Oracle.Syntax.Conditional
+    Parun.Oracle.Syntax.Conduct
     Parun.Oracle.Syntax.Control
     Parun.Oracle.Syntax.Copying
     Parun.Oracle.Syntax.Cost
@@ -2726,7 +2728,9 @@ library
     Parun.Oracle.Syntax.Doubling
     Parun.Oracle.Syntax.Effect
     Parun.Oracle.Syntax.Engaged
+    Parun.Oracle.Syntax.Event
     Parun.Oracle.Syntax.Exiled
+    Parun.Oracle.Syntax.Fighting
     Parun.Oracle.Syntax.Forbidding
     Parun.Oracle.Syntax.Grammar
     Parun.Oracle.Syntax.Hand
@@ -2767,6 +2771,7 @@ library
     Parun.Oracle.Syntax.Spending
     Parun.Oracle.Syntax.Static
     Parun.Oracle.Syntax.Status
+    Parun.Oracle.Syntax.Subject
     Parun.Oracle.Syntax.Time
     Parun.Oracle.Syntax.Token
     Parun.Oracle.Syntax.Trigger
