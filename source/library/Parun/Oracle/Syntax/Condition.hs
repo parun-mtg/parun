@@ -460,9 +460,8 @@ happened =
           Grammar.embed (ever . parted) (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.LifeChanged t) _ _) | c == ever (parted (LifeTally.player t)) -> Just (LifeTally.player t); _ -> Nothing) (Grammar.admitting (const (/= Reference.you)) (Grammar.after (Record.did "lost" "lost") " life this turn")),
           doing Record.discarded (Grammar.after (Grammar.choice [Record.did "discarded" "discarded", Grammar.exactly "an opponent discarded" Record.opponent]) " a card this turn"),
           -- CR 508.1a.
-          Comparing.reached attackers (Grammar.before "you attacked with " (Grammar.closed Number.several " or more creatures this turn")),
+          attacked " this turn",
           Grammar.exactly "you didn't attack with a creature this turn" (never attackers),
-          Comparing.tallying Record.attacked [yours] (Grammar.before "you attacked with " (Grammar.closed (Grammar.admitting (const ((/= Filter.HasCardType CardType.Creature) . snd)) (Comparing.anySome Noun.Permanent)) " this turn")),
           Comparing.tallying Record.sacrificed [yours] (Grammar.before "you sacrificed " (Grammar.closed (Comparing.anySome Noun.Permanent) " this turn")),
           Grammar.exactly "you created a token this turn" (ever (Quantity.Count Record.created)),
           Grammar.exactly "you've surveilled this turn" (ever (acted [PlayerAction.Surveil])),
@@ -488,6 +487,19 @@ happened =
           Comparing.reached stormed (Grammar.before "you attacked with creatures with total power " (Grammar.closed Grammar.digits " or greater this combat")),
           Grammar.exactly "it's the first combat phase of the turn" (Comparing.compares (Quantity.PhasesBegunThisTurn PhaseSelector.CombatPhase) Comparison.Exactly 1)
         ]
+
+-- | "You attacked with three or more creatures", what is said of when following
+-- (CR 508.1a).
+attacked :: String -> Grammar Condition.Condition
+attacked ending =
+  let yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+      kind = Grammar.admitting (const ((/= Filter.HasCardType CardType.Creature) . snd)) (Comparing.anySome Noun.Permanent)
+   in Grammar.before "you attacked with " $
+        Grammar.choice
+          [ Comparing.reached (Quantity.AttackersDeclaredThisTurn Reference.you) (Grammar.closed Number.several (" or more creatures" <> ending)),
+            Comparing.tallying Record.attacked [yours] (Grammar.closed kind ending),
+            Grammar.exactly (Reference.self <> ending) (Comparing.least 1 (Quantity.Count (Record.attacked Filter.IsSource)))
+          ]
 
 -- | A phase of your turn.
 phase :: Phase.Phase -> Condition.Condition

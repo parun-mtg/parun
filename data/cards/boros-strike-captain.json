@@ -99,34 +99,10 @@
                             "value": {
                               "comparison": "AtLeast",
                               "measured": {
-                                "type": "Count",
+                                "type": "AttackersDeclaredThisTurn",
                                 "value": {
-                                  "aggregation": {
-                                    "type": "Members"
-                                  },
-                                  "filter": {
-                                    "type": "And",
-                                    "value": [
-                                      {
-                                        "type": "HasCardType",
-                                        "value": "Creature"
-                                      },
-                                      {
-                                        "type": "HeldBy",
-                                        "value": {
-                                          "holder": "Controller",
-                                          "relation": "You"
-                                        }
-                                      }
-                                    ]
-                                  },
-                                  "scope": {
-                                    "type": "InHistory",
-                                    "value": {
-                                      "type": "AttackerDeclared",
-                                      "value": "ThisTurn"
-                                    }
-                                  }
+                                  "type": "Relative",
+                                  "value": "You"
                                 }
                               },
                               "threshold": {

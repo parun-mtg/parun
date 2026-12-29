@@ -93,13 +93,6 @@
         "Cast": {
           "cost": [
             {
-              "type": "OfType",
-              "value": {
-                "type": "Colored",
-                "value": "Black"
-              }
-            },
-            {
               "type": "Generic",
               "value": 3
             },

@@ -54,6 +54,8 @@ import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
+import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
@@ -299,9 +301,14 @@ restrictions =
 -- | A triggered ability (CR 603.1), likewise.
 triggered :: Grammar Payload -> Grammar (TriggeredAbility.TriggeredAbility Card.Card Ability)
 triggered payload =
-  let make ((((c, gate), zones), m), limit) = (triggering c m) {TriggeredAbility.intervening = gate, TriggeredAbility.functionsFrom = maybe zones (Set.union zones) (gate >>= whence), TriggeredAbility.limit = limit}
-      match t = Just ((((TriggeredAbility.condition t, TriggeredAbility.intervening t), maybe id (flip Set.difference) (TriggeredAbility.intervening t >>= whence) (TriggeredAbility.functionsFrom t)), TriggeredAbility.modal t), TriggeredAbility.limit t)
-      -- Where a condition has the source be (CR 113.6).
+  let make ((((c, gate), zones), m), limit) = (triggering c m) {TriggeredAbility.intervening = gate, TriggeredAbility.functionsFrom = Set.union zones (homes gate m), TriggeredAbility.limit = limit}
+      match t = Just ((((TriggeredAbility.condition t, TriggeredAbility.intervening t), Set.difference (TriggeredAbility.functionsFrom t) (homes (TriggeredAbility.intervening t) (TriggeredAbility.modal t))), TriggeredAbility.modal t), TriggeredAbility.limit t)
+      -- Where a condition (CR 113.6b), or an offer to cast it (CR 113.6m), has the
+      -- source be.
+      homes gate m = Set.union (Foldable.fold (gate >>= whence)) (if Foldable.any (Foldable.any (Foldable.any offersSource . Clause.effects) . Mode.clauses) (Modal.modes m) then Set.singleton Zone.Graveyard else Set.empty)
+      offersSource e = case e of
+        Effect.OfferCast o -> OfferCast.ref o == Just (ObjectRef.InSlot Target.selfSlot)
+        _ -> False
       whence gate = lookup gate [(Condition.buried, Set.singleton Zone.Graveyard), (Condition.eminent, Set.fromList [Zone.Battlefield, Zone.Command])]
       limited = Grammar.choice [Grammar.exactly "" TriggerLimit.Unlimited, Grammar.exactly " This ability triggers only once each turn." (TriggerLimit.PerTurn (SpentOn.Triggering 1)), Grammar.exactly " Do this only once each turn." (TriggerLimit.PerTurn (SpentOn.TakingInstruction (ClauseIndex.MkClauseIndex 0)))]
       -- An X in the source's mana cost is no triggered ability's.

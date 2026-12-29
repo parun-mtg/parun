@@ -302,7 +302,7 @@ awaiting moment g =
 continued :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
 continued sentence g =
   let -- What was done "this way" is asked of whether or not it was.
-      new s after = Set.difference (Scope.unread after) (Set.union (Scope.unread s) (Set.fromList (fmap Scope.done (Scope.deeds after))))
+      new s after = Set.difference (Scope.unread after) (Set.union (Scope.unread s) (Set.fromList (foldMap (pure . fst) (Scope.culled after) <> fmap Scope.done (Scope.deeds after))))
       also c es = c {Clause.effects = Clause.effects c <> Seq.fromList es}
       next = Grammar.both (Grammar.choice (fmap Reference.apart [". ", ". then "])) sentence
       -- Each sentence speaks of one of them.
@@ -356,7 +356,7 @@ sealing g =
          in after {Scope.antecedent = filter (\slot -> Set.notMember slot new) (Scope.antecedent after), Scope.exiled = Monad.mfilter (\(slot, _) -> Set.notMember slot new) (Scope.exiled after)}
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
-          Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, forgotten s after, rest)) (Monad.mfilter (\(_, after, _) -> Set.isSubsetOf (Set.difference (Scope.unread after) (Set.fromList (fmap Scope.done (Scope.deeds after)))) (Scope.unread s)) (Grammar.parse g s t)),
+          Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, forgotten s after, rest)) (Monad.mfilter (\(_, after, _) -> Set.isSubsetOf (Set.difference (Scope.unread after) (Set.fromList (foldMap (pure . fst) (Scope.culled after) <> fmap Scope.done (Scope.deeds after)))) (Scope.unread s)) (Grammar.parse g s t)),
           Grammar.render = \s a -> fmap (fmap (forgotten s)) (Grammar.render g s a)
         }
 

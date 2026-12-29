@@ -14,6 +14,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Condition as Syntax.Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
@@ -23,17 +24,16 @@ import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Arrange as Arrange
 import qualified Parun.Types.ArrangedArrival as ArrangedArrival
+import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
-import qualified Parun.Types.CastObligation as CastObligation
-import qualified Parun.Types.CastOffer as CastOffer
-import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
@@ -42,12 +42,10 @@ import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
-import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EntryRiders as EntryRiders
-import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
@@ -66,14 +64,15 @@ import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSpending as ManaSpending
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.NextStepOf as NextStepOf
 import qualified Parun.Types.ObjectRef as ObjectRef
-import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Piling as Piling
+import qualified Parun.Types.PlayAllowance as PlayAllowance
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
@@ -763,7 +762,12 @@ exile manner =
         Effect.MoveToZone m -> Just (number, MoveToZone.ref m)
         _ -> Nothing
       numbered = Grammar.embed exiling moved (Grammar.choice (picked manner : held : (Monad.guard (manner == Told) *> [eachOf, rest_, entire])))
-      forms = fmap (\number -> Grammar.partial (\(n, e) -> Monad.guard (n == number) *> Just e) (Just . (,) number) numbered) [Oracle.Filter.Singular, Oracle.Filter.Plural]
+      forms = fmap (\number -> held_ number $ Grammar.partial (\(n, e) -> Monad.guard (n == number) *> Just e) (Just . (,) number) numbered) [Oracle.Filter.Singular, Oracle.Filter.Plural]
+      -- "The exiled card", whatever is done with the rest meanwhile.
+      held_ number = Reference.filling "exiled" slotted (\slot e -> case e of Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = slot}; _ -> e) (\slot _ s -> s {Scope.exiled = Just (slot, number == Oracle.Filter.Plural), Scope.culled = Just (slot, number == Oracle.Filter.Plural)})
+      slotted e = case e of
+        Effect.MoveToZone m -> MoveToZone.slot m
+        _ -> Nothing
    in Grammar.before "exile " (Grammar.choice forms)
 
 arranging :: ObjectRef.ObjectRef -> Effect
@@ -898,85 +902,38 @@ settled g =
 allowed :: Grammar (Oracle.Filter.Number, ObjectRef.ObjectRef)
 allowed = Grammar.choice [held, entire]
 
--- | "Cast that card without paying its mana cost" (CR 608.2g), after "you may".
-casting :: Grammar Effect
-casting =
-  let offering (verb, (number, (ref, f))) =
-        Effect.OfferCast
-          OfferCast.MkOfferCast
-            { OfferCast.ref = Just ref,
-              OfferCast.outsideTheGame = False,
-              OfferCast.caster = Reference.you,
-              OfferCast.optionality = CastObligation.Optional,
-              OfferCast.verb = verb,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingInstead = Nothing, CastOffer.payingManaValue = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = f, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing},
-              OfferCast.repetition = if number == Oracle.Filter.Plural then CastRepetition.AnyNumber else CastRepetition.Once,
-              OfferCast.copied = False,
-              OfferCast.controlWhileResolving = False,
-              OfferCast.slot = Nothing
-            }
-      match e = case e of
-        Effect.OfferCast o -> fmap (\ref -> (OfferCast.verb o, (if OfferCast.repetition o == CastRepetition.AnyNumber then Oracle.Filter.Plural else Oracle.Filter.Singular, (ref, CastOffer.restriction (OfferCast.offer o))))) (OfferCast.ref o)
-        _ -> Nothing
-      verbs = Grammar.choice [Grammar.exactly "cast " PermissionVerb.Cast, Grammar.exactly "play " PermissionVerb.Play]
-      free = Grammar.after (ofNumber Oracle.Filter.Singular held) " without paying its mana cost"
-      limited =
-        Grammar.choice
-          [ Grammar.exactly "" Nothing,
-            Grammar.partial (Just . Just) id (Grammar.before " if " (Grammar.choice [Grammar.before "its " (Noun.measuredBy " is "), Scope.rarely (Grammar.before "that spell's " (Noun.measuredBy " is ")), Scope.rarely (Grammar.before "the spell's " (Noun.measuredBy " is "))]))
-          ]
-      one = Grammar.both free limited
-      -- "Any number of spells from among them", "an instant or sorcery spell from
-      -- among those cards".
-      among f = fmap (\pile -> ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (Scope.cards pile) f)) . Monad.mfilter (\pile -> Maybe.isNothing (Scope.sought pile) && Scope.left pile /= Just 1) . Just
-      several = Grammar.choice [qualified, Reference.laxly (Grammar.partial (\(number, (r, f)) -> fmap (\g -> (number, (narrowed g r, Nothing))) f) (const Nothing) qualified)]
-      -- Card data may say of the cards what is said of the spell.
-      narrowed g r = case r of
-        ObjectRef.EachCardFromAmong e -> ObjectRef.EachCardFromAmong e {EachCardFromAmong.filter = g}
-        _ -> r
-      -- An offer has no source to measure a spell against.
-      qualified :: Grammar (Oracle.Filter.Number, (ObjectRef.ObjectRef, Maybe Noun.Conjunct))
-      qualified =
-        Reference.forgetting $
-          from
-            (\pile (number, f) -> fmap (\ref -> (number, (ref, Monad.guard (f /= Filter.And []) *> Just f))) (among (Filter.And []) pile))
-            (\pile (number, (r, f)) -> Monad.guard (Just r == among (Filter.And []) pile) *> Just (number, Maybe.fromMaybe (Filter.And []) f))
-            (\_ pile -> pile {Scope.parted = True, Scope.left = Nothing, Scope.sought = Nothing})
-            ( Grammar.choice
-                [ Grammar.both (Grammar.exactly "" Oracle.Filter.Singular) (Grammar.after (Noun.workedOut (Cost.articled Noun.Spell)) " from among them without paying its mana cost"),
-                  Scope.rarely (Grammar.both (Grammar.exactly "" Oracle.Filter.Singular) (Grammar.after (Noun.workedOut (Cost.articled Noun.Spell)) " from among those cards without paying its mana cost")),
-                  Grammar.both (Grammar.exactly "any number of " Oracle.Filter.Plural) (Grammar.after spells " from among them without paying their mana costs"),
-                  Scope.rarely (Grammar.both (Grammar.exactly "any number of " Oracle.Filter.Plural) (Grammar.after spells " from among those cards without paying their mana costs"))
-                ]
-            )
-      spells = Noun.workedOut . Noun.filtered $ Noun.phrase Noun.Spell Oracle.Filter.Plural
-      -- What the source exiled, as "hideaway" does (CR 702.75a).
-      hidden :: Grammar (Oracle.Filter.Number, (ObjectRef.ObjectRef, Maybe Noun.Conjunct))
-      hidden = Grammar.partial (const (Just hoard)) (\r -> Monad.guard (r == hoard)) (Grammar.admitting (\s _ -> Maybe.isNothing (Scope.pile s)) (Grammar.word "the exiled card without paying its mana cost"))
-      hoard = (Oracle.Filter.Plural, (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing False False), Nothing))
-      single = Grammar.partial (\(ref, f) -> Just (Oracle.Filter.Singular, (ref, f))) (\(number, x) -> Monad.guard (number == Oracle.Filter.Singular) *> Just x) one
-   in Grammar.embed offering match (Grammar.both verbs (Grammar.choice [single, several, hidden, Reference.laxly (Scope.rarely (Grammar.partial (Just . (,) Oracle.Filter.Singular . snd) (const Nothing) hidden))]))
-
 -- | What is of the number given, alone.
 ofNumber :: Oracle.Filter.Number -> Grammar (Oracle.Filter.Number, a) -> Grammar a
 ofNumber number = Grammar.partial (\(n, a) -> Monad.guard (n == number) *> Just a) (Just . (,) number)
+
+-- | What a permission is to play or to cast, from which zone, how many of them
+-- and of what kind.
+type Leave = (PermissionVerb.PermissionVerb, ((GrantZone.GrantZone, ObjectRef.ObjectRef), (Maybe PlayAllowance.PlayAllowance, Noun.Conjunct)))
 
 -- | "You may play that card this turn", "until the end of your next turn, you may
 -- cast those cards" (CR 611.2a), said of cards exiled.
 permitted :: Grammar Effect
 permitted =
-  let priced free e = case e of
-        Effect.GrantPlayFromExile g | free -> Effect.GrantPlayFromExile g {GrantPlayFromExile.alternativeCost = Just (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []))}
+  let none = Filter.And []
+      make (owned, (duration, (taken, paid))) = do
+        let ((verb, ((zone, ref), (most, f))), free) = taken
+        player <- case ref of
+          ObjectRef.InSlot slot | owned -> Just (PlayerRef.HoldersOfBound Holder.Owner Hop.Itself (NonEmpty.singleton slot))
+          _ -> Monad.guard (not owned) *> Just Reference.you
+        Just (granting (\g -> g {GrantPlayFromExile.player = player, GrantPlayFromExile.zone = zone, GrantPlayFromExile.alternativeCost = Monad.guard free *> Just (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [])), GrantPlayFromExile.upTo = most, GrantPlayFromExile.matching = f}) (permission duration verb ref paid))
+      granting f e = case e of
+        Effect.GrantPlayFromExile g -> Effect.GrantPlayFromExile (f g)
         _ -> e
-      zoned zone e = case e of
-        Effect.GrantPlayFromExile g -> Effect.GrantPlayFromExile g {GrantPlayFromExile.zone = zone}
-        _ -> e
-      make (owned, (duration, (((verb, (zone, ref)), free), spending))) = case (owned, priced free (zoned zone (permission duration verb ref spending))) of
-        (True, Effect.GrantPlayFromExile g) | ObjectRef.InSlot slot <- ref -> Just (Effect.GrantPlayFromExile g {GrantPlayFromExile.player = PlayerRef.HoldersOfBound Holder.Owner Hop.Itself (NonEmpty.singleton slot)})
-        (True, _) -> Nothing
-        (False, e) -> Just e
       match e = case e of
-        Effect.GrantPlayFromExile g -> Just (GrantPlayFromExile.player g /= Reference.you, (GrantPlayFromExile.duration g, (((GrantPlayFromExile.verb g, (GrantPlayFromExile.zone g, GrantPlayFromExile.ref g)), Maybe.isJust (GrantPlayFromExile.alternativeCost g)), GrantPlayFromExile.spending g)))
+        Effect.GrantPlayFromExile g ->
+          Just
+            ( GrantPlayFromExile.player g /= Reference.you,
+              ( GrantPlayFromExile.duration g,
+                ( ((GrantPlayFromExile.verb g, ((GrantPlayFromExile.zone g, GrantPlayFromExile.ref g), (GrantPlayFromExile.upTo g, GrantPlayFromExile.matching g))), Maybe.isJust (GrantPlayFromExile.alternativeCost g)),
+                  GrantPlayFromExile.spending g
+                )
+              )
+            )
         _ -> Nothing
       exiled = Grammar.admitting (\s _ -> fmap Scope.act (Scope.pile s) == Just Scope.Exiled)
       any_ = Grammar.choice [exiledly banned, elsewhere GrantZone.Graveyard interred, elsewhere GrantZone.AnyPublic milled]
@@ -987,48 +944,107 @@ permitted =
       milled s slot = Foldable.any (\d -> Scope.done d == slot && Foldable.elem (Text.pack "milled") (Scope.participles d)) (Scope.deeds s)
       exiledly :: Grammar ObjectRef.ObjectRef -> Grammar (GrantZone.GrantZone, ObjectRef.ObjectRef)
       exiledly = Grammar.embed ((,) GrantZone.Exile) (\(z, r) -> Monad.guard (z == GrantZone.Exile) *> Just r)
-      banned = Grammar.choice [exiled (ofNumber Oracle.Filter.Singular allowed), exiled (ofNumber Oracle.Filter.Plural allowed), unseen, gone False ["it", "that card"], gone True ["them", "those cards"], Scope.rarely (gone False ["the exiled card"])]
+      banned = Grammar.choice [exiled (ofNumber Oracle.Filter.Singular allowed), unseen False, Reference.inSlot Reference.culled, gone False ["it", "that card"], Scope.rarely (gone False ["the exiled card"])]
+      several_ = Grammar.choice [exiled (ofNumber Oracle.Filter.Plural allowed), unseen True, gone True ["them", "those cards"], Scope.rarely (gone True ["those exiled cards"])]
       -- What was exiled from elsewhere, as a target.
-      gone several literals = Reference.inSlot (Reference.banished several literals)
+      gone many literals = Reference.inSlot (Reference.banished many literals)
       -- What was exiled face down, whatever has been done with the rest since.
-      unseen =
-        let named several = if several then ["those cards", "the exiled cards"] else ["that card", "it", "the exiled card"]
-            worded s = foldMap (\(slot, several) -> fmap (\literal -> Grammar.exactly literal (ObjectRef.InSlot slot)) (named several)) (Scope.hidden s)
+      unseen many =
+        let named = if many then ["those cards", "the exiled cards"] else ["that card", "it", "the exiled card"]
+            worded s = foldMap (\(slot, number) -> Monad.guard (number == many) *> fmap (\literal -> Grammar.exactly literal (ObjectRef.InSlot slot)) named) (Scope.hidden s)
          in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (Grammar.choice (worded s)) s t, Grammar.render = \s r -> Grammar.render (Grammar.choice (worded s)) s r}
-      deed = Grammar.both does (Grammar.choice [Grammar.exactly "" False, Grammar.exactly " without paying its mana cost" True])
-      does =
+      deed =
         Grammar.choice
-          [ Grammar.both (Grammar.exactly "play " PermissionVerb.Play) any_,
-            Grammar.both (Grammar.exactly "cast " PermissionVerb.Cast) any_,
-            Grammar.both (Grammar.exactly "cast spells from among " PermissionVerb.Cast) (exiledly (exiled (ofNumber Oracle.Filter.Plural allowed)))
+          [ Grammar.both does (Grammar.choice [Grammar.exactly "" False, Grammar.exactly " without paying its mana cost" True]),
+            Grammar.both doing (Grammar.choice [Grammar.exactly "" False, Grammar.exactly " without paying their mana costs" True])
           ]
-      nextEnd = Duration.UntilNextStepOf NextStepOf.MkNextStepOf {NextStepOf.step = Phase.Ending EndingStep.EndStep, NextStepOf.player = Reference.you, NextStepOf.edge = StepEdge.Begins}
-      leading = [("until end of turn", Duration.UntilEndOfTurn), ("until the end of your next turn", Duration.UntilEndOfYourNextTurn)]
-      trailing = [("this turn", Duration.UntilEndOfTurn), ("until the end of your next turn", Duration.UntilEndOfYourNextTurn), ("until your next end step", nextEnd), ("until you exile another card with " <> Reference.self, Duration.UntilEvent DurationEvent.SourceExiledCard), ("for as long as it remains exiled", Duration.Indefinite), ("for as long as they remain exiled", Duration.Indefinite)]
-      mana =
-        let spent = ["that spell", "it", "those spells", "them"]
-            worded kind literal = fmap (\what -> Grammar.exactly (literal <> what) kind) spent
-         in Grammar.choice
-              ( Grammar.exactly "" ManaSpending.AsProduced
-                  : worded ManaSpending.AnyType ", and mana of any type can be spent to cast "
-                    <> worded (ManaSpending.AnyColor ManaFilter.Any) ", and you may spend mana as though it were mana of any color to cast "
-                    <> fmap Scope.rarely (worded ManaSpending.AnyType ", and you may spend mana as though it were mana of any type to cast ")
-              )
+      does = Grammar.choice [wholly PermissionVerb.Play (Grammar.before "play " any_), wholly PermissionVerb.Cast (Grammar.before "cast " any_), some]
+      wholly verb = Grammar.partial (\what -> Just (verb, (what, (Nothing, none)))) (\(v, (what, rest)) -> Monad.guard (v == verb && rest == (Nothing, none)) *> Just what)
+      -- "One of those cards", "up to two of those cards" (CR 601.3).
+      some :: Grammar Leave
+      some =
+        let plays = Grammar.partial (fmap PlayAllowance.Plays . Integer.toNatural) (\p -> case p of PlayAllowance.Plays n -> Just (toInteger n); PlayAllowance.EachCardTypeBut _ -> Nothing)
+            verbed verb literal = Grammar.partial (\(n, r) -> Just (verb, ((GrantZone.Exile, r), (Just n, none)))) (\(v, ((z, r), (n, f))) -> Monad.guard (v == verb && z == GrantZone.Exile && f == none) *> fmap (\k -> (k, r)) n) (Grammar.before literal (Grammar.both (Grammar.after (plays (Grammar.choice [Grammar.exactly "one" 1, Grammar.before "up to " Number.several])) " of ") several_))
+         in Grammar.choice [verbed PermissionVerb.Play "play ", verbed PermissionVerb.Cast "cast "]
+      -- Several, whose costs are several.
+      doing :: Grammar Leave
+      doing =
+        Grammar.choice
+          [ wholly PermissionVerb.Play (Grammar.before "play " (exiledly several_)),
+            wholly PermissionVerb.Cast (Grammar.before "cast " (exiledly several_)),
+            Grammar.partial
+              (\(f, r) -> Just (PermissionVerb.Cast, ((GrantZone.Exile, r), (Nothing, f))))
+              (\(v, ((z, r), (n, f))) -> Monad.guard (v == PermissionVerb.Cast && z == GrantZone.Exile && Maybe.isNothing n) *> Just (f, r))
+              (Grammar.before "cast " (Grammar.both (Noun.workedOut (Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Plural))) (Grammar.before " from among " several_)))
+          ]
+      nextly step = Duration.UntilNextStepOf NextStepOf.MkNextStepOf {NextStepOf.step = step, NextStepOf.player = Reference.you, NextStepOf.edge = StepEdge.Begins}
+      nextEnd = nextly (Phase.Ending EndingStep.EndStep)
+      leading =
+        [ ("until end of turn", Duration.UntilEndOfTurn),
+          ("until the end of your next turn", Duration.UntilEndOfYourNextTurn),
+          ("until your next turn", Duration.UntilNextTurnOf Reference.you),
+          ("until end of combat on your next turn", Duration.UntilEndOfCombatOnYourNextTurn),
+          ("during your next turn", Duration.DuringYourNextTurn),
+          ("until the beginning of your next upkeep", nextly (Phase.Beginning BeginningStep.Upkeep))
+        ]
+      -- Said in front of it more seldom than after it.
+      seldom = [("until your next end step", nextEnd)]
+      trailing =
+        [ ("this turn", Duration.UntilEndOfTurn),
+          ("until the end of your next turn", Duration.UntilEndOfYourNextTurn),
+          ("until your next end step", nextEnd),
+          ("until you exile another card with " <> Reference.self, Duration.UntilEvent DurationEvent.SourceExiledCard),
+          ("for as long as it remains exiled", Duration.Indefinite),
+          ("for as long as they remain exiled", Duration.Indefinite)
+        ]
+          <> Time.whiles
       remaining = Scope.rarely (Grammar.choice (fmap (\what -> Grammar.exactly ("for as long as " <> what <> " exiled") Duration.Indefinite) ["that card remains", "it remains", "those cards remain", "they remain"]))
       may = Grammar.choice [Grammar.exactly "you may " False, Grammar.exactly "its owner may " True]
+      spelled :: [(String, Duration.Duration)] -> Grammar Duration.Duration
+      spelled = Grammar.choice . fmap (uncurry Grammar.exactly)
       swapped = Grammar.partial (\(d, (o, x)) -> Just (o, (d, x))) (\(o, (d, x)) -> Just (d, (o, x)))
-      before_ = swapped (Grammar.both (Grammar.after (Grammar.choice (fmap (uncurry Grammar.exactly) leading <> [remaining])) ", ") (Grammar.both may deed))
-      after_ = Grammar.partial (\((o, a), b) -> Just (o, (b, a))) (\(o, (b, a)) -> Just ((o, a), b)) (Grammar.both (Grammar.both may deed) (Grammar.before " " (Grammar.choice (fmap (uncurry Grammar.exactly) trailing))))
-      shaped = Grammar.partial (\((o, (d, x)), m) -> Just (o, (d, (x, m)))) (\(o, (d, (x, m))) -> Just ((o, (d, x)), m)) (Grammar.both (Grammar.choice [before_, after_]) mana)
+      before_ = swapped (Grammar.both (Grammar.after (Grammar.choice [spelled leading, Scope.rarely (spelled seldom), remaining]) ", ") (Grammar.both may deed))
+      after_ = Grammar.partial (\((o, a), b) -> Just (o, (b, a))) (\(o, (b, a)) -> Just ((o, a), b)) (Grammar.both (Grammar.both may deed) (Grammar.before " " (Grammar.choice [spelled trailing, Scope.rarely (Grammar.exactly "until end of turn" Duration.UntilEndOfTurn)])))
+      -- "You may play them this turn without paying their mana costs".
+      freely =
+        let costless literal g = Grammar.partial (\(x, ()) -> Just (x, True)) (\(x, free) -> Monad.guard free *> Just (x, ())) (Grammar.both g (Grammar.word literal))
+         in Scope.rarely $
+              Grammar.partial
+                (\((o, (d, x)), free) -> Just (o, (d, (x, free))))
+                (\(o, (d, (x, free))) -> Just ((o, (d, x)), free))
+                (Grammar.choice [costless " without paying its mana cost" (timely does), costless " without paying their mana costs" (timely doing)])
+      timely g = Grammar.partial (\((o, a), b) -> Just (o, (b, a))) (\(o, (b, a)) -> Just ((o, a), b)) (Grammar.both (Grammar.both may g) (Grammar.before " " (spelled trailing)))
+      shaped = Grammar.partial (\((o, (d, x)), m) -> Just (o, (d, (x, m)))) (\(o, (d, (x, m))) -> Just ((o, (d, x)), m)) (Grammar.both (Grammar.choice [before_, after_, freely]) spendable)
+      -- "You may cast it if it's a creature spell", of whichever face is cast.
+      suited =
+        Grammar.partial
+          (\((o, (d, ((v, (w, (n, f))), free))), g) -> Monad.guard (f == none) *> Just (o, (d, (((v, (w, (n, g))), free), ManaSpending.AsProduced))))
+          (\(o, (d, (((v, (w, (n, g))), free), m))) -> Monad.guard (g /= none && m == ManaSpending.AsProduced) *> Just ((o, (d, ((v, (w, (n, none))), free))), g))
+          (Grammar.both (Grammar.choice [before_, after_]) (Grammar.before " if it's " (Noun.workedOut (Cost.articled Noun.Spell))))
+      whole = Grammar.partial make (\e -> Monad.mfilter ((== Just e) . make) (match e))
       -- "You may play it if you control a Kavu", asked whenever it is played.
-      gated = Grammar.partial (\(e, c) -> fmap (conditioned c) (make e)) ungated (Grammar.both shaped (Grammar.before " if " Syntax.Condition.condition))
-      conditioned c e = case e of
-        Effect.GrantPlayFromExile g -> Effect.GrantPlayFromExile g {GrantPlayFromExile.condition = Just c}
-        _ -> e
+      gated = Grammar.partial (\(e, c) -> Just (conditioned c e)) ungated (Grammar.both (whole shaped) (Grammar.before " if " Syntax.Condition.condition))
+      -- "During any turn you attacked with ~, you may play that card".
+      during = Grammar.partial (\(c, e) -> Just (conditioned c e)) (fmap (\(e, c) -> (c, e)) . ungated) (Grammar.both (Grammar.before "during any turn " (Grammar.after (Syntax.Condition.attacked "") ", ")) (whole (Grammar.partial (\(o, x) -> Just (o, (Duration.Indefinite, (x, ManaSpending.AsProduced)))) (\(o, (d, (x, m))) -> Monad.guard (d == Duration.Indefinite && m == ManaSpending.AsProduced) *> Just (o, x)) (Grammar.both may deed))))
+      conditioned c = granting (\g -> g {GrantPlayFromExile.condition = Just c})
       ungated e = case e of
-        Effect.GrantPlayFromExile g | Just c <- GrantPlayFromExile.condition g -> let plain = Effect.GrantPlayFromExile g {GrantPlayFromExile.condition = Nothing} in fmap (\x -> (x, c)) (Monad.mfilter ((== Just plain) . make) (match plain))
+        Effect.GrantPlayFromExile g | Just c <- GrantPlayFromExile.condition g -> Just (Effect.GrantPlayFromExile g {GrantPlayFromExile.condition = Nothing}, c)
         _ -> Nothing
-   in Grammar.choice [Grammar.partial make (\e -> Monad.mfilter ((== Just e) . make) (match e)) shaped, gated]
+   in Grammar.choice [whole shaped, whole suited, gated, during]
+
+-- | What mana may be spent to cast what "that spell" is (CR 118.14, CR 609.4b).
+spendable :: Grammar ManaSpending.ManaSpending
+spendable =
+  let spent = ["that spell", "it", "those spells", "them"]
+      worded kind literal = fmap (\what -> Grammar.exactly (literal <> what) kind) spent
+      colored = worded (ManaSpending.AnyColor ManaFilter.Any)
+   in Grammar.choice
+        ( Grammar.exactly "" ManaSpending.AsProduced
+            : worded ManaSpending.AnyType ", and mana of any type can be spent to cast "
+              <> colored ", and you may spend mana as though it were mana of any color to cast "
+              <> worded (ManaSpending.AnyColor (ManaFilter.OfType ManaType.Colorless)) ", and you may spend colorless mana as though it were mana of any color to cast "
+              <> fmap Scope.rarely (colored " and you may spend mana as though it were mana of any color to cast " <> worded ManaSpending.AnyType " and mana of any type can be spent to cast " <> worded ManaSpending.AnyType ", and you may spend mana as though it were mana of any type to cast ")
+        )
 
 putting :: ObjectRef.ObjectRef -> (Zone.Zone, (TapState.TapState, LibraryPlacement.LibraryPlacement)) -> Effect
 putting ref (zone, (tapped, placement)) =

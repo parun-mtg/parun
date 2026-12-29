@@ -1248,6 +1248,12 @@ banished several_ literals =
           Grammar.render = \s slot -> Monad.guard (Foldable.elem slot (held s)) *> fmap (\w -> (Text.pack w, reading slot s)) literals
         }
 
+-- | "The exiled card", taken from among others, some time ago.
+culled :: Grammar SlotName.SlotName
+culled =
+  let worded s = Grammar.choice (foldMap (\(slot, many) -> [Grammar.exactly (if many then "the exiled cards" else "the exiled card") slot]) (Monad.guard (Maybe.isNothing (Scope.exiled s)) *> Scope.culled s))
+   in noting reading Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the exiled card"], Grammar.parse = \s t -> Grammar.parse (worded s) s t, Grammar.render = \s slot -> Grammar.render (worded s) s slot}
+
 -- | "Target creature and all other creatures with the same name as that
 -- creature", "and each other creature that shares a color with it", which the
 -- target is one of (CR 201.2).
@@ -1373,6 +1379,12 @@ filling name get set named g =
             Nothing -> Grammar.render g s e
             Just slot -> fmap (fmap (filled slot e)) (Grammar.render g s (set Nothing e))
         }
+
+-- | 'filling' of such instructions alone.
+fillingSuch :: (e -> Bool) -> String -> (e -> Maybe SlotName.SlotName) -> (Maybe SlotName.SlotName -> e -> e) -> (SlotName.SlotName -> e -> Scope.Scope -> Scope.Scope) -> Grammar e -> Grammar e
+fillingSuch such name get set named g =
+  let whole = filling name (\e -> if such e then get e else Just (SlotName.MkSlotName Text.empty)) set named g
+   in whole {Grammar.render = \s e -> Grammar.render (if such e then whole else g) s e}
 
 -- | 'filling', where a later word asks by one of these phrases. Looking ahead for
 -- them only saves reading every such instruction twice.

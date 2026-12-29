@@ -178,7 +178,19 @@ seeking person who becoming =
         _ -> []
       isOne (((many, _), _), _) = many == (Just (Quantity.Literal 1), False)
       ending s = becoming verb (if who == Reference.you then "your" else "their") (if searchedOf s /= own then Others else if eitherOf s then Whichever else Own)
-   in Grammar.depending (Grammar.before (verb "search") (Grammar.after where_ " for ")) told $ \s ->
+      exiles e = case e of
+        Effect.Search x -> Search.destination x == SearchDestination.Exile
+        _ -> False
+      slotted e = case e of
+        Effect.Search x -> Search.slot x
+        _ -> Nothing
+      held slot e = case e of
+        Effect.Search x -> Effect.Search x {Search.slot = slot}
+        _ -> e
+      several e = case e of
+        Effect.Search x -> Search.quantity x /= Just (Quantity.Literal 1)
+        _ -> False
+   in Reference.fillingSuch exiles "exiled" slotted held (\slot e s -> s {Scope.exiled = Just (slot, several e)}) . Grammar.depending (Grammar.before (verb "search") (Grammar.after where_ " for ")) told $ \s ->
         Grammar.embed (make s) match $
           Grammar.choice
             [ Grammar.admitting (const isOne) (Grammar.both (Grammar.partial (\f -> Just (((Just (Quantity.Literal 1), False), f), (Set.empty, Nothing))) (\((_, f), alike) -> Monad.guard (alike == (Set.empty, Nothing)) *> Just f) oneSought) (ending s Oracle.Filter.Singular)),

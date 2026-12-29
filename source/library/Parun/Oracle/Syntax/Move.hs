@@ -3,6 +3,7 @@
 -- What moves an object to another zone (CR 400.7), and what names it after.
 module Parun.Oracle.Syntax.Move where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Maybe as Maybe
@@ -228,19 +229,15 @@ returning =
 exiling :: Grammar Effect -> Grammar Effect
 exiling g =
   let zoned zone e = case e of
-        Effect.MoveToZone m | MoveToZone.zone m == zone, Maybe.isNothing (MoveToZone.duration m) -> Just m
+        Effect.MoveToZone m | MoveToZone.zone m == zone -> Just m
         _ -> Nothing
       set slot e = case e of
         Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.slot = slot}
         _ -> e
-      -- A move elsewhere is offered no slot.
-      get zone e = maybe (Just (SlotName.MkSlotName Text.empty)) MoveToZone.slot (zoned zone e)
       numerous s = Scope.plural s || Maybe.isJust (Scope.gathered s)
       away slot _ s = s {Scope.exiled = Just (slot, numerous s)}
       back slot _ s = s {Scope.antecedent = [slot], Scope.arrived = Just slot, Scope.called = [], Scope.gathered = Nothing, Scope.plural = maybe (Scope.plural s) snd (Scope.exiled s), Scope.exiled = Nothing}
-      within zone name named base =
-        let whole = Reference.filling name (get zone) set named base
-         in whole {Grammar.render = \s e -> if Maybe.isJust (zoned zone e) then Grammar.render whole s e else Grammar.render base s e}
+      within zone name = Reference.fillingSuch (Maybe.isJust . zoned zone) name (zoned zone Monad.>=> MoveToZone.slot) set
       lost e after = case zoned Zone.Exile e of
         Just m | Maybe.isNothing (MoveToZone.slot m), ObjectRef.InSlot slot <- MoveToZone.ref m -> after {Scope.adrift = Just slot}
         _ -> after

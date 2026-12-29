@@ -100,27 +100,15 @@
                       }
                     },
                     "filter": {
-                      "type": "And",
+                      "type": "Or",
                       "value": [
                         {
-                          "type": "Or",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Instant"
-                            },
-                            {
-                              "type": "HasCardType",
-                              "value": "Sorcery"
-                            }
-                          ]
+                          "type": "HasCardType",
+                          "value": "Instant"
                         },
                         {
-                          "type": "HeldByBound",
-                          "value": {
-                            "holder": "Owner",
-                            "slot": "eachPlayer"
-                          }
+                          "type": "HasCardType",
+                          "value": "Sorcery"
                         }
                       ]
                     },
@@ -131,10 +119,8 @@
                     "pool": {
                       "type": "CardsInGraveyard",
                       "value": {
-                        "type": "Scoped",
-                        "value": {
-                          "type": "Opponent"
-                        }
+                        "type": "InSlot",
+                        "value": "eachPlayer"
                       }
                     }
                   }

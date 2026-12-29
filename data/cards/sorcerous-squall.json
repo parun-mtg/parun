@@ -74,22 +74,16 @@
                         "withoutPayingManaCost": true
                       },
                       "ref": {
-                        "type": "EachCard",
+                        "type": "EachCardInGraveyard",
                         "value": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "IsInZone",
-                              "value": "Graveyard"
-                            },
-                            {
-                              "type": "HeldByBound",
-                              "value": {
-                                "holder": "Owner",
-                                "slot": "target"
-                              }
-                            }
-                          ]
+                          "filter": {
+                            "type": "And",
+                            "value": []
+                          },
+                          "graveyards": {
+                            "type": "InSlot",
+                            "value": "target"
+                          }
                         }
                       },
                       "slot": "cast"

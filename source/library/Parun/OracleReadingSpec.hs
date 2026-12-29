@@ -10,6 +10,7 @@ module Parun.OracleReadingSpec where
 
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
+import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
@@ -73,6 +74,9 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastFromZone as CastFromZone
+import qualified Parun.Types.CastOffer as CastOffer
+import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.ChangeCount as ChangeCount
@@ -155,12 +159,14 @@ import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ModifyTarget as ModifyTarget
+import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.PayGate as PayGate
@@ -702,9 +708,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Trample. This ability costs {1} less to activate during your turn.",
         "Boast \8212 Flying",
         "Boast \8212 When ~ enters, draw a card.",
-        "You may cast ~ from your hand.",
-        -- The card would be the one this ability exiles.
-        "Exile target creature card from your graveyard. You may cast the exiled card without paying its mana cost."
+        "You may cast ~ from your hand."
       ]
       (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty {Scope.permanent = True} (Text.toLower (Text.pack text))) [])
 
@@ -3259,6 +3263,96 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     unread permanent "return target creature card from a graveyard to its owner's hand. if you gained life this turn, put that card into your hand instead."
     -- What a token's creator exiled, which another pile holds.
     unread permanent {Scope.quoted = True} "when ~ leaves the battlefield, return the exiled card to its owner's graveyard."
+
+  -- CR 601.3, CR 608.2g, CR 611.2a.
+  Spec.it s "reads what may be cast, whence, how long and for what" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        rare scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        top = "Exile the top card of your library. "
+        shown = "Target opponent reveals their hand. You may cast an instant or sorcery spell from among those cards without paying its mana cost."
+    Foldable.traverse_
+      (rare Scope.empty)
+      [ top <> "Until your next turn, you may cast it if it's an instant or sorcery spell.",
+        top <> "Until your next end step, you may play that card.",
+        top <> "Until end of combat on your next turn, you may play that card.",
+        top <> "During your next turn, you may play that card.",
+        top <> "Until end of turn, you may cast that card and you may spend mana as though it were mana of any color to cast that spell.",
+        top <> "You may cast that card. If you don't, ~ deals 2 damage to each opponent.",
+        "Exile the top three cards of your library. You may play them this turn without paying their mana costs.",
+        "Exile the top three cards of your library. You may play up to two of those cards until the end of your next turn.",
+        "Exile the top three cards of your library. Until end of turn, you may cast noncreature spells from among those cards without paying their mana costs.",
+        "Each opponent exiles the top card of their library. You may cast up to two spells from among cards exiled this way without paying their mana costs.",
+        "Each opponent exiles cards from the top of their library until they exile a nonland card. You may cast any number of spells from among those nonland cards without paying their mana costs.",
+        "Exile cards from the top of your library until you exile a nonland card. You may cast that card by discarding a card rather than paying its mana cost.",
+        "Exile cards from the top of your library until you exile a nonland card. You may cast that card by paying an amount of {E} equal to its mana value rather than paying its mana cost.",
+        "Look at the top six cards of your library. You may cast a spell from among them with mana value less than or equal to the greatest power among creatures you control without paying its mana cost. Put the rest on the bottom of your library in a random order.",
+        "Look at the top four cards of your library. You may exile a creature card from among them. Put the rest on the bottom of your library in a random order. Until end of turn, you may cast the exiled card without paying its mana cost.",
+        "Exile target nonland permanent. You may cast that card for as long as it remains exiled, and you may spend colorless mana as though it were mana of any color to cast that spell.",
+        "Counter target spell. If that spell is countered this way, exile it instead of putting it into its owner's graveyard. You may cast that card without paying its mana cost for as long as it remains exiled.",
+        "Counter target spell. You may cast a creature spell from your graveyard with mana value less than or equal to that spell's mana value without paying its mana cost.",
+        shown,
+        "You may play target Elemental card from your graveyard without paying its mana cost.",
+        "Until end of turn, you may cast target sorcery card from your graveyard without paying its mana cost. If that spell would be put into your graveyard, exile it instead.",
+        "You may cast target instant or sorcery card from a graveyard, and mana of any type can be spent to cast that spell.",
+        "Until end of turn, you may cast spells from your hand without paying their mana costs."
+      ]
+    Foldable.traverse_
+      (rare permanent)
+      [ "Whenever ~ attacks, exile the top card of your library. During any turn you attacked with three or more creatures, you may play that card.",
+        "Whenever ~ attacks, until end of turn, you may play a card exiled with ~.",
+        "Whenever ~ dies, you may cast a card exiled with ~ without paying its mana cost.",
+        "When ~ enters, exile the top card of your library. You may play that card for as long as you control ~.",
+        "When ~ enters, for each opponent, you may cast up to one target instant or sorcery card from that player's graveyard without paying its mana cost. If a spell cast this way would be put into a graveyard, exile it instead.",
+        "Whenever ~ deals combat damage to a player, you may cast a creature spell from that player's graveyard this turn, and you may spend mana as though it were mana of any color to cast that spell.",
+        "{T}: You may cast a creature spell from your graveyard this turn.",
+        "Any player may cast creature spells with mana value 3 or less without paying their mana costs and as though they had flash.",
+        "You may cast creature spells by paying {E} rather than paying their mana costs. If you cast a spell this way, you may cast it as though it had flash.",
+        "Once during each of your turns, you may cast a spell from your hand by paying life equal to its mana value rather than paying its mana cost.",
+        "Once each turn, you may pay {0} rather than pay the mana cost for a creature spell you cast from exile.",
+        "You may collect evidence 10 rather than pay the mana cost for spells you cast.",
+        "During your turn, you may cast instant and sorcery spells from your graveyard by paying 1 life in addition to their other costs.",
+        "You may cast spells from the top of your library by sacrificing a nonland permanent in addition to paying their other costs.",
+        "Once during each of your turns, you may cast a creature spell from your graveyard by exiling three other cards from your graveyard in addition to paying its other costs.",
+        "You may cast artifact spells from your graveyard. If you cast a spell this way, that artifact enters with a finality counter on it.",
+        "Once during each of your turns, you may cast an instant or sorcery spell from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead.",
+        "During your turn, if an opponent lost life this turn, you may play lands and cast spells from among cards exiled with ~.",
+        "You may play historic lands and cast historic spells from the top of your library.",
+        "You may play Forests from your graveyard.",
+        "You may play lands and cast spells from the top of any player's library.",
+        "As long as you control a green permanent, you may cast ~ as though it had flash."
+      ]
+    let slot = SlotName.MkSlotName . Text.pack
+        triggers scope text = Maybe.mapMaybe (\a -> case a of Ability.Triggered t -> Just t; _ -> Nothing) (Ability.parse scope (Text.pack text))
+        offers scope text = do
+          ability <- Ability.parse scope (Text.pack text)
+          modal <- case ability of
+            Ability.Spell m -> [m]
+            Ability.Triggered t -> [TriggeredAbility.modal t]
+            _ -> []
+          clause <- Foldable.toList (Modal.modes modal) >>= Foldable.toList . Mode.clauses
+          Maybe.mapMaybe (\e -> case e of Effect.OfferCast o -> Just o; _ -> Nothing) (Foldable.toList (Clause.effects clause))
+    -- It triggers where the card is (CR 113.6m).
+    Spec.assertEqWith s "from the graveyard" (fmap TriggeredAbility.functionsFrom (triggers permanent "whenever another phoenix you control dies, you may cast ~ from your graveyard.")) [Set.singleton Zone.Graveyard]
+    Spec.assertEqWith s "elsewhere" (fmap TriggeredAbility.functionsFrom (triggers permanent "whenever another phoenix you control dies, you may cast target creature card from your graveyard.")) [Set.empty]
+    -- "Other" than the spell, which has left the graveyard (CR 601.2a).
+    Spec.assertEqWith
+      s
+      "other cards"
+      ( do
+          a <- Ability.parse permanent (Text.pack "you may cast creature spells from your graveyard by exiling three other cards from your graveyard in addition to paying their other costs.")
+          PlayerEffect.CastFrom c <- fmap PlayerStaticAbility.effect (Maybe.fromMaybe [] (Ability.ruled a))
+          CostComponent.MoveCardsFromGraveyard m <- CastFromZone.additionalCosts c
+          pure (MoveCardsFromGraveyard.whichCards m)
+      )
+      [Filter.And []]
+    -- One card for each opponent, each of which may be cast.
+    Spec.assertEqWith s "one each" (fmap OfferCast.repetition (offers permanent "when ~ enters, for each opponent, you may cast up to one target instant card from that player's graveyard without paying its mana cost.")) [CastRepetition.AnyNumber]
+    Spec.assertEqWith s "one" (fmap OfferCast.repetition (offers permanent "when ~ enters, you may cast target instant card from your graveyard without paying its mana cost.")) [CastRepetition.Once]
+    -- The card exiled, though the rest have been put elsewhere since.
+    Spec.assertEqWith s "the exiled card" (fmap OfferCast.ref (offers Scope.empty "look at the top four cards of your library. exile one of them and put the rest on the bottom of your library in a random order. you may cast the exiled card without paying its mana cost.")) [Just (ObjectRef.InSlot (slot "exiled"))]
+    Spec.assertEqWith s "the card just exiled" (fmap OfferCast.ref (offers Scope.empty "exile target creature card from your graveyard. you may cast the exiled card without paying its mana cost.")) [Just (ObjectRef.InSlot (slot "exiled"))]
+    -- Of the spell, not of the card (CR 709.3a).
+    Spec.assertEqWith s "asked of the spell" (fmap (CastOffer.restriction . OfferCast.offer) (offers Scope.empty (fmap Char.toLower shown))) [Just (Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery])]
 
   Spec.it s "reads what a number counts" $ do
     let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}

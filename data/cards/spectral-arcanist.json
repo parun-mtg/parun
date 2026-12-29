@@ -85,6 +85,35 @@
                         "type": "OfferCast",
                         "value": {
                           "offer": {
+                            "restriction": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "Or",
+                                  "value": [
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Instant"
+                                    },
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Sorcery"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "Measures",
+                                  "value": {
+                                    "comparison": "AtMost",
+                                    "measure": "ManaValue",
+                                    "operand": {
+                                      "type": "AmountInSlot",
+                                      "value": "spirits"
+                                    }
+                                  }
+                                }
+                              ]
+                            },
                             "withoutPayingManaCost": true
                           },
                           "ref": {
@@ -92,32 +121,7 @@
                             "value": {
                               "filter": {
                                 "type": "And",
-                                "value": [
-                                  {
-                                    "type": "Or",
-                                    "value": [
-                                      {
-                                        "type": "HasCardType",
-                                        "value": "Instant"
-                                      },
-                                      {
-                                        "type": "HasCardType",
-                                        "value": "Sorcery"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "type": "Measures",
-                                    "value": {
-                                      "comparison": "AtMost",
-                                      "measure": "ManaValue",
-                                      "operand": {
-                                        "type": "AmountInSlot",
-                                        "value": "spirits"
-                                      }
-                                    }
-                                  }
-                                ]
+                                "value": []
                               },
                               "graveyards": {
                                 "type": "Scoped",

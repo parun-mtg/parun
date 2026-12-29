@@ -7,6 +7,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Prose as Prose
@@ -79,10 +80,16 @@ stack =
                 ]
           ]
       onto zone = CounterDestination.MkCounterDestination {CounterDestination.zone = zone, CounterDestination.position = CounteredEnd.defaultValue, CounterDestination.only = Nothing, CounterDestination.slot = Nothing}
-   in Grammar.embed
-        (\(r, to) -> Effect.Counter Counter.MkCounter {Counter.ref = r, Counter.slot = Nothing, Counter.sources = Nothing, Counter.instead = to})
-        (\e -> case e of Effect.Counter c -> Just (Counter.ref c, Counter.instead c); _ -> Nothing)
-        (Grammar.before "counter " (Grammar.both spell going))
+      -- What is exiled so, which "that card" then is.
+      named = Reference.fillingSuch (Maybe.isJust . banished) "exiled" (banished Monad.>=> CounterDestination.slot) (\slot e -> case e of Effect.Counter c -> Effect.Counter c {Counter.instead = fmap (\d -> d {CounterDestination.slot = slot}) (Counter.instead c)}; _ -> e) (\slot _ s -> s {Scope.exiled = Just (slot, False)})
+      banished e = case e of
+        Effect.Counter c -> Monad.mfilter ((== Zone.Exile) . CounterDestination.zone) (Counter.instead c)
+        _ -> Nothing
+   in named $
+        Grammar.embed
+          (\(r, to) -> Effect.Counter Counter.MkCounter {Counter.ref = r, Counter.slot = Nothing, Counter.sources = Nothing, Counter.instead = to})
+          (\e -> case e of Effect.Counter c -> Just (Counter.ref c, Counter.instead c); _ -> Nothing)
+          (Grammar.before "counter " (Grammar.both spell going))
 
 -- | "For each kind of counter on target permanent, put another counter of that
 -- kind on it or remove one from it" (CR 122.1).
