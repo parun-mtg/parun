@@ -1022,9 +1022,16 @@ main.home .your-decks {
 
 #app .deck-row-name {
   flex: 1 1 0;
+  padding-inline: 0;
   min-width: 0;
   font-weight: 600;
   text-align: left;
+}
+
+@media (max-width: 359px) {
+  .deck-rows .muted {
+    display: none;
+  }
 }
 
 /* The games finished here (Parun.Web.History): on the home screen the
@@ -1239,6 +1246,19 @@ main.lobby.new-game {
     align-self: start;
     height: calc(100dvh - var(--bar-height));
     overflow-y: auto;
+  }
+
+  /* Start keeps to the column's foot however many seats scroll above it. */
+  .new-game .seats:has(> .lobby-start) {
+    padding-bottom: 0;
+  }
+
+  .new-game .lobby-start {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding-bottom: 16px;
+    background: var(--surface);
   }
 }
 
@@ -2053,8 +2073,9 @@ table.standings {
     flex-basis: 100%;
   }
 
-  .browser-head button {
+  #app .browser-head button {
     flex: 1;
+    text-align: center;
   }
 }
 
@@ -2109,6 +2130,7 @@ table.standings {
 /* The filters, folded away until opened, a row under the search box. */
 .deck-filters {
   flex-basis: 100%;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2117,6 +2139,11 @@ table.standings {
 
 .deck-filters:not(.open) {
   display: none;
+}
+
+.deck-filters select {
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* The colour toggles: pressed ones take a heavier, text-coloured edge. */
@@ -2237,6 +2264,10 @@ table.standings {
 .pips {
   flex: none;
   font-size: 0.9rem;
+}
+
+.pips:empty {
+  display: none;
 }
 
 .deck-format,
@@ -2457,6 +2488,10 @@ table.standings {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
+}
+
+.fold.import > * + * {
+  margin-top: 0.6em;
 }
 
 .import h2,
