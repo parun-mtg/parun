@@ -89,6 +89,9 @@
               "player": "You"
             }
           },
+          "functionsFrom": [
+            "Graveyard"
+          ],
           "intervening": {
             "type": "Compares",
             "value": {

@@ -120,6 +120,9 @@
               "recipient": "AnyPlayer"
             }
           },
+          "functionsFrom": [
+            "Graveyard"
+          ],
           "intervening": {
             "type": "Compares",
             "value": {

@@ -231,6 +231,11 @@ component self named c =
         CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every (Filter.Type.And []) _ Nothing axes) | Set.null axes -> [Text.pack "Discard your hand"]
         CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Announced _)) (Filter.Type.And []) CardSelection.ByChoice Nothing axes) | Set.null axes -> [Text.pack "Discard X cards"]
         CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand ObjectCount.Every (Filter.Type.And []) Nothing) -> [Text.pack "Reveal your hand"]
+        -- Free: "in your hand", as a morph cost says it.
+        CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand (ObjectCount.Exactly (CostAmount.Fixed n)) f Nothing) -> do
+          p <- Filter.phrase f named
+          shown <- some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] []))
+          fmap ((Text.pack "Reveal " <> shown) <>) [Text.pack " from your hand", Text.pack " in your hand"]
         CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) f CardSelection.AtRandom Nothing axes) | Set.null axes -> do
           p <- Filter.phrase f named
           fmap (\phrase -> Text.pack "Discard " <> phrase <> Text.pack " at random") (some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] [])))

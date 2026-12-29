@@ -267,7 +267,7 @@ original :: Grammar ObjectRef.ObjectRef
 original =
   let -- A graveyard's card, exiled, is what it became. A permanent is copied as it
       -- last existed (CR 608.2h).
-      buried s = Foldable.any (\slot -> Scope.interred s == Just slot && (Maybe.isJust (Scope.exiled s) || Scope.adrift s == Just slot)) (Scope.antecedent s)
+      buried s = Foldable.any (\slot -> fmap fst (Scope.interred s) == Just slot && (Maybe.isJust (Scope.exiled s) || Scope.adrift s == Just slot)) (Scope.antecedent s)
       pile f = EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = f, EachCardInExiledPile.top = False, EachCardInExiledPile.departed = False}
       one = ObjectRef.OneAmong CardSelection.ByChoice . ObjectRef.EachCardInExiledPile . pile . Just
       held = Grammar.embed one (\r -> case r of ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.EachCardInExiledPile p) | Just f <- EachCardInExiledPile.filter p, r == one f -> Just f; _ -> Nothing)

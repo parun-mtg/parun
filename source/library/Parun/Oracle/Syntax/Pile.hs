@@ -983,7 +983,7 @@ permitted =
       elsewhere zone within = Grammar.embed ((,) zone . ObjectRef.InSlot) (\(z, r) -> case r of ObjectRef.InSlot slot | z == zone -> Just slot; _ -> Nothing) (Grammar.admitting within (Grammar.choice [Reference.pronoun "that card", Reference.pronoun "it"]))
       -- "Choose target artifact card in your graveyard. You may cast that card
       -- this turn", "mill a card. You may play that card this turn".
-      interred s slot = Scope.interred s == Just slot && Scope.adrift s /= Just slot && Maybe.isNothing (Scope.exiled s)
+      interred s slot = fmap fst (Scope.interred s) == Just slot && Scope.adrift s /= Just slot && Maybe.isNothing (Scope.exiled s)
       milled s slot = Foldable.any (\d -> Scope.done d == slot && Foldable.elem (Text.pack "milled") (Scope.participles d)) (Scope.deeds s)
       exiledly :: Grammar ObjectRef.ObjectRef -> Grammar (GrantZone.GrantZone, ObjectRef.ObjectRef)
       exiledly = Grammar.embed ((,) GrantZone.Exile) (\(z, r) -> Monad.guard (z == GrantZone.Exile) *> Just r)
