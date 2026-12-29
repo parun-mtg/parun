@@ -2,22 +2,25 @@
 
 A set is complete when `data/decks/sets/<set>/all.txt` lists it: the suite
 reads every list, so its cards stay in the pool. `data/decks/sets.json` holds
-each set's name and release date. #8355 lists the sets still open.
+each set's name and release date. What is still missing: #16376 (un-cards),
+#16377 (digital-only), #16378 (playtest), #16379 (challenge decks), #16380
+(draft matters) and #16381 (planes).
 
 ## Left out
 
-The owner's calls. Every other card of these sets is in the pool.
+The owner's calls: for good where no issue is open, and until its issue lands
+otherwise. Every other card of these sets is in the pool.
 
 | Set | Left out |
 | --- | --- |
 | Unlimited (2ED) | Chaos Orb, a dexterity card (#250) |
 | Legends (LEG) | Falling Star, a dexterity card |
-| Conspiracy (CNS), no list | 9 conspiracies; 7 cards that matter only in the draft (#15834) |
-| Conspiracy: Take the Crown (CN2), no list | 11 conspiracies; 5 cards that matter only in the draft (#15834) |
-| Secret Lair Drop (SLD), no list | 6 un-cards: Applejack, Blacker Lotus, Fluttershy, Pinkie Pie, Rainbow Dash and the sticker sheet (#15834) |
-| The List (PLST), no list | The conspiracies Hymn of the Wilds and Iterative Analysis; Agent of Acquisitions and Cogwork Librarian, which matter only while drafting (#15834) |
-| Mystery Booster 2 (MB2), no list | Its 115 playtest cards (#15834) |
-| Black Lotus Unknown Planechase (OUNK), Secret Lair Showcase Planes (PSSC) | Every plane printed only there (#9989) |
+| Conspiracy (CNS), no list | 9 conspiracies; 7 cards that matter only in the draft (#16380) |
+| Conspiracy: Take the Crown (CN2), no list | 11 conspiracies; 5 cards that matter only in the draft (#16380) |
+| Secret Lair Drop (SLD), no list | 6 un-cards: Applejack, Blacker Lotus, Fluttershy, Pinkie Pie, Rainbow Dash and the sticker sheet (#16376) |
+| The List (PLST), no list | The conspiracies Hymn of the Wilds and Iterative Analysis; Agent of Acquisitions and Cogwork Librarian, which matter only while drafting (#16380) |
+| Mystery Booster 2 (MB2), no list | Its playtest cards (#16378) |
+| Black Lotus Unknown Planechase (OUNK), Secret Lair Showcase Planes (PSSC) | Every plane printed only there (#16381) |
 
 ## Unfiled leads
 

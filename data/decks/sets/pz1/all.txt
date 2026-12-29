@@ -1,0 +1,149 @@
+1 Abyssal Persecutor
+1 Aethersnatch
+1 Anger
+1 Animar, Soul of Elements
+1 Anya, Merciless Angel
+1 Arachnogenesis
+1 Arcane Sanctum
+1 Arjun, the Shifting Flame
+1 Awaken the Sky Tyrant
+1 Banshee of the Dread Choir
+1 Basalt Monolith
+1 Bastion Protector
+1 Behemoth Sledge
+1 Blade of Selves
+1 Bloodspore Thrinax
+1 Bojuka Bog
+1 Brainstorm
+1 Brawn
+1 Broodbirth Viper
+1 Caller of the Pack
+1 Centaur Vinecrasher
+1 Chaos Warp
+1 Command Beacon
+1 Command Tower
+1 Compulsive Research
+1 Containment Priest
+1 Corpse Augur
+1 Crumbling Necropolis
+1 Cultivate
+1 Dack Fayden
+1 Daretti, Scrap Savant
+1 Dawnbreak Reclaimer
+1 Daxos the Returned
+1 Daxos's Torment
+1 Deadly Tempest
+1 Deceiver Exarch
+1 Decree of Pain
+1 Deep Analysis
+1 Desertion
+1 Diaochan, Artful Beauty
+1 Dragonlair Spider
+1 Dread Summons
+1 Dreadship Reef
+1 Dream Pillager
+1 Duplicant
+1 Edric, Spymaster of Trest
+1 Electrolyze
+1 Eternal Witness
+1 Ezuri's Predation
+1 Ezuri, Claw of Progress
+1 Fact or Fiction
+1 Faithless Looting
+1 Fiery Confluence
+1 Firespout
+1 Flametongue Kavu
+1 Flusterstorm
+1 Freyalise, Llanowar's Fury
+1 Fungal Reaches
+1 Ghave, Guru of Spores
+1 Ghostly Prison
+1 Gigantoplasm
+1 Goblin Sharpshooter
+1 Grasp of Fate
+1 Great Oak Guardian
+1 Harmonize
+1 Herald of the Host
+1 Homeward Path
+1 Hull Breach
+1 Illusory Ambusher
+1 Invigorate
+1 Jungle Shrine
+1 Kaalia of the Vast
+1 Kalemne's Captain
+1 Kalemne, Disciple of Iroas
+1 Karlov of the Ghost Council
+1 Kaseto, Orochi Archmage
+1 Khalni Garden
+1 Krosan Grip
+1 Krosan Verge
+1 Lightning Greaves
+1 Loyal Retainers
+1 Maelstrom Wanderer
+1 Magus of the Wheel
+1 Marchesa, the Black Rose
+1 Mazirek, Kraul Death Priest
+1 Meren of Clan Nel Toth
+1 Meteor Blast
+1 Mind's Eye
+1 Mirari's Wake
+1 Mirror Match
+1 Mizzix of the Izmagnus
+1 Mizzix's Mastery
+1 Molten Slagheap
+1 Mystic Confluence
+1 Nahiri, the Lithomancer
+1 Nest Invader
+1 Ob Nixilis of the Black Oath
+1 Oreskos Explorer
+1 Pathbreaker Ibex
+1 Propaganda
+1 Punishing Fire
+1 Rancor
+1 Reya Dawnbringer
+1 Rhystic Study
+1 Righteous Confluence
+1 Rite of the Raging Storm
+1 Sakura-Tribe Elder
+1 Saltcrusted Steppe
+1 Sandstone Oracle
+1 Savage Lands
+1 Scourge of Nel Toth
+1 Scroll Rack
+1 Scytheclaw
+1 Seal of the Guildpact
+1 Seaside Citadel
+1 Shardless Agent
+1 Shielded by Faith
+1 Skullwinder
+1 Sol Ring
+1 Spirit Mantle
+1 Swiftfoot Boots
+1 Sylvan Library
+1 Synthetic Destiny
+1 Teferi, Temporal Archmage
+1 Temple of the False God
+1 The Mimeoplasm
+1 Thief of Blood
+1 Thought Vessel
+1 Thran Dynamo
+1 Titania, Protector of Argoth
+1 Toxic Deluge
+1 Tragic Slip
+1 True-Name Nemesis
+1 Vela the Night-Clad
+1 Verdant Confluence
+1 Viscera Seer
+1 Vow of Duty
+1 Vow of Flight
+1 Vow of Lightning
+1 Vow of Malice
+1 Vow of Wildness
+1 Wall of Blossoms
+1 Wall of Omens
+1 Warchief Giant
+1 Wonder
+1 Worn Powerstone
+1 Wrath of God
+1 Wretched Confluence
+1 Zedruu the Greathearted

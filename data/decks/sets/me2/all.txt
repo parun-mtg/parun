@@ -1,0 +1,245 @@
+1 Abbey Gargoyles
+1 Adarkar Sentinel
+1 Aeolipile
+1 Aether Storm
+1 Ambush Party
+1 An-Zerrin Ruins
+1 Anarchy
+1 Angel of Fury
+1 Angel of Light
+1 Armor Thrull
+1 Armor of Faith
+1 Armored Griffin
+1 Ashen Ghoul
+1 Ashnod's Cylix
+1 Aurochs
+1 Aysen Bureaucrats
+1 Aysen Crusader
+1 Badlands
+1 Balduvian Conjurer
+1 Balduvian Dead
+1 Balduvian Hydra
+1 Balduvian Trading Post
+1 Barbed Sextant
+1 Binding Grasp
+1 Bounty of the Hunt
+1 Brainstorm
+1 Brassclaw Orcs
+1 Brimstone Dragon
+1 Brine Shaman
+1 Broken Visage
+1 Browse
+1 Burnout
+1 Carapace
+1 Caribou Range
+1 Cloak of Confusion
+1 Clockwork Steed
+1 Combat Medic
+1 Conquer
+1 Counterspell
+1 Dance of the Dead
+1 Dark Banishing
+1 Death Spark
+1 Deep Spawn
+1 Demonic Consultation
+1 Despotic Scepter
+1 Diabolic Vision
+1 Disenchant
+1 Dreams of the Dead
+1 Drift of the Dead
+1 Dry Spell
+1 Dwarven Ruins
+1 Dystopia
+1 Earthlink
+1 Ebon Praetor
+1 Ebon Stronghold
+1 Elemental Augury
+1 Elkin Bottle
+1 Elven Lyre
+1 Elvish Farmer
+1 Elvish Hunter
+1 Elvish Ranger
+1 Elvish Spirit Guide
+1 Energy Storm
+1 Enervate
+1 Errand of Duty
+1 Errantry
+1 Essence Filter
+1 Essence Flare
+1 Farrel's Mantle
+1 Farrel's Zealot
+1 Feral Thallid
+1 Fire Dragon
+1 Flame Spirit
+1 Folk of the Pines
+1 Forbidden Lore
+1 Forgotten Lore
+1 Foul Familiar
+1 Fumarole
+1 Funeral March
+1 Fungal Bloom
+1 Fyndhorn Pollen
+1 Gangrenous Zombies
+1 Giant Growth
+1 Giant Trap Door Spider
+1 Glacial Chasm
+1 Glacial Crevasses
+1 Goblin Ski Patrol
+1 Gorilla Shaman
+1 Grandmother Sengir
+1 Gustha's Scepter
+1 Havenwood Battleground
+1 Heart of Yavimaya
+1 Helm of Obedience
+1 Icatian Javelineers
+1 Icatian Phalanx
+1 Icatian Scout
+1 Ice Floe
+1 Iceberg
+1 Icequake
+1 Icy Prison
+1 Ihsan's Shade
+1 Imperial Recruiter
+1 Imperial Seal
+1 Incinerate
+1 Infernal Darkness
+1 Inheritance
+1 Ironclaw Orcs
+1 Ivory Gargoyle
+1 Jester's Mask
+1 Jeweled Amulet
+1 Johtull Wurm
+1 Joven's Ferrets
+1 Juniper Order Advocate
+1 Karplusan Giant
+1 Kaysa
+1 Kjeldoran Dead
+1 Kjeldoran Elite Guard
+1 Kjeldoran Home Guard
+1 Kjeldoran Outpost
+1 Kjeldoran Skycaptain
+1 Knight of Stromgald
+1 Krovikan Fetish
+1 Krovikan Horror
+1 Krovikan Sorcerer
+1 Krovikan Vampire
+1 Lat-Nam's Legacy
+1 Lava Burst
+1 Leaping Lizard
+1 Lim-Dûl's High Guard
+1 Lodestone Bauble
+1 Lost Order of Jarkeld
+1 Magus of the Unseen
+1 Mana Crypt
+1 Marjhan
+1 Mesmeric Trance
+1 Meteor Shower
+1 Minion of Leshrac
+1 Mishra's Groundbreaker
+1 Misinformation
+1 Mudslide
+1 Musician
+1 Narwhal
+1 Nature's Blessing
+1 Nature's Wrath
+1 Necrite
+1 Necropotence
+1 Night Soil
+1 Orc General
+1 Orcish Cannoneers
+1 Orcish Captain
+1 Orcish Conscripts
+1 Orcish Farmer
+1 Orcish Lumberjack
+1 Orcish Squatters
+1 Orcish Veteran
+1 Order of the Sacred Torch
+1 Order of the White Shield
+1 Panic
+1 Personal Tutor
+1 Phantasmal Fiend
+1 Phantasmal Mount
+1 Phyrexian Devourer
+1 Phyrexian Portal
+1 Pillage
+1 Portent
+1 Pyrokinesis
+1 Ravages of War
+1 Ray of Command
+1 Red Cliffs Armada
+1 Reinforcements
+1 Reprisal
+1 Retribution
+1 Righteous Fury
+1 Ritual of Subdual
+1 Ritual of the Machine
+1 Rogue Skycaptain
+1 Roterothopter
+1 Royal Decree
+1 Royal Trooper
+1 Ruins of Trokair
+1 Sacred Boon
+1 Savannah
+1 Scars of the Veteran
+1 Screeching Drake
+1 Sea Drake
+1 Sea Spirit
+1 Shield Bearer
+1 Shrink
+1 Shyft
+1 Sibilant Spirit
+1 Skeleton Ship
+1 Skull Catapult
+1 Snow Fortress
+1 Snow-Covered Forest
+1 Snow-Covered Island
+1 Snow-Covered Mountain
+1 Snow-Covered Plains
+1 Snow-Covered Swamp
+1 Soldevi Digger
+1 Soldevi Excavations
+1 Soldevi Simulacrum
+1 Songs of the Damned
+1 Soul Exchange
+1 Soul Kiss
+1 Spore Cloud
+1 Spore Flower
+1 Stampede
+1 Stone Spirit
+1 Stonehands
+1 Storm Elemental
+1 Storm Spirit
+1 Stromgald Cabal
+1 Stunted Growth
+1 Sustaining Spirit
+1 Svyelunite Temple
+1 Swords to Plowshares
+1 Taiga
+1 Temporal Manipulation
+1 Thallid
+1 Thallid Devourer
+1 Thelonite Druid
+1 Thermokarst
+1 Thought Lash
+1 Thunder Wall
+1 Time Bomb
+1 Tinder Wall
+1 Tundra
+1 Underground Sea
+1 Varchild's Crusader
+1 Viscerid Armor
+1 Viscerid Drone
+1 Wall of Kelp
+1 Warning
+1 Whirling Catapult
+1 Whiteout
+1 Wiitigo
+1 Wind Spirit
+1 Wings of Aesthir
+1 Winter's Night
+1 Withering Wisps
+1 Wolf Pack
+1 Woolly Mammoths
+1 Woolly Spider
+1 Yavimaya Ancients
+1 Zuran Spellcaster

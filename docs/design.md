@@ -307,7 +307,7 @@ Ring-2 notes that still hold:
 - **People from outside the game** — Kindslaver, Subcontract
 - **Dexterity** — Chaos Orb, Falling Star, and the un-set cards that are flipped, thrown, dropped or balanced. The outcome happens on the table, not in the game: the CR has no rule for it, and the engine can neither compute nor check the answer, since any subset of the battlefield is a possible landing. Alchemy and Contraptions are also outside the CR, but their state is game state derived from card text.
 
-**Declined, with a known price — draft matters** (the Conspiracy cards). A draft is not a game and cannot be built on this engine: no zones, no stack, no priority. Cards that *affect the draft* (Cogwork Librarian, Agent of Acquisitions, Lore Seeker) need a second VM — its own closed half and opcode vocabulary — which is ring-4 work at the earliest. Cards that merely *note something during the draft and use it in the game* (Aether Searcher, Animus of Predation) need only a per-card annotation on decklist entries, the same discipline as `Printing` (§2.8).
+**Draft matters** (the Conspiracy cards, #16380). A draft is not a game: no zones, no stack, no priority. It is played by `Parun.Play.Draft`, outside the rules core. Cards that *note something during the draft and use it in the game* (Aether Searcher) read a `Draft Notes` section of the deck list, the same discipline as `Printing` (§2.8). Cards that *affect the draft* (Cogwork Librarian, Agent of Acquisitions, Lore Seeker) need `Parun.Play.Draft` to act on them (CR 905.2), never the core.
 
 **Nothing needs banning.** Chaos Orb, Falling Star and Shahrazad are banned in every format WotC runs; format legality (MTGJSON's `legalities`) removes them through the same door as any other card. No engine flag.
 

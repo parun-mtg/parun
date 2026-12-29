@@ -1,0 +1,101 @@
+1 Aegis Angel
+1 Aerial Responder
+1 Anointer of Champions
+1 Archfiend of Depravity
+1 Avatar of Fury
+1 Baleful Strix
+1 Battle-Rattle Shaman
+1 Blood Ogre
+1 Blood Tyrant
+1 Chandra's Outrage
+1 Chandra's Phoenix
+1 Chandra, Pyromaster
+1 Compulsive Research
+1 Coordinated Assault
+1 Cruel Ultimatum
+1 Crumbling Necropolis
+1 Cultivate
+1 Deathbringer Regent
+1 Doom Blade
+1 Doomed Traveler
+1 Dragonskull Summit
+1 Dreadbore
+1 Drowned Catacomb
+1 Dualcaster Mage
+1 Excoriate
+1 Expedition Raptor
+1 Explore
+1 Extract from Darkness
+1 Fencing Ace
+1 Fertilid
+1 Fiendslayer Paladin
+1 Fiery Fall
+1 Flametongue Kavu
+1 Flickerwisp
+1 Forest
+1 Forgotten Ancient
+1 Gideon Jura
+1 Gideon's Lawkeeper
+1 Gorehorn Minotaurs
+1 Grand Abolisher
+1 Grasp of the Hieromancer
+1 Grim Lavamancer
+1 Grixis Panorama
+1 Guttersnipe
+1 Hammerhand
+1 Harvester of Souls
+1 Hunter's Prowess
+1 Icefall Regent
+1 Inferno Titan
+1 Ior Ruin Expedition
+1 Island
+1 Khalni Heart Expedition
+1 Lightning Bolt
+1 Lightwielder Paladin
+1 Mentor of the Meek
+1 Moment of Heroism
+1 Mountain
+1 Nicol Bolas, Planeswalker
+1 Nightscape Familiar
+1 Nissa, Worldwaker
+1 Obelisk of Grixis
+1 Obsidian Fireheart
+1 Odric, Master Tactician
+1 Oran-Rief Hydra
+1 Overseer of the Damned
+1 Plains
+1 Precinct Captain
+1 Press the Advantage
+1 Prognostic Sphinx
+1 Rampaging Baloths
+1 Reckless Scholar
+1 Reckless Spite
+1 Relief Captain
+1 Retreat to Kazandu
+1 Scute Mob
+1 Searing Spear
+1 Shoulder to Shoulder
+1 Skarrgan Firebird
+1 Slave of Bolas
+1 Smoldering Spires
+1 Soul Ransom
+1 Sphinx of Jwar Isle
+1 Stormblood Berserker
+1 Sudden Demise
+1 Sun Titan
+1 Swamp
+1 Sword of the Animist
+1 Sylvan Bounty
+1 Talisman of Dominance
+1 Talisman of Indulgence
+1 Thragtusk
+1 Torchling
+1 Turntimber Basilisk
+1 Vampire Nighthawk
+1 Vastwood Zendikon
+1 Vines of the Recluse
+1 Vision Skeins
+1 Volcanic Geyser
+1 Windrider Eel
+1 Woodborn Behemoth
+1 Youthful Knight
