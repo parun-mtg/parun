@@ -5,6 +5,7 @@
 module Parun.Oracle.Syntax.Trigger where
 
 import qualified Control.Monad as Monad
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
@@ -735,9 +736,10 @@ recurring =
           Grammar.before "you cast your " (castNth (ControllerRelation.Related PlayerRelation.You)),
           befalling (Grammar.before "an opponent casts their " (castNth (ControllerRelation.Related PlayerRelation.Opponent))),
           befalling (Grammar.before "a player casts their " (castNth (ControllerRelation.Related PlayerRelation.AnyPlayer))),
-          draws "you draw" "your" PlayerRelation.You,
-          befalling (draws "an opponent draws" "their" PlayerRelation.Opponent),
-          befalling (draws "a player draws" "their" PlayerRelation.AnyPlayer),
+          draws "you draw" "your" (PlayerScope.Related PlayerRelation.You),
+          befalling (draws "an opponent draws" "their" (PlayerScope.Related PlayerRelation.Opponent)),
+          befalling (draws "a player draws" "their" (PlayerScope.Related PlayerRelation.AnyPlayer)),
+          befalling (draws "enchanted player draws" "their" (PlayerScope.NamedBySource SourcePlayer.Enchanted)),
           sacrificed "you sacrifice " PlayerRelation.You,
           befalling (sacrificed "an opponent sacrifices " PlayerRelation.Opponent),
           befalling (sacrificed "a player sacrifices " PlayerRelation.AnyPlayer),
@@ -828,6 +830,7 @@ permanent slot verb make match =
       theirs fs = Monad.guard (Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)) fs) *> Just (PlayerRef.HolderOfBound Holder.Controller Hop.Itself slot)
    in Grammar.choice
         [ Reference.noting (\c s -> s {Scope.called = foldMap generic (match c), Scope.kindred = filter (not . Foldable.null . Noun.callings) (foldMap Noun.conjuncts (match c)), Scope.whom = theirs (foldMap Noun.conjuncts (match c))})
+            . Reference.noting (\c s -> if Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Enchanted)) (foldMap Noun.conjuncts (match c)) then s {Scope.person = Just Trigger.thatPlayer} else s)
             . about [slot]
             $ Grammar.embed make match (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, included, hosting]) (" " <> verb)),
           Reference.noting (\c -> maybe id (renamed (gone c)) (match c Monad.>>= boundIn)) $ Grammar.embed make match (Grammar.after already (" " <> verb))
@@ -867,6 +870,7 @@ damaging =
       recipients =
         [ (" to a player", [players PlayerRelation.AnyPlayer], person),
           (" to an opponent", [players PlayerRelation.Opponent], person),
+          (" to enchanted player", [DamageRecipient.Player (PlayerRef.PlayerHostOfBound Target.selfSlot)], person),
           (" to a player or planeswalker", [players PlayerRelation.AnyPlayer, permanents CardType.Planeswalker], id),
           (" to a player or battle", [players PlayerRelation.AnyPlayer, permanents CardType.Battle], id),
           (" to a creature", [permanents CardType.Creature], victim),
@@ -1006,9 +1010,9 @@ nth = Grammar.spelled (Foldable.concatMap (\n -> fmap (\word -> (word, Integer.t
 
 -- | "You draw a card", "an opponent draws their second card each turn" (CR
 -- 121.1).
-draws :: String -> String -> PlayerRelation.PlayerRelation -> Grammar TriggerCondition.TriggerCondition
+draws :: String -> String -> PlayerScope.PlayerScope -> Grammar TriggerCondition.TriggerCondition
 draws opened their relation =
-  let make n = TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard {PlayerDrawsNthCard.player = PlayerScope.Related relation, PlayerDrawsNthCard.nth = n, PlayerDrawsNthCard.within = Nothing, PlayerDrawsNthCard.exceptFirstInDrawStep = False, PlayerDrawsNthCard.playerWho = Nothing})
+  let make n = TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard {PlayerDrawsNthCard.player = relation, PlayerDrawsNthCard.nth = n, PlayerDrawsNthCard.within = Nothing, PlayerDrawsNthCard.exceptFirstInDrawStep = False, PlayerDrawsNthCard.playerWho = Nothing})
       match c = case c of
         TriggerCondition.PlayerDrawsNthCard t -> Just (PlayerDrawsNthCard.nth t)
         _ -> Nothing
@@ -1186,7 +1190,9 @@ described held f s =
           Scope.befallen = held,
           Scope.called = generic f,
           Scope.kindred = filter (not . Foldable.null . Noun.callings) (Noun.conjuncts f),
-          Scope.whom = Maybe.listToMaybe held >>= theirs
+          Scope.whom = Maybe.listToMaybe held >>= theirs,
+          -- "That player", of a creature enchanted player controls.
+          Scope.person = if Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Enchanted)) (Noun.conjuncts f) then Just Trigger.thatPlayer else Scope.person s
         }
 
 -- | 'described', after a grammar for the description.
@@ -1217,11 +1223,14 @@ narrowed words_ kinds extra v =
 either_ :: [Verb.Actor] -> Verb.Verb -> Verb.Verb -> Verb.Verb
 either_ kinds a b =
   let gone = Foldable.elem Target.becameSlot (Verb.slots a <> Verb.slots b)
+      -- Which of the two holds it, the event says.
+      held = ListUtils.nubOrd (Verb.slots a <> Verb.slots b)
+      whichever = if Foldable.elem Verb.Itself kinds || Foldable.length held < 2 then [] else held
    in Verb.MkVerb
         { Verb.said = Verb.said a <> " or" <> Verb.said b,
           Verb.of_ = kinds,
           Verb.slots = Monad.guard (gone && kinds == [Verb.Itself]) *> [Target.becameSlot],
-          Verb.noted = id,
+          Verb.noted = \s -> s {Scope.joint = whichever},
           Verb.make = \x -> TriggerCondition.AnyOf [Verb.make a x, Verb.make b x],
           Verb.match = \c -> case c of
             TriggerCondition.AnyOf (x : _) -> Verb.match a x
@@ -1393,6 +1402,7 @@ acting =
                 attacked " attacks for the first time each turn" every (\t -> t {AttackerTrigger.frequency = TriggerFrequency.FirstTimeEachTurn}),
                 narrowed " attacks while saddled" [Verb.Itself] (Filter.HasDesignation Designation.Saddled) attacks,
                 narrowed " attacks you" [Verb.Described] attackingYou attacks,
+                narrowed " attacks enchanted player" [Verb.Described] (Filter.IsAttackingPlayer (ControllerRelation.NamedBySource SourcePlayer.Enchanted)) attacks,
                 narrowed " attacks you or a planeswalker you control" [Verb.Described] attackingYours attacks,
                 (attacked " attacks one of your opponents" every (against PlayerRelation.Opponent)) {Verb.noted = \s -> (Verb.noted attacks s) {Scope.person = Just Trigger.thatPlayer}},
                 (attacked " attacks a player" every (against PlayerRelation.AnyPlayer)) {Verb.noted = \s -> (Verb.noted attacks s) {Scope.person = Just Trigger.thatPlayer}},

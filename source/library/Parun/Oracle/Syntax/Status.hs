@@ -60,6 +60,10 @@ type Grammar = Grammar.Grammar Scope.Scope
 status :: Grammar Effect
 status =
   let picks = Reference.forgetting (Grammar.choice [Picking.one, Picking.several])
+      suspected slot = Effect.Designate Designate.MkDesignate {Designate.designation = Designation.Suspected, Designate.slot = slot, Designate.value = Nothing}
+      minted s = Foldable.elem (Text.pack "token") (Scope.called s)
+      suspecting :: Grammar SlotName.SlotName -> Grammar Effect
+      suspecting = Grammar.embed suspected (\e -> case e of Effect.Designate d -> Just (Designate.slot d); _ -> Nothing)
    in Grammar.choice
         [ Grammar.embed (Effect.Tap . Tap.plain) (\e -> case e of Effect.Tap t -> Just (Tap.ref t); _ -> Nothing) (Grammar.before "tap " (Grammar.choice [Reference.objects, picks])),
           Grammar.embed Effect.Untap (\e -> case e of Effect.Untap r -> Just r; _ -> Nothing) (Grammar.before "untap " (Grammar.choice [Reference.objects, picks])),
@@ -77,19 +81,25 @@ status =
             (\e -> case e of Effect.Designate d -> Just (Designate.slot d); _ -> Nothing)
             (Grammar.after (Reference.again Reference.source (Reference.pronoun "it")) " becomes prepared"),
           Grammar.embed (regenerate . matching) regenerated (Grammar.before "regenerate " (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.targetPermanent Oracle.Filter.Singular])),
-          Grammar.embed regenerateHost (\e -> case e of Effect.ForEach f -> Just (ForEach.ref f); _ -> Nothing) (Grammar.before "regenerate " Reference.host)
+          -- CR 701.60a.
+          suspecting (Grammar.before "suspect " (Grammar.choice [Grammar.admitting (\s _ -> not (minted s)) (Reference.again Reference.source (Reference.pronoun "it")), Reference.that, Reference.targetPermanent Oracle.Filter.Singular])),
+          -- A token just made may be several (CR 614.1a), and each is suspected.
+          Grammar.embed (hosted "suspect" suspected) (\e -> case e of Effect.ForEach f -> Just (ForEach.ref f); _ -> Nothing) (Grammar.before "suspect " (Grammar.admitting (\s _ -> minted s) (Reference.inSlot (Reference.pronoun "it")))),
+          Grammar.embed (hosted "creature" suspected) (\e -> case e of Effect.ForEach f -> Just (ForEach.ref f); _ -> Nothing) (Grammar.before "suspect " Reference.hosting),
+          Grammar.embed (hosted "regenerated" (regenerate . Just . Filter.IsBound)) (\e -> case e of Effect.ForEach f -> Just (ForEach.ref f); _ -> Nothing) (Grammar.before "regenerate " Reference.host)
         ]
 
--- | The host is named as this resolves, so that the shield stays on it.
-regenerateHost :: ObjectRef.ObjectRef -> Effect
-regenerateHost ref =
-  let slot = SlotName.MkSlotName (Text.pack "regenerated")
+-- | What is done to the host, named as this resolves (so that a regeneration
+-- shield, say, stays on it).
+hosted :: String -> (SlotName.SlotName -> Effect) -> ObjectRef.ObjectRef -> Effect
+hosted name does ref =
+  let slot = SlotName.MkSlotName (Text.pack name)
    in Effect.ForEach
         ForEach.MkForEach
           { ForEach.ref = ref,
             ForEach.members = LoopMembers.Every,
             ForEach.slot = slot,
-            ForEach.body = Seq.singleton (regenerate (Just (Filter.IsBound slot))),
+            ForEach.body = Seq.singleton (does slot),
             ForEach.individually = False,
             ForEach.payGate = Nothing,
             ForEach.outcomes = Map.empty,

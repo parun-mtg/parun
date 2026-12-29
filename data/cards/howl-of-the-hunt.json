@@ -76,10 +76,6 @@
                     "type": "And",
                     "value": [
                       {
-                        "type": "HasCardType",
-                        "value": "Creature"
-                      },
-                      {
                         "type": "IsHostOfSource"
                       },
                       {
@@ -126,29 +122,7 @@
                         "value": {
                           "type": "EachMatching",
                           "value": {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "HasCardType",
-                                "value": "Creature"
-                              },
-                              {
-                                "type": "IsHostOfSource"
-                              },
-                              {
-                                "type": "Or",
-                                "value": [
-                                  {
-                                    "type": "HasSubtype",
-                                    "value": "Wolf"
-                                  },
-                                  {
-                                    "type": "HasSubtype",
-                                    "value": "Werewolf"
-                                  }
-                                ]
-                              }
-                            ]
+                            "type": "IsHostOfSource"
                           }
                         }
                       }

@@ -161,7 +161,6 @@
                               "type": "IsHostOfSource"
                             }
                           },
-                          "slot": "taken",
                           "to": {
                             "type": "InSlot",
                             "value": "thatPlayer"
@@ -178,8 +177,10 @@
                       {
                         "type": "Untap",
                         "value": {
-                          "type": "InSlot",
-                          "value": "taken"
+                          "type": "EachMatching",
+                          "value": {
+                            "type": "IsHostOfSource"
+                          }
                         }
                       }
                     ],

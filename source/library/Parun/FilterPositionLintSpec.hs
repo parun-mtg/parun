@@ -4499,11 +4499,17 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Vivien's Talent", 1), -- Teferi's Talent's wording
         ("Goblin Caves", 1), -- Edge of the Divinity's wording, a CR 604.2 clause on its host
         ("Goblin Shrine", 1), -- Edge of the Divinity's wording, a CR 604.2 clause on its host
-        ("Essence Leak", 1), -- its one CR 604.2 clause
+        ("Earthlore", 1), -- its CR 602.5 clause
+        ("Arachnus Web", 1), -- its CR 603.4 clause on its host's power
+        ("Domestication", 1), -- Arachnus Web's wording
+        ("Frenzied Fugue", 3), -- what its triggers do to its host
+        ("Incriminating Impetus", 1), -- its entering trigger's object
+        ("T-45 Power Armor", 2), -- what its trigger does to its host
+        ("Tourach's Gate", 1), -- Earthlore's wording
         ("Helm of the Ghastlord", 2), -- Edge of the Divinity's wording
-        ("Ray of Frost", 3), -- a CR 604.2 clause, a CR 603.4 clause and an Effect.Tap's ObjectRef
+        ("Ray of Frost", 2), -- a CR 603.4 clause and an Effect.Tap's ObjectRef
         ("Scourge of the Nobilis", 2), -- two CR 604.2 clauses, one per colour of its host
-        ("Edge of the Divinity", 2), -- a CR 604.2 clause per colour, Ray of Frost's static
+        ("Edge of the Divinity", 2), -- a CR 604.2 clause per colour
         ("Konda's Banner", 2), -- its two static abilities' affected sets, inside AnyPermanent
         ("Favor of the Overbeing", 2), -- Edge of the Divinity's wording
         ("Gift of the Deity", 2), -- Edge of the Divinity's wording
@@ -4705,7 +4711,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Cocoon", 3), -- an entering trigger's tap, and its upkeep trigger's counter put and flying grant on its host
         ("Dream Coat", 1), -- an activated ability recolouring its host, Armor of Faith's shape
         -- What each does to its host, or excludes it from, once it has left.
-        ("Assault Suit", 1),
+        ("Assault Suit", 2),
         ("Awakened Awareness", 1),
         ("Blade of the Bloodchief", 4),
         ("Bronze Cudgels", 1),

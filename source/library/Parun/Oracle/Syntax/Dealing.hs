@@ -39,10 +39,13 @@ import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.ExcessDestination as ExcessDestination
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayersWho as PlayersWho
 import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.Quantity as Quantity
@@ -138,7 +141,23 @@ damage mood =
       named = Reference.noting (\_ s -> s {Scope.spoken = True}) (Grammar.exactly Reference.self Target.selfSlot)
       it = Grammar.choice [Grammar.admitting (\s _ -> Scope.spoken s) (Grammar.exactly "it" Target.selfSlot), Grammar.admitting (\s _ -> not (Scope.spoken s)) (Reference.lastKnown (Reference.pronoun "it"))]
       dealers = Grammar.choice [Reference.again named it, Reference.granting, Reference.lastKnown Reference.that, Reference.banished False ["that card"], Reference.targetPermanent Oracle.Filter.Singular]
-   in dealing (Grammar.after dealers verb)
+      -- What the source is attached to, which the damage names by a slot of its own.
+      hosted = Reference.noting (\_ s -> s {Scope.antecedent = [Reference.hostDealer], Scope.housed = False}) (Grammar.partial (const (Just Reference.hostDealer)) (\slot -> Monad.guard (slot == Reference.hostDealer) *> Just (ObjectRef.EachMatching Filter.IsHostOfSource)) (Grammar.choice [Reference.hosting, Reference.tenant (ObjectRef.EachMatching Filter.IsHostOfSource)]))
+   in Grammar.choice [dealing (Grammar.after dealers verb), Reference.noting (const Reference.lodging) (rehoused (dealing (Grammar.after hosted verb)))]
+
+-- | "It deals 1 damage to its owner", whose owner card data asks of the source's
+-- host.
+rehoused :: Grammar Effect -> Grammar Effect
+rehoused =
+  let across from to e = case e of
+        Effect.DealDamage d -> Effect.DealDamage d {DealDamage.parts = fmap (\p -> p {DamagePart.ref = moved from to (DamagePart.ref p)}) (DealDamage.parts d)}
+        _ -> e
+      moved from to r = case r of
+        ObjectRef.Players who | PlayerRef.HolderOfBound role hop slot <- PlayersWho.players who, (hop, slot) == from -> ObjectRef.Players who {PlayersWho.players = uncurry (PlayerRef.HolderOfBound role) to}
+        _ -> r
+      own = (Hop.Itself, Reference.hostDealer)
+      source = (Hop.Host, Target.selfSlot)
+   in Grammar.embed (across own source) (Just . across source own)
 
 -- | "One or two target creatures you control each deal damage equal to their
 -- power to target creature an opponent controls".
@@ -158,7 +177,7 @@ dealing dealers =
           DealDamage.MkDealDamage
             { DealDamage.parts = Seq.fromList (fmap (\(n, r) -> DamagePart.MkDamagePart r n) parts),
               DealDamage.dealer = if dealer == Target.selfSlot then Nothing else Just dealer,
-              DealDamage.dealers = Nothing,
+              DealDamage.dealers = Monad.guard (dealer == Reference.hostDealer) *> Just (ObjectRef.HostOfBound (HostOfBound.MkHostOfBound Target.selfSlot Nothing True)),
               DealDamage.excess = redirected,
               DealDamage.tally = Nothing,
               DealDamage.damaged = Nothing,

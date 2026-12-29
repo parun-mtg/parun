@@ -77,6 +77,7 @@ import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
+import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
@@ -160,7 +161,7 @@ bare =
 -- say.
 conditionOver :: (Noun.Conjunct -> Count.Count) -> (Count.Count -> Maybe Noun.Conjunct) -> Grammar Condition.Condition
 conditionOver ofSource sourceStatus =
-  let one = Grammar.choice [stated ofSource sourceStatus, happened, standing ofSource sourceStatus]
+  let one = Grammar.choice [stated ofSource sourceStatus, happened, standing ofSource sourceStatus, ofHost]
       -- "If you control a Desert or there is a Desert card in your graveyard".
       more = Grammar.choice [Grammar.exactly "" Nothing, second " or " False, second " or if " False, second " and " True]
       second :: String -> Bool -> Grammar (Maybe (Bool, Condition.Condition))
@@ -624,6 +625,40 @@ matched left right =
             <> fmap (Syntax.Scope.rarely . how) [(Comparison.AtMost, " is equal to or less than "), (Comparison.LessThan, " was less than ")]
         )
 
+-- | "Enchanted creature is red", "equipped creature has flying" (CR 303.4b).
+ofHost :: Grammar Condition.Condition
+ofHost =
+  let standing_ = Filter.And . (Filter.IsHostOfSource :) . Noun.conjuncts
+      its = Grammar.partial (const (Just ())) (const (Just (ObjectRef.EachMatching Filter.IsHostOfSource))) Reference.hosting
+      -- "A creature with the greatest power" is one to choose, among those that
+      -- could be, and here there is no other.
+      alone f = Foldable.all (\g -> case g of Filter.Measures m | Operand.OfEachOtherCandidate _ <- Measures.operand m -> False; _ -> True) (Noun.conjuncts f)
+      posed = Grammar.choice [Grammar.admitting (const alone) quality, Grammar.exactly "face down" Filter.IsFaceDown]
+   in Grammar.embed
+        (\((), f) -> Comparing.least 1 (Quantity.Count (Count.members Zone.Battlefield Count.anyone (standing_ f))))
+        (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Filter.And (Filter.IsHostOfSource : fs@(_ : _)) <- Count.Type.filter n -> Just ((), Noun.conjunction fs); _ -> Nothing)
+        ( Grammar.choice
+            [ Grammar.both (Grammar.after its " is ") posed,
+              Grammar.both (Grammar.after its " isn't ") (Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing) posed),
+              Grammar.both (Grammar.after its " has ") able,
+              Grammar.both (Grammar.after its " doesn't have ") unable,
+              Grammar.both (Grammar.after (Reference.possessed its) " ") (Noun.measuredBy " is ")
+            ]
+        )
+
+-- | What an object is said to be: "red", "tapped", "a Spider".
+quality :: Grammar Noun.Conjunct
+quality = Grammar.choice [Noun.adjective, Noun.colored, Grammar.exactly "renowned" (Filter.HasDesignation Designation.Renowned), Grammar.exactly "all colors" (Noun.colorCount Comparison.AtLeast 5), ofKind Noun.Permanent, ofKind Noun.Spell]
+
+-- | "A Spider", of an object of that kind.
+ofKind :: Noun.Kind -> Grammar Noun.Conjunct
+ofKind k = Grammar.admitting (const (\f -> f /= Filter.And [] && not (Foldable.any (\g -> case g of Filter.Not Filter.IsSource -> True; Filter.Not (Filter.IsBound _) -> True; _ -> False) (Noun.conjuncts f)))) (Cost.single k)
+
+-- | "It has flying", "that creature doesn't have toxic" (CR 702).
+able, unable :: Grammar Noun.Conjunct
+able = Grammar.choice [Grammar.embed Filter.HasKeyword (\f -> case f of Filter.HasKeyword k -> Just k; _ -> Nothing) Noun.keyword, Noun.keywordFamily]
+unable = Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing) able
+
 -- | What the object named last is on the battlefield, or was as it last existed
 -- (CR 608.2h): "it's a Spider", "it was an artifact", "you
 -- controlled that permanent".
@@ -648,16 +683,10 @@ ofNamed =
       -- No spell is on the battlefield, so one is asked of as it is or was.
       aSpell s = Foldable.elem (Text.pack "spell") (Syntax.Scope.called s)
       another = Grammar.admitting (\s slot -> slot /= Target.selfSlot && Maybe.isNothing (Syntax.Scope.pile s))
-      kind = Grammar.choice (fmap single [Noun.Permanent, Noun.Spell])
-      single k = Grammar.admitting (const (\f -> f /= Filter.And [] && not (Foldable.any (\g -> case g of Filter.Not Filter.IsSource -> True; Filter.Not (Filter.IsBound _) -> True; _ -> False) (Noun.conjuncts f)))) (Cost.single k)
-      quality = Grammar.choice [Noun.adjective, Noun.colored, Grammar.exactly "enchanted" (Filter.HasAttached (Filter.HasSubtype Subtype.Aura)), Grammar.exactly "suspected" (Filter.HasDesignation Designation.Suspected), Grammar.exactly "renowned" (Filter.HasDesignation Designation.Renowned), Grammar.exactly "all colors" (Noun.colorCount Comparison.AtLeast 5), kind]
       -- What paid the cost, a card discarded being one still.
-      spent = Grammar.choice [both_ (/= Target.discardedSlot) quality, both_ (== Target.discardedSlot) (Grammar.choice [Noun.adjective, Noun.colored, single Noun.Card])]
+      spent = Grammar.choice [both_ (/= Target.discardedSlot) quality, both_ (== Target.discardedSlot) (Grammar.choice [Noun.adjective, Noun.colored, ofKind Noun.Card])]
       both_ which = Grammar.both (Grammar.admitting (const which) (Grammar.after Reference.victim " was "))
-      unspent = Grammar.embed (fmap Filter.Not) (traverse (\f -> case f of Filter.Not g -> Just g; _ -> Nothing)) (Grammar.both (Grammar.admitting (const (== Target.discardedSlot)) (Grammar.after Reference.victim " wasn't ")) (single Noun.Card))
-      -- CR 702: "it has flying", "that creature doesn't have toxic".
-      able = Grammar.choice [Grammar.embed Filter.HasKeyword (\f -> case f of Filter.HasKeyword k -> Just k; _ -> Nothing) Noun.keyword, Noun.keywordFamily]
-      unable = Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing) able
+      unspent = Grammar.embed (fmap Filter.Not) (traverse (\f -> case f of Filter.Not g -> Just g; _ -> Nothing)) (Grammar.both (Grammar.admitting (const (== Target.discardedSlot)) (Grammar.after Reference.victim " wasn't ")) (ofKind Noun.Card))
       having = Grammar.choice [Grammar.both (another (Grammar.after present_ " has ")) able, Grammar.both (another (Grammar.after present_ " doesn't have ")) unable, Syntax.Scope.rarely (Grammar.both (another (Grammar.after present_ " had ")) able)]
       present_ = Grammar.choice [Reference.pronoun "it", Reference.that]
       -- Its number in hand, and one of the source's to beat.
@@ -709,7 +738,7 @@ ofNamed =
       measuredOf = Reference.lastKnown (Grammar.choice [Reference.possessed Count.theSpell, Reference.possessed those, Reference.pronoun "its", Reference.possessed Reference.that])
       described verb subject = Grammar.both (another (Grammar.after subject verb)) quality
       -- A card wherever it is: "if it's a Zombie card".
-      carded = Grammar.both (another (Grammar.choice [Grammar.after (Reference.pronoun "it's") " ", Grammar.after Reference.that " is "])) (single Noun.Card)
+      carded = Grammar.both (another (Grammar.choice [Grammar.after (Reference.pronoun "it's") " ", Grammar.after Reference.that " is "])) (ofKind Noun.Card)
       -- "It has three or more +1/+1 counters on it".
       counted c = case c of
         Condition.Compares (Compares.MkCompares (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot q)) _ _) -> slot /= Target.selfSlot && (case q of Quantity.ObjectCounters _ -> True; Quantity.ObjectCountersOfAnyKind -> True; _ -> False)

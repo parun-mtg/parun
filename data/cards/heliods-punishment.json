@@ -101,7 +101,22 @@
       "staticAbilities": [
         {
           "affected": {
-            "type": "Attached"
+            "type": "Matching",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                {
+                  "type": "HasAttached",
+                  "value": {
+                    "type": "IsSource"
+                  }
+                }
+              ]
+            }
           },
           "modifications": [
             {
@@ -127,28 +142,19 @@
                           {
                             "effects": [
                               {
-                                "type": "RemoveCountersAmong",
+                                "type": "RemoveCounters",
                                 "value": {
-                                  "count": {
-                                    "type": "Exactly",
-                                    "value": {
-                                      "type": "Literal",
-                                      "value": 1
-                                    }
-                                  },
-                                  "from": {
-                                    "type": "EachMatching",
-                                    "value": {
-                                      "type": "IsBound",
-                                      "value": "thatGrantingPermanent"
-                                    }
-                                  },
                                   "kind": {
-                                    "type": "OfKind",
-                                    "value": {
-                                      "type": "Named",
-                                      "value": "task"
-                                    }
+                                    "type": "Named",
+                                    "value": "task"
+                                  },
+                                  "quantity": {
+                                    "type": "Literal",
+                                    "value": 1
+                                  },
+                                  "ref": {
+                                    "type": "InSlot",
+                                    "value": "thatGrantingPermanent"
                                   }
                                 }
                               }
@@ -160,32 +166,16 @@
                               "value": {
                                 "comparison": "Exactly",
                                 "measured": {
-                                  "type": "Count",
+                                  "type": "AgainstSlot",
                                   "value": {
-                                    "aggregation": {
-                                      "type": "Total",
+                                    "quantity": {
+                                      "type": "ObjectCounters",
                                       "value": {
-                                        "type": "ObjectCounters",
-                                        "value": {
-                                          "type": "Named",
-                                          "value": "task"
-                                        }
+                                        "type": "Named",
+                                        "value": "task"
                                       }
                                     },
-                                    "filter": {
-                                      "type": "IsBound",
-                                      "value": "thatGrantingPermanent"
-                                    },
-                                    "scope": {
-                                      "type": "InZone",
-                                      "value": {
-                                        "player": {
-                                          "type": "Relative",
-                                          "value": "AnyPlayer"
-                                        },
-                                        "zone": "Battlefield"
-                                      }
-                                    }
+                                    "slot": "thatGrantingPermanent"
                                   }
                                 },
                                 "threshold": {

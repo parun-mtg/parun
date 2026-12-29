@@ -66,28 +66,14 @@
                         "type": "LoseLife",
                         "value": {
                           "player": {
-                            "type": "HolderOfBound",
+                            "type": "HoldersOfBound",
                             "value": {
                               "holder": "Controller",
                               "hop": "Itself",
-                              "slot": "thatAttackingCreature"
-                            }
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 3
-                          }
-                        }
-                      },
-                      {
-                        "type": "LoseLife",
-                        "value": {
-                          "player": {
-                            "type": "HolderOfBound",
-                            "value": {
-                              "holder": "Controller",
-                              "hop": "Itself",
-                              "slot": "thatBlocker"
+                              "slots": [
+                                "thatAttackingCreature",
+                                "thatBlocker"
+                              ]
                             }
                           },
                           "quantity": {

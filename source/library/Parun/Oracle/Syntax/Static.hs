@@ -49,6 +49,7 @@ import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AloneUnless as AloneUnless
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.AttachRestriction as AttachRestriction
 import qualified Parun.Types.AttackCost as AttackCost
 import qualified Parun.Types.AttackCostScope as AttackCostScope
 import qualified Parun.Types.AttackLimitScope as AttackLimitScope
@@ -56,6 +57,7 @@ import qualified Parun.Types.AttackLimitUnless as AttackLimitUnless
 import qualified Parun.Types.AttackRequirement as AttackRequirement
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.Audience as Audience
+import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.BlockPermission as BlockPermission
 import qualified Parun.Types.BlockRequirement as BlockRequirement
 import qualified Parun.Types.BlockRole as BlockRole
@@ -86,7 +88,10 @@ import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.CounterRestriction as CounterRestriction
+import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntersWith as EntersWith
@@ -98,6 +103,8 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordCostPart as KeywordCostPart
+import qualified Parun.Types.KeywordCostRestriction as KeywordCostRestriction
 import qualified Parun.Types.LandAllowance as LandAllowance
 import qualified Parun.Types.LentCards as LentCards
 import qualified Parun.Types.LimitUnless as LimitUnless
@@ -195,9 +202,13 @@ without s face =
         untaps <- less (RuleAbilities.untapRestrictions said) (RuleAbilities.untapRestrictions whole)
         barred <- less (RuleAbilities.activationProhibitions said) (RuleAbilities.activationProhibitions whole)
         taxes <- less (RuleAbilities.attackCosts said) (RuleAbilities.attackCosts whole)
+        tolls <- less (RuleAbilities.blockCosts said) (RuleAbilities.blockCosts whole)
         targets <- less (RuleAbilities.targetRestrictions said) (RuleAbilities.targetRestrictions whole)
         objects <- less (RuleAbilities.objectRestrictions said) (RuleAbilities.objectRestrictions whole)
-        Just (Face.withRuleAbilities whole {RuleAbilities.targetRestrictions = targets, RuleAbilities.objectRestrictions = objects, RuleAbilities.attackCosts = taxes, RuleAbilities.combatRestrictions = combat, RuleAbilities.attackRequirements = attacks, RuleAbilities.blockRequirements = blocks, RuleAbilities.blockPermissions = more, RuleAbilities.rulePermissions = waived, RuleAbilities.untapRestrictions = untaps, RuleAbilities.activationProhibitions = barred} face {Face.staticAbilities = statics'})
+        attachments <- less (RuleAbilities.attachRestrictions said) (RuleAbilities.attachRestrictions whole)
+        counters <- less (RuleAbilities.counterRestrictions said) (RuleAbilities.counterRestrictions whole)
+        payments <- less (RuleAbilities.keywordCostRestrictions said) (RuleAbilities.keywordCostRestrictions whole)
+        Just (Face.withRuleAbilities whole {RuleAbilities.targetRestrictions = targets, RuleAbilities.objectRestrictions = objects, RuleAbilities.attachRestrictions = attachments, RuleAbilities.counterRestrictions = counters, RuleAbilities.keywordCostRestrictions = payments, RuleAbilities.attackCosts = taxes, RuleAbilities.blockCosts = tolls, RuleAbilities.combatRestrictions = combat, RuleAbilities.attackRequirements = attacks, RuleAbilities.blockRequirements = blocks, RuleAbilities.blockPermissions = more, RuleAbilities.rulePermissions = waived, RuleAbilities.untapRestrictions = untaps, RuleAbilities.activationProhibitions = barred} face {Face.staticAbilities = statics'})
 
 -- | A rule on attacking, blocking, untapping or the like, before the permanents it
 -- binds (CR 508.1c, CR 508.1d, CR 509.1b, CR 509.1c, CR 502.3).
@@ -237,8 +248,14 @@ data Rule
     CantActivate (Maybe AbilityKind.AbilityKind)
   | -- | It can't be the target of those of what these are (CR 101.2).
     CantBeTargeted (Set.Set StackObjectKind.StackObjectKind) Noun.Conjunct
-  | -- | It can't be sacrificed (CR 701.21a).
-    CantBeSacrificed
+  | -- | It can't be sacrificed, or the like (CR 101.2).
+    Restricted RestrictedAction.RestrictedAction
+  | -- | It can't be enchanted or equipped by what these are (CR 101.2).
+    CantBeAttached Noun.Conjunct
+  | -- | It can't have counters of that kind, or any, put on it (CR 122.6).
+    CantHaveCounters (Maybe (CounterKind.CounterKind Keyword.Keyword))
+  | -- | It can't pay that keyword's cost (CR 702.122d).
+    CantPay KeywordCostPart.KeywordCostPart
   deriving (Eq, Show)
 
 -- | Whose untap step the words say it is.
@@ -247,6 +264,8 @@ data Stepping
     Yours
   | -- | "Its controller's untap step".
     Controllers
+  | -- | At all: it can't become untapped (CR 701.26b).
+    Always
   deriving (Eq, Show)
 
 -- | When what a sentence says holds.
@@ -296,10 +315,13 @@ ruling who gate rule =
         Lures from -> requiring (blocking (Just who) from RequirementArity.EachSubject)
         BlocksMore n -> requiring (\c -> mempty {RuleAbilities.blockPermissions = [BlockPermission.MkBlockPermission {BlockPermission.affected = who, BlockPermission.additional = n, BlockPermission.while = c}]})
         Waived waiver -> requiring (\c -> mempty {RuleAbilities.rulePermissions = [RulePermission.MkRulePermission {RulePermission.affected = who, RulePermission.while = c, RulePermission.waives = waiver, RulePermission.against = Nothing, RulePermission.attackers = Nothing}]})
-        StaysTapped stepping -> Monad.guard (stepping == Controllers || yours who) *> requiring (\c -> mempty {RuleAbilities.untapRestrictions = [UntapRestriction.MkUntapRestriction {UntapRestriction.affected = who, UntapRestriction.hold = UntapHold.Forbidden, UntapRestriction.while = c}]})
+        StaysTapped stepping -> Monad.guard (stepping /= Yours || yours who) *> requiring (\c -> mempty {RuleAbilities.untapRestrictions = [UntapRestriction.MkUntapRestriction {UntapRestriction.affected = who, UntapRestriction.hold = if stepping == Always then UntapHold.Never else UntapHold.Forbidden, UntapRestriction.while = c}]})
         CantActivate kind -> Monad.guard (Maybe.isNothing gate) *> Just (prohibiting who kind)
         CantBeTargeted kinds f -> Monad.guard (Maybe.isNothing gate) *> Just (laid mempty {RuleAbilities.targetRestrictions = fmap (untargetable who f) (Set.toList kinds)})
-        CantBeSacrificed -> requiring (\c -> mempty {RuleAbilities.objectRestrictions = [ObjectRestriction.MkObjectRestriction {ObjectRestriction.action = RestrictedAction.Sacrifice, ObjectRestriction.affected = who, ObjectRestriction.while = c}]})
+        CantBeAttached f -> requiring (\c -> mempty {RuleAbilities.attachRestrictions = [AttachRestriction.MkAttachRestriction {AttachRestriction.affected = who, AttachRestriction.attachers = f, AttachRestriction.while = c, AttachRestriction.spares = Nothing}]})
+        CantHaveCounters kind -> Monad.guard (Maybe.isNothing gate) *> Just (laid mempty {RuleAbilities.counterRestrictions = [CounterRestriction.MkCounterRestriction {CounterRestriction.act = CounterAct.Put, CounterRestriction.affected = who, CounterRestriction.kind = kind}]})
+        CantPay part_ -> Monad.guard (Maybe.isNothing gate) *> Just (laid mempty {RuleAbilities.keywordCostRestrictions = [KeywordCostRestriction.MkKeywordCostRestriction {KeywordCostRestriction.part = part_, KeywordCostRestriction.affected = who}]})
+        Restricted action -> requiring (\c -> mempty {RuleAbilities.objectRestrictions = [ObjectRestriction.MkObjectRestriction {ObjectRestriction.action = action, ObjectRestriction.affected = who, ObjectRestriction.while = c}]})
 
 -- | Those objects can't be the targets of spells or abilities of one kind and
 -- description.
@@ -356,13 +378,17 @@ rulings s =
         _ -> Nothing
       more p = (BlockPermission.affected p, fmap While (BlockPermission.while p), BlocksMore (BlockPermission.additional p))
       waived p = (RulePermission.affected p, fmap While (RulePermission.while p), Waived (RulePermission.waives p))
-      held u = (UntapRestriction.affected u, fmap While (UntapRestriction.while u), StaysTapped (if yours (UntapRestriction.affected u) then Yours else Controllers))
+      held u = (UntapRestriction.affected u, fmap While (UntapRestriction.while u), StaysTapped (if UntapRestriction.hold u == UntapHold.Never then Always else if yours (UntapRestriction.affected u) then Yours else Controllers))
       barred p = fmap (\(who, kind) -> (who, Nothing, CantActivate kind)) (barring p)
-      kept o = Monad.guard (ObjectRestriction.action o == RestrictedAction.Sacrifice) *> Just (ObjectRestriction.affected o, fmap While (ObjectRestriction.while o), CantBeSacrificed)
+      kept o = (ObjectRestriction.affected o, fmap While (ObjectRestriction.while o), Restricted (ObjectRestriction.action o))
+      unattached a = Monad.guard (Maybe.isNothing (AttachRestriction.spares a)) *> Just (AttachRestriction.affected a, fmap While (AttachRestriction.while a), CantBeAttached (AttachRestriction.attachers a))
+      uncountered c = Monad.guard (CounterRestriction.act c == CounterAct.Put) *> Just (CounterRestriction.affected c, Nothing, CantHaveCounters (CounterRestriction.kind c))
+      unpaid c = (KeywordCostRestriction.affected c, Nothing, CantPay (KeywordCostRestriction.part c))
    in fmap
         Foldable.concat
         ( sequenceA
             [ traverse ruled (RuleAbilities.combatRestrictions r),
+              Just (fmap unpaid (RuleAbilities.keywordCostRestrictions r)),
               Just (fmap required (RuleAbilities.attackRequirements r)),
               traverse blocked (RuleAbilities.blockRequirements r),
               Just (fmap more (RuleAbilities.blockPermissions r)),
@@ -370,7 +396,9 @@ rulings s =
               Just (fmap held (RuleAbilities.untapRestrictions r)),
               traverse barred (RuleAbilities.activationProhibitions r),
               targeted (RuleAbilities.targetRestrictions r),
-              traverse kept (RuleAbilities.objectRestrictions r)
+              Just (fmap kept (RuleAbilities.objectRestrictions r)),
+              traverse unattached (RuleAbilities.attachRestrictions r),
+              traverse uncountered (RuleAbilities.counterRestrictions r)
             ]
         )
 
@@ -442,12 +470,39 @@ statics quotation =
         said <- (one <> other) : (Monad.guard (not (Foldable.null one || Foldable.null other)) *> [other <> one])
         pure ((who, said), gate)
       -- The greater power is than the subject's, which only the source's own is.
-      saying number = Grammar.admitting (const ofItself) (Grammar.both (Grammar.after (subject number) " ") (Grammar.chunkedAt (reverse . Grammar.between severed) joint (part quotation number)))
+      saying number = Grammar.partial apart (fmap (fmap (fmap (Bifunctor.first together))) . Just) (Grammar.admitting (const ofItself) (Grammar.both (Grammar.after (subject number) " ") (Grammar.chunkedAt (reverse . Grammar.between severed) joint (part quotation number))))
       severed a b = case (a, b) of
         (Left x, Left y) -> Becoming.separate x y
         _ -> True
-      ofItself (who, said) = who == Affected.Matching Filter.IsSource || not (Foldable.any (either othering (== CantBeBlocked PairwiseFrame.Source (outpowered Comparison.GreaterThan))) said)
-      -- "For each other Sliver" is other than each that gets it, not the source.
+      ofItself (who, said) = who == Affected.Matching Filter.IsSource || Foldable.notElem (Right (CantBeBlocked PairwiseFrame.Source (outpowered Comparison.GreaterThan))) said
+      -- "For each other creature" is other than each that gets it, and "for each
+      -- other enchantment" other than the source, which is one where that is not.
+      apart (who, said)
+        | who == Affected.Matching Filter.IsSource = Just (who, said)
+        | otherwise = fmap ((,) who) (traverse (either (fmap Left . excluding who) (Just . Right)) said)
+      excluding who m = case m of
+        Modification.ModifyPowerToughness c | othering m -> do
+          Affected.Matching f <- Just who
+          let kinds g = Scope.bearer (Reference.bearing (Noun.conjuncts g) Scope.empty)
+              kindred g = not (Set.disjoint (kinds f) (kinds g))
+              counted = foldMap countsOf [ModifyPowerToughness.power c, ModifyPowerToughness.toughness c]
+          Monad.guard (Foldable.elem (Filter.HasAttached Filter.IsSource) (Noun.conjuncts f) || Foldable.all kindred counted)
+          Just (if Foldable.all kindred counted then swapping (Filter.Not Filter.IsSource) (Filter.Not Filter.IsEvaluated) m else m)
+        _ -> Just m
+      together = swapping (Filter.Not Filter.IsEvaluated) (Filter.Not Filter.IsSource)
+      countsOf q = case q of
+        Quantity.Count c -> [Count.Type.filter c]
+        Quantity.Arithmetic (Arithmetic.Negate n) -> countsOf n
+        Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes _ n)) -> countsOf n
+        _ -> []
+      swapping a b m = case m of
+        Modification.ModifyPowerToughness c -> Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (swapped_ a b (ModifyPowerToughness.power c)) (swapped_ a b (ModifyPowerToughness.toughness c)))
+        _ -> m
+      swapped_ a b q = case q of
+        Quantity.Count c -> Quantity.Count c {Count.Type.filter = Noun.conjunction (fmap (\g -> if g == a then b else g) (Noun.conjuncts (Count.Type.filter c)))}
+        Quantity.Arithmetic (Arithmetic.Negate n) -> Quantity.Arithmetic (Arithmetic.Negate (swapped_ a b n))
+        Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes k n)) -> Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes k (swapped_ a b n)))
+        _ -> q
       othering m = case m of
         Modification.ModifyPowerToughness c -> Foldable.any besides [ModifyPowerToughness.power c, ModifyPowerToughness.toughness c]
         _ -> False
@@ -481,7 +536,7 @@ statics quotation =
             Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) stated),
             Grammar.render = \scope s -> Foldable.concatMap (Grammar.render stated scope) (filter ((== Just s) . make) (matches s))
           }
-   in Grammar.choice [sentence, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, ambushing, everywhere quotation, inert, capped, taxed, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.mentioning " instead" (replacing quotation), piercing]
+   in Grammar.choice [sentence, continued quotation, stripping quotation, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, ambushing, everywhere quotation, inert, capped, taxed, burdened, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.mentioning " instead" (replacing quotation), piercing]
 
 -- | "You may have ~ assign its combat damage as though it weren't blocked" (CR
 -- 510.1c).
@@ -514,21 +569,104 @@ contrasted quotation =
           )
           (Grammar.both (Grammar.both described (Grammar.choice [Grammar.before " as long as " Condition.condition, Grammar.exactly " during your turn" Condition.yourTurn])) otherwise_)
       lefts = fmap Left . Foldable.toList . StaticAbility.modifications
-      -- What the source is attached to, told apart by a noun.
+      -- What the source is attached to, told apart by what it is.
       sorted =
         Grammar.partial
-          (\(((f, ms), g), ns) -> changing (among f g) Nothing ms >>= \a -> changing (among f (Filter.Not g)) Nothing ns >>= \b -> Just mempty {changes = [a, b]})
-          ( \s -> case fmap (\a -> (StaticAbility.affected a, StaticAbility.condition a, lefts a)) (changes s) of
-              [(Affected.Matching a, Nothing, ms), (Affected.Matching b, Nothing, ns)]
-                | Just (rest, g) <- List.unsnoc (Noun.conjuncts a),
-                  Foldable.elem attached rest,
-                  b == Filter.And (rest <> [Filter.Not g]) ->
-                    Just (((Noun.conjunction rest, ms), g), ns)
-              _ -> Nothing
+          (\(((f, ms), g), ns) -> (<>) <$> whole (among f g) ms <*> whole (among f (Filter.Not g)) ns)
+          ( \s ->
+              Maybe.listToMaybe $ do
+                laid <- foldMap pure (rulings s)
+                Affected.Matching a <- ListUtils.nubOrd (fmap StaticAbility.affected (changes s) <> fmap (\(who, _, _) -> who) laid)
+                (rest, g) <- foldMap pure (List.unsnoc (Noun.conjuncts a))
+                Monad.guard (Foldable.elem attached rest)
+                let said_ who = Foldable.concatMap lefts (filter ((== who) . StaticAbility.affected) (changes s)) <> fmap (\(_, _, rule) -> Right rule) (filter (\(whose, _, _) -> whose == who) laid)
+                    (ms, ns) = (said_ (Affected.Matching a), said_ (among (Noun.conjunction rest) (Filter.Not g)))
+                Monad.guard (not (Foldable.null ms || Foldable.null ns) && ((<>) <$> whole (Affected.Matching a) ms <*> whole (among (Noun.conjunction rest) (Filter.Not g)) ns) == Just s)
+                [(((Noun.conjunction rest, ms), g), ns)]
           )
-          (Grammar.both (Grammar.both (Grammar.both (Grammar.after host " ") said) (Grammar.before " as long as it's " (Syntax.Cost.single Noun.Permanent))) otherwise_)
+          (Grammar.both (Grammar.both (Grammar.both (Grammar.after host " ") said) (Grammar.before " as long as it's " (Grammar.choice [Syntax.Cost.single Noun.Permanent, Noun.adjective]))) otherwise_)
+      whole = stating Nothing
       among f g = Affected.Matching (Filter.And (Noun.conjuncts f <> [g]))
    in Grammar.choice [gated, sorted]
+
+-- | What is said of those permanents: how they change, and the rules on them.
+stating :: Maybe Gate -> Affected.Affected -> [Either Modification Rule] -> Maybe Statics
+stating gate who parts = do
+  let (said, laid) = Either.partitionEithers parts
+  condition <- traverse holding gate
+  fmap (mappend mempty {changes = foldMap (pure . while who condition) (NonEmpty.nonEmpty (Becoming.losingFirst said))} . Foldable.fold) (traverse (ruling who gate) laid)
+
+-- | "Enchanted creature is a Turtle with base power and toughness 0/1. It can't
+-- attack and loses all abilities": one subject, in two sentences.
+continued :: Grammar [Modification] -> Grammar Statics
+continued quotation =
+  let number = Oracle.Filter.Singular
+      said = Grammar.chunked (Grammar.choice [Grammar.word " and ", Grammar.word ", and ", Grammar.word ", "]) (part quotation number)
+      more = Grammar.choice [Grammar.before " It " said, Grammar.before " It's " (being quotation number)]
+      whole = Grammar.both (Grammar.both (Grammar.after host " ") said) (Grammar.choice [Grammar.before "." more, more])
+      make ((f, ms), ns) = Monad.guard (not (Foldable.null ns)) *> stating Nothing (Affected.Matching f) (ms <> ns)
+      match s = do
+        laid <- foldMap pure (rulings s)
+        Affected.Matching f <- take 1 (fmap StaticAbility.affected (changes s) <> fmap (\(who, _, _) -> who) laid)
+        let (one, other) = (Foldable.concatMap (fmap Left . Foldable.toList . StaticAbility.modifications) (changes s), fmap (\(_, _, rule) -> Right rule) laid)
+        parts <- ListUtils.nubOrdOn show [one <> other, other <> one]
+        fmap (\n -> ((f, take n parts), drop n parts)) [1 .. Foldable.length parts - 1]
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens whole,
+          Grammar.parse = Grammar.parse (Grammar.whereSaid [". it ", ". it's ", "\" it's "] (Grammar.partial make (const Nothing) whole)),
+          Grammar.render = \scope s -> Monad.guard (maybe False (\t -> Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) [". it ", ". it's ", "\" it's "]) (Scope.wanted scope)) *> Foldable.concatMap (Grammar.render whole scope) (filter ((== Just s) . make) (match s))
+        }
+
+-- | "Enchanted creature is an Insect artifact creature with base power and
+-- toughness 0/1 and has indestructible, and it loses all other abilities, card
+-- types, and creature types" (CR 205.1a).
+stripping :: Grammar [Modification] -> Grammar Statics
+stripping quotation =
+  let number = Oracle.Filter.Singular
+      is = Grammar.before "is " (being quotation number)
+      has :: Grammar [Either Modification Rule]
+      has = Grammar.choice [Grammar.exactly "" [], Grammar.before " and has " (Grammar.partial (Just . fmap Left) (traverse (either Just (const Nothing))) (Becoming.granted quotation))]
+      -- With "it" said again, or not.
+      joint = Grammar.choice [Grammar.exactly ", and it loses all other " True, Grammar.exactly " and it loses all other " True, Grammar.exactly " and loses all other " False]
+      kinds = Grammar.listed "and" (Grammar.spelled [(Text.pack "abilities", Abilities), (Text.pack "card types", CardTypes), (Text.pack "creature types", CreatureTypes)])
+      whole = Grammar.both (Grammar.both (Grammar.after host " ") (Grammar.both is has)) (Grammar.both joint kinds)
+      replaced = Modification.CardType ChangeMode.Replace
+      typed :: Modification -> Bool
+      typed m = case m of Modification.CardType _ _ -> True; _ -> False
+      make ((f, (as, bs)), (again, lost)) = do
+        ms <- traverse (either Just (const Nothing)) (as <> bs)
+        -- "Loses all other abilities" alone is said of a subject as anything is.
+        Monad.guard (again || lost /= [Abilities])
+        Monad.guard (Foldable.notElem CreatureTypes lost || Foldable.any (\m -> case m of Modification.CreatureSubtype ChangeMode.Replace _ -> True; _ -> False) ms)
+        let retyped (seen, m) = case m of Modification.CardType _ t | Foldable.elem CardTypes lost && not (Foldable.any typed seen) -> replaced t; _ -> m
+        Monad.guard (Foldable.notElem CardTypes lost || Foldable.any typed ms)
+        stating Nothing (Affected.Matching f) (fmap Left ((Monad.guard (Foldable.elem Abilities lost) *> [Modification.LoseAllAbilities Nothing]) <> fmap retyped (zip (List.inits ms) ms)))
+      match s = do
+        [a] <- [changes s]
+        Affected.Matching f <- [StaticAbility.affected a]
+        let every = Foldable.toList (StaticAbility.modifications a)
+            stripped = Modification.LoseAllAbilities Nothing
+            ms = filter (/= stripped) every
+            -- As the description alone would have it.
+            unreplaced = if Foldable.length (filter typed ms) > 1 then fmap (\m -> case m of Modification.CardType _ t -> Modification.CardType ChangeMode.InAddition t; _ -> m) ms else ms
+        lost <- filter (\l -> not (Foldable.null l) && Foldable.elem Abilities l == Foldable.elem stripped every) (List.subsequences [Abilities, CardTypes, CreatureTypes])
+        again <- [True, False]
+        n <- [Foldable.length ms, Foldable.length ms - 1]
+        let (as, bs) = splitAt n (if Foldable.elem CardTypes lost then unreplaced else ms)
+        [((f, (fmap Left as, fmap Left bs)), (again, lost))]
+   in Grammar.mentioning "loses all other " $
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.opens whole,
+            Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) whole),
+            Grammar.render = \scope s -> Foldable.concatMap (Grammar.render whole scope) (filter ((== Just s) . make) (match s))
+          }
+
+-- | What an object may be said to lose the rest of.
+data Rest
+  = Abilities
+  | CardTypes
+  | CreatureTypes
+  deriving (Eq, Ord, Show)
 
 -- | "Equipped creature gets +1/+1. If it's a Warrior, it gets +2/+1 instead",
 -- "Enchanted creature gets -2/-2. It gets -5/-5 instead as long as you've
@@ -695,6 +833,13 @@ qualifiedHost :: Grammar [Modification] -> Grammar (Affected.Affected, [Either M
 qualifiedHost quotation =
   let number = Oracle.Filter.Singular
       quality = Grammar.choice [Syntax.Cost.single Noun.Permanent, Noun.adjective]
+      asserted =
+        Grammar.choice
+          [ Grammar.before " is " (Grammar.choice [quality, Grammar.exactly "face down" Filter.IsFaceDown]),
+            Grammar.before " isn't " (Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing) quality)
+          ]
+      -- Which no words before "creature" say.
+      equipped = Grammar.choice [Grammar.before " has " Condition.able, Grammar.before " doesn't have " Condition.unable]
       -- In the order 'host' gives them.
       whole f g =
         let attached = Filter.HasAttached Filter.IsSource
@@ -712,9 +857,9 @@ qualifiedHost quotation =
         Monad.guard (whole f g == who && plainly g) *> [(f, g)]
       saidOf :: (Noun.Conjunct -> Noun.Conjunct -> [Either Modification Rule] -> a) -> (a -> Maybe (Affected.Affected, [Either Modification Rule])) -> Grammar a -> Grammar (Affected.Affected, [Either Modification Rule])
       saidOf arrange make g = (Grammar.partial make (const Nothing) g) {Grammar.render = \s (who, ms) -> halves who >>= \(f, h) -> Grammar.render g s (arrange f h ms)}
-      before_ = saidOf (\f g ms -> ((f, g), ms)) (\((f, g), ms) -> Monad.guard (plainly g) *> Just (whole f g, ms)) (Grammar.both (Reference.noting (\(f, g) -> Reference.bearing (Noun.conjuncts f <> Noun.conjuncts g)) (Grammar.before "As long as " (Grammar.both (Grammar.after host " is ") (Grammar.after quality ", it ")))) said)
+      before_ g_ = saidOf (\f g ms -> ((f, g), ms)) (\((f, g), ms) -> Monad.guard (plainly g) *> Just (whole f g, ms)) (Grammar.both (Reference.noting (\(f, g) -> Reference.bearing (Noun.conjuncts f <> Noun.conjuncts g)) (Grammar.before "As long as " (Grammar.both host g_))) (Grammar.choice [Grammar.before ", it " said, Grammar.before ", it's " (being quotation number)]))
       after_ = saidOf (\f g ms -> ((f, ms), g)) (\((f, ms), g) -> Monad.guard (plainly g) *> Just (whole f g, ms)) (Grammar.both (Grammar.both (Grammar.after host " ") said) (Grammar.before " as long as it's " quality))
-   in Scope.rarely (Grammar.choice [before_, Grammar.mentioning " as long as it's " after_])
+   in Grammar.choice [Scope.rarely (Grammar.choice [before_ asserted, Grammar.mentioning " as long as it's " after_]), before_ equipped]
 
 -- | "All creatures able to block ~ do so", "all Walls able to block ~ do so" (CR
 -- 509.1c).
@@ -807,6 +952,30 @@ taxed =
       gated :: Grammar (Maybe Gate)
       gated = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id opening]
    in Grammar.mentioning " their controller pays " $ Grammar.partial make (\s -> Monad.mfilter ((== Just s) . make) (match s)) (Grammar.both gated (Grammar.both (Grammar.both (subject Oracle.Filter.Plural) among) (Grammar.before " unless their controller pays " paid)))
+
+-- | "Enchanted creature can't attack or block unless its controller pays {3}" (CR
+-- 508.1h, CR 509.1d).
+burdened :: Grammar Statics
+burdened =
+  let make ((f, both_), price) =
+        let who = Affected.Matching f
+         in mempty
+              { rules =
+                  mempty
+                    { RuleAbilities.attackCosts = [AttackCost.MkAttackCost {AttackCost.subject = who, AttackCost.perAttacker = price, AttackCost.scope = AttackCostScope.EveryAttack, AttackCost.while = Nothing}],
+                      RuleAbilities.blockCosts = Monad.guard both_ *> [BlockCost.MkBlockCost {BlockCost.subject = who, BlockCost.perBlocker = price, BlockCost.attackers = Nothing, BlockCost.frame = PairwiseFrame.Counterpart, BlockCost.while = Nothing}]
+                    }
+              }
+      match s = case RuleAbilities.attackCosts (rules s) of
+        [c] | Affected.Matching f <- AttackCost.subject c -> Just ((f, not (Foldable.null (RuleAbilities.blockCosts (rules s)))), AttackCost.perAttacker c)
+        _ -> Nothing
+      price_ =
+        Grammar.choice
+          [ Grammar.embed (\m -> PerCreature.Fixed Cost.Type.MkCost {Cost.Type.mana = Just m, Cost.Type.components = []}) (\p -> case p of PerCreature.Fixed c -> Cost.Type.mana c; _ -> Nothing) (Grammar.admitting (const (Foldable.notElem ManaSymbol.Variable . ManaCost.unwrap)) Syntax.Cost.mana),
+            Grammar.embed PerCreature.Counted (\p -> case p of PerCreature.Counted q -> Just q; _ -> Nothing) (Grammar.before "{1} for each " (Count.counting Oracle.Filter.Singular))
+          ]
+   in Grammar.mentioning " its controller pays " . Grammar.embed make match $
+        Grammar.both (Grammar.both host (Grammar.choice [Grammar.exactly " can't attack" False, Grammar.exactly " can't attack or block" True])) (Grammar.before " unless its controller pays " price_)
 
 -- | "~ gets +0/+2 as long as you control a Plains, has flying as long as you
 -- control an Island, and ...": several abilities, each while its own condition
@@ -985,9 +1154,9 @@ part quotation number =
         (gets, more, has) = case number of
           Oracle.Filter.Singular -> ("gets ", ["gets an additional ", "also gets "], "has ")
           Oracle.Filter.Plural -> ("get ", ["get an additional ", "also get "], "have ")
-        (is, whose) = case number of
-          Oracle.Filter.Singular -> ("is ", "its")
-          Oracle.Filter.Plural -> ("are ", "their")
+        (is, whose, them) = case number of
+          Oracle.Filter.Singular -> ("is ", "its", "it")
+          Oracle.Filter.Plural -> ("are ", "their", "them")
         (crews, saddles) = case number of
           Oracle.Filter.Singular -> ("crews", "saddles")
           Oracle.Filter.Plural -> ("crew", "saddle")
@@ -1070,7 +1239,20 @@ part quotation number =
             Grammar.only (change (sturdy number)),
             Grammar.only (change (Grammar.exactly (case number of Oracle.Filter.Singular -> "isn't a creature"; Oracle.Filter.Plural -> "aren't creatures") (Modification.LoseCardType CardType.Creature))),
             Grammar.embed (\f -> [Right (CantBlockThese f), Right (CantBeBlocked PairwiseFrame.Counterpart f)]) (\rs -> case rs of Right (CantBlockThese f) : _ -> Just f; _ -> Nothing) (Grammar.before "can't block or be blocked by " combatants),
-            stated "can't be sacrificed" CantBeSacrificed,
+            Grammar.exactly "can't attack, block, or crew Vehicles" [Right CantAttack, Right CantBlock, Right (CantPay KeywordCostPart.Crew)],
+            stated "can't crew Vehicles" (CantPay KeywordCostPart.Crew),
+            stated "can't be beamed up" (CantPay KeywordCostPart.BeamMeUp),
+            stated "can't be sacrificed" (Restricted RestrictedAction.Sacrifice),
+            stated "can't be turned face up" (Restricted RestrictedAction.TurnFaceUp),
+            stated "can't transform" (Restricted RestrictedAction.Transform),
+            stated "can't become suspected" (Restricted (RestrictedAction.BecomeDesignated Designation.Suspected)),
+            stated "can't become untapped" (StaysTapped Always),
+            -- CR 303.4b, CR 301.5a.
+            stated "can't be enchanted" (CantBeAttached (Filter.HasSubtype Subtype.Aura)),
+            stated "can't be enchanted by other Auras" (CantBeAttached (Filter.And [Filter.HasSubtype Subtype.Aura, Filter.Not Filter.IsSource])),
+            stated "can't be equipped" (CantBeAttached (Filter.HasSubtype Subtype.Equipment)),
+            stated ("can't have counters put on " <> them) (CantHaveCounters Nothing),
+            Grammar.only (rule (Grammar.embed (CantHaveCounters . Just) (\r -> case r of CantHaveCounters kind -> kind; _ -> Nothing) (Grammar.before "can't have " (Grammar.after CounterWord.counterKind (" counters put on " <> them))))),
             Grammar.only (rule (Grammar.before (case number of Oracle.Filter.Singular -> "can't be the target of "; Oracle.Filter.Plural -> "can't be the targets of ") aiming)),
             stated "can't attack" CantAttack,
             stated "can't block" CantBlock,
@@ -1218,7 +1400,7 @@ subject number =
               _ -> Nothing
          in Grammar.embed (Maybe.fromMaybe (Filter.And []) . make) match (Grammar.admitting (const (Maybe.isJust . make)) (Grammar.both (Grammar.after phrase " and other ") phrase))
       described a = case a of
-        Affected.Matching f -> Reference.bearing (Noun.conjuncts f)
+        Affected.Matching f -> (if Foldable.elem (Filter.HasAttached Filter.IsSource) (Noun.conjuncts f) then \s -> s {Scope.housed = True, Scope.antecedent = [], Scope.kinds = Set.delete (Filter.HasSubtype Subtype.Aura) (Scope.kinds s)} else id) . Reference.bearing (Noun.conjuncts f)
         _ -> id
    in Reference.noting described . matching . Grammar.choice $ case number of
         Oracle.Filter.Singular -> [itself Reference.source, itself (Reference.pronoun "it"), host, each (Reference.every "each " number), exactlyOne]

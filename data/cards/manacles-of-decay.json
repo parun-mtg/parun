@@ -76,9 +76,12 @@
                         "type": "Prohibit",
                         "value": {
                           "affected": {
-                            "type": "Matching",
+                            "type": "Named",
                             "value": {
-                              "type": "IsHostOfSource"
+                              "type": "EachMatching",
+                              "value": {
+                                "type": "IsHostOfSource"
+                              }
                             }
                           },
                           "duration": {
