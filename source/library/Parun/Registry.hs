@@ -342,6 +342,10 @@ parseCard = parseWith (Common.parse Monad.>=> Codec.decode Card.codec)
 parseCharacteristics :: ByteString.ByteString -> Either Text.Text Card.Card
 parseCharacteristics = parseWith Card.decodeCharacteristics
 
+-- 'parseCard' read only as far as Card.printedKeys.
+parsePrinted :: ByteString.ByteString -> Either Text.Text Card.Card
+parsePrinted = parseWith (Card.decodeKeeping Card.printedKeys)
+
 -- A card file's bytes decoded as UTF-8 and read by `decode`.
 parseWith :: (Text.Text -> Either Text.Text Card.Card) -> ByteString.ByteString -> Either Text.Text Card.Card
 parseWith decode bytes = do
