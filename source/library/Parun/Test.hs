@@ -139,6 +139,7 @@ import qualified Parun.JsonSchema.ValidateSpec
 import qualified Parun.KeywordTriggerSpec
 import qualified Parun.LeavesTriggerSpec
 import qualified Parun.LedgerSpec
+import qualified Parun.Legality as Legality
 import qualified Parun.LegalitySpec
 import qualified Parun.LibraryOrderSpec
 import qualified Parun.LifeTriggerSpec
@@ -321,6 +322,10 @@ spec s dataRoot reference corpus = do
       pool = Parun.CardSpec.surveyedPool corpus
       -- The pool-wide Oracle text cases' too, a part at a time.
       survey = Parun.OracleReadingSpec.surveyed corpus
+  -- The legality table read once and parsed at the first check that reaches it,
+  -- then shared; if it does not parse, Legality.named reports why.
+  table <- MonadIO.liftIO (Legality.loadTable (Legality.tablePath dataRoot))
+  let checkerNamed = either (const (Legality.named dataRoot)) (Legality.namedIn dataRoot) table
   Parun.AbilitySlotLintSpec.spec s registry corpus pool
   Parun.ActivateSpec.spec s registry
   Parun.ActivationProhibitionSpec.spec s registry
@@ -527,8 +532,8 @@ spec s dataRoot reference corpus = do
   Parun.RecordSpec.spec s registry
   Parun.MatchSpec.spec s registry
   Parun.MetaSpec.spec s registry
-  Parun.DecksSpec.spec s dataRoot registry
-  Parun.LegalitySpec.spec s dataRoot registry reference
+  Parun.DecksSpec.spec s dataRoot registry checkerNamed
+  Parun.LegalitySpec.spec s dataRoot registry reference checkerNamed
   Parun.ReplySpec.spec s registry
   Parun.PuzzleSpec.corpusSpec dataRoot s registry
   Parun.PuzzleSpec.spec s registry

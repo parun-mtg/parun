@@ -182,7 +182,7 @@ deck dataRoot format poolPath path = do
         (file, held) <- Maybe.maybeToList ((,) <$> poolPath <*> pool)
         problem <- DeckList.problems held
         pure (Text.pack (file <> ": ") <> DeckList.explain (const Nothing) problem)
-  (checked, problems) <- Legality.report dataRoot GameSettings.plain format (fmap (Legality.poolOf . DeckList.deck) pool) listed
+  (checked, problems) <- Legality.report (Legality.named dataRoot) GameSettings.plain format (fmap (Legality.poolOf . DeckList.deck) pool) listed
   case poolProblems <> fmap (Text.pack (path <> ": ") <>) problems of
     [] -> TextIO.putStr (DeckList.render registry checked (DeckList.deck listed))
     reported -> do

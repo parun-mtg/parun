@@ -6,7 +6,6 @@
 -- and the format they start the game under.
 module Parun.LegalitySpec where
 
-import qualified Control.Monad.IO.Class as MonadIO
 import qualified Data.ByteString as ByteString
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Identity
@@ -53,7 +52,7 @@ deckOf s registry main side = do
 -- The violations a deck raises under a rule family with no pool, in a game
 -- not for ante.
 violations :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> RuleFamily.RuleFamily -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
-violations s registry family = violationsIn s registry GameSettings.plain (Format.MkFormat family Nothing Set.empty) noTable
+violations s registry family = violationsIn s registry GameSettings.plain (Format.MkFormat family Nothing Set.empty) LegalityTable.empty
 
 violationsIn :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> GameSettings.GameSettings -> Format.Format -> LegalityTable.LegalityTable -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
 violationsIn s registry settings format table main side = fmap (Legality.check table settings format Nothing) (deckOf s registry main side)
@@ -82,7 +81,7 @@ ledBy s registry commanders main side = do
 -- The violations a deck led by the commanders named raises under a rule
 -- family with no pool, in a game whose settings say nothing of Brawl.
 ledViolations :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> RuleFamily.RuleFamily -> [String] -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
-ledViolations s registry family commanders main side = fmap (Legality.check noTable GameSettings.plain (Format.MkFormat family Nothing Set.empty) Nothing) (ledBy s registry commanders main side)
+ledViolations s registry family commanders main side = fmap (Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat family Nothing Set.empty) Nothing) (ledBy s registry commanders main side)
 
 -- The violations a deck led by the commanders named raises in a shipped
 -- format, by name, in a game whose settings say nothing of Brawl.
@@ -91,10 +90,6 @@ ledViolationsNamed checkerNamed s registry name commanders main side = do
   checker <- checkerNamed (Text.pack name)
   deck <- ledBy s registry commanders main side
   either (Spec.assertFailure s . Text.unpack) (\known -> pure (known GameSettings.plain Nothing deck)) checker
-
--- A table with no cards, for a format with no pool, which reads none.
-noTable :: LegalityTable.LegalityTable
-noTable = LegalityTable.MkLegalityTable Text.empty Map.empty
 
 -- The shipped formats' names.
 shippedNames :: DataRoot.DataRoot -> IO [Text.Text]
@@ -118,12 +113,12 @@ committedSheets dataRoot s = do
 withSheets :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> RuleFamily.RuleFamily -> [(String, Natural.Natural)] -> [StickerSheet.StickerSheet] -> IO [Violation.Violation]
 withSheets s registry family main sheets = do
   deck <- deckOf s registry main []
-  pure (Legality.check noTable GameSettings.plain (Format.MkFormat family Nothing Set.empty) Nothing deck {Deck.stickerSheets = Seq.fromList sheets})
+  pure (Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat family Nothing Set.empty) Nothing deck {Deck.stickerSheets = Seq.fromList sheets})
 
 -- The violations a deck bringing these supplementary decks and this vanguard
 -- raises under a rule family with no pool, in a game with these settings.
 withSideDecks :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> RuleFamily.RuleFamily -> GameSettings.GameSettings -> Deck.Deck -> [(SideDeck.SideDeck, [(String, Natural.Natural)])] -> Maybe String -> IO [Violation.Violation]
-withSideDecks s registry family settings deck piles vanguard = fmap (Legality.check noTable settings (Format.MkFormat family Nothing Set.empty) Nothing) (supplied s registry deck piles vanguard)
+withSideDecks s registry family settings deck piles vanguard = fmap (Legality.check LegalityTable.empty settings (Format.MkFormat family Nothing Set.empty) Nothing) (supplied s registry deck piles vanguard)
 
 -- A deck bringing the supplementary decks and the vanguard named.
 supplied :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> Deck.Deck -> [(SideDeck.SideDeck, [(String, Natural.Natural)])] -> Maybe String -> IO Deck.Deck
@@ -145,16 +140,8 @@ otherTen = fmap (\name -> (name, 1)) ["Inys Haen", "Prime Minister's Cabinet Roo
 copies :: String -> Natural.Natural -> Violation.Violation
 copies name count = Violation.TooManyCopies Nothing (CardName.MkCardName (Text.pack name)) count 4
 
-spec :: (Stack.HasCallStack, MonadIO.MonadIO n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> Registry.Registry Identity.Identity -> n ()
-spec s dataRoot registry reference = do
-  -- The table read once and parsed at the first check that reaches it, then
-  -- shared; if it does not parse, Legality.named reports why.
-  table <- MonadIO.liftIO (Legality.loadTable (Legality.tablePath dataRoot))
-  let checkerNamed = either (const (Legality.named dataRoot)) (Legality.namedIn dataRoot) table
-  legalitySpec s dataRoot registry reference checkerNamed
-
-legalitySpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> Registry.Registry Identity.Identity -> (Text.Text -> IO (Either Text.Text Legality.Checker)) -> n ()
-legalitySpec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legality" $ do
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> Registry.Registry Identity.Identity -> (Text.Text -> IO (Either Text.Text Legality.Checker)) -> n ()
+spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legality" $ do
   Spec.it s "CR 100.2a: five Grizzly Bears in a constructed deck are one too many" $ do
     found <- violations s registry RuleFamily.Constructed [("Grizzly Bears", 5), ("Mountain", 55)] []
     Spec.assertEqWith s "violations" found [copies "Grizzly Bears" 5]
@@ -164,11 +151,11 @@ legalitySpec s dataRoot registry reference checkerNamed = Spec.describe s "Parun
   Spec.it s "CR 100.2a: a list with a bad line still has its five Grizzly Bears counted" $ do
     let text = "5 Grizzly Bears\n55 Mountain\n1 Lightnin Bolt\n"
     listed <- DeckList.parse registry (Text.pack text) >>= either (S.brokenCorpus s) pure
-    (format, reported) <- Legality.report dataRoot GameSettings.plain (Just (Text.pack "constructed")) Nothing listed
+    (format, reported) <- Legality.report (Legality.named dataRoot) GameSettings.plain (Just (Text.pack "constructed")) Nothing listed
     Spec.assertEqWith s "the format" format (Just (Text.pack "constructed"))
     Spec.assertEqWith s "the bad line, then the violation" reported [DeckList.explain (const Nothing) (DeckList.NoSuchCard 3 (nameOf "Lightnin Bolt")), Legality.explain (copies "Grizzly Bears" 5)]
     headed <- DeckList.parse registry (Text.pack ("Format: limited\n" <> text)) >>= either (S.brokenCorpus s) pure
-    (headerFormat, headerReported) <- Legality.report dataRoot GameSettings.plain Nothing Nothing headed
+    (headerFormat, headerReported) <- Legality.report (Legality.named dataRoot) GameSettings.plain Nothing Nothing headed
     Spec.assertEqWith s "the header's format" headerFormat (Just (Text.pack "limited"))
     Spec.assertEqWith s "under which five are legal" headerReported [DeckList.explain (const Nothing) (DeckList.NoSuchCard 4 (nameOf "Lightnin Bolt"))]
 
@@ -254,20 +241,20 @@ legalitySpec s dataRoot registry reference checkerNamed = Spec.describe s "Parun
     let pool = "1 Llanowar Elves\n1 Grizzly Bears\n"
     pooled <- DeckList.parse registry (Text.pack pool) >>= either (S.brokenCorpus s) pure
     let held = Just (Legality.poolOf (DeckList.deck pooled))
-        sealed text = DeckList.parse registry (Text.pack text) >>= either (S.brokenCorpus s) pure >>= Legality.report dataRoot GameSettings.plain (Just (Text.pack "limited")) held
+        sealed text = DeckList.parse registry (Text.pack text) >>= either (S.brokenCorpus s) pure >>= Legality.report (Legality.named dataRoot) GameSettings.plain (Just (Text.pack "limited")) held
     (_, outside) <- sealed "2 Llanowar Elves\n1 Lightning Bolt\n37 Forest\n"
     Spec.assertEqWith s "a Lightning Bolt and a second Llanowar Elves" outside (fmap Legality.explain [Violation.NotInCardPool (nameOf "Lightning Bolt"), Violation.TooManyCopies Nothing (nameOf "Llanowar Elves") 2 1])
     (_, legal) <- sealed "1 Llanowar Elves\n39 Forest\n"
     Spec.assertEqWith s "one Llanowar Elves" legal []
     (_, sideboard) <- sealed "1 Llanowar Elves\n39 Forest\n\nSideboard\n1 Llanowar Elves\n"
     Spec.assertEqWith s "CR 100.4b: a second in the sideboard" sideboard (fmap Legality.explain [Violation.TooManyCopies Nothing (nameOf "Llanowar Elves") 2 1])
-    (_, constructed) <- DeckList.parse registry (Text.pack "4 Lightning Bolt\n56 Mountain\n") >>= either (S.brokenCorpus s) pure >>= Legality.report dataRoot GameSettings.plain (Just (Text.pack "constructed")) held
+    (_, constructed) <- DeckList.parse registry (Text.pack "4 Lightning Bolt\n56 Mountain\n") >>= either (S.brokenCorpus s) pure >>= Legality.report (Legality.named dataRoot) GameSettings.plain (Just (Text.pack "constructed")) held
     Spec.assertEqWith s "a constructed deck ignores the pool" constructed []
 
   Spec.it s "CR 718.2b: a limited Attraction deck draws on the card pool" $ do
     deck <- deckOf s registry [("Mountain", 40)] []
     attractions <- supplied s registry deck [(SideDeck.Attraction, [("Bumper Cars", 3)])] Nothing
-    let limited held = Legality.check noTable GameSettings.plain (Format.MkFormat RuleFamily.Limited Nothing Set.empty) (Just (Map.singleton (nameOf "Bumper Cars") held)) attractions
+    let limited held = Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat RuleFamily.Limited Nothing Set.empty) (Just (Map.singleton (nameOf "Bumper Cars") held)) attractions
     Spec.assertEqWith s "three of three" (limited 3) []
     Spec.assertEqWith s "three of two" (limited 2) [Violation.TooManyCopies Nothing (nameOf "Bumper Cars") 3 2]
 
@@ -339,7 +326,7 @@ legalitySpec s dataRoot registry reference checkerNamed = Spec.describe s "Parun
     let exilingIn family lands savants exiled = do
           deck <- deckOf s registry [("Island", lands), ("Arcane Savant", savants)] []
           cards <- fmap (Map.fromListWith (+)) (traverse (\(name, count) -> fmap (\p -> (p, count)) (S.printingOf s registry name)) exiled)
-          pure (Legality.check noTable GameSettings.plain (Format.MkFormat family Nothing Set.empty) Nothing deck {Deck.exiledBeforeGame = Map.singleton (nameOf "Arcane Savant") cards})
+          pure (Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat family Nothing Set.empty) Nothing deck {Deck.exiledBeforeGame = Map.singleton (nameOf "Arcane Savant") cards})
         exiling = exilingIn RuleFamily.Limited 40
     one <- exiling 1 [("Lightning Bolt", 1)]
     Spec.assertEqWith s "one Savant, one instant" one []
@@ -355,7 +342,7 @@ legalitySpec s dataRoot registry reference checkerNamed = Spec.describe s "Parun
       deck <- deckOf s registry [("Mountain", 40), ("Volatile Chimera", 1)] []
       let exiledWith cards = do
             exiled <- fmap (Map.fromListWith (+)) (traverse (\(name, count) -> fmap (\p -> (p, count)) (S.printingOf s registry name)) cards)
-            pure (Legality.check noTable GameSettings.plain (Format.MkFormat RuleFamily.Limited Nothing Set.empty) Nothing deck {Deck.exiledBeforeGame = Map.singleton (nameOf "Volatile Chimera") exiled})
+            pure (Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat RuleFamily.Limited Nothing Set.empty) Nothing deck {Deck.exiledBeforeGame = Map.singleton (nameOf "Volatile Chimera") exiled})
       traverse exiledWith [[("Grizzly Bears", 2)], [("Grizzly Bears", 2), ("Hill Giant", 2)]]
     Spec.assertEqWith s "one Chimera, two creatures, then four" chimera [[Violation.PregameExileCount (nameOf "Volatile Chimera") 2], []]
     constructed <- exilingIn RuleFamily.Constructed 59 1 [("Lightning Bolt", 1)]
@@ -418,12 +405,12 @@ legalitySpec s dataRoot registry reference checkerNamed = Spec.describe s "Parun
 
   Spec.it s "CR 902.1: a deck list naming Barrin and Selenia as vanguards is refused" $ do
     listed <- DeckList.parse registry (Text.pack "60 Mountain\nVanguard\n1 Barrin\n1 Selenia\n") >>= either (S.brokenCorpus s) pure
-    (_, reported) <- Legality.report dataRoot GameSettings.plain (Just (Text.pack "constructed")) Nothing listed
+    (_, reported) <- Legality.report (Legality.named dataRoot) GameSettings.plain (Just (Text.pack "constructed")) Nothing listed
     Spec.assertEqWith s "the second refused" reported [DeckList.explain (const Nothing) (DeckList.VanguardRepeated 4 (nameOf "Selenia"))]
 
   Spec.it s "CR 123.2a: a Commander player bringing sticker sheets is in constructed play too" $ do
     sheets <- committedSheets dataRoot s
-    found <- fmap (\deck -> Legality.check noTable GameSettings.plain (Format.MkFormat RuleFamily.Commander Nothing Set.empty) Nothing deck {Deck.stickerSheets = Seq.fromList (take 2 sheets)}) (ledBy s registry ["Krenko, Mob Boss"] [("Mountain", 99)] [])
+    found <- fmap (\deck -> Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat RuleFamily.Commander Nothing Set.empty) Nothing deck {Deck.stickerSheets = Seq.fromList (take 2 sheets)}) (ledBy s registry ["Krenko, Mob Boss"] [("Mountain", 99)] [])
     Spec.assertEqWith s "violations" found [Violation.TooFewStickerSheets 2 10]
 
   Spec.it s "CR 123.2b: a limited player may bring two of one sticker sheet" $ do
@@ -502,9 +489,9 @@ legalitySpec s dataRoot registry reference checkerNamed = Spec.describe s "Parun
   Spec.it s "CR 407.3: Amulet of Quoz is refused unless the game is for ante" $ do
     let constructed = Format.MkFormat RuleFamily.Constructed Nothing Set.empty
         deck = [("Amulet of Quoz", 1), ("Mountain", 59)] :: [(String, Natural.Natural)]
-    notForAnte <- violationsIn s registry GameSettings.plain constructed noTable deck []
+    notForAnte <- violationsIn s registry GameSettings.plain constructed LegalityTable.empty deck []
     Spec.assertEqWith s "not for ante" notForAnte [Violation.AnteCard (nameOf "Amulet of Quoz")]
-    forAnte <- violationsIn s registry GameSettings.plain {GameSettings.ante = True} constructed noTable deck []
+    forAnte <- violationsIn s registry GameSettings.plain {GameSettings.ante = True} constructed LegalityTable.empty deck []
     Spec.assertEqWith s "for ante" forAnte []
 
   Spec.it s "CR 407.3: an ante card in a limited sideboard is refused too" $ do
@@ -549,7 +536,7 @@ legalitySpec s dataRoot registry reference checkerNamed = Spec.describe s "Parun
         circling colors = do
           spires <- S.printingOf s registry "Cryptic Spires"
           deck <- deckOf s registry [("Mountain", 59)] []
-          pure (Legality.check noTable GameSettings.plain constructed Nothing deck {Deck.cards = Map.insert spires {Printing.circled = Set.fromList colors} 1 (Deck.cards deck)})
+          pure (Legality.check LegalityTable.empty GameSettings.plain constructed Nothing deck {Deck.cards = Map.insert spires {Printing.circled = Set.fromList colors} 1 (Deck.cards deck)})
     two <- circling [Color.Blue, Color.Black]
     Spec.assertEqWith s "two circled" two []
     none <- circling []
@@ -560,7 +547,7 @@ legalitySpec s dataRoot registry reference checkerNamed = Spec.describe s "Parun
   Spec.it s "CR 207.5: a sideboard Mountain circling two colours is refused" $ do
     mountain <- S.printingOf s registry "Mountain"
     deck <- deckOf s registry [("Mountain", 60)] []
-    let found = Legality.check noTable GameSettings.plain (Format.MkFormat RuleFamily.Limited Nothing Set.empty) Nothing deck {Deck.sideboard = Map.singleton mountain {Printing.circled = Set.fromList [Color.Red, Color.Green]} 1}
+    let found = Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat RuleFamily.Limited Nothing Set.empty) Nothing deck {Deck.sideboard = Map.singleton mountain {Printing.circled = Set.fromList [Color.Red, Color.Green]} 1}
     Spec.assertEqWith s "violations" found [Violation.MiscircledCard (nameOf "Mountain") 2 0]
 
   Spec.it s "CR 903.5: Krenko leading Lightning Bolt and 98 Mountains is a legal Commander deck" $ do
@@ -710,13 +697,13 @@ legalitySpec s dataRoot registry reference checkerNamed = Spec.describe s "Parun
     checker <- checkerNamed (Text.pack "commanderdraft")
     draft <- either (Spec.assertFailure s . Text.unpack) (\known -> pure (known GameSettings.plain Nothing led)) checker
     Spec.assertEqWith s "Commander Draft" draft []
-    let commander = Legality.check noTable GameSettings.plain (Format.MkFormat RuleFamily.Commander Nothing Set.empty) Nothing led
+    let commander = Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat RuleFamily.Commander Nothing Set.empty) Nothing led
     Spec.assertEqWith s "Commander" commander [Violation.TooFewCards Nothing 70 100, Violation.TooManyCopies Nothing (nameOf "Lightning Bolt") 3 1, Violation.TooManyCopies Nothing (nameOf "The Prismatic Piper") 2 1]
 
   Spec.it s "CR 903.13e / 903.13f(2): a Commander Draft deck draws on its card pool, but for two The Prismatic Piper leading it" $ do
     piper <- S.printingOf s registry "The Prismatic Piper"
     deck <- deckOf s registry [("Lightning Bolt", 3), ("Mountain", 65)] []
-    let draft boosters = Legality.check noTable GameSettings.plain (Format.MkFormat RuleFamily.CommanderDraft Nothing (Set.fromList boosters)) (Just (Map.singleton (nameOf "Lightning Bolt") 3))
+    let draft boosters = Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat RuleFamily.CommanderDraft Nothing (Set.fromList boosters)) (Just (Map.singleton (nameOf "Lightning Bolt") 3))
         led = deck {Deck.commander = Map.singleton piper {Printing.chosenColor = Just Color.Red} 2}
     Spec.assertEqWith s "Commander Legends" (draft [DraftBooster.CommanderLegends] led) []
     Spec.assertEqWith s "Battle for Baldur's Gate" (draft [DraftBooster.BattleForBaldursGate] led) [Violation.NotInCardPool (nameOf "The Prismatic Piper")]
@@ -729,14 +716,14 @@ legalitySpec s dataRoot registry reference checkerNamed = Spec.describe s "Parun
 
   Spec.it s "CR 903.13f(3): only a Commander Masters draft pairs Krenko with Shimatsu" $ do
     deck <- ledBy s registry ["Krenko, Mob Boss", "Shimatsu the Bloodcloaked"] [("Mountain", 58)] []
-    let draft boosters = Legality.check noTable GameSettings.plain (Format.MkFormat RuleFamily.CommanderDraft Nothing (Set.fromList boosters)) Nothing deck
+    let draft boosters = Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat RuleFamily.CommanderDraft Nothing (Set.fromList boosters)) Nothing deck
     Spec.assertEqWith s "Commander Masters" (draft [DraftBooster.CommanderLegends, DraftBooster.CommanderMasters]) []
     Spec.assertEqWith s "Commander Legends" (draft [DraftBooster.CommanderLegends]) [Violation.IllegalCommander (nameOf "Krenko, Mob Boss"), Violation.IllegalCommander (nameOf "Shimatsu the Bloodcloaked")]
 
   Spec.it s "CR 903.13a / 903.13g: a Commander Draft deck is limited play in a Commander game" $ do
     deck <- ledBy s registry ["Krenko, Mob Boss"] [("Mountain", 59)] []
     sheets <- committedSheets dataRoot s
-    let draft = Legality.check noTable GameSettings.plain (Format.MkFormat RuleFamily.CommanderDraft Nothing Set.empty) Nothing
+    let draft = Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat RuleFamily.CommanderDraft Nothing Set.empty) Nothing
     Spec.assertEqWith s "CR 123.2b: two sticker sheets" (draft deck {Deck.stickerSheets = Seq.fromList (take 2 sheets)}) []
     attractions <- withSideDecks s registry RuleFamily.CommanderDraft GameSettings.plain deck [(SideDeck.Attraction, [("Bumper Cars", 3)])] Nothing
     Spec.assertEqWith s "CR 718.2b: three Bumper Cars" attractions []
