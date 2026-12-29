@@ -891,7 +891,7 @@ cardSpec s = Spec.describe s "Card" $ do
     -- CR 709.4c reaches CR 113.6g's clause too -- "this spell can't be countered"
     -- is an ability in a half's text box -- and CR 702.102b hands the combined
     -- characteristics to a fused split spell, which is the object that reads this
-    -- field (Parun.Engine.Event.Counterspell.counterOne, through Game.ownFace). Only Wane prints
+    -- field (Parun.Engine.Event.Counterspell.counterOne, through Game.faceOf). Only Wane prints
     -- it. What this does NOT reach is that reader: no printing pairs fuse with a
     -- can't-be-countered clause, so the fold is what the suite holds.
     Spec.assertEqWith s "the right half's can't-be-countered clause" (Face.counterability c) (Counterability.CantBeCountered Nothing)
@@ -6766,9 +6766,10 @@ anyFace :: (Face.Face Card.Type.Card -> Bool) -> Card.Type.Card -> Bool
 anyFace p = Foldable.any p . Card.Type.faces
 
 -- A face beside the walks the pool-wide lints share: its cardFilters, its
--- encoding, its encoding's string leaves counted, its effects, its
--- replacement effects, the faces it mints and the slots it and they declare
--- and bind.
+-- encoding, its encoding's string leaves counted, what it grants, its effects,
+-- its player effects, its delayed abilities, its modals, its replacement
+-- effects, the faces it mints, surveyed, and the slots it and they declare and
+-- bind.
 -- Gathering them is most of what a lint costs, so the pool's are gathered once
 -- ('surveyedPool'), each field when a case first reads it, and every case reads
 -- those; a lint's proof on a face it doctored surveys that face itself.
@@ -6827,6 +6828,7 @@ instance Printed Card.Type.Card where
             }
      in surveyed
 
+-- The face a lint was asked about.
 ownFace :: (Surveyable a) => a -> Face.Face Card.Type.Card
 ownFace = surveyedFace . survey
 
