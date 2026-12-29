@@ -28,10 +28,12 @@ import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count
+import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.Devotion as Devotion
 import qualified Parun.Types.DevotionColors as DevotionColors
 import qualified Parun.Types.DistinctOf as DistinctOf
@@ -39,10 +41,12 @@ import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Happening as Happening
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.HoldsBound as HoldsBound
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.LifeStart as LifeStart
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.MovedBetween as MovedBetween
@@ -58,6 +62,7 @@ import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
+import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.Times as Times
 import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.WhichTurn as WhichTurn
@@ -205,7 +210,11 @@ counting number =
           [ (Text.pack (plural "basic land type" "basic land types"), DistinctOf.BasicLandTypes),
             (Text.pack (plural "card type" "card types"), DistinctOf.CardTypes),
             (Text.pack (plural "color" "colors"), DistinctOf.Colors),
-            (Text.pack (plural "creature type" "creature types"), DistinctOf.CreatureTypes)
+            (Text.pack (plural "creature type" "creature types"), DistinctOf.CreatureTypes),
+            (Text.pack (plural "different power" "different powers"), DistinctOf.Powers),
+            (Text.pack (plural "different mana value" "different mana values"), DistinctOf.ManaValues),
+            (Text.pack (plural "different mana cost" "different mana costs"), DistinctOf.ManaCosts),
+            (Text.pack (plural "kind of counter" "different kinds of counters"), DistinctOf.CounterKinds)
           ]
       mine holder = Filter.HeldBy holder (ControllerRelation.Related PlayerRelation.You)
       -- What the turn's record has, whatever is left of it: whose it was is
@@ -218,6 +227,8 @@ counting number =
             (Grammar.after (dead number) literal)
    in Grammar.choice
         [ counted (objects number),
+          Grammar.admitting (const (const (number == Oracle.Filter.Singular))) summed,
+          Grammar.admitting (const (const (number == Oracle.Filter.Singular))) (Grammar.exactly "creature that attacked this turn" attackers),
           aggregated Aggregation.Distinct (\a -> case a of Aggregation.Distinct d -> Just d; _ -> Nothing) (Grammar.both (Grammar.after kinds " among ") (Grammar.choice [objects Oracle.Filter.Plural, Record.spells Oracle.Filter.Plural])),
           -- CR 201.2b.
           aggregated (const Aggregation.DistinctNames) (\a -> Monad.guard (a == Aggregation.DistinctNames)) (Grammar.both (Grammar.word "differently named ") (objects number)),
@@ -228,6 +239,14 @@ counting number =
           past [] dying (plural " that was" " that were" <> " put into " <> plural "a graveyard" "graveyards" <> " from the battlefield this turn"),
           past [mine Holder.Controller] (Record.inHistory (EventShape.MovedFrom Zone.Battlefield)) " that left the battlefield under your control this turn",
           Record.number number,
+          brought (plural Scope.One Scope.Many),
+          unable number,
+          Grammar.admitting (const (const (number == Oracle.Filter.Singular))) hued,
+          -- CR 702.82b, CR 702.51c.
+          Grammar.exactly (plural "creature" "creatures" <> " it devoured") (Quantity.BoundCount (SlotName.MkSlotName (Text.pack "thatDevoured"))),
+          Grammar.exactly (plural "creature" "creatures" <> " that convoked it") Quantity.Convokers,
+          Scope.rarely (Grammar.exactly (plural "creature" "creatures" <> " that convoked " <> Reference.self) Quantity.Convokers),
+          countersOver number,
           past [mine Holder.Controller] (Record.inHistory (EventShape.CardArrivedIn CardArrivedIn.MkCardArrivedIn {CardArrivedIn.to = Zone.Battlefield, CardArrivedIn.excluding = Set.empty, CardArrivedIn.turn = WhichTurn.ThisTurn})) " that entered the battlefield under your control this turn",
           -- CR 700.8a.
           -- CR 102.2.
@@ -246,6 +265,99 @@ counting number =
           counted (shown number),
           Grammar.exactly (plural "creature" "creatures" <> " in your party") (Quantity.PartySize Reference.you)
         ]
+
+-- | "Land you control and each land card in your graveyard": one number and
+-- another.
+summed :: Grammar Quantity.Quantity
+summed =
+  let one = counted (objects Oracle.Filter.Singular)
+   in Grammar.embed sum_ (\q -> case q of Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus a c)) -> Just (a, c); _ -> Nothing) (Grammar.both one (Grammar.before " and each " one))
+
+sum_ :: (Quantity.Quantity, Quantity.Quantity) -> Quantity.Quantity
+sum_ (a, c) = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus a c))
+
+-- | The creatures that attacked this turn (CR 508.1a), those still on the
+-- battlefield and those that left it.
+attackers :: Quantity.Quantity
+attackers =
+  let attacked = Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing Nothing Nothing)
+   in sum_ (Quantity.Count (members Zone.Battlefield anyone attacked), Quantity.Count (Record.inHistory (EventShape.MovedFrom Zone.Battlefield) attacked))
+
+-- | "Instant and sorcery cards you own in exile and in your graveyard", after
+-- "the total number of".
+owning :: Grammar Quantity.Quantity
+owning =
+  let mine = Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)
+      make f = sum_ (Quantity.Count (members Zone.Exile anyone (Noun.conjunction (Noun.conjuncts f <> [mine]))), Quantity.Count (members Zone.Graveyard Reference.you f))
+      match q = case q of
+        Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus _ (Quantity.Count c))) -> Monad.guard (make (Count.filter c) == q) *> Just (Count.filter c)
+        _ -> Nothing
+   in Grammar.embed make match (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " you own in exile and in your graveyard")
+
+-- | "The highest life total among all players" (CR 119).
+extreme :: Grammar Quantity.Quantity
+extreme =
+  let over relation q = Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverPlayers (PlayerRef.Relative relation), Count.filter = Filter.And [], Count.aggregation = Aggregation.Greatest q}
+      life = Quantity.LifeTotal PlayerRef.Candidate
+      negated = Quantity.Arithmetic . Arithmetic.Negate
+      whom = [("all players", PlayerRelation.AnyPlayer), ("players", PlayerRelation.AnyPlayer), ("your opponents", PlayerRelation.Opponent)]
+   in Grammar.choice (foldMap (\(w, relation) -> [Grammar.exactly ("the highest life total among " <> w) (over relation life), Grammar.exactly ("the lowest life total among " <> w) (negated (over relation (negated life)))]) whom)
+
+-- | What the event that triggered was so much of: "1 life you lost".
+brought :: Scope.Counted -> Grammar Quantity.Quantity
+brought how =
+  let much = Quantity.InSlot Target.thatMuchSlot
+      named s = Grammar.choice (fmap (\(_, w) -> Grammar.exactly (Text.unpack w) much) (filter ((== how) . fst) (Scope.brought s)))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s q -> Grammar.render (named s) s q}
+
+-- | "Opponent who can't", after each was to discard a card (CR 101.3).
+unable :: Oracle.Filter.Number -> Grammar Quantity.Quantity
+unable number =
+  let failed d = Quantity.Count opposing {Count.filter = Filter.Not (Filter.HoldsBoundAtLeast HoldsBound.MkHoldsBound {HoldsBound.holder = Holder.Owner, HoldsBound.reading = Scope.reading d, HoldsBound.atLeast = 1, HoldsBound.slot = Scope.done d, HoldsBound.filter = Filter.And []})}
+      opposing = Count.MkCount {Count.scope = Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members}
+      heeded d s = s {Scope.unread = Set.delete (Scope.done d) (Scope.unread s)}
+      discards s = take 1 (filter (Foldable.elem (Text.pack "discarded") . Scope.participles) (Scope.wrought s))
+      literal = case number of
+        Oracle.Filter.Singular -> "opponent who can't"
+        Oracle.Filter.Plural -> "opponents who can't"
+      each d = Reference.noting (const (heeded d)) (Grammar.exactly literal (failed d))
+      named = Grammar.choice . fmap each . discards
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [literal], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s q -> Grammar.render (named s) s q}
+
+-- | "The total power of the sacrificed creatures", which a cost was paid with.
+spentTogether :: Grammar Quantity.Quantity
+spentTogether =
+  let total (m, slot) = Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound slot, Count.filter = Filter.And [], Count.aggregation = Aggregation.Total (Quantity.Measure m)}
+      measures = Grammar.spelled [(Text.pack "power", Measure.Power), (Text.pack "toughness", Measure.Toughness), (Text.pack "mana value", Measure.ManaValue)]
+      match q = case q of
+        Quantity.Count c | Aggregation.Total (Quantity.Measure m) <- Count.aggregation c, Scope.Type.OverBound _ slot <- Count.scope c -> Monad.guard (total (m, slot) == q) *> Just (m, slot)
+        _ -> Nothing
+      named s = Grammar.choice (fmap (\(w, slot) -> Grammar.exactly (Text.unpack w) slot) (filter (Text.isSuffixOf (Text.pack "s") . fst) (Scope.yielded s)))
+   in Grammar.embed total match (Grammar.both (Grammar.before "the total " (Grammar.after measures " of ")) Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s slot -> Grammar.render (named s) s slot})
+
+-- | "Of its colors", "of that spell's colors" (CR 105.2), after "for each".
+hued :: Grammar Quantity.Quantity
+hued =
+  Grammar.partial
+    (\(slot, m) -> Just (measured slot m))
+    ( \q -> case q of
+        Quantity.Measure m -> Just (Target.selfSlot, m)
+        Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure m)) -> Just (slot, m)
+        _ -> Nothing
+    )
+    (Grammar.before "of " (Grammar.both (Grammar.after (Grammar.choice [Reference.pronoun "its", Reference.possessed Reference.that]) " ") (Grammar.spelled [(Text.pack "colors", Measure.ColorCount), (Text.pack "creature types", Measure.CreatureTypeCount)])))
+
+-- | "+1/+1 counter on creatures you control", "counter among permanents you
+-- control" (CR 122.1), of them all together.
+countersOver :: Oracle.Filter.Number -> Grammar Quantity.Quantity
+countersOver number =
+  let noun = case number of
+        Oracle.Filter.Singular -> "counter"
+        Oracle.Filter.Plural -> "counters"
+      kind = Grammar.choice [Grammar.exactly noun Quantity.ObjectCountersOfAnyKind, Grammar.embed Quantity.ObjectCounters (\q -> case q of Quantity.ObjectCounters k -> Just k; _ -> Nothing) (Grammar.after CounterWord.counterKind (" " <> noun))]
+      total = aggregated Aggregation.Total (\a -> case a of Aggregation.Total q -> Just q; _ -> Nothing)
+      held = Grammar.admitting (const (Foldable.any Noun.isHeld . Noun.conjuncts . Count.filter)) (objects Oracle.Filter.Plural)
+   in Grammar.choice (fmap (\joint -> total (Grammar.both (Grammar.after kind joint) held)) [" on ", " among "])
 
 -- | "Card discarded this way", of what an instruction or a cost before did, in
 -- the words given of those it goes by.
@@ -331,8 +443,12 @@ itself = Grammar.admitting (const (== Target.selfSlot)) (Grammar.choice [Grammar
 -- | "Time it was kicked" (CR 702.33c), of a source with multikicker.
 kicked :: String -> Grammar Quantity.Quantity
 kicked noun =
-  let offered s = filter (\k -> case k of Keyword.Multikicker _ -> True; _ -> False) (Set.toList (Scope.offers s))
-      paid k = Quantity.TimesPaid (KeywordDesignator.OfKeyword k)
+  let offered s = foldMap (\k -> case k of Keyword.Multikicker _ -> [KeywordDesignator.OfKeyword k]; _ -> []) (Set.toList (Scope.offers s)) <> (Monad.guard (Foldable.length (filter isKicker (Set.toList (Scope.offers s))) > 1) *> [KeywordDesignator.Printed KeywordFamily.Kicker])
+      -- "Kicker {G} and/or {W}" (CR 702.33b).
+      isKicker k = case k of
+        Keyword.Kicker _ -> True
+        _ -> False
+      paid = Quantity.TimesPaid
       named s = Grammar.choice (fmap (\k -> Grammar.partial (const (Just (paid k))) (\q -> Monad.guard (q == paid k) *> Just Target.selfSlot) (Grammar.before noun (Grammar.after itself " was kicked"))) (offered s))
    in Grammar.MkGrammar {Grammar.opens = Grammar.starting [noun], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s q -> Grammar.render (named s) s q}
 
@@ -440,7 +556,7 @@ amount = Grammar.choice [term, worked]
 -- "half your life total, rounded up".
 worked :: Grammar Quantity.Quantity
 worked =
-  let plus = Grammar.embed (\(a, c) -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus a c))) (\q -> case q of Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus a c)) -> Just (a, c); _ -> Nothing)
+  let plus = Grammar.embed sum_ (\q -> case q of Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus a c)) -> Just (a, c); _ -> Nothing)
       less = Grammar.embed (Quantity.Arithmetic . Arithmetic.Negate) (\q -> case q of Quantity.Arithmetic (Arithmetic.Negate n) -> Just n; _ -> Nothing)
       -- "Minus 4" is as card data writes it, four less.
       fewer = Grammar.embed (Quantity.Literal . negate) (\q -> case q of Quantity.Literal n | n < 0 -> Just (negate n); _ -> Nothing) digits
@@ -484,20 +600,34 @@ term =
    in Grammar.choice
         [ thisWay (\(one, several) -> Monad.guard (Foldable.null several) *> ["the " <> one]),
           Grammar.before "the number of " (counting Oracle.Filter.Plural),
+          Grammar.embed (\slot -> Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure Measure.ColorCount))) (\q -> case q of Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure Measure.ColorCount)) -> Just slot; _ -> Nothing) (Grammar.before "the number of colors " (Grammar.after theSpell " is")),
+          spentTogether,
           characteristic,
           excess,
           discovered,
           aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the greatest " (Grammar.after measure " among ")) many),
           aggregated Aggregation.Total (\a -> case a of Aggregation.Total q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the total " (Grammar.after measure " of ")) many),
           foremost,
+          extreme,
+          Grammar.before "the amount of " (brought Scope.Whole),
+          Scope.rarely (Grammar.before "the " (brought Scope.Whole)),
+          Grammar.before "the total number of " owning,
+          Grammar.exactly "the total number of cards in all players' hands" (Quantity.Count (members Zone.Hand anyone (Filter.And []))),
           Grammar.exactly "the greatest mana value of a commander you own on the battlefield or in the command zone" commanded,
           Grammar.exactly "your life total" (Quantity.LifeTotal Reference.you),
+          -- CR 103.4.
+          Grammar.partial
+            (\who -> Just (Quantity.StartingLifeTotal (StartingLifeTotal.MkStartingLifeTotal who LifeStart.AsGameBegan)))
+            (\q -> case q of Quantity.StartingLifeTotal (StartingLifeTotal.MkStartingLifeTotal who LifeStart.AsGameBegan) -> Just who; _ -> Nothing)
+            (Grammar.after (Grammar.choice [Grammar.exactly "your" Reference.you, Grammar.embed PlayerRef.InSlot (\p -> case p of PlayerRef.InSlot slot -> Just slot; _ -> Nothing) (Reference.they "their")]) " starting life total"),
           -- CR 702.140d.
           Grammar.exactly ("the number of times " <> Reference.self <> " has mutated") (Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Mutated WhichTurn.ThisGame)),
           Record.amount,
           -- CR 202.3, CR 601.2h.
           Grammar.before "the amount of mana spent to cast " (spent ManaSpent.Total),
           Grammar.before "your devotion to " devoted,
+          -- CR 700.5.
+          Grammar.before "the number of " (Grammar.after devoted " mana symbols in the mana costs of permanents you control"),
           Chance.result
         ]
 
@@ -577,8 +707,9 @@ characteristic =
         let card s = Grammar.choice (foldMap (\(slot, _) -> [Grammar.exactly "that card" slot, Grammar.exactly "the revealed card" slot]) (Scope.exposed s))
          in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that card", "the revealed card"], Grammar.parse = \s t -> Grammar.parse (card s) s t, Grammar.render = \s slot -> Grammar.render (card s) s slot}
    in Grammar.partial
-        (\(slot, m) -> Just (measured slot m))
+        (\(slot, m) -> Just (if banished_ slot m then lately slot m else measured slot m))
         ( \q -> case q of
+            Quantity.Count c | Aggregation.Total (Quantity.Measure m) <- Count.aggregation c, Scope.Type.OverBound _ slot <- Count.scope c, banished_ slot m, lately slot m == q -> Just (slot, m)
             Quantity.Measure m -> Just (Target.selfSlot, m)
             Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Measure m)) -> Just (slot, m)
             _ -> Nothing
@@ -587,9 +718,17 @@ characteristic =
             [ Grammar.both (Grammar.after whose " ") measures,
               Grammar.both (Grammar.after atop " ") measures,
               Grammar.both (Grammar.after (Reference.possessed (Reference.targetPermanent Oracle.Filter.Singular)) " ") measures,
-              Grammar.partial (\(m, slot) -> Just (slot, m)) (\(slot, m) -> Just (m, slot)) (Grammar.both (Grammar.before "the " (Grammar.after measures " of ")) (Grammar.choice [Reference.targetPermanent Oracle.Filter.Singular, Scope.rarely Reference.thatSpell]))
+              Grammar.partial (\(m, slot) -> Just (slot, m)) (\(slot, m) -> Just (m, slot)) (Grammar.both (Grammar.before "the " (Grammar.after measures " of ")) (Grammar.choice [Reference.targetPermanent Oracle.Filter.Singular, Scope.rarely Reference.thatSpell, Scope.rarely Reference.victim]))
             ]
         )
+
+-- | Whether what is asked of a card a cost exiled is as it was before that:
+-- power, by Corpse Explosion's ruling.
+banished_ :: SlotName.SlotName -> Measure.Measure -> Bool
+banished_ slot m = slot == Target.exiledSlot && signed m
+
+lately :: SlotName.SlotName -> Measure.Measure -> Quantity.Quantity
+lately slot m = Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.BeforeMove slot, Count.filter = Filter.And [], Count.aggregation = Aggregation.Total (Quantity.Measure m)}
 
 measured :: SlotName.SlotName -> Measure.Measure -> Quantity.Quantity
 measured slot m = if slot == Target.selfSlot then Quantity.Measure m else against slot (Quantity.Measure m)

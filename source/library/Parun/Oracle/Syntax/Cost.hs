@@ -289,7 +289,7 @@ removals cs s =
         CostComponent.RemoveCounters r
           | WhichCounters.OfKind kind <- CountersFromPermanents.kind r,
             variable r ->
-              let word = Text.unpack (CounterWord.counterWord kind) in Scope.tallying True (word <> " counter removed", word <> " counters removed") slot after
+              let word = Text.unpack (CounterWord.counterWord kind) in Scope.tallying True (word <> " counter removed", word <> " counters removed") slot (Scope.tallying False ("counter removed", "counters removed") slot after)
         _ -> after
    in Foldable.foldr noted s cs
 
@@ -325,7 +325,26 @@ numbered_ cs s =
         Filter.IsCard -> [case number of Oracle.Filter.Singular -> "card"; Oracle.Filter.Plural -> "cards"]
         _ -> fmap (Text.unpack . fst) (Foldable.concatMap (Grammar.render (Noun.nounWord number) s) (Noun.conjuncts f)) <> [case number of Oracle.Filter.Singular -> "permanent"; Oracle.Filter.Plural -> "permanents"]
       tallied_ (slot, (verb, f)) after = Foldable.foldr (\(one, many) -> Scope.tallying False (one <> " " <> verb, many <> " " <> verb) (Quantity.InSlot slot)) after (zip (worded Oracle.Filter.Singular f) (worded Oracle.Filter.Plural f))
-   in Foldable.foldr tallied_ s (foldMap numbering cs)
+   in Foldable.foldr tallied_ s {Scope.yielded = yielding cs} (foldMap numbering cs)
+
+-- | What a cost is paid with, by the words after for it.
+yielding :: [Component] -> [(Text.Text, SlotName.SlotName)]
+yielding =
+  let slot = SlotName.MkSlotName . Text.pack
+      -- Several are named in the plural.
+      worded alone noun held = [(Text.pack ("the " <> noun <> if alone then "" else "s"), held)]
+      lone n = n == ObjectCount.Exactly (CostAmount.Fixed 1)
+      one c = case c of
+        CostComponent.RevealCardsFromHand r -> worded (lone (CardsFromHand.count r)) "revealed card" (slot "thatRevealedCard")
+        CostComponent.MoveCardsFromGraveyard m | MoveCardsFromGraveyard.destination m == CostDestination.Exile -> worded (lone (MoveCardsFromGraveyard.count m)) "exiled card" Target.exiledSlot
+        CostComponent.MoveCardsFromHand m | MoveCardsFromHand.destination m == CostDestination.Exile -> worded (MoveCardsFromHand.count m == CostAmount.Fixed 1) "exiled card" Target.exiledSlot
+        CostComponent.MoveTopOfLibrary m -> worded (MoveTopOfLibrary.count m == 1) "exiled card" Target.exiledSlot
+        CostComponent.DiscardCards d -> worded (lone (DiscardCards.count d)) "discarded card" Target.discardedSlot
+        CostComponent.TapPermanents t -> worded (TapPermanents.count t == CostAmount.Fixed 1) "tapped creature" (slot "thatTappedPermanent")
+        CostComponent.ExilePermanents e -> worded (ExilePermanents.count e == 1) "exiled creature" (slot "thatExiledPermanent")
+        CostComponent.Sacrifice v -> worded (lone (Sacrifice.count v)) "sacrificed creature" Target.sacrificedSlot
+        _ -> []
+   in foldMap one
 
 -- | The slot paying a component leaves its proof in, for those another sentence
 -- asks about.

@@ -22,8 +22,10 @@ import qualified Parun.Oracle.Syntax.Spending as Spending
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ColorAmong as ColorAmong
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaAmong as ManaAmong
@@ -32,6 +34,7 @@ import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Zone as Zone
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
 
@@ -205,3 +208,24 @@ picking g make match =
             Monad.guard (Foldable.elem es (fmap make choices))
             Grammar.render options s choices
         }
+
+-- | "For each color among permanents you control, add one mana of that color"
+-- (CR 106.1b).
+hued :: Grammar Effect
+hued =
+  let make f =
+        Effect.AddMana
+          ManaAddition.MkManaAddition
+            { ManaAddition.player = Reference.you,
+              ManaAddition.production = ManaProduction.ColorAmong ColorAmong.MkColorAmong {ColorAmong.among = Noun.conjunction (Filter.IsInZone Zone.Battlefield : Noun.conjuncts f), ColorAmong.spread = Nothing},
+              ManaAddition.count = Quantity.Literal 1,
+              ManaAddition.retention = ManaRetention.Ordinary,
+              ManaAddition.restriction = Nothing,
+              ManaAddition.rider = Nothing,
+              ManaAddition.whenSpent = Nothing,
+              ManaAddition.choosesColor = False
+            }
+      match e = case e of
+        Effect.AddMana a | ManaProduction.ColorAmong among <- ManaAddition.production a -> let f = Noun.conjunction (List.delete (Filter.IsInZone Zone.Battlefield) (Noun.conjuncts (ColorAmong.among among))) in Monad.guard (make f == e) *> Just f
+        _ -> Nothing
+   in Grammar.embed make match (Grammar.before "for each color among " (Grammar.after (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)) ", add one mana of that color"))

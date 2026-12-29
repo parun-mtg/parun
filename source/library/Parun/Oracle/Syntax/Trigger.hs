@@ -759,8 +759,8 @@ recurring =
           own "enters or deals combat damage to a player" (TriggerCondition.AnyOf [enters, deals ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer)))]),
           damaging,
           suffering,
-          amounting (Grammar.exactly "you gain life" (life LifeDirection.Gained PlayerRelation.You)),
-          amounting (Grammar.exactly "you lose life" (life LifeDirection.Lost PlayerRelation.You)),
+          bringing (lived LifeDirection.Gained) (Grammar.exactly "you gain life" (life LifeDirection.Gained PlayerRelation.You)),
+          bringing (lived LifeDirection.Lost) (Grammar.exactly "you lose life" (life LifeDirection.Lost PlayerRelation.You)),
           amounting (befalling (Grammar.exactly "an opponent gains life" (life LifeDirection.Gained PlayerRelation.Opponent))),
           amounting (befalling (Grammar.exactly "an opponent loses life" (life LifeDirection.Lost PlayerRelation.Opponent))),
           Grammar.exactly "you attack" (TriggerCondition.Attacks (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger PlayerRelation.You Nothing TriggerFrequency.EveryTime Nothing Batching.EachOccurrence))),
@@ -894,7 +894,19 @@ included =
 
 -- | An event in an amount, which "that much" is after it.
 amounting :: Grammar a -> Grammar a
-amounting = noting (\s -> s {Scope.much = Just (Quantity.InSlot Target.thatMuchSlot)})
+amounting = noting (\s -> s {Scope.much = Just (Quantity.InSlot Target.thatMuchSlot), Scope.brought = []})
+
+-- | 'amounting', of what the words given name: "1 life you lost".
+bringing :: [(Scope.Counted, String)] -> Grammar a -> Grammar a
+bringing named = noting (\s -> s {Scope.brought = fmap (fmap Text.pack) named}) . amounting
+
+-- | Your life, gained or lost (CR 119.3).
+lived :: LifeDirection.LifeDirection -> [(Scope.Counted, String)]
+lived direction =
+  let changed = case direction of
+        LifeDirection.Gained -> "life you gained"
+        LifeDirection.Lost -> "life you lost"
+   in [(Scope.One, "1 " <> changed), (Scope.Whole, changed)]
 
 deals :: ActingPermanent.ActingPermanent -> Maybe DamageKind.DamageKind -> Set.Set (DamageRecipient.DamageRecipient Keyword.Keyword) -> TriggerCondition.TriggerCondition
 deals actor kind recipients = TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger actor kind recipients Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence)
@@ -932,7 +944,9 @@ damaging =
             -- Only what is on the battlefield deals combat damage (CR 510.1), and one
             -- named before is known.
             matching = [permanent Trigger.combatDamager verb (event . ActingPermanent.Matching) (\c -> case c of TriggerCondition.DealsDamage t | ActingPermanent.Matching f <- DamageTrigger.actor t -> Just f; _ -> Nothing)]
-         in amounting (noted (Grammar.choice (own verb (event ActingPermanent.Self) : about [Trigger.combatDamager] (attached verb event) : fmap (Grammar.admitting (const known)) matching)))
+            -- "The amount of damage it dealt to that player".
+            harm = Monad.guard (whom == [players PlayerRelation.AnyPlayer]) *> fmap ((,) Scope.Whole) ["damage it dealt to that player", "damage " <> Reference.self <> " dealt to that player", "damage"]
+         in bringing harm (noted (Grammar.choice (own verb (event ActingPermanent.Self) : about [Trigger.combatDamager] (attached verb event) : fmap (Grammar.admitting (const known)) matching)))
    in Grammar.choice (each <$> recipients <*> [("combat damage", Just DamageKind.Combat), ("damage", Nothing)])
 
 -- | "~ is dealt damage", "you're dealt damage" (CR 120).
@@ -1101,7 +1115,7 @@ discarded way opened relation =
    in Grammar.before opened $
         Grammar.choice
           [ shed (cards Batching.EachOccurrence (Cost.articled Noun.Card)),
-            noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) . amounting $ cards Batching.OneOrMore (Grammar.before "one or more " (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)))
+            noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) . bringing [(Scope.One, "card discarded this way"), (Scope.Many, "cards discarded this way")] $ cards Batching.OneOrMore (Grammar.before "one or more " (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)))
           ]
 
 -- | "~ becomes tapped" (CR 701.26a).
@@ -1144,7 +1158,7 @@ massed =
         TriggerCondition.PermanentsDealDamageToPlayer t -> Just (PermanentsDealDamageToPlayer.filter t, (PermanentsDealDamageToPlayer.recipient t, PermanentsDealDamageToPlayer.oneOrMorePlayers t))
         _ -> Nothing
       whoever = Grammar.choice [befalling (Grammar.exactly "a player" (PlayerRelation.AnyPlayer, False)), befalling (Grammar.exactly "an opponent" (PlayerRelation.Opponent, False)), Grammar.exactly "one or more players" (PlayerRelation.AnyPlayer, True)]
-   in about [] $
+   in noting (\s -> s {Scope.brought = [(Scope.Whole, Text.pack "damage those creatures dealt to that player")]}) . about [] $
         Grammar.embed make match (Grammar.before "one or more " (Grammar.both (Grammar.after (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)) " deal combat damage to ") whoever))
 
 -- | A step of the turn of the player controlling the source's host.
@@ -2046,6 +2060,8 @@ happening =
           (PlayerAction.Shuffle, "shuffle your library", "shuffles their library")
         ]
       nobody = noting (\s -> s {Scope.antecedent = [], Scope.befallen = []})
+      -- CR 701.22a.
+      looking action = noting (\s -> s {Scope.brought = Monad.guard (action == PlayerAction.Scry) *> [(Scope.One, Text.pack "card looked at while scrying this way"), (Scope.Many, Text.pack "cards looked at while scrying this way")]})
       firstly action = case acts PlayerRelation.You action of
         TriggerCondition.PlayerActs t -> TriggerCondition.PlayerActs t {PlayerActsTrigger.frequency = TriggerFrequency.FirstTimeEachTurn}
         c -> c
@@ -2053,7 +2069,7 @@ happening =
       cast = TriggerCondition.SpellCast (SpellCast.matching (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))
       life direction turn frequency = TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative turn)) Batching.EachOccurrence frequency Nothing Nothing Nothing)
       gaining verb direction =
-        amounting . Grammar.choice $
+        bringing (lived direction) . Grammar.choice $
           [ Grammar.exactly ("you " <> verb <> " life for the first time each turn") (life direction PlayerRelation.AnyPlayer TriggerFrequency.FirstTimeEachTurn),
             Grammar.exactly ("you " <> verb <> " life during your turn") (life direction PlayerRelation.You TriggerFrequency.EveryTime)
           ]
@@ -2088,7 +2104,7 @@ happening =
               Grammar.partial (Just . build) (\c -> Monad.mfilter (same c . build) (find c)) (Grammar.before literal (Grammar.both (Grammar.both what sources) others))
       exhausting = Filter.And [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.IsActivatedAbility plainly {ActivationCriteria.grantedBy = Just (KeywordDesignator.OfKeyword Keyword.Exhaust)}]
    in Grammar.choice $
-        fmap (\(action, verb, _) -> nobody (Grammar.exactly ("you " <> verb) (acts PlayerRelation.You action))) actions
+        fmap (\(action, verb, _) -> looking action (nobody (Grammar.exactly ("you " <> verb) (acts PlayerRelation.You action)))) actions
           <> fmap (\(action, _, verb) -> nobody (befalling (Grammar.exactly ("an opponent " <> verb) (acts PlayerRelation.Opponent action)))) actions
           <> fmap (\(action, _, verb) -> nobody (befalling (Grammar.exactly ("a player " <> verb) (acts PlayerRelation.AnyPlayer action)))) actions
           <> fmap (\(action, verb, _) -> nobody (Grammar.exactly ("you " <> verb <> " for the first time each turn") (firstly action))) actions

@@ -221,6 +221,8 @@ coherent kind as ns qs =
         Filter.Or _ -> hues f || Maybe.isJust (eitherHeld f)
         -- "Artifact and creature spells of the chosen color", as above.
         _ | isChosen f -> kind /= Permanent
+        -- "Aura and Equipment attached to it", of kinds that both are.
+        _ | isAttached f -> kindred
         _ | Past.isPast f -> True
         _ -> f == Filter.Or [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing]
       measures f = case f of

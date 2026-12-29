@@ -30,13 +30,16 @@ import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
+import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.CountedDiscard as CountedDiscard
+import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.DestroyedPermanents as DestroyedPermanents
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -48,6 +51,7 @@ import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
+import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TheseDiscard as TheseDiscard
@@ -153,7 +157,9 @@ sole e =
 kept :: Grammar Effect -> Grammar Effect
 kept g =
   let named slot h s = s {Scope.deeds = (deed h) {Scope.done = slot} : Scope.deeds s, Scope.filled = Set.insert slot (Scope.filled s)}
-      asked rest h = Foldable.any (\verb -> Text.isInfixOf (verb <> Text.pack " this way") (if Scope.carded (deed h) then rest else Text.replace partings Text.empty rest)) (Scope.participles (deed h))
+      -- Who could not discard is asked of what was (CR 101.3).
+      unable rest h = Foldable.elem (Text.pack "discarded") (Scope.participles (deed h)) && Foldable.any (\w -> Text.isInfixOf (Text.pack w) rest) ["opponent who can't", "opponents who can't"]
+      asked rest h = unable rest h || Foldable.any (\verb -> Text.isInfixOf (verb <> Text.pack " this way") (if Scope.carded (deed h) then rest else Text.replace partings Text.empty rest)) (Scope.participles (deed h))
       -- "Sacrifice a creature. You gain life equal to that creature's toughness":
       -- the one thing it was done to, which is then the object named last.
       done h w = fmap (\verb -> Text.pack "the " <> verb <> Text.pack " " <> w) (Scope.participles (deed h))
@@ -315,4 +321,57 @@ severally g =
               (t2, after) <- Grammar.render g (inside (ForEach.slot f) s1) (Foldable.toList (ForEach.body f))
               pure (t1 <> t2, outside s1 after)
             _ -> []
+        }
+
+-- | "For each of those creatures, create a token that's a copy of it": the same
+-- for each of several objects named already, or targeted here (CR 608.2f). Copies
+-- of all of them are one instruction, and so are counters of a kind chosen for
+-- each, which leaves no order to ask for.
+apiece :: Grammar [Effect] -> Grammar Effect
+apiece g =
+  let eachSlot = SlotName.MkSlotName (Text.pack "each")
+      several = Grammar.choice (fmap Reference.pronouns ["them", "those creatures", "those permanents", "those tokens"] <> [Reference.thoseTokens, Reference.targetPermanent Oracle.Filter.Plural])
+      opened = Grammar.before "for each of " (Grammar.after several ", ")
+      loop each slot es =
+        Effect.ForEach
+          ForEach.MkForEach
+            { ForEach.ref = ObjectRef.InSlot slot,
+              ForEach.members = LoopMembers.Every,
+              ForEach.slot = each,
+              ForEach.body = Seq.fromList es,
+              ForEach.individually = False,
+              ForEach.payGate = Nothing,
+              ForEach.outcomes = Map.empty,
+              ForEach.order = LoopOrder.Apnap
+            }
+      together each slot es = case es of
+        [Effect.CreateCopy c]
+          | CreateCopy.original c == CopyOriginal.OfObject (ObjectRef.InSlot each),
+            Foldable.elem (CreateCopy.quantity c) [Quantity.Literal 1, Quantity.InSlot Target.xSlot],
+            Maybe.isNothing (EntryRiders.attachedTo (CreateCopy.riders c)) ->
+              Effect.CreateCopy c {CreateCopy.original = CopyOriginal.OfObject (ObjectRef.InSlot slot)}
+        [Effect.PutCounters p]
+          | PutCounters.ref p == ObjectRef.InSlot each, not (Foldable.null (PutCounters.alternatives p)) -> Effect.PutCounters p {PutCounters.ref = ObjectRef.InSlot slot}
+        _ -> loop each slot es
+      apart e = case e of
+        Effect.ForEach f | ObjectRef.InSlot slot <- ForEach.ref f, loop (ForEach.slot f) slot (Foldable.toList (ForEach.body f)) == e -> Just (ForEach.slot f, slot, Foldable.toList (ForEach.body f))
+        Effect.CreateCopy c | CopyOriginal.OfObject (ObjectRef.InSlot slot) <- CreateCopy.original c -> Just (eachSlot, slot, [Effect.CreateCopy c {CreateCopy.original = CopyOriginal.OfObject (ObjectRef.InSlot eachSlot)}])
+        Effect.PutCounters p | ObjectRef.InSlot slot <- PutCounters.ref p -> Just (eachSlot, slot, [Effect.PutCounters p {PutCounters.ref = ObjectRef.InSlot eachSlot}])
+        _ -> Nothing
+      -- What was made for each is several.
+      heaped s = if Scope.called s == [Text.pack "token"] then s {Scope.plural = True} else s
+      inside each s = s {Scope.antecedent = [each], Scope.befallen = [], Scope.called = fmap Text.pack ["creature", "permanent", "token"], Scope.gathered = Nothing, Scope.plural = False, Scope.unread = Set.insert each (Scope.unread s)}
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.starting ["for each of "],
+          Grammar.parse = \s t -> do
+            (slot, s1, t1) <- Grammar.parse opened s t
+            (es, after, rest) <- Grammar.parse g (inside eachSlot s1) t1
+            Monad.guard (Set.notMember eachSlot (Scope.unread after))
+            pure (together eachSlot slot es, heaped after, rest),
+          Grammar.render = \s e -> do
+            (each, slot, es) <- Foldable.toList (apart e)
+            Monad.guard (together each slot es == e)
+            (t1, s1) <- Grammar.render opened s slot
+            (t2, after) <- Grammar.render g (inside each s1) es
+            pure (t1 <> t2, heaped after)
         }

@@ -26,10 +26,12 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.MoveToZone as MoveToZone
+import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope.Type
+import qualified Parun.Types.Zone as Zone
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
 
@@ -65,9 +67,13 @@ prompted sentence modal =
       sacrifices e = case e of
         Effect.PlayerSacrifices x -> PlayerSacrifices.players x == Reference.you
         _ -> False
+      -- 'vanished' asks it of the card the source became.
+      vanishes e = case e of
+        Effect.MoveToZone m -> MoveToZone.ref m == ObjectRef.InSlot Target.becameSlot && MoveToZone.zone m == Zone.Exile
+        _ -> False
    in Grammar.mentioning ". when you do, " $
         Grammar.partial
-          (\(es, a) -> Monad.guard (not (Foldable.any (\e -> creates e || counted e || sacrifices e || Sentence.isLater e || Sentence.enters e) es)) *> Just (Sentence.clause Optionality.Mandatory Nothing (es <> [a])))
+          (\(es, a) -> Monad.guard (not (Foldable.any (\e -> creates e || counted e || vanishes e || sacrifices e || Sentence.isLater e || Sentence.enters e) es)) *> Just (Sentence.clause Optionality.Mandatory Nothing (es <> [a])))
           ( \c -> do
               Monad.guard (c == Sentence.clause Optionality.Mandatory Nothing (Sentence.effects c))
               (es, a) <- List.unsnoc (Sentence.effects c)
@@ -75,17 +81,23 @@ prompted sentence modal =
           )
           (Grammar.both sentence (whenDone ". when you do, " modal))
 
--- | "You may exile ~. When you do, ...", asked of whether it was exiled.
+-- | "You may exile ~. When you do, ...", or "exile it" where that is no choice,
+-- asked of whether it was exiled.
 vanished :: Grammar (Modal.Modal Card.Card Ability) -> Grammar [Clause.Clause Card.Card Ability]
 vanished modal =
   let -- The card the source became, which its name is once it has left.
       became = Grammar.admitting (\st _ -> Scope.departed st == Just Target.selfSlot) (Grammar.exactly Reference.self Target.becameSlot)
+      gone which = Grammar.both (Reference.inSlot (Grammar.choice which)) (whenDone ". when you do, " modal)
       did = Comparing.least 1 (Quantity.Count (Count.Type.MkCount (Scope.Type.OverBound BoundReading.AsBound Move.goneSlot) (Filter.And []) Aggregation.Members))
    in Grammar.mentioning ". when you do, " $
         Grammar.embed
-          (\(r, a) -> [Sentence.clause Sentence.may Nothing (Move.departing r), (Sentence.clause Optionality.Mandatory Nothing [a]) {Clause.condition = Just did}])
-          (\cs -> case fmap Sentence.effects cs of [[Effect.MoveToZone m], [a]] -> Just (MoveToZone.ref m, a); _ -> Nothing)
-          (Grammar.both (Grammar.before "you may exile " (Reference.inSlot (Grammar.choice [became, Reference.pronoun "it", Grammar.admitting (\st _ -> Maybe.isNothing (Scope.departed st)) Reference.source]))) (whenDone ". when you do, " modal))
+          (\(way, (r, a)) -> [Sentence.clause way Nothing (Move.departing r), (Sentence.clause Optionality.Mandatory Nothing [a]) {Clause.condition = Just did}])
+          (\cs -> case cs of [c, b] | [Effect.MoveToZone m] <- Sentence.effects c, [a] <- Sentence.effects b -> Just (Clause.optionality c, (MoveToZone.ref m, a)); _ -> Nothing)
+          ( Grammar.choice
+              [ Grammar.both (Grammar.exactly "you may exile " Sentence.may) (gone [became, Reference.pronoun "it", Grammar.admitting (\st _ -> Maybe.isNothing (Scope.departed st)) Reference.source]),
+                Grammar.both (Grammar.exactly "exile " Optionality.Mandatory) (gone [became, Grammar.admitting (\_ slot -> slot == Target.becameSlot) (Reference.pronoun "it")])
+              ]
+          )
 
 -- | Another ability's words, whose target slots are its own.
 separately :: Grammar a -> Grammar a

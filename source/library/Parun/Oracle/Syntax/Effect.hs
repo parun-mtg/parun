@@ -227,12 +227,13 @@ commands mood =
     Grammar.only Retargeting.changing,
     Grammar.only Combat.removed,
     Grammar.only KeywordAction.special,
+    Grammar.only KeywordAction.again,
     Grammar.only (Copying.spell quotation Reference.you),
     Grammar.only Offer.copying,
     Picking.picked Counters.counters,
     Grammar.only Counters.distributed,
-    Grammar.only Counters.uncounting,
-    Grammar.only Counters.clearing,
+    Grammar.only (Counters.numbered Counters.uncounting),
+    Grammar.only (Counters.numbered Counters.clearing),
     Grammar.only Counters.moving,
     Grammar.only Counters.inheriting,
     Counters.exiled,
@@ -248,6 +249,7 @@ commands mood =
     Hand.purge,
     Grammar.only Choosing.mana,
     Mana.mana,
+    Grammar.only Mana.hued,
     KeywordAction.repeated,
     Prevention.prevention rider
   ]
@@ -362,6 +364,7 @@ sentence =
               Sentence.defining (Reference.apiece (instruction Mood.Stated))
             ],
           Grammar.only (Doing.severally together),
+          Grammar.only (Doing.apiece together),
           Grammar.only (Sentence.awaiting (Grammar.choice [Time.then_, Trigger.next_]) waiting),
           -- "It" in a sentence after is of the event, and so a part of the ability.
           Grammar.only (Reference.forgetting (Sentence.awaiting Trigger.watching waiting))

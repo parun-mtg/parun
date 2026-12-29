@@ -76,10 +76,7 @@
                         {
                           "type": "Not",
                           "value": {
-                            "type": "HasAttached",
-                            "value": {
-                              "type": "IsSource"
-                            }
+                            "type": "IsEvaluated"
                           }
                         }
                       ]
@@ -125,10 +122,7 @@
                         {
                           "type": "Not",
                           "value": {
-                            "type": "HasAttached",
-                            "value": {
-                              "type": "IsSource"
-                            }
+                            "type": "IsEvaluated"
                           }
                         }
                       ]

@@ -9,7 +9,6 @@ import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
-import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
@@ -195,20 +194,30 @@ dealing dealers =
       told e = case e of
         Effect.DealDamage d -> [Maybe.fromMaybe Target.selfSlot (DealDamage.dealer d)]
         _ -> []
-   in excessive (Grammar.depending dealers told (\dealer -> Grammar.embed (make dealer) match (Grammar.both (dealt dealer) after_)))
+   in summing . excessive $ Grammar.depending dealers told (\dealer -> Grammar.embed (make dealer) match (Grammar.both (dealt dealer) after_))
 
--- | Damage whose excess later words may ask for (CR 120.10). Looking ahead for them
--- only saves reading every damage twice.
+-- | Damage whose excess later words may ask for (CR 120.10).
 excessive :: Grammar Effect -> Grammar Effect
-excessive g =
+excessive =
   let get e = case e of
         Effect.DealDamage d -> DealDamage.excessTally d
         _ -> Nothing
       set slot e = case e of
         Effect.DealDamage d -> Effect.DealDamage d {DealDamage.excessTally = slot}
         _ -> e
-      whole = Reference.filling "excess" get set (\slot _ s -> s {Scope.excess = Just slot}) g
-   in whole {Grammar.parse = \s t -> Grammar.parse (if Text.isInfixOf (Text.pack "excess damage") t then whole else g) s t}
+   in Reference.foretold ["excess damage"] "excess" get set (\slot _ s -> s {Scope.excess = Just slot})
+
+-- | Damage whose amount later words may ask for: "you gain life equal to the
+-- damage dealt this way".
+summing :: Grammar Effect -> Grammar Effect
+summing =
+  let get e = case e of
+        Effect.DealDamage d -> DealDamage.tally d
+        _ -> Nothing
+      set slot e = case e of
+        Effect.DealDamage d -> Effect.DealDamage d {DealDamage.tally = slot}
+        _ -> e
+   in Reference.foretold [" damage dealt this way"] "dealt" get set (\slot _ -> Scope.tallying False ("damage dealt", "") (Quantity.InSlot slot))
 
 -- | "Excess damage was dealt this way" (CR 120.10).
 exceeded :: Grammar Condition.Type.Condition
@@ -254,7 +263,7 @@ dealt dealer =
       -- "Its power" is the dealer's.
       equal = Grammar.before "equal to " (Reference.speakingOf dealer Count.amount)
       computed :: Grammar (Quantity.Quantity, a) -> Grammar (Quantity.Quantity, a)
-      computed = Grammar.admitting (const (\(q, _) -> case q of Quantity.Literal _ -> False; Quantity.InSlot _ -> False; _ -> True))
+      computed = Grammar.admitting (const (\(q, _) -> case q of Quantity.Literal _ -> False; Quantity.InSlot slot -> slot /= Target.xSlot; _ -> True))
       divided =
         Grammar.depending
           (Grammar.after Number.amount " damage divided as you choose among ")

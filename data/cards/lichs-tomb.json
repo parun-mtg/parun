@@ -36,26 +36,19 @@
                   {
                     "effects": [
                       {
-                        "type": "Sacrifice",
+                        "type": "PlayerSacrifices",
                         "value": {
-                          "ref": {
-                            "type": "ChosenPermanents",
-                            "value": {
-                              "count": {
-                                "type": "Exactly",
-                                "value": {
-                                  "type": "InSlot",
-                                  "value": "thatMuch"
-                                }
-                              },
-                              "filter": {
-                                "type": "HeldBy",
-                                "value": {
-                                  "holder": "Controller",
-                                  "relation": "You"
-                                }
-                              }
-                            }
+                          "filter": {
+                            "type": "And",
+                            "value": []
+                          },
+                          "players": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "InSlot",
+                            "value": "thatMuch"
                           }
                         }
                       }

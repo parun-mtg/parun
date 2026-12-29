@@ -108,7 +108,12 @@
         "name": "bob"
       },
       {
-        "battlefield": [],
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "cs"
+          }
+        ],
         "graveyard": [],
         "hand": [],
         "library": [
@@ -121,7 +126,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Turf War marks a land of each player who has one; a creature's combat damage to a player takes their contested land and untaps it",
+  "description": "Turf War marks a land of each player; a creature's combat damage to a player takes their contested land and untaps it",
   "timeline": [
     {
       "do": {
@@ -154,6 +159,9 @@
           ],
           "lands#player1": [
             "$bf"
+          ],
+          "lands#player2": [
+            "$cs"
           ]
         }
       },

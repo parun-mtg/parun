@@ -250,7 +250,7 @@ found verb your shuffling number =
   let it = foundCards number
       ends = shuffled verb your shuffling
       control = if shuffling == Others then " under your control" else ""
-      revealed = inTurn [anyOf [", "] [" and "], Grammar.word (verb "reveal"), it]
+      revealed = inTurn [anyOf [", "] [" and ", ". "], Grammar.word (verb "reveal"), it]
       -- What Oracle text joins with "and" it shuffles after in a sentence apart.
       put joints place = Grammar.choice (fmap (\(joint, end) -> inTurn [joint, Grammar.word (verb "put"), it, Grammar.word place, end]) joints)
       first = case shuffling of

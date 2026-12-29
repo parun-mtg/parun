@@ -136,9 +136,15 @@ setting who = Effect.SetLifeTotal . PlayerQuantity.MkPlayerQuantity who
 totalling :: Bool -> Grammar Effect
 totalling had =
   let verb = if had then " life total become " else " life total becomes "
-      amount = Grammar.choice [Number.literal Grammar.digits, Count.amount]
+      begins q = case q of
+        Quantity.StartingLifeTotal _ -> True
+        _ -> False
+      amount = Grammar.choice [Grammar.admitting (const (not . begins)) (Grammar.choice [Number.literal Grammar.digits, Count.amount]), Grammar.admitting (const begins) (Grammar.before "equal to " Count.amount)]
       whose = Grammar.choice [Grammar.exactly "your" Reference.you, Reference.possessed Reference.player]
-   in Grammar.embed (uncurry setting) (\e -> case e of Effect.SetLifeTotal q -> Just (PlayerQuantity.player q, PlayerQuantity.quantity q); _ -> Nothing) (Grammar.both (Grammar.after whose verb) amount)
+      match e = case e of
+        Effect.SetLifeTotal q -> Just (PlayerQuantity.player q, PlayerQuantity.quantity q)
+        _ -> Nothing
+   in Grammar.embed (uncurry setting) match (Grammar.both (Grammar.after whose verb) amount)
 
 exchanging :: ExchangeSides.ExchangeSides -> Effect
 exchanging sides = Effect.ExchangeLifeTotals LifeExchange.MkLifeExchange {LifeExchange.sides = sides, LifeExchange.tally = Nothing}

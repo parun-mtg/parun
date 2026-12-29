@@ -22,6 +22,7 @@ import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Amass as Amass
 import qualified Parun.Types.AmassKind as AmassKind
+import qualified Parun.Types.AnotherCounter as AnotherCounter
 import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Connive as Connive
@@ -38,6 +39,7 @@ import qualified Parun.Types.Fight as Fight
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.KindStep as KindStep
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LosableDesignation as LosableDesignation
 import qualified Parun.Types.Modification as Modification
@@ -47,6 +49,7 @@ import qualified Parun.Types.PhaseOut as PhaseOut
 import qualified Parun.Types.PlayerRecord as PlayerRecord
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.SlotStep as SlotStep
 import qualified Parun.Types.Undesignate as Undesignate
 import qualified Parun.Types.Zone as Zone
 
@@ -80,6 +83,20 @@ stack =
         (\(r, to) -> Effect.Counter Counter.MkCounter {Counter.ref = r, Counter.slot = Nothing, Counter.sources = Nothing, Counter.instead = to})
         (\e -> case e of Effect.Counter c -> Just (Counter.ref c, Counter.instead c); _ -> Nothing)
         (Grammar.before "counter " (Grammar.both spell going))
+
+-- | "For each kind of counter on target permanent, put another counter of that
+-- kind on it or remove one from it" (CR 122.1).
+again :: Grammar Effect
+again =
+  let stepping step = Effect.Proliferate . Just . AnotherCounter.EachKind . flip SlotStep.MkSlotStep step
+      match step e = case e of
+        Effect.Proliferate (Just (AnotherCounter.EachKind t)) | SlotStep.step t == step -> Just (SlotStep.slot t)
+        _ -> Nothing
+      each step target closing = Grammar.embed (stepping step) (match step) (Grammar.before "for each kind of counter on " (Grammar.after target closing))
+   in Grammar.choice
+        [ each KindStep.Another Reference.targetPermanentOrPlayer ", give that permanent or player another counter of that kind",
+          each KindStep.AnotherOrRemoveOne (Reference.targetPermanent Oracle.Filter.Singular) ", put another counter of that kind on it or remove one from it"
+        ]
 
 -- | Instructions of a word or two of their own.
 special :: Grammar Effect
