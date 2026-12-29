@@ -224,8 +224,13 @@
                         ]
                       },
                       "payer": {
-                        "type": "InSlot",
-                        "value": "thatPlayer"
+                        "type": "ChosenPlayerOfBound",
+                        "value": [
+                          "self",
+                          {
+                            "type": "ChosenPlayer"
+                          }
+                        ]
                       },
                       "perEach": {
                         "type": "AgainstSlot",
