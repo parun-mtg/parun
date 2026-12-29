@@ -325,7 +325,7 @@ headingsFor :: PlayerId.PlayerId -> GameState.GameState -> [Text.Text]
 headingsFor pid gs = fmap Html.spoken (Html.elements (Text.pack "h4") (Web.Board.view Wording.unnamed plainMarks Map.empty (PlayerView.viewFor (Viewpoint.Seat pid) gs)))
 
 plainMarks :: Web.Board.Marks ObjectId.ObjectId
-plainMarks = Web.Board.MkMarks (\o -> Web.Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing) (const Nothing)
+plainMarks = Web.Board.MkMarks (\o -> Web.Card.MkCue [] (ObjectView.object o) Nothing Nothing []) (const Nothing) (const Nothing)
 
 -- alice, an Ogre Sentry of hers exiled face up, casts these cards and passes
 -- until they resolve, then attacks with Bomat Courier on every turn of hers up

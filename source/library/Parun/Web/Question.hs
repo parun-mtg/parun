@@ -581,7 +581,7 @@ barControls hosting concede = [Bar.settingsButton Icon.MkMenu "Menu" (Just (MkAw
 
 -- | Every tile opens its sheet, by this event, and no seat may be tapped.
 readOnly :: (Event -> msg) -> Board.Marks msg
-readOnly event = Board.MkMarks (\o -> Card.MkCue [] (event (MkRead (ObjectView.object o))) Nothing []) (const Nothing) (const Nothing)
+readOnly event = Board.MkMarks (\o -> Card.MkCue [] (event (MkRead (ObjectView.object o))) Nothing Nothing []) (const Nothing) (const Nothing)
 
 -- | The links a log entry's names make: to the sheet of each object the
 -- view shows.
@@ -788,7 +788,7 @@ cues naming request chosen focused =
               pure oid
           )
       players = once Offer.recipientPlayer
-      toggled (g, i) = Card.MkCue [if Set.member (g, i) chosen then "chosen" else "choosable"] (MkToggle g i) Nothing []
+      toggled (g, i) = Card.MkCue [if Set.member (g, i) chosen then "chosen" else "choosable"] (MkToggle g i) Nothing Nothing []
       -- Blocks are made on the table: a blocker's tile, then the tile of the
       -- attacker it blocks.
       (blockers, attackers) = Maybe.fromMaybe ([], []) (blocks request)
@@ -798,7 +798,7 @@ cues naming request chosen focused =
             assigned = Foldable.any ((== gn) . fst) (Set.toList chosen)
         pure
           ( withMark
-              (Card.MkCue [if focused == Just gn then "focused" else "choosable"] (MkFocus gn) Nothing [])
+              (Card.MkCue [if focused == Just gn then "focused" else "choosable"] (MkFocus gn) Nothing Nothing [])
               ( do
                   Monad.guard assigned
                   ["blocking"]
@@ -817,7 +817,7 @@ cues naming request chosen focused =
             blocked = Foldable.any (\(g, i) -> Just g /= focused && Maybe.listToMaybe (List.genericDrop i (blockable g)) == Just oid) chosen
             attacking = ["attacking"] <> (Monad.guard blocked *> ["blocked"])
         pure $ case pick of
-          Just (g, i) -> Card.MkCue (attacking <> [if Set.member (g, i) chosen then "chosen" else "choosable"]) (MkToggle g i) Nothing []
+          Just (g, i) -> Card.MkCue (attacking <> [if Set.member (g, i) chosen then "chosen" else "choosable"]) (MkToggle g i) Nothing Nothing []
           Nothing -> reader attacking oid
       objectCue o =
         let oid = ObjectView.object o
@@ -830,15 +830,42 @@ cues naming request chosen focused =
                   (["choosable"] <> (Monad.guard (auto request == Just source) *> ["auto-next"]))
                   (MkAnswer source)
                   Nothing
+                  Nothing
                   []
               _ ->
                 reader
                   ((Monad.guard (Set.member oid acting) *> ["playable"]) <> (Monad.guard (Set.member oid inHand) *> ["offered"]))
                   oid
+      plays = maybe Map.empty (playsInHand request) (Request.view request)
       -- Every tile previews its sheet under a resting pointer, and opens it
       -- on a long press, which leaves a pick it toggles unmade.
-      previewing o = (objectCue o) {Card.peek = Just (MkPeek (ObjectView.object o), MkUnpeek, MkRead (ObjectView.object o)), Card.proposed = Map.findWithDefault [] (ObjectView.object o) (proposals request chosen)}
+      previewing o = (objectCue o) {Card.peek = Just (MkPeek (ObjectView.object o), MkUnpeek, MkRead (ObjectView.object o)), Card.cast = fmap (MkAnswer . R.Number) (Map.lookup (ObjectView.object o) plays), Card.proposed = Map.findWithDefault [] (ObjectView.object o) (proposals request chosen)}
    in Board.MkMarks previewing (\pid -> fmap toggled (Map.lookup pid players)) (const Nothing)
+
+-- | The cards of the hand at the foot that can be played in one way alone, by
+-- the option playing each: one with two (either face of a card, say) is asked
+-- on its sheet, as is what a card in hand does besides, cycling say.
+playsInHand :: Request.Request -> PlayerView.PlayerView -> Map.Map ObjectId.ObjectId Integer
+playsInHand request shown =
+  Map.mapMaybe (\xs -> case xs of [x] -> Just x; _ -> Nothing) . Map.fromListWith (<>) $ do
+    Monad.guard (Question.kind (Request.question request) == Text.pack "ChooseAction")
+    (i, option) <- zip [0 ..] (Maybe.fromMaybe [] (Protocol.arrayOf (Question.offer (Request.question request))))
+    Monad.guard (Foldable.elem (actionOf option) (fmap (Just . Text.pack) ["Cast", "PlayLand"]))
+    Just oid <- [Protocol.field "object" option >>= Offer.objectOf]
+    Monad.guard (Set.member oid (inFootHand shown))
+    pure (oid, [i])
+
+-- | The cards in the hand the table draws open (Board.hand).
+inFootHand :: PlayerView.PlayerView -> Set.Set ObjectId.ObjectId
+inFootHand shown = Set.fromList (foldMap (fmap ObjectView.object . SeatView.hand) (filter ((== Board.foot shown) . Just . SeatView.player) (PlayerView.seats shown)))
+
+-- | Whether the table draws the option's object as a tile in reach, a
+-- permanent or a card in the hand at the foot, whose sheet offers the action
+-- (sheetFor); a pile's cards are folded away.
+onTable :: PlayerView.PlayerView -> R.Reply -> Bool
+onTable shown option =
+  let seen oid = Set.member oid (inFootHand shown) || Foldable.any ((== oid) . ObjectView.object) (PlayerView.battlefield shown)
+   in maybe False seen (Protocol.field "object" option >>= Offer.objectOf)
 
 -- | What the picks so far would have each tile attack (CR 508.1), block
 -- (CR 509.1) or target (CR 601.2c), drawn dashed until the answer is sent.
@@ -891,7 +918,7 @@ soleDefender shown attacker = do
 -- | A tile with these marks whose tap only reads its card, marked so
 -- ("reads") for style.css to take it while the page is busy.
 reader :: [String] -> ObjectId.ObjectId -> Card.Cue Event
-reader extra oid = Card.MkCue (extra <> ["reads"]) (MkRead oid) Nothing []
+reader extra oid = Card.MkCue (extra <> ["reads"]) (MkRead oid) Nothing Nothing []
 
 withMark :: Card.Cue msg -> [String] -> Card.Cue msg
 withMark cue extra = cue {Card.marks = Card.marks cue <> extra}
@@ -1619,7 +1646,8 @@ form naming request texts picked focused typed =
                   nudges =
                     Monad.guard (not (Foldable.null floating)) *> [nudging [Element.string "You have ", Mana.pool (Mana.Type.MkMana floating), Element.string (" unspent. It empties when this " <> ending <> " ends.")]]
                   -- What passing gives up, the offer's `lapses`, comes first.
-                  (lapsing, kept) = List.partition (lapses . snd) rest
+                  -- The board and its ringed cards offer theirs (onTable).
+                  (lapsing, kept) = List.partition (lapses . snd) (filter (not . onTable shown . snd) rest)
                   actions = fmap (\(i, option) -> pendingAs (pendingFor option) (actionButton [] naming shown option (MkAnswer $ R.Number i) (actionLabel naming texts shown option))) (lapsing <> kept)
                   -- Pass last, by the menu holding the other ways to (waysToPass).
                   answers
@@ -2522,7 +2550,7 @@ looking naming shown oids cue =
 answering :: (ObjectId.ObjectId -> Maybe R.Reply) -> ObjectView.ObjectView -> Card.Cue Event
 answering answer o =
   let oid = ObjectView.object o
-   in (maybe (reader [] oid) (\reply -> Card.MkCue ["choosable"] (MkAnswer reply) Nothing []) (answer oid)) {Card.peek = Just (MkPeek oid, MkUnpeek, MkRead oid)}
+   in (maybe (reader [] oid) (\reply -> Card.MkCue ["choosable"] (MkAnswer reply) Nothing Nothing []) (answer oid)) {Card.peek = Just (MkPeek oid, MkUnpeek, MkRead oid)}
 
 -- | A label naming a player, the seat itself named as its table names it
 -- (Parun.Web.Board's seats): "You (20 life)", not "Player 1 (20 life)".

@@ -141,7 +141,7 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
     Spec.it s "CR 406.3 names a card back and what a witnessed move left behind as it" $ do
       let back = (named permanent) {ObjectView.characteristics = Nothing, ObjectView.face = Nothing}
           exiled = quiet {PlayerView.witnessed = [move spell permanent Zone.Battlefield Zone.Exile]}
-          rendered = Html.toText (Web.Card.tile (Naming.MkNaming Map.empty) exiled (Web.Card.MkCue [] () Nothing []) back)
+          rendered = Html.toText (Web.Card.tile (Naming.MkNaming Map.empty) exiled (Web.Card.MkCue [] () Nothing Nothing []) back)
       Spec.assertBool s (Text.isInfixOf (Text.pack "class=\"card back") rendered) "the tile is a back"
       Spec.assertBool s (Text.isInfixOf (Text.pack "data-object=\"5\"") rendered) "it names its object"
       Spec.assertBool s (Text.isInfixOf (Text.pack "data-from=\"4\"") rendered) "it names what it was"
@@ -240,7 +240,7 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
         card = ObjectViewSpec.hidden {ObjectView.object = permanent, ObjectView.characteristics = Just ProjectedCharacteristicsSpec.testCharacteristics}
         faceDown = card {ObjectView.characteristics = Just ProjectedCharacteristicsSpec.testCharacteristics {ProjectedCharacteristics.names = Set.empty}}
         ability source = ObjectViewSpec.hidden {ObjectView.object = spell, ObjectView.ability = Just (AbilityView.MkAbilityView source (StackedAbility.Triggered TriggeredAbilitySourceSpec.ability))}
-        drawn o = Text.isInfixOf (Text.pack "<svg class=\"art\"") (Html.toText (Web.Card.tile (Naming.MkNaming Map.empty) quiet (Web.Card.MkCue [] () Nothing []) o))
+        drawn o = Text.isInfixOf (Text.pack "<svg class=\"art\"") (Html.toText (Web.Card.tile (Naming.MkNaming Map.empty) quiet (Web.Card.MkCue [] () Nothing Nothing []) o))
     Spec.it s "draws a card by its name" $ do
       Spec.assertEqWith s "name" (Web.Card.artName quiet card) (Just (Text.pack "Test Creature"))
       Spec.assertBool s (drawn card) "the tile draws it"
