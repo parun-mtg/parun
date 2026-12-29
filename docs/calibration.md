@@ -283,6 +283,10 @@ set beforehand was the largest count that is better and takes at most three
 times the CPU a turn of 2. Neither meets it: 8 takes 4.0 times, and 4 isn't
 shown to be better. `parun play`, the web client and `parun match` keep 2.
 
+The build predates #16352, which plays the same games for a fifth to a third
+less CPU a turn. The verdicts carry over, the times above don't, and the ratio
+between the counts wasn't measured again.
+
 ### The search tree at the play budget, 2026-12-28
 
 `--method 1=tree` against `flat` at `--cutoff 40 --finals 0`, over core-set
