@@ -99,6 +99,7 @@ import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaOption as ManaOption
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
@@ -461,13 +462,14 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
           SearchMethod.InformationSet -> informationSet registry spent weights breathe expired restart pid gs deal choices move
       unsearched :: Asked.Asked GameState.GameState x -> Game.Play m x
       unsearched = Answerer.unwrap (policyOf registry budget)
-      unaimed = hold aim Nothing >> unsearched asked
+      aimAt x = held aim >>= \now -> hold aim now {aiming = x}
+      unaimed = aimAt Nothing >> unsearched asked
       kept decider pid (MkLined _ fits) = do
-        aiming <- held aim
-        case aiming of
+        now <- held aim
+        case aiming now of
           Nothing -> unsearched asked
           Just at -> case firstFitting fits (stepsAhead at) of
-            Just (step, answer, rest) -> answer <$ hold aim (Just at {stepsAnswered = stepsAnswered at <> [step], stepsAhead = rest})
+            Just (step, answer, rest) -> answer <$ aimAt (Just at {stepsAnswered = stepsAnswered at <> [step], stepsAhead = rest})
             Nothing -> do
               deal <- dealing pid (decisionGame at)
               probe <- deal
@@ -475,7 +477,7 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
                     line@(step :| _) <- onward pid at probe
                     Just answer <- [fits step]
                     pure (step, answer, line)
-                  taking (step, answer, line) = answer <$ hold aim (Just at {stepsAnswered = stepsAnswered at <> [step], stepsAhead = NonEmpty.tail line})
+                  taking (step, answer, line) = answer <$ aimAt (Just at {stepsAnswered = stepsAnswered at <> [step], stepsAhead = NonEmpty.tail line})
               case onwards of
                 [only] -> taking only
                 first : second : rest
@@ -490,37 +492,59 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
               deal <- dealing pid (Asked.game asked)
               probe <- deal
               (action, line) <- best (if Foldable.any (exposes pid (Asked.game asked)) actions then farther budget else budget) Engine.resumePriority pid (Asked.game asked) deal (actions >>= aimed pid probe) (\(a, l) -> maybe (Acted a) (Aimed a) l)
-              action <$ hold aim (Just (MkAiming (Asked.game asked) action [] (foldMap NonEmpty.toList line)))
-          | otherwise -> hold aim Nothing >> unsearched asked {Asked.prompt = Prompt.ChooseAction decider pid (options pid (Asked.game asked) menu)}
+              action <$ aimAt (Just (MkAiming (Asked.game asked) action [] (foldMap NonEmpty.toList line)))
+          | otherwise -> aimAt Nothing >> unsearched asked {Asked.prompt = Prompt.ChooseAction decider pid (options pid (Asked.game asked) menu)}
         prompt | Just (decider, pid, how) <- lined prompt, Decider.unwrap decider == pid -> kept decider pid how
         Prompt.DeclareAttackers decider pid offered
           | searchable asked decider pid (attacks offered),
             Just choices <- NonEmpty.nonEmpty (attackChoices pid offered (Asked.game asked)) -> do
               deal <- dealing pid (Asked.game asked)
-              hold aim Nothing
+              aimAt Nothing
               best budget Engine.resumeTurnBasedAction pid (Asked.game asked) deal choices Attacked
         Prompt.DeclareBlockers decider pid candidates _
           | firstBlocks pid (Asked.game asked) && searchable asked decider pid (blocks candidates),
             Just choices <- NonEmpty.nonEmpty (blockChoices pid candidates (Asked.game asked)) -> do
               deal <- dealing pid (Asked.game asked)
-              hold aim Nothing
+              aimAt Nothing
               best budget Engine.resumeTurnBasedAction pid (Asked.game asked) deal choices Blocked
-        prompt | Just (_, answer) <- paymentAnswer prompt (Asked.game asked) -> pure answer
+        prompt
+          | Just _ <- paymentPayer prompt -> do
+              now <- held aim
+              let owed = billed prompt (bill now)
+              hold aim now {bill = owed}
+              maybe unaimed (pure . snd) (paymentAnswer owed prompt (Asked.game asked))
         Prompt.DeclareMulligan decider pid _
-          | Decider.unwrap decider == pid -> fst (Mulligan.policy (Asked.game asked) 0 (Engine.Game.zoneMembers Zone.Hand pid (Asked.game asked))) <$ hold aim Nothing
+          | Decider.unwrap decider == pid -> fst (Mulligan.policy (Asked.game asked) 0 (Engine.Game.zoneMembers Zone.Hand pid (Asked.game asked))) <$ aimAt Nothing
         Prompt.Bottom decider pid cards count
-          | Decider.unwrap decider == pid -> snd (Mulligan.policy (Asked.game asked) count cards) <$ hold aim Nothing
+          | Decider.unwrap decider == pid -> snd (Mulligan.policy (Asked.game asked) count cards) <$ aimAt Nothing
         Prompt.Concede _ -> unsearched asked
         _ -> unaimed
 
--- | The payer and the search bot's answer to a payment prompt in `gs`: the
--- source 'paymentSource' finds needed, where it finds one, and no source past
--- what covers the cost (CR 601.2g, 605.3a).
-paymentAnswer :: Prompt.Prompt r -> GameState.GameState -> Maybe (PlayerId.PlayerId, r)
-paymentAnswer prompt gs = case prompt of
+-- | The payer and the search bot's answer to a payment prompt in `gs`, `owed`
+-- the mana cost being paid, where known: the source 'paymentSource' finds
+-- needed and the mana 'paymentYield' finds that still pays, where each finds
+-- one, and no source past what covers the cost (CR 601.2g, 605.3a, 605.3b).
+paymentAnswer :: Maybe ManaCost.ManaCost -> Prompt.Prompt r -> GameState.GameState -> Maybe (PlayerId.PlayerId, r)
+paymentAnswer owed prompt gs = case prompt of
   Prompt.ChooseManaSource _ pid cost sources _ -> fmap (\source -> (pid, Just source)) (paymentSource pid cost sources gs)
   Prompt.ChooseExtraManaSource _ pid _ -> Just (pid, Nothing)
+  Prompt.ChooseManaYield _ pid source yields -> fmap ((,) pid) (owed >>= \cost -> paymentYield pid cost source yields gs)
   _ -> Nothing
+
+-- | The player a prompt 'paymentAnswer' may answer asks.
+paymentPayer :: Prompt.Prompt r -> Maybe PlayerId.PlayerId
+paymentPayer prompt = case prompt of
+  Prompt.ChooseManaSource _ pid _ _ _ -> Just pid
+  Prompt.ChooseExtraManaSource _ pid _ -> Just pid
+  Prompt.ChooseManaYield _ pid _ _ -> Just pid
+  _ -> Nothing
+
+-- | The mana cost being paid once `prompt` is asked, `owed` before it: the one
+-- a choice of source names, which the choice of that source's mana does not.
+billed :: Prompt.Prompt r -> Maybe ManaCost.ManaCost -> Maybe ManaCost.ManaCost
+billed prompt owed = case prompt of
+  Prompt.ChooseManaSource _ _ cost _ _ -> Just cost
+  _ -> owed
 
 -- | What a choice of targets takes: each slot's targets (CR 601.2c).
 type Targets = Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
@@ -568,23 +592,34 @@ data Aiming = MkAiming
   }
   deriving (Eq, Show)
 
--- | Where the search bot keeps its 'Aiming', for the prompts its last
--- priority action leads to.
+-- | What the search bot keeps for the prompts its last priority action leads
+-- to.
+data Kept = MkKept
+  { -- | That action and its line, if any.
+    aiming :: Maybe Aiming,
+    -- | The mana cost its seat is paying ('billed'), if any.
+    bill :: Maybe ManaCost.ManaCost
+  }
+  deriving (Eq, Show)
+
+-- | Keeping nothing.
+nothingKept :: Kept
+nothingKept = MkKept {aiming = Nothing, bill = Nothing}
+
+-- | Where the search bot keeps its 'Kept'.
 data Aim m = MkAim
-  { -- | The aiming kept, if any.
-    held :: Game.Play m (Maybe Aiming),
-    -- | Keeps this aiming, or none.
-    hold :: Maybe Aiming -> Game.Play m ()
+  { held :: Game.Play m Kept,
+    hold :: Kept -> Game.Play m ()
   }
 
 -- | Keeping nothing: every prompt past a priority action the playout policy's.
 unkept :: (Monad m) => Aim m
-unkept = MkAim {held = pure Nothing, hold = const (pure ())}
+unkept = MkAim {held = pure nothingKept, hold = const (pure ())}
 
--- | `pid`'s aiming kept among every seat's, read by `kept` and changed through
+-- | What `pid` keeps among every seat's, read by `kept` and changed through
 -- `keep`.
-keptBy :: (Monad m) => m (Map.Map PlayerId.PlayerId Aiming) -> ((Map.Map PlayerId.PlayerId Aiming -> Map.Map PlayerId.PlayerId Aiming) -> m ()) -> PlayerId.PlayerId -> Aim m
-keptBy kept keep pid = MkAim {held = Game.underneath (fmap (Map.lookup pid) kept), hold = Game.underneath . keep . (\x -> Map.alter x pid) . const}
+keptBy :: (Monad m) => m (Map.Map PlayerId.PlayerId Kept) -> ((Map.Map PlayerId.PlayerId Kept -> Map.Map PlayerId.PlayerId Kept) -> m ()) -> PlayerId.PlayerId -> Aim m
+keptBy kept keep pid = MkAim {held = Game.underneath (fmap (Map.findWithDefault nothingKept pid) kept), hold = Game.underneath . keep . Map.insert pid}
 
 -- | `pid`'s priority action searched: beside each 'Line' it leads to in
 -- `world` ('deepest'), where there are two or more, else alone.
@@ -621,7 +656,7 @@ deepest oneStep enumerate =
 -- each answering the first prompt it fits where one before it lapses
 -- ('stepping'): each answer to each prompt 'lined' offers that `pid` decides
 -- for themselves, each payment of theirs answered as 'paymentAnswer' answers
--- it, every concession prompt answered Continues, a line ending after
+-- it knowing no cost, every concession prompt answered Continues, a line ending after
 -- `through` steps, where given, or at any other prompt, a prompt offering none
 -- ending it there. An ability activated 'again' is given no X of 0.
 linesAfter :: Maybe Natural.Type.Natural -> [Step] -> PlayerId.PlayerId -> Action.Action -> GameState.GameState -> [[Step]]
@@ -646,7 +681,7 @@ linesAfter through forcing pid action world =
                       then fmap (\(step, _) -> reverse (step : taken)) offers
                       else foldMap (\(step, answer) -> go acted [] after (step : taken) (k answer)) offers
             | acted,
-              Just (payer, answer) <- paymentAnswer prompt (Asked.game asked),
+              Just (payer, answer) <- paymentAnswer Nothing prompt (Asked.game asked),
               payer == pid ->
                 go acted forced left taken (k answer)
           _ -> [reverse taken]
@@ -958,8 +993,8 @@ descend registry budget weights breathe restart viewer forced (MkTree root range
   let scale = maybe 1 (\(lowest, highest) -> max 1 (highest - lowest)) range
       seats = Game.consulting registry (Map.fromList (fmap (\seat -> (seat, policyOf registry budget)) (Map.keys (GameState.players world))))
       final = TurnRegisters.turnNumber (GameState.turn world) + SearchBudget.turns budget
-      go :: Natural.Type.Natural -> Maybe Node -> [([Edge], Edge)] -> [Pick] -> Program.Program (Asked.Asked GameState.GameState) (Result.Result, GameState.GameState) -> Game.Play m ([([Edge], Edge)], PlayerId.PlayerId -> Integer)
-      go left at path picks program =
+      go :: Natural.Type.Natural -> Maybe Node -> [([Edge], Edge)] -> Script -> Program.Program (Asked.Asked GameState.GameState) (Result.Result, GameState.GameState) -> Game.Play m ([([Edge], Edge)], PlayerId.PlayerId -> Integer)
+      go left at path script program =
         breathe >> case program of
           Program.Return (result, _) -> pure (reverse path, \x -> score x result)
           Program.Then asked k
@@ -968,7 +1003,7 @@ descend registry budget weights breathe restart viewer forced (MkTree root range
               Just (mover, choices) <- decisionOf asked -> do
                 let keyed = ListUtils.nubOrdOn fst (fmap (Bifunctor.first (edgeOf viewer (Asked.game asked) mover)) (NonEmpty.toList choices))
                     legal = fmap fst keyed
-                    pending = lapsing picks (Asked.prompt asked)
+                    pending = lapsing script (Asked.prompt asked)
                 case ( Foldable.null path,
                        do
                          MkForced taken opened rest <- Foldable.toList forced
@@ -982,15 +1017,15 @@ descend registry budget weights breathe restart viewer forced (MkTree root range
                              pure choice
                          )
                      ) of
-                  (True, (taken, answer, rest) : _, _) -> go (left - 1) (fmap child (Map.lookup taken branches)) ((legal, taken) : path) rest (k answer)
+                  (True, (taken, answer, rest) : _, _) -> go (left - 1) (fmap child (Map.lookup taken branches)) ((legal, taken) : path) script {answersLeft = rest} (k answer)
                   (_, _, Just untried) -> do
                     (edge, answer) <- Generator.pick untried
                     go (left - 1) Nothing ((legal, edge) : path) pending (k answer)
                   _ -> do
                     let (edge, answer) = select scale branches keyed
                     go (left - 1) (fmap child (Map.lookup edge branches)) ((legal, edge) : path) pending (k answer)
-            | otherwise -> answering seats picks asked >>= \(answer, rest) -> go (left - 1) at path rest (k answer)
-   in go (SearchBudget.prompts budget) (Just root) [] [] (State.runStateT restart world)
+            | otherwise -> answering seats script asked >>= \(answer, rest) -> go (left - 1) at path rest (k answer)
+   in go (SearchBudget.prompts budget) (Just root) [] (scripted viewer []) (State.runStateT restart world)
 
 -- | The decision a prompt asks that the tree holds: a 'searchable' priority
 -- decision, declaration of attackers or declaration of blockers, its decider
@@ -1213,21 +1248,54 @@ data Fit r
     -- there.
     Lapses
 
--- | The prompt answered by the first of the picks, past each that 'Lapses'
--- there, where it 'Fits', by `seats` otherwise; the picks left, less those
--- that lapsed and that one where it does not 'Waits'.
-answering :: (Monad m) => Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m) -> [Pick] -> Asked.Asked GameState.GameState r -> Game.Play m (r, [Pick])
-answering seats picks asked = case picks of
-  MkPick pick : rest -> case pick (Asked.prompt asked) of
-    Fits answer -> pure (answer, rest)
-    Waits -> fmap (\answer -> (answer, picks)) (Answerer.unwrap seats asked)
-    Lapses -> answering seats rest asked
-  [] -> fmap (\answer -> (answer, [])) (Answerer.unwrap seats asked)
+-- | What a playout has left of the searched option.
+data Script = MkScript
+  { -- | Its answers to the prompts ahead, in order.
+    answersLeft :: [Pick],
+    -- | The player it is, until their next priority decision: they pay for it
+    -- as the search bot pays ('paymentAnswer').
+    paidBy :: Maybe PlayerId.PlayerId,
+    -- | The mana cost they are paying ('billed'), if any.
+    owing :: Maybe ManaCost.ManaCost
+  }
 
--- | The picks left once a prompt the tree holds is answered: less each one
+-- | `pid`'s option made by these picks, none answered.
+scripted :: PlayerId.PlayerId -> [Pick] -> Script
+scripted pid picked = MkScript {answersLeft = picked, paidBy = Just pid, owing = Nothing}
+
+-- | The prompt answered by the first of the script's picks, past each that
+-- 'Lapses' there, where it 'Fits', else by its payer where it asks them to pay,
+-- else by `seats`; the script left, less the picks that lapsed and that one
+-- where it does not 'Waits'. Parun.SearchSpec's Fearless Swashbuckler is the
+-- proof.
+answering :: (Monad m) => Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m) -> Script -> Asked.Asked GameState.GameState r -> Game.Play m (r, Script)
+answering seats script asked =
+  let prompt = Asked.prompt asked
+      owed = billed prompt (owing script)
+      unpicked = case paidBy script of
+        Just pid
+          | paymentPayer prompt == Just pid,
+            Just (_, answer) <- paymentAnswer owed prompt (Asked.game asked) ->
+              pure (answer, script {owing = owed})
+        _ -> fmap (\answer -> (answer, (ending prompt script) {owing = owed})) (Answerer.unwrap seats asked)
+   in case answersLeft script of
+        MkPick pick : rest -> case pick prompt of
+          Fits answer -> pure (answer, script {answersLeft = rest})
+          Waits -> unpicked
+          Lapses -> answering seats script {answersLeft = rest} asked
+        [] -> unpicked
+
+-- | The script left once a prompt the tree holds is answered: less each pick
 -- before the first that 'Waits' there.
-lapsing :: [Pick] -> Prompt.Prompt r -> [Pick]
-lapsing picks prompt = dropWhile (\(MkPick pick) -> case pick prompt of Waits -> False; _ -> True) picks
+lapsing :: Script -> Prompt.Prompt r -> Script
+lapsing script prompt = ending prompt script {answersLeft = dropWhile (\(MkPick pick) -> case pick prompt of Waits -> False; _ -> True) (answersLeft script)}
+
+-- | The script once a prompt none of its picks answers is: its payer pays for
+-- it no further where that is their priority decision.
+ending :: Prompt.Prompt r -> Script -> Script
+ending prompt script = case prompt of
+  Prompt.ChooseAction _ holder _ | paidBy script == Just holder -> script {paidBy = Nothing}
+  _ -> script
 
 -- | `pid`'s priority decision answered `action`.
 acting :: PlayerId.PlayerId -> Action.Action -> Pick
@@ -1322,21 +1390,36 @@ costly pid oid ability gs =
 -- `cost` beside the pool needs (CR 601.2g): the others set aside one at a
 -- time while the rest still pays, the cost is not paid without it. Setting a
 -- source aside claims it on the tapping axis (CR 118.3), so one whose ability
--- does not tap it is never needed; Nothing where no candidate is. One sweep
--- of `gs`'s board answers every set aside (Mana.canPayCommittingGiven).
+-- does not tap it is never needed; Nothing where no candidate is.
 paymentSource :: PlayerId.PlayerId -> ManaCost.ManaCost -> NonEmpty.NonEmpty ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
 paymentSource pid cost candidates gs =
+  let (sources, paysWithout) = payability pid cost gs
+      needed candidate =
+        let aside = Foldable.foldl' (\kept source -> if paysWithout (source : kept) [] then source : kept else kept) [] (filter (/= candidate) sources)
+         in paysWithout aside [] && not (paysWithout (candidate : aside) [])
+   in Foldable.find needed (NonEmpty.toList candidates)
+
+-- | The first of the ways to tap `source` whose mana, beside the pool and
+-- `pid`'s other sources, still pays `cost` (CR 601.2g, 605.3b); Nothing where
+-- none does.
+paymentYield :: PlayerId.PlayerId -> ManaCost.ManaCost -> ObjectId.ObjectId -> NonEmpty.NonEmpty ManaOption.ManaOption -> GameState.GameState -> Maybe ManaOption.ManaOption
+paymentYield pid cost source yields gs =
+  let (_, paysWithout) = payability pid cost gs
+   in Foldable.find (paysWithout [source] . Production.yieldUnits) (NonEmpty.toList yields)
+
+-- | `pid`'s mana sources, and whether their pool with this mana added pays
+-- `cost` beside every source but these. One sweep of `gs`'s board answers
+-- every question (Mana.canPayCommittingGiven).
+payability :: PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> ([ObjectId.ObjectId], [ObjectId.ObjectId] -> [ManaUnit.ManaUnit] -> Bool)
+payability pid cost gs =
   let (pcs, off) = Projection.projectBoard gs
       grants = Projection.View.controlGrants gs
       swept = Engine.Mana.supplySourcesGiven Engine.Cost.manaActivations grants pcs off pid gs
       clauses = Engine.Mana.costClausesFor ManaSpending.AsProduced (Engine.Mana.sourceClauses swept) pid (PaymentSubject.ForNeither Nothing ManaNarrowing.none) gs
       sources = Engine.Mana.manaSourcesGiven Set.empty Engine.Cost.manaActivations grants pcs off (Engine.PlayerEffect.applying pid gs) pid gs
       tapping oid = Claim.MkClaim {Claim.axis = ClaimAxis.Tapping, Claim.pool = Set.singleton oid, Claim.count = 1, Claim.selection = Nothing}
-      paysWithout aside = Engine.Mana.canPayCommittingGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses swept pcs pid 0 0 [] (fmap tapping aside) cost gs
-      needed candidate =
-        let aside = Foldable.foldl' (\kept source -> if paysWithout (source : kept) then source : kept else kept) [] (filter (/= candidate) sources)
-         in paysWithout aside && not (paysWithout (candidate : aside))
-   in Foldable.find needed (NonEmpty.toList candidates)
+      paysWithout aside units = Engine.Mana.canPayCommittingGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses swept pcs pid 0 0 [] (fmap tapping aside) cost (Engine.Mana.addMana pid units gs)
+   in (sources, paysWithout)
 
 -- | The declarations of attackers searched, from the creatures offered (CR
 -- 508.1a): every subset of up to 'widest' declarations, else none, all, each
@@ -1425,7 +1508,8 @@ restartable asked decider pid =
         && Map.null (GameState.parkedTurns gs)
 
 -- | One playout for `pid` from a world at a decision, `restart` asking it
--- again and the `picked` answering the prompts they fit ('answering'), every
+-- again and the `picked` answering the prompts they fit ('answering'), `pid`
+-- paying for that option as the search bot does, every
 -- seat answered by the budget's 'Playout.Playout' otherwise, scored 'won' a
 -- win, minus it a loss, 0 a draw; a playout cut off once it begins `SearchBudget.turns` turns after the
 -- decision's, or after `SearchBudget.prompts` prompts, is scored by
@@ -1434,14 +1518,14 @@ rollout :: forall m. (Monad m) => Registry.Registry m -> SearchBudget.SearchBudg
 rollout registry budget weights breathe restart pid picked world =
   let seats = Game.consulting registry (Map.fromList (fmap (\seat -> (seat, policyOf registry budget)) (Map.keys (GameState.players world))))
       final = TurnRegisters.turnNumber (GameState.turn world) + SearchBudget.turns budget
-      go :: Natural.Type.Natural -> [Pick] -> Program.Program (Asked.Asked GameState.GameState) (Result.Result, GameState.GameState) -> Game.Play m Integer
-      go left picks program =
+      go :: Natural.Type.Natural -> Script -> Program.Program (Asked.Asked GameState.GameState) (Result.Result, GameState.GameState) -> Game.Play m Integer
+      go left script program =
         breathe >> case program of
           Program.Return (result, _) -> pure (score pid result)
           Program.Then asked k
             | left == 0 || TurnRegisters.turnNumber (GameState.turn (Asked.game asked)) > final -> pure (cut weights pid (Asked.game asked))
-            | otherwise -> answering seats picks asked >>= \(answer, rest) -> go (left - 1) rest (k answer)
-   in go (SearchBudget.prompts budget) picked (State.runStateT restart world)
+            | otherwise -> answering seats script asked >>= \(answer, rest) -> go (left - 1) rest (k answer)
+   in go (SearchBudget.prompts budget) (scripted pid picked) (State.runStateT restart world)
 
 -- | The budget's 'Playout.Playout' policy.
 policyOf :: (Monad m) => Registry.Registry m -> SearchBudget.SearchBudget -> Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)

@@ -545,7 +545,7 @@ spec s registry =
           let playedOut count = do
                 (action, steps, asked) <- maybe (Spec.assertFailure s "no choice of targets") pure (targetsAsked count gs)
                 let held = Search.MkAiming {Search.decisionGame = gs, Search.decisionAction = action, Search.stepsAnswered = steps, Search.stepsAhead = []}
-                    searcher = Search.search (S.fixtureRegistry []) PlayOptions.budget Weights.neutral Search.known (pure []) (pure Search.blank) (Search.MkAim (pure (Just held)) (const (pure ()))) (Trans.lift (Except.throwE (Text.pack "a playout"))) Search.unhurried
+                    searcher = Search.search (S.fixtureRegistry []) PlayOptions.budget Weights.neutral Search.known (pure []) (pure Search.blank) (Search.MkAim (pure Search.nothingKept {Search.aiming = Just held}) (const (pure ()))) (Trans.lift (Except.throwE (Text.pack "a playout"))) Search.unhurried
                 answered <- Except.runExceptT (State.evalStateT (Answerer.unwrap searcher asked) (S.seeded 1))
                 pure (fmap (fmap Set.size . Map.elems) answered)
           three <- playedOut 3
@@ -556,9 +556,9 @@ spec s registry =
         Spec.it s "CR 601.2g the search bot with a Plains, an Island and a Forest casts Volunteer Militia tapping the Plains alone, and taps nothing for mana at priority, flat or by an information-set tree" $ do
           gs <- militiaOnThreeLands s registry
           let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
-          flatly <- traverse (alicesTurn s (budget SearchMethod.Flat) gs) [1 .. 4]
+          flatly <- traverse (alicesTurn s "Volunteer Militia" (budget SearchMethod.Flat) gs) [1 .. 4]
           Spec.assertEqWith s "the Militia cast, one land tapped at most, in every seed, flat" flatly (Just (True, 1) <$ flatly)
-          treed <- traverse (alicesTurn s (budget SearchMethod.InformationSet) gs) [1 .. 4]
+          treed <- traverse (alicesTurn s "Volunteer Militia" (budget SearchMethod.InformationSet) gs) [1 .. 4]
           Spec.assertEqWith s "the Militia cast, one land tapped at most, in every seed, by the tree" treed (Just (True, 1) <$ treed)
 
         Spec.it s "CR 117.3d the search bot passes in its end step rather than activate Drudge Skeletons' regeneration for nothing, flat or by an information-set tree" $ do
@@ -633,6 +633,18 @@ spec s registry =
             Spec.assertBool s (Foldable.all isCast taken) ("the Talisman cast in every seed, " <> show method <> ": " <> show taken)
             kept <- traverse (searchedAt s (budget method) Weights.neutral petal) [1 .. 8]
             Spec.assertEqWith s ("the Petal kept in every seed, " <> show method) kept (Action.Pass <$ kept)
+
+        Spec.it s "CR 601.2g the search bot with three lands of two colors casts Fearless Swashbuckler in its last main phase, and has it on the battlefield by the end of a turn begun with it in hand, flat or by an information-set tree" $ do
+          let budget method = PlayOptions.budget {SearchBudget.method = method}
+              swashbuckling lands = holding s registry "Fearless Swashbuckler" lands "Island"
+          after <- swashbuckling ["Riverpyre Verge", "Riverpyre Verge", "Spirebluff Canal"] Phase.PostcombatMain
+          -- Blue from all three Canals pays no {R}, so each color matters.
+          before <- swashbuckling (replicate 3 "Spirebluff Canal") S.precombatMain
+          Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
+            taken <- traverse (searchedAt s (budget method) Weights.neutral after) [1 .. 16]
+            Spec.assertBool s (Foldable.all isCast taken) ("the Swashbuckler cast in every seed, " <> show method <> ": " <> show taken)
+            played <- traverse (alicesTurn s "Fearless Swashbuckler" (budget method) (Asked.game before)) [1 .. 8]
+            Spec.assertEqWith s ("the Swashbuckler on the battlefield, three lands tapped, in every seed, " <> show method) played (Just (True, 3) <$ played)
 
         Spec.it s "CR 702.107a the search bot keeps its Salt Road Patrol untapped rather than outlast it before Bob's Summit Prowler and Glacial Stalker attack, and outlasts it before no creature, flat or by an information-set tree" $ do
           let budget method = PlayOptions.budget {SearchBudget.method = method}
@@ -1276,15 +1288,19 @@ wallOfFire s registry = do
   gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice S.precombatMain)
   alicesPriority s gs
 
--- Alice's priority decision in her postcombat main phase, two of `land`
--- untapped and `card` alone in hand, Bob with one of `land`: the last chance
--- this turn to cast it.
+-- 'holding' in her postcombat main phase, the last chance this turn to cast
+-- it, two of `land` untapped.
 holdingAfterCombat :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> String -> m (Asked.Asked GameState.GameState Action.Action)
-holdingAfterCombat s registry card land = do
+holdingAfterCombat s registry card land = holding s registry card (replicate 2 land) land Phase.PostcombatMain
+
+-- Alice's priority decision in `phase` of her turn, `lands` untapped and
+-- `card` alone in hand, Bob with one of `land`, which fills both libraries.
+holding :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> [String] -> String -> Phase.Phase -> m (Asked.Asked GameState.GameState Action.Action)
+holding s registry card lands land phase = do
   let library = Seq.fromList (replicate 5 (S.cardSetup land))
-      alice = (S.battlefield S.alice (replicate 2 (S.cardSetup land))) {Seat.hand = Seq.singleton (S.cardSetup card), Seat.library = library}
+      alice = (S.battlefield S.alice (fmap S.cardSetup lands)) {Seat.hand = Seq.singleton (S.cardSetup card), Seat.library = library}
       bob = (S.battlefield S.bob [S.cardSetup land]) {Seat.library = library}
-  gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice Phase.PostcombatMain)
+  gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice phase)
   alicesPriority s gs
 
 -- Alice's priority decision in her postcombat main phase at 17 life, a Salt
@@ -1439,25 +1455,25 @@ forceSpiked s registry = do
 
 -- The rest of Alice's turn played on from `gs`'s priority decision
 -- (Engine.resumePriority), Alice the search bot at `budget`, Bob the random
--- bot, from `seed`: whether a Volunteer Militia is on the battlefield at
+-- bot, from `seed`: whether a permanent named `card` is on the battlefield at
 -- the first prompt of the next turn, and the most of Alice's lands tapped at
 -- any prompt through it; Nothing past 400 prompts.
-alicesTurn :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> SearchBudget.SearchBudget -> GameState.GameState -> Word.Word32 -> m (Maybe (Bool, Int))
-alicesTurn s budget gs seed =
-  let registry :: Registry.Registry m
-      registry = S.fixtureRegistry []
-      seats = Game.consulting registry (Map.fromList [(S.alice, Search.search registry budget Weights.neutral Search.known (pure []) (pure Search.blank) Search.unkept (pure ()) Search.unhurried), (S.bob, Game.bot registry)])
+alicesTurn :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> String -> SearchBudget.SearchBudget -> GameState.GameState -> Word.Word32 -> m (Maybe (Bool, Int))
+alicesTurn s card budget gs seed =
+  let registry :: Registry.Registry (State.StateT Search.Kept m)
+      registry = Registry.hoist Trans.lift (S.fixtureRegistry [])
+      seats = Game.consulting registry (Map.fromList [(S.alice, Search.search registry budget Weights.neutral Search.known (pure []) (pure Search.blank) (Search.MkAim (Game.underneath State.get) (Game.underneath . State.put)) (pure ()) Search.unhurried), (S.bob, Game.bot registry)])
       tapped g =
         Foldable.length
           (filter (\oid -> (Projection.View.controllerOf oid g == Just S.alice) && Set.member CardType.Land (ProjectedCharacteristics.cardTypes (Projection.project oid g)) && (fmap Object.tapped (Engine.Game.lookupObject oid g) == Just TapState.Tapped)) (Set.toList (GameState.battlefield g)))
-      militia g = Foldable.any (Set.member (CardName.MkCardName (Text.pack "Volunteer Militia")) . ProjectedCharacteristics.names . (\x -> Projection.project x g)) (Set.toList (GameState.battlefield g))
-      go :: Int -> Int -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play m (Maybe (Bool, Int))
+      landed g = Foldable.any (Set.member (CardName.MkCardName (Text.pack card)) . ProjectedCharacteristics.names . (\x -> Projection.project x g)) (Set.toList (GameState.battlefield g))
+      go :: Int -> Int -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play (State.StateT Search.Kept m) (Maybe (Bool, Int))
       go left most program = case program of
         Program.Then asked k
-          | TurnRegisters.activePlayer (GameState.turn (Asked.game asked)) /= S.alice -> pure (Just (militia (Asked.game asked), max most (tapped (Asked.game asked))))
+          | TurnRegisters.activePlayer (GameState.turn (Asked.game asked)) /= S.alice -> pure (Just (landed (Asked.game asked), max most (tapped (Asked.game asked))))
           | left > 0 -> Answerer.unwrap seats asked >>= go (left - 1) (max most (tapped (Asked.game asked))) . k
         _ -> pure Nothing
-   in either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (go (400 :: Int) 0 (State.runStateT Engine.resumePriority gs)) (S.seeded seed))
+   in either (Spec.assertFailure s . Text.unpack) pure =<< State.evalStateT (Except.runExceptT (State.evalStateT (go (400 :: Int) 0 (State.runStateT Engine.resumePriority gs)) (S.seeded seed))) Search.nothingKept
 
 -- Every step of every line Search.aimed searches beside Alice's first cast
 -- offered at the priority decision restarted in `gs`.
@@ -1498,11 +1514,11 @@ answersOf line =
 -- targets of hers are not asked within 200 prompts.
 linedIn :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Natural.Type.Natural -> SearchBudget.SearchBudget -> GameState.GameState -> Word.Word32 -> m (Maybe [Search.Step])
 linedIn s aims budget gs seed =
-  let lifted :: Registry.Registry (State.StateT (Maybe Search.Aiming) m)
+  let lifted :: Registry.Registry (State.StateT Search.Kept m)
       lifted = Registry.hoist Trans.lift (S.fixtureRegistry [])
       searcher = Search.search lifted budget Weights.neutral Search.known (pure []) (pure Search.blank) (Search.MkAim (Game.underneath State.get) (Game.underneath . State.put)) (pure ()) Search.unhurried
       seats = Game.consulting lifted (Map.fromList [(S.alice, searcher), (S.bob, Game.bot lifted)])
-      go :: Int -> Natural.Type.Natural -> [Search.Step] -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play (State.StateT (Maybe Search.Aiming) m) (Maybe [Search.Step])
+      go :: Int -> Natural.Type.Natural -> [Search.Step] -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play (State.StateT Search.Kept m) (Maybe [Search.Step])
       go left more taken program = case program of
         Program.Then asked k
           | left > 0 -> case Asked.prompt asked of
@@ -1530,7 +1546,7 @@ linedIn s aims budget gs seed =
                         (k value)
               _ -> Answerer.unwrap seats asked >>= go (left - 1) more taken . k
         _ -> pure Nothing
-   in either (Spec.assertFailure s . Text.unpack) pure =<< State.evalStateT (Except.runExceptT (State.evalStateT (go (200 :: Int) aims [] (State.runStateT Engine.resumePriority gs)) (S.seeded seed))) Nothing
+   in either (Spec.assertFailure s . Text.unpack) pure =<< State.evalStateT (Except.runExceptT (State.evalStateT (go (200 :: Int) aims [] (State.runStateT Engine.resumePriority gs)) (S.seeded seed))) Search.nothingKept
 
 -- The search bot's answer at `budget` and `weights`, from `seed`.
 searchedAt :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> SearchBudget.SearchBudget -> Weights.Weights -> Asked.Asked GameState.GameState r -> Word.Word32 -> m r
