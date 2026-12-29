@@ -1,0 +1,325 @@
+1 Academy Elite
+1 Addle
+1 Aether Mutation
+1 Afterlife
+1 Aftershock
+1 Akroma's Blessing
+1 Ancestral Recall
+1 Ancient Tomb
+1 Animate Dead
+1 Ankh of Mishra
+1 Aquamoeba
+1 Armadillo Cloak
+1 Armageddon
+1 Armor of Thorns
+1 Arrogant Wurm
+1 Astral Slide
+1 Bad River
+1 Badlands
+1 Balance
+1 Baleful Force
+1 Baleful Strix
+1 Barren Moor
+1 Basandra, Battle Seraph
+1 Basking Rootwalla
+1 Battle Screech
+1 Bayou
+1 Bazaar of Baghdad
+1 Beetleback Chief
+1 Benalish Trapper
+1 Benevolent Bodyguard
+1 Berserk
+1 Black Lotus
+1 Blastoderm
+1 Blazing Specter
+1 Brago, King Eternal
+1 Brain Freeze
+1 Brainstorm
+1 Breath of Life
+1 Brilliant Halo
+1 Brindle Shoat
+1 Burning Wish
+1 Burning of Xinye
+1 Cabal Ritual
+1 Caldera Lake
+1 Carnophage
+1 Chain Lightning
+1 Chainer's Edict
+1 Channel
+1 Chaos Warp
+1 Chartooth Cougar
+1 Chimeric Idol
+1 Choking Sands
+1 Choking Tethers
+1 Circular Logic
+1 City in a Bottle
+1 Claws of Wirewood
+1 Clickslither
+1 Cloud Djinn
+1 Cloud of Faeries
+1 Coercive Portal
+1 Control Magic
+1 Council's Judgment
+1 Counterspell
+1 Crater Hellion
+1 Crescendo of War
+1 Crovax the Cursed
+1 Cruel Bargain
+1 Cursed Scroll
+1 Dack Fayden
+1 Dack's Duplicate
+1 Dark Hatchling
+1 Dark Ritual
+1 Dauthi Mercenary
+1 Death Grasp
+1 Death's-Head Buzzard
+1 Deathreap Ritual
+1 Decree of Justice
+1 Deep Analysis
+1 Deftblade Elite
+1 Demonic Tutor
+1 Deranged Hermit
+1 Desert Twister
+1 Devout Witness
+1 Drakestown Forgotten
+1 Dreampod Druid
+1 Edric, Spymaster of Trest
+1 Elephant Guide
+1 Elvish Aberration
+1 Empyrial Armor
+1 Ephemeron
+1 Erhnam Djinn
+1 Eternal Dragon
+1 Eureka
+1 Exile
+1 Expunge
+1 Fact or Fiction
+1 Fallen Askari
+1 Falter
+1 Famine
+1 Fastbond
+1 Fireblast
+1 Fires of Yavimaya
+1 Flametongue Kavu
+1 Fledgling Djinn
+1 Flood Plain
+1 Flowstone Hellion
+1 Flowstone Sculpture
+1 Flusterstorm
+1 Force of Will
+1 Forgotten Cave
+1 Frantic Search
+1 Future Sight
+1 Fyndhorn Elves
+1 Gaea's Embrace
+1 Gamble
+1 Genesis
+1 Gerrard's Battle Cry
+1 Giant Mantis
+1 Giant Strength
+1 Gigapede
+1 Gilded Light
+1 Goblin Commando
+1 Goblin General
+1 Goblin Goon
+1 Goblin Lackey
+1 Goblin Matron
+1 Goblin Patrol
+1 Goblin Piledriver
+1 Goblin Ringleader
+1 Goblin Settler
+1 Goblin Trenches
+1 Goblin Warchief
+1 Grand Coliseum
+1 Grasslands
+1 Grenzo, Dungeon Warden
+1 Grizzly Fate
+1 Gush
+1 Gustcloak Harrier
+1 Hermit Druid
+1 High Tide
+1 Hulking Goblin
+1 Hymn to Tourach
+1 Ichorid
+1 Ivory Tower
+1 Jace, the Mind Sculptor
+1 Jareth, Leonine Titan
+1 Jungle Wurm
+1 Kaervek's Torch
+1 Karmic Guide
+1 Karn, Silver Golem
+1 Keeneye Aven
+1 Keldon Necropolis
+1 Kezzerdrix
+1 Killer Whale
+1 Kindle
+1 Kjeldoran Outpost
+1 Kongming, "Sleeping Dragon"
+1 Krosan Tusker
+1 Krosan Vorine
+1 Krovikan Sorcerer
+1 Lake of the Dead
+1 Laquatus's Champion
+1 Library of Alexandria
+1 Lightning Dragon
+1 Lightning Rift
+1 Lion's Eye Diamond
+1 Living Death
+1 Lonely Sandbar
+1 Lurking Evil
+1 Magister of Worth
+1 Man-o'-War
+1 Mana Crypt
+1 Mana Drain
+1 Mana Prism
+1 Mana Vault
+1 Marchesa, the Black Rose
+1 Masticore
+1 Memory Jar
+1 Mesmeric Fiend
+1 Mind's Desire
+1 Mishra's Workshop
+1 Mistmoon Griffin
+1 Morphling
+1 Mountain Valley
+1 Mox Emerald
+1 Mox Jet
+1 Mox Pearl
+1 Mox Ruby
+1 Mox Sapphire
+1 Muzzio, Visionary Architect
+1 Mystic Zealot
+1 Nature's Lore
+1 Nature's Ruin
+1 Necropotence
+1 Nevinyrral's Disk
+1 Nightscape Familiar
+1 Noble Templar
+1 Norwood Priestess
+1 Nostalgic Dreams
+1 Null Rod
+1 Oath of Druids
+1 Obsessive Search
+1 Ophidian
+1 Orcish Lumberjack
+1 Owl Familiar
+1 Palinchron
+1 Parallax Wave
+1 Paralyze
+1 Penumbra Wurm
+1 Phantom Nomad
+1 Phyrexian Defiler
+1 Pianna, Nomad Captain
+1 Pillaging Horde
+1 Pine Barrens
+1 Plateau
+1 Plea for Power
+1 Power Sink
+1 Predator, Flagship
+1 Predatory Nightstalker
+1 Prophetic Bolt
+1 Provoke
+1 Psychatog
+1 Putrid Imp
+1 Radiant's Judgment
+1 Radiant, Archangel
+1 Realm Seekers
+1 Reanimate
+1 Reckless Charge
+1 Recurring Nightmare
+1 Regrowth
+1 Reign of the Pit
+1 Renewed Faith
+1 Repel
+1 Rescind
+1 Reviving Vapors
+1 Ring of Gix
+1 Rites of Initiation
+1 Roar of the Wurm
+1 Rocky Tar Pit
+1 Rofellos, Llanowar Emissary
+1 Rorix Bladewing
+1 Salt Flats
+1 Saproling Burst
+1 Sarcomancy
+1 Savannah
+1 Scabland
+1 Scourge of the Throne
+1 Scrivener
+1 Scrubland
+1 Sea Drake
+1 Seal of Cleansing
+1 Secluded Steppe
+1 Selvala, Explorer Returned
+1 Serendib Efreet
+1 Shelter
+1 Shivan Wurm
+1 Sidar Jabari
+1 Silvos, Rogue Elemental
+1 Simian Grunts
+1 Skirge Familiar
+1 Skirk Drill Sergeant
+1 Skirk Prospector
+1 Skullclamp
+1 Skyshroud Forest
+1 Skywing Aven
+1 Smokestack
+1 Sol Ring
+1 Solar Blast
+1 Soltari Emissary
+1 Soltari Trooper
+1 Spark Spray
+1 Sphere of Resistance
+1 Spinal Graft
+1 Spirit Cairn
+1 Spirit Mirror
+1 Spiritmonger
+1 Starstorm
+1 Stoic Champion
+1 Strip Mine
+1 Stroke of Genius
+1 Su-Chi
+1 Sudden Strength
+1 Sulfuric Vortex
+1 Survival of the Fittest
+1 Swords to Plowshares
+1 Sylvan Library
+1 Symbiotic Wurm
+1 Taiga
+1 Tangle
+1 Temporal Fissure
+1 Tendrils of Agony
+1 Teroh's Faithful
+1 Thalakos Drifters
+1 Thawing Glaciers
+1 Thopter Squadron
+1 Time Vault
+1 Time Walk
+1 Timetwister
+1 Tolarian Academy
+1 Tradewind Rider
+1 Tranquil Thicket
+1 Triangle of War
+1 Tribute to the Wild
+1 Tropical Island
+1 Tundra
+1 Turnabout
+1 Tyrant's Choice
+1 Underground Sea
+1 Upheaval
+1 Urborg Uprising
+1 Vampiric Tutor
+1 Visara the Dreadful
+1 Volcanic Island
+1 Volrath's Shapeshifter
+1 Wall of Diffusion
+1 Waterfront Bouncer
+1 Wheel of Fortune
+1 Wild Mongrel
+1 Winds of Rath
+1 Worldgorger Dragon
+1 Yavimaya Elder
+1 Yavimaya Hollow
+1 Yawgmoth's Bargain
+1 Yawgmoth's Will
+1 Zhalfirin Crusader

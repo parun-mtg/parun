@@ -1,0 +1,136 @@
+1 Arc Trail
+1 Armillary Sphere
+1 Armored Griffin
+1 Assassinate
+1 Augury Owl
+1 Aura Gnarlid
+1 Auramancer
+1 Auratouched Mage
+1 Awakening Zone
+1 Baleful Strix
+1 Beast Within
+1 Beetleback Chief
+1 Bituminous Blast
+1 Bloodbraid Elf
+1 Boar Umbra
+1 Bramble Elemental
+1 Brindle Shoat
+1 Brutalizer Exarch
+1 Cadaver Imp
+1 Cage of Hands
+1 Cancel
+1 Celestial Ancient
+1 Concentrate
+1 Cultivate
+1 Dark Hatchling
+1 Deny Reality
+1 Dimir Aqueduct
+1 Dimir Infiltrator
+1 Dowsing Shaman
+1 Dragonlair Spider
+1 Dreampod Druid
+1 Elderwood Scion
+1 Enigma Sphinx
+1 Enlisted Wurm
+1 Erratic Explosion
+1 Etherium-Horn Sorcerer
+1 Exotic Orchard
+1 Farsight Mask
+1 Felidar Umbra
+1 Fiery Conclusion
+1 Fiery Fall
+1 Fires of Yavimaya
+1 Flayer Husk
+1 Fling
+1 Forest
+1 Fractured Powerstone
+1 Fusion Elemental
+1 Ghostly Prison
+1 Glen Elendra Liege
+1 Gluttonous Slime
+1 Graypelt Refuge
+1 Gruul Turf
+1 Guard Gomazoa
+1 Hellion Eruption
+1 Hellkite Hatchling
+1 Higure, the Still Wind
+1 Hissing Iguanar
+1 Hyena Umbra
+1 Illusory Angel
+1 Indrik Umbra
+1 Ink-Eyes, Servant of Oni
+1 Inkfathom Witch
+1 Island
+1 Jwar Isle Refuge
+1 Kathari Remnant
+1 Kazandu Refuge
+1 Khalni Garden
+1 Kor Spiritdancer
+1 Krond the Dawn-Clad
+1 Krosan Verge
+1 Last Stand
+1 Liliana's Specter
+1 Lumberknot
+1 Maelstrom Wanderer
+1 Mammoth Umbra
+1 Mark of Mutiny
+1 Mass Mutiny
+1 Mistblade Shinobi
+1 Mitotic Slime
+1 Mountain
+1 Mudbutton Torchrunner
+1 Mycoloth
+1 Nest Invader
+1 Ninja of the Deep Hours
+1 Noggle Ransacker
+1 Nullmage Advocate
+1 Okiba-Gang Shinobi
+1 Ondu Giant
+1 Overrun
+1 Penumbra Spider
+1 Peregrine Drake
+1 Plains
+1 Pollenbright Wings
+1 Predatory Urge
+1 Preyseizer Dragon
+1 Primal Plasma
+1 Quiet Disrepair
+1 Quietus Spike
+1 Rancor
+1 Rivals' Duel
+1 Rupture Spire
+1 Sai of the Shinobi
+1 Sakashima's Student
+1 See Beyond
+1 Selesnya Sanctuary
+1 Shardless Agent
+1 Shimmering Grotto
+1 Sigil of the Empty Throne
+1 Silent-Blade Oni
+1 Silhana Ledgewalker
+1 Skarrg, the Rage Pits
+1 Skullsnatcher
+1 Snake Umbra
+1 Spirit Mantle
+1 Sunken Hope
+1 Swamp
+1 Tainted Isle
+1 Terramorphic Expanse
+1 Thorn-Thrash Viashino
+1 Thran Golem
+1 Three Dreams
+1 Throat Slitter
+1 Thromok the Insatiable
+1 Thunder-Thrash Elder
+1 Tormented Soul
+1 Tukatongue Thallid
+1 Vela the Night-Clad
+1 Viridian Emissary
+1 Vitu-Ghazi, the City-Tree
+1 Vivid Creek
+1 Walker of Secret Ways
+1 Wall of Blossoms
+1 Wall of Frost
+1 Warstorm Surge
+1 Whirlpool Warrior
+1 Whispersilk Cloak
