@@ -279,8 +279,8 @@ spec s registry =
           Spec.assertEqWith s "a Talisman, a Signet and an Elf" taps ([1, 0] <$ taps)
           tapped <- counted [(S.cardSetup "Talisman of Hierarchy") {Placement.tapped = TapState.Tapped}] []
           Spec.assertEqWith s "a tapped Talisman" tapped [1, 0]
-          others <- traverse (\name -> counted [S.cardSetup name] []) ["Forest", "Lotus Petal", "Mana Cylix", "Everflowing Chalice", "Grizzly Bears"]
-          Spec.assertEqWith s "a land, one spent for its mana, one adding what it costs, one adding none and a Bears" others ([0, 0] <$ others)
+          others <- traverse (\name -> counted [S.cardSetup name] []) ["Forest", "City of Brass", "Lotus Petal", "Mana Cylix", "Everflowing Chalice", "Grizzly Bears"]
+          Spec.assertEqWith s "two lands, one spent for its mana, one adding what it costs, one adding none and a Bears" others ([0, 0] <$ others)
           growing <- counted (growth "mine" : fst forests) (snd forests)
           Spec.assertEqWith s "Wild Growth on its controller's Forest" growing [1, 0]
           given <- counted (growth "hers" : fst forests) (snd forests)

@@ -71,7 +71,6 @@ import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.Concession as Concession
 import qualified Parun.Types.Cost as Cost
-import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
@@ -1476,12 +1475,12 @@ features board grants pid gs =
         }
 
 -- | The nonland permanents of the projected `board` giving `pid` mana turn
--- after turn: each they control with a mana ability (CR 605.1a) that taps it,
--- costs no more than tapping, untapping and mana, and adds more mana than it
--- costs, so no Lotus Petal and no Mana Cylix; and each with a triggered mana
--- ability (CR 605.1b), such as Wild Growth, that is attached to a permanent
--- they control, or that they control where it is attached to none. One tapped
--- counts. Parun.SearchSpec's mana sources are the proof.
+-- after turn: each they control with a mana ability (CR 605.1a) costing nothing
+-- but tapping, untapping and mana, and adding more mana than it costs, so no
+-- Lotus Petal and no Mana Cylix; and each with a triggered mana ability (CR
+-- 605.1b), such as Wild Growth, that is attached to a permanent they control,
+-- or that they control where it is attached to none. One tapped counts.
+-- Parun.SearchSpec's mana sources are the proof.
 manaSourcesFor :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.View.ControlGrant] -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 manaSourcesFor board grants pid gs = do
   (oid, characteristics) <- Map.toList board
@@ -1489,9 +1488,7 @@ manaSourcesFor board grants pid gs = do
   let holds object = Projection.View.controllerOfGiven grants object gs == Just pid
       gains option =
         let cost = ManaOption.cost option
-            components = Cost.components cost
-         in Foldable.elem CostComponent.TapThis components
-              && Foldable.all Engine.Cost.turnsOnly components
+         in Foldable.all Engine.Cost.turnsOnly (Cost.components cost)
               && Foldable.any (\mana -> toInteger (Foldable.length (Production.yieldUnits option)) > Quantity.manaCostValue mana) (Cost.mana cost)
       taps = holds oid && Foldable.any ManaAbility.isManaAbility (ProjectedCharacteristics.activatedAbilities characteristics) && Foldable.any gains (Production.manaOptionsOfGiven board oid gs)
       triggers = Foldable.any ManaAbility.mayBeTriggeredManaAbility (ProjectedCharacteristics.triggeredAbilities characteristics) && holds (Maybe.fromMaybe oid (Engine.Game.hostOf oid gs))
