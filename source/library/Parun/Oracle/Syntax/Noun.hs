@@ -522,6 +522,8 @@ qualifiers kind number =
         [ Grammar.before " with " (CounterWord.borne number),
           Grammar.before " without " (Grammar.embed Filter.Not (\f -> case f of Filter.Not g@Filter.HasCounters {} -> Just g; _ -> Nothing) (CounterWord.borne number)),
           Grammar.exactly countered Filter.HasCountersOfAnyKind,
+          Scope.rarely (Grammar.exactly " with counters on it" Filter.HasCountersOfAnyKind),
+          Grammar.before " with power or toughness " eitherMeasure,
           Grammar.exactly (" with no counters on " <> (case number of Oracle.Filter.Singular -> "it"; Oracle.Filter.Plural -> "them")) (Filter.Not Filter.HasCountersOfAnyKind),
           Grammar.before " with " (Grammar.embed Filter.HasKeyword (\f -> case f of Filter.HasKeyword k -> Just k; _ -> Nothing) keyword),
           Grammar.before " without " (Grammar.embed (Filter.Not . Filter.HasKeyword) (\f -> case f of Filter.Not (Filter.HasKeyword k) -> Just k; _ -> Nothing) keyword),
@@ -580,8 +582,11 @@ qualifiers kind number =
           (\ks -> Monad.guard (Foldable.length ks > 1) *> Just (fmap (Filter.Not . Filter.HasKeyword) ks))
           (\fs -> Monad.guard (Foldable.length fs > 1) *> traverse (\f -> case f of Filter.Not (Filter.HasKeyword k) -> Just k; _ -> Nothing) fs)
           (Grammar.before " without " (Grammar.listed "or" keyword))
+      -- "You control but don't own".
+      borrowed = [holder PlayerRelation.You, Filter.Not (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You))]
    in Grammar.choice
         [ lacking,
+          Grammar.admitting (\_ _ -> Foldable.notElem kind [Spell, Card]) (Grammar.partial (Just . (borrowed <>)) (List.stripPrefix borrowed) (Grammar.before " you control but don't own" (qualifiers kind number))),
           cons (Grammar.both more (qualifiers kind number)),
           Grammar.partial (const (Just [])) (\qs -> if Foldable.null qs then Just () else Nothing) (Grammar.word "")
         ]
@@ -931,6 +936,13 @@ measuredBy joint = Grammar.choice [numbered joint, outgrown joint "its"]
 numbered :: String -> Grammar.Grammar s Conjunct
 numbered joint = comparedBy joint (Grammar.embed Operand.Literal (\o -> case o of Operand.Literal n -> Just n; _ -> Nothing) Grammar.digits)
 
+-- | "Power or toughness 1 or less": either of them.
+eitherMeasure :: Grammar.Grammar s Conjunct
+eitherMeasure =
+  let either_ comparison n = Filter.Or (fmap (\m -> Filter.Measures (Measures.MkMeasures m comparison (Operand.Literal n))) [Measure.Power, Measure.Toughness])
+      how comparison suffix = Grammar.embed (either_ comparison) (\f -> case f of Filter.Or [Filter.Measures (Measures.MkMeasures _ _ (Operand.Literal n)), _] -> Just n; _ -> Nothing) (Grammar.after Grammar.digits suffix)
+   in Grammar.choice [how Comparison.AtLeast " or greater", how Comparison.AtMost " or less"]
+
 -- | A measure of something against another of its own, the pronoun given: "power
 -- greater than its toughness".
 outgrown :: String -> String -> Grammar.Grammar s Conjunct
@@ -960,6 +972,7 @@ characteristic =
   Grammar.spelled
     [ (Text.pack "power", Measure.Power),
       (Text.pack "toughness", Measure.Toughness),
+      (Text.pack "base power", Measure.BasePower),
       (Text.pack "mana value", Measure.ManaValue)
     ]
 

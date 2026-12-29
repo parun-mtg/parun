@@ -508,7 +508,7 @@ counters noun =
         _ -> Nothing
    in Grammar.choice
         [ Grammar.embed make match (Grammar.both (Grammar.after CounterWord.counterKind noun) (Grammar.choice [itself, Reference.granting, Reference.lastKnown Reference.that])),
-          Grammar.embed makeAny matchAny (Grammar.both every (Reference.preferring itself (Grammar.choice [Reference.pronoun "it", Reference.lastKnown Reference.that])))
+          Grammar.embed makeAny matchAny (Grammar.both every (Reference.preferring itself (Reference.lastKnown (Grammar.choice [Reference.pronoun "it", Reference.that]))))
         ]
 
 -- | "Experience counters you have", "poison counter your opponents have" (CR

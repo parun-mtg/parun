@@ -117,34 +117,17 @@
                         "type": "Draw",
                         "value": {
                           "player": {
-                            "type": "Relative",
-                            "value": "You"
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          }
-                        }
-                      },
-                      {
-                        "type": "Draw",
-                        "value": {
-                          "player": {
-                            "type": "InSlot",
-                            "value": "thatAttackingPlayer"
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          }
-                        }
-                      },
-                      {
-                        "type": "LoseLife",
-                        "value": {
-                          "player": {
-                            "type": "Relative",
-                            "value": "You"
+                            "type": "Together",
+                            "value": [
+                              {
+                                "type": "Relative",
+                                "value": "You"
+                              },
+                              {
+                                "type": "InSlot",
+                                "value": "thatAttackingPlayer"
+                              }
+                            ]
                           },
                           "quantity": {
                             "type": "Literal",
@@ -156,8 +139,17 @@
                         "type": "LoseLife",
                         "value": {
                           "player": {
-                            "type": "InSlot",
-                            "value": "thatAttackingPlayer"
+                            "type": "Together",
+                            "value": [
+                              {
+                                "type": "Relative",
+                                "value": "You"
+                              },
+                              {
+                                "type": "InSlot",
+                                "value": "thatAttackingPlayer"
+                              }
+                            ]
                           },
                           "quantity": {
                             "type": "Literal",

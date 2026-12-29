@@ -97,7 +97,14 @@
                           "slot": "exiled",
                           "zone": "Exile"
                         }
-                      },
+                      }
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
+                  },
+                  {
+                    "effects": [
                       {
                         "type": "GrantPlayFromExile",
                         "value": {
@@ -110,10 +117,7 @@
                           }
                         }
                       }
-                    ],
-                    "optionality": {
-                      "type": "Optional"
-                    }
+                    ]
                   }
                 ]
               }

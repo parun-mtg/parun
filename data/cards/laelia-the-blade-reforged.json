@@ -94,8 +94,10 @@
                   "card": {
                     "type": "Matching",
                     "value": {
-                      "type": "And",
-                      "value": []
+                      "type": "Not",
+                      "value": {
+                        "type": "IsToken"
+                      }
                     }
                   },
                   "from": "Library",
@@ -110,8 +112,10 @@
                   "card": {
                     "type": "Matching",
                     "value": {
-                      "type": "And",
-                      "value": []
+                      "type": "Not",
+                      "value": {
+                        "type": "IsToken"
+                      }
                     }
                   },
                   "from": "Graveyard",

@@ -55,6 +55,7 @@ import qualified Parun.Slug as Slug
 import qualified Parun.Spec as Spec
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AffectedUnless as AffectedUnless
@@ -110,6 +111,7 @@ import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DamageR as DamageR
+import qualified Parun.Types.DamageTrigger as DamageTrigger
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Designation as Designation
@@ -142,6 +144,7 @@ import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -2406,8 +2409,12 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "itself" (moved "Whenever target creature deals damage this turn, return it to its owner's hand.") [ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))]
     -- "It" is not then the source, which nothing here is said of.
     Spec.assertEqWith s "it gains" (Foldable.length (Ability.parse Scope.empty {Scope.permanent = True, Scope.antecedent = [Target.selfSlot]} (Text.pack "{t}: whenever a creature you control attacks this turn, put a +1/+1 counter on it. it gains trample until end of turn."))) 0
-    -- Damage of any kind, by one named before and by no description of others.
-    Spec.assertEqWith s "a description" (Foldable.length (armed "Whenever a creature deals damage this turn, you gain 1 life.")) 0
+    -- Damage of any kind, by a creature, which is a permanent (CR 109.2).
+    let dealer = do
+          (_, t) <- armed "Whenever a creature deals damage this turn, you gain 1 life."
+          TriggerCondition.DealsDamage d <- [TriggeredAbility.condition t]
+          pure (DamageTrigger.actor d)
+    Spec.assertEqWith s "a description" dealer [ActingPermanent.Matching (Filter.And [Filter.HasCardType CardType.Creature, Filter.IsInZone Zone.Battlefield])]
 
   Spec.it s "reads how other permanents enter" $ do
     Foldable.for_
@@ -3359,6 +3366,196 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "a quotation" (fmap Text.toLower worded) [Text.pack (opened <> "this creature" <> quoted)]
     -- Of the spell, not of the card (CR 709.3a).
     Spec.assertEqWith s "asked of the spell" (fmap (CastOffer.restriction . OfferCast.offer) (offers Scope.empty (fmap Char.toLower shown))) [Just (Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery])]
+
+  -- CR 603.1, CR 603.2.
+  Spec.it s "reads what a trigger watches for" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        bearing kind host = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType kind), Scope.host = [Text.pack host]}
+        befalls = befallsAs "Whenever "
+        befallsAs word scope what = let text = word <> what <> ", draw a card." in inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        triggers scope text = Maybe.mapMaybe (\a -> case a of Ability.Triggered t -> Just t; _ -> Nothing) (Ability.parse scope (Text.pack text))
+        does scope text = triggers scope text >>= Foldable.toList . Modal.modes . TriggeredAbility.modal >>= Foldable.toList . Mode.clauses >>= Foldable.toList . Clause.effects
+        drawn = Maybe.mapMaybe (\e -> case e of Effect.Draw d -> Just (Draw.quantity d); _ -> Nothing)
+    Foldable.traverse_
+      (befalls permanent)
+      [ "a permanent you control is put into a graveyard",
+        "~ becomes tapped to pay a teamwork cost",
+        "a permanent you control enters tapped",
+        "~ and/or one or more other Vampires you control enter",
+        "~ deals combat damage to one or more blocking creatures",
+        "a creature you control with power or toughness 1 or less dies",
+        "a creature with a charge counter on it dies or is put into exile",
+        "a creature with counters on it dies",
+        "a creature you control but don't own dies",
+        "an opponent activates an ability of an artifact they control",
+        "a permanent is returned to your hand",
+        "a spell or ability you control counters a spell",
+        "you attack a player with one or more creatures with power 4 or greater",
+        "an instant or sorcery spell you control deals damage",
+        "an instant or sorcery spell you control deals damage to an opponent or battle",
+        "an Aura becomes attached to ~",
+        "~ deals damage to one or more creatures",
+        "~ transforms into ~ or dies",
+        "a player activates an ability that isn't a mana ability",
+        "a creature other than ~ is exiled from the battlefield",
+        "a Detective you control enters or is turned face up",
+        "you gain life for the first time during each of your turns",
+        "~ enters or becomes tapped",
+        "one or more +1/+1 counters are put on one or more Humans you control",
+        "a permanent you control transforms or a permanent you control enters transformed",
+        "a creature you control deals damage to a creature or player",
+        "a permanent you control transforms into a non-Human creature",
+        "one or more lands enter under an opponent's control without being played",
+        "one or more nontoken Merfolk you control become tapped",
+        "~ deals 6 or more damage to an opponent",
+        "~ deals damage to a Dinosaur",
+        "one or more other creatures you control leave the battlefield without dying",
+        "you cast an instant spell during your main phase",
+        "a source you control deals 5 or more damage to a player",
+        "one or more cards are put into a library from anywhere",
+        "~ deals damage to a Goblin or Orc",
+        "a player loses the game",
+        "you activate an ability that targets a creature or player",
+        "a Sliver deals damage",
+        "a creature you control mutates",
+        "an opponent attacks you with two or more creatures",
+        "one or more players sacrifice one or more creatures",
+        "one or more of your opponents are dealt combat damage during your turn",
+        "~ deals damage to a creature or opponent",
+        "a creature you control fights",
+        "you tap a permanent for {C}",
+        "one or more Pirates you control deal damage to a player",
+        "one or more creatures attack one of your opponents",
+        "you activate a boast ability",
+        "you attack with ~ and/or your commander",
+        "one or more creatures attack you and aren't blocked",
+        "a creature you control attacks or enters attacking",
+        "~ attacks or blocks while you control a Dinosaur",
+        "~ and at least one Human attack",
+        "~ enlists a creature",
+        "you activate ~'s outlast ability",
+        "one or more creatures you control become blocked",
+        "an opponent plays a nonbasic land",
+        "the final chapter ability of a Saga you control triggers",
+        "one or more players discard one or more cards",
+        "~ is dealt 3 or more damage",
+        "you put one or more +1/+1 counters on one or more other Heroes you control",
+        "~ or a commander you control attacks alone",
+        "a creature you control attacks a player alone",
+        "a player attacks one or more of your opponents",
+        "another nonland permanent you control is returned to its owner's hand",
+        "you copy an instant spell",
+        "an opponent attacks another one of your opponents",
+        "~ or another Spirit you control phases in",
+        "you draw your first or second card each turn",
+        "one or more cards are put into exile from your library and/or your graveyard",
+        "~ blocks two or more creatures",
+        "you cast your first spell with {X} in its mana cost each turn",
+        "a nontoken permanent is put into a player's graveyard from the battlefield",
+        "an opponent attacks you",
+        "one or more creatures your opponents control are dealt excess noncombat damage",
+        "one or more opponents are dealt noncombat damage",
+        "you attack with ~ and another legendary creature",
+        "a creature with deathtouch blocks or becomes blocked by ~",
+        "a source you control deals noncombat damage to one or more of your opponents during your turn",
+        "a spell you've cast is countered",
+        "a creature you control enters with a counter on it",
+        "a source you control deals damage to another player",
+        "one or more opponents each lose exactly 1 life",
+        "an Archer you control deals damage to a creature",
+        "an opponent is dealt 3 or more damage by a single source",
+        "~ and at least one other Warrior attack",
+        "an opponent commits a crime",
+        "a permanent is put into an opponent's graveyard",
+        "an artifact an opponent controls becomes tapped or an opponent activates an artifact's ability without {T} in its activation cost",
+        "a +1/+1 counter is removed from ~",
+        "a player plays a card exiled with ~",
+        "a spell or ability causes a player to shuffle their library",
+        "a spell or ability causes its controller to shuffle their library",
+        "one or more goaded creatures deal combat damage to one of your opponents",
+        "you cast a spell with {H} in its mana cost",
+        "one or more cards are put into exile from your graveyard",
+        "another creature you control with base power 1 enters",
+        "~ becomes renowned",
+        "the fourth plan counter is put on ~",
+        "a spell or ability an opponent controls causes a land to be put into your graveyard from the battlefield",
+        "a player kicks a spell",
+        "you activate a ninjutsu ability",
+        "one or more artifacts and/or creatures you control are put into a graveyard from the battlefield",
+        "damage that would be dealt to you is prevented",
+        "you cast your first instant or sorcery spell from your graveyard each turn",
+        "you play a land or cast a spell from anywhere other than your hand",
+        "an Aura you control becomes attached to a creature you control",
+        "a creature you control exploits a nontoken creature",
+        "another artifact you control enters or leaves the battlefield",
+        "~ is dealt noncombat damage",
+        "one or more cards are put into exile during your turn",
+        "~ or another creature is returned to your hand from the battlefield",
+        "~ becomes saddled for the first time each turn",
+        "you clash and win",
+        "a source you control other than ~ deals damage to an opponent",
+        "a noncreature source you control deals damage",
+        "one or more noncreature permanents are returned to hand",
+        "a red source you control deals damage to one or more permanents and/or players",
+        "~ attacks a battle",
+        "~ attacks the player with the most life or tied for most life",
+        "~ attacks the monarch",
+        "your commander attacks",
+        "you cast your third spell in a turn",
+        "you cast a spell using teamwork",
+        "a permanent is returned to a player's hand",
+        "you draw your first card during each of your draw steps",
+        "one or more creatures deal combat damage to you",
+        "an opponent gains control of a permanent from you",
+        "you play a card exiled with ~",
+        "another creature you control enters while ~ has a -1/-1 counter on it",
+        "~ becomes tapped while it has a -1/-1 counter on it",
+        "you cast a spell while ~ is attacking",
+        "you tap a land for mana while you're the monarch",
+        "another nontoken creature dies while you're the monarch",
+        "a creature you control dies while ~ is in your graveyard"
+      ]
+    Foldable.traverse_
+      (befalls (bearing CardType.Artifact "equipped creature"))
+      [ "equipped creature blocks or becomes blocked by a creature",
+        "equipped creature becomes blocked by one or more colorless creatures",
+        "equipped creature deals damage to a blocking creature",
+        "equipped creature transforms",
+        "equipped creature attacks the player with the most life or tied for most life",
+        "equipped creature blocks a creature",
+        "equipped creature blocks or becomes blocked by a Vampire"
+      ]
+    -- CR 603.8.
+    Foldable.traverse_
+      (befallsAs "When " permanent)
+      [ "an opponent has 10 or less life",
+        "a player has no cards in hand",
+        "an opponent controls a creature with power 4 or greater",
+        "~'s power is 7 or greater"
+      ]
+    Foldable.traverse_
+      (befalls (bearing CardType.Enchantment "enchanted creature"))
+      [ "enchanted creature deals damage to you",
+        "enchanted creature is turned face up",
+        "enchanted opponent draws a card"
+      ]
+    let harness = "Whenever equipped creature blocks or becomes blocked by a creature, the other creature gains first strike until end of turn."
+    inWording (bearing CardType.Artifact "equipped creature") {Scope.wanted = Just (Text.toLower (Text.pack harness))} harness
+    -- "While" is of the event alone, so is not asked again (CR 603.4).
+    Spec.assertEqWith s "while" (fmap TriggeredAbility.checked (triggers permanent "whenever a creature you control dies while you're the monarch, draw a card.")) [InterveningCheck.OnTriggerOnly]
+    Spec.assertEqWith s "in the graveyard" (fmap TriggeredAbility.functionsFrom (triggers permanent "whenever a creature you control dies while ~ is in your graveyard, draw a card.")) [Set.singleton Zone.Graveyard]
+    -- The cards the event moved, which it counts.
+    Spec.assertEqWith s "that many" (drawn (does permanent "whenever one or more cards are put into exile from your graveyard, draw that many cards.")) [Quantity.InSlot Target.thatMuchSlot]
+    -- As it last existed, since the card has no counters (CR 603.10a).
+    Spec.assertEqWith s "its counters" (drawn (does permanent "whenever a creature with counters on it dies, draw a card for each counter on it.")) [Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Oracle.Trigger.departedPermanent Quantity.ObjectCountersOfAnyKind)]
+    -- Other than the one dealt damage.
+    Spec.assertBool
+      s
+      ( Foldable.any
+          (\e -> case e of Effect.DealDamage d -> Foldable.any (Foldable.elem (Filter.Not (Filter.IsBound Target.becameSlot))) (Maybe.mapMaybe (\p -> case DamagePart.ref p of ObjectRef.EachMatching (Filter.And fs) -> Just fs; _ -> Nothing) (Foldable.toList (DealDamage.parts d))); _ -> False)
+          (does (bearing CardType.Artifact "equipped creature") "whenever equipped creature deals damage to a blocking creature, ~ deals that much damage to each other creature defending player controls.")
+      )
+      "each other creature"
 
   Spec.it s "reads what a number counts" $ do
     let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}

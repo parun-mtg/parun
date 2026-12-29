@@ -110,7 +110,6 @@
           }
         },
         {
-          "checked": "OnTriggerOnly",
           "condition": {
             "type": "SpellCast",
             "value": {
@@ -148,23 +147,23 @@
                     }
                   ]
                 }
-              }
-            }
-          },
-          "intervening": {
-            "type": "Compares",
-            "value": {
-              "comparison": "AtLeast",
-              "measured": {
-                "type": "ObjectCounters",
-                "value": {
-                  "type": "Named",
-                  "value": "quest"
-                }
               },
-              "threshold": {
-                "type": "Literal",
-                "value": 2
+              "while": {
+                "type": "Compares",
+                "value": {
+                  "comparison": "AtLeast",
+                  "measured": {
+                    "type": "ObjectCounters",
+                    "value": {
+                      "type": "Named",
+                      "value": "quest"
+                    }
+                  },
+                  "threshold": {
+                    "type": "Literal",
+                    "value": 2
+                  }
+                }
               }
             }
           },
@@ -181,7 +180,6 @@
                             "type": "InSlot",
                             "value": "thatSpell"
                           },
-                          "slot": "copy",
                           "targets": {
                             "type": "ChosenByController"
                           }

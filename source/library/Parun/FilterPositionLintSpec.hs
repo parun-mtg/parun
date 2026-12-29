@@ -217,6 +217,7 @@ import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeDirection as LifeDirection
+import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.LimitUnless as LimitUnless
 import qualified Parun.Types.Lookback as Lookback
@@ -465,7 +466,7 @@ jsonAtoms :: Text.Text -> Value.Value -> Int
 jsonAtoms = occurrences . Value.String . String.MkString
 
 -- The PlayerRef.Together atoms a face's encoding carries less those that are an
--- Effect.GainLife's, Effect.Draw's or counted or random Effect.Discard's own player, an
+-- Effect.GainLife's, Effect.LoseLife's, Effect.Draw's or counted or random Effect.Discard's own player, an
 -- Effect.FlipCoin's flippers, an Effect.Create's creator, a pay gate's payer, an
 -- Effect.ChooseQuality's choosers, a "may"'s deciders or an either-or's choosers.
 strayTogethers :: CardSpec.Surveyed -> Int
@@ -476,6 +477,11 @@ strayTogethers face =
           ( do
               Effect.GainLife gain <- CardSpec.surveyedAuthoredEffects face
               pure (count (Codec.encode PlayerRef.Codec.codec (PlayerQuantity.player gain)))
+          )
+        - Foldable.sum
+          ( do
+              Effect.LoseLife loss <- CardSpec.surveyedAuthoredEffects face
+              pure (count (Codec.encode PlayerRef.Codec.codec (LifeLoss.player loss)))
           )
         - Foldable.sum
           ( do
@@ -6275,15 +6281,16 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a planted reference is seen" (atoms planted) 1
   -- Unprinted: a PlayerRef.Together anywhere but where its reader handles a
   -- player named twice: an Effect.GainLife's player, summed into one event (CR
-  -- 119.3, Angel of Destiny's ruling); a draw's, a counted or random discard's,
+  -- 119.3, Angel of Destiny's ruling); an Effect.LoseLife's, every loss of which
+  -- is one event; a draw's, a counted or random discard's,
   -- a coin flip's or a token creation's, whose arms take the named players as a
   -- set (CR 101.4, 608.2f); or a pay gate's payer, a quality's or an
   -- either-or's choosers or a "may"'s deciders, asked once per seat
   -- (Resolve.Common.apnapDecidersOf). Another reader may act once per naming,
   -- as a mill's does.
-  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain, a draw, a counted or random discard, a coin flip, a creator, a payer, a quality's choosers, a may's deciders or an either-or's choosers" $ do
+  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain or loss, a draw, a counted or random discard, a coin flip, a creator, a payer, a quality's choosers, a may's deciders or an either-or's choosers" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . strayTogethers) . snd) pool)
-    Spec.assertEqWith s "every Together is a life gain's, a draw's, a counted or random discard's, a coin flip's, a creator, a payer, a quality's choosers, a may's deciders or an either-or's choosers" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "every Together is a life gain's or loss's, a draw's, a counted or random discard's, a coin flip's, a creator, a payer, a quality's choosers, a may's deciders or an either-or's choosers" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the same counter over a hand-built face finds one under a
     -- mill and passes one under a gain.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -6309,6 +6316,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     sokrates <- S.printingOf s registry "Sokrates, Athenian Teacher"
     let teaching = CardSpec.survey (S.combinedFace sokrates)
     Spec.assertEqWith s "Sokrates's drawers, in a rider it grants, are passed" (CardSpec.surveyedAtoms (Text.pack "Together") teaching, strayTogethers teaching) (1, 0)
+    tyrant <- S.printingOf s registry "Karazikar, the Eye Tyrant"
+    let tempting = CardSpec.survey (S.combinedFace tyrant)
+    Spec.assertEqWith s "Karazikar's drawers and losers are passed" (CardSpec.surveyedAtoms (Text.pack "Together") tempting, strayTogethers tempting) (2, 0)
     model <- S.printingOf s registry "Model of Unity"
     let uniting = CardSpec.survey (S.combinedFace model)
     Spec.assertEqWith s "Model of Unity's scryers are passed" (CardSpec.surveyedAtoms (Text.pack "Together") uniting, strayTogethers uniting) (1, 0)

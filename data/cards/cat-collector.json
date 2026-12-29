@@ -118,23 +118,13 @@
             "value": {
               "direction": "Gained",
               "frequency": "FirstTimeEachTurn",
-              "player": "You"
-            }
-          },
-          "intervening": {
-            "type": "Compares",
-            "value": {
-              "comparison": "Exactly",
-              "measured": {
-                "type": "IsActivePlayer",
+              "player": "You",
+              "scope": {
+                "type": "PlayersTurn",
                 "value": {
                   "type": "Relative",
                   "value": "You"
                 }
-              },
-              "threshold": {
-                "type": "Literal",
-                "value": 1
               }
             }
           },

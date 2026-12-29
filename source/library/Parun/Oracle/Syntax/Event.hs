@@ -1,0 +1,247 @@
+{-# LANGUAGE Safe #-}
+
+-- | What befalls permanents: entering, leaving, changing (CR 603.2)
+module Parun.Oracle.Syntax.Event where
+
+import qualified Control.Monad as Monad
+import qualified Data.List as List
+import qualified Data.Set as Set
+import qualified Parun.Oracle.Syntax.Befalling as Befalling
+import qualified Parun.Oracle.Syntax.Cost as Cost
+import qualified Parun.Oracle.Syntax.CounterWord as CounterWord
+import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Noun as Noun
+import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Subject as Subject
+import qualified Parun.Oracle.Target as Target
+import qualified Parun.Oracle.Trigger as Trigger
+import qualified Parun.Types.ActingPermanent as ActingPermanent
+import qualified Parun.Types.AttachDirection as AttachDirection
+import qualified Parun.Types.AttachmentEnd as AttachmentEnd
+import qualified Parun.Types.AttachmentTrigger as AttachmentTrigger
+import qualified Parun.Types.Batching as Batching
+import qualified Parun.Types.BecomesTapState as BecomesTapState
+import qualified Parun.Types.BeginningStep as BeginningStep
+import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.CounterGrouping as CounterGrouping
+import qualified Parun.Types.CounterHolder as CounterHolder
+import qualified Parun.Types.CounterMotion as CounterMotion
+import qualified Parun.Types.CounterTrigger as CounterTrigger
+import qualified Parun.Types.CrewRole as CrewRole
+import qualified Parun.Types.Designation as Designation
+import qualified Parun.Types.DuringPhase as DuringPhase
+import qualified Parun.Types.EntersTrigger as EntersTrigger
+import qualified Parun.Types.ExploitTrigger as ExploitTrigger
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.LeavesTrigger as LeavesTrigger
+import qualified Parun.Types.LeavingPermanent as LeavingPermanent
+import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.OwnedZone as OwnedZone
+import qualified Parun.Types.PermanentActed as PermanentActed
+import qualified Parun.Types.PermanentAction as PermanentAction
+import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
+import qualified Parun.Types.PermanentBecomesDesignated as PermanentBecomesDesignated
+import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PhaseSelector as PhaseSelector
+import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.TransformTrigger as TransformTrigger
+import qualified Parun.Types.TriggerCondition as TriggerCondition
+import qualified Parun.Types.TriggerFrequency as TriggerFrequency
+import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
+import qualified Parun.Types.WhichCounters as WhichCounters
+import qualified Parun.Types.Zone as Zone
+
+type Grammar = Reference.Grammar
+
+-- | What befalls permanents, beyond "~ enters", "~ dies" and their like.
+event :: Grammar TriggerCondition.TriggerCondition
+event = Grammar.choice [leaving, entering, becoming, countering]
+
+-- | Leaving the battlefield for somewhere (CR 603.6c).
+leaving :: Grammar TriggerCondition.TriggerCondition
+leaving =
+  let to zone owner = OwnedZone.MkOwnedZone {OwnedZone.zone = zone, OwnedZone.owner = owner}
+      anyones zone = to zone PlayerRelation.AnyPlayer
+      graveyard = anyones Zone.Graveyard
+      exile = anyones Zone.Exile
+      hand = anyones Zone.Hand
+      leaves batching to_ except p = TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = p, LeavesTrigger.destinations = Set.fromList to_, LeavesTrigger.excluded = Set.fromList except, LeavesTrigger.batching = batching}
+      each = leaves Batching.EachOccurrence
+      gone = Befalling.departing Trigger.departedPermanent
+      -- One of a description.
+      single extra literal to_ except = gone (Subject.shaped extra (each to_ except . Befalling.leaver) (Befalling.describing [Target.becameSlot] (Grammar.after Subject.one literal)))
+      -- The source's own and any other's are two events to some card data.
+      apart literal to_ except =
+        Reference.laxly . gone . Befalling.about [Target.becameSlot] $
+          Subject.shaped [Filter.Not Filter.IsSource] (\f -> TriggerCondition.AnyOf [each to_ except LeavingPermanent.Self, each to_ except (LeavingPermanent.Matching f)]) (Grammar.after Befalling.another literal)
+      ofHost literal to_ = Befalling.departing Trigger.departedPermanent (Befalling.about [Trigger.departedCard] (Grammar.choice (fmap (\p -> attached (each to_ [] p) literal) [LeavingPermanent.Attached, LeavingPermanent.Matching Subject.host])))
+      batched literal to_ except = Subject.numbering (Subject.shaped [] (leaves Batching.OneOrMore to_ except . LeavingPermanent.Matching) (Grammar.after Subject.many literal))
+      -- CR 111.6: no token is a card, wherever it goes.
+      whose literal to_ = Befalling.befalling (single [] literal to_ [])
+      own literal to_ except = gone (Befalling.about [Target.becameSlot, Target.selfSlot] (Grammar.exactly (Reference.self <> literal) (each to_ except LeavingPermanent.Self)))
+      -- Of what was dealt damage so, by what this ability or its source did.
+      deadOwned = Scope.rarely (single [] " dies under your control" [graveyard] [])
+   in Grammar.choice
+        [ single [] " leaves the battlefield without dying" [] [graveyard],
+          apart " leaves the battlefield without dying" [] [graveyard],
+          batched " leave the battlefield without dying" [] [graveyard],
+          single [] " is exiled from the battlefield" [exile] [],
+          Scope.rarely (single [] " is put into exile from the battlefield" [exile] []),
+          own " is exiled from the battlefield" [exile] [],
+          single [] " dies or is put into exile" [graveyard, exile] [],
+          ofHost " dies or is put into exile" [graveyard, exile],
+          single [] " is put into a graveyard from the battlefield or is put into exile from the battlefield" [graveyard, exile] [],
+          single [] " dies or is put into the command zone" [graveyard, anyones Zone.Command] [],
+          single [] " is put into a graveyard" [graveyard] [],
+          whose " is put into a player's graveyard from the battlefield" [graveyard],
+          whose " is put into an opponent's graveyard" [to Zone.Graveyard PlayerRelation.Opponent],
+          batched " are put into a graveyard from the battlefield" [graveyard] [],
+          single [Subject.owned] " is returned to your hand" [hand] [],
+          single [] " is returned to your hand from the battlefield" [to Zone.Hand PlayerRelation.You] [],
+          single [] " is returned to its owner's hand" [hand] [],
+          whose " is returned to a player's hand" [hand],
+          batched " are returned to hand" [hand] [],
+          deadOwned
+        ]
+
+-- | What the source is attached to, as an event holds it.
+attached :: TriggerCondition.TriggerCondition -> String -> Grammar TriggerCondition.TriggerCondition
+attached c literal = Grammar.partial (const (Just c)) (\x -> Monad.guard (x == c) *> Just (ObjectRef.EachMatching Filter.IsHostOfSource)) (Grammar.after Reference.host literal)
+
+-- | Entering in some way (CR 603.6a).
+entering :: Grammar TriggerCondition.TriggerCondition
+entering =
+  let enters = TriggerCondition.Enters . EntersTrigger.matching
+      single extra literal = Subject.shaped extra enters (Befalling.describing [Target.becameSlot] (Grammar.after Subject.one literal))
+      -- CR 603.6a: it enters under the control of whoever controls it.
+      under = Befalling.befalling
+      land = Filter.HasCardType CardType.Land
+      -- "Puts a Forest onto the battlefield".
+      putting = Scope.rarely . under . Subject.nothing $ Subject.shaped [] enters (Grammar.before "a player puts " (Grammar.after (Cost.articled Noun.Permanent) " onto the battlefield"))
+      -- CR 110.2a.
+      unplayed =
+        Grammar.exactly
+          "one or more lands enter under an opponent's control without being played"
+          (TriggerCondition.Enters (EntersTrigger.matching (Filter.And [land, Subject.theirs, Filter.Not (Filter.HeldBy Holder.PlayedBy (ControllerRelation.Related PlayerRelation.AnyPlayer))])) {EntersTrigger.batching = Batching.OneOrMore})
+      -- "~ and/or one or more other Vampires you control".
+      andOr =
+        Subject.numbering $
+          Subject.shaped
+            []
+            (\f -> TriggerCondition.Enters (EntersTrigger.matching (Filter.Or [Filter.IsSource, f])) {EntersTrigger.batching = Batching.OneOrMore})
+            (Grammar.before (Reference.self <> " and/or one or more other ") (Grammar.after (Noun.filtered Subject.plural) " enter"))
+   in Grammar.choice
+        [ single [Filter.IsTapped] " enters tapped",
+          single [Filter.Not Filter.IsTapped] " enters untapped",
+          single [Filter.HasCountersOfAnyKind] " enters with a counter on it",
+          under (single [Subject.theirs] " enters under an opponent's control"),
+          putting,
+          unplayed,
+          andOr,
+          Befalling.about [Target.becameSlot] (Grammar.after (Subject.shaped [] (\f -> TriggerCondition.AnyOf [enters f, TriggerCondition.TurnedFaceUp (TurnedFaceUpTrigger.matching f)]) (Cost.articled Noun.Permanent)) " enters or is turned face up"),
+          Befalling.about [Target.becameSlot] (Subject.shaped [] (\f -> TriggerCondition.AnyOf [enters f, TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = LeavingPermanent.Matching f}]) (Grammar.after (Cost.articled Noun.Permanent) " enters or leaves the battlefield"))
+        ]
+
+-- | Being tapped, transforming, taking on a designation, fighting and the rest
+-- (CR 701.27, CR 702.112b).
+becoming :: Grammar TriggerCondition.TriggerCondition
+becoming =
+  let transforms f = TriggerCondition.Transforms TransformTrigger.defaultValue {TransformTrigger.permanent = ActingPermanent.Matching f, TransformTrigger.intoItself = False}
+      creature = Filter.HasCardType CardType.Creature
+      it = Befalling.describing [Target.becameSlot]
+      one_ = Grammar.choice [it Subject.one, it Subject.hosted]
+      designated designation f = TriggerCondition.PermanentBecomesDesignated (PermanentBecomesDesignated.MkPermanentBecomesDesignated designation f)
+      tapped batching status actor = BecomesTapState.MkBecomesTapState {BecomesTapState.status = status, BecomesTapState.actor = actor, BecomesTapState.batching = batching, BecomesTapState.paying = Nothing, BecomesTapState.tapper = Nothing, BecomesTapState.cause = Nothing, BecomesTapState.while = Nothing}
+      acts batching action f =
+        TriggerCondition.PermanentActs
+          PermanentActsTrigger.MkPermanentActsTrigger
+            { PermanentActsTrigger.acted = PermanentActed.MkPermanentActed {PermanentActed.action = action, PermanentActed.permanent = f, PermanentActed.revealed = Nothing, PermanentActed.spent = (), PermanentActed.payer = Nothing, PermanentActed.linked = Nothing},
+              PermanentActsTrigger.batching = batching
+            }
+      doing verb action = Subject.shaped [] (acts Batching.EachOccurrence action . ActingPermanent.Matching) (Grammar.after one_ (" " <> verb))
+      enters = TriggerCondition.Enters EntersTrigger.defaultValue
+      -- "A permanent you control transforms or a permanent you control enters
+      -- transformed" (CR 701.27f).
+      transformed =
+        Subject.shaped
+          []
+          (\f -> TriggerCondition.AnyOf [transforms f, TriggerCondition.Enters (EntersTrigger.matching f) {EntersTrigger.transformed = True}])
+          (Grammar.partial (\(f, g) -> Monad.guard (f == g) *> Just f) (\f -> Just (f, f)) (Grammar.both (Grammar.after (Cost.articled Noun.Permanent) " transforms or ") (Grammar.after (Cost.articled Noun.Permanent) " enters transformed")))
+      own = Befalling.own
+      its literal = Befalling.about [Target.selfSlot] . Grammar.exactly (Reference.self <> literal)
+      attaching end f g = TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger (end f) AttachDirection.Attaches g)
+   in Grammar.choice
+        [ Subject.numbering (Subject.shaped [] (TriggerCondition.BecomesTapState . tapped Batching.OneOrMore TapState.Tapped . ActingPermanent.Matching) (Grammar.after Subject.many " become tapped")),
+          own "enters or becomes tapped" (TriggerCondition.AnyOf [enters, TriggerCondition.BecomesTapState (tapped Batching.EachOccurrence TapState.Tapped ActingPermanent.Self)]),
+          own "becomes tapped to pay a teamwork cost" (TriggerCondition.BecomesTapState (tapped Batching.EachOccurrence TapState.Tapped ActingPermanent.Self) {BecomesTapState.paying = Just KeywordFamily.Teamwork}),
+          own "becomes untapped during your untap step" (TriggerCondition.BecomesTapState (tapped Batching.EachOccurrence TapState.Untapped ActingPermanent.Self) {BecomesTapState.while = Just (Condition.During (DuringPhase.MkDuringPhase (PhaseSelector.Step (Phase.Beginning BeginningStep.Untap)) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You))))}),
+          Subject.shaped [] transforms (Grammar.after one_ " transforms"),
+          -- What it became is what card data asks of it.
+          Grammar.partial
+            (\(f, g) -> Just (transforms (Noun.conjunction (Noun.conjuncts f <> Noun.conjuncts g))))
+            ( \c -> case c of
+                TriggerCondition.Transforms t | ActingPermanent.Matching f <- TransformTrigger.permanent t, (whose, what) <- List.span (== Subject.yours) (Noun.conjuncts f), c == transforms f -> Just (Noun.conjunction whose, Noun.conjunction what)
+                _ -> Nothing
+            )
+            (Grammar.both (Grammar.after (it Subject.one) " transforms into ") (Cost.articled Noun.Permanent)),
+          transformed,
+          own ("transforms into " <> Reference.self <> " or dies") (TriggerCondition.AnyOf [TriggerCondition.Transforms TransformTrigger.defaultValue {TransformTrigger.intoItself = True}, TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)]),
+          own "becomes renowned" (designated Designation.Renowned Filter.IsSource),
+          Subject.shaped [] (designated Designation.Renowned) (Grammar.after (it Subject.one) " becomes renowned"),
+          own "becomes saddled for the first time each turn" (designated Designation.Saddled Filter.IsSource),
+          own "mentors a creature" TriggerCondition.AttachedCreatureMentors,
+          own "enlists a creature" (TriggerCondition.Crews CrewRole.Enlister),
+          own "saddles a Mount or crews a Vehicle" (TriggerCondition.AnyOf (fmap (TriggerCondition.Crews . CrewRole.Crewer) [KeywordFamily.Saddle, KeywordFamily.Crew])),
+          doing "fights" PermanentAction.Fight,
+          doing "mutates" PermanentAction.Mutate,
+          doing "phases in" PermanentAction.PhaseIn,
+          Subject.numbering (Subject.shaped [] (acts Batching.OneOrMore PermanentAction.PhaseOut . ActingPermanent.Matching) (Grammar.after Subject.many " phase out")),
+          its "'s cumulative upkeep is paid" (acts Batching.EachOccurrence PermanentAction.PayCumulativeUpkeep ActingPermanent.Self),
+          its "'s echo cost is paid" (acts Batching.EachOccurrence PermanentAction.PayEcho ActingPermanent.Self),
+          Befalling.about [Target.selfSlot] (Grammar.exactly ("a player doesn't pay " <> Reference.self <> "'s cumulative upkeep") (acts Batching.EachOccurrence PermanentAction.DeclineCumulativeUpkeep ActingPermanent.Self)),
+          Subject.shaped [] (TriggerCondition.TurnedFaceUp . TurnedFaceUpTrigger.matching) (Grammar.after (it Subject.hosted) " is turned face up"),
+          Subject.nothing (Subject.paired (\f g -> TriggerCondition.Exploits ExploitTrigger.MkExploitTrigger {ExploitTrigger.exploiter = ActingPermanent.Matching f, ExploitTrigger.exploited = g}) (Grammar.both (Grammar.after Subject.one " exploits ") (Grammar.admitting (const (/= creature)) (Cost.articled Noun.Permanent)))),
+          Befalling.about [Target.selfSlot] (Grammar.embed (attaching (const AttachmentEnd.Host) (Filter.And [])) (\c -> case c of TriggerCondition.AttachmentChanges t -> Just (AttachmentTrigger.other t); _ -> Nothing) (Grammar.after (Cost.articled Noun.Permanent) (" becomes attached to " <> Reference.self))),
+          Subject.nothing (Subject.paired (attaching AttachmentEnd.Neither) (Grammar.both (Cost.articled Noun.Permanent) (Grammar.before " becomes attached to " (Cost.articled Noun.Permanent))))
+        ]
+
+-- | Counters put on or removed (CR 122).
+countering :: Grammar TriggerCondition.TriggerCondition
+countering =
+  let kinds = Grammar.embed WhichCounters.OfKind (\k -> case k of WhichCounters.OfKind x -> Just x; WhichCounters.OfAnyKind -> Nothing) CounterWord.counterKind
+      change kind motion holder grouping threshold =
+        TriggerCondition.CountersChange
+          CounterTrigger.MkCounterTrigger
+            { CounterTrigger.kind = Right kind,
+              CounterTrigger.motion = motion,
+              CounterTrigger.holder = holder,
+              CounterTrigger.threshold = threshold,
+              CounterTrigger.grouping = grouping,
+              CounterTrigger.frequency = TriggerFrequency.EveryTime,
+              CounterTrigger.scope = Subject.everyTurn
+            }
+      kindOf c = case c of
+        TriggerCondition.CountersChange t | Right k@(WhichCounters.OfKind _) <- CounterTrigger.kind t -> Just k
+        _ -> Nothing
+      own make = Befalling.about [Target.selfSlot] . Grammar.embed make kindOf
+      removed = CounterMotion.Removed
+      -- However many there are, on however many permanents (CR 603.2c).
+      whole (literal, relation) =
+        Subject.nothing $
+          Grammar.embed
+            (\(k, f) -> change k (CounterMotion.Put relation) (CounterHolder.Permanent f Nothing) CounterGrouping.EachBatch Nothing)
+            (\c -> case c of TriggerCondition.CountersChange t | CounterHolder.Permanent f _ <- CounterTrigger.holder t -> fmap (flip (,) f) (kindOf c); _ -> Nothing)
+            (Grammar.before (fst literal <> "one or more ") (Grammar.both (Grammar.after kinds (" counters" <> snd literal)) (Grammar.before "one or more " Subject.several)))
+   in Grammar.choice
+        [ own (\k -> change k (removed Nothing) CounterHolder.Self CounterGrouping.EachCounter Nothing) (Grammar.before "a " (Grammar.after kinds (" counter is removed from " <> Reference.self))),
+          whole (("", " are put on "), PlayerRelation.AnyPlayer),
+          whole (("you put ", " on "), PlayerRelation.You)
+        ]

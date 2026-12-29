@@ -1316,9 +1316,9 @@ jointlyAs worded_ =
         one -> one
       -- "It", where nothing else is.
       lone s = Foldable.length (Scope.joint s) > 1 && Foldable.null (Scope.antecedent s) && Maybe.isNothing (Scope.gathered s)
-      called s = fmap (Text.pack . worded_) ("that creature" : (Monad.guard (lone s) *> ["it"]) <> (Monad.guard (Scope.joint s == [Trigger.thatBlocker]) *> ["the blocking creature"]))
+      called s = fmap (Text.pack . worded_) ("that creature" : (Monad.guard (lone s) *> ["it"]) <> (Monad.guard (Scope.joint s == [Trigger.thatBlocker]) *> ["the blocking creature"]) <> (Monad.guard (Foldable.length (Scope.joint s) > 1) *> ["the other creature"]))
    in Grammar.MkGrammar
-        { Grammar.opens = Grammar.starting (fmap worded_ ["that creature", "the blocking creature", "it"]),
+        { Grammar.opens = Grammar.starting (fmap worded_ ["that creature", "the blocking creature", "the other creature", "it"]),
           Grammar.parse = \s t -> do
             r <- Attempt.each (ref s)
             rest <- foldMap (\literal -> Attempt.strip literal t) (called s)

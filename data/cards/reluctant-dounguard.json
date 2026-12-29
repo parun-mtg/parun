@@ -52,6 +52,7 @@
       },
       "triggeredAbilities": [
         {
+          "checked": "OnTriggerOnly",
           "condition": {
             "type": "Enters",
             "value": {
@@ -87,15 +88,9 @@
             "value": {
               "comparison": "AtLeast",
               "measured": {
-                "type": "AgainstSlot",
+                "type": "ObjectCounters",
                 "value": {
-                  "quantity": {
-                    "type": "ObjectCounters",
-                    "value": {
-                      "type": "MinusOneMinusOne"
-                    }
-                  },
-                  "slot": "self"
+                  "type": "MinusOneMinusOne"
                 }
               },
               "threshold": {

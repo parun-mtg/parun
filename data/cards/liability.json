@@ -54,12 +54,8 @@
                         "type": "LoseLife",
                         "value": {
                           "player": {
-                            "type": "HolderOfBound",
-                            "value": {
-                              "holder": "Owner",
-                              "hop": "Itself",
-                              "slot": "thatDepartedPermanent"
-                            }
+                            "type": "InSlot",
+                            "value": "thatPlayer"
                           },
                           "quantity": {
                             "type": "Literal",

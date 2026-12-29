@@ -56,25 +56,25 @@
             "type": "BecomesTapState",
             "value": {
               "actor": {
-                "type": "Matching",
-                "value": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "IsSource"
-                    },
-                    {
-                      "type": "HasCounters",
-                      "value": {
-                        "kind": {
-                          "type": "MinusOneMinusOne"
-                        }
-                      }
-                    }
-                  ]
-                }
+                "type": "Self"
               },
-              "status": "Tapped"
+              "status": "Tapped",
+              "while": {
+                "type": "Compares",
+                "value": {
+                  "comparison": "AtLeast",
+                  "measured": {
+                    "type": "ObjectCounters",
+                    "value": {
+                      "type": "MinusOneMinusOne"
+                    }
+                  },
+                  "threshold": {
+                    "type": "Literal",
+                    "value": 1
+                  }
+                }
+              }
             }
           },
           "modal": {
