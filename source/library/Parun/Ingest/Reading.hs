@@ -22,6 +22,7 @@ import qualified Data.Text as Text
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Ingest as Ingest
 import qualified Parun.Ingest.Meaning as Meaning
+import qualified Parun.Json.Value as Value
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.SharedAmount as SharedAmount
@@ -158,7 +159,7 @@ asRead passages named =
       -- A section says each ability it comes to.
       comes a = Maybe.fromMaybe [a] (Ability.spread a)
       heard = fmap (Foldable.concatMap comes . take 1 . snd) passages
-      written = Meaning.written . Meaning.said
+      written = Meaning.said
       lax = (Oracle.scopeOf f) {Scope.lax = True}
       loosely = do
         (passage, a : _) <- passages
@@ -166,7 +167,7 @@ asRead passages named =
         Monad.guard (Foldable.length (comes b) == Foldable.length (comes a))
         zipWith (\y x -> (written y, x)) (comes b) (comes a)
       -- The first of each wins.
-      first :: [(String, Ability.Ability)] -> Map.Map String Ability.Ability
+      first :: [(Value.Value, Ability.Ability)] -> Map.Map Value.Value Ability.Ability
       first = Map.fromListWith (\_ a -> a)
       strictly = first (fmap (\a -> (written a, a)) (Foldable.concat heard))
       loose = first loosely
@@ -238,7 +239,7 @@ star printed whole = case (printed, whole) of
 -- | What a passage says, if it says one thing. One not read is given with ">>>"
 -- where it stops, @rest@ being what is left of it there.
 one :: ((Text.Text, [Ability.Ability]), Text.Text) -> Either Text.Text Ability.Ability
-one ((passage, readings), rest) = case ListUtils.nubOrdOn (show . Meaning.said) readings of
+one ((passage, readings), rest) = case ListUtils.nubOrdOn Meaning.said readings of
   [a] -> Right a
   [] -> Left (Text.pack "not read: " <> Text.dropEnd (Text.length rest) passage <> Text.pack ">>>" <> rest)
   _ -> Left (Text.pack "read two ways: " <> passage)

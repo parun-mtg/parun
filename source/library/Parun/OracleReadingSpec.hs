@@ -269,7 +269,7 @@ answer name card =
       double = every $ do
         (_, passages) <- faces
         (passage, readings) <- passages
-        Monad.guard (Foldable.length (ListUtils.nubOrdOn (Meaning.written . Meaning.said) readings) > 1)
+        Monad.guard (Foldable.length (ListUtils.nubOrdOn Meaning.said readings) > 1)
         pure passage
       changed = every $ do
         (face, passages) <- faces
@@ -1828,7 +1828,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
   Spec.it s "holds at most none for none of a tally alone" $ do
     let same measured =
           let asked comparison = Meaning.canonical (Meaning.tagged "Compares" (Meaning.object [("comparison", Value.string comparison), ("measured", measured), ("threshold", Meaning.tagged "Literal" (Value.integer 0))]))
-           in Meaning.written (asked "AtMost") == Meaning.written (asked "Exactly")
+           in asked "AtMost" == asked "Exactly"
         count aggregation = Meaning.tagged "Count" (Meaning.object [("aggregation", aggregation)])
     Spec.assertBool s (same (count (Meaning.tag "Members"))) "creatures"
     Spec.assertBool s (not (same (count (Meaning.tagged "Total" (Meaning.tag "Power"))))) "their total power"
@@ -3995,7 +3995,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- Card data counts the spells or keeps the player's tally of them.
   Spec.it s "takes a player's spells this turn by either name" $ do
     let value = Meaning.object
-        written = Meaning.written . Meaning.settled . Maybe.fromMaybe [] . Meaning.fields
+        written = Meaning.settled . Maybe.fromMaybe [] . Meaning.fields
         tally who extra = written (Meaning.tagged "SpellsCast" (value (("player", who) : extra)))
         cast f = written (Meaning.tagged "Count" (value [("aggregation", Meaning.tag "Members"), ("filter", f), ("scope", Meaning.tagged "InHistory" (Meaning.tagged "SpellCast" (Value.string "ThisTurn")))]))
         whose relation = Meaning.tagged "HeldBy" (value [("holder", Value.string "Controller"), ("relation", Value.string relation)])
@@ -4015,7 +4015,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         count f = Meaning.tagged "Count" (value [("aggregation", Meaning.tag "Members"), ("filter", f), ("scope", Meaning.tagged "OverBound" (Value.string "gone"))])
         things = ("permanents", Meaning.tagged "Destroyed" (Value.string "gone"))
         number = [destroy [("slot", Value.string "gone")], gain (Meaning.tagged "InSlot" (Value.string "gone"))]
-        same a b = Meaning.written (Meaning.canonical (Meaning.wrought (Value.array a))) == Meaning.written (Meaning.canonical (Meaning.wrought (Value.array b)))
+        same a b = Meaning.canonical (Meaning.wrought (Value.array a)) == Meaning.canonical (Meaning.wrought (Value.array b))
     Spec.assertBool s (same number [destroy [things], gain (count (Meaning.tagged "And" (Value.array [])))]) "a number"
     Spec.assertBool s (same number [destroy [things], gain (count creature)]) "what the instruction says already"
     Spec.assertBool s (not (same number [destroy [things], gain (count both)])) "some of them"
@@ -4033,7 +4033,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         picks = value [("filter", Meaning.tagged "HasCardType" (Value.string "Land"))]
         apart act zone = Value.array [Meaning.tagged "ChoosePermanents" (value (act <> [("permanents", picks), ("slot", Value.string "chosen")])), Meaning.tagged "MoveToZone" (value [("ref", slot), ("zone", Value.string zone)])]
         within zone = Value.array [Meaning.tagged "MoveToZone" (value [("ref", Meaning.tagged "ChosenPermanents" picks), ("zone", Value.string zone)])]
-        same a b = Meaning.written (Meaning.seized a) == Meaning.written b
+        same a b = Meaning.seized a == b
         exile = [("act", Value.string "Exile")]
     Spec.assertBool s (same (apart [] "Hand") (within "Hand")) "returned"
     Spec.assertBool s (same (apart exile "Exile") (within "Exile")) "exiled"
@@ -4201,17 +4201,17 @@ unsaid face passages =
         Ability.Defining _ _ -> True
         _ -> False
       first = Foldable.concatMap (Foldable.concatMap spread . take 1 . snd) passages
-      known = Set.fromList (Foldable.concatMap (fmap (Meaning.written . Meaning.said) . Foldable.concatMap spread . snd) passages)
-      lax = Foldable.concatMap (fmap (Meaning.written . Meaning.said) . Foldable.concatMap spread . Ability.parse (Oracle.scopeOf face) {Scope.lax = True} . fst) passages
-      silent a = not (defining a || Set.member (Meaning.written (Meaning.said a)) known || Foldable.elem (Meaning.written (Meaning.said a)) lax)
+      known = Set.fromList (Foldable.concatMap (fmap Meaning.said . Foldable.concatMap spread . snd) passages)
+      lax = Foldable.concatMap (fmap Meaning.said . Foldable.concatMap spread . Ability.parse (Oracle.scopeOf face) {Scope.lax = True} . fst) passages
+      silent a = not (defining a || Set.member (Meaning.said a) known || Foldable.elem (Meaning.said a) lax)
       keywords = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Keywords ks -> fmap Meaning.keyword ks; _ -> []) first)
       parts = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Static x -> Meaning.partsOf x; _ -> []) first)
       -- Whatever no passage could say.
       rest = Face.withRuleAbilities mempty face {Face.openingHandActions = mempty, Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.canBeYourCommander = False, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = [], CastingCosts.costReductions = [], CastingCosts.alternativeCosts = []}, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.characteristicPT = Nothing}
    in Monad.guard whole
         *> ( fmap (Text.pack . show) (filter silent (held face))
-               <> fmap Text.pack (Set.toList (Set.difference (Set.map Meaning.keyword (Map.keysSet (Face.keywords face))) keywords))
-               <> fmap Text.pack (filter (\p -> Set.notMember p parts) (Meaning.partsOf (ruledBy face)))
+               <> fmap (Text.pack . show) (Set.toList (Set.difference (Set.map Meaning.keyword (Map.keysSet (Face.keywords face))) keywords))
+               <> fmap (Text.pack . (\(family, p) -> family <> show p)) (filter (\p -> Set.notMember p parts) (Meaning.partsOf (ruledBy face)))
                <> (Monad.guard (rest /= bare face) *> [Text.pack "a field no text says"])
            )
 
@@ -4249,9 +4249,9 @@ castWith overloaded face =
 misreadAs :: Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
 misreadAs face passages =
   let abilities = held face
-      known = Set.fromList (fmap (Meaning.written . Meaning.said) abilities)
+      known = Set.fromList (fmap Meaning.said abilities)
       holds :: [Ability.Ability] -> Bool
-      holds = Foldable.any (\reading -> Set.member (Meaning.written (Meaning.said reading)) known)
+      holds = Foldable.any (\reading -> Set.member (Meaning.said reading) known)
       keyworded a = case a of
         Ability.Keywords ks -> Foldable.all (\k -> Set.member (Meaning.keyword k) printedKeywords) ks
         -- A sentence may state part of what the data puts in one ability, or
