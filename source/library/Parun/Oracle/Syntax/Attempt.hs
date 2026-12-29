@@ -64,6 +64,11 @@ reached found m = MkAttempt $ \give end n -> Foldable.foldr give (\k -> end (if 
 at :: Text.Text -> [a] -> Attempt a
 at t found = reached found (Text.length t)
 
+-- | None of these where it is known there is no reading, unless how far the words
+-- are followed is asked.
+unless :: Bool -> Attempt a -> Attempt a
+unless hopeless a = MkAttempt $ \give end n -> if n < 0 && hopeless then end n else run a give end n
+
 -- | The rest of the text after these words.
 strip :: Text.Text -> Text.Text -> Attempt Text.Text
 strip prefix t = at t (foldMap pure (Text.stripPrefix prefix t))

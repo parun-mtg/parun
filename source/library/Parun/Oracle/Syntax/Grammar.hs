@@ -74,6 +74,14 @@ followed first second = case first of
   Just o | empties o -> fmap (\after_ -> after_ {letters = letters o <> letters after_, phrase = Text.empty}) second
   _ -> first
 
+-- | Whether text lacks the words that what is yet to be read always opens with, so
+-- that what comes before them need not be: a check that costs less. Of a word or
+-- two letters it would tell little.
+lacking :: Opening -> Text.Text -> Bool
+lacking opening = case opening of
+  Just o | not (empties o), Text.compareLength (phrase o) 2 == GT -> not . Text.isInfixOf (phrase o)
+  _ -> const False
+
 -- | The readings of the whole text.
 readings :: Grammar s a -> s -> Text.Text -> [(a, s)]
 readings g s = fst . stopping g s
@@ -101,6 +109,14 @@ word literal =
 -- | One, then the other.
 both :: Grammar s a -> Grammar s b -> Grammar s (a, b)
 both first second =
+  let g = joined first second
+      lacks = lacking (opens second)
+   in g {parse = \s t -> Attempt.unless (lacks t) (parse g s t)}
+
+-- | 'both', where the first is no more to read than what the other opens with is to
+-- look for.
+joined :: Grammar s a -> Grammar s b -> Grammar s (a, b)
+joined first second =
   MkGrammar
     { opens = followed (opens first) (opens second),
       parse = \s t -> do
@@ -130,7 +146,7 @@ depending first told second =
 
 -- | The words, then the grammar.
 before :: String -> Grammar s a -> Grammar s a
-before literal = partial (Just . snd) (\a -> Just ((), a)) . both (word literal)
+before literal = partial (Just . snd) (\a -> Just ((), a)) . joined (word literal)
 
 -- | The grammar, then the words. Text without the words has no reading, which is
 -- known before the grammar is tried: only how far it was followed asks for that.
