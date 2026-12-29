@@ -1262,6 +1262,32 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (has (fought Map.empty) ">\x00d7\&2<") "the unblocked attackers share one tile"
     Spec.assertBool s (not (has (fought Map.empty) ("data-object=\"" <> token second <> "\""))) "the second has none"
 
+  Spec.it s "CR 508.1b several opponents have a tab each, saying who is attacked and where to choose, and each attacker names whom it attacks" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    let (first, b1) = S.addPermanent bears S.alice (Setup.emptyGame S.threePlayers)
+        (second, b2) = S.addPermanent bears S.alice b1
+        (theirs, b3) = S.addPermanent bears S.carol b2
+        fought attackers gs = gs {GameState.turn = (GameState.turn gs) {TurnRegisters.phase = Phase.Combat CombatStep.DeclareBlockers, TurnRegisters.combat = (TurnRegisters.combat (GameState.turn gs)) {Combat.attackers = Map.fromList attackers}}}
+        marks picked = Board.MkMarks (\o -> Card.MkCue (Monad.guard (ObjectView.object o == picked) *> ["choosable"]) (ObjectView.object o) Nothing Nothing []) (const Nothing) (const Nothing)
+        shown picked gs = Board.view Wording.unnamed (marks picked) Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs)
+        tabs = filter (Text.isInfixOf (Text.pack "data-seat-tab") . Html.toText) . Html.elements (Text.pack "button")
+        said = fmap Html.spoken . tabs
+        has html fragment = Text.isInfixOf (Text.pack fragment) (Html.toText html)
+        split = shown first (fought [(first, AttackTarget.OfPlayer S.bob), (second, AttackTarget.OfPlayer S.carol)] b3)
+        both = shown theirs (fought [(first, AttackTarget.OfPlayer S.carol), (second, AttackTarget.OfPlayer S.carol)] b3)
+        attacked = shown first (fought [(theirs, AttackTarget.OfPlayer S.alice)] b3)
+        classes = fmap (Text.takeWhile (/= '"') . Text.drop 1 . Text.dropWhile (/= '"') . Html.toText) . tabs
+    Spec.assertEqWith s "a tab each, one attacker coming at each" (said split) (fmap Text.pack ["Player 2 20 1 attacking", "Player 3 20 1 attacking"])
+    Spec.assertBool s (Foldable.all (has split) [">\x2192 Player 2<", ">\x2192 Player 3<"]) "each attacker names whom it attacks"
+    -- Any permanent will do for the planeswalker: only whose it is matters.
+    let walker = shown first (fought [(first, AttackTarget.OfPlaneswalker theirs)] b3)
+    Spec.assertEqWith s "CR 508.5 a planeswalker's attacker comes at its controller" (said walker) (fmap Text.pack ["Player 2 20", "Player 3 20 1 attacking"])
+    Spec.assertBool s (has walker ">\x2192 Grizzly Bears<") "and names the planeswalker"
+    Spec.assertEqWith s "the one with a card to choose" (classes both) (fmap Text.pack ["seat-tab", "seat-tab asked"])
+    Spec.assertEqWith s "the one attacking" (classes attacked) (fmap Text.pack ["seat-tab", "seat-tab fighting"])
+    let duel = shown first (fought [(first, AttackTarget.OfPlayer S.bob)] (snd (S.addPermanent bears S.bob (snd (S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers))))))
+    Spec.assertEqWith s "none against one opponent" (said duel) []
+
   Spec.it s "CR 303.4 alike permanents with alike attachments share one tile, unless an attachment is picked among" $ do
     forest <- S.printingOf s registry "Forest"
     haven <- S.printingOf s registry "Verdant Haven"

@@ -225,10 +225,39 @@ view naming marks texts board =
                 (fmap (\s -> (Text.pack (show (PlayerId.unwrap (SeatView.player s))), seatArea naming marks board False s)) seats)
             )
    in Element.el "div" ["table"] [] $
-        row "opponents" opponents
+        seatTabs naming marks board opponents
+          <> row "opponents" opponents
           <> stackArea naming marks texts board
           <> row "teammates" teammates
           <> fmap (seatArea naming marks board True) mine
+
+-- | A tab for each of several opponents, by its name and life, shown where
+-- the screen has room for one's side at a time (style.css). Which one shows is
+-- the page's own (page.js's showSeat), told by its marks where the question or
+-- the combat is: "asked", with something to choose, and "fighting", with an
+-- attacker.
+seatTabs :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> [SeatView.SeatView] -> [Html.Html msg]
+seatTabs naming marks board opponents =
+  let controls pid = filter ((== Just pid) . ObjectView.controller) (PlayerView.battlefield board)
+      choice = Foldable.any (\mark -> Foldable.elem mark ["choosable", "chosen"]) . Card.marks
+      tab s =
+        let pid = SeatView.player s
+            asked = Foldable.any choice (seat marks pid) || Foldable.any (choice . object marks) (controls pid)
+            fighting = Foldable.any (\o -> Map.member (ObjectView.object o) (PlayerView.attackers board)) (controls pid)
+            coming = Foldable.length (filter ((== Just pid) . Card.defending board) (Map.elems (PlayerView.attackers board)))
+            sign cls glyph said = Element.el "span" ["tab-sign", cls] [Element.attr "role" (Text.pack "img"), Element.attr "aria-label" (Text.pack said)] . (Icon.icon [] glyph :)
+         in Element.el
+              "button"
+              (["seat-tab"] <> (Monad.guard asked *> ["asked"]) <> (Monad.guard fighting *> ["fighting"]))
+              [Element.attr "type" (Text.pack "button"), Element.attr "role" (Text.pack "tab"), Element.attr "data-seat-tab" (Text.pack (show (PlayerId.unwrap pid)))]
+              ( (Monad.guard (PlayerView.active board == pid && PlayerView.begun board) *> [sign "turn" Icon.MkActive "Their turn" []])
+                  <> [Element.el "span" ["seat-name"] [] [Element.text (name naming pid)], Element.string " ", Element.el "span" ["tab-life"] [Element.attr "title" (Text.pack "Life")] [Element.string (show (SeatView.life s))]]
+                  <> (Monad.guard (coming > 0) *> [Element.string " ", sign "coming" Icon.MkCombat (show coming <> " attacking") [Element.string (show coming)]])
+                  <> (Monad.guard asked *> [Element.el "span" ["sr-only"] [] [Element.string " Something to choose"]])
+              )
+   in do
+        Monad.guard (Foldable.length opponents > 1)
+        [Element.keyed "div" ["seat-tabs"] [Element.attr "role" (Text.pack "tablist"), Element.attr "aria-label" (Text.pack "Opponents")] (fmap (\s -> (Text.pack (show (PlayerId.unwrap (SeatView.player s))), tab s)) opponents)]
 
 -- | Whether this seat is on the team of the seat at the foot (CR 102.3), that
 -- seat not.

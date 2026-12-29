@@ -26,6 +26,7 @@
   --surface: #ffffff;
   --raised: #ececf1;
   --sunken: #ececf1;
+  --tab-rail: #dcdde5;
   --line: #d6d7de;
   --control: #7c7f8c;
   --text: #16171c;
@@ -120,6 +121,7 @@
   --surface: #1a1c23;
   --raised: #24262f;
   --sunken: #0d0e12;
+  --tab-rail: #050609;
   --line: #363a48;
   --control: #7a7f8e;
   --text: #eeeae2;
@@ -3569,6 +3571,120 @@ details.commander-damage > summary::-webkit-details-marker {
   position: static;
 }
 
+/* Several opponents where the screen has room for one's side at a time: a tab
+   each, the one shown (page.js's showSeat) laid out as a lone opponent, its
+   tab saying its name and life. */
+.seat-tabs {
+  display: none;
+}
+
+@media (max-width: 899px), (max-height: 520px) {
+  .seat-tabs {
+    flex: none;
+    display: flex;
+    align-items: flex-end;
+    padding: 6px 8px 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    background: var(--tab-rail);
+  }
+
+  #app button.seat-tab {
+    flex: 1 0 72px;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 4px 6px;
+    border: 0;
+    border-top: 3px solid transparent;
+    border-radius: 10px 10px 0 0;
+    background: transparent;
+    color: var(--muted);
+  }
+
+  #app button.seat-tab[aria-selected="true"] {
+    border-top-color: var(--act);
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .seat-tab .seat-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 15px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tab-life {
+    font-size: 18px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .seat-tab[aria-selected="true"] .tab-life {
+    font-size: 24px;
+  }
+
+  /* Something to choose on it: dashed as a tile and a seat's name are. */
+  .seat-tab.asked .seat-name {
+    text-decoration: underline dashed 2px var(--act);
+    text-underline-offset: 5px;
+  }
+
+  .tab-sign {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .tab-sign.turn {
+    color: var(--turn);
+  }
+
+  .tab-sign.coming {
+    color: var(--danger);
+  }
+
+  .opponents.several {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+
+  .opponents.several > .seat {
+    flex-grow: 1;
+  }
+
+  .opponents.several > .seat:not([data-shown]) {
+    display: none;
+  }
+
+  .opponents.several .seat .battlefield {
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  .opponents.several .seat .seat-head {
+    position: sticky;
+    justify-content: center;
+  }
+
+  .opponents.several .seat .seat-head > div.who {
+    display: none;
+  }
+
+  .opponents.several .seat .seat-head .counts {
+    justify-content: safe center;
+  }
+}
+
 .seat-head {
   display: flex;
   flex-wrap: wrap;
@@ -3881,6 +3997,14 @@ details.pile > summary > .remembered {
 
   main.game:not(.replay, .spectating) .table > :not(.several) > .seat .battlefield > .back {
     flex-direction: column-reverse;
+  }
+}
+
+/* So have several opponents, one shown at a time. */
+@media (min-width: 600px) and (max-width: 899px) and (min-height: 1000px) {
+  main.game:not(.replay, .spectating) .opponents.several > .seat .battlefield > .back {
+    flex-direction: column-reverse;
+    align-items: center;
   }
 }
 
@@ -4553,7 +4677,12 @@ body.dragging .sheet-backdrop {
   border-radius: 999px;
 }
 
+/* An attacker's says whom it attacks, whose name can be long. */
 .badge.attack {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background: var(--danger);
   border-color: var(--danger);
   color: var(--on-danger);
