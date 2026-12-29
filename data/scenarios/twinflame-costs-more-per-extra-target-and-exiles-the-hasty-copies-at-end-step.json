@@ -107,20 +107,6 @@
     },
     {
       "do": {
-        "Answer": {
-          "prompt": "OrderForEach",
-          "with": [
-            0,
-            1
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
         "OrderTimestamps": [
           "Grizzly Bears#2",
           "Savannah Lions#2"

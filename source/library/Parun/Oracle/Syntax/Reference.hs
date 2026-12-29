@@ -43,6 +43,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -734,17 +735,24 @@ targetDamaged =
           ]
       )
 
--- | "For each opponent, tap up to one target creature that player controls": the
--- slots the words announce once for each of them (CR 601.2c), all of whose
--- targets are "them" afterward.
+-- | "Target permanent or player".
+targetPermanentOrPlayer :: Grammar SlotName.SlotName
+targetPermanentOrPlayer = announced (Grammar.exactly "target permanent or player" (TargetSlot.required (Pool.PermanentsAnd PermanentPartner.Players) Nothing))
+
+-- | "For each opponent, tap up to one target creature that player controls", or
+-- "for each player, ...": the slots the words announce once for each of them (CR
+-- 601.2c), all of whose targets are "them" afterward.
 apiece :: Grammar a -> Grammar a
-apiece g =
-  let each = PlayerSlot.MkPlayerSlot {PlayerSlot.players = PlayerRelation.Opponent, PlayerSlot.slot = SlotName.MkSlotName (Text.pack "eachPlayer")}
+apiece g = Grammar.choice [apieceOf PlayerRelation.Opponent "opponent" g, apieceOf PlayerRelation.AnyPlayer "player" g]
+
+apieceOf :: PlayerRelation.PlayerRelation -> String -> Grammar a -> Grammar a
+apieceOf relation noun g =
+  let each = PlayerSlot.MkPlayerSlot {PlayerSlot.players = relation, PlayerSlot.slot = SlotName.MkSlotName (Text.pack "eachPlayer")}
       entered s = s {Scope.apiece = Just each, Scope.person = Just (PlayerSlot.slot each), Scope.whom = Nothing}
       left s after = after {Scope.apiece = Nothing, Scope.person = Scope.person s, Scope.whom = Nothing, Scope.plural = True, Scope.trailing = False}
       -- Without a target it would be said of each opponent some other way.
       targets s after = Foldable.length (Scope.targeted after) > Foldable.length (Scope.targeted s)
-      body = Grammar.before "for each opponent, " g
+      body = Grammar.before ("for each " <> noun <> ", ") g
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens body,
           Grammar.parse = \s t -> do
@@ -1125,14 +1133,14 @@ widowed = Foldable.elem Trigger.departedCard . Scope.befallen
 remains :: Grammar SlotName.SlotName
 remains = Grammar.admitting (\s _ -> widowed s && Set.member (Filter.HasSubtype Subtype.Aura) (Scope.kinds s)) (Grammar.exactly self Target.becameSlot)
 
--- | "The sacrificed creature" or "the discarded card", which paid the cost and is
+-- | "The sacrificed creature", "the exiled card", which paid the cost and is
 -- then what "it" means (CR 608.2c).
 victim :: Grammar SlotName.SlotName
 victim =
   noting (\slot s -> s {Scope.antecedent = [slot], Scope.called = [], Scope.gathered = Nothing, Scope.plural = False}) $
-    let spent s = Grammar.choice (fmap (\noun -> Grammar.exactly ("the sacrificed " <> Text.unpack noun) Target.sacrificedSlot) (Scope.victim s) <> (Monad.guard (Scope.discarding s) *> [Grammar.exactly "the discarded card" Target.discardedSlot]))
+    let spent s = Grammar.choice (fmap (\noun -> Grammar.exactly ("the sacrificed " <> Text.unpack noun) Target.sacrificedSlot) (Scope.victim s) <> (Monad.guard (Scope.discarding s) *> [Grammar.exactly "the discarded card" Target.discardedSlot]) <> fmap (\(w, slot) -> Grammar.exactly (Text.unpack w) slot) (filter (\(_, slot) -> slot /= Target.sacrificedSlot && not (Scope.discarding s && slot == Target.discardedSlot)) (Scope.yielded s)))
      in Grammar.MkGrammar
-          { Grammar.opens = Grammar.starting ["the sacrificed ", "the discarded "],
+          { Grammar.opens = Grammar.starting ["the sacrificed ", "the discarded ", "the exiled ", "the revealed ", "the tapped "],
             Grammar.parse = \s t -> Grammar.parse (spent s) s t,
             Grammar.render = \s slot -> Grammar.render (spent s) s slot
           }
@@ -1365,3 +1373,11 @@ filling name get set named g =
             Nothing -> Grammar.render g s e
             Just slot -> fmap (fmap (filled slot e)) (Grammar.render g s (set Nothing e))
         }
+
+-- | 'filling', where a later word asks by one of these phrases. Looking ahead for
+-- them only saves reading every such instruction twice.
+foretold :: [String] -> String -> (e -> Maybe SlotName.SlotName) -> (Maybe SlotName.SlotName -> e -> e) -> (SlotName.SlotName -> e -> Scope.Scope -> Scope.Scope) -> Grammar e -> Grammar e
+foretold phrases name get set named g =
+  let whole = filling name get set named g
+      asked t = Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) phrases
+   in whole {Grammar.parse = \s t -> Grammar.parse (if asked t then whole else g) s t}

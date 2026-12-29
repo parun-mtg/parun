@@ -96,38 +96,26 @@
               {
                 "effects": [
                   {
-                    "type": "ForEach",
+                    "type": "CreateCopy",
                     "value": {
-                      "body": [
+                      "exceptions": [
                         {
-                          "type": "CreateCopy",
-                          "value": {
-                            "exceptions": [
-                              {
-                                "type": "GainKeywords",
-                                "value": [
-                                  {
-                                    "type": "Haste"
-                                  }
-                                ]
-                              }
-                            ],
-                            "original": {
-                              "type": "OfObject",
-                              "value": {
-                                "type": "InSlot",
-                                "value": "creature"
-                              }
-                            },
-                            "slot": "token"
-                          }
+                          "type": "GainKeywords",
+                          "value": [
+                            {
+                              "type": "Haste"
+                            }
+                          ]
                         }
                       ],
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "targets"
+                      "original": {
+                        "type": "OfObject",
+                        "value": {
+                          "type": "InSlot",
+                          "value": "targets"
+                        }
                       },
-                      "slot": "creature"
+                      "slot": "token"
                     }
                   },
                   {

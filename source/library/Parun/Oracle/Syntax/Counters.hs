@@ -55,6 +55,25 @@ type Effect = Effect.Effect Card.Card Ability
 
 type Grammar = Grammar.Grammar Scope.Scope
 
+-- | Counters removed, whose number later words may ask for: "for each counter
+-- removed this way".
+numbered :: Grammar Effect -> Grammar Effect
+numbered =
+  let get e = case e of
+        Effect.RemoveCounters r -> RemoveCounters.tally r
+        Effect.RemoveCountersAmong r -> RemoveCountersAmong.tally r
+        _ -> Nothing
+      set slot e = case e of
+        Effect.RemoveCounters r -> Effect.RemoveCounters r {RemoveCounters.tally = slot}
+        Effect.RemoveCountersAmong r -> Effect.RemoveCountersAmong r {RemoveCountersAmong.tally = slot}
+        _ -> e
+      kinds e = case e of
+        Effect.RemoveCounters r -> [Text.unpack (CounterWord.counterWord (RemoveCounters.kind r)) <> " ", ""]
+        Effect.RemoveCountersAmong r | WhichCounters.OfKind k <- RemoveCountersAmong.kind r -> [Text.unpack (CounterWord.counterWord k) <> " ", ""]
+        _ -> [""]
+      noted slot e s = Foldable.foldr (\k -> Scope.tallying True (k <> "counter removed", k <> "counters removed") (Quantity.InSlot slot)) s (kinds e)
+   in Reference.foretold ["removed this way"] "removed" get set noted
+
 -- | "Remove a +1/+1 counter from it" (CR 122.1).
 uncounting :: Grammar Effect
 uncounting =

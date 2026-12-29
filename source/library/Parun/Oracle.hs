@@ -536,6 +536,8 @@ describedBy heard named =
               Just Quantity.Star -> Just q
               -- "1+*" is one more than the star (An-Havva Constable).
               Just (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n Quantity.Star))) -> Just (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n q)))
+              -- "*+1" is the same (Consuming Blob).
+              Just (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus Quantity.Star n))) -> Just (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n q)))
               _ -> Nothing
             p = star (fmap Power.unwrap (Face.power face)) (CharacteristicPT.power pt)
             t = star (fmap Toughness.unwrap (Face.toughness face)) (CharacteristicPT.toughness pt)

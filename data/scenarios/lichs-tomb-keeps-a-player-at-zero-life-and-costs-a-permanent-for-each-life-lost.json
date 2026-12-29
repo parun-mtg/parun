@@ -88,19 +88,11 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChoosePermanent",
-          "with": "$bears"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChoosePermanent",
-          "with": "$sword"
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "$bears",
+            "$sword"
+          ]
         }
       },
       "player": "alice",

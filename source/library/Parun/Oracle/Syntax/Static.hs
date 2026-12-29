@@ -130,6 +130,7 @@ import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
+import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Protection as Protection
@@ -1196,8 +1197,18 @@ part quotation number =
         scaled =
           Grammar.partial
             (fmap (uncurry sized) . Count.resized located)
-            (\m -> case m of Modification.ModifyPowerToughness c -> fmap (fmap unlocated) (Count.unresized (ModifyPowerToughness.power c, ModifyPowerToughness.toughness c)); _ -> Nothing)
+            (\m -> case m of Modification.ModifyPowerToughness c -> Monad.mfilter ((\q -> located (unlocated q) == q) . snd) (Count.unresized (ModifyPowerToughness.power c, ModifyPowerToughness.toughness c)) >>= Just . fmap unlocated; _ -> Nothing)
             (Grammar.both Number.change (Grammar.before " for each " (Count.counting Oracle.Filter.Singular)))
+        -- "Gets +1/+1 for each of its colors": its own, whatever gets this.
+        owned :: Grammar Modification
+        owned =
+          let counters noun = Grammar.embed Quantity.ObjectCounters (\q -> case q of Quantity.ObjectCounters k -> Just k; _ -> Nothing) (Grammar.after CounterWord.counterKind (noun <> them))
+              -- "It" is the source where that is what gets this.
+              own = Grammar.admitting (\s _ -> Foldable.notElem Target.selfSlot (Scope.antecedent s)) $ Grammar.choice [Grammar.exactly ("of " <> whose <> " colors") (Quantity.Measure Measure.ColorCount), Grammar.exactly ("of " <> whose <> " creature types") (Quantity.Measure Measure.CreatureTypeCount), counters " counter on "]
+           in Grammar.partial
+                (fmap (uncurry sized) . Count.resized id)
+                (\m -> case m of Modification.ModifyPowerToughness c -> Count.unresized (ModifyPowerToughness.power c, ModifyPowerToughness.toughness c); _ -> Nothing)
+                (Grammar.both Number.change (Grammar.before " for each " own))
         -- The source's counters, whatever else gets this for them.
         located q = case q of
           Quantity.Arithmetic (Arithmetic.Negate n) -> Quantity.Arithmetic (Arithmetic.Negate (located n))
@@ -1226,6 +1237,7 @@ part quotation number =
         spared = Grammar.partial (Just . fmap Modification.GainKeyword) (traverse (\m -> case m of Modification.GainKeyword k -> Just k; _ -> Nothing)) sparing
      in Grammar.choice
           [ Grammar.only (change (Grammar.before gets scaled)),
+            Grammar.only (change (Grammar.before gets owned)),
             Grammar.only (change tapped),
             Grammar.only (change (Grammar.before has lent)),
             Grammar.only (Grammar.choice (Grammar.before gets (change resized) : fmap (\literal -> Scope.rarely (Grammar.before literal (change resized))) more)),
@@ -1804,9 +1816,15 @@ heading =
 -- | A power, a toughness or both said to be a number (CR 604.3).
 characteristic :: Grammar (Maybe Quantity.Quantity, Maybe Quantity.Quantity)
 characteristic =
-  let said literal make match = Grammar.partial (Just . make) match (Grammar.before (Reference.self <> "'s " <> literal <> " equal to ") Count.amount)
+  let said literal make match = Grammar.partial (Just . make) match (Grammar.before (Reference.self <> "'s " <> literal <> " equal to ") number)
+      -- "It" is the source.
+      number = Reference.supposing (\s -> s {Scope.antecedent = [Target.selfSlot], Scope.plural = False}) Count.amount
+      raised q = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Literal 1) q))
    in Grammar.choice
-        [ said "power and toughness are each" (\q -> (Just q, Just q)) (\(p, t) -> Monad.guard (p == t) *> p),
+        [ -- "~'s power is equal to the number of creature cards in all graveyards and
+          -- its toughness is equal to that number plus 1".
+          Grammar.partial (\q -> Just (Just q, Just (raised q))) (\(p, t) -> p >>= \q -> Monad.guard (t == Just (raised q)) *> Just q) (Grammar.before (Reference.self <> "'s power is equal to ") (Grammar.after number " and its toughness is equal to that number plus 1")),
+          said "power and toughness are each" (\q -> (Just q, Just q)) (\(p, t) -> Monad.guard (p == t) *> p),
           said "power is" (\q -> (Just q, Nothing)) (\(p, t) -> maybe p (const Nothing) t),
           said "toughness is" (\q -> (Nothing, Just q)) (\(p, t) -> maybe t (const Nothing) p)
         ]

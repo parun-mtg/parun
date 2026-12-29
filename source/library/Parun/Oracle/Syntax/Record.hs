@@ -8,18 +8,25 @@ module Parun.Oracle.Syntax.Record where
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
+import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Types.Aggregation as Aggregation
+import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.AtMost as AtMost
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastWindow as CastWindow
+import qualified Parun.Types.ControlMargin as ControlMargin
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.DamageKind as DamageKind
@@ -33,8 +40,11 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTally as LifeTally
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
+import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.TurnTally as TurnTally
@@ -228,6 +238,17 @@ number count =
       noun = Grammar.admitting (const (not . Foldable.any Noun.isHeld . Noun.conjuncts)) (Noun.filtered (Noun.phrase Noun.Permanent count))
       counted = Grammar.embed Quantity.Count (\q -> case q of Quantity.Count c -> Just c; _ -> Nothing)
       opponents = plural "opponent" "opponents"
+      people = [(opponents, PlayerRelation.Opponent), (plural "player" "players", PlayerRelation.AnyPlayer)] <> (Monad.guard (count == Oracle.Filter.Plural) *> [("your opponents", PlayerRelation.Opponent)])
+      among relation f = Count.MkCount {Count.scope = Scope.Type.OverPlayers (PlayerRef.Relative relation), Count.filter = f, Count.aggregation = Aggregation.Members}
+      -- Each such player once, however much is counted of them.
+      once q = Quantity.AtMost AtMost.MkAtMost {AtMost.quantity = q, AtMost.limits = Quantity.Literal 1 :| []}
+      poison = Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally PlayerRef.Candidate (Just PlayerCounterKind.Poison))
+      infected k = over opponent (Filter.And []) (Aggregation.Total (once (Quantity.Arithmetic (Arithmetic.NonNegative (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus poison (Quantity.Literal (1 - k)))))))))
+      poisoned joint =
+        Grammar.partial
+          (\k -> Monad.guard (k > 1) *> Just (infected k))
+          (\q -> Foldable.find ((== q) . infected) [2 .. 10])
+          (Grammar.before (opponents <> joint) (Grammar.after Number.several " or more poison counters"))
       harmed that = do
         (who, relation) <- [(opponents, PlayerRelation.Opponent), (plural "player" "players", PlayerRelation.AnyPlayer)]
         (harm, kind) <- kinds
@@ -245,11 +266,46 @@ number count =
           Grammar.exactly (plural "time" "times" <> " you descended this turn") (Quantity.Count descended),
           -- CR 508.6.
           Grammar.exactly (opponents <> " you attacked this turn") (Quantity.OpponentsAttacked AttackWindow.ThisTurn Reference.you),
-          Grammar.exactly (opponents <> " who lost life this turn") (over opponent Filter.LostLifeThisTurn Aggregation.Members),
+          counted (Grammar.choice (fmap (\(who, relation) -> Grammar.embed (among relation) (\c -> Monad.guard (c == among relation (Count.filter c) && Count.filter c /= Filter.And []) *> Just (Count.filter c)) (Grammar.before who (standing count))) people)),
+          Grammar.exactly (plural "player" "players" <> " who " <> plural "has" "have" <> " lost the game") (over PlayerRef.LostTheGame (Filter.And []) Aggregation.Members),
+          Grammar.exactly (plural "player" "players" <> " who discarded a card this turn") (over (PlayerRef.Relative PlayerRelation.AnyPlayer) (Filter.And []) (Aggregation.Total (once (discarded PlayerRef.Candidate)))),
+          Grammar.choice (fmap poisoned [" with ", plural " who has " " who have "]),
           Grammar.choice (harmed " who "),
           Scope.rarely (Grammar.choice (harmed " that ")),
           Grammar.choice (Monad.guard (count == Oracle.Filter.Singular) *> [Grammar.before "1 " life])
         ]
+
+-- | Which players are counted, after what they are to you: "who controls more
+-- creatures than you", "being attacked".
+standing :: Oracle.Filter.Number -> Grammar Noun.Conjunct
+standing number_ =
+  let plural one many = case number_ of
+        Oracle.Filter.Singular -> one
+        Oracle.Filter.Plural -> many
+      has = " who " <> plural "has " "have "
+      controls = " who " <> plural "controls " "control "
+      several = Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
+      margins = [("more ", ControlMargin.MoreThanYou 1), ("fewer ", ControlMargin.FewerThanYou 1), ("at least two more ", ControlMargin.MoreThanYou 2)]
+      controlling margin = Grammar.embed (Filter.Controls margin) (\f -> case f of Filter.Controls m g | m == margin -> Just g; _ -> Nothing)
+      fuller = Filter.CardsInZone Zone.Hand (ControlMargin.MoreThanYou 1) (Filter.And [])
+      holding =
+        Grammar.partial
+          (\k -> Monad.guard (k > 1) *> Just (Filter.CardsInZone Zone.Hand (ControlMargin.AtLeast (Integer.toNaturalSaturating k)) (Filter.And [])))
+          (\f -> case f of Filter.CardsInZone Zone.Hand (ControlMargin.AtLeast k) (Filter.And []) | k > 1 -> Just (toInteger k); _ -> Nothing)
+          (Grammar.after Number.several " or more cards in hand")
+   in Grammar.choice $
+        [ Grammar.exactly " who lost life this turn" Filter.LostLifeThisTurn,
+          Grammar.exactly " being attacked" (Filter.IsAttackedBy (Filter.And [])),
+          Grammar.exactly " you're attacking" (Filter.IsAttackedBy yours),
+          Grammar.exactly (has <> "less life than you") (Filter.HasLife (ControlMargin.FewerThanYou 1)),
+          Grammar.exactly (has <> "more life than you") (Filter.HasLife (ControlMargin.MoreThanYou 1)),
+          Grammar.exactly (has <> "more cards in hand than you") fuller,
+          Scope.rarely (Grammar.exactly (has <> "more cards in their hand than you") fuller),
+          Grammar.before " with " holding,
+          Grammar.before has holding,
+          controlling (ControlMargin.AtLeast 1) (Grammar.before controls (Cost.articled Noun.Permanent))
+        ]
+          <> fmap (\(words_, margin) -> controlling margin (Grammar.before (controls <> words_) (Grammar.after several " than you"))) margins
 
 -- | "The amount of life you've lost this turn", "the damage dealt to target
 -- opponent this turn".

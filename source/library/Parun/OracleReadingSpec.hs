@@ -68,6 +68,7 @@ import qualified Parun.Types.BearersTrigger as BearersTrigger
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.BindObjects as BindObjects
+import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
@@ -86,6 +87,7 @@ import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.ControlMargin as ControlMargin
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.Cost as Cost.Type
@@ -2772,6 +2774,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Counter target spell if the amount of mana spent to cast that spell was less than its mana value.",
         "Exile target nonland permanent if its mana value is less than or equal to the number of colors of mana spent to cast ~.",
         "Search your library for a card with mana value less than or equal to your devotion to black, reveal it, put it into your hand, then shuffle.",
+        "Search your library for up to three land cards. Reveal those cards, put them into your hand, then shuffle.",
         "Search your library for up to X basic land cards, where X is the number of lands you control, reveal them, put them into your hand, then shuffle.",
         "Destroy each creature with power greater than the number of cards in your hand.",
         "Destroy target creature with the greatest power among creatures on the battlefield.",
@@ -3256,6 +3259,95 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     unread permanent "return target creature card from a graveyard to its owner's hand. if you gained life this turn, put that card into your hand instead."
     -- What a token's creator exiled, which another pile holds.
     unread permanent {Scope.quoted = True} "when ~ leaves the battlefield, return the exiled card to its owner's graveyard."
+
+  Spec.it s "reads what a number counts" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        rare scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+    Foldable.traverse_
+      (rare Scope.empty)
+      [ "Draw a card for each different power among creatures you control.",
+        "Draw a card for each different mana value among nonland cards in your graveyard.",
+        "Draw a card for each opponent who controls fewer creatures than you.",
+        "Draw a card for each opponent who has more cards in hand than you.",
+        "Draw a card for each opponent who has more cards in their hand than you.",
+        "Draw a card for each opponent who has less life than you.",
+        "Draw a card for each opponent who has three or more poison counters.",
+        "Draw a card for each player who has lost the game.",
+        "Draw a card for each player who discarded a card this turn.",
+        "Draw a card for each creature that attacked this turn.",
+        "Create X 2/2 green Wolf creature tokens, where X is the number of your opponents with four or more cards in hand.",
+        "Search your library for up to three land cards. Reveal those cards, put them into your hand, then shuffle.",
+        "Search your library for up to X basic land cards, where X is the number of players who control at least two more lands than you. Put those cards onto the battlefield, then shuffle.",
+        "Destroy target creature. You gain 1 life for each of its colors.",
+        "~ deals damage to target creature equal to the total number of instant and sorcery cards you own in exile and in your graveyard.",
+        "~ deals damage to target creature equal to the number of red mana symbols in the mana costs of permanents you control.",
+        "~ deals 2 damage to each other player. You gain life equal to the damage dealt this way.",
+        "~ deals X damage to target creature and each other creature that shares a color with it. You gain life equal to the damage dealt this way.",
+        "Each opponent discards a card. For each opponent who can't, you gain 4 life.",
+        "Each player's life total becomes the lowest life total among all players.",
+        "Your life total becomes equal to your starting life total.",
+        "Up to one target player's life total becomes half their starting life total, rounded down.",
+        "Remove all counters from target nonland permanent you control. Draw a card for each counter removed this way.",
+        "One or two target creatures each gain haste until end of turn. For each of those creatures, create a Monster Role token attached to it.",
+        "Choose any number of target creatures you control. For each of them, create a token that's a copy of that creature, except it has haste.",
+        "Choose up to two target creatures you don't control. For each of those creatures, create a token that's a copy of that creature. Those tokens gain haste.",
+        "Create two 4/5 green Spirit creature tokens. For each of them, put your choice of a reach counter, a vigilance counter, or a trample counter on it.",
+        "For each player, exile up to one target nonland permanent that player controls."
+      ]
+    Foldable.traverse_
+      (rare permanent)
+      [ "~'s power and toughness are each equal to the total number of cards in all players' hands.",
+        "~'s power and toughness are each equal to half the highest life total among your opponents, rounded up.",
+        "~'s power and toughness are each equal to the number of +1/+1 counters on creatures you control.",
+        "~'s power is equal to the number of creature cards in all graveyards and its toughness is equal to that number plus 1.",
+        "~ gets +2/+2 for each Aura and Equipment attached to it.",
+        "~ gets +1/+1 for each oil counter on it.",
+        "~ gets +1/+1 for each land you control and each land card in your graveyard.",
+        "Each other multicolored creature you control gets +1/+1 for each of its colors.",
+        "Creatures you don't control get -1/-1 for each slime counter on them.",
+        "~ enters with a +1/+1 counter on it for each different mana cost among nonland cards in your graveyard.",
+        "When ~ enters, draw a card for each creature it devoured.",
+        "When ~ enters, for each kind of counter on target permanent, put another counter of that kind on it or remove one from it.",
+        "Whenever ~ deals combat damage to a player, for each kind of counter on target permanent or player, give that permanent or player another counter of that kind.",
+        "Whenever you gain life, put a +1/+1 counter on target creature for each 1 life you gained.",
+        "Whenever you lose life, sacrifice a permanent for each 1 life you lost.",
+        "Whenever you discard one or more cards, target creature gets +2/+0 until end of turn for each card discarded this way.",
+        "Whenever you scry, ~ gets +1/+1 until end of turn for each card looked at while scrying this way.",
+        "Whenever you attack, create a Food token for each player being attacked.",
+        "Whenever you cast a spell, draw a card for each of that spell's colors.",
+        "Whenever you cast a multicolored spell, ~ deals X damage to any target, where X is the number of colors that spell is.",
+        "Whenever ~ deals combat damage to a player, create X Treasure tokens, where X is the amount of damage ~ dealt to that player.",
+        "Whenever one or more creatures you control deal combat damage to a player, create an X/X green Dinosaur creature token, where X is the amount of damage those creatures dealt to that player.",
+        "{T}: For each color among permanents you control, add one mana of that color.",
+        "{1}, {T}, Remove all +1/+1 counters from ~: It deals damage to target creature equal to the number of +1/+1 counters removed this way.",
+        "Exile a creature card from your graveyard: Put X +0/+1 counters on ~, where X is the exiled card's mana value.",
+        "{3}, Tap an untapped creature you control: ~ deals damage equal to the tapped creature's power to any target.",
+        "{T}, Discard a card: You gain life equal to the discarded card's mana value.",
+        "{T}, Reveal a creature card from your hand: You gain life equal to the revealed card's mana value.",
+        "{T}, Sacrifice any number of creatures: Create an X/X black Zombie creature token, where X is the total power of the sacrificed creatures.",
+        "Exile a creature you control: You gain life equal to the exiled creature's toughness.",
+        "Whenever ~ deals combat damage to a player, that player discards cards equal to the damage.",
+        "When ~ dies, exile it. When you do, draw a card."
+      ]
+    let slot = SlotName.MkSlotName . Text.pack
+        clauses scope text = do
+          ability <- Ability.parse scope (Text.pack text)
+          modal <- case ability of
+            Ability.Spell m -> [m]
+            Ability.Triggered t -> [TriggeredAbility.modal t]
+            _ -> []
+          Foldable.toList (Modal.modes modal) >>= Foldable.toList . Mode.clauses
+        effects scope text = clauses scope text >>= Foldable.toList . Clause.effects
+        drawn scope text = Maybe.mapMaybe (\e -> case e of Effect.Draw d -> Just (Draw.quantity d); _ -> Nothing) (effects scope text)
+        opponents who = Quantity.Count (Count.Type.MkCount (Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent)) who Aggregation.Members)
+    Spec.assertEqWith s "a larger hand" (drawn Scope.empty "draw a card for each opponent who has more cards in hand than you.") [opponents (Filter.CardsInZone Zone.Hand (ControlMargin.MoreThanYou 1) (Filter.And []))]
+    Spec.assertEqWith s "less life" (drawn Scope.empty "draw a card for each opponent who has less life than you.") [opponents (Filter.HasLife (ControlMargin.FewerThanYou 1))]
+    Spec.assertEqWith s "life gained" (drawn permanent "whenever you gain life, draw a card for each 1 life you gained.") [Quantity.InSlot (slot "thatMuch")]
+    -- Copies of all of them at once, with no order to ask for (CR 608.2f).
+    Spec.assertEqWith s "copies" (Maybe.mapMaybe (\e -> case e of Effect.CreateCopy c -> Just (CreateCopy.original c); _ -> Nothing) (effects Scope.empty "for each of up to two target creatures, create a token that's a copy of it.")) [CopyOriginal.OfObject (ObjectRef.InSlot (slot "target"))]
+    Spec.assertEqWith s "a kind of counter for each" (Maybe.mapMaybe (\e -> case e of Effect.PutCounters c -> Just (PutCounters.ref c); _ -> Nothing) (effects Scope.empty "create two 1/1 green elf creature tokens. for each of them, put your choice of a reach counter or a trample counter on it.")) [ObjectRef.InSlot (slot "token")]
+    -- It triggers only if the card was exiled (CR 603.12).
+    Spec.assertEqWith s "exiled, or not" (fmap Clause.condition (clauses permanent "when ~ dies, exile it. when you do, draw a card.")) [Nothing, Just (Comparing.least 1 (Quantity.Count (Count.Type.MkCount (Scope.Type.OverBound BoundReading.AsBound (slot "exiled")) (Filter.And []) Aggregation.Members)))]
 
   Spec.it s "reads what objects share, and different names" $ do
     let rare text = inWording Scope.empty {Scope.wanted = Just (Text.toLower (Text.pack text))} text
@@ -3875,6 +3967,8 @@ defined face pt =
   let starred measure star = case measure of
         Just Quantity.Star -> Just star
         Just (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n Quantity.Star))) -> Just (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n star)))
+        -- "*+1" (Consuming Blob).
+        Just (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus Quantity.Star n))) -> Just (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n star)))
         _ -> Nothing
       power = starred (fmap Power.unwrap (Face.power face)) (CharacteristicPT.power pt)
       toughness = starred (fmap Toughness.unwrap (Face.toughness face)) (CharacteristicPT.toughness pt)

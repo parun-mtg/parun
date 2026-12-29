@@ -35,32 +35,20 @@
               {
                 "effects": [
                   {
-                    "type": "ForEach",
+                    "type": "CreateCopy",
                     "value": {
-                      "body": [
-                        {
-                          "type": "CreateCopy",
-                          "value": {
-                            "original": {
-                              "type": "OfObject",
-                              "value": {
-                                "type": "InSlot",
-                                "value": "permanent"
-                              }
-                            },
-                            "quantity": {
-                              "type": "InSlot",
-                              "value": "X"
-                            },
-                            "slot": "token"
-                          }
+                      "original": {
+                        "type": "OfObject",
+                        "value": {
+                          "type": "InSlot",
+                          "value": "permanents"
                         }
-                      ],
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "permanents"
                       },
-                      "slot": "permanent"
+                      "quantity": {
+                        "type": "InSlot",
+                        "value": "X"
+                      },
+                      "slot": "token"
                     }
                   }
                 ]

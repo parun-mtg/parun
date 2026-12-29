@@ -23,28 +23,48 @@
               {
                 "effects": [
                   {
+                    "type": "BindObjects",
+                    "value": {
+                      "objects": {
+                        "type": "InSlot",
+                        "value": "target"
+                      },
+                      "slot": "exiled"
+                    }
+                  },
+                  {
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
                         "type": "InSlot",
-                        "value": "target"
+                        "value": "exiled"
                       },
                       "zone": "Exile"
                     }
                   },
                   {
-                    "type": "Cloak",
+                    "type": "ForEach",
                     "value": {
-                      "player": {
-                        "type": "HoldersOfBound",
-                        "value": {
-                          "holder": "Controller",
-                          "hop": "Itself",
-                          "slots": [
-                            "target"
-                          ]
+                      "body": [
+                        {
+                          "type": "Cloak",
+                          "value": {
+                            "player": {
+                              "type": "HolderOfBound",
+                              "value": {
+                                "holder": "Controller",
+                                "hop": "Itself",
+                                "slot": "victim"
+                              }
+                            }
+                          }
                         }
-                      }
+                      ],
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "exiled"
+                      },
+                      "slot": "victim"
                     }
                   }
                 ]
