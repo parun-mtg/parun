@@ -1183,7 +1183,7 @@ whomeverAs words_ =
         PlayerRef.Relative _ -> Nothing
         _ -> Just words_
    in Grammar.MkGrammar
-        { Grammar.opens = Grammar.anything,
+        { Grammar.opens = Grammar.verbatim words_,
           Grammar.parse = \s t -> do
             p <- foldMap pure (Scope.whom s)
             literal <- foldMap pure (named p)

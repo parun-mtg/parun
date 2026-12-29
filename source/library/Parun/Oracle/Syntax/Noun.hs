@@ -633,7 +633,7 @@ namesake :: Grammar.Grammar Scope.Scope Conjunct
 namesake =
   let words_ s = "named " <> (if Scope.quoted s then "^" else "~")
       own s = let f = Filter.HasName (CardName.MkCardName (Scope.title s)) in Grammar.choice [Grammar.exactly (" " <> words_ s) f, Grammar.exactly (" not " <> words_ s) (Filter.Not f)]
-   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" "], Grammar.parse = \s t -> Grammar.parse (own s) s t, Grammar.render = \s f -> Grammar.render (own s) s f}
+   in Grammar.expecting (Grammar.verbatim "named ") Grammar.MkGrammar {Grammar.opens = Grammar.starting [" "], Grammar.parse = \s t -> Grammar.parse (own s) s t, Grammar.render = \s f -> Grammar.render (own s) s f}
 
 -- | " with the same name as that creature" (CR 201.2).
 sharing :: Grammar.Grammar Scope.Scope Conjunct

@@ -325,7 +325,8 @@ players mood =
       whoever s es = case take 1 (foldMap Player.actor es) of
         [] -> foldMap (pure . snd) (Scope.exposed s)
         whom -> whom
-      informed g = Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (g s) s t, Grammar.render = \s es -> Grammar.render (g s) s es}
+      -- Only a wording asks what is known.
+      informed g = (g Scope.empty) {Grammar.render = \s es -> Grammar.render (g s) s es}
    in Grammar.choice
         ( (if mood == Mood.Stated then [Player.performed quotation Mood.Imperative Reference.you, Grammar.before "you " (Player.performed quotation Mood.Second Reference.you)] else [])
             <> [about, aboutThem, eitherWay person]
