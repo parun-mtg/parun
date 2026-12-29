@@ -1915,13 +1915,10 @@ main.drafting {
     position: static;
     grid-row: 2;
     max-height: none;
-  }
-
-  .drafting .picks {
     margin-bottom: 12px;
   }
 
-  .drafting:not(.unfolded) .picks {
+  .drafting:not(.unfolded) .draft-side {
     display: none;
   }
 }

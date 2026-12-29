@@ -163,7 +163,8 @@ data Question
     MkAddPack PrintingIdentity.PrintingIdentity
   | -- | Which colour to choose for this card, drafted by this seat.
     MkColorFor PrintingIdentity.PrintingIdentity Int
-  | -- | Which card this seat has drafted.
+  | -- | Which card this seat has drafted, among the pack's: any other name is
+    -- as wrong as each of the rest.
     MkGuess Int
   | -- | Whom to pass a pack's last card to.
     MkLastCard
