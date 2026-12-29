@@ -254,16 +254,16 @@ data Frame = MkFrame
 view :: Naming.Naming -> Frame -> Html.Html Event
 view naming frame =
   let asked = question frame >>= \r -> if Question.seat (Request.question r) == viewer frame then Just r {Request.view = board frame} else Nothing
-      logged = snd (readOn naming (earlier frame) (Maybe.maybeToList (board frame)))
+      read' = Web.Question.blank {Web.Question.logged = snd (readOn naming (earlier frame) (Maybe.maybeToList (board frame)))}
       marks = Web.Question.readOnly MkTable
    in Element.el
         "main"
         (["game", "replay"] <> (Monad.guard (playing frame && position frame < positions frame) *> ["autoplaying"]))
         []
-        $ foldMap (\b -> [Board.turnBar naming (Web.Question.subgameChip (depth frame) <> [Bar.settingsButton Icon.MkMenu "Menu" Nothing Nothing Nothing]) b]) (board frame)
+        $ foldMap (\b -> [Board.turnBar naming (fmap (fmap MkTable) (Web.Question.logPanel naming (board frame) (Just (viewer frame)) read')) (Web.Question.subgameChip (depth frame) <> [Bar.settingsButton Icon.MkMenu "Menu" Nothing Nothing Nothing]) b]) (board frame)
           <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view naming marks (written frame) b]) (board frame))]
           <> foldMap (Board.hand naming marks) (board frame)
-          <> Web.Question.side (Text.pack "Replay") (controls naming frame <> stop naming frame asked) (reading frame) (sheet naming frame) (fmap (fmap MkTable) (Web.Question.logView naming (board frame) (Just (viewer frame)) Web.Question.blank {Web.Question.logged = logged}))
+          <> Web.Question.side (Text.pack "Replay") (controls naming frame <> stop naming frame asked) (reading frame) (sheet naming frame) (fmap (fmap MkTable) (Web.Question.logNews naming (Just (viewer frame)) read'))
 
 -- | The log through the last of these views, oldest first, as the live
 -- game's keeps it (Parun.Browser.Hotseat): each turn's entries under its

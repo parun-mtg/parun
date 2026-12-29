@@ -609,18 +609,17 @@ table naming request screen ways controls given prompt =
         Html.MkElement node -> Html.propertyOf (Text.pack "class") node == Just (Text.pack "passes")
         Html.MkText _ -> False
    in Element.el "main" ["game"] [] $
-        foldMap (\b -> [Board.turnBar naming (seatChip naming (seatNamed screen) b <> goalChip (goal screen) <> seriesChip naming (if seatNamed screen then Nothing else viewerOf request) (series screen) <> subgameChip (Request.depth request) <> Clock.view naming (viewerOf request) (seatNamed screen) (clocks screen) <> controls) b]) board
+        foldMap (\b -> [Board.turnBar naming (logPanel naming board (viewerOf request) screen) (seatChip naming (seatNamed screen) b <> goalChip (goal screen) <> seriesChip naming (if seatNamed screen then Nothing else viewerOf request) (series screen) <> subgameChip (Request.depth request) <> Clock.view naming (viewerOf request) (seatNamed screen) (clocks screen) <> controls) b]) board
           <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view naming marks (written screen) b]) board)]
           <> foldMap (Board.hand naming marks) board
-          <> side (Text.pack "Your decision") [Element.el "div" ["question"] [] question, Element.el "div" ["foot"] [] (answers <> [StopsMenu.view MkLevel ways (level screen)])] (reading screen) (\r -> board >>= \b -> sheetFor naming request (written screen) b marks r) (logView naming board (viewerOf request) screen)
+          <> side (Text.pack "Your decision") [Element.el "div" ["question"] [] question, Element.el "div" ["foot"] [] (answers <> [StopsMenu.view MkLevel ways (level screen)])] (reading screen) (\r -> board >>= \b -> sheetFor naming request (written screen) b marks r) (logNews naming (viewerOf request) screen)
 
 -- | The side column: the prompt, labelled, which a wide screen shows last
--- (style.css); the card tapped,
--- which on a phone opens over the table instead (style.css); and the log.
--- Then, beside the column, the card previewed, which floats by the pointer
+-- (style.css); the card tapped, which on a phone opens over the table
+-- instead (style.css); and the log's news (logNews). Then, beside the column, the card previewed, which floats by the pointer
 -- (page.js's placePeek) and leaves the column as it was.
 side :: Text.Text -> [Html.Html msg] -> Maybe (Card.Reading object) -> (Card.Reading object -> Maybe (Html.Html msg)) -> [Html.Html msg] -> [Html.Html msg]
-side label prompt opened sheetOf entries =
+side label prompt opened sheetOf news =
   let shown tapped = do r <- opened; Monad.guard (Card.pinned r == tapped); sheetOf r
       card = shown True
    in [ Element.el "aside" ["side"] [] $
@@ -631,56 +630,38 @@ side label prompt opened sheetOf entries =
               [Element.attr "aria-label" (Text.pack "Card")]
               [Maybe.fromMaybe (Element.el "p" ["inspector-hint"] [] [Element.string "Select a card to read it here."]) card]
           ]
-            <> entries
+            <> news
       ]
         <> Maybe.maybeToList (shown False)
 
--- | The log: a heading saying how many entries are new and opening the
--- whole log, under its own heading, over the table below the turn bar (L),
--- then the newest few entries, hidden while the whole log is open
--- (style.css). Where only the heading shows, it says the latest entry too,
--- unread by a screen reader, which the newest few already tell. Each turn is
--- under its own heading, newest first, the entries since the seat last
--- decided lit; nothing while the log is empty.
-logView :: Naming.Naming -> Maybe PlayerView.PlayerView -> Maybe PlayerId.PlayerId -> Screen -> [Html.Html Event]
-logView naming board viewer screen =
-  let entries = Seq.mapWithIndex (,) (logged screen)
+-- | The log the turn bar opens (Board.turnBar): each turn under its own
+-- heading, newest first, the entries since the seat last decided lit, the
+-- newest linking their cards; nothing while the log is empty.
+logPanel :: Naming.Naming -> Maybe PlayerView.PlayerView -> Maybe PlayerId.PlayerId -> Screen -> [Html.Html Event]
+logPanel naming board viewer screen = do
+  Monad.guard (not (Seq.null (logged screen)))
+  [ Element.el
+      "div"
+      ["log-panel"]
+      [Element.attr "role" (Text.pack "region"), Element.attr "aria-labelledby" (Text.pack "log-panel-heading")]
+      [ Element.el "h2" ["log-panel-heading"] [Element.attr "id" (Text.pack "log-panel-heading")] [Element.string "Log"],
+        logEntries (linksOf board) 300 naming viewer screen
+      ]
+    ]
+
+-- | The log's newest few entries, read out as they come and never seen: no
+-- links, which the keyboard would stop at unseen.
+logNews :: Naming.Naming -> Maybe PlayerId.PlayerId -> Screen -> [Html.Html Event]
+logNews naming viewer screen =
+  [Element.el "div" ["log-news", "sr-only"] [Element.attr "aria-live" (Text.pack "polite")] [logEntries Nothing 12 naming viewer screen]]
+
+-- | The log's newest entries, this many at most, newest first and by turn
+-- (Log.grouped), the newest 60 linked as given.
+logEntries :: Maybe (Map.Map Text.Text ObjectId.ObjectId, ObjectId.ObjectId -> msg) -> Int -> Naming.Naming -> Maybe PlayerId.PlayerId -> Screen -> Html.Html msg
+logEntries links shownMost naming viewer screen =
+  let total = Seq.length (logged screen)
       newest = Natural.toIntSaturating (fresh screen)
-      total = Seq.length (logged screen)
-      unread = Seq.length (Seq.filter (not . Log.isTurn) (Seq.drop (total - newest) (logged screen)))
-      -- The newest entries link their cards; older ones stay plain text.
-      listed shownMost = Log.grouped naming viewer (\j -> if j < 60 then linksOf board else Nothing) (>= total - newest) (Seq.take shownMost (Log.newestFirst entries))
-   in do
-        Monad.guard (total > 0)
-        List.singleton
-          ( Element.el
-              "section"
-              ["log-pane"]
-              [Element.attr "aria-label" (Text.pack "Log")]
-              [ Element.el
-                  "details"
-                  ["log"]
-                  []
-                  [ Element.el
-                      "summary"
-                      []
-                      [Element.attr "title" (Text.pack "The whole log (L)"), Element.attr "aria-keyshortcuts" (Text.pack "L")]
-                      ( [Element.el "span" ["eyebrow"] [] [Element.string "Log"]]
-                          <> ( do
-                                 Monad.guard (unread > 0)
-                                 [Element.el "span" ["unread"] [] [Element.string (show unread <> " new")]]
-                             )
-                          <> ( do
-                                 entry <- Maybe.maybeToList (Log.latest (logged screen))
-                                 [Element.el "span" ["latest"] [Element.attr "aria-hidden" (Text.pack "true")] (Mana.rich (Log.sentence naming viewer entry))]
-                             )
-                          <> [Element.el "span" ["expand"] [] [Element.el "span" ["closed"] [] [Element.string "Expand"], Element.el "span" ["opened"] [] [Element.string "Close"], Element.el "kbd" ["keys-only"] [Element.attr "aria-hidden" (Text.pack "true")] [Element.string "L"]]]
-                      ),
-                    Element.el "div" ["log-panel"] [Element.attr "role" (Text.pack "region"), Element.attr "aria-labelledby" (Text.pack "log-panel-heading")] [Element.el "h2" ["log-panel-heading"] [Element.attr "id" (Text.pack "log-panel-heading")] [Element.string "The whole log"], listed 300]
-                  ],
-                Element.el "div" ["log-recent"] [Element.attr "aria-live" (Text.pack "polite")] [listed 12]
-              ]
-          )
+   in Log.grouped naming viewer (\j -> if j < 60 then links else Nothing) (>= total - newest) (Seq.take shownMost (Log.newestFirst (Seq.mapWithIndex (,) (logged screen))))
 
 -- | The sheet for the card being read, with what the seat may do with it
 -- now: its actions, or picking it.
