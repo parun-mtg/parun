@@ -54,6 +54,19 @@ spec s registry =
         (gs, mine, _) <- facing s registry ours theirs lives
         Spec.assertEqWith s what (Tactics.judged (Asked.MkAsked [] gs (Prompt.DeclareAttackers (Decider.MkDecider S.alice) S.alice mine))) (Just (fmap (mine !!) expected))
 
+    Spec.it s "an attack open to a swing back that would kill is dropped where staying home averts it, unless the attack may kill first or CR 508.1d a creature must attack" $ do
+      let table :: [(String, [String], [String], (Integer, Integer), Int)]
+          table =
+            [ ("a courser at 3 life before a bear and a drake, whom it stops one of", ["Centaur Courser"], ["Grizzly Bears", "Wind Drake"], (3, 20), 1),
+              ("at 20 life", ["Centaur Courser"], ["Grizzly Bears", "Wind Drake"], (20, 20), 2),
+              ("at 2 life, dead either way", ["Centaur Courser"], ["Grizzly Bears", "Wind Drake"], (2, 20), 2),
+              ("two coursers that kill past one blocker", ["Centaur Courser", "Centaur Courser"], ["Craw Wurm"], (3, 3), 2),
+              ("CR 508.1d a Juggernaut", ["Juggernaut"], ["Grizzly Bears", "Wind Drake"], (3, 20), 2)
+            ]
+      Foldable.for_ table $ \(what, ours, theirs, lives, expected) -> do
+        (gs, mine, _) <- facing s registry ours theirs lives
+        Spec.assertEqWith s what (Foldable.length (Tactics.prudent S.alice mine gs [[], mine])) expected
+
     Spec.it s "CR 509.1a the blockers declared win their fights, gang up on one worth more than either, and chump only where the damage would kill" $ do
       let table :: [(String, [String], [String], (Integer, Integer), [(Int, Int)])]
           table =

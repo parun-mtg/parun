@@ -1286,11 +1286,12 @@ attacks offered
 
 -- | 'attacks', with the declaration the rules of thumb make
 -- (Tactics.attackers), which more creatures than 'attacks' searches every
--- subset of may leave out.
+-- subset of may leave out, less the imprudent (Tactics.prudent): a playout
+-- cut off before the swing back cannot see it.
 attackChoices :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> GameState.GameState -> [[ObjectId.ObjectId]]
 attackChoices pid offered gs =
   let declared = Tactics.attackers pid offered gs
-   in ListUtils.nubOrdOn Set.fromList (attacks offered <> [filter (\oid -> Foldable.elem oid declared) offered])
+   in Tactics.prudent pid offered gs (ListUtils.nubOrdOn Set.fromList (attacks offered <> [filter (\oid -> Foldable.elem oid declared) offered]))
 
 -- | 'blocks', with the declaration the rules of thumb make
 -- (Tactics.blockers).

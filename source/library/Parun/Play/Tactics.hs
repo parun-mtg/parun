@@ -188,18 +188,52 @@ blockable board gs attacker blocker =
 -- back averts it.
 attackers :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> GameState.GameState -> [ObjectId.ObjectId]
 attackers pid offered gs =
+  let field = fielded pid offered gs
+      beaten x wall =
+        let (dies, slain) = bout x wall
+         in blockable (layout field) gs x wall && dies && not (slain && price wall >= price x)
+      willing = List.sortOn strikes (filter (\x -> strikes x > 0 && not (Foldable.any (beaten x) (guards field))) (sendable field))
+   in if kills field
+        then offered
+        else fmap creature (Maybe.fromMaybe willing (Foldable.find (survives field . fmap creature) (List.tails willing)))
+
+-- | The declarations of attackers, less each leaving its player open to a
+-- swing back that would kill where staying home averts it, unless the attack
+-- offered may kill first ('attackers'' reading of both) or some creature must
+-- attack (CR 508.1d). Parun.SearchSpec's tapped Hill Giant is the proof.
+prudent :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> GameState.GameState -> [[ObjectId.ObjectId]] -> [[ObjectId.ObjectId]]
+prudent pid offered gs declarations =
+  let field = fielded pid offered gs
+   in if kills field || not (survives field []) || not (Combat.legalAttackDeclaration pid [] gs)
+        then declarations
+        else filter (survives field) declarations
+
+-- | A declaration of attackers as combat reads it.
+data Field = MkField
+  { -- | The board projected.
+    layout :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics,
+    -- | The creatures offered.
+    sendable :: [Fighter],
+    -- | The opponents' creatures that may block.
+    guards :: [Fighter],
+    -- | Whether every creature offered attacking deals an opponent damage
+    -- their blockers cannot stop that kills.
+    kills :: Bool,
+    -- | Whether the player survives every opposing creature attacking next
+    -- turn, once these attackers are sent.
+    survives :: [ObjectId.ObjectId] -> Bool
+  }
+
+-- | This player's declaration, these creatures offered.
+fielded :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> GameState.GameState -> Field
+fielded pid offered gs =
   let board = Projection.projectAll gs
       grants = Projection.View.controlGrants gs
       others = filter (/= pid) (Map.keys (GameState.players gs))
-      mine = fmap (fighter board gs) offered
-      walls = fmap (fighter board gs) (Foldable.concatMap (\x -> Combat.legalBlockers x gs) others)
+      sending = fmap (fighter board gs) offered
+      blocking = fmap (fighter board gs) (Foldable.concatMap (\x -> Combat.legalBlockers x gs) others)
       -- Each blocker stops the strongest attacker left it can block.
-      unstopped = Foldable.foldl' (\left wall -> maybe left (\x -> List.deleteBy (\a b -> creature a == creature b) x left) (Foldable.find (\x -> blockable board gs x wall) left)) (List.sortOn (Ord.Down . dealt) mine) walls
-      lethal = Foldable.any (\x -> Foldable.sum (fmap dealt unstopped) >= lifeOf x gs) others
-      beaten x wall =
-        let (dies, slain) = bout x wall
-         in blockable board gs x wall && dies && not (slain && price wall >= price x)
-      willing = List.sortOn strikes (filter (\x -> strikes x > 0 && not (Foldable.any (beaten x) walls)) mine)
+      unstopped = Foldable.foldl' (\left wall -> maybe left (\x -> List.deleteBy (\a b -> creature a == creature b) x left) (Foldable.find (\x -> blockable board gs x wall) left)) (List.sortOn (Ord.Down . dealt) sending) blocking
       creatures owner = do
         (oid, pc) <- Map.toList board
         Monad.guard (Set.member CardType.Creature (PC.cardTypes pc))
@@ -207,11 +241,14 @@ attackers pid offered gs =
         pure (fighter board gs oid)
       theirs = List.sortOn (Ord.Down . dealt) (Foldable.concatMap creatures others)
       untapped oid = fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Untapped
-      home sent = Foldable.length (filter (\x -> untapped (creature x) && (has x Keyword.Vigilance || Foldable.notElem (creature x) (fmap creature sent))) (creatures pid))
-      safe sent = Foldable.sum (fmap dealt (drop (home sent) theirs)) < lifeOf pid gs
-   in if lethal
-        then offered
-        else fmap creature (Maybe.fromMaybe willing (Foldable.find safe (List.tails willing)))
+      home sent = Foldable.length (filter (\x -> untapped (creature x) && (has x Keyword.Vigilance || Foldable.notElem (creature x) sent)) (creatures pid))
+   in MkField
+        { layout = board,
+          sendable = sending,
+          guards = blocking,
+          kills = Foldable.any (\x -> Foldable.sum (fmap dealt unstopped) >= lifeOf x gs) others,
+          survives = \sent -> Foldable.sum (fmap dealt (drop (home sent) theirs)) < lifeOf pid gs
+        }
 
 -- | The blockers declared (CR 509.1a), of those offered beside the attackers
 -- each may block: the strongest attacker first, each blocked by the creature

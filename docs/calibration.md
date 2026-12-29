@@ -329,6 +329,25 @@ batch. 16 deals that count can't say the change is worse. The three deals left
 out each hold a game that outlasted 20 minutes, all with the change in seat 1
 and all with Magic 2015's Fate and Fury deck. The flag was not kept.
 
+### Staying home from a losing race, 2026-12-29
+
+`Tactics.prudent`, which drops an attack that lets the swing back kill (#16348),
+against the bot without it, over core-set precons, on four cores in about three
+hours, from `6fcb9fab7` with the change and a throwaway patch that turned it on
+only at a cutoff of 41, played as 40:
+
+```
+parun ab --jobs 4 --decks precon --batch 1 --max-batches 128 --limit 1200 \
+  --cutoff 1=41 --cutoff 2=40 --finals 0 prudent-against-none
+```
+
+| Verdict | Deals | Won both ways | Lost both ways | Split | Left out | Game win rate | Sign test p |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| undecided | 256 | 3 | 4 | 248 | 1 | 49.8% | 1.000 |
+
+It rarely decides a game: 7 deals that count can't say whether it helps. It is
+kept for the mistake it stops, not for wins.
+
 ## Fitting the evaluation weights
 
 `parun fit` fits the search bot's evaluation weights (`Parun.Types.Weights`)
