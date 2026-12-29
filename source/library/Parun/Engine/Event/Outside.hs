@@ -509,7 +509,9 @@ offerOwned :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 offerOwned pid gs0 =
   let gs = discardOutsideFinds gs0
       offer g card = snd (standInLone pid card g)
-   in case PlayerEffect.outsideGrants pid gs of
+      -- Before the grants, which cost a walk of the board.
+      hasNone = Map.null (maybe Map.empty Player.outsideTheGame (Map.lookup pid (GameState.players gs))) && Map.null (GameState.outsideObjects gs)
+   in case if hasNone then [] else PlayerEffect.outsideGrants pid gs of
         [] -> gs
         source : _ -> Foldable.foldl' offer gs (eligible (Filter.Type.And []) source pid gs)
 
