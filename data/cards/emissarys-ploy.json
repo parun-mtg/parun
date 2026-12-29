@@ -1,0 +1,91 @@
+{
+  "faces": [
+    {
+      "gameStartActions": [
+        {
+          "effects": [
+            {
+              "type": "ChooseQuality",
+              "value": {
+                "quality": {
+                  "type": "Number",
+                  "value": {
+                    "least": 1,
+                    "most": 3
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "name": "Emissary's Ploy",
+      "oracleText": "(Start the game with this conspiracy face up in the command zone.)\nBefore drawing your opening hand, choose 1, 2, or 3.\nYou may spend mana as though it were mana of any color to cast creature spells with mana value equal to the chosen number.",
+      "playerAbilities": [
+        {
+          "effect": {
+            "type": "SpendManaAsThough",
+            "value": {
+              "asThough": [
+                {
+                  "type": "Colored",
+                  "value": "White"
+                },
+                {
+                  "type": "Colored",
+                  "value": "Blue"
+                },
+                {
+                  "type": "Colored",
+                  "value": "Black"
+                },
+                {
+                  "type": "Colored",
+                  "value": "Red"
+                },
+                {
+                  "type": "Colored",
+                  "value": "Green"
+                }
+              ],
+              "only": false,
+              "scope": {
+                "type": "Casting",
+                "value": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    },
+                    {
+                      "type": "Measures",
+                      "value": {
+                        "comparison": "Exactly",
+                        "measure": "ManaValue",
+                        "operand": {
+                          "type": "ChosenNumber"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "which": {
+                "type": "Any"
+              }
+            }
+          },
+          "scope": {
+            "type": "You"
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Conspiracy"
+        ]
+      }
+    }
+  ]
+}

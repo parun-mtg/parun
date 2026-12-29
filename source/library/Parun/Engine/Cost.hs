@@ -1763,8 +1763,9 @@ keywordXs :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [N
 keywordXs pid oid gs = manaValueXs (Projection.offBattlefieldAbilityFilters (Game.asSpell pid oid gs)) pid oid gs
 
 -- | CR 202.3e / 601.2f / 106.6: keywordXs' question of the effects changing a
--- spell's cost by its mana value (The Scarlet Witch) and of the pooled mana
--- restricted by it (Ashling, Rimebound), which can make a greater X payable
+-- spell's cost by its mana value (The Scarlet Witch), of those letting other
+-- mana pay it by that (Emissary's Ploy) and of the pooled mana restricted by
+-- it (Ashling, Rimebound), which can make a greater X payable
 -- where a lesser is not. `effects` is `pid`'s PlayerEffect.applying on `gs`.
 --
 -- Unprinted: a source whose mana, not yet added, is restricted by mana value
@@ -1772,7 +1773,7 @@ keywordXs pid oid gs = manaValueXs (Projection.offBattlefieldAbilityFilters (Gam
 -- source restricts its mana by mana value but to admit {X} as well" keeps it
 -- out of card data.
 priceXs :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Natural.Type.Natural]
-priceXs effects pid oid gs = manaValueXs (PlayerEffect.spellCostCriteria effects <> Mana.pooledCastCriteria gs) pid oid gs
+priceXs effects pid oid gs = manaValueXs (PlayerEffect.spellCostCriteria effects <> PlayerEffect.spendManaAsThoughCriteria effects pid gs <> Mana.pooledCastCriteria gs) pid oid gs
 
 -- Enough values of X to see every verdict `filters` give of the spell by its
 -- mana value; empty where no X can change one.

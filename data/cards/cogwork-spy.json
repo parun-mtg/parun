@@ -1,0 +1,42 @@
+{
+  "faces": [
+    {
+      "draftAbilities": [
+        {
+          "type": "LookAtNextCard"
+        }
+      ],
+      "keywords": [
+        {
+          "type": "Flying"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        }
+      ],
+      "name": "Cogwork Spy",
+      "oracleText": "Reveal this card as you draft it. You may look at the next card drafted from this booster pack.\nFlying",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 1
+      },
+      "typeLine": {
+        "subtypes": [
+          "Bird",
+          "Construct"
+        ],
+        "types": [
+          "Artifact",
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

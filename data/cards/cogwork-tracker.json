@@ -23,6 +23,11 @@
           }
         }
       ],
+      "draftAbilities": [
+        {
+          "type": "NotePasser"
+        }
+      ],
       "manaCost": [
         {
           "type": "Generic",

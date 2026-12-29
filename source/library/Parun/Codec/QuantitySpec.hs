@@ -398,6 +398,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   -- CR 103.1, IsMonarch's shape and round-tripped the same two ways: Gemstone
   -- Caverns' gate is the Relative arm, and the InSlot arm beside it is the one a
   -- recursive decoder could lose a payload through.
+  Spec.it s "PlayedWholePool" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.PlayedWholePool (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"PlayedWholePool\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   Spec.it s "IsStartingPlayer, relative and from a slot" $ do
     CommonSpec.assertCodec
       s

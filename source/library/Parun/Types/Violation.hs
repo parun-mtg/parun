@@ -37,6 +37,8 @@ data Violation
     MiscircledCard CardName.CardName Natural.Natural Natural.Natural
   | -- | CR 315.1: a conspiracy card in a constructed deck or sideboard.
     ConspiracyCard CardName.CardName
+  | -- | CR 315.3: a conspiracy card in the deck itself.
+    ConspiracyInDeck CardName.CardName
   | -- | CR 903.3: a Commander deck that designates no commander.
     NoCommander
   | -- | CR 903.3 / 903.12c / 702.124: a designated card the deck may not have as
@@ -71,4 +73,7 @@ data Violation
   | -- | CR 607.2n: a card exiled before the game that cards of the name do
     -- not exile; the card, then the name.
     PregameExileMismatch CardName.CardName CardName.CardName
+  | -- | CR 101.1 / 315.5a: a card in the starting deck that a conspiracy its
+    -- player starts the game with forbids; the card, then the conspiracy.
+    ProhibitedCard CardName.CardName CardName.CardName
   deriving (Eq, Ord, Show)

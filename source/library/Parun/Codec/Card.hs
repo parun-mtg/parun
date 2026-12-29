@@ -43,17 +43,21 @@ fields project =
     <*> Fields.defaulted "synthetic" False Common.boolean (Card.synthetic . project)
 
 -- | CR 108.1: a card file's text read as far as a judgment of the reference by
--- its characteristics reads it (Parun.Engine.Filter.readsCharacteristicsOnly):
--- each face from 'characteristicKeys' alone, so it has none of its abilities,
--- which are most of the text and are passed over unparsed. A meld card is read
--- whole, since its combined back face, whose name can be chosen (CR 201.4e), is
--- inside an ability. Decode only: no card is written this way.
+-- its characteristics reads it (Parun.Engine.Filter.readsCharacteristicsOnly).
+-- A meld card is read whole, since its combined back face, whose name can be
+-- chosen (CR 201.4e), is inside an ability.
 decodeCharacteristics :: Text.Text -> Either Text.Text Card.Card
 decodeCharacteristics contents = do
-  card <- Common.parseKeeping (Text.pack "faces") characteristicKeys contents >>= Codec.decode codec
+  card <- decodeKeeping characteristicKeys contents
   case Card.layout card of
     Layout.Meld {} -> Common.parse contents >>= Codec.decode codec
     _ -> pure card
+
+-- | A card file's text, each face read from these keys alone and the rest
+-- passed over unparsed: its abilities are most of the text. Decode only: no
+-- card is written this way.
+decodeKeeping :: Set.Set Text.Text -> Text.Text -> Either Text.Text Card.Card
+decodeKeeping kept contents = Common.parseKeeping (Text.pack "faces") kept contents >>= Codec.decode codec
 
 -- | The face keys 'decodeCharacteristics' reads: what
 -- Parun.Engine.Projection.View.viewOfCard builds a face's names, types,
@@ -61,3 +65,8 @@ decodeCharacteristics contents = do
 -- 702.73a).
 characteristicKeys :: Set.Set Text.Text
 characteristicKeys = Set.fromList (fmap Text.pack ["name", "typeLine", "manaCost", "colorIndicator", "characteristicColors", "keywords"])
+
+-- | The face keys a card is printed from: what Parun.Web.CardIndex.entryOf
+-- builds all of an entry but its choices from.
+printedKeys :: Set.Set Text.Text
+printedKeys = Set.fromList (fmap Text.pack ["name", "typeLine", "manaCost", "oracleText", "power", "toughness", "loyalty", "defense", "vanguard"])

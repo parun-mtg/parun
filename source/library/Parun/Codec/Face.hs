@@ -35,14 +35,15 @@ import qualified Parun.Codec.CharacteristicColors as CharacteristicColors
 import qualified Parun.Codec.CharacteristicPT as CharacteristicPT
 import qualified Parun.Codec.Color as Color
 import qualified Parun.Codec.CombatRestriction as CombatRestriction
-import qualified Parun.Codec.CommanderDeckRule as CommanderDeckRule
 import qualified Parun.Codec.Copyability as Copyability
 import qualified Parun.Codec.Cost as Cost
 import qualified Parun.Codec.CounterLimit as CounterLimit
 import qualified Parun.Codec.CounterRestriction as CounterRestriction
 import qualified Parun.Codec.Counterability as Counterability
 import qualified Parun.Codec.DeckLimit as DeckLimit
+import qualified Parun.Codec.DeckRule as DeckRule
 import qualified Parun.Codec.Defense as Defense
+import qualified Parun.Codec.DraftAbility as DraftAbility
 import qualified Parun.Codec.DungeonRoom as DungeonRoom
 import qualified Parun.Codec.Effect as Effect
 import qualified Parun.Codec.EntryRestriction as EntryRestriction
@@ -134,6 +135,7 @@ codec cardCodec =
       -- starting player.
       <*> Fields.defaulted "claimsStartingPlayer" False Common.boolean Face.claimsStartingPlayer
       <*> Fields.defaulted "additionalHand" Nothing (Common.maybe Common.natural) Face.additionalHand
+      <*> Fields.defaulted "startingHandSize" Nothing (Common.maybe Common.natural) Face.startingHandSize
       -- CR 407.3: False is the absence of the ante reminder.
       <*> Fields.defaulted "anteOnly" False Common.boolean Face.anteOnly
       -- CR 207.5: False is the absence of an instruction to circle two colours.
@@ -141,8 +143,9 @@ codec cardCodec =
       -- CR 100.2a: Nothing is the absence of an "A deck can have" line.
       <*> Fields.defaulted "deckLimit" Nothing (Common.maybe DeckLimit.codec) Face.deckLimit
       -- CR 903.5e: empty is the absence of a commander's deck-construction rule.
-      <*> Fields.defaulted "commanderDeckRules" Set.empty (Common.set CommanderDeckRule.codec) Face.commanderDeckRules
+      <*> Fields.defaulted "deckRules" Set.empty (Common.set DeckRule.codec) Face.deckRules
       <*> Fields.defaulted "pregameExile" Nothing (Common.maybe PregameExile.codec) Face.pregameExile
+      <*> Fields.defaulted "draftAbilities" [] (Common.list DraftAbility.codec) Face.draftAbilities
       -- CR 113.6b: empty is the absence of a "count it as a card named" line.
       <*> Fields.defaulted "countsAsNamedFor" Set.empty (Common.set CardName.codec) Face.countsAsNamedFor
       -- ONE ARRAY ENTRY PER INSTANCE (Common.repeats), which is how Apex Devastator

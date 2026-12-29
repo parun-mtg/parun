@@ -1832,16 +1832,50 @@ main.drafting {
   display: none;
 }
 
-.drafting .picks {
+.draft-side {
   position: sticky;
   top: 88px;
+  display: grid;
+  gap: 12px;
   max-height: calc(100vh - 104px);
   overflow-y: auto;
+}
+
+.drafting .picks,
+.draft-table {
   padding: 16px;
 }
 
-.drafting .picks h2 {
+.drafting .picks h2,
+.draft-table h2 {
   font-size: 18px;
+}
+
+/* What the draft asks beside a plain pick (CR 905.2), across the head. */
+.draft-question {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 8px;
+}
+
+.draft-question p {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* What every player sees: each seat's face-up cards and its notes. */
+.draft-table ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.draft-table li {
+  display: grid;
+  padding: 4px 0;
+  font-size: 14px;
 }
 
 .drafting .picks h3 {
@@ -1903,14 +1937,14 @@ main.drafting {
     display: block;
   }
 
-  .drafting .picks {
+  .draft-side {
     position: static;
     grid-row: 2;
     max-height: none;
     margin-bottom: 12px;
   }
 
-  .drafting:not(.unfolded) .picks {
+  .drafting:not(.unfolded) .draft-side {
     display: none;
   }
 }

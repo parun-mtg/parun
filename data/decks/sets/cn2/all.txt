@@ -1,0 +1,221 @@
+1 Absorb Vis
+1 Adriana's Valor
+1 Adriana, Captain of the Guard
+1 Affa Guard Hound
+1 Akroan Hoplite
+1 Altar's Reap
+1 Animus of Predation
+1 Arcane Savant
+1 Archdemon of Paliano
+1 Ascended Lawmage
+1 Assemble the Rank and Vile
+1 Avatar of Woe
+1 Ballot Broker
+1 Beast Within
+1 Berserk
+1 Besmirch
+1 Birds of Paradise
+1 Blood-Toll Harpy
+1 Bonds of Quicksilver
+1 Borderland Explorer
+1 Bronze Sable
+1 Brushstrider
+1 Burgeoning
+1 Burn Away
+1 Burning Wish
+1 Caller of Gales
+1 Caller of the Untamed
+1 Canal Courier
+1 Capital Punishment
+1 Carnage Gladiator
+1 Charmbreaker Devils
+1 Child of Night
+1 Cloaked Siren
+1 Coiling Oracle
+1 Coordinated Assault
+1 Copperhorn Scout
+1 Covenant of Minds
+1 Coveted Peacock
+1 Crown-Hunter Hireling
+1 Custodi Lich
+1 Custodi Peacekeeper
+1 Custodi Soulcaller
+1 Daretti, Ingenious Iconoclast
+1 Deadly Designs
+1 Death Wind
+1 Deceiver Exarch
+1 Deputized Protester
+1 Desertion
+1 Diabolic Tutor
+1 Disenchant
+1 Dismiss
+1 Divination
+1 Domesticated Hydra
+1 Doomed Traveler
+1 Dragonlair Spider
+1 Dread Statuary
+1 Driver of the Dead
+1 Duskmantle Seer
+1 Echoing Boon
+1 Ember Beast
+1 Emissary's Ploy
+1 Entourage of Trest
+1 Evolving Wilds
+1 Exotic Orchard
+1 Explosive Vegetation
+1 Expropriate
+1 Fade into Antiquity
+1 Faith's Reward
+1 Fang of the Pack
+1 Farbog Boneflinger
+1 Festergloom
+1 Fiery Fall
+1 Flame Slash
+1 Fleeting Distraction
+1 Fleshbag Marauder
+1 Followed Footsteps
+1 Forgotten Ancient
+1 Gang of Devils
+1 Garbage Fire
+1 Garrulous Sycophant
+1 Ghostly Possession
+1 Ghostly Prison
+1 Gleam of Resistance
+1 Goblin Balloon Brigade
+1 Goblin Racketeer
+1 Goblin Tunneler
+1 Gods Willing
+1 Gratuitous Violence
+1 Grenzo's Ruffians
+1 Grenzo, Havoc Raiser
+1 Gruul War Chant
+1 Guardian of the Gateless
+1 Guttersnipe
+1 Guul Draz Specter
+1 Hail of Arrows
+1 Hallowed Burial
+1 Hamletback Goliath
+1 Harvester of Souls
+1 Havengul Vampire
+1 Hedron Matrix
+1 Hexplate Golem
+1 Hired Heist
+1 Hold the Perimeter
+1 Hollowhenge Spirit
+1 Horn of Greed
+1 Hundred-Handed One
+1 Hurly-Burly
+1 Hymn of the Wilds
+1 Ill-Tempered Cyclops
+1 Illusion of Choice
+1 Illusionary Informant
+1 Incendiary Dissent
+1 Infest
+1 Inquisition of Kozilek
+1 Into the Void
+1 Irresistible Prey
+1 Jeering Homunculus
+1 Juniper Order Ranger
+1 Kami of the Crescent Moon
+1 Kaya, Ghost Assassin
+1 Keeper of Keys
+1 Keepsake Gorgon
+1 Kill Shot
+1 Kiln Fiend
+1 Kitesail
+1 Knights of the Black Rose
+1 Lace with Moonglove
+1 Lay of the Land
+1 Leovold's Operative
+1 Leovold, Emissary of Trest
+1 Lieutenants of the Guard
+1 Manaplasm
+1 Marchesa's Decree
+1 Mausoleum Turnkey
+1 Menagerie Liberator
+1 Merfolk Looter
+1 Merfolk Skyscout
+1 Messenger Jays
+1 Mnemonic Wall
+1 Murder
+1 Natural Unity
+1 Negate
+1 Nessian Asp
+1 Netcaster Spider
+1 Noble Banneret
+1 Ogre Sentry
+1 Omenspeaker
+1 Opaline Unicorn
+1 Orchard Elemental
+1 Overrun
+1 Palace Jailer
+1 Palace Sentinels
+1 Paliano Vanguard
+1 Pariah
+1 Pharika's Mender
+1 Phyrexian Arena
+1 Platinum Angel
+1 Plummet
+1 Prey Upon
+1 Protector of the Crown
+1 Psychosis Crawler
+1 Public Execution
+1 Pyretic Hunter
+1 Queen Marchesa
+1 Raise Dead
+1 Raise the Alarm
+1 Ravenous Leucrocota
+1 Recruiter of the Guard
+1 Regal Behemoth
+1 Regicide
+1 Repulse
+1 Reviving Dose
+1 Rogue's Passage
+1 Runed Servitor
+1 Sanctum Prelate
+1 Sangromancer
+1 Selvala's Stampede
+1 Selvala, Heart of the Wilds
+1 Serum Visions
+1 Shambling Goblin
+1 Shimmering Grotto
+1 Shipwreck Singer
+1 Show and Tell
+1 Sinuous Vermin
+1 Skittering Crustacean
+1 Skyline Despot
+1 Smuggler Captain
+1 Sovereign's Realm
+1 Spectral Grasp
+1 Sphinx of Magosi
+1 Spire Phantasm
+1 Spirit of the Hearth
+1 Splitting Slime
+1 Spy Kit
+1 Stoneshock Giant
+1 Stormchaser Chimera
+1 Strength in Numbers
+1 Stromkirk Patrol
+1 Stunt Double
+1 Subterranean Tremors
+1 Sulfurous Blast
+1 Summoner's Bond
+1 Sylvan Bounty
+1 Thorn of the Black Rose
+1 Throne Warden
+1 Throne of the High City
+1 Tormenting Voice
+1 Traumatic Visions
+1 Trumpet Blast
+1 Twin Bolt
+1 Unnerve
+1 Vaporkin
+1 Vertigo Spawn
+1 Volatile Chimera
+1 Voyaging Satyr
+1 Weight Advantage
+1 Wild Griffin
+1 Wild Pair
+1 Windborne Charge
+1 Wings of the Guard
+1 Zealous Strike

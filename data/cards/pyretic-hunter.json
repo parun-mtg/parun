@@ -1,6 +1,11 @@
 {
   "faces": [
     {
+      "draftAbilities": [
+        {
+          "type": "NoteCount"
+        }
+      ],
       "keywords": [
         {
           "type": "Menace"

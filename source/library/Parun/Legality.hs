@@ -27,6 +27,7 @@ import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Commander as Commander
+import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PregameExile as PregameExile.Engine
@@ -44,10 +45,10 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
-import qualified Parun.Types.CommanderDeckRule as CommanderDeckRule
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.DeckLimit as DeckLimit
+import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.DraftBooster as DraftBooster
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Format as Format
@@ -99,7 +100,7 @@ rules table settings format cardPool =
         let brawl = family == RuleFamily.Brawl
             draft = family == RuleFamily.CommanderDraft
             size = RuleFamily.Engine.minimumDeckSize family
-         in [atLeast Nothing size withCommander]
+         in [atLeastReduced size withCommander, prohibitedByConspiracy, conspiraciesInDeck]
               <> ( do
                      Monad.guard (not draft)
                      [commanderAtMost size]
@@ -120,7 +121,7 @@ rules table settings format cardPool =
         -- CR 100.2b: no copy limit beyond the product's own, but a card's own
         -- "up to N" still caps the deck: Nazgûl's ruling of 2023-06-16 keeps a
         -- tenth in the sideboard.
-        RuleFamily.Limited -> [atLeast Nothing (RuleFamily.Engine.minimumDeckSize RuleFamily.Limited) Deck.cards, copiesAtMost Nothing restricted Nothing Deck.cards] <> foldMap (pure . inPool) standing <> foldMap (pure . fromPool) cardPool <> [anteCards settings, circledColors, supplementary RuleFamily.Limited settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted RuleFamily.Limited)]
+        RuleFamily.Limited -> [atLeastReduced (RuleFamily.Engine.minimumDeckSize RuleFamily.Limited) Deck.cards, prohibitedByConspiracy, conspiraciesInDeck, copiesAtMost Nothing restricted Nothing Deck.cards] <> foldMap (pure . inPool) standing <> foldMap (pure . fromPool) cardPool <> [anteCards settings, circledColors, supplementary RuleFamily.Limited settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted RuleFamily.Limited)]
         -- CR 903.5.
         RuleFamily.Commander -> commander RuleFamily.Commander
         -- CR 903.12a: Commander's rules, with CR 903.12c's commander, CR
@@ -142,6 +143,23 @@ atLeast pile least counted deck =
   let size = Foldable.sum (counted deck)
    in (Monad.guard (size < least) *> [Violation.TooFewCards pile size least])
 
+-- CR 100.2b / 315.5a: `atLeast` of the deck, the minimum less what the
+-- conspiracies its player starts the game with take off it.
+atLeastReduced :: Natural.Natural -> (Deck.Deck -> Map.Map Printing.Printing Natural.Natural) -> Deck.Deck -> [Violation.Violation]
+atLeastReduced least counted deck =
+  let conspiring = fmap (\(printing, count) -> (Card.combined (Printing.card printing), count)) (Map.toList (Deck.conspiracies deck))
+   in atLeast Nothing (Conspiracy.reducedMinimum conspiring least) counted deck
+
+-- CR 101.1 / 315.5a: no card in the starting deck that a conspiracy its player
+-- starts the game with forbids there, by the card's printed characteristics.
+prohibitedByConspiracy :: Deck.Deck -> [Violation.Violation]
+prohibitedByConspiracy deck = Set.toList . Set.fromList $ do
+  conspiring <- fmap (Card.combined . Printing.card) (Map.keys (Deck.conspiracies deck))
+  DeckRule.NoneMatching matching <- Set.toList (Face.deckRules conspiring)
+  face <- fmap (Card.combined . Printing.card) (Map.keys (withCommander deck))
+  Monad.guard (Filter.matches (Filter.contextFor Teams.none Nothing Nothing) (Projection.viewOfCard face) matching)
+  pure (Violation.ProhibitedCard (Face.name face) (Face.name conspiring))
+
 -- CR 903.5a / 903.12d: a maximum deck size, counting as `atLeast` does.
 atMost :: Natural.Natural -> (Deck.Deck -> Map.Map Printing.Printing Natural.Natural) -> Deck.Deck -> [Violation.Violation]
 atMost most counted deck =
@@ -154,7 +172,7 @@ atMost most counted deck =
 -- Parun.Engine.Commander.soleCommander reads CR 903.3a's ability.
 commanderAtMost :: Natural.Natural -> Deck.Deck -> [Violation.Violation]
 commanderAtMost most deck
-  | Foldable.any (Set.member CommanderDeckRule.NoMaximumDeckSize . Face.commanderDeckRules . Card.frontFace . Printing.card) (Map.keys (Deck.commander deck)) = []
+  | Foldable.any (Set.member DeckRule.NoMaximumDeckSize . Face.deckRules . Card.frontFace . Printing.card) (Map.keys (Deck.commander deck)) = []
   | otherwise = atMost most withCommander deck
 
 -- CR 100.2d: each supplementary deck brought holds only its kind of card, as
@@ -364,7 +382,7 @@ inIdentity brawl deck
           exempt printing = basicLand (Printing.card printing) && Foldable.any (\x -> Set.member x (landTypes printing)) chosen
           widened = do
             printing <- Map.keys (Deck.commander deck)
-            CommanderDeckRule.AnyColorIdentity matching <- Set.toList (Face.commanderDeckRules (Card.frontFace (Printing.card printing)))
+            DeckRule.AnyColorIdentity matching <- Set.toList (Face.deckRules (Card.frontFace (Printing.card printing)))
             pure matching
           context = Filter.contextFor Teams.none Nothing Nothing
           matches printing = Filter.matches context (Projection.viewOfCard (Card.combined (Printing.card printing)))
@@ -375,7 +393,7 @@ inIdentity brawl deck
           choose matching = admits matching (Foldable.maximumBy (Ord.comparing (\color -> (Foldable.length (filter (admits matching color) candidates), Ord.Down color))) [minBound .. maxBound])
           extraColors = do
             printing <- Map.keys (Deck.commander deck)
-            CommanderDeckRule.ChosenExtraColor matching <- Set.toList (Face.commanderDeckRules (Card.frontFace (Printing.card printing)))
+            DeckRule.ChosenExtraColor matching <- Set.toList (Face.deckRules (Card.frontFace (Printing.card printing)))
             pure (choose matching)
           extended printing = Foldable.any ($ printing) extraColors
           outside printing = not (exempt printing) && not (admitted printing) && not (within Nothing printing) && not (extended printing)
@@ -455,9 +473,18 @@ exiledBeforeGame drafted deck =
 anteCards :: GameSettings.GameSettings -> Deck.Deck -> [Violation.Violation]
 anteCards settings deck = fmap (\(written, _) -> Violation.AnteCard written) (filter (\(_, card) -> Ante.barred settings (Card.combined card)) (cardsIn deck))
 
--- CR 315.1: no conspiracy card in constructed play, sideboard included.
+-- CR 315.3: no conspiracy card in the deck itself.
+conspiraciesInDeck :: Deck.Deck -> [Violation.Violation]
+conspiraciesInDeck deck = Set.toList (Set.fromList (fmap Violation.ConspiracyInDeck (conspiracyNames (withCommander deck))))
+
+-- CR 315.1: no conspiracy card in constructed play, sideboard included, or
+-- brought to the command zone.
 conspiracies :: Deck.Deck -> [Violation.Violation]
-conspiracies deck = fmap (\(written, _) -> Violation.ConspiracyCard written) (filter (\(_, card) -> Set.member CardType.Conspiracy (TypeLine.types (Face.typeLine (Card.combined card)))) (cardsIn deck))
+conspiracies deck = Set.toList (Set.fromList (fmap Violation.ConspiracyCard (conspiracyNames (Map.unionWith (+) (everySection deck) (Deck.conspiracies deck)))))
+
+-- The names of the conspiracy cards among these.
+conspiracyNames :: Map.Map Printing.Printing Natural.Natural -> [CardName.CardName]
+conspiracyNames = fmap Face.name . filter Conspiracy.isConspiracyFace . fmap (Card.combined . Printing.card) . Map.keys
 
 -- CR 207.5: two colours circled on each copy of a card that instructs it,
 -- in deck, sideboard and commanders, and none on any other card. Each name and
@@ -547,6 +574,7 @@ namedCard violation = case violation of
   Violation.AnteCard written -> Just written
   Violation.MiscircledCard written _ _ -> Just written
   Violation.ConspiracyCard written -> Just written
+  Violation.ConspiracyInDeck written -> Just written
   Violation.NoCommander -> Nothing
   Violation.IllegalCommander written -> Just written
   Violation.OutsideColorIdentity written -> Just written
@@ -559,6 +587,7 @@ namedCard violation = case violation of
   Violation.MissingVanguard {} -> Nothing
   Violation.PregameExileCount written _ -> Just written
   Violation.PregameExileMismatch exiled _ -> Just exiled
+  Violation.ProhibitedCard written _ -> Just written
 
 -- | The fewest cards a deck of the format a name means that the data
 -- directory ships may hold (RuleFamily.Engine.minimumDeckSize), whether
@@ -588,6 +617,7 @@ explain violation =
         Violation.NoLegalityData written -> spelled written <> " has no legality data"
         Violation.AnteCard written -> spelled written <> " is an ante card in a game not for ante"
         Violation.ConspiracyCard written -> spelled written <> " is a conspiracy card in constructed play"
+        Violation.ConspiracyInDeck written -> spelled written <> " is a conspiracy card, which no deck may hold"
         Violation.MiscircledCard written circled instructed -> spelled written <> " circles " <> show circled <> " colours, not " <> show instructed
         Violation.NoCommander -> "no commander"
         Violation.IllegalCommander written -> spelled written <> " cannot be this deck's commander"
@@ -601,6 +631,7 @@ explain violation =
         Violation.MissingVanguard missing players -> show missing <> " of " <> show players <> " players without a vanguard card"
         Violation.PregameExileCount written count -> show count <> " cards exiled with cards named " <> spelled written <> ", which the deck's do not allow"
         Violation.PregameExileMismatch exiled written -> spelled exiled <> " is not a card that cards named " <> spelled written <> " exile"
+        Violation.ProhibitedCard written conspiring -> spelled written <> " cannot be in a deck beside " <> spelled conspiring
 
 -- | The check of the format a name means that the data directory ships,
 -- against its table: "constructed" and "limited" for the rules alone,

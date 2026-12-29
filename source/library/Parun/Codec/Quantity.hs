@@ -142,6 +142,7 @@ codec =
       Arm.payload "HasPlayerDesignation" PlayerDesignationTally.codec Quantity.HasPlayerDesignation (\x -> case x of Quantity.HasPlayerDesignation y -> Just y; _ -> Nothing),
       Arm.payload "OnEventTeam" EventTeamTally.codec Quantity.OnEventTeam (\x -> case x of Quantity.OnEventTeam y -> Just y; _ -> Nothing),
       Arm.payload "IsStartingPlayer" PlayerRef.codec Quantity.IsStartingPlayer (\x -> case x of Quantity.IsStartingPlayer y -> Just y; _ -> Nothing),
+      Arm.payload "PlayedWholePool" PlayerRef.codec Quantity.PlayedWholePool (\x -> case x of Quantity.PlayedWholePool y -> Just y; _ -> Nothing),
       Arm.payload "IsActivePlayer" PlayerRef.codec Quantity.IsActivePlayer (\x -> case x of Quantity.IsActivePlayer y -> Just y; _ -> Nothing),
       -- CR 500.7's count, flat as Parun.Codec.SkipWindow's whole turns: one tag
       -- per TurnKind.
@@ -419,6 +420,7 @@ tagOf x = case x of
   Quantity.HasPlayerDesignation {} -> "HasPlayerDesignation"
   Quantity.OnEventTeam {} -> "OnEventTeam"
   Quantity.IsStartingPlayer {} -> "IsStartingPlayer"
+  Quantity.PlayedWholePool {} -> "PlayedWholePool"
   Quantity.IsActivePlayer {} -> "IsActivePlayer"
   Quantity.TurnsBegun TurnKind.AnyTurn _ -> "TurnsBegun"
   Quantity.TurnsBegun TurnKind.ExtraTurn _ -> "ExtraTurnsBegun"

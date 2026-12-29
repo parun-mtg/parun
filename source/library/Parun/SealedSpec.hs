@@ -48,7 +48,7 @@ keyed n = Key.UnsafeKey (Seq.replicate 8 (15455 + n))
 -- | A sealed event of these packs of a set, nothing built.
 begun :: Text.Text -> Key.Key -> [[PrintingIdentity.PrintingIdentity]] -> Tournament.Tournament
 begun set key packs =
-  let entrant n = Tournament.MkEntrant (Just (Text.pack ("Entrant " <> show n))) (Text.pack "Sealed") Text.empty (if n == 0 then packs else [])
+  let entrant n = Tournament.MkEntrant (Just (Text.pack ("Entrant " <> show n))) (Text.pack "Sealed") Text.empty (if n == 0 then packs else []) Map.empty
    in Tournament.new key (Tournament.MkSealed set) (Difficulty.MkEasy, Persona.MkAggro) (fmap entrant [0 .. 7 :: Int])
 
 -- | The deck of a list without a fault.
@@ -106,7 +106,7 @@ spec s dataRoot registry = Spec.describe s "Sealed" $ do
       opening = do
         booster <- boosters
         coloured <- sound (Sealed.colouring registry booster)
-        pure (Sealed.opened Sealed.count coloured booster, sound . Sealed.built registry booster)
+        pure (Sealed.opened Sealed.count coloured booster, sound . Sealed.built registry booster Map.empty)
 
   Spec.it s "opens the same six packs from the same seed, and others for each entrant and seed" $ do
     (opens, _) <- opening
@@ -128,7 +128,7 @@ spec s dataRoot registry = Spec.describe s "Sealed" $ do
         disabled builder = Text.isInfixOf (Text.pack "disabled") (Text.takeWhile (/= '>') (snd (Text.breakOn (Text.pack "primary enter") (Html.toText (Builder.view builder)))))
     (held, missing) <- sound (Limited.pool registry (Foldable.concat packs))
     Spec.assertEqWith s "every card known" missing []
-    let bare = Builder.forEvent (Text.pack "Sealed") (Sealed.unbegun registry held) (Builder.new [])
+    let bare = Builder.forEvent (Text.pack "Sealed") (Sealed.unbegun registry Map.empty held) (Builder.new [])
     Spec.assertEqWith s "the pool" (Foldable.sum (Builder.held bare)) (Foldable.sum held)
     Spec.assertEqWith s "none in the deck" (Builder.deck bare) Map.empty
     empty' <- checking bare

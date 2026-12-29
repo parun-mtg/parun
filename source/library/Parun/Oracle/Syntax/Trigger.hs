@@ -166,6 +166,7 @@ import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StateTrigger as StateTrigger
 import qualified Parun.Types.StepBegins as StepBegins
+import qualified Parun.Types.StepOrdinal as StepOrdinal
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
@@ -1105,11 +1106,14 @@ step =
             <> fmap (each end) [("your end step", PlayerRelation.You), ("each end step", PlayerRelation.AnyPlayer), ("the end step", PlayerRelation.AnyPlayer), ("each player's end step", PlayerRelation.AnyPlayer), ("each opponent's end step", PlayerRelation.Opponent), ("your opponents' end step", PlayerRelation.Opponent)]
             <> fmap (each combat) [("combat on your turn", PlayerRelation.You), ("each combat", PlayerRelation.AnyPlayer), ("combat on each player's turn", PlayerRelation.AnyPlayer), ("combat on each opponent's turn", PlayerRelation.Opponent)]
             <> fmap ofChosen [("upkeep", upkeep), ("draw step", draw), ("end step", end)]
-            <> [ Grammar.exactly "your first main phase" (begins Phase.PrecombatMain (Just 1) PlayerRelation.You),
-                 Befalling.befalling (Grammar.exactly "each player's first main phase" (begins Phase.PrecombatMain (Just 1) PlayerRelation.AnyPlayer)),
+            <> [ Grammar.exactly "your first main phase" (begins Phase.PrecombatMain (Just (StepOrdinal.OfTurn 1)) PlayerRelation.You),
+                 Befalling.befalling (Grammar.exactly "each player's first main phase" (begins Phase.PrecombatMain (Just (StepOrdinal.OfTurn 1)) PlayerRelation.AnyPlayer)),
                  -- CR 505.1b: the turn's second, whichever phases those are.
-                 Grammar.exactly "your second main phase" (begins Phase.PostcombatMain (Just 2) PlayerRelation.You),
+                 Grammar.exactly "your second main phase" (begins Phase.PostcombatMain (Just (StepOrdinal.OfTurn 2)) PlayerRelation.You),
                  Grammar.exactly "each of your postcombat main phases" (begins Phase.PostcombatMain Nothing PlayerRelation.You),
+                 -- Hold the Perimeter.
+                 Grammar.exactly "your first upkeep" (begins upkeep (Just StepOrdinal.FirstOfGame) PlayerRelation.You),
+                 Befalling.befalling (Grammar.exactly "each other player's first upkeep" (begins upkeep (Just StepOrdinal.FirstOfGame) PlayerRelation.AnotherPlayer)),
                  Grammar.exactly "your precombat main phase" (begins Phase.PrecombatMain Nothing PlayerRelation.You),
                  Befalling.befalling (Grammar.exactly "each postcombat main phase" (begins Phase.PostcombatMain Nothing PlayerRelation.AnyPlayer)),
                  -- CR 505.1.

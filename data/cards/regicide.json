@@ -1,6 +1,11 @@
 {
   "faces": [
     {
+      "draftAbilities": [
+        {
+          "type": "NoteColors"
+        }
+      ],
       "manaCost": [
         {
           "type": "OfType",

@@ -1,6 +1,11 @@
 {
   "faces": [
     {
+      "draftAbilities": [
+        {
+          "type": "NoteCount"
+        }
+      ],
       "manaCost": [
         {
           "type": "Generic",

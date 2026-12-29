@@ -283,6 +283,14 @@
     "name": "Commander Legends",
     "releaseDate": "2020-11-20"
   },
+  "CN2": {
+    "name": "Conspiracy: Take the Crown",
+    "releaseDate": "2016-08-26"
+  },
+  "CNS": {
+    "name": "Conspiracy",
+    "releaseDate": "2014-06-06"
+  },
   "CON": {
     "name": "Conflux",
     "releaseDate": "2009-02-06"
@@ -1090,6 +1098,10 @@
   "PLS": {
     "name": "Planeshift",
     "releaseDate": "2001-02-05"
+  },
+  "PLST": {
+    "name": "The List",
+    "releaseDate": "2020-09-26"
   },
   "PMOA": {
     "name": "Magic Online Avatars",

@@ -1,0 +1,210 @@
+1 Academy Elite
+1 Advantageous Proclamation
+1 Aether Searcher
+1 Aether Tradewinds
+1 Agent of Acquisitions
+1 Air Servant
+1 Ajani's Sunstriker
+1 Altar of Dementia
+1 Altar's Reap
+1 Apex Hawks
+1 Assassinate
+1 Backup Plan
+1 Barbed Shocker
+1 Basandra, Battle Seraph
+1 Bite of the Black Rose
+1 Boldwyr Intimidator
+1 Brago's Favor
+1 Brago's Representative
+1 Brago, King Eternal
+1 Brainstorm
+1 Breakthrough
+1 Brimstone Volley
+1 Canal Dredger
+1 Charging Rhino
+1 Chartooth Cougar
+1 Cinder Wall
+1 Coercive Portal
+1 Cogwork Grinder
+1 Cogwork Librarian
+1 Cogwork Spy
+1 Cogwork Tracker
+1 Compulsive Research
+1 Copperhorn Scout
+1 Council Guardian
+1 Council's Judgment
+1 Courier Hawk
+1 Crookclaw Transmuter
+1 Custodi Soulbinders
+1 Custodi Squire
+1 Dack Fayden
+1 Dack's Duplicate
+1 Deal Broker
+1 Deathforge Shaman
+1 Deathreap Ritual
+1 Deathrender
+1 Decimate
+1 Dimir Doppelganger
+1 Doomed Traveler
+1 Double Stroke
+1 Drakestown Forgotten
+1 Dream Fracture
+1 Echoing Courage
+1 Edric, Spymaster of Trest
+1 Elephant Guide
+1 Elvish Aberration
+1 Enclave Elite
+1 Enraged Revolutionary
+1 Exploration
+1 Explorer's Scope
+1 Extract from Darkness
+1 Fact or Fiction
+1 Favorable Winds
+1 Fires of Yavimaya
+1 Fireshrieker
+1 Flamewright
+1 Flaring Flame-Kin
+1 Flowstone Blade
+1 Galvanic Juggernaut
+1 Gamekeeper
+1 Glimmerpoint Stag
+1 Gnarlid Pack
+1 Grenzo's Cutthroat
+1 Grenzo's Rebuttal
+1 Grenzo, Dungeon Warden
+1 Grixis Illusionist
+1 Grudge Keeper
+1 Guardian Zendikon
+1 Heartless Hidetsugu
+1 Heckling Fiends
+1 Howling Wolf
+1 Hunger of the Howlpack
+1 Hydra Omnivore
+1 Ignition Team
+1 Ill-Gotten Gains
+1 Immediate Action
+1 Infectious Horror
+1 Intangible Virtue
+1 Iterative Analysis
+1 Jetting Glasskite
+1 Kor Chant
+1 Lead the Stampede
+1 Liliana's Specter
+1 Lizard Warrior
+1 Lore Seeker
+1 Lurking Automaton
+1 Magister of Worth
+1 Magus of the Mirror
+1 Mana Geyser
+1 Marchesa's Emissary
+1 Marchesa's Infiltrator
+1 Marchesa's Smuggler
+1 Marchesa, the Black Rose
+1 Minamo Scrollkeeper
+1 Mirari's Wake
+1 Mirrodin's Core
+1 Misdirection
+1 Moment of Heroism
+1 Morkrut Banshee
+1 Mortify
+1 Muzzio's Preparations
+1 Muzzio, Visionary Architect
+1 Nature's Claim
+1 Necromantic Thirst
+1 Noble Templar
+1 Orcish Cannonade
+1 Paliano, the High City
+1 Peace Strider
+1 Pelakka Wurm
+1 Pernicious Deed
+1 Phage the Untouchable
+1 Pillarfield Ox
+1 Pitchburn Devils
+1 Plagued Rusalka
+1 Plated Seastrider
+1 Plea for Power
+1 Plummet
+1 Power Play
+1 Power of Fire
+1 Predator's Howl
+1 Pride Guardian
+1 Pristine Angel
+1 Provoke
+1 Quag Vampires
+1 Quicksand
+1 Realm Seekers
+1 Reckless Scholar
+1 Reckless Spite
+1 Reflecting Pool
+1 Reign of the Pit
+1 Reito Lantern
+1 Relic Crush
+1 Respite
+1 Reya Dawnbringer
+1 Rousing of Souls
+1 Rout
+1 Runed Servitor
+1 Sakura-Tribe Elder
+1 Scaled Wurm
+1 Scourge of the Throne
+1 Screaming Seahawk
+1 Secret Summoning
+1 Secrets of Paradise
+1 Selvala's Charge
+1 Selvala's Enforcer
+1 Selvala, Explorer Returned
+1 Sentinel Dispatch
+1 Shoreline Ranger
+1 Silent Arbiter
+1 Silverchase Fox
+1 Skeletal Scrying
+1 Skitter of Lizards
+1 Sky Spirit
+1 Smallpox
+1 Soulcatcher
+1 Spectral Searchlight
+1 Spiritmonger
+1 Split Decision
+1 Spontaneous Combustion
+1 Sporecap Spider
+1 Squirrel Nest
+1 Stasis Cell
+1 Stave Off
+1 Stifle
+1 Stronghold Discipline
+1 Sulfuric Vortex
+1 Swords to Plowshares
+1 Syphon Soul
+1 Terastodon
+1 Torch Fiend
+1 Tragic Slip
+1 Traveler's Cloak
+1 Treasonous Ogre
+1 Trumpet Blast
+1 Turn the Tide
+1 Twisted Abomination
+1 Typhoid Rats
+1 Tyrant's Choice
+1 Uncontrollable Anger
+1 Unexpected Potential
+1 Unhallowed Pact
+1 Unquestioned Authority
+1 Valor Made Real
+1 Vampire Hexmage
+1 Vedalken Orrery
+1 Vent Sentinel
+1 Victimize
+1 Volcanic Fallout
+1 Vow of Duty
+1 Wakedancer
+1 Wakestone Gargoyle
+1 Warmonger's Chariot
+1 Whispergear Sneak
+1 Wind Dancer
+1 Wolfbriar Elemental
+1 Wood Sage
+1 Woodvine Elemental
+1 Worldknit
+1 Wrap in Flames
+1 Wrap in Vigor
+1 Zombie Goliath
