@@ -2468,9 +2468,10 @@ copiableMintsType oid gs =
 -- the choice is the commander's alone (Commander.chosenColorOf), so a copy is
 -- no colour by it (CR 607.5a).
 applyColorDefining :: GameState.GameState -> ObjectId.ObjectId -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
-applyColorDefining gs oid pc
-  | View.definesColorless (\keyword -> Map.member keyword (PC.keywords pc)) = pc {PC.colors = Set.empty}
-  | otherwise = pc {PC.colors = View.definedColorsOr (Commander.chosenColorOf oid gs) (PC.underlyingColors pc) (PC.characteristicColors pc)}
+applyColorDefining gs oid pc =
+  let colorless = View.definesColorless (\keyword -> Map.member keyword (PC.keywords pc))
+      defined = if colorless then Set.empty else View.definedColorsOr (Commander.chosenColorOf oid gs) (PC.underlyingColors pc) (PC.characteristicColors pc)
+   in if defined == PC.colors pc then pc else pc {PC.colors = defined}
 
 -- CR 613.3 / 613.1d: the object's own subtype-defining ability, CR 702.73a's
 -- changeling, at the start of layer 4, as applyColorDefining is at layer 5's,
