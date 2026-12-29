@@ -28,40 +28,50 @@
                             "value": 1
                           },
                           "ref": {
+                            "type": "InSlot",
+                            "value": "target"
+                          }
+                        }
+                      },
+                      {
+                        "type": "PreventNextDamage",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "ref": {
                             "type": "EachMatching",
                             "value": {
-                              "type": "Or",
+                              "type": "And",
                               "value": [
                                 {
-                                  "type": "IsBound",
-                                  "value": "target"
+                                  "type": "Not",
+                                  "value": {
+                                    "type": "IsBound",
+                                    "value": "target"
+                                  }
                                 },
                                 {
-                                  "type": "And",
-                                  "value": [
-                                    {
-                                      "type": "HasCardType",
-                                      "value": "Creature"
-                                    },
-                                    {
-                                      "type": "IsInZone",
-                                      "value": "Battlefield"
-                                    },
-                                    {
-                                      "type": "Shares",
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "Shares",
+                                  "value": {
+                                    "anchor": {
+                                      "type": "Bound",
                                       "value": {
-                                        "anchor": {
-                                          "type": "Bound",
-                                          "value": {
-                                            "slot": "target"
-                                          }
-                                        },
-                                        "trait": {
-                                          "type": "Color"
-                                        }
+                                        "slot": "target"
                                       }
+                                    },
+                                    "trait": {
+                                      "type": "Color"
                                     }
-                                  ]
+                                  }
                                 }
                               ]
                             }

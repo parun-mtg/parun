@@ -40,22 +40,18 @@
                       "ref": {
                         "type": "EachMatching",
                         "value": {
-                          "type": "Or",
+                          "type": "And",
                           "value": [
                             {
-                              "type": "IsBound",
-                              "value": "target"
+                              "type": "HasCardType",
+                              "value": "Creature"
                             },
                             {
-                              "type": "And",
+                              "type": "Or",
                               "value": [
                                 {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                {
-                                  "type": "IsInZone",
-                                  "value": "Battlefield"
+                                  "type": "IsBound",
+                                  "value": "target"
                                 },
                                 {
                                   "type": "Shares",

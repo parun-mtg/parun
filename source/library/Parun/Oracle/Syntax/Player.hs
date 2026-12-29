@@ -215,7 +215,13 @@ action person who =
             Grammar.both (Grammar.after Number.manifold " ") (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural))
           ]
       -- "A creature of their choice for each blood counter on ~".
-      offered = Grammar.choice [chosenBy offerings, Count.perEach (chosenBy offerings)]
+      offered = Grammar.choice [chosenBy offerings, Count.perEach (chosenBy offerings), Scope.rarely qualified]
+      -- "A permanent of their choice that shares a card type with it".
+      qualified =
+        Grammar.partial
+          (\(f, qs) -> Monad.guard (not (Foldable.null qs)) *> Just (Quantity.Literal 1, Noun.conjunction (filter (/= Filter.And []) (Noun.conjuncts f) <> qs)))
+          (\(n, f) -> Monad.guard (n == Quantity.Literal 1) *> (let (qs, fs) = List.partition Noun.isQualifier (Noun.conjuncts f) in Just (Noun.conjunction fs, qs)))
+          (Grammar.both (Grammar.after (Syntax.Cost.articled Noun.Permanent) " of their choice") (Noun.qualifiers Noun.Permanent Oracle.Filter.Singular))
       chosenBy g = if who == Reference.you then g else Grammar.choice [Grammar.after g " of their choice", Scope.rarely g]
       shelved = Monad.guard (person == Mood.Third || who == Reference.you) *> Library.performs who
    in Grammar.choice . (<> shelved) $ case person of
@@ -361,6 +367,7 @@ performed quotation person who =
           Grammar.choice (Monad.guard (person == Mood.Third || person == Mood.Imperative) *> [Hand.wheels who]),
           Grammar.embed (uncurry (:)) List.uncons (Grammar.both (if person == Mood.Third then Pile.turns who else Grammar.choice []) (Grammar.before ", then " Pile.puts)),
           Searching.buries person who,
+          Searching.conceded person who,
           Grammar.before (if person == Mood.Third then "gets " else "get ") (Reference.forgetting (Grammar.only emblem)),
           Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Grammar.choice [created, hosted])))),
           Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Copying.duplicate quotation who)))),

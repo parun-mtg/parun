@@ -32,6 +32,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DivisionBound as DivisionBound
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
@@ -57,7 +58,6 @@ import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Together as Together
 import qualified Parun.Types.TotalCap as TotalCap
-import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
 
@@ -339,6 +339,53 @@ announced g =
             fmap (fmap (\after -> held name slot after {Scope.limit = Scope.limit s, Scope.targeted = Scope.targeted after <> [name], Scope.whom = holding name slot, Scope.struck = struck name slot after})) (Grammar.render g s {Scope.slots = Map.delete name (Scope.slots s), Scope.limit = Just (TargetSlot.amount slot)} described)
         }
 
+-- | "Two target permanents that share a card type": a target each, neither of
+-- them chosen before the other (CR 601.2c).
+kindredPair :: Grammar (SlotName.SlotName, SlotName.SlotName)
+kindredPair = kindredOf [pooled Pool.Creatures [Filter.HasCardType CardType.Creature], pooled Pool.Permanents []] (Noun.phrase Noun.Permanent Oracle.Filter.Plural) ""
+
+-- | "Two target creature cards that share a creature type from your graveyard".
+kindredCards :: Grammar ObjectRef.ObjectRef
+kindredCards =
+  Grammar.embed
+    (\(a, b) -> ObjectRef.AllOf (ObjectRef.InSlot a :| [ObjectRef.InSlot b]))
+    (\r -> case r of ObjectRef.AllOf (ObjectRef.InSlot a :| [ObjectRef.InSlot b]) -> Just (a, b); _ -> Nothing)
+    (kindredOf [pooled (Pool.CardsInGraveyard (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You))) []] (Noun.phrase Noun.Card Oracle.Filter.Plural) " from your graveyard")
+
+-- | Such targets, given what pools they may be of, what they are and the words
+-- saying where.
+kindredOf :: [Pooling] -> Grammar [Noun.Conjunct] -> String -> Grammar (SlotName.SlotName, SlotName.SlotName)
+kindredOf poolings phrase place =
+  let described = Grammar.after (Grammar.both (Grammar.before "two target " phrase) (Grammar.before " that share " (Grammar.spelled (fmap (Bifunctor.first Text.pack) Noun.traits)))) place
+      bound = Anchor.Bound Nothing
+      slotted (fs, trait) (a, b) = do
+        (make, _) <- poolings
+        (pool, one) <- foldMap pure (make fs)
+        let slot more = TargetSlot.required pool (Just (Noun.conjunction (foldMap Noun.conjuncts one <> more)))
+        [(slot [Filter.Shares trait (bound b)], slot [Filter.Shares trait (bound a), Filter.Not (Filter.IsBound a)])]
+      told slot b = do
+        trait <- Maybe.listToMaybe (Maybe.mapMaybe (\f -> case f of Filter.Shares trait anchor | anchor == bound b -> Just trait; _ -> Nothing) (foldMap Noun.conjuncts (TargetSlot.filter slot)))
+        let fs = List.delete (Filter.Shares trait (bound b)) (foldMap Noun.conjuncts (TargetSlot.filter slot))
+        spelt <- Maybe.listToMaybe (Maybe.mapMaybe (\(_, match) -> match (TargetSlot.pool slot, if Foldable.null fs then Nothing else Just (Noun.conjunction fs))) poolings)
+        Just (spelt, trait)
+      heard (a, b) s = s {Scope.targeted = Scope.targeted s <> [a, b], Scope.antecedent = [], Scope.called = [], Scope.gathered = Nothing}
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.starting ["two target "],
+          Grammar.parse = \s t -> do
+            (words_, after, rest) <- Grammar.parse described s t
+            (a, b, names) <- case Scope.supply after of
+              a : b : names -> pure (a, b, names)
+              _ -> Attempt.each []
+            (one, two) <- Attempt.each (take 1 (slotted words_ (a, b)))
+            pure ((a, b), heard (a, b) after {Scope.slots = Map.insert b two (Map.insert a one (Scope.slots after)), Scope.supply = names}, rest),
+          Grammar.render = \s (a, b) -> do
+            one <- foldMap pure (Map.lookup a (Scope.slots s))
+            two <- foldMap pure (Map.lookup b (Scope.slots s))
+            words_ <- foldMap pure (told one b)
+            Monad.guard (Foldable.elem (one, two) (slotted words_ (a, b)))
+            fmap (fmap (heard (a, b))) (Grammar.render described s {Scope.slots = Map.withoutKeys (Scope.slots s) (Set.fromList [a, b])} words_)
+        }
+
 -- | Whether a slot's description compares something with the number it holds.
 limited :: TargetSlot.TargetSlot -> Bool
 limited slot =
@@ -588,7 +635,9 @@ targetCard relation number =
         (PlayerRelation.Opponent, Oracle.Filter.Plural) -> (Just Together.InOneZone, " from an opponent's graveyard")
         (_, Oracle.Filter.Singular) -> (Nothing, " from a graveyard")
         (_, Oracle.Filter.Plural) -> (Just Together.InOneZone, " from a single graveyard")
-   in targetCardFrom relation together place number
+      -- CR 201.2b.
+      distinct = Monad.guard (relation == PlayerRelation.You && number == Oracle.Filter.Plural) *> [targetCardFrom relation (Just (Together.Differing DifferentIn.Names)) (" with different names" <> place) number]
+   in Grammar.choice (targetCardFrom relation together place number : distinct)
 
 -- | A target card in such graveyards, with the words saying where.
 targetCardFrom :: PlayerRelation.PlayerRelation -> Maybe Together.Together -> String -> Oracle.Filter.Number -> Grammar SlotName.SlotName
@@ -846,6 +895,7 @@ bearer :: Grammar ObjectRef.ObjectRef
 bearer =
   Grammar.choice
     [ jointly,
+      namesakes,
       inSlot (Grammar.choice [again source (pronoun "it"), that, pronouns "each of them", targetPermanent Oracle.Filter.Singular, Grammar.before "each of " (targetPermanent Oracle.Filter.Plural)]),
       hosting,
       tenant (ObjectRef.EachMatching Filter.IsHostOfSource),
@@ -1181,18 +1231,23 @@ banished several_ literals =
         }
 
 -- | "Target creature and all other creatures with the same name as that
--- creature", which the target is one of (CR 201.2).
+-- creature", "and each other creature that shares a color with it", which the
+-- target is one of (CR 201.2).
 namesakes :: Grammar ObjectRef.ObjectRef
 namesakes =
-  let alike slot = Filter.Shares Trait.Name (Anchor.Bound Nothing slot)
+  let -- What they share with the target.
+      isAlike slot f = case f of
+        Filter.Shares _ a -> a == Anchor.Bound Nothing slot
+        _ -> False
+      alike slot = List.partition (isAlike slot)
       -- What the target is as well is asked of both.
       asked s slot = foldMap (\t -> foldMap Noun.conjuncts (TargetSlot.filter t) <> (Monad.guard (TargetSlot.pool t == Pool.Creatures) *> [Filter.HasCardType CardType.Creature])) (Map.lookup slot (Scope.slots s))
       make s slot fs =
-        let rest = List.delete (alike slot) fs
+        let (shared, rest) = alike slot fs
          in if Foldable.all (\f -> Foldable.elem f (asked s slot)) rest
-              then ObjectRef.EachMatching (Noun.conjunction (rest <> [Filter.Or [Filter.IsBound slot, alike slot]]))
+              then ObjectRef.EachMatching (Noun.conjunction (rest <> [Filter.Or (Filter.IsBound slot : shared)]))
               else ObjectRef.EachMatching (Filter.Or [Filter.IsBound slot, Noun.conjunction fs])
-      others slot = Grammar.choice [Grammar.before " and all other " (alike_ slot Oracle.Filter.Plural), Grammar.before " and each other " (alike_ slot Oracle.Filter.Singular)]
+      others slot = Grammar.choice [Grammar.before " and all other " (alike_ slot Oracle.Filter.Plural), Grammar.before " and each other " (alike_ slot Oracle.Filter.Singular), Scope.rarely (Grammar.before " and other " (alike_ slot Oracle.Filter.Plural))]
       alike_ slot number = Grammar.choice [Noun.phrase Noun.Permanent number, fellow slot number]
       -- "Creatures its controller controls with the same name as that creature".
       fellow slot number =
@@ -1201,13 +1256,13 @@ namesakes =
               (\((fs, ()), qs) -> Just (fs <> qs <> [fellows]))
               (\fs -> Monad.guard (Foldable.elem fellows fs) *> (let (qs, ks) = List.partition Noun.isQualifier (List.delete fellows fs) in Just ((ks, ()), qs)))
               (Grammar.both (Grammar.both (Noun.phrase Noun.Permanent number) (Grammar.choice [Grammar.word " that player controls", Scope.rarely (Grammar.word " its controller controls")])) (Noun.qualifiers Noun.Permanent number))
-      target = targetPermanent Oracle.Filter.Singular
+      target = Grammar.choice [targetPermanent Oracle.Filter.Singular, Grammar.admitting (const (/= Target.selfSlot)) that]
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens target,
           Grammar.parse = \s t -> do
             (slot, named, rest) <- Grammar.parse target s t
             (fs, after, end) <- Grammar.parse (others slot) named rest
-            Monad.guard (Foldable.elem (alike slot) fs)
+            Monad.guard (Foldable.any (isAlike slot) fs)
             let r = make after slot fs
             pure (r, gathering r after, end),
           Grammar.render = \s r -> do
@@ -1220,7 +1275,7 @@ namesakes =
                   _ -> []
               _ -> []
             (w, named) <- Grammar.render target s slot
-            Monad.guard (Foldable.elem (alike slot) fs)
+            Monad.guard (Foldable.any (isAlike slot) fs)
             fmap (Bifunctor.bimap (w <>) (gathering r)) (Grammar.render (others slot) named fs)
         }
 

@@ -224,7 +224,8 @@ ofYou =
       asCast f = Comparing.least 1 (Quantity.AsCast (Quantity.Count (permanents (Noun.conjunction (Noun.conjuncts f <> [yours])))))
       dragon = Condition.Any [Comparing.least 1 (Quantity.WasBound (SlotName.MkSlotName (Text.pack "thatRevealedCard"))), asCast (Filter.HasSubtype Subtype.Dragon)]
       -- "You control five or more lands with different names".
-      alike aggregation words_ =
+      alike = alikeAs ""
+      alikeAs before aggregation words_ =
         Grammar.embed
           (\(n, f) -> uncurry (Comparing.compares (Quantity.Count ((permanents (Noun.conjunction (Noun.conjuncts f <> [yours]))) {Count.Type.aggregation = aggregation}))) n)
           ( \c -> case c of
@@ -235,7 +236,7 @@ ofYou =
                     Just ((comparison, k), Noun.conjunction (List.delete yours fs))
               _ -> Nothing
           )
-          (Grammar.before "you control " (Grammar.both (Grammar.closed CounterWord.quantifier " ") (Grammar.closed many words_)))
+          (Grammar.before "you control " (Grammar.both (Grammar.closed CounterWord.quantifier (' ' : before)) (Grammar.closed many words_)))
       poorest = Quantity.Arithmetic (Arithmetic.Negate (Comparing.mostOf PlayerRelation.Opponent (Quantity.Arithmetic (Arithmetic.Negate (Quantity.LifeTotal PlayerRef.Candidate)))))
       lives = Quantity.LifeTotal you
       fromOwnHand = Quantity.Count (spells (Filter.And [yours, Filter.WasCastFrom (Just Zone.Hand), Filter.HeldBy Holder.CastFromPile (ControllerRelation.Related PlayerRelation.You)]))
@@ -274,6 +275,7 @@ ofYou =
           seldom "you've drawn more than one card this turn" (Comparing.least 2 drawn),
           alike (Aggregation.MostSharing Trait.Name) " with the same name",
           alike Aggregation.DistinctNames " with different names",
+          Syntax.Scope.rarely (alikeAs "differently named " Aggregation.DistinctNames ""),
           alike (Aggregation.MostSharing Trait.CreatureType) " that share a creature type",
           always "you have more life than an opponent" (Condition.Compares (Compares.MkCompares lives Comparison.GreaterThan poorest)),
           seldom "you have less life than an opponent" (Condition.Compares (Compares.MkCompares (Comparing.mostOf PlayerRelation.Opponent (Quantity.LifeTotal PlayerRef.Candidate)) Comparison.GreaterThan lives)),

@@ -811,6 +811,8 @@ condition =
       done act = Grammar.admitting (\s _ -> fmap Scope.act (Scope.pile s) == Just act)
       lacking = Grammar.partial (\fs -> Just [Filter.Not (Noun.conjunction fs)]) (\fs -> case fs of [Filter.Not f] -> Just (Noun.conjuncts f); _ -> Nothing)
       described = Grammar.partial (Just . Noun.conjuncts) (\fs -> Monad.guard (not (Foldable.null fs)) *> Just (Noun.conjunction fs)) (Cost.articled Noun.Card)
+      -- Nothing is said to share with itself.
+      apart s f = Foldable.notElem (Noun.likenessOf f) [Just Anchor.Source, fmap (Anchor.Bound Nothing . Scope.cards) (Scope.pile s)]
       kin = [Filter.Shares Trait.CreatureType (Anchor.Bound Nothing Target.selfSlot)]
       unmoved :: [Grammar [Noun.Conjunct]]
       unmoved = do
@@ -829,7 +831,8 @@ condition =
           Scope.rarely (Grammar.before "it's not " (lacking described)),
           Scope.rarely (done Scope.Revealed (Grammar.after described " is revealed this way")),
           Scope.rarely (done Scope.Revealed (Grammar.before "you reveal " (Grammar.after described " this way"))),
-          Grammar.exactly ("it shares a creature type with " <> Reference.self) kin
+          Grammar.exactly ("it shares a creature type with " <> Reference.self) kin,
+          Grammar.before "it" (Grammar.embed pure (\fs -> case fs of [f] -> Just f; _ -> Nothing) (Grammar.admitting apart (Noun.akinAs " shares " " doesn't share ")))
         ]
           <> unmoved
 

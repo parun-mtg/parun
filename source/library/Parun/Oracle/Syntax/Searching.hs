@@ -20,14 +20,20 @@ import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
+import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
+import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -35,6 +41,8 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Zone as Zone
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
@@ -76,6 +84,38 @@ buries person who =
       into verb your shuffling number = Grammar.choice (Monad.guard (shuffling == Own) *> [Grammar.partial (const (Just SearchDestination.Stay)) (\d -> Monad.guard (d == SearchDestination.Stay)) (inTurn [anyOf [", "] [" and "], Grammar.word (verb "put"), foundCards number, Grammar.word (" into " <> your <> " graveyard"), shuffled verb your shuffling])])
    in Grammar.partial (\e -> case e of Effect.Search x | own x -> Just (interred e); _ -> Nothing) (\es -> Monad.mfilter ((== es) . interred) (sought es)) (seeking person who into)
 
+-- | "Search your library for up to four land cards with different names and
+-- reveal them. An opponent chooses two of those cards. Put the chosen cards into
+-- your graveyard and the rest into your hand. Then shuffle" (CR 701.23a).
+conceded :: Mood.Person -> PlayerRef.PlayerRef -> Grammar [Effect]
+conceded person who =
+  let slot = SlotName.MkSlotName (Text.pack "found")
+      shown _ _ shuffling number = Grammar.partial (const (Just SearchDestination.Reveal)) (\d -> Monad.guard (d == SearchDestination.Reveal)) (Grammar.choice (Monad.guard (shuffling == Own && number == Oracle.Filter.Plural) *> [Grammar.word " and reveal them"]))
+      picks (chooser, n) = ObjectRef.ChosenCardFromAmong (Pile.amongst slot (HowMany.Exactly (Quantity.Literal n)) (Filter.And [])) {ChosenCardFromAmong.chooser = chooser}
+      laid (zone, status) = case Move.moving zone Nothing LibraryPlacement.defaultValue (ObjectRef.InSlot slot) of
+        Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.tapped = status}}
+        e -> e
+      make ((e, pick), rest) = case e of
+        Effect.Search x -> [Effect.Search x {Search.slot = Just slot}, Move.moving Zone.Graveyard Nothing LibraryPlacement.defaultValue (picks pick), laid rest, Effect.Shuffle who]
+        _ -> [e]
+      match es = case es of
+        [Effect.Search x, Effect.MoveToZone m, Effect.MoveToZone l, _]
+          | ObjectRef.ChosenCardFromAmong c <- MoveToZone.ref m,
+            HowMany.Exactly (Quantity.Literal n) <- ChosenCardFromAmong.count c,
+            whole <- ((Effect.Search x {Search.slot = Nothing}, (ChosenCardFromAmong.chooser c, n)), (MoveToZone.zone l, EntryRiders.tapped (MoveToZone.riders l))),
+            make whole == es ->
+              Just whole
+        _ -> Nothing
+      chooser_ =
+        Grammar.choice
+          [ Grammar.exactly "an opponent" (PlayerRef.Relative PlayerRelation.Opponent),
+            Grammar.embed PlayerRef.InSlot (\p -> case p of PlayerRef.InSlot s -> Just s; _ -> Nothing) Reference.targetPlayer
+          ]
+      picking = Grammar.both (Grammar.before ". " (Grammar.after chooser_ " chooses ")) (Grammar.after Number.several " of those cards")
+      rests = Grammar.spelled [(Text.pack "into your hand. then shuffle", (Zone.Hand, TapState.Untapped)), (Text.pack "onto the battlefield tapped, then shuffle", (Zone.Battlefield, TapState.Tapped))]
+   in Reference.forgetting . Grammar.partial (Just . make) match $
+        Grammar.both (Grammar.both (seeking person who shown) picking) (Grammar.before ". put the chosen cards into your graveyard and the rest " rests)
+
 -- | A search, given what becomes of the cards it finds.
 seeking :: Mood.Person -> PlayerRef.PlayerRef -> ((String -> String) -> String -> Shuffling -> Oracle.Filter.Number -> Grammar SearchDestination.SearchDestination) -> Grammar Effect
 seeking person who becoming =
@@ -104,7 +144,7 @@ seeking person who becoming =
           (pure . searchedOf)
           (\owner -> Grammar.before " " (Grammar.choice (Grammar.exactly "library" alone {searchedOf = owner} : [among owner])))
       where_ = Grammar.choice (Grammar.before your (Grammar.choice (Grammar.exactly "library" alone : [among own])) : (Monad.guard (person == Mood.Imperative) *> [theirs]))
-      make s (((many, isUpTo), f), destination) =
+      make s ((((many, isUpTo), f), (different, shared)), destination) =
         Effect.Search
           Search.MkSearch
             { Search.searcher = searching s,
@@ -122,27 +162,27 @@ seeking person who becoming =
               Search.slot = Nothing,
               Search.handSlot = Nothing,
               Search.librarySlot = Nothing,
-              Search.differentIn = Set.empty,
+              Search.differentIn = different,
               Search.exactly = False,
               Search.andOr = eitherOf s,
               Search.portion = Nothing,
               Search.selection = CardSelection.ByChoice,
               Search.total = Nothing,
-              Search.sharing = Nothing
+              Search.sharing = shared
             }
       match e = case e of
-        Effect.Search x -> Just (((Search.quantity x, Search.upTo x), Search.filter x), Search.destination x)
+        Effect.Search x -> Just ((((Search.quantity x, Search.upTo x), Search.filter x), (Search.differentIn x, Search.sharing x)), Search.destination x)
         _ -> Nothing
       told e = case e of
         Effect.Search x -> [MkSearching {searching = Search.searcher x, searchedOf = Search.owner x, places = Search.zones x, eitherOf = Search.andOr x}]
         _ -> []
-      isOne ((many, _), _) = many == (Just (Quantity.Literal 1), False)
+      isOne (((many, _), _), _) = many == (Just (Quantity.Literal 1), False)
       ending s = becoming verb (if who == Reference.you then "your" else "their") (if searchedOf s /= own then Others else if eitherOf s then Whichever else Own)
    in Grammar.depending (Grammar.before (verb "search") (Grammar.after where_ " for ")) told $ \s ->
         Grammar.embed (make s) match $
           Grammar.choice
-            [ Grammar.admitting (const isOne) (Grammar.both (Grammar.partial (\f -> Just ((Just (Quantity.Literal 1), False), f)) (Just . snd) oneSought) (ending s Oracle.Filter.Singular)),
-              Grammar.admitting (const (not . isOne)) (Grammar.both manySought (ending s Oracle.Filter.Plural))
+            [ Grammar.admitting (const isOne) (Grammar.both (Grammar.partial (\f -> Just (((Just (Quantity.Literal 1), False), f), (Set.empty, Nothing))) (\((_, f), alike) -> Monad.guard (alike == (Set.empty, Nothing)) *> Just f) oneSought) (ending s Oracle.Filter.Singular)),
+              Grammar.admitting (const (not . isOne)) (Grammar.both (Grammar.both manySought differing) (ending s Oracle.Filter.Plural))
             ]
 
 -- | One card looked for: "a basic land card", "a card named Forest", "a creature
@@ -180,6 +220,16 @@ manySought =
             unlimited True "any number of ",
             unlimited False "all "
           ]
+
+-- | " with different names", of several cards (CR 201.2b), or what they share.
+differing :: Grammar (Set.Set DifferentIn.DifferentIn, Maybe Trait.Trait)
+differing =
+  Grammar.spelled
+    [ (Text.empty, (Set.empty, Nothing)),
+      (Text.pack " with different names", (Set.singleton DifferentIn.Names, Nothing)),
+      (Text.pack " that each have different names", (Set.singleton DifferentIn.Names, Nothing)),
+      (Text.pack " that share a land type", (Set.empty, Just Trait.LandType))
+    ]
 
 -- | Whose library is shuffled after a search, and when.
 data Shuffling

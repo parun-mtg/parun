@@ -2179,7 +2179,8 @@ yourCommanderOffends card =
 -- How many CR 205.3m atoms this card carries in the positions that fill
 -- Filter.Context.slotCreatureTypes, slotCardTypes and slotColors: a
 -- resolution's own, a target slot, and a pool matched over the same slots, a CR
--- 118.12 gate's cost, a CR 701.21a edict's filter or CR 303.4f's host filter.
+-- 118.12 gate's cost, a CR 701.21a edict's filter, CR 303.4f's host filter or a
+-- triggered ability's AddMana count (triggeredManaCounts).
 -- And how many anywhere else, where the atom is a silent True. The second
 -- number is the offence.
 boundCreatureTypeCounts :: CardSpec.Surveyed -> (Int, Int)
@@ -2187,8 +2188,8 @@ boundCreatureTypeCounts card
   | CardSpec.surveyedAtoms (Text.pack "Shares") card == 0 = (0, 0)
   | otherwise =
       let total wanted = Foldable.sum (fmap (\(_, f) -> boundCreatureTypeAtoms (atomJson f)) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.InTargetSlot, CardSpec.SlotPoolFramed, CardSpec.ChosenEntryHostFramed] == wanted) (CardSpec.surveyedFilters card)))
-          granted = grantedBoundColor (CardSpec.surveyedFace card)
-       in (total True + granted, total False - granted)
+          inside = grantedBoundColor (CardSpec.surveyedFace card) + Foldable.sum (fmap (boundCreatureTypeAtoms . atomJson) (triggeredManaCounts (CardSpec.surveyedFace card)))
+       in (total True + inside, total False - inside)
 
 -- CR 702.16a's "protection from each of that spell's colors" granted by a
 -- resolution's ModifyTarget, a bare Shares Color quality at a slot: the one
@@ -3590,7 +3591,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "the atom sits only where a resolution, a target slot, a gate cost or an edict fills the creature types" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: one card per admitted position the pool uses is ACCEPTED.
     blade <- S.printingOf s registry "Heirloom Blade"
-    Spec.assertEqWith s "Heirloom Blade's two atoms are in its ObjectRefs" (boundCreatureTypeCounts (CardSpec.survey (S.combinedFace blade))) (2, 0)
+    Spec.assertEqWith s "Heirloom Blade's three atoms are in its ObjectRefs" (boundCreatureTypeCounts (CardSpec.survey (S.combinedFace blade))) (3, 0)
+    echoes <- S.printingOf s registry "Mana Echoes"
+    Spec.assertEqWith s "Mana Echoes's atom is in its triggered AddMana count" (boundCreatureTypeCounts (CardSpec.survey (S.combinedFace echoes))) (1, 0)
     clanger <- S.printingOf s registry "Mudbutton Clanger"
     let face = S.combinedFace clanger
         atom = Filter.Type.Shares Trait.CreatureType (Anchor.Bound Nothing (SlotName.MkSlotName (Text.pack "self")))

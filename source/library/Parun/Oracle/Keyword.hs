@@ -17,6 +17,8 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Types.Anchor as Anchor
+import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.BeamMeUp as BeamMeUp
 import qualified Parun.Types.CardName as CardName
@@ -25,6 +27,7 @@ import qualified Parun.Types.Casualty as Casualty
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChoiceReading as ChoiceReading
 import qualified Parun.Types.Comparison as Comparison
+import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Craft as Craft
@@ -40,6 +43,8 @@ import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Gift as Gift
+import qualified Parun.Types.GroupQuantifier as GroupQuantifier
+import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.Impending as Impending
 import qualified Parun.Types.Keyword as Keyword
@@ -58,14 +63,17 @@ import qualified Parun.Types.Ninjutsu as Ninjutsu
 import qualified Parun.Types.NinjutsuVariant as NinjutsuVariant
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PartnerText as PartnerText
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Reinforce as Reinforce
+import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.Splice as Splice
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Suspend as Suspend
 import qualified Parun.Types.SuspendCounters as SuspendCounters
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Ward as Ward
 import qualified Parun.Types.Zone as Zone
 
@@ -108,6 +116,7 @@ isProtection k = case k of
 protectionLine :: Text.Text -> [Keyword.Keyword] -> [Text.Text]
 protectionLine self protections = case protections of
   [one] -> printed self one
+  _ | List.sort protections == List.sort fromEachColor -> [Text.pack "Protection from each color"]
   _ -> do
     let from k = case k of
           Keyword.Protection p | Maybe.isNothing (Protection.spares p) -> fmap (Text.pack "from " <>) (quality self (Protection.quality p))
@@ -535,6 +544,10 @@ quality self f =
         Filter.Type.HasChosenColor Nothing -> [Text.pack "the chosen color"]
         Filter.Type.HasChosenCardType ChoiceOrdinal.First -> [Text.pack "the chosen card type"]
         Filter.Type.OfChosenPlayer -> [Text.pack "the chosen player"]
+        -- CR 702.16i, CR 702.16k.
+        Filter.Type.OfRelatedPlayer PlayerRelation.Opponent -> [Text.pack "each of your opponents"]
+        Filter.Type.Shares Trait.Color Anchor.Evaluated -> [Text.pack "each of its colors"]
+        _ | f == amongYours -> [Text.pack "each color among permanents you control"]
         -- CR 702.16j.
         Filter.Type.And [] -> [Text.pack "everything"]
         -- CR 700.6: Banish to Another Universe.
@@ -543,6 +556,14 @@ quality self f =
         -- spells".
         Filter.Type.And [Filter.Type.IsInZone Zone.Stack, Filter.Type.HasCardType t] | Foldable.elem t [CardType.Instant, CardType.Sorcery] -> [Text.toLower (Filter.cardTypeWord t) <> Text.pack " spells"]
         _ -> general
+
+-- | Of a color some permanent you control is.
+amongYours :: Filter.Type.Filter Keyword.Keyword
+amongYours = Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))
+
+-- | Protection from each color (CR 702.16h).
+fromEachColor :: [Keyword.Keyword]
+fromEachColor = fmap (\c -> Keyword.Protection (Protection.MkProtection (Filter.Type.Unwritten (Filter.Type.HasColor c)) Nothing)) [minBound .. maxBound]
 
 -- | What a craft ability exiles (CR 702.167a): "artifact", "two creatures", "one
 -- or more". One of each of several, or cards sharing something, is not spelled

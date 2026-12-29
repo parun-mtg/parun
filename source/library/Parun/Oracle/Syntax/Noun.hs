@@ -68,6 +68,7 @@ import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Supertype as Supertype
+import qualified Parun.Types.Ties as Ties
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Zone as Zone
 
@@ -473,7 +474,7 @@ isQualifier f = case f of
   Filter.Not Filter.HasCounters {} -> True
   Filter.Not Filter.HasCountersOfAnyKind -> True
   Filter.HasCountersOfAnyKind -> True
-  _ | isAttached f || Past.isPast f || Engaged.isEngaged f || Maybe.isJust (namesakeOf f) -> True
+  _ | isAttached f || Past.isPast f || Engaged.isEngaged f || Maybe.isJust (likenessOf f) -> True
   Filter.HasName _ -> True
   Filter.Not (Filter.HasName _) -> True
   Filter.Not (Filter.HasAbility Nothing) -> True
@@ -569,7 +570,7 @@ qualifiers kind number =
               (Permanent, Oracle.Filter.Singular) -> [Grammar.exactly "a basic land" basicLand]
               _ -> []
       basicLand = Filter.And [Filter.HasSupertype Supertype.Basic, Filter.HasCardType CardType.Land]
-      more = Grammar.choice (held <> described <> [others, chosen, unchosen number, namesake, sharing] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> [Past.clause number, Engaged.clause number]))
+      more = Grammar.choice (held <> described <> [others, chosen, unchosen number, namesake, sharing, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> [Past.clause number, Engaged.clause number]))
       cons = Grammar.partial (Just . uncurry (:)) List.uncons
       -- "Without flying or islandwalk", neither of them.
       lacking =
@@ -629,14 +630,65 @@ namesake =
 
 -- | " with the same name as that creature" (CR 201.2).
 sharing :: Grammar.Grammar Scope.Scope Conjunct
-sharing =
-  let -- What left has the name it had (CR 603.10a).
-      known s slot = if Foldable.elem slot [Target.becameSlot, Trigger.departedCard] then Maybe.fromMaybe slot (Scope.departed s) else slot
-      slots s = fmap (known s) (ListUtils.nubOrd (filter (/= Target.selfSlot) ((if Scope.plural s then [] else take 1 (Scope.antecedent s)) <> Scope.befallen s)))
-      words_ = ["creature", "permanent", "card", "land", "artifact", "enchantment", "planeswalker"]
+sharing = likened " with the same name as " (Filter.Shares Trait.Name) namesakeOf (\s -> Scope.rarely (Grammar.admitting (const (const (Foldable.all (== Target.selfSlot) (Scope.antecedent s)))) (Grammar.exactly "it" Anchor.Source)))
+
+-- | " that shares a color with it", " that share a creature type with that
+-- creature" (CR 105.2, CR 205.2a, CR 205.3m).
+akin :: Oracle.Filter.Number -> Grammar.Grammar Scope.Scope Conjunct
+akin number = case number of
+  Oracle.Filter.Singular -> akinAs " that shares " " that doesn't share "
+  Oracle.Filter.Plural -> akinAs " that share " " that don't share "
+
+-- | 'akin', given the words for sharing something and for not.
+akinAs :: String -> String -> Grammar.Grammar Scope.Scope Conjunct
+akinAs shares lacks =
+  let sharer trait f = case f of
+        Filter.Shares t a | t == trait -> Just a
+        _ -> Nothing
+      stranger trait f = case f of
+        Filter.Not g -> sharer trait g
+        _ -> Nothing
+      saying (words_, trait) =
+        [ likened (shares <> words_ <> " with ") (Filter.Shares trait) (sharer trait) akins,
+          likened (lacks <> words_ <> " with ") (Filter.Not . Filter.Shares trait) (stranger trait) akins
+        ]
+      least = Scope.rarely (likened (shares <> "at least one creature type with ") (Filter.Shares Trait.CreatureType) (sharer Trait.CreatureType) akins)
+   in Grammar.choice (foldMap saying traits <> [least])
+
+-- | What left is as it last existed (CR 603.10a).
+asItWas :: Scope.Scope -> SlotName.SlotName -> SlotName.SlotName
+asItWas s slot = if Foldable.elem slot [Target.becameSlot, Trigger.departedCard] then Maybe.fromMaybe slot (Scope.departed s) else slot
+
+-- | What more an object may be like: "it", which is the source, the object named
+-- last, or what a static ability changes.
+akins :: Scope.Scope -> Grammar.Grammar Scope.Scope (Anchor.Anchor Conjunct)
+akins s =
+  let it = case Scope.antecedent s of
+        slot : _ -> Monad.guard (not (Scope.plural s)) *> [Anchor.Bound Nothing (asItWas s slot)]
+        [] -> [maybe Anchor.Evaluated (Anchor.Bound Nothing . asItWas s) (Maybe.listToMaybe (Scope.befallen s))]
+      spent :: [Grammar.Grammar Scope.Scope (Anchor.Anchor Conjunct)]
+      spent = fmap (\noun -> Grammar.exactly ("the sacrificed " <> Text.unpack noun) (Anchor.Bound Nothing Target.sacrificedSlot)) (Scope.victim s)
+   in Grammar.choice (fmap (Grammar.exactly "it") it <> spent <> [Grammar.exactly "your commander" Anchor.YourCommander, Grammar.exactly "the most common color among all permanents or a color tied for most common" (Anchor.AnyObject (GroupQuantifier.MostCommon Ties.TiesIncluded) AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.And []))])
+
+-- | What objects may be said to share.
+traits :: [(String, Trait.Trait)]
+traits =
+  [ ("a color", Trait.Color),
+    ("a card type", Trait.CardType Nothing),
+    ("a permanent type", Trait.CardType (Just (Set.fromList [CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Land, CardType.Planeswalker]))),
+    ("a creature type", Trait.CreatureType),
+    ("a land type", Trait.LandType)
+  ]
+
+-- | Such words, and what the description's objects are like, which more words
+-- than these may name.
+likened :: String -> (Anchor.Anchor Conjunct -> Conjunct) -> (Conjunct -> Maybe (Anchor.Anchor Conjunct)) -> (Scope.Scope -> Grammar.Grammar Scope.Scope (Anchor.Anchor Conjunct)) -> Grammar.Grammar Scope.Scope Conjunct
+likened words_ make match more =
+  let slots s = fmap (asItWas s) (ListUtils.nubOrd (filter (/= Target.selfSlot) ((if Scope.plural s then [] else take 1 (Scope.antecedent s)) <> Scope.befallen s)))
+      subjects = ["creature", "permanent", "card", "land", "artifact", "enchantment", "planeswalker"]
       called s slot
         | slot == Trigger.castSpell = ["spell"]
-        | otherwise = let first = filter (\noun -> Foldable.elem (Text.pack noun) (Scope.called s)) words_ in first <> filter (\noun -> Foldable.notElem noun first) words_
+        | otherwise = let first = filter (\noun -> Foldable.elem (Text.pack noun) (Scope.called s)) subjects in first <> filter (\noun -> Foldable.notElem noun first) subjects
       objects s = foldMap (\slot -> fmap (\noun -> Grammar.exactly ("that " <> noun) (Anchor.Bound Nothing slot)) (called s slot)) (slots s)
       exiled = Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.ExiledCards SelfInclusion.IncludesCandidate (Filter.IsExiledWithSource ExiledPile.OwnAbilities)
       permanent :: SelfInclusion.SelfInclusion -> Conjunct -> Anchor.Anchor Conjunct
@@ -645,28 +697,37 @@ sharing =
         Grammar.embed
           (permanent SelfInclusion.IncludesCandidate . conjunction)
           (\a -> case a of Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate f -> Just (conjuncts f); _ -> Nothing)
-          (Grammar.choice [Grammar.before "a " (plainly Oracle.Filter.Singular), Grammar.before "an " (plainly Oracle.Filter.Singular)])
-      -- A name shared with a permanent that shares another's is nobody's text.
-      plainly number = Grammar.admitting (const (Foldable.all (Maybe.isNothing . namesakeOf))) (phrase Permanent number)
+          (nearest (Grammar.choice [Grammar.before "a " (plainly Oracle.Filter.Singular), Grammar.before "an " (plainly Oracle.Filter.Singular)]))
+      -- "You control" is of the one named last.
+      nearest g = g {Grammar.parse = \before -> Attempt.among (filter (\(_, _, rest) -> not (Text.isPrefixOf (Text.pack " you control") rest))) . Grammar.parse g before}
+      -- What is shared with a permanent that shares another's is nobody's text.
+      plainly number = Grammar.admitting (const (Foldable.all (Maybe.isNothing . likenessOf))) (phrase Permanent number)
       anchored s =
         Grammar.choice $
           [ Grammar.exactly "~" Anchor.Source,
-            Scope.rarely (Grammar.admitting (const (const (Foldable.all (== Target.selfSlot) (Scope.antecedent s)))) (Grammar.exactly "it" Anchor.Source)),
             -- What was just exiled, or what the source's own abilities have; a spell's
-            -- own that is out of reach is neither.
-            Grammar.admitting (const (const (Scope.permanent s || Maybe.isJust (Scope.exiled s)))) (Grammar.exactly "the exiled card" (maybe exiled (Anchor.Bound Nothing . fst) (Scope.exiled s))),
+            -- own that is out of reach is neither, and nor is what was exiled as a cost.
+            Grammar.admitting (const (const ((Scope.permanent s && not (Scope.banishing s)) || Maybe.isJust (Scope.exiled s)))) (Grammar.exactly "the exiled card" (maybe exiled (Anchor.Bound Nothing . fst) (Scope.exiled s))),
             Grammar.exactly "a card exiled with ~" exiled,
             Grammar.exactly "another permanent" (permanent SelfInclusion.ExcludesCandidate (Filter.And [])),
             one
           ]
             <> objects s
-      whole s = Grammar.before " with the same name as " (Grammar.embed (Filter.Shares Trait.Name) namesakeOf (anchored s))
-   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" with the same name as "], Grammar.parse = \s t -> Grammar.parse (whole s) s t, Grammar.render = \s f -> Grammar.render (whole s) s f}
+            <> [more s]
+      whole s = Grammar.before words_ (Grammar.embed make match (anchored s))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [words_], Grammar.parse = \s t -> Grammar.parse (whole s) s t, Grammar.render = \s f -> Grammar.render (whole s) s f}
 
 -- | What a description's objects share a name with.
 namesakeOf :: Conjunct -> Maybe (Anchor.Anchor Conjunct)
 namesakeOf f = case f of
   Filter.Shares Trait.Name a -> Just a
+  _ -> Nothing
+
+-- | What a description's objects share anything with, or share nothing with.
+likenessOf :: Conjunct -> Maybe (Anchor.Anchor Conjunct)
+likenessOf f = case f of
+  Filter.Shares _ a -> Just a
+  Filter.Not (Filter.Shares _ a) -> Just a
   _ -> Nothing
 
 -- | Since when a card has been in the graveyard its description names, which is

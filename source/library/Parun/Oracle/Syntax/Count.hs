@@ -127,7 +127,7 @@ objects number =
           wrought number,
           Grammar.embed (members Zone.Exile anyone) (\c -> if c == members Zone.Exile anyone (Count.filter c) then Just (Count.filter c) else Nothing) (Exiled.described number),
           -- "Creatures on the battlefield with flying".
-          Scope.rarely (Grammar.embed (standing . uncurry (<>)) (Just . List.partition (not . Noun.isQualifier) . Noun.conjuncts . Count.filter) (Grammar.both (Grammar.after phrase " on the battlefield") (Noun.qualifiers Noun.Permanent number))),
+          Scope.rarely (Grammar.embed (standing . uncurry (<>)) (Just . List.partition (\f -> f == Filter.Not Filter.IsSource || not (Noun.isQualifier f)) . Noun.conjuncts . Count.filter) (Grammar.both (Grammar.after described " on the battlefield") (Noun.qualifiers Noun.Permanent number))),
           Grammar.embed (\(f, (zone, whose)) -> members zone whose f) (\c -> case Count.scope c of Scope.Type.InZone z -> Just (Count.filter c, (InZone.zone z, InZone.player z)); _ -> Nothing) (Grammar.both (Noun.filtered (Grammar.choice (Noun.phrase Noun.Card number : (Monad.guard (number == Oracle.Filter.Singular) *> [Noun.together Noun.Card])))) pile),
           -- "Cards in all graveyards with the same name as that spell".
           Scope.rarely $

@@ -7,7 +7,9 @@ module Parun.Oracle.Syntax.Changing where
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.SharedAmount as SharedAmount
@@ -35,7 +37,11 @@ import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.HostOfBound as HostOfBound
+import qualified Parun.Types.LoopMembers as LoopMembers
+import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ModifyTarget as ModifyTarget
@@ -175,6 +181,45 @@ change quotation mood =
             <> [lasting each_, lasting following, lasting lingering]
             <> (Monad.guard (mood == Mood.Stated) *> [saying False leading, sharing])
         )
+
+-- | "Enchanted creature and other creatures that share a creature type with it get
+-- +1/+1 until end of turn", said by an Aura that is sacrificed for it.
+crowned :: Grammar [Modification.Modification Ability] -> Mood.Mood -> Grammar [Effect]
+crowned quotation mood =
+  let slot = SlotName.MkSlotName (Text.pack "host")
+      make es =
+        Effect.ForEach
+          ForEach.MkForEach
+            { ForEach.ref = ObjectRef.HostOfBound (HostOfBound.MkHostOfBound Target.selfSlot Nothing False),
+              ForEach.members = LoopMembers.Every,
+              ForEach.slot = slot,
+              ForEach.body = Seq.fromList es,
+              ForEach.individually = False,
+              ForEach.payGate = Nothing,
+              ForEach.outcomes = Map.empty,
+              ForEach.order = LoopOrder.Apnap
+            }
+      inner = change quotation mood
+      -- What is said of it as of any creature named before.
+      (host, named) = (Text.pack "enchanted creature", Text.pack "that creature")
+      others = Text.pack " and other "
+      hosted s = s {Scope.antecedent = [slot], Scope.called = [Text.pack "creature"], Scope.gathered = Nothing, Scope.plural = False}
+   in Reference.forgetting
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.starting ["enchanted creature and "],
+            Grammar.parse = \s t -> do
+              rest <- foldMap pure (Text.stripPrefix host t)
+              Monad.guard (Text.isPrefixOf (Text.pack " and ") rest)
+              (es, after, end) <- Grammar.parse inner (hosted s) (named <> rest)
+              pure ([make es], after, end),
+            Grammar.render = \s es -> do
+              body <- case es of
+                [Effect.ForEach f] | make (Foldable.toList (ForEach.body f)) == Effect.ForEach f -> [Foldable.toList (ForEach.body f)]
+                _ -> []
+              (t, after) <- Grammar.render inner (hosted s) {Scope.wanted = fmap (Text.replace (host <> others) (named <> others) . Text.toLower) (Scope.wanted s)} body
+              rest <- foldMap pure (Text.stripPrefix named t)
+              pure (host <> rest, after {Scope.wanted = Scope.wanted s})
+          }
 
 -- | A change to what objects are, until end of turn or for good: "~ becomes a
 -- 3/3 Elemental creature until end of turn. It's still a land.", "target creature

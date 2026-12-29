@@ -157,8 +157,7 @@
                           "ref": {
                             "type": "InSlot",
                             "value": "looked"
-                          },
-                          "slot": "revealed"
+                          }
                         }
                       },
                       {

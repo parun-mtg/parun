@@ -17,6 +17,7 @@ import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.IO as Text.IO
@@ -59,6 +60,7 @@ import qualified Parun.Types.AffectedUnless as AffectedUnless
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Anchor as Anchor
+import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.Batching as Batching
@@ -107,6 +109,7 @@ import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.DestroyedPermanents as DestroyedPermanents
+import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DoesNotUntapNext as DoesNotUntapNext
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
@@ -125,6 +128,7 @@ import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
@@ -166,6 +170,7 @@ import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Plus as Plus
@@ -186,6 +191,7 @@ import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.Search as Search
+import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SlotName as SlotName
@@ -195,7 +201,9 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.Together as Together
 import qualified Parun.Types.Toughness as Toughness
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeringMove as TriggeringMove
@@ -227,7 +235,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           (card, each) <- whole
           (face, passages) <- each
           pure (slug card, face, passages)
-        findings = fmap (\(name, face, passages) -> (name, misread face passages <> unsaid face passages)) faces
+        findings = fmap (\(name, face, passages) -> (name, misread face passages <> unsaid (if overloads face then castWith False face else face) passages)) faces
         misreadings = Map.fromListWith (flip (<>)) (filter (not . Foldable.null . snd) findings)
         directory = Registry.rootIn dataRoot <> "/../oracle-misread"
         -- The cards of this part with a file in a directory of the data, which git
@@ -295,6 +303,8 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       otherwise_ <- markers "oracle-misread"
       let silent = do
             (card, each) <- filter ((\name -> Set.member name unrendered && Set.notMember name otherwise_) . slug . fst) whole
+            -- One text is read, and overload's data holds two (CR 702.96a).
+            Monad.guard (not (Foldable.any overloads (Card.faces card)))
             Monad.guard (Maybe.isJust (Oracle.readInFull card each) && Maybe.isNothing (Reading.rendering card))
             pure (slug card)
       Spec.assertEq s silent []
@@ -3190,6 +3200,86 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           [Maybe.isJust (PrintedReplacement.condition r)]
     Spec.assertEqWith s "escapes" escapes [True]
 
+  Spec.it s "reads what objects share, and different names" $ do
+    let rare text = inWording Scope.empty {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        aura = Scope.empty {Scope.host = [Text.pack "enchanted creature"], Scope.permanent = True}
+    Foldable.traverse_
+      (inWording Scope.empty)
+      [ "Destroy target enchantment and each other enchantment that shares a color with it.",
+        "~ deals 2 damage to target creature and each other creature that shares a color with it.",
+        "Exchange control of two target permanents that share a card type.",
+        "Return two target creature cards that share a creature type from your graveyard to your hand.",
+        "Return up to six target creature cards with different names from your graveyard to the battlefield.",
+        "Return any number of permanent cards with different names from your graveyard to the battlefield.",
+        "Counter target spell if it shares a color with a creature you control.",
+        "Whenever a creature you control attacks, it gets +1/+0 until end of turn for each other attacking creature that shares a creature type with it.",
+        "Whenever an opponent casts a creature spell that doesn't share a color with a creature you control, draw a card.",
+        "Search your library for up to three enchantment cards with different names, reveal them, put them into your hand, then shuffle.",
+        "Search your library for up to two basic land cards that share a land type, put them onto the battlefield tapped, then shuffle.",
+        "Whenever ~ attacks, you may search your library for a basic land card that doesn't share a land type with a land you control, put that card onto the battlefield, then shuffle.",
+        "Search your library for up to four land cards with different names and reveal them. An opponent chooses two of those cards. Put the chosen cards into your graveyard and the rest into your hand. Then shuffle.",
+        "Discard three cards with different names: Draw five cards.",
+        "Protection from each color",
+        "Protection from each of your opponents",
+        "Creatures you control gain lifelink, indestructible, and protection from each color until end of turn.",
+        "Choose target permanent you control. Creatures you control gain protection from each of that permanent's colors until end of turn."
+      ]
+    rare "Each creature gets +1/+1 for each other creature on the battlefield that shares at least one creature type with it."
+    rare "Whenever ~ or another nonland permanent you control is put into a graveyard from the battlefield, each opponent sacrifices a permanent of their choice that shares a card type with it."
+    inWording aura {Scope.wanted = Just (Text.pack "sacrifice ~: enchanted creature and other creatures that share a creature type with it gain flying until end of turn.")} "Sacrifice ~: Enchanted creature and other creatures that share a creature type with it gain flying until end of turn."
+    let modesOf text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.pack text)
+          Foldable.toList (Modal.modes m)
+        shared f = case f of
+          Filter.Shares _ anchor -> [anchor]
+          _ -> []
+        pair = fmap (fmap (fmap (foldMap (foldMap shared . conjuncts) . TargetSlot.filter)) . Map.toList . Mode.targetSlots) (modesOf "exchange control of two target permanents that share a card type.")
+        conjuncts f = case f of
+          Filter.And fs -> fs
+          _ -> [f]
+        slot = SlotName.MkSlotName . Text.pack
+    -- CR 601.2c: each is chosen for what it shares with the other.
+    Spec.assertEqWith s "a pair" pair [[(slot "target", [Anchor.Bound Nothing (slot "target2")]), (slot "target2", [Anchor.Bound Nothing (slot "target")])]]
+    let apart = do
+          mode <- modesOf "return up to six target creature cards with different names from your graveyard to the battlefield."
+          fmap TargetSlot.together (Map.elems (Mode.targetSlots mode))
+    -- CR 201.2b.
+    Spec.assertEqWith s "different names" apart [Just (Together.Differing DifferentIn.Names)]
+    -- What died is as it last existed (CR 603.10a).
+    let mourned = do
+          Ability.Triggered t <- Ability.parse Scope.empty (Text.pack "whenever another creature you control dies, each opponent sacrifices a permanent of their choice that shares a card type with it.")
+          mode <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          clause <- Foldable.toList (Mode.clauses mode)
+          Effect.PlayerSacrifices e <- Foldable.toList (Clause.effects clause)
+          foldMap shared (conjuncts (PlayerSacrifices.filter e))
+    Spec.assertEqWith s "what died" mourned [Anchor.Bound Nothing (slot "thatDepartedPermanent")]
+    let unread text = Spec.assertEqWith s (text <> ": unread") (Foldable.length (Ability.parse Scope.empty {Scope.permanent = True} (Text.pack text))) 0
+    unread "each other creature you control has hexproof from each of its colors."
+    unread "each opponent chooses a creature they control and sacrifices it."
+    unread "when ~ enters, you may exile a creature card from your graveyard. when you do, put a +1/+1 counter on each creature you control that shares a creature type with the exiled card."
+    let filters text = do
+          mode <- modesOf text
+          clause <- Foldable.toList (Mode.clauses mode)
+          Effect.Destroy d <- Foldable.toList (Clause.effects clause)
+          ObjectRef.EachMatching f <- [Destroy.ref d]
+          conjuncts f
+        lands trait = [Filter.HasCardType CardType.Land, Filter.Shares trait (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))]
+    Spec.assertEqWith s "a land type" (filters "destroy each land that shares a land type with a permanent you control.") (lands Trait.LandType)
+    Spec.assertEqWith s "a color" (filters "destroy each land that shares a color with a permanent you control.") (lands Trait.Color)
+    let crowns = do
+          Ability.Activated x <- Ability.parse aura (Text.pack "sacrifice ~: enchanted creature and other creatures that share a creature type with it gain flying until end of turn.")
+          mode <- Foldable.toList (Modal.modes (ActivatedAbility.modal x))
+          clause <- Foldable.toList (Mode.clauses mode)
+          Effect.ForEach f <- Foldable.toList (Clause.effects clause)
+          pure (ForEach.ref f)
+    -- The Aura is gone by then, and its host is the one it had.
+    Spec.assertEqWith s "a sacrificed Aura's creature" crowns [ObjectRef.HostOfBound (HostOfBound.MkHostOfBound (slot "self") Nothing False)]
+    -- CR 702.16h: five abilities.
+    let protections = do
+          Ability.Keywords ks <- Ability.parse Scope.empty (Text.pack "protection from each color")
+          [Foldable.length ks]
+    Spec.assertEqWith s "protection from each color" protections [5]
+
   Spec.it s "reads what each player or an opponent chooses" $ do
     let wanting text = inWording Scope.empty {Scope.wanted = Just (Text.toLower (Text.pack text))} text
         slot = SlotName.MkSlotName . Text.pack
@@ -3640,7 +3730,36 @@ unsaid face passages =
 -- | The passages of a face, each with its readings, read as nothing the face
 -- has.
 misread :: Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
-misread face passages =
+misread face passages
+  | overloads face && not (Foldable.null (misreadAs face passages)) =
+      let target = Text.pack "target"
+          -- The text with "each" for "target" (CR 702.96a), which must be read too.
+          changed = do
+            (passage, _) <- filter (Text.isInfixOf target . fst) passages
+            pure (passage, Ability.parse (Oracle.scopeOf face) (Text.replace target (Text.pack "each") passage))
+       in ListUtils.nubOrd (misreadAs (castWith False face) passages <> fmap fst (filter (Foldable.null . snd) changed) <> misreadAs (castWith True face) changed)
+  | otherwise = misreadAs face passages
+
+overloads :: Face.Face Card.Card -> Bool
+overloads = Foldable.any (\k -> case k of Keyword.Overload _ -> True; _ -> False) . Map.keys . Face.keywords
+
+-- | A face whose spell does only what it does cast for its overload cost, or
+-- not. Cast for it, it targets nothing (CR 702.96b).
+castWith :: Bool -> Face.Face Card.Card -> Face.Face Card.Card
+castWith overloaded face =
+  let asked comparison n = Just (Condition.Compares (Compares.MkCompares (Quantity.CastUsing (KeywordDesignator.OfFamily KeywordFamily.Overload)) comparison (Quantity.Literal n)))
+      (paid, unpaid) = (asked Comparison.AtLeast 1, asked Comparison.Exactly 0)
+      (kept, dropped) = if overloaded then (paid, unpaid) else (unpaid, paid)
+      freed c = if Clause.condition c == kept then c {Clause.condition = Nothing} else c
+      within mode =
+        mode
+          { Mode.clauses = fmap freed (Seq.filter ((/= dropped) . Clause.condition) (Mode.clauses mode)),
+            Mode.targetSlots = if overloaded then Map.empty else Mode.targetSlots mode
+          }
+   in face {Face.spell = (Face.spell face) {Modal.modes = fmap within (Modal.modes (Face.spell face))}}
+
+misreadAs :: Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
+misreadAs face passages =
   let abilities = held face
       known = Set.fromList (fmap (Meaning.written . Meaning.said) abilities)
       holds :: [Ability.Ability] -> Bool
